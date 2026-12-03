@@ -32,14 +32,24 @@ export class DungeonRoom {
   }
 
   clearScene() {
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
     while (this.group.children.length > 0) {
       const child = this.group.children[0];
       this.group.remove(child);
       child.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material && !Array.isArray(obj.material)) {
-          // Do not dispose cached textures
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          obj.geometry.dispose();
+          disposedGeos.add(obj.geometry);
+        }
+        if (
+          obj.material &&
+          !Array.isArray(obj.material) &&
+          !obj.userData.isOutline &&
+          !disposedMats.has(obj.material)
+        ) {
           obj.material.dispose();
+          disposedMats.add(obj.material);
         }
       });
     }
@@ -241,23 +251,25 @@ export class DungeonRoom {
       }
     }
 
-    // Place a Weapon Chest in Room 1 (index 0) and Room 3 (index 2) so players immediately enjoy inspecting/swapping weapons!
+    // Place a Weapon Chest in combat rooms: Room 0 has an immediately accessible starter chest near entry,
+    // while Rooms 1 & 2 unlock their reward chest once enemies are cleared.
     if (!this.isBossRoom && (roomIndex === 0 || roomIndex === 1 || roomIndex === 2)) {
-      const chestPos = this.gridToWorld(midC, 2);
+      const chestPos = roomIndex === 0
+        ? this.gridToWorld(midC - 3, this.rows - 3)
+        : this.gridToWorld(midC, 3);
       const chestMesh = createChestMesh();
       chestMesh.position.set(chestPos.x, 0, chestPos.z);
-      chestMesh.visible = false; // Reveals when room is cleared (or room 0 starter chest? Let's make Room 0 have an immediate bonus chest OR spawn upon clear; let's reveal chest on clear AND put a visible chest immediately in Room 1 side!)
+      chestMesh.visible = roomIndex === 0;
       this.group.add(chestMesh);
       const weapon = rollChestWeapon(biomeIndex, equippedWeaponIds);
       this.chests.push({
         x: chestPos.x,
         z: chestPos.z,
         opened: false,
-        unlocked: roomIndex === 0, // First room has an openable chest right away or after fight! Making room 0 unlocked immediately lets players test weapon swap right away!
+        unlocked: roomIndex === 0,
         weapon,
         mesh: chestMesh,
       });
-      chestMesh.visible = roomIndex === 0;
     }
 
     // Pre-boss room (index 2) also has a Healing Fountain

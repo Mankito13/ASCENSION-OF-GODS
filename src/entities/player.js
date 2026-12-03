@@ -544,9 +544,11 @@ export class Player {
     const st = this.godConfig.stats;
 
     if (this.godId === 'kronar') {
-      // Leap to cursor/aimTargetPos (clamped to 8.5u)
-      const dx = input.mouseWorld.x - this.x;
-      const dz = input.mouseWorld.z - this.z;
+      // Leap to aim target (mouse when manual, nearest enemy when auto-aiming, or touch aim)
+      const tx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
+      const tz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
+      const dx = tx - this.x;
+      const dz = tz - this.z;
       const dist = clamp(Math.hypot(dx, dz), 1.5, 8.5);
       const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
       this.leapState = {
@@ -571,11 +573,13 @@ export class Player {
       game.sound.playBeam();
       game.addShake(0.38);
     } else if (this.godId === 'vulkanox') {
-      // Launch giant Megabomb toward aimTargetPos
-      const dx = input.mouseWorld.x - this.x;
-      const dz = input.mouseWorld.z - this.z;
+      // Launch giant Megabomb toward aim target
+      const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
+      const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
+      const dx = rawTx - this.x;
+      const dz = rawTz - this.z;
       const dist = clamp(Math.hypot(dx, dz), 1.5, 13.0);
-      const ang = Math.atan2(dz, dx);
+      const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
       const tx = this.x + Math.cos(ang) * dist;
       const tz = this.z + Math.sin(ang) * dist;
       game.combat.launchParabolicBomb({

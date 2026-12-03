@@ -104,7 +104,7 @@ export class BossController {
 
   update(dt, player, dungeon, diffSettings, game) {
     const b = this.boss;
-    if (!b || !b.alive) return;
+    if (!b || !b.alive || !player.alive) return;
     b.animTime += dt;
 
     if (b.hitFlashTimer > 0) {

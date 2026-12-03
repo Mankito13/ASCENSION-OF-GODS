@@ -105,7 +105,7 @@ export class Enemy {
   }
 
   update(dt, player, dungeon, diffSettings, game) {
-    if (!this.alive) return;
+    if (!this.alive || !player.alive) return;
     this.animTime += dt;
 
     // Hit flash reset
