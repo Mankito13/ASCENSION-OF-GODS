@@ -389,7 +389,7 @@ export class GameEngine {
     });
   }
 
-  // ==================== INTERACTABLES (CHESTS, HEAL SHRINE, PORTAL) ====================
+  // ==================== INTERACTABLES (CHESTS, GROUND WEAPONS, HEAL SHRINE, PORTAL) ====================
   _findNearestInteractable() {
     const p = this.player;
     const rad = PLAYER_CONFIG.INTERACT_RADIUS;
@@ -401,15 +401,33 @@ export class GameEngine {
       }
     }
 
-    // 2) Pre-boss Healing Fountain
+    // 2) Dropped Ground Weapons (still usable!)
+    let bestGround = null;
+    let bestGroundDist = rad;
+    for (const gw of this.dungeon.groundWeapons) {
+      const d = dist2D(p.x, p.z, gw.x, gw.z);
+      if (d <= bestGroundDist) {
+        bestGroundDist = d;
+        bestGround = gw;
+      }
+    }
+    if (bestGround) {
+      return {
+        type: 'ground_weapon',
+        target: bestGround,
+        label: `Inspeccionar: ${bestGround.weapon.name}`,
+      };
+    }
+
+    // 3) Pre-boss Healing Fountain
     if (this.dungeon.healShrine && !this.dungeon.healShrine.used) {
       const hs = this.dungeon.healShrine;
       if (dist2D(p.x, p.z, hs.x, hs.z) <= rad) {
-        return { type: 'shrine', target: hs, label: 'Beber Fuente Sagrada (+2 Vida · +Maná)' };
+        return { type: 'shrine', target: hs, label: 'Fuente Sagrada (+2 Vida · +Maná)' };
       }
     }
 
-    // 3) Advance Portal
+    // 4) Advance Portal
     if (this.dungeon.portal && this.dungeon.portal.active) {
       const pt = this.dungeon.portal;
       if (dist2D(p.x, p.z, pt.x, pt.z) <= rad + 0.35) {
@@ -417,7 +435,7 @@ export class GameEngine {
         return {
           type: 'portal',
           target: pt,
-          label: isNextBiome ? 'Entrar al Siguiente Bioma' : 'Avanzar a la Siguiente Sala',
+          label: isNextBiome ? 'Siguiente Bioma' : 'Siguiente Sala',
         };
       }
     }
@@ -430,6 +448,9 @@ export class GameEngine {
     if (interactable.type === 'chest') {
       this.sound.playChestOpen();
       this.screens.openChestModal(interactable.target);
+    } else if (interactable.type === 'ground_weapon') {
+      this.sound.playUiClick();
+      this.screens.openGroundWeaponModal(interactable.target);
     } else if (interactable.type === 'shrine') {
       const hs = interactable.target;
       hs.used = true;
@@ -466,7 +487,7 @@ export class GameEngine {
       }
       this.input.consumeFrameFlags();
     } else if (this.state === GAME_STATES.CHEST_MODAL && this.input.interactPressed) {
-      this.screens._confirmChestEquip(false);
+      this.screens._confirmWeaponEquip(false);
       this.input.consumeFrameFlags();
     }
 
@@ -565,14 +586,17 @@ export class GameEngine {
 
   _updateMenuCamera(dt) {
     const t = performance.now() * 0.0003;
-    const targetX = this.state === GAME_STATES.TITLE ? Math.sin(t) * 2.2 : 0;
-    const targetY = this.state === GAME_STATES.TITLE ? 4.8 : 4.2;
-    const targetZ = this.state === GAME_STATES.TITLE ? 9.5 : 8.2;
+    const isTitle = this.state === GAME_STATES.TITLE;
+    // Slight X offset in Sanctuary centers the 3D God squarely between the left/right panels
+    const targetX = isTitle ? Math.sin(t) * 2.0 : 0.25;
+    const targetY = isTitle ? 4.4 : 3.4;
+    const targetZ = isTitle ? 8.8 : 7.4;
+    const lookX = isTitle ? 0 : 0.25;
 
-    this.camera.position.x = damp(this.camera.position.x, targetX, 4, dt);
-    this.camera.position.y = damp(this.camera.position.y, targetY, 4, dt);
-    this.camera.position.z = damp(this.camera.position.z, targetZ, 4, dt);
-    this.camera.lookAt(0, 1.55, 0);
+    this.camera.position.x = damp(this.camera.position.x, targetX, 5, dt);
+    this.camera.position.y = damp(this.camera.position.y, targetY, 5, dt);
+    this.camera.position.z = damp(this.camera.position.z, targetZ, 5, dt);
+    this.camera.lookAt(lookX, 1.55, 0);
   }
 
   _updateGameplayCamera(dt) {

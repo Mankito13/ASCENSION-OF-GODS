@@ -1,10 +1,10 @@
 // Procedural Dungeon Room Builder (Floors, Walls, Water/Abyss, Bushes, Crates, Chests, Portals)
 
 import * as THREE from 'three';
-import { TILE_SIZE, TILE_TYPES, ROOMS_PER_BIOME } from '../core/constants.js';
+import { TILE_SIZE, TILE_TYPES, ROOMS_PER_BIOME, RARITY_INFO } from '../core/constants.js';
 import { getBiome } from './biomes.js';
-import { getFloorTexture, getWallTexture, getHazardTexture } from '../core/textures.js';
-import { createCrateMesh, createChestMesh, createPortalMesh, createToonMat, addOutline } from '../entities/models.js';
+import { getFloorTexture, getWallTexture, getHazardTexture, getRuneRingTexture } from '../core/textures.js';
+import { createCrateMesh, createChestMesh, createPortalMesh, createWeaponMesh, createToonMat, addOutline } from '../entities/models.js';
 import { rollChestWeapon } from '../data/weapons.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
 
@@ -23,6 +23,7 @@ export class DungeonRoom {
     this.bushZones = [];    // Walkable cover bushes (Zephyrion speed / Seleneira detection)
     this.crates = [];       // Destructible crates
     this.chests = [];       // Interactive weapon/reward chests
+    this.groundWeapons = []; // Discarded weapons lying on the floor, still usable!
     this.portal = null;     // Advance portal (activates when room is cleared)
     this.healShrine = null; // Pre-boss sanctuary fountain
     this.cleared = false;
@@ -59,6 +60,7 @@ export class DungeonRoom {
     this.bushZones = [];
     this.crates = [];
     this.chests = [];
+    this.groundWeapons = [];
     this.portal = null;
     this.healShrine = null;
     this.spawnPoints = [];
@@ -340,6 +342,65 @@ export class DungeonRoom {
     });
   }
 
+  spawnGroundWeapon(weapon, x, z) {
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const holder = new THREE.Group();
+    holder.position.set(x, 0, z);
+
+    const glowRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.7, 1.7),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture(rInfo.color),
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    glowRing.rotation.x = -Math.PI / 2;
+    glowRing.position.y = 0.07;
+
+    const wVisual = createWeaponMesh(weapon.id, weapon.color || rInfo.hex);
+    wVisual.position.set(0, 0.72, 0);
+    wVisual.rotation.x = -0.35;
+    wVisual.scale.setScalar(1.15);
+
+    holder.add(glowRing, wVisual);
+    this.group.add(holder);
+
+    const entry = {
+      x,
+      z,
+      weapon: { ...weapon },
+      mesh: holder,
+      wVisual,
+      glowRing,
+      phase: Math.random() * Math.PI * 2,
+    };
+    this.groundWeapons.push(entry);
+    return entry;
+  }
+
+  removeGroundWeapon(gw) {
+    const idx = this.groundWeapons.indexOf(gw);
+    if (idx !== -1) this.groundWeapons.splice(idx, 1);
+    if (gw.mesh) {
+      this.group.remove(gw.mesh);
+      const geos = new Set();
+      const mats = new Set();
+      gw.mesh.traverse((obj) => {
+        if (obj.geometry && !geos.has(obj.geometry)) {
+          obj.geometry.dispose();
+          geos.add(obj.geometry);
+        }
+        if (obj.material && !Array.isArray(obj.material) && !obj.userData.isOutline && !mats.has(obj.material)) {
+          obj.material.dispose();
+          mats.add(obj.material);
+        }
+      });
+    }
+  }
+
   update(dt, time) {
     if (this.hazardMaterial && this.hazardMaterial.map) {
       this.hazardMaterial.map.offset.x = (time * 0.12) % 1;
@@ -353,6 +414,11 @@ export class DungeonRoom {
       if (ch.unlocked && !ch.opened && ch.mesh.userData.glow) {
         ch.mesh.userData.glow.rotation.z += dt * 1.2;
       }
+    }
+    for (const gw of this.groundWeapons) {
+      gw.wVisual.rotation.y += dt * 2.1;
+      gw.wVisual.position.y = 0.72 + Math.sin(time * 3.4 + gw.phase) * 0.14;
+      gw.glowRing.rotation.z -= dt * 1.3;
     }
     if (this.healShrine && !this.healShrine.used) {
       this.healShrine.orb.rotation.y += dt * 2.0;

@@ -15,11 +15,30 @@ export class ScreenManager {
     this.modalPause = document.getElementById('modal-pause');
     this.modalEndgame = document.getElementById('modal-endgame');
 
-    this.activeChestRef = null;
+    this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground', ref, weapon }
     this._bindEvents();
   }
 
   _bindEvents() {
+    // Interactive drag-to-rotate for Sanctuary 3D God Showcase
+    const stageEl = document.getElementById('sanctuary-stage');
+    let draggingStage = false;
+    let lastStageX = 0;
+    stageEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      draggingStage = true;
+      lastStageX = e.clientX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!draggingStage) return;
+      const dx = e.clientX - lastStageX;
+      lastStageX = e.clientX;
+      this.game.sanctuary.addDragRotation(dx);
+    });
+    window.addEventListener('pointerup', () => {
+      draggingStage = false;
+    });
+
     // Title Screen
     document.getElementById('btn-play-title').addEventListener('click', () => {
       this.game.sound.ensureContext();
@@ -76,12 +95,12 @@ export class ScreenManager {
       }
     });
 
-    // Chest Weapon Modal
+    // Chest / Ground Weapon Modal
     document.getElementById('btn-chest-equip-empty').addEventListener('click', () => {
-      this._confirmChestEquip(true);
+      this._confirmWeaponEquip(true);
     });
     document.getElementById('btn-chest-swap').addEventListener('click', () => {
-      this._confirmChestEquip(false);
+      this._confirmWeaponEquip(false);
     });
     document.getElementById('btn-chest-leave').addEventListener('click', () => {
       this.closeChestModal();
@@ -297,13 +316,26 @@ export class ScreenManager {
     document.getElementById('kit-passive-desc').textContent = cfg.passive.desc;
   }
 
-  // ==================== CHEST WEAPON INSPECTION & COMPARISON ====================
+  // ==================== CHEST & GROUND WEAPON INSPECTION & COMPARISON ====================
   openChestModal(chest) {
-    this.activeChestRef = chest;
-    const found = chest.weapon;
+    this.openWeaponModal({ sourceType: 'chest', ref: chest, weapon: chest.weapon });
+  }
+
+  openGroundWeaponModal(groundWeapon) {
+    this.openWeaponModal({ sourceType: 'ground', ref: groundWeapon, weapon: groundWeapon.weapon });
+  }
+
+  openWeaponModal(source) {
+    this.activeWeaponSource = source;
+    const found = source.weapon;
     const player = this.game.player;
     const current = player.getActiveWeapon();
     const hasEmptySlot = !player.weapons[1];
+
+    document.getElementById('chest-modal-eyebrow').textContent =
+      source.sourceType === 'ground' ? '✦ ARMA EN EL SUELO ✦' : '✦ COFRE DEL PANTEÓN ✦';
+    document.getElementById('chest-modal-title').textContent =
+      source.sourceType === 'ground' ? 'INSPECCIONAR ARMA' : 'ARMA DIVINA ENCONTRADA';
 
     const fRarity = RARITY_INFO[found.rarity] || RARITY_INFO.common;
     const cRarity = RARITY_INFO[current.rarity] || RARITY_INFO.starter;
@@ -352,20 +384,38 @@ export class ScreenManager {
     this.game.setState(GAME_STATES.CHEST_MODAL);
   }
 
-  _confirmChestEquip(intoEmptySlot) {
-    if (!this.activeChestRef) return;
-    const ch = this.activeChestRef;
-    this.game.player.equipWeapon(ch.weapon, intoEmptySlot);
-    ch.opened = true;
-    if (ch.mesh.userData.lid) ch.mesh.userData.lid.rotation.x = -1.1;
-    if (ch.mesh.userData.glow) ch.mesh.userData.glow.visible = false;
+  _confirmWeaponEquip(intoEmptySlot) {
+    if (!this.activeWeaponSource) return;
+    const { sourceType, ref, weapon } = this.activeWeaponSource;
+    const player = this.game.player;
+    const willReplaceHeld = !(intoEmptySlot && !player.weapons[1]);
+    const discardedWeapon = willReplaceHeld ? { ...player.getActiveWeapon() } : null;
+
+    player.equipWeapon(weapon, intoEmptySlot);
+
+    if (sourceType === 'chest') {
+      ref.opened = true;
+      if (ref.mesh.userData.lid) ref.mesh.userData.lid.rotation.x = -1.1;
+      if (ref.mesh.userData.glow) ref.mesh.userData.glow.visible = false;
+    } else if (sourceType === 'ground') {
+      this.game.dungeon.removeGroundWeapon(ref);
+    }
+
+    // Drop the replaced/discarded weapon onto the floor so it stays usable!
+    if (discardedWeapon) {
+      const dropX = sourceType === 'ground' ? ref.x : player.x;
+      const dropZ = sourceType === 'ground' ? ref.z : player.z;
+      this.game.dungeon.spawnGroundWeapon(discardedWeapon, dropX, dropZ);
+      this.game.spawnFloatingText(dropX, 1.8, dropZ, `${discardedWeapon.name} en el suelo`, 'info');
+    }
+
     this.game.sound.playWeaponSwap();
-    this.activeChestRef = null;
+    this.activeWeaponSource = null;
     this.game.setState(GAME_STATES.PLAYING);
   }
 
   closeChestModal() {
-    this.activeChestRef = null;
+    this.activeWeaponSource = null;
     this.game.setState(GAME_STATES.PLAYING);
   }
 

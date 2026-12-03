@@ -199,21 +199,21 @@ export class HUDManager {
     // Mana bar
     const manaPct = Math.max(0, Math.min(100, (player.mana / player.maxMana) * 100));
     this.elManaFill.style.width = `${manaPct}%`;
-    this.elManaText.textContent = `${Math.floor(player.mana)}/${player.maxMana}`;
+    this.elManaText.textContent = `${Math.floor(player.mana)}`;
 
-    // Biome & Room
+    // Biome & Room (compact single pill)
     const biome = getBiome(this.game.biomeIndex);
-    this.elBiomeName.textContent = biome.name;
+    this.elBiomeName.textContent = biome.shortName;
     this.elRoomLabel.textContent = dungeon.isBossRoom
-      ? 'ARENA DEL JEFE'
-      : `SALA ${this.game.roomIndex + 1} / ${ROOMS_PER_BIOME}`;
+      ? 'JEFE'
+      : `${this.game.roomIndex + 1}/${ROOMS_PER_BIOME}`;
 
     const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
     if (remaining > 0) {
-      this.elRoomStatus.textContent = dungeon.isBossRoom ? '¡DERROTA AL TITÁN!' : `ENEMIGOS RESTANTES: ${remaining}`;
+      this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ TITÁN' : `⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
     } else {
-      this.elRoomStatus.textContent = '¡SALA DESPEJADA! AVANZA POR EL PORTAL';
+      this.elRoomStatus.textContent = '✦ Portal';
       this.elRoomStatus.classList.add('cleared');
     }
 
@@ -227,7 +227,7 @@ export class HUDManager {
       this.elBossBar.classList.add('hidden');
     }
 
-    // 2 Weapon Slots
+    // 2 Weapon Slots (clean minimal readout)
     for (let i = 0; i < 2; i++) {
       const slotEl = this.elWeaponSlots[i];
       const weapon = player.weapons[i];
@@ -237,29 +237,23 @@ export class HUDManager {
       const elName = document.getElementById(`hud-w${i}-name`);
       const elRarity = document.getElementById(`hud-w${i}-rarity`);
       const elMana = document.getElementById(`hud-w${i}-mana`);
-      const elDmg = document.getElementById(`hud-w${i}-dmg`);
-      const elCrit = document.getElementById(`hud-w${i}-crit`);
 
       if (weapon) {
         elName.textContent = weapon.name;
         const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
         elRarity.style.background = rInfo.color;
         if (weapon.manaCost === 0) {
-          elMana.textContent = '0 Maná';
+          elMana.textContent = 'Gratis';
           elMana.classList.add('free');
         } else {
           elMana.textContent = `${weapon.manaCost} ✦`;
           elMana.classList.remove('free');
         }
-        elDmg.textContent = `DMG ${weapon.damage}`;
-        elCrit.textContent = `CRIT ${Math.round((weapon.critChance + player.godConfig.stats.critBonus) * 100)}%`;
       } else {
-        elName.textContent = 'Ranura Vacía';
-        elRarity.style.background = 'rgba(255,255,255,0.18)';
+        elName.textContent = 'Vacía';
+        elRarity.style.background = 'rgba(255,255,255,0.14)';
         elMana.textContent = '—';
         elMana.classList.remove('free');
-        elDmg.textContent = '';
-        elCrit.textContent = '';
       }
     }
 
@@ -277,10 +271,10 @@ export class HUDManager {
     if (onCd) {
       const ratio = player.abilityCooldown / player.abilityMaxCooldown;
       this.elAbilityMask.style.transform = `scaleY(${Math.max(0, Math.min(1, ratio))})`;
-      this.elAbilityState.textContent = `RECARGA · ${player.abilityCooldown.toFixed(1)}s`;
+      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s`;
     } else if (!enoughMana) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `FALTA MANÁ (${ab.manaCost} ✦)`;
+      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)`;
     } else {
       this.elAbilityMask.style.transform = 'scaleY(0)';
       this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦`;
@@ -350,8 +344,22 @@ export class HUDManager {
     for (const chst of dungeon.chests) {
       if (chst.unlocked && !chst.opened) {
         const pt = toMap(chst.x, chst.z);
-        ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+        ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
       }
+    }
+
+    // Dropped ground weapons (usable)
+    for (const gw of dungeon.groundWeapons || []) {
+      const pt = toMap(gw.x, gw.z);
+      const rInfo = RARITY_INFO[gw.weapon.rarity] || RARITY_INFO.common;
+      ctx.fillStyle = rInfo.color;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y - 3.5);
+      ctx.lineTo(pt.x + 3.5, pt.y);
+      ctx.lineTo(pt.x, pt.y + 3.5);
+      ctx.lineTo(pt.x - 3.5, pt.y);
+      ctx.closePath();
+      ctx.fill();
     }
 
     // Portal
@@ -359,7 +367,7 @@ export class HUDManager {
       const pt = toMap(dungeon.portal.x, dungeon.portal.z);
       ctx.fillStyle = '#4ae3ff';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -369,7 +377,7 @@ export class HUDManager {
       if (!e.alive) continue;
       const pt = toMap(e.x, e.z);
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, e.def.isElite ? 3.5 : 2.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, e.def.isElite ? 3 : 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -378,7 +386,7 @@ export class HUDManager {
       const pt = toMap(boss.x, boss.z);
       ctx.fillStyle = '#ff9f1c';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -386,7 +394,7 @@ export class HUDManager {
     const pPt = toMap(player.x, player.z);
     ctx.fillStyle = '#42f59b';
     ctx.beginPath();
-    ctx.arc(pPt.x, pPt.y, 3.8, 0, Math.PI * 2);
+    ctx.arc(pPt.x, pPt.y, 3.4, 0, Math.PI * 2);
     ctx.fill();
   }
 }

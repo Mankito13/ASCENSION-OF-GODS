@@ -87,7 +87,7 @@
         </aside>
 
         <!-- Center: Transparent Viewport over 3D Pedestal + Quick Info -->
-        <div class="sanctuary-stage">
+        <div id="sanctuary-stage" class="sanctuary-stage">
           <div class="stage-nameplate">
             <div class="stage-god-title">
               <h2 id="stage-god-name">KRONAR</h2>
@@ -100,6 +100,7 @@
           </div>
 
           <div class="stage-footer">
+            <span class="stage-rotate-hint">⟳ Arrastra en el centro para rotar el modelo</span>
             <button id="btn-start-run" class="btn btn-primary btn-launch">
               <span>⚔ INICIAR INCURSIÓN DIVINA</span>
             </button>
@@ -161,53 +162,48 @@
       </div>
     </section>
 
-    <!-- IN-GAME HUD -->
+    <!-- IN-GAME HUD (Clean & Minimal) -->
     <section id="hud-overlay" class="hud-overlay">
-      <!-- Top-Left: God Status (HP Hits, Shield Hits, Mana) -->
+      <!-- Top-Left: Compact Vitality Cluster -->
       <div class="hud-top-left">
         <div class="hud-god-header">
           <div id="hud-god-avatar" class="hud-avatar">K</div>
-          <div class="hud-god-meta">
-            <div class="hud-name-row">
-              <strong id="hud-god-name">KRONAR</strong>
-              <span id="hud-god-lv" class="hud-lv-pill">Nv.1</span>
-            </div>
-            <div class="hud-essence-row">
-              <span>◈ <strong id="hud-run-essence">0</strong></span>
-              <span id="hud-diff-badge" class="diff-mini">NORMAL</span>
-            </div>
-          </div>
+          <strong id="hud-god-name" class="hud-god-name">KRONAR</strong>
+          <span id="hud-god-lv" class="hud-lv-pill">Nv.1</span>
+          <span class="hud-essence-chip">◈ <strong id="hud-run-essence">0</strong></span>
+          <span id="hud-diff-badge" class="diff-mini">NORMAL</span>
         </div>
 
         <div class="hud-bars">
-          <div class="hit-track">
-            <span class="track-label hp-label">♥ VIDA</span>
+          <div class="hit-track" title="Hits de Vida">
+            <span class="track-icon hp-label">♥</span>
             <div id="hud-hp-segments" class="hit-segments hp-segments"></div>
             <span id="hud-hp-text" class="track-num">6/6</span>
           </div>
-          <div class="hit-track">
-            <span class="track-label sh-label">🛡 ESCUDO</span>
+          <div class="hit-track" title="Hits de Escudo">
+            <span class="track-icon sh-label">🛡</span>
             <div id="hud-shield-segments" class="hit-segments shield-segments"></div>
             <span id="hud-shield-text" class="track-num">6/6</span>
           </div>
-          <div class="mana-track">
-            <span class="track-label mp-label">✦ MANÁ</span>
+          <div class="mana-track" title="Maná">
+            <span class="track-icon mp-label">✦</span>
             <div class="mana-bar-outer">
               <div id="hud-mana-fill" class="mana-bar-fill"></div>
             </div>
-            <span id="hud-mana-text" class="track-num">120/120</span>
+            <span id="hud-mana-text" class="track-num">120</span>
           </div>
         </div>
       </div>
 
-      <!-- Top-Center: Biome, Room & Boss HP Bar -->
+      <!-- Top-Center: Minimal Biome/Room Pill & Boss HP Bar -->
       <div class="hud-top-center">
         <div class="room-banner">
-          <span id="hud-biome-name" class="biome-name">RUINAS DEL OLIMPO SOLAR</span>
+          <span id="hud-biome-name" class="biome-name">Olimpo Solar</span>
           <span class="banner-sep">·</span>
-          <span id="hud-room-label" class="room-label">SALA 1 / 4</span>
+          <span id="hud-room-label" class="room-label">1/4</span>
+          <span class="banner-sep">·</span>
+          <span id="hud-room-status" class="room-status-inline">⚔ 4</span>
         </div>
-        <div id="hud-room-status" class="room-status-pill">ELIMINA A LOS ENEMIGOS</div>
 
         <div id="hud-boss-bar" class="boss-bar hidden">
           <div class="boss-bar-head">
@@ -220,10 +216,10 @@
         </div>
       </div>
 
-      <!-- Top-Right: Minimap & Pause/Audio -->
+      <!-- Top-Right: Compact Minimap & Quick Controls -->
       <div class="hud-top-right">
         <div class="minimap-frame">
-          <canvas id="minimap-canvas" width="136" height="104"></canvas>
+          <canvas id="minimap-canvas" width="116" height="88"></canvas>
         </div>
         <div class="hud-quick-btns">
           <button id="btn-hud-mute" class="btn btn-icon-sm" title="Audio">🔊</button>
@@ -237,60 +233,49 @@
         <kbd>E</kbd> <span id="hud-interact-text">Abrir Cofre</span>
       </div>
 
-      <!-- Bottom-Center: 2 Weapon Slots + Divine Ability -->
+      <!-- Bottom-Center: Streamlined 2 Weapon Slots + Divine Ability -->
       <div class="hud-bottom-bar">
         <div class="weapons-dock">
           <div id="hud-weapon-0" class="weapon-slot active" data-slot="0">
+            <span id="hud-w0-rarity" class="rarity-bar"></span>
             <span class="slot-key">1</span>
             <div class="weapon-slot-info">
-              <div class="weapon-slot-top">
-                <strong id="hud-w0-name">Mazo de Basalto</strong>
-                <span id="hud-w0-rarity" class="rarity-dot"></span>
-              </div>
-              <div class="weapon-slot-meta">
-                <span id="hud-w0-mana" class="mana-chip free">0 Maná</span>
-                <span id="hud-w0-dmg">DMG 28</span>
-                <span id="hud-w0-crit">CRIT 15%</span>
-              </div>
+              <strong id="hud-w0-name" class="weapon-slot-name">Mazo de Basalto</strong>
+              <span id="hud-w0-mana" class="mana-chip free">Gratis</span>
             </div>
           </div>
 
-          <button id="btn-hud-swap" class="swap-btn" title="Cambiar arma (Q / Tab / Rueda)">⇄<small>Q</small></button>
+          <button id="btn-hud-swap" class="swap-btn" title="Cambiar arma (Q / Tab / Rueda)">⇄</button>
 
           <div id="hud-weapon-1" class="weapon-slot empty" data-slot="1">
+            <span id="hud-w1-rarity" class="rarity-bar"></span>
             <span class="slot-key">2</span>
             <div class="weapon-slot-info">
-              <div class="weapon-slot-top">
-                <strong id="hud-w1-name">Ranura Vacía</strong>
-                <span id="hud-w1-rarity" class="rarity-dot"></span>
-              </div>
-              <div class="weapon-slot-meta">
-                <span id="hud-w1-mana" class="mana-chip">—</span>
-                <span id="hud-w1-dmg"></span>
-                <span id="hud-w1-crit"></span>
-              </div>
+              <strong id="hud-w1-name" class="weapon-slot-name">Vacía</strong>
+              <span id="hud-w1-mana" class="mana-chip">—</span>
             </div>
           </div>
         </div>
 
         <button id="hud-ability-btn" class="ability-dock ready">
           <div id="hud-ability-cd-mask" class="ability-cd-mask"></div>
-          <div class="ability-key">ESPACIO / RMB</div>
           <div id="hud-ability-icon" class="ability-icon">⚡</div>
           <div class="ability-meta">
             <strong id="hud-ability-name">Salto de Impacto</strong>
             <span id="hud-ability-state" class="ability-state">LISTA · 35 ✦</span>
           </div>
+          <span class="ability-key">ESPACIO</span>
         </button>
       </div>
     </section>
 
-    <!-- CHEST WEAPON INSPECTION & SWAP MODAL -->
+    <!-- CHEST / GROUND WEAPON INSPECTION & SWAP MODAL -->
     <div id="modal-chest" class="modal-backdrop hidden">
       <div class="modal-card chest-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow">✦ COFRE DEL PANTEÓN ✦</span>
-          <h2>ARMA DIVINA ENCONTRADA</h2>
+          <span id="chest-modal-eyebrow" class="chest-eyebrow">✦ COFRE DEL PANTEÓN ✦</span>
+          <h2 id="chest-modal-title">ARMA DIVINA ENCONTRADA</h2>
+          <p class="chest-drop-note">Si intercambias tu arma en mano, el arma descartada quedará en el suelo para volver a recogerla.</p>
         </div>
 
         <div class="chest-compare-grid">
