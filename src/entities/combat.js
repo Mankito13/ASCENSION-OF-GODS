@@ -705,11 +705,10 @@ export class CombatSystem {
       this.game.sound.playCrateBreak();
       this.spawnParticles(crate.x, 0.7, crate.z, 0xb4743b, 12, 6.2, 1.35);
 
-      // Loot roll: Mana orbs, Health orb, or rare Bonus Chest!
+      // Loot roll: Mana orbs, Health orb, or rare Hidden Chest (random normal chest loot)!
       const roll = Math.random();
       if (roll < 0.07) {
-        const equippedIds = this.game.player.weapons.filter(Boolean).map((w) => w.id);
-        this.game.dungeon.spawnBonusChest(crate.x, crate.z, this.game.biomeIndex, equippedIds);
+        this.game.dungeon.spawnChest(crate.x, crate.z, false);
         this.game.spawnFloatingText(crate.x, 1.8, crate.z, '¡COFRE OCULTO!', 'crit');
       } else if (roll < 0.25) {
         this.spawnPickup(crate.x, crate.z, 'hp', 1);

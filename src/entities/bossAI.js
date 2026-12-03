@@ -22,7 +22,7 @@ export class BossController {
     const def = BOSS_DEFINITIONS[Math.max(0, Math.min(BOSS_DEFINITIONS.length - 1, biomeIndex))];
     const model = createBossModel(def);
     const startX = 0;
-    const startZ = -4.5;
+    const startZ = 0;
     model.root.position.set(startX, 0, startZ);
     this.scene.add(model.root);
 
@@ -238,10 +238,16 @@ export class BossController {
       b.patternTimer = 1.8;
       game.sound.playMelee(true);
     } else if (pat === 'summon_sprouts') {
-      // Mycelia summons 2 agile spore minions + fires a protective ring
+      // Mycelia summons 2 agile biome spore minions + fires a protective ring
       for (let i = 0; i < 2; i++) {
         const a = Math.random() * Math.PI * 2;
-        game.enemyManager.spawnMinion('melee_basic', b.x + Math.cos(a) * 2.6, b.z + Math.sin(a) * 2.6, diffSettings, b.def.biomeIndex);
+        game.enemyManager.spawnMinion(
+          b.def.minionType || 'spore_melee',
+          b.x + Math.cos(a) * 2.6,
+          b.z + Math.sin(a) * 2.6,
+          diffSettings,
+          b.def.biomeIndex
+        );
       }
       this._fireRing(b, 12, 8.8 * diffSettings.bulletSpeedMult, 0, game);
       b.patternTimer = 2.4;

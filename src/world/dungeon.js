@@ -1,11 +1,21 @@
-// Procedural Dungeon Room Builder (Floors, Walls, Water/Abyss, Bushes, Crates, Chests, Portals)
+// Procedural Dungeon Room Builder for Multi-Room Connected Floors
+// Supports N/S/E/W Doorways, Magical Combat Lock Barriers, Persistent Room State,
+// Normal Random Chests, Guaranteed-Weapon Boss Chests, Ground Weapons & Ground Potions.
 
 import * as THREE from 'three';
-import { TILE_SIZE, TILE_TYPES, ROOMS_PER_BIOME, RARITY_INFO } from '../core/constants.js';
+import { TILE_SIZE, TILE_TYPES, RARITY_INFO, ROOM_TYPES } from '../core/constants.js';
 import { getBiome } from './biomes.js';
 import { getFloorTexture, getWallTexture, getHazardTexture, getRuneRingTexture } from '../core/textures.js';
-import { createCrateMesh, createChestMesh, createPortalMesh, createWeaponMesh, createToonMat, addOutline } from '../entities/models.js';
-import { rollChestWeapon } from '../data/weapons.js';
+import {
+  createCrateMesh,
+  createChestMesh,
+  createBossChestMesh,
+  createPotionMesh,
+  createPortalMesh,
+  createWeaponMesh,
+  createToonMat,
+  addOutline,
+} from '../entities/models.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
 
 export class DungeonRoom {
@@ -14,22 +24,57 @@ export class DungeonRoom {
     this.cols = 17;
     this.rows = 13;
     this.biomeIndex = 0;
-    this.roomIndex = 0;
+    this.roomNode = null;
     this.isBossRoom = false;
 
     this.grid = [];
-    this.wallBoxes = [];    // Blocks movement AND projectiles
-    this.hazardBoxes = [];  // Blocks movement ONLY (projectiles fly over water/abyss/lava)
-    this.bushZones = [];    // Walkable cover bushes (Zephyrion speed / Seleneira detection)
-    this.crates = [];       // Destructible crates
-    this.chests = [];       // Interactive weapon/reward chests
-    this.groundWeapons = []; // Discarded weapons lying on the floor, still usable!
-    this.portal = null;     // Advance portal (activates when room is cleared)
-    this.healShrine = null; // Pre-boss sanctuary fountain
+    this.wallBoxes = [];      // Blocks movement AND projectiles
+    this.hazardBoxes = [];    // Blocks movement ONLY (projectiles fly over water/abyss/lava)
+    this.doorBoxes = [];      // Active solid barrier boxes ONLY while doorsLocked === true
+    this.doorBarriers = [];   // Visual energy barrier meshes on doorways
+    this.doorTriggers = [];   // { dir, targetKey, minX, maxX, minZ, maxZ }
+    this.doorsLocked = false;
+
+    this.bushZones = [];
+    this.crates = [];
+    this.chests = [];         // { x, z, isBossChest, opened, unlocked, mesh }
+    this.groundWeapons = [];  // { x, z, weapon, mesh, wVisual, glowRing, phase }
+    this.groundPotions = [];  // { x, z, kind: 'hp'|'mana', mesh, phase }
+    this.portal = null;
+    this.healShrine = null;
     this.cleared = false;
     this.hazardMaterial = null;
     this.spawnPoints = [];
     this.playerSpawn = { x: 0, z: 0 };
+  }
+
+  /**
+   * Saves mutable room contents back into the FloorMap's roomNode before leaving the room.
+   */
+  saveStateToNode() {
+    if (!this.roomNode) return;
+    this.roomNode.cleared = this.cleared;
+    this.roomNode.cratesState = this.crates.map((c) => c.alive);
+    this.roomNode.chestsData = this.chests.map((ch) => ({
+      x: ch.x,
+      z: ch.z,
+      isBossChest: ch.isBossChest,
+      opened: ch.opened,
+      unlocked: ch.unlocked,
+    }));
+    this.roomNode.groundWeaponsData = this.groundWeapons.map((gw) => ({
+      x: gw.x,
+      z: gw.z,
+      weapon: { ...gw.weapon },
+    }));
+    this.roomNode.groundPotionsData = this.groundPotions.map((gp) => ({
+      x: gp.x,
+      z: gp.z,
+      kind: gp.kind,
+    }));
+    if (this.healShrine) {
+      this.roomNode.healShrineUsed = this.healShrine.used;
+    }
   }
 
   clearScene() {
@@ -57,10 +102,15 @@ export class DungeonRoom {
     this.grid = [];
     this.wallBoxes = [];
     this.hazardBoxes = [];
+    this.doorBoxes = [];
+    this.doorBarriers = [];
+    this.doorTriggers = [];
+    this.doorsLocked = false;
     this.bushZones = [];
     this.crates = [];
     this.chests = [];
     this.groundWeapons = [];
+    this.groundPotions = [];
     this.portal = null;
     this.healShrine = null;
     this.spawnPoints = [];
@@ -76,78 +126,104 @@ export class DungeonRoom {
     };
   }
 
-  build(biomeIndex, roomIndex, equippedWeaponIds = []) {
+  getDoorEntrySpawn(enteredFromDir) {
+    const midC = Math.floor(this.cols / 2);
+    const midR = Math.floor(this.rows / 2);
+    if (enteredFromDir === 'N') return this.gridToWorld(midC, 2);
+    if (enteredFromDir === 'S') return this.gridToWorld(midC, this.rows - 3);
+    if (enteredFromDir === 'W') return this.gridToWorld(2, midR);
+    if (enteredFromDir === 'E') return this.gridToWorld(this.cols - 3, midR);
+    return this.gridToWorld(midC, midR);
+  }
+
+  buildFromNode(biomeIndex, roomNode, enteredFromDir = null) {
     this.clearScene();
     this.biomeIndex = biomeIndex;
-    this.roomIndex = roomIndex;
-    this.isBossRoom = roomIndex === ROOMS_PER_BIOME - 1;
+    this.roomNode = roomNode;
+    this.isBossRoom = roomNode.type === ROOM_TYPES.BOSS;
+    this.cleared = roomNode.cleared;
 
     const biome = getBiome(biomeIndex);
     this.cols = this.isBossRoom ? 21 : 17;
     this.rows = this.isBossRoom ? 15 : 13;
 
-    // Initialize grid with perimeter walls
-    this.grid = Array.from({ length: this.rows }, (_, r) =>
-      Array.from({ length: this.cols }, (_, c) =>
-        r === 0 || r === this.rows - 1 || c === 0 || c === this.cols - 1
-          ? TILE_TYPES.WALL
-          : TILE_TYPES.FLOOR
-      )
-    );
-
     const midC = Math.floor(this.cols / 2);
     const midR = Math.floor(this.rows / 2);
 
-    // Player spawns near south center
-    this.playerSpawn = this.gridToWorld(midC, this.rows - 3);
+    // Build perimeter walls with 3-tile wide doorway cutouts wherever a neighbor exists
+    this.grid = Array.from({ length: this.rows }, (_, r) =>
+      Array.from({ length: this.cols }, (_, c) => {
+        const isTop = r === 0;
+        const isBot = r === this.rows - 1;
+        const isLeft = c === 0;
+        const isRight = c === this.cols - 1;
+        if (!isTop && !isBot && !isLeft && !isRight) return TILE_TYPES.FLOOR;
 
-    // Choose architectural layout template for readability & tactical cover
+        if (isTop && roomNode.doors.N && Math.abs(c - midC) <= 1) return TILE_TYPES.FLOOR;
+        if (isBot && roomNode.doors.S && Math.abs(c - midC) <= 1) return TILE_TYPES.FLOOR;
+        if (isLeft && roomNode.doors.W && Math.abs(r - midR) <= 1) return TILE_TYPES.FLOOR;
+        if (isRight && roomNode.doors.E && Math.abs(r - midR) <= 1) return TILE_TYPES.FLOOR;
+        return TILE_TYPES.WALL;
+      })
+    );
+
+    this.playerSpawn = this.getDoorEntrySpawn(enteredFromDir);
+
+    // Interior layout based on room type & deterministic room variant
     if (this.isBossRoom) {
-      // Wide Boss Arena with 4 corner pillars + safe perimeter
       const pCoords = [
         [4, 4], [this.cols - 5, 4],
         [4, this.rows - 5], [this.cols - 5, this.rows - 5],
       ];
-      for (const [c, r] of pCoords) {
-        this.grid[r][c] = TILE_TYPES.WALL;
-      }
-      // Corner cover bushes for Zephyrion / Seleneira synergy
+      for (const [c, r] of pCoords) this.grid[r][c] = TILE_TYPES.WALL;
+      this.grid[2][2] = TILE_TYPES.BUSH;
+      this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
+      this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
+      this.grid[this.rows - 3][this.cols - 3] = TILE_TYPES.BUSH;
+    } else if (roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE) {
+      // Clean ornamental side corners so doors & center are completely open
       this.grid[2][2] = TILE_TYPES.BUSH;
       this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][this.cols - 3] = TILE_TYPES.BUSH;
     } else {
-      const pattern = (biomeIndex * 3 + roomIndex) % 3;
+      const pattern = roomNode.layoutVariant % 4;
       if (pattern === 0) {
-        // Twin flanking water/abyss pools + central pillars
         for (let r = 4; r <= this.rows - 5; r++) {
           this.grid[r][3] = TILE_TYPES.WATER;
           this.grid[r][this.cols - 4] = TILE_TYPES.WATER;
         }
-        this.grid[midR][midC - 2] = TILE_TYPES.WALL;
-        this.grid[midR][midC + 2] = TILE_TYPES.WALL;
+        this.grid[midR - 2][midC - 2] = TILE_TYPES.WALL;
+        this.grid[midR - 2][midC + 2] = TILE_TYPES.WALL;
+        this.grid[midR + 2][midC - 2] = TILE_TYPES.WALL;
+        this.grid[midR + 2][midC + 2] = TILE_TYPES.WALL;
         this.grid[3][midC] = TILE_TYPES.BUSH;
-        this.grid[midR][2] = TILE_TYPES.BUSH;
-        this.grid[midR][this.cols - 3] = TILE_TYPES.BUSH;
       } else if (pattern === 1) {
-        // Four-quadrant pillars + central hazard channel with wide bridges
         this.grid[4][5] = TILE_TYPES.WALL;
         this.grid[4][this.cols - 6] = TILE_TYPES.WALL;
         this.grid[this.rows - 5][5] = TILE_TYPES.WALL;
         this.grid[this.rows - 5][this.cols - 6] = TILE_TYPES.WALL;
-        this.grid[midR][midC - 1] = TILE_TYPES.WATER;
-        this.grid[midR][midC + 1] = TILE_TYPES.WATER;
+        this.grid[midR][midC - 2] = TILE_TYPES.WATER;
+        this.grid[midR][midC + 2] = TILE_TYPES.WATER;
         this.grid[midR - 2][midC] = TILE_TYPES.BUSH;
         this.grid[midR + 2][midC] = TILE_TYPES.BUSH;
-      } else {
-        // Diagonal tactical pillars + side hazard alcoves + bushes
+      } else if (pattern === 2) {
         this.grid[4][4] = TILE_TYPES.WALL;
         this.grid[this.rows - 5][this.cols - 5] = TILE_TYPES.WALL;
         this.grid[4][this.cols - 5] = TILE_TYPES.WATER;
         this.grid[this.rows - 5][4] = TILE_TYPES.WATER;
         this.grid[midR][4] = TILE_TYPES.BUSH;
         this.grid[midR][this.cols - 5] = TILE_TYPES.BUSH;
+      } else {
+        // Central water cross corners + tactical cover pillars
+        this.grid[3][3] = TILE_TYPES.WATER;
+        this.grid[3][this.cols - 4] = TILE_TYPES.WATER;
+        this.grid[this.rows - 4][3] = TILE_TYPES.WATER;
+        this.grid[this.rows - 4][this.cols - 4] = TILE_TYPES.WATER;
+        this.grid[midR][midC - 3] = TILE_TYPES.WALL;
+        this.grid[midR][midC + 3] = TILE_TYPES.WALL;
         this.grid[3][midC] = TILE_TYPES.BUSH;
+        this.grid[this.rows - 4][midC] = TILE_TYPES.BUSH;
       }
     }
 
@@ -164,7 +240,7 @@ export class DungeonRoom {
     floorMesh.receiveShadow = true;
     this.group.add(floorMesh);
 
-    // Wall & Hazard & Bush Meshes
+    // Wall, Hazard, and Bush Meshes
     const wallTex = getWallTexture(biome.id, biome.wallTop, biome.wallBrick, biome.wallTrim);
     const wallMat = new THREE.MeshToonMaterial({ map: wallTex });
     const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 2.2, TILE_SIZE);
@@ -212,7 +288,7 @@ export class DungeonRoom {
           const bushGroup = new THREE.Group();
           for (let i = 0; i < 3; i++) {
             const puff = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 - i * 0.08, 0), bushMat), 1.06);
-            puff.position.set((i - 1) * 0.38, 0.45 + (i === 1 ? 0.18 : 0), (i % 2 === 0 ? -0.15 : 0.18));
+            puff.position.set((i - 1) * 0.38, 0.45 + (i === 1 ? 0.18 : 0), i % 2 === 0 ? -0.15 : 0.18);
             bushGroup.add(puff);
           }
           bushGroup.position.set(pos.x, 0, pos.z);
@@ -222,9 +298,14 @@ export class DungeonRoom {
       }
     }
 
-    // Destructible Crates placed symmetrically in safe floor tiles
+    // Build Doorways, Glowing Floor Chevrons, Triggers & Magical Combat Barriers
+    this._buildDoorways(roomNode, midC, midR);
+
+    // Destructible Crates (restoring saved broken state if returning to visited room)
     const crateCandidates = this.isBossRoom
       ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
+      : roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE
+      ? [[3, 3], [this.cols - 4, 3], [3, this.rows - 4], [this.cols - 4, this.rows - 4]]
       : [
           [2, 2], [this.cols - 3, 2],
           [midC - 3, midR - 2], [midC + 3, midR - 2],
@@ -232,13 +313,15 @@ export class DungeonRoom {
           [2, this.rows - 3], [this.cols - 3, this.rows - 3],
         ];
 
+    let crateIdx = 0;
     for (const [c, r] of crateCandidates) {
       if (this.grid[r] && this.grid[r][c] === TILE_TYPES.FLOOR) {
         const pos = this.gridToWorld(c, r);
-        // Ensure not right on player spawn
-        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 2.6) continue;
+        const alive = roomNode.cratesState ? Boolean(roomNode.cratesState[crateIdx]) : true;
+        crateIdx++;
         const mesh = createCrateMesh();
         mesh.position.set(pos.x, 0.66, pos.z);
+        mesh.visible = alive;
         this.group.add(mesh);
         this.crates.push({
           x: pos.x,
@@ -246,77 +329,211 @@ export class DungeonRoom {
           hp: 28,
           maxHp: 28,
           radius: 0.72,
-          alive: true,
+          alive,
           mesh,
           flashTimer: 0,
         });
       }
     }
 
-    // Place a Weapon Chest in combat rooms: Room 0 has an immediately accessible starter chest near entry,
-    // while Rooms 1 & 2 unlock their reward chest once enemies are cleared.
-    if (!this.isBossRoom && (roomIndex === 0 || roomIndex === 1 || roomIndex === 2)) {
-      const chestPos = roomIndex === 0
-        ? this.gridToWorld(midC - 3, this.rows - 3)
-        : this.gridToWorld(midC, 3);
-      const chestMesh = createChestMesh();
-      chestMesh.position.set(chestPos.x, 0, chestPos.z);
-      chestMesh.visible = roomIndex === 0;
-      this.group.add(chestMesh);
-      const weapon = rollChestWeapon(biomeIndex, equippedWeaponIds);
-      this.chests.push({
-        x: chestPos.x,
-        z: chestPos.z,
-        opened: false,
-        unlocked: roomIndex === 0,
-        weapon,
-        mesh: chestMesh,
-      });
+    // Initialize or restore Room Chests, Ground Weapons, Ground Potions
+    if (!roomNode.initializedContents) {
+      roomNode.initializedContents = true;
+      if (roomNode.type === ROOM_TYPES.TREASURE) {
+        // Safe Treasure side-room always has 1 Normal Random Chest!
+        const cPos = this.gridToWorld(midC, midR);
+        roomNode.chestsData.push({
+          x: cPos.x,
+          z: cPos.z,
+          isBossChest: false,
+          opened: false,
+          unlocked: true,
+        });
+      } else if (roomNode.type === ROOM_TYPES.COMBAT && Math.random() < 0.55) {
+        // 55% of combat rooms reward a Normal Random Chest when cleared!
+        const cPos = this.gridToWorld(midC, midR);
+        roomNode.chestsData.push({
+          x: cPos.x,
+          z: cPos.z,
+          isBossChest: false,
+          opened: false,
+          unlocked: false,
+        });
+      }
     }
 
-    // Pre-boss room (index 2) also has a Healing Fountain
-    if (roomIndex === ROOMS_PER_BIOME - 2) {
-      const shrinePos = this.gridToWorld(midC + 3, 2);
+    for (const cd of roomNode.chestsData) {
+      this._createChestInstance(cd);
+    }
+    for (const gwd of roomNode.groundWeaponsData) {
+      this.spawnGroundWeapon(gwd.weapon, gwd.x, gwd.z);
+    }
+    for (const gpd of roomNode.groundPotionsData) {
+      this.spawnGroundPotion(gpd.kind, gpd.x, gpd.z);
+    }
+
+    // Healing Fountain in Boss-Level Treasure Room
+    if (roomNode.hasHealShrine) {
+      const shrinePos = this.gridToWorld(midC + 3, midR);
       const shrineGroup = new THREE.Group();
       const base = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 0.5, 10), createToonMat(0xd9ccb0)));
       base.position.y = 0.25;
       const orb = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), createToonMat(0x42f59b, 0x42f59b, 0.5)));
       orb.position.y = 1.25;
+      orb.visible = !roomNode.healShrineUsed;
       shrineGroup.add(base, orb);
       shrineGroup.position.set(shrinePos.x, 0, shrinePos.z);
       this.group.add(shrineGroup);
-      this.healShrine = { x: shrinePos.x, z: shrinePos.z, used: false, mesh: shrineGroup, orb };
+      this.healShrine = {
+        x: shrinePos.x,
+        z: shrinePos.z,
+        used: Boolean(roomNode.healShrineUsed),
+        mesh: shrineGroup,
+        orb,
+      };
     }
 
-    // Advance Portal at north center (activates once room is cleared)
-    const portalPos = this.gridToWorld(midC, 1);
-    const portalMesh = createPortalMesh();
-    portalMesh.position.set(portalPos.x, 0, portalPos.z + 0.65);
-    portalMesh.visible = false;
-    this.group.add(portalMesh);
-    this.portal = {
-      x: portalPos.x,
-      z: portalPos.z + 0.65,
-      active: false,
-      mesh: portalMesh,
-    };
+    // Level Advance Portal (only exists in PORTAL rooms and BOSS arenas, activates once cleared!)
+    if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
+      const pPos = this.gridToWorld(midC, midR - 1);
+      const portalMesh = createPortalMesh();
+      portalMesh.position.set(pPos.x, 0, pPos.z);
+      portalMesh.visible = this.cleared;
+      this.group.add(portalMesh);
+      this.portal = {
+        x: pPos.x,
+        z: pPos.z,
+        active: this.cleared,
+        mesh: portalMesh,
+      };
+    }
 
-    // Collect valid enemy spawn points away from player spawn
-    for (let r = 2; r < this.rows - 3; r++) {
+    // Collect valid enemy spawn points safely away from walls, crates, and doorway entry
+    for (let r = 2; r < this.rows - 2; r++) {
       for (let c = 2; c < this.cols - 2; c++) {
         if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
         const pos = this.gridToWorld(c, r);
-        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 6.5) continue;
-        // Avoid spawning inside crates
-        const hitsCrate = this.crates.some((cr) => Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
+        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 5.5) continue;
+        const hitsCrate = this.crates.some((cr) => cr.alive && Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
         if (!hitsCrate) this.spawnPoints.push(pos);
       }
     }
   }
 
+  _buildDoorways(roomNode, midC, midR) {
+    const halfW = (this.cols * TILE_SIZE) / 2;
+    const halfH = (this.rows * TILE_SIZE) / 2;
+    const doorSpan = TILE_SIZE * 3;
+    const barrierMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b5c,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+    });
+    const floorGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x4ae3ff,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    const specs = [
+      { dir: 'N', x: 0, z: -halfH + TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, trigZ: -halfH + 0.85, horiz: true },
+      { dir: 'S', x: 0, z: halfH - TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, trigZ: halfH - 0.85, horiz: true },
+      { dir: 'W', x: -halfW + TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, trigX: -halfW + 0.85, horiz: false },
+      { dir: 'E', x: halfW - TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, trigX: halfW - 0.85, horiz: false },
+    ];
+
+    for (const s of specs) {
+      const targetKey = roomNode.doors[s.dir];
+      if (!targetKey) continue;
+
+      // Subtle glowing threshold floor strip so open doors are unmistakably legible
+      const pad = new THREE.Mesh(
+        new THREE.PlaneGeometry(s.horiz ? doorSpan - 0.2 : TILE_SIZE * 0.9, s.horiz ? TILE_SIZE * 0.9 : doorSpan - 0.2),
+        floorGlowMat.clone()
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(s.x, 0.05, s.z);
+      this.group.add(pad);
+
+      // Magical Lock Barrier (active only while fighting in room!)
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(s.horiz ? doorSpan : 0.35, 2.0, s.horiz ? 0.35 : doorSpan),
+        barrierMat.clone()
+      );
+      bar.position.set(s.x, 1.0, s.z);
+      bar.visible = false;
+      this.group.add(bar);
+      this.doorBarriers.push({ mesh: bar, pad });
+
+      this.doorBoxes.push({
+        minX: s.x - s.w * 0.5,
+        maxX: s.x + s.w * 0.5,
+        minZ: s.z - s.d * 0.5,
+        maxZ: s.z + s.d * 0.5,
+      });
+
+      this.doorTriggers.push({
+        dir: s.dir,
+        targetKey,
+        minX: s.horiz ? -doorSpan * 0.45 : s.dir === 'W' ? -halfW : halfW - 1.35,
+        maxX: s.horiz ? doorSpan * 0.45 : s.dir === 'W' ? -halfW + 1.35 : halfW,
+        minZ: s.horiz ? (s.dir === 'N' ? -halfH : halfH - 1.35) : -doorSpan * 0.45,
+        maxZ: s.horiz ? (s.dir === 'N' ? -halfH + 1.35 : halfH) : doorSpan * 0.45,
+      });
+    }
+  }
+
+  setDoorsLocked(locked) {
+    this.doorsLocked = Boolean(locked);
+    for (const b of this.doorBarriers) {
+      b.mesh.visible = this.doorsLocked;
+      b.pad.material.color.setHex(this.doorsLocked ? 0xff3b5c : 0x4ae3ff);
+    }
+  }
+
+  checkDoorTransition(player) {
+    if (this.doorsLocked || !player.alive) return null;
+    for (const trig of this.doorTriggers) {
+      if (
+        player.x >= trig.minX &&
+        player.x <= trig.maxX &&
+        player.z >= trig.minZ &&
+        player.z <= trig.maxZ
+      ) {
+        return { dir: trig.dir, targetKey: trig.targetKey };
+      }
+    }
+    return null;
+  }
+
+  _createChestInstance(data) {
+    const chestMesh = data.isBossChest ? createBossChestMesh() : createChestMesh();
+    chestMesh.position.set(data.x, 0, data.z);
+    chestMesh.visible = data.unlocked;
+    if (data.opened) {
+      if (chestMesh.userData.lid) chestMesh.userData.lid.rotation.x = -1.1;
+      if (chestMesh.userData.glow) chestMesh.userData.glow.visible = false;
+    }
+    this.group.add(chestMesh);
+    const entry = {
+      x: data.x,
+      z: data.z,
+      isBossChest: Boolean(data.isBossChest),
+      opened: Boolean(data.opened),
+      unlocked: Boolean(data.unlocked),
+      mesh: chestMesh,
+    };
+    this.chests.push(entry);
+    return entry;
+  }
+
   unlockClearRewards() {
     if (this.cleared) return;
     this.cleared = true;
+    this.setDoorsLocked(false);
     if (this.portal) {
       this.portal.active = true;
       this.portal.mesh.visible = true;
@@ -325,20 +542,16 @@ export class DungeonRoom {
       ch.unlocked = true;
       ch.mesh.visible = true;
     }
+    if (this.roomNode) this.roomNode.cleared = true;
   }
 
-  spawnBonusChest(x, z, biomeIndex, excludeIds = []) {
-    const chestMesh = createChestMesh();
-    chestMesh.position.set(x, 0, z);
-    this.group.add(chestMesh);
-    const weapon = rollChestWeapon(biomeIndex, excludeIds);
-    this.chests.push({
+  spawnChest(x, z, isBossChest = false) {
+    return this._createChestInstance({
       x,
       z,
+      isBossChest,
       opened: false,
       unlocked: true,
-      weapon,
-      mesh: chestMesh,
     });
   }
 
@@ -384,21 +597,45 @@ export class DungeonRoom {
   removeGroundWeapon(gw) {
     const idx = this.groundWeapons.indexOf(gw);
     if (idx !== -1) this.groundWeapons.splice(idx, 1);
-    if (gw.mesh) {
-      this.group.remove(gw.mesh);
-      const geos = new Set();
-      const mats = new Set();
-      gw.mesh.traverse((obj) => {
-        if (obj.geometry && !geos.has(obj.geometry)) {
-          obj.geometry.dispose();
-          geos.add(obj.geometry);
-        }
-        if (obj.material && !Array.isArray(obj.material) && !obj.userData.isOutline && !mats.has(obj.material)) {
-          obj.material.dispose();
-          mats.add(obj.material);
-        }
-      });
-    }
+    this._disposeGroup(gw.mesh);
+  }
+
+  spawnGroundPotion(kind, x, z) {
+    const mesh = createPotionMesh(kind);
+    mesh.position.set(x, 0, z);
+    this.group.add(mesh);
+    const entry = {
+      x,
+      z,
+      kind, // 'hp' | 'mana'
+      mesh,
+      phase: Math.random() * Math.PI * 2,
+    };
+    this.groundPotions.push(entry);
+    return entry;
+  }
+
+  removeGroundPotion(gp) {
+    const idx = this.groundPotions.indexOf(gp);
+    if (idx !== -1) this.groundPotions.splice(idx, 1);
+    this._disposeGroup(gp.mesh);
+  }
+
+  _disposeGroup(rootMesh) {
+    if (!rootMesh) return;
+    this.group.remove(rootMesh);
+    const geos = new Set();
+    const mats = new Set();
+    rootMesh.traverse((obj) => {
+      if (obj.geometry && !geos.has(obj.geometry)) {
+        obj.geometry.dispose();
+        geos.add(obj.geometry);
+      }
+      if (obj.material && !Array.isArray(obj.material) && !obj.userData.isOutline && !mats.has(obj.material)) {
+        obj.material.dispose();
+        mats.add(obj.material);
+      }
+    });
   }
 
   update(dt, time) {
@@ -410,6 +647,10 @@ export class DungeonRoom {
       this.portal.mesh.userData.vortex.rotation.z += dt * 2.2;
       this.portal.mesh.userData.floorGlow.rotation.z -= dt * 1.4;
     }
+    if (this.doorsLocked) {
+      const pulse = 0.52 + Math.sin(time * 8.0) * 0.2;
+      for (const b of this.doorBarriers) b.mesh.material.opacity = pulse;
+    }
     for (const ch of this.chests) {
       if (ch.unlocked && !ch.opened && ch.mesh.userData.glow) {
         ch.mesh.userData.glow.rotation.z += dt * 1.2;
@@ -419,6 +660,11 @@ export class DungeonRoom {
       gw.wVisual.rotation.y += dt * 2.1;
       gw.wVisual.position.y = 0.72 + Math.sin(time * 3.4 + gw.phase) * 0.14;
       gw.glowRing.rotation.z -= dt * 1.3;
+    }
+    for (const gp of this.groundPotions) {
+      gp.mesh.userData.flask.rotation.y += dt * 2.2;
+      gp.mesh.userData.flask.position.y = Math.sin(time * 3.8 + gp.phase) * 0.12;
+      gp.mesh.userData.glow.rotation.z += dt * 1.4;
     }
     if (this.healShrine && !this.healShrine.used) {
       this.healShrine.orb.rotation.y += dt * 2.0;
@@ -433,13 +679,20 @@ export class DungeonRoom {
   }
 
   /**
-   * Sliding movement collision against walls, water/abyss hazards, and living crates.
+   * Sliding movement collision against walls, locked door barriers, water/abyss hazards, and living crates.
    */
   resolveEntityCollision(pos, radius) {
-    // 2 iterations ensure clean corner sliding with zero sticking
+    const halfW = (this.cols * TILE_SIZE) / 2;
+    const halfH = (this.rows * TILE_SIZE) / 2;
+
     for (let iter = 0; iter < 2; iter++) {
       for (const box of this.wallBoxes) {
         resolveCircleAABB(pos, radius, box.minX, box.maxX, box.minZ, box.maxZ);
+      }
+      if (this.doorsLocked) {
+        for (const box of this.doorBoxes) {
+          resolveCircleAABB(pos, radius, box.minX, box.maxX, box.minZ, box.maxZ);
+        }
       }
       for (const box of this.hazardBoxes) {
         resolveCircleAABB(pos, radius, box.minX, box.maxX, box.minZ, box.maxZ);
@@ -450,23 +703,32 @@ export class DungeonRoom {
         resolveCircleAABB(pos, radius, cr.x - r, cr.x + r, cr.z - r, cr.z + r);
       }
     }
+
+    // Clamp to outer room boundary so entity can never escape through an open doorway past bounds
+    pos.x = Math.max(-halfW + radius, Math.min(halfW - radius, pos.x));
+    pos.z = Math.max(-halfH + radius, Math.min(halfH - radius, pos.z));
   }
 
-  /**
-   * Checks if a projectile hits a solid wall (water/abyss does NOT block projectiles!).
-   */
   projectileHitsWall(x, z, radius = 0.2) {
+    const halfW = (this.cols * TILE_SIZE) / 2;
+    const halfH = (this.rows * TILE_SIZE) / 2;
+    if (Math.abs(x) > halfW || Math.abs(z) > halfH) return true;
+
     for (const box of this.wallBoxes) {
       if (circleIntersectsAABB(x, z, radius, box.minX, box.maxX, box.minZ, box.maxZ)) {
         return true;
       }
     }
+    if (this.doorsLocked) {
+      for (const box of this.doorBoxes) {
+        if (circleIntersectsAABB(x, z, radius, box.minX, box.maxX, box.minZ, box.maxZ)) {
+          return true;
+        }
+      }
+    }
     return false;
   }
 
-  /**
-   * Simple line-of-sight check between two points against walls (used for auto-aim visibility).
-   */
   hasLineOfSight(ax, az, bx, bz) {
     const dist = Math.hypot(bx - ax, bz - az);
     const steps = Math.max(2, Math.ceil(dist / 0.8));

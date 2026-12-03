@@ -1,4 +1,4 @@
-// 3 Distinct Mythic Biomes for "Incursión Divina"
+// 3 Distinct Mythic Biomes for "Incursión Divina" with biome-specific weighted enemy pools
 
 export const BIOMES = [
   {
@@ -22,7 +22,13 @@ export const BIOMES = [
     hazardHi: 'rgba(255,255,255,0.45)',
     hazardEmissive: 0x0a4d78,
     bushColor: 0x3da35d,
-    enemyPool: ['melee_basic', 'archer_basic', 'melee_elite'],
+    enemyCountRange: [3, 5],
+    enemyPool: [
+      { id: 'olympus_melee', weight: 42 },
+      { id: 'olympus_archer', weight: 38 },
+      { id: 'olympus_elite_melee', weight: 12 },
+      { id: 'olympus_elite_archer', weight: 8 },
+    ],
   },
   {
     id: 'sporewood',
@@ -45,7 +51,13 @@ export const BIOMES = [
     hazardHi: 'rgba(130,255,220,0.42)',
     hazardEmissive: 0x2e0f59,
     bushColor: 0x52b788,
-    enemyPool: ['melee_basic', 'archer_basic', 'melee_elite', 'archer_elite'],
+    enemyCountRange: [4, 6],
+    enemyPool: [
+      { id: 'spore_melee', weight: 38 },
+      { id: 'spore_archer', weight: 34 },
+      { id: 'spore_elite_melee', weight: 15 },
+      { id: 'spore_elite_archer', weight: 13 },
+    ],
   },
   {
     id: 'obsidian_forge',
@@ -68,7 +80,13 @@ export const BIOMES = [
     hazardHi: 'rgba(255,235,120,0.65)',
     hazardEmissive: 0xcc3300,
     bushColor: 0x7b3b2d,
-    enemyPool: ['melee_basic', 'archer_basic', 'melee_elite', 'archer_elite', 'ember_caster'],
+    enemyCountRange: [5, 7],
+    enemyPool: [
+      { id: 'forge_melee', weight: 34 },
+      { id: 'forge_archer', weight: 30 },
+      { id: 'forge_elite_melee', weight: 18 },
+      { id: 'forge_elite_caster', weight: 18 },
+    ],
   },
 ];
 

@@ -77,5 +77,21 @@ export const UPGRADE_COSTS = {
   WEAPON_FORGE: 360,
 };
 
-export const ROOMS_PER_BIOME = 4; // 3 combat/treasure rooms + 1 Boss Arena
+export const LEVELS_PER_BIOME = 3; // e.g. 1-1, 1-2 (exploration + Portal), 1-3 (exploration + Boss)
 export const TOTAL_BIOMES = 3;
+
+export const ROOM_TYPES = {
+  START: 'start',
+  COMBAT: 'combat',
+  TREASURE: 'treasure',
+  PORTAL: 'portal',
+  BOSS: 'boss',
+};
+
+export const OPPOSITE_DIR = {
+  N: 'S',
+  S: 'N',
+  E: 'W',
+  W: 'E',
+};
+

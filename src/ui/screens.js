@@ -317,12 +317,22 @@ export class ScreenManager {
   }
 
   // ==================== CHEST & GROUND WEAPON INSPECTION & COMPARISON ====================
-  openChestModal(chest) {
-    this.openWeaponModal({ sourceType: 'chest', ref: chest, weapon: chest.weapon });
+  openChestWeaponModal(chest, weapon) {
+    this.openWeaponModal({
+      sourceType: 'chest',
+      ref: chest,
+      weapon,
+      isBossChest: Boolean(chest.isBossChest),
+    });
   }
 
   openGroundWeaponModal(groundWeapon) {
-    this.openWeaponModal({ sourceType: 'ground', ref: groundWeapon, weapon: groundWeapon.weapon });
+    this.openWeaponModal({
+      sourceType: 'ground',
+      ref: groundWeapon,
+      weapon: groundWeapon.weapon,
+      isBossChest: false,
+    });
   }
 
   openWeaponModal(source) {
@@ -333,7 +343,11 @@ export class ScreenManager {
     const hasEmptySlot = !player.weapons[1];
 
     document.getElementById('chest-modal-eyebrow').textContent =
-      source.sourceType === 'ground' ? '✦ ARMA EN EL SUELO ✦' : '✦ COFRE DEL PANTEÓN ✦';
+      source.sourceType === 'ground'
+        ? '✦ ARMA EN EL SUELO ✦'
+        : source.isBossChest
+        ? '✦ COFRE DE JEFE · ARMA GARANTIZADA ✦'
+        : '✦ COFRE DEL PANTEÓN ✦';
     document.getElementById('chest-modal-title').textContent =
       source.sourceType === 'ground' ? 'INSPECCIONAR ARMA' : 'ARMA DIVINA ENCONTRADA';
 
@@ -393,11 +407,7 @@ export class ScreenManager {
 
     player.equipWeapon(weapon, intoEmptySlot);
 
-    if (sourceType === 'chest') {
-      ref.opened = true;
-      if (ref.mesh.userData.lid) ref.mesh.userData.lid.rotation.x = -1.1;
-      if (ref.mesh.userData.glow) ref.mesh.userData.glow.visible = false;
-    } else if (sourceType === 'ground') {
+    if (sourceType === 'ground') {
       this.game.dungeon.removeGroundWeapon(ref);
     }
 
@@ -415,6 +425,13 @@ export class ScreenManager {
   }
 
   closeChestModal() {
+    // If declining a weapon that just came out of an already-opened chest, leave it on the floor!
+    if (this.activeWeaponSource && this.activeWeaponSource.sourceType === 'chest') {
+      const { weapon } = this.activeWeaponSource;
+      const p = this.game.player;
+      this.game.dungeon.spawnGroundWeapon(weapon, p.x, p.z);
+      this.game.spawnFloatingText(p.x, 1.8, p.z, `${weapon.name} en el suelo`, 'info');
+    }
     this.activeWeaponSource = null;
     this.game.setState(GAME_STATES.PLAYING);
   }

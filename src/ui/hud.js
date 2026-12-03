@@ -2,7 +2,7 @@
 // Divine Ability Timer/Mana, Boss Bar, Minimap, Prompts & Floating Damage Numbers.
 
 import * as THREE from 'three';
-import { RARITY_INFO, ROOMS_PER_BIOME, TILE_TYPES } from '../core/constants.js';
+import { RARITY_INFO, ROOM_TYPES } from '../core/constants.js';
 import { getBiome } from '../world/biomes.js';
 
 export class HUDManager {
@@ -201,19 +201,21 @@ export class HUDManager {
     this.elManaFill.style.width = `${manaPct}%`;
     this.elManaText.textContent = `${Math.floor(player.mana)}`;
 
-    // Biome & Room (compact single pill)
+    // Biome & Level (e.g. "Olimpo Solar · 1-1 · ⚔ 4")
     const biome = getBiome(this.game.biomeIndex);
     this.elBiomeName.textContent = biome.shortName;
-    this.elRoomLabel.textContent = dungeon.isBossRoom
-      ? 'JEFE'
-      : `${this.game.roomIndex + 1}/${ROOMS_PER_BIOME}`;
+    this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
 
     const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
     if (remaining > 0) {
-      this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ TITÁN' : `⚔ ${remaining}`;
+      this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ JEFE' : `🔒 ⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
-    } else {
+    } else if (dungeon.portal && dungeon.portal.active) {
       this.elRoomStatus.textContent = '✦ Portal';
+      this.elRoomStatus.classList.add('cleared');
+    } else {
+      const rType = dungeon.roomNode?.type;
+      this.elRoomStatus.textContent = rType === ROOM_TYPES.TREASURE ? '★ Tesoro' : '✓ Libre';
       this.elRoomStatus.classList.add('cleared');
     }
 
@@ -288,8 +290,8 @@ export class HUDManager {
       this.elInteract.classList.add('hidden');
     }
 
-    // Draw Minimap
-    this._drawMinimap(player, dungeon, enemies, boss);
+    // Draw Fog-of-War Multi-Room Floor Minimap
+    this._drawMinimap(this.game.floorMap);
   }
 
   _syncSegments(container, current, max, cacheKey) {
@@ -308,93 +310,118 @@ export class HUDManager {
     }
   }
 
-  _drawMinimap(player, dungeon, enemies, boss) {
+  _drawMinimap(floorMap) {
     const ctx = this.minimapCtx;
     const cw = this.minimapCanvas.width;
     const ch = this.minimapCanvas.height;
     ctx.clearRect(0, 0, cw, ch);
 
-    ctx.fillStyle = '#0c1020';
+    ctx.fillStyle = '#090d1b';
     ctx.fillRect(0, 0, cw, ch);
 
-    if (!dungeon.grid || dungeon.grid.length === 0) return;
-    const cellW = cw / dungeon.cols;
-    const cellH = ch / dungeon.rows;
+    if (!floorMap || floorMap.rooms.size === 0) return;
 
-    for (let r = 0; r < dungeon.rows; r++) {
-      for (let c = 0; c < dungeon.cols; c++) {
-        const t = dungeon.grid[r][c];
-        if (t === TILE_TYPES.WALL) ctx.fillStyle = '#475273';
-        else if (t === TILE_TYPES.WATER) ctx.fillStyle = '#1b6ca8';
-        else if (t === TILE_TYPES.BUSH) ctx.fillStyle = '#2d8a5b';
-        else ctx.fillStyle = '#1d243b';
-        ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
-      }
+    const rooms = floorMap.getAllRooms().filter((r) => r.revealed);
+    if (rooms.length === 0) return;
+
+    // Center camera of minimap smoothly around all revealed rooms
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const r of rooms) {
+      if (r.gx < minX) minX = r.gx;
+      if (r.gx > maxX) maxX = r.gx;
+      if (r.gy < minY) minY = r.gy;
+      if (r.gy > maxY) maxY = r.gy;
     }
 
-    const halfW = (dungeon.cols * 2.0) / 2;
-    const halfH = (dungeon.rows * 2.0) / 2;
-    const toMap = (wx, wz) => ({
-      x: ((wx + halfW) / (halfW * 2)) * cw,
-      y: ((wz + halfH) / (halfH * 2)) * ch,
+    const spanX = Math.max(1, maxX - minX + 1);
+    const spanY = Math.max(1, maxY - minY + 1);
+    const cellStep = Math.min(20, Math.floor(Math.min((cw - 14) / spanX, (ch - 14) / spanY)));
+    const boxSize = Math.max(10, cellStep - 5);
+
+    const midGx = (minX + maxX) / 2;
+    const midGy = (minY + maxY) / 2;
+    const toScreen = (gx, gy) => ({
+      x: cw / 2 + (gx - midGx) * cellStep,
+      y: ch / 2 + (gy - midGy) * cellStep,
     });
 
-    // Chests
-    ctx.fillStyle = '#ffd15c';
-    for (const chst of dungeon.chests) {
-      if (chst.unlocked && !chst.opened) {
-        const pt = toMap(chst.x, chst.z);
-        ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
+    // 1) Draw Corridors between revealed rooms
+    ctx.strokeStyle = 'rgba(130, 165, 220, 0.45)';
+    ctx.lineWidth = 2.5;
+    for (const r of rooms) {
+      const pA = toScreen(r.gx, r.gy);
+      for (const nKey of Object.values(r.doors)) {
+        if (!nKey) continue;
+        const nb = floorMap.rooms.get(nKey);
+        if (!nb || !nb.revealed) continue;
+        if (r.key > nb.key) continue; // draw once
+        const pB = toScreen(nb.gx, nb.gy);
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
       }
     }
 
-    // Dropped ground weapons (usable)
-    for (const gw of dungeon.groundWeapons || []) {
-      const pt = toMap(gw.x, gw.z);
-      const rInfo = RARITY_INFO[gw.weapon.rarity] || RARITY_INFO.common;
-      ctx.fillStyle = rInfo.color;
-      ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y - 3.5);
-      ctx.lineTo(pt.x + 3.5, pt.y);
-      ctx.lineTo(pt.x, pt.y + 3.5);
-      ctx.lineTo(pt.x - 3.5, pt.y);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // 2) Draw Room Nodes
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${Math.max(8, Math.floor(boxSize * 0.65))}px sans-serif`;
 
-    // Portal
-    if (dungeon.portal && dungeon.portal.active) {
-      const pt = toMap(dungeon.portal.x, dungeon.portal.z);
-      ctx.fillStyle = '#4ae3ff';
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    for (const r of rooms) {
+      const pt = toScreen(r.gx, r.gy);
+      const isCurrent = r.key === floorMap.currentKey;
+      const half = boxSize / 2;
 
-    // Enemies
-    ctx.fillStyle = '#ff4d6d';
-    for (const e of enemies) {
-      if (!e.alive) continue;
-      const pt = toMap(e.x, e.z);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, e.def.isElite ? 3 : 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+      if (!r.visited) {
+        // Fog-of-war adjacent undiscovered room: dark box with "?"
+        ctx.fillStyle = '#182038';
+        ctx.strokeStyle = 'rgba(170, 195, 240, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
+        ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
+        ctx.fillStyle = '#9db2d9';
+        ctx.fillText('?', pt.x, pt.y + 0.5);
+        continue;
+      }
 
-    // Boss
-    if (boss && boss.alive) {
-      const pt = toMap(boss.x, boss.z);
-      ctx.fillStyle = '#ff9f1c';
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
+      // Visited room fill by type
+      let fill = '#2b3b63';
+      let icon = '';
+      let iconCol = '#ffffff';
 
-    // Player
-    const pPt = toMap(player.x, player.z);
-    ctx.fillStyle = '#42f59b';
-    ctx.beginPath();
-    ctx.arc(pPt.x, pPt.y, 3.4, 0, Math.PI * 2);
-    ctx.fill();
+      if (r.type === ROOM_TYPES.START) {
+        fill = '#1f5e4b';
+      } else if (r.type === ROOM_TYPES.TREASURE) {
+        fill = '#7a5a18';
+        icon = '★';
+        iconCol = '#ffd15c';
+      } else if (r.type === ROOM_TYPES.PORTAL) {
+        fill = '#135c73';
+        icon = '◎';
+        iconCol = '#4ae3ff';
+      } else if (r.type === ROOM_TYPES.BOSS) {
+        fill = '#7a192a';
+        icon = '☠';
+        iconCol = '#ff8fa3';
+      }
+
+      ctx.fillStyle = fill;
+      ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
+
+      ctx.strokeStyle = isCurrent ? '#42f59b' : r.cleared ? 'rgba(255,255,255,0.4)' : '#ff4d6d';
+      ctx.lineWidth = isCurrent ? 2 : 1;
+      ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
+
+      if (isCurrent) {
+        ctx.fillStyle = '#42f59b';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(2.5, boxSize * 0.22), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (icon) {
+        ctx.fillStyle = iconCol;
+        ctx.fillText(icon, pt.x, pt.y + 0.5);
+      }
+    }
   }
 }

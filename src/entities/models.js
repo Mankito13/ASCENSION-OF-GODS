@@ -499,6 +499,82 @@ export function createChestMesh() {
 }
 
 /**
+ * Ornate Crimson & Gold Boss Chest (100% guarantees a high-tier Weapon!).
+ */
+export function createBossChestMesh() {
+  const g = new THREE.Group();
+  const baseMat = createToonMat(0x780000);
+  const goldMat = createToonMat(0xffbe0b, 0xff9f1c, 0.42);
+  const gemMat = createToonMat(0x4ae3ff, 0x4ae3ff, 0.55);
+
+  const base = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.9, 1.18), baseMat));
+  base.position.y = 0.46;
+  const lid = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.42, 1.24), goldMat));
+  lid.position.y = 1.08;
+  const gem = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), gemMat));
+  gem.position.set(0, 0.85, 0.64);
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.9, 2.9),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ff9f1c'),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.06;
+
+  g.add(base, lid, gem, glow);
+  g.userData.lid = lid;
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Collectible 3D Potion Flask on the floor ('hp' = Ruby Health Potion, 'mana' = Sapphire Mana Potion).
+ */
+export function createPotionMesh(kind = 'hp') {
+  const g = new THREE.Group();
+  const isHp = kind === 'hp';
+  const liquidColor = isHp ? 0xff3b5c : 0x7b5cff;
+  const ringColor = isHp ? '#ff4d6d' : '#9d6bff';
+
+  const bodyMat = createToonMat(liquidColor, liquidColor, 0.42);
+  const corkMat = createToonMat(0xd4a373);
+  const neckMat = createToonMat(0xeef6ff);
+
+  const flask = new THREE.Group();
+  const bulb = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), bodyMat));
+  bulb.position.y = 0.34;
+  const neck = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.24, 8), neckMat));
+  neck.position.y = 0.68;
+  const cork = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.14, 8), corkMat));
+  cork.position.y = 0.84;
+  flask.add(bulb, neck, cork);
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.45, 1.45),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(ringColor),
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.06;
+
+  g.add(flask, glow);
+  g.userData.flask = flask;
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
  * Glowing Portal Arch to advance to the next room/biome.
  */
 export function createPortalMesh() {

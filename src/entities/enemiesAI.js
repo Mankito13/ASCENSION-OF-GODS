@@ -346,34 +346,51 @@ export class EnemyManager {
     this.enemies.length = 0;
   }
 
-  spawnRoomEnemies(dungeon, biomeIndex, roomIndex, diffSettings) {
+  spawnRoomEnemies(dungeon, biomeIndex, levelIndex, diffSettings) {
     this.clearAll();
-    if (dungeon.isBossRoom) return;
+    if (dungeon.isBossRoom || dungeon.cleared) return;
 
     const biome = getBiome(biomeIndex);
-    const baseCount = 4 + biomeIndex + roomIndex + diffSettings.extraEnemies;
+    const [minC, maxC] = biome.enemyCountRange || [3, 5];
+    const levelBonus = levelIndex; // +0 on X-1, +1 on X-2, +2 on X-3
+    const randomCount =
+      Math.floor(randRange(minC, maxC + 1)) + levelBonus + (diffSettings.extraEnemies || 0);
+
     const points = [...dungeon.spawnPoints].sort(() => Math.random() - 0.5);
+    const spawnTotal = Math.min(Math.max(2, randomCount), points.length);
 
-    for (let i = 0; i < Math.min(baseCount, points.length); i++) {
-      const pt = points[i];
-      let typeId;
-      // Guarantee balanced clear mix of basic melee + basic archer from Room 1!
-      if (i === 0) typeId = 'melee_basic';
-      else if (i === 1) typeId = 'archer_basic';
-      else if (i === baseCount - 1 && (roomIndex >= 1 || biomeIndex >= 1)) {
-        const elites = biome.enemyPool.filter((id) => ENEMY_TYPES[id].isElite);
-        typeId = elites.length > 0 ? pickRandom(elites) : 'melee_basic';
-      } else {
-        typeId = Math.random() < 0.52 ? 'melee_basic' : 'archer_basic';
+    // Filter elite weights down slightly on the very first level (1-1) so early pacing feels fair
+    const weightedPool = biome.enemyPool.map((entry) => {
+      const def = ENEMY_TYPES[entry.id];
+      const w = biomeIndex === 0 && levelIndex === 0 && def.isElite ? entry.weight * 0.35 : entry.weight;
+      return { id: entry.id, weight: w };
+    });
+
+    const pickWeighted = () => {
+      let total = 0;
+      for (const item of weightedPool) total += item.weight;
+      let roll = Math.random() * total;
+      for (const item of weightedPool) {
+        roll -= item.weight;
+        if (roll <= 0) return item.id;
       }
+      return weightedPool[0].id;
+    };
 
-      this.enemies.push(new Enemy(ENEMY_TYPES[typeId], pt.x, pt.z, diffSettings, biomeIndex, this.scene));
+    for (let i = 0; i < spawnTotal; i++) {
+      const pt = points[i];
+      const typeId = pickWeighted();
+      const def = ENEMY_TYPES[typeId];
+      if (!def) continue;
+      this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
     }
   }
 
   spawnMinion(typeId, x, z, diffSettings, biomeIndex) {
     if (this.enemies.filter((e) => e.alive).length >= 6) return;
-    const e = new Enemy(ENEMY_TYPES[typeId] || ENEMY_TYPES.melee_basic, x, z, diffSettings, biomeIndex, this.scene);
+    const fallbackId = biomeIndex === 0 ? 'olympus_melee' : biomeIndex === 1 ? 'spore_melee' : 'forge_melee';
+    const def = ENEMY_TYPES[typeId] || ENEMY_TYPES[fallbackId];
+    const e = new Enemy(def, x, z, diffSettings, biomeIndex, this.scene);
     e.maxHp = Math.round(e.maxHp * 0.55);
     e.hp = e.maxHp;
     this.enemies.push(e);
