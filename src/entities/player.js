@@ -1,0 +1,739 @@
+// Player Entity: Hits-based HP & Shield, Mana, 2 Weapon Slots, Divine Ability (Mana + Seconds CD),
+// All 5 Gods' Passives, Procedural Animations, and Dual-Aim Ground Preview.
+
+import * as THREE from 'three';
+import { PLAYER_CONFIG } from '../core/constants.js';
+import { getGodStatsAtLevel } from '../data/gods.js';
+import { getStarterWeapon } from '../data/weapons.js';
+import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
+import { clamp, angleBetween, angleDiff } from '../core/math.js';
+
+export class Player {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
+
+    this.godId = 'kronar';
+    this.godConfig = null;
+    this.level = 1;
+    this.weaponUpgraded = false;
+
+    this.x = 0;
+    this.z = 0;
+    this.radius = PLAYER_CONFIG.RADIUS;
+    this.facingAngle = -Math.PI / 2;
+    this.aimAngle = -Math.PI / 2;
+    this.aimTargetPos = { x: 0, z: 0 };
+
+    // Discrete Hit Resources
+    this.maxHp = 6;
+    this.hp = 6;
+    this.maxShield = 6;
+    this.shield = 6;
+    this.maxMana = 120;
+    this.mana = 120;
+
+    this.timeSinceDamage = 99;
+    this.shieldRegenAccum = 0;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+
+    // 2 Weapon Slots
+    this.weapons = [null, null];
+    this.activeSlot = 0;
+    this.fireCooldown = 0;
+    this.sylvanaHitCounter = 0;
+
+    // Divine Ability (starts READY = 0 cooldown!)
+    this.abilityCooldown = 0;
+    this.abilityMaxCooldown = 8;
+    this.abilityWasReady = true;
+
+    // Active Movement States (Kronar Leap / Zephyrion Dash)
+    this.leapState = null;
+    this.dashState = null;
+    this.zephyrBoostTimer = 0;
+    this.sylvanaPulseTimer = 0;
+    this.sylvanaPulseCount = 0;
+
+    // Animation timers
+    this.animTime = 0;
+    this.walkCycle = 0;
+    this.attackAnimTimer = 0;
+    this.abilityAnimTimer = 0;
+    this.alive = true;
+    this.defeatAnimTimer = 0;
+
+    this.model = null;
+    this.weaponMesh = null;
+
+    // Dual-Aim Ground Preview & Auto-Aim Reticle
+    this.previewGroup = new THREE.Group();
+    this.previewGroup.position.y = 0.09;
+    this.previewGroup.visible = false;
+    this.scene.add(this.previewGroup);
+    this._buildAimPreviews();
+
+    this.lockReticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 0.85, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd15c,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+    );
+    this.lockReticle.rotation.x = -Math.PI / 2;
+    this.lockReticle.position.y = 0.12;
+    this.lockReticle.visible = false;
+    this.scene.add(this.lockReticle);
+  }
+
+  _buildAimPreviews() {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x62efff,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const edgeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    // Line preview (centered from origin forward along +X)
+    this.previewLine = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.36), mat.clone());
+    this.previewLine.rotation.x = -Math.PI / 2;
+    this.previewLine.geometry.translate(0.5, 0, 0);
+    this.previewGroup.add(this.previewLine);
+
+    // Cone preview (dynamic sector rebuilt cleanly or scaled)
+    this.previewCone = new THREE.Mesh(new THREE.CircleGeometry(1, 20, -Math.PI / 4, Math.PI / 2), mat.clone());
+    this.previewCone.rotation.x = -Math.PI / 2;
+    this.previewGroup.add(this.previewCone);
+
+    // Parabolic Circle preview (placed at mouse target position)
+    this.previewCircle = new THREE.Group();
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 28), mat.clone());
+    fill.rotation.x = -Math.PI / 2;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 28), edgeMat);
+    ring.rotation.x = -Math.PI / 2;
+    this.previewCircle.add(fill, ring);
+    this.previewCircle.visible = false;
+    this.scene.add(this.previewCircle);
+  }
+
+  initForRun(godId, level, weaponUpgraded, spawnPos) {
+    this.godId = godId;
+    this.level = level;
+    this.weaponUpgraded = weaponUpgraded;
+    this.godConfig = getGodStatsAtLevel(godId, level);
+    const st = this.godConfig.stats;
+
+    this.maxHp = st.hp;
+    this.hp = st.hp;
+    this.maxShield = st.shield;
+    this.shield = st.shield;
+    this.maxMana = st.mana;
+    this.mana = st.mana;
+
+    this.x = spawnPos.x;
+    this.z = spawnPos.z;
+    this.facingAngle = -Math.PI / 2;
+    this.aimAngle = -Math.PI / 2;
+
+    this.timeSinceDamage = 99;
+    this.shieldRegenAccum = 0;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+    this.fireCooldown = 0;
+    this.sylvanaHitCounter = 0;
+
+    // Ability starts CHARGED and ready!
+    this.abilityMaxCooldown = st.abilityCd;
+    this.abilityCooldown = 0;
+    this.abilityWasReady = true;
+
+    this.leapState = null;
+    this.dashState = null;
+    this.zephyrBoostTimer = 0;
+    this.sylvanaPulseTimer = 0;
+    this.sylvanaPulseCount = 0;
+
+    this.alive = true;
+    this.defeatAnimTimer = 0;
+    this.attackAnimTimer = 0;
+    this.abilityAnimTimer = 0;
+
+    // Weapons: Starter in Slot 0 (0 mana!), Slot 1 empty
+    this.weapons = [getStarterWeapon(godId, weaponUpgraded), null];
+    this.activeSlot = 0;
+
+    // Build 3D model
+    while (this.group.children.length > 0) {
+      this.group.remove(this.group.children[0]);
+    }
+    this.model = createGodModel(godId);
+    this.group.add(this.model.root);
+    this._refreshWeaponVisual();
+    this.group.position.set(this.x, 0, this.z);
+    this.group.visible = true;
+  }
+
+  _refreshWeaponVisual() {
+    if (!this.model) return;
+    while (this.model.weaponPivot.children.length > 0) {
+      this.model.weaponPivot.remove(this.model.weaponPivot.children[0]);
+    }
+    const w = this.getActiveWeapon();
+    if (w) {
+      this.weaponMesh = createWeaponMesh(w.id, w.color);
+      this.model.weaponPivot.add(this.weaponMesh);
+    }
+  }
+
+  getActiveWeapon() {
+    return this.weapons[this.activeSlot] || this.weapons[0];
+  }
+
+  swapWeapon(targetSlot = null) {
+    if (targetSlot !== null) {
+      if (targetSlot === this.activeSlot || !this.weapons[targetSlot]) return false;
+      this.activeSlot = targetSlot;
+    } else {
+      const other = this.activeSlot === 0 ? 1 : 0;
+      if (!this.weapons[other]) return false;
+      this.activeSlot = other;
+    }
+    this._refreshWeaponVisual();
+    return true;
+  }
+
+  equipWeapon(newWeapon, intoEmptySlot = false) {
+    if (intoEmptySlot && !this.weapons[1]) {
+      this.weapons[1] = { ...newWeapon };
+      this.activeSlot = 1;
+    } else {
+      this.weapons[this.activeSlot] = { ...newWeapon };
+    }
+    this._refreshWeaponVisual();
+  }
+
+  getMoveSpeed(inBush = false) {
+    let spd = this.godConfig.stats.speed;
+    if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
+      spd *= 1.28;
+    }
+    return spd;
+  }
+
+  isAbilityReady() {
+    return this.abilityCooldown <= 0 && this.mana >= this.godConfig.ability.manaCost;
+  }
+
+  addMana(amount) {
+    this.mana = Math.min(this.maxMana, this.mana + amount);
+  }
+
+  healHp(hits = 1) {
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + hits);
+    return this.hp - before;
+  }
+
+  healShield(hits = 1) {
+    const before = this.shield;
+    this.shield = Math.min(this.maxShield, this.shield + hits);
+    return this.shield - before;
+  }
+
+  /**
+   * Takes 1 discrete hit of damage. Shield absorbs first, then HP.
+   * Returns { mitigated, type: 'shield'|'hp'|'dead'|'ignored' }
+   */
+  takeHit(game) {
+    if (!this.alive || this.invulnTimer > 0 || this.dashState || this.leapState) {
+      return { mitigated: false, type: 'ignored' };
+    }
+
+    // Kronar Passive: Piel de Basalto (<50% HP => 35% mitigation chance)
+    if (this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5) && Math.random() < 0.35) {
+      this.invulnTimer = 0.4;
+      game.spawnFloatingText(this.x, 2.0, this.z, '¡MITIGADO!', 'shield');
+      game.sound.playShieldRegen();
+      game.combat.spawnShockwave(this.x, this.z, 1.5, 0xffd15c);
+      return { mitigated: true, type: 'ignored' };
+    }
+
+    this.timeSinceDamage = 0;
+    this.shieldRegenAccum = 0;
+    this.invulnTimer = PLAYER_CONFIG.INVULN_DURATION;
+    this.hitFlashTimer = 0.14;
+    setHitFlash(this.model.bodyGroup, true);
+
+    if (this.shield > 0) {
+      this.shield -= 1;
+      game.sound.playShieldDamage();
+      game.addShake(0.32);
+      game.spawnFloatingText(this.x, 1.9, this.z, '-1 ESCUDO', 'shield');
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0x4cc9f0, 10, 5);
+      return { mitigated: false, type: 'shield' };
+    }
+
+    this.hp = Math.max(0, this.hp - 1);
+    game.sound.playLifeDamage();
+    game.addShake(0.55);
+    game.triggerDamageVignette();
+    game.spawnFloatingText(this.x, 2.0, this.z, '-1 VIDA', 'player-dmg');
+    game.combat.spawnParticles(this.x, 1.0, this.z, 0xff4d6d, 14, 6);
+
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.defeatAnimTimer = 0.01;
+      this.hidePreviews();
+      return { mitigated: false, type: 'dead' };
+    }
+    return { mitigated: false, type: 'hp' };
+  }
+
+  hidePreviews() {
+    this.previewGroup.visible = false;
+    this.previewCircle.visible = false;
+    this.lockReticle.visible = false;
+  }
+
+  update(dt, input, dungeon, enemies, boss, game) {
+    this.animTime += dt;
+
+    if (!this.alive) {
+      this.defeatAnimTimer += dt;
+      if (this.model) {
+        const t = Math.min(1, this.defeatAnimTimer / 0.65);
+        this.model.bodyGroup.rotation.x = -t * (Math.PI / 2);
+        this.model.bodyGroup.position.y = -t * 0.25;
+        this.model.auraRing.visible = false;
+      }
+      return;
+    }
+
+    // Cooldowns & timers
+    if (this.fireCooldown > 0) this.fireCooldown -= dt;
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.zephyrBoostTimer > 0) this.zephyrBoostTimer -= dt;
+    if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+    if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
+
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer -= dt;
+      if (this.hitFlashTimer <= 0) setHitFlash(this.model.bodyGroup, false);
+    }
+
+    // Divine Ability Cooldown (in seconds!)
+    if (this.abilityCooldown > 0) {
+      this.abilityCooldown = Math.max(0, this.abilityCooldown - dt);
+      if (this.abilityCooldown === 0 && !this.abilityWasReady) {
+        this.abilityWasReady = true;
+        game.sound.playAbilityReady();
+        game.spawnFloatingText(this.x, 2.2, this.z, '¡HABILIDAD LISTA!', 'info');
+        game.combat.spawnShockwave(this.x, this.z, 2.0, this.godConfig.auraHex);
+      }
+    }
+
+    // Shield Automatic Regeneration after delay without damage
+    this.timeSinceDamage += dt;
+    const regenDelay = this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
+      ? PLAYER_CONFIG.SHIELD_REGEN_DELAY * 0.7
+      : PLAYER_CONFIG.SHIELD_REGEN_DELAY;
+
+    if (this.shield < this.maxShield && this.timeSinceDamage >= regenDelay) {
+      this.shieldRegenAccum += dt;
+      if (this.shieldRegenAccum >= PLAYER_CONFIG.SHIELD_REGEN_INTERVAL) {
+        this.shieldRegenAccum = 0;
+        this.shield += 1;
+        game.sound.playShieldRegen();
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x4cc9f0, 5, 2.8);
+      }
+    }
+
+    // Sylvana Passive: Periodic gentle healing pulse
+    if (this.godId === 'sylvana') {
+      this.sylvanaPulseTimer += dt;
+      if (this.sylvanaPulseTimer >= 9.0) {
+        this.sylvanaPulseTimer = 0;
+        this.sylvanaPulseCount += 1;
+        let healed = false;
+        if (this.sylvanaPulseCount % 3 === 0 && this.hp < this.maxHp) {
+          this.healHp(1);
+          game.spawnFloatingText(this.x, 2.1, this.z, '+1 VIDA', 'heal');
+          healed = true;
+        } else if (this.shield < this.maxShield) {
+          this.healShield(1);
+          game.spawnFloatingText(this.x, 2.1, this.z, '+1 ESCUDO', 'shield');
+          healed = true;
+        }
+        if (healed) {
+          game.sound.playHeal();
+          game.combat.spawnShockwave(this.x, this.z, 2.8, 0x42f59b);
+        }
+      }
+    }
+
+    // Handle active special movement abilities (Kronar Leap or Zephyrion Dash)
+    if (this.leapState) {
+      this._updateKronarLeap(dt, dungeon, game);
+    } else if (this.dashState) {
+      this._updateZephyrDash(dt, dungeon, enemies, boss, game);
+    } else {
+      // Standard free sliding movement
+      const moveVec = { x: 0, z: 0 };
+      input.getMoveVector(moveVec);
+      const inBush = dungeon.isInsideBush(this.x, this.z);
+      const speed = this.getMoveSpeed(inBush);
+
+      if (moveVec.x !== 0 || moveVec.z !== 0) {
+        this.x += moveVec.x * speed * dt;
+        this.z += moveVec.z * speed * dt;
+        dungeon.resolveEntityCollision(this, this.radius);
+        this.walkCycle += dt * speed * 1.6;
+      } else {
+        this.walkCycle = 0;
+      }
+    }
+
+    // Dual-Aim Logic: Manual aim when holding LMB/touch-stick, Auto-aim at nearest visible enemy on quick tap
+    const nearestTarget = this._findNearestVisibleTarget(dungeon, enemies, boss);
+    const activeWeapon = this.getActiveWeapon();
+
+    let useManual = input.manualAimActive || !nearestTarget;
+    if (input.isTouchDevice && input.touchAim.active) {
+      useManual = true;
+      this.aimAngle = Math.atan2(input.touchAim.z, input.touchAim.x);
+      this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * Math.min(activeWeapon.range, 8.5);
+      this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * Math.min(activeWeapon.range, 8.5);
+    } else if (useManual) {
+      this.aimAngle = angleBetween(this.x, this.z, input.mouseWorld.x, input.mouseWorld.z);
+      const distToMouse = Math.hypot(input.mouseWorld.x - this.x, input.mouseWorld.z - this.z);
+      const clampedDist = Math.min(activeWeapon.range, Math.max(1.2, distToMouse));
+      this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * clampedDist;
+      this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * clampedDist;
+    } else {
+      this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+      this.aimTargetPos.x = nearestTarget.x;
+      this.aimTargetPos.z = nearestTarget.z;
+    }
+
+    // Update Auto-Aim Reticle & Manual Ground Preview
+    if (nearestTarget && !input.manualAimActive) {
+      this.lockReticle.visible = true;
+      this.lockReticle.position.set(nearestTarget.x, 0.12, nearestTarget.z);
+      this.lockReticle.rotation.z += dt * 3.0;
+    } else {
+      this.lockReticle.visible = false;
+    }
+
+    this._updateGroundPreview(input.manualAimActive, activeWeapon);
+
+    // Smoothly turn character toward aimAngle
+    const diff = angleDiff(this.facingAngle, this.aimAngle);
+    this.facingAngle += diff * Math.min(1, dt * 18);
+
+    // Weapon Swap
+    if (input.requestSlot !== null && input.requestSlot !== undefined) {
+      if (this.swapWeapon(input.requestSlot)) game.sound.playWeaponSwap();
+    } else if (input.swapPressed) {
+      if (this.swapWeapon()) game.sound.playWeaponSwap();
+    }
+
+    // Attack Trigger
+    if (!this.leapState && !this.dashState && input.isFiring() && this.fireCooldown <= 0) {
+      const fired = game.combat.firePlayerWeapon(this, activeWeapon, this.aimAngle, this.aimTargetPos);
+      if (fired) {
+        this.fireCooldown = 1 / activeWeapon.fireRate;
+        this.attackAnimTimer = Math.min(0.18, this.fireCooldown * 0.6);
+      }
+    }
+
+    // Divine Ability Trigger
+    if (!this.leapState && !this.dashState && input.abilityPressed) {
+      this._tryCastAbility(input, dungeon, game);
+    }
+
+    // Procedural Character Animation
+    this._updateVisuals(dt);
+  }
+
+  _findNearestVisibleTarget(dungeon, enemies, boss) {
+    let best = null;
+    let bestDistSq = 22 * 22;
+
+    if (boss && boss.alive) {
+      const d2 = (boss.x - this.x) ** 2 + (boss.z - this.z) ** 2;
+      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, boss.x, boss.z)) {
+        best = boss;
+        bestDistSq = d2;
+      }
+    }
+
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const d2 = (e.x - this.x) ** 2 + (e.z - this.z) ** 2;
+      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, e.x, e.z)) {
+        best = e;
+        bestDistSq = d2;
+      }
+    }
+    return best;
+  }
+
+  _updateGroundPreview(show, weapon) {
+    if (!show || !weapon) {
+      this.previewGroup.visible = false;
+      this.previewCircle.visible = false;
+      return;
+    }
+
+    if (weapon.previewShape === 'circle') {
+      this.previewGroup.visible = false;
+      this.previewCircle.visible = true;
+      this.previewCircle.position.set(this.aimTargetPos.x, 0.1, this.aimTargetPos.z);
+      const r = weapon.blastRadius || 2.5;
+      this.previewCircle.scale.setScalar(r);
+    } else if (weapon.previewShape === 'cone') {
+      this.previewCircle.visible = false;
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.09, this.z);
+      this.previewGroup.rotation.y = -this.aimAngle;
+      this.previewLine.visible = false;
+      this.previewCone.visible = true;
+      this.previewCone.scale.setScalar(weapon.range || 3.6);
+    } else {
+      this.previewCircle.visible = false;
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.09, this.z);
+      this.previewGroup.rotation.y = -this.aimAngle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(Math.min(14, weapon.range || 12), 1, 1);
+    }
+  }
+
+  _tryCastAbility(input, dungeon, game) {
+    const ab = this.godConfig.ability;
+    if (this.abilityCooldown > 0) {
+      game.spawnFloatingText(this.x, 2.0, this.z, `Recarga: ${this.abilityCooldown.toFixed(1)}s`, 'info');
+      return;
+    }
+    if (this.mana < ab.manaCost) {
+      game.spawnFloatingText(this.x, 2.0, this.z, '¡Sin Maná!', 'mana');
+      return;
+    }
+
+    this.mana -= ab.manaCost;
+    this.abilityCooldown = this.abilityMaxCooldown;
+    this.abilityWasReady = false;
+    this.abilityAnimTimer = 0.45;
+    game.sound.playAbilityCast();
+    game.triggerAbilityFlash();
+    game.addZoomPunch(-2.2);
+
+    const st = this.godConfig.stats;
+
+    if (this.godId === 'kronar') {
+      // Leap to cursor/aimTargetPos (clamped to 8.5u)
+      const dx = input.mouseWorld.x - this.x;
+      const dz = input.mouseWorld.z - this.z;
+      const dist = clamp(Math.hypot(dx, dz), 1.5, 8.5);
+      const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
+      this.leapState = {
+        startX: this.x,
+        startZ: this.z,
+        targetX: this.x + Math.cos(ang) * dist,
+        targetZ: this.z + Math.sin(ang) * dist,
+        t: 0,
+        duration: 0.42,
+      };
+    } else if (this.godId === 'seleneira') {
+      // Instant Piercing Astral Beam across the entire room
+      game.combat.fireAstralBeam(
+        this.x,
+        this.z,
+        this.aimAngle,
+        24,
+        st.abilityWidth,
+        st.abilityDmg,
+        this.godConfig.abilityUpgraded
+      );
+      game.sound.playBeam();
+      game.addShake(0.38);
+    } else if (this.godId === 'vulkanox') {
+      // Launch giant Megabomb toward aimTargetPos
+      const dx = input.mouseWorld.x - this.x;
+      const dz = input.mouseWorld.z - this.z;
+      const dist = clamp(Math.hypot(dx, dz), 1.5, 13.0);
+      const ang = Math.atan2(dz, dx);
+      const tx = this.x + Math.cos(ang) * dist;
+      const tz = this.z + Math.sin(ang) * dist;
+      game.combat.launchParabolicBomb({
+        startX: this.x,
+        startZ: this.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: st.abilityDmg,
+        radius: st.abilityRadius,
+        flightTime: 0.52,
+        color: 0xff3b00,
+        isMega: true,
+        leavesEmbers: true,
+        emberDuration: this.godConfig.abilityUpgraded ? 5.5 : 3.8,
+        critChance: 0.25 + st.critBonus,
+        critMult: 1.9,
+      });
+      game.sound.playBombLaunch();
+    } else if (this.godId === 'zephyrion') {
+      // Invulnerable Wind Dash slashing through enemies
+      this.dashState = {
+        vx: Math.cos(this.aimAngle) * (st.abilityDist / 0.22),
+        vz: Math.sin(this.aimAngle) * (st.abilityDist / 0.22),
+        remaining: 0.22,
+        hitSet: new Set(),
+        damage: st.abilityDmg,
+        refundRatio: st.refundRatio,
+      };
+      this.zephyrBoostTimer = 2.2;
+      game.sound.playMelee(false);
+    } else if (this.godId === 'sylvana') {
+      // Summon Sacred Tree at player location
+      game.combat.spawnSacredTree(
+        this.x,
+        this.z,
+        st.treeRadius,
+        st.treeDuration,
+        st.treePulseInterval,
+        this.godConfig.abilityUpgraded
+      );
+      game.sound.playHeal();
+    }
+  }
+
+  _updateKronarLeap(dt, dungeon, game) {
+    const ls = this.leapState;
+    ls.t += dt / ls.duration;
+    const p = Math.min(1, ls.t);
+    this.x = ls.startX + (ls.targetX - ls.startX) * p;
+    this.z = ls.startZ + (ls.targetZ - ls.startZ) * p;
+    dungeon.resolveEntityCollision(this, this.radius);
+
+    const arcY = Math.sin(p * Math.PI) * 3.4;
+    this.model.bodyGroup.position.y = arcY;
+
+    if (p >= 1) {
+      this.model.bodyGroup.position.y = 0;
+      const st = this.godConfig.stats;
+      game.combat.explodeArea({
+        x: this.x,
+        z: this.z,
+        radius: st.abilityRadius,
+        damage: st.abilityDmg,
+        stunDuration: st.abilityStun,
+        color: 0xffae2b,
+        destroyCrates: true,
+        critChance: 0.2 + st.critBonus,
+        critMult: 1.85,
+      });
+      game.sound.playExplosion(true);
+      game.addShake(0.65);
+      this.leapState = null;
+    }
+  }
+
+  _updateZephyrDash(dt, dungeon, enemies, boss, game) {
+    const ds = this.dashState;
+    ds.remaining -= dt;
+    this.x += ds.vx * dt;
+    this.z += ds.vz * dt;
+    dungeon.resolveEntityCollision(this, this.radius);
+
+    // Wind trail particles
+    game.combat.spawnParticles(this.x, 0.9, this.z, 0x42f59b, 2, 2.5);
+
+    const targets = boss && boss.alive ? [...enemies, boss] : enemies;
+    for (const t of targets) {
+      if (!t.alive || ds.hitSet.has(t)) continue;
+      const d = Math.hypot(t.x - this.x, t.z - this.z);
+      if (d <= this.radius + t.radius + 0.85) {
+        ds.hitSet.add(t);
+        const killed = game.combat.damageTarget(t, ds.damage, 0.25 + this.godConfig.stats.critBonus, 1.9, null);
+        game.combat.spawnParticles(t.x, 1.0, t.z, 0x80ffdb, 8, 5);
+        if (killed) {
+          this.abilityCooldown = Math.max(0, this.abilityCooldown * (1 - ds.refundRatio));
+          if (this.godConfig.abilityUpgraded) {
+            this.healShield(1);
+            game.spawnFloatingText(this.x, 2.3, this.z, 'RECARGA + ESCUDO!', 'shield');
+          } else {
+            game.spawnFloatingText(this.x, 2.2, this.z, '¡RECARGA REDUCIDA!', 'info');
+          }
+        }
+      }
+    }
+
+    if (ds.remaining <= 0) {
+      this.dashState = null;
+    }
+  }
+
+  _updateVisuals(dt) {
+    if (!this.model) return;
+    this.group.position.set(this.x, 0, this.z);
+
+    // Rotate root so +Z aligns with facingAngle
+    this.model.root.rotation.y = Math.PI / 2 - this.facingAngle;
+
+    // Invulnerability blink
+    if (this.invulnTimer > 0) {
+      this.model.bodyGroup.visible = Math.floor(this.invulnTimer * 22) % 2 === 0;
+    } else {
+      this.model.bodyGroup.visible = true;
+    }
+
+    // Idle & Walk bounce procedural animation
+    if (!this.leapState) {
+      const bounce = this.walkCycle > 0
+        ? Math.abs(Math.sin(this.walkCycle)) * 0.18
+        : Math.sin(this.animTime * 3.2) * 0.04;
+      this.model.bodyGroup.position.y = bounce;
+      this.model.bodyGroup.rotation.z = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.08 : 0;
+      this.model.leftLeg.rotation.x = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.55 : 0;
+      this.model.rightLeg.rotation.x = this.walkCycle > 0 ? -Math.sin(this.walkCycle) * 0.55 : 0;
+    }
+
+    // Attack recoil / swing animation
+    if (this.attackAnimTimer > 0) {
+      const p = this.attackAnimTimer / 0.18;
+      const w = this.getActiveWeapon();
+      if (w && (w.type === 'melee_cone' || w.type === 'melee_fan')) {
+        this.model.weaponPivot.rotation.y = (p - 0.5) * 2.2;
+        this.model.weaponPivot.position.z = 0.35;
+      } else {
+        this.model.weaponPivot.position.z = 0.15 - p * 0.28;
+        this.model.weaponPivot.rotation.y = 0;
+      }
+    } else {
+      this.model.weaponPivot.position.z = 0.15;
+      this.model.weaponPivot.rotation.y = 0;
+    }
+
+    // Ability-ready glowing aura at feet
+    const ready = this.isAbilityReady();
+    this.model.auraRing.visible = ready;
+    if (ready) {
+      this.model.auraRing.rotation.z += dt * 1.8;
+      const pulse = 0.95 + Math.sin(this.animTime * 5.0) * 0.1;
+      this.model.auraRing.scale.setScalar(pulse);
+    }
+  }
+}
