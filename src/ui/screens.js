@@ -193,23 +193,20 @@ export class ScreenManager {
     document.getElementById('sanctuary-essence').textContent = `${save.data.essence}`;
     this.syncDifficultyUI(save.data.difficulty);
 
-    // Build 5 God roster buttons
+    // Build 5 God compact horizontal pill tabs (colored dot + uppercase name + tiny Lv chip)
     const rosterEl = document.getElementById('god-roster-list');
     rosterEl.innerHTML = '';
     for (const id of GOD_IDS) {
       const god = GODS_DATA[id];
       const prog = save.getGodProgress(id);
       const btn = document.createElement('button');
-      btn.className = `god-card-btn ${id === selectedId ? 'selected' : ''}`;
+      btn.className = `god-tab-btn ${id === selectedId ? 'selected' : ''}`;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', id === selectedId ? 'true' : 'false');
       btn.innerHTML = `
-        <div class="god-swatch" style="background:${god.accentColor}">${god.icon}</div>
-        <div class="god-card-info">
-          <div class="god-card-name">
-            <span>${god.name}</span>
-            <span class="god-card-lv">Nv.${prog.level}${prog.weaponUpgraded ? ' ★' : ''}</span>
-          </div>
-          <div class="god-card-role">${god.role}</div>
-        </div>
+        <span class="god-tab-dot" style="background:${god.accentColor}"></span>
+        <span class="god-tab-name">${god.name}</span>
+        ${prog.level > 1 || prog.weaponUpgraded ? `<span class="god-tab-lv">N${prog.level}${prog.weaponUpgraded ? '★' : ''}</span>` : ''}
       `;
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
@@ -230,21 +227,21 @@ export class ScreenManager {
     document.getElementById('stage-god-role').textContent = cfg.role;
     document.getElementById('stage-god-level').textContent = `${prog.level} / 5`;
 
-    // Balanced stat comparison bars
+    // Crisp horizontal mint stat bars (reference Images 1-3 style!)
     const statsEl = document.getElementById('inspector-stats');
     const statRows = [
-      { label: 'Vida (Hits)', val: `${st.hp}`, pct: (st.hp / 10) * 100, color: '#ff4d6d' },
-      { label: 'Escudo', val: `${st.shield}`, pct: (st.shield / 9) * 100, color: '#4cc9f0' },
-      { label: 'Maná Máx.', val: `${st.mana}`, pct: (st.mana / 280) * 100, color: '#9d6bff' },
-      { label: 'Velocidad', val: `${st.speed.toFixed(1)}`, pct: (st.speed / 10) * 100, color: '#42f59b' },
-      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.65) * 100, color: '#ffd15c' },
+      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 10) * 100 },
+      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 9) * 100 },
+      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 280) * 100 },
+      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10) * 100 },
+      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.65) * 100 },
     ];
     statsEl.innerHTML = statRows
       .map(
         (r) => `
       <div class="stat-row">
         <span class="stat-row-label">${r.label}</span>
-        <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100, r.pct)}%;background:${r.color}"></div></div>
+        <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100, r.pct)}%"></div></div>
         <span class="stat-row-val">${r.val}</span>
       </div>
     `
@@ -273,13 +270,13 @@ export class ScreenManager {
     const nextCost = save.getNextLevelCost(selectedId);
     if (nextCost === null) {
       btnUp.disabled = true;
-      document.getElementById('upgrade-god-text').textContent = 'Nivel Máximo Alcanzado (Nv.5)';
+      document.getElementById('upgrade-god-text').textContent = 'Nivel Máximo';
       document.getElementById('upgrade-god-cost').textContent = 'MÁX';
     } else {
       btnUp.disabled = !save.canUpgradeGod(selectedId);
       const nextLv = prog.level + 1;
-      const hint = nextLv === 4 ? ' (¡Mejora Habilidad!)' : nextLv === 5 ? ' (Desbloquea Forja)' : '';
-      document.getElementById('upgrade-god-text').textContent = `Subir a Nivel ${nextLv}${hint}`;
+      const hint = nextLv === 4 ? ' (Hab+)' : nextLv === 5 ? ' (Forja)' : '';
+      document.getElementById('upgrade-god-text').textContent = `Subir Nv.${nextLv}${hint}`;
       document.getElementById('upgrade-god-cost').textContent = `◈ ${nextCost}`;
     }
 
@@ -287,15 +284,15 @@ export class ScreenManager {
     const btnForge = document.getElementById('btn-upgrade-weapon');
     if (prog.weaponUpgraded) {
       btnForge.disabled = true;
-      document.getElementById('upgrade-weapon-text').textContent = '★ Arma Divina Forjada';
+      document.getElementById('upgrade-weapon-text').textContent = '★ Arma Forjada';
       document.getElementById('upgrade-weapon-cost').textContent = 'ACTIVA';
     } else if (prog.level < 5) {
       btnForge.disabled = true;
-      document.getElementById('upgrade-weapon-text').textContent = 'Forjar Arma Inicial (Requiere Nv.5)';
+      document.getElementById('upgrade-weapon-text').textContent = 'Forjar Nv.5';
       document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
     } else {
       btnForge.disabled = !save.canForgeWeapon(selectedId);
-      document.getElementById('upgrade-weapon-text').textContent = '★ Pago Extra: Forjar Arma Nv.5';
+      document.getElementById('upgrade-weapon-text').textContent = '★ Forjar Arma';
       document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
     }
 

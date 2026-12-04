@@ -1,4 +1,6 @@
 // Procedural CanvasTexture & Toon Gradient Map generator (zero external assets)
+// Flat stylized low-poly pastel-vibrant aesthetic with clean diamond-grid tiles,
+// minimal water ripples, crisp outlined foot rings, and teal topographic backdrop.
 
 import * as THREE from 'three';
 
@@ -6,17 +8,17 @@ let cachedToonGradient = null;
 const textureCache = new Map();
 
 /**
- * 4-band crisp stylized toon gradient map for MeshToonMaterial.
+ * Crisp 3-step bright stylized toon gradient map for flat-shaded low-poly models.
+ * Keeps shadowed facets warm/readable instead of muddy dark grey.
  */
 export function getToonGradientMap() {
   if (cachedToonGradient) return cachedToonGradient;
   const colors = new Uint8Array([
-    70, 70, 78, 255,
-    145, 145, 155, 255,
-    218, 218, 224, 255,
+    132, 134, 146, 255,
+    206, 206, 212, 255,
     255, 255, 255, 255,
   ]);
-  const tex = new THREE.DataTexture(colors, 4, 1, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(colors, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -26,10 +28,254 @@ export function getToonGradientMap() {
 }
 
 /**
- * Generates a tileable stylized floor texture for a biome.
+ * Generates the signature muted-teal radial gradient backdrop with faint sweeping
+ * topographic contour lines for the Title & Sanctuary diorama screens.
  */
-export function getFloorTexture(biomeId, baseHex, accentHex, groutHex) {
-  const key = `floor_${biomeId}`;
+export function getSanctuaryBackdropTexture() {
+  const key = 'sanctuary_topo_bg';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 1280;
+  const h = 720;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Rich teal radial gradient (lighter center-right behind the diorama, deeper petrol edges)
+  const grad = ctx.createRadialGradient(w * 0.62, h * 0.46, 40, w * 0.55, h * 0.5, w * 0.78);
+  grad.addColorStop(0, '#327c77');
+  grad.addColorStop(0.45, '#256060');
+  grad.addColorStop(0.82, '#1b494d');
+  grad.addColorStop(1, '#14383d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Faint flowing topographic contour waves across the entire backdrop
+  ctx.save();
+  ctx.strokeStyle = 'rgba(215, 245, 238, 0.065)';
+  ctx.lineWidth = 2;
+  const lineCount = 22;
+  for (let i = -3; i < lineCount + 3; i++) {
+    const baseY = (i / lineCount) * h;
+    ctx.beginPath();
+    for (let x = -40; x <= w + 40; x += 28) {
+      const nx = x / w;
+      const wave1 = Math.sin(nx * Math.PI * 2.1 + i * 0.24) * 34;
+      const wave2 = Math.cos(nx * Math.PI * 4.2 - i * 0.14) * 14;
+      const slope = -nx * 140 + 70;
+      const y = baseY + wave1 + wave2 + slope;
+      if (x === -40) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Secondary subtle concentric contour rings in upper-left & lower-left
+  ctx.strokeStyle = 'rgba(215, 245, 238, 0.04)';
+  ctx.lineWidth = 1.6;
+  for (let r = 80; r <= 420; r += 52) {
+    ctx.beginPath();
+    ctx.ellipse(w * 0.14, h * 0.24, r * 1.35, r * 0.85, -0.25, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a bright, clean stylized tile floor with thin seam lines,
+ * crisp dark-outlined intersection diamonds (◆), and subtle warm grain speckles.
+ * Texture covers 2x2 tiles (each tile = 128px on a 256px canvas).
+ */
+export function getFloorTexture(biomeId, baseHex, accentHex, groutHex, diamondHex = '#9c6b35') {
+  const key = `floor_${biomeId}_v2`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const tiles = 2;
+  const step = size / tiles;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Base fill
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle checkerboard tone variation between adjacent tiles
+  for (let y = 0; y < tiles; y++) {
+    for (let x = 0; x < tiles; x++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? baseHex : accentHex;
+      ctx.fillRect(x * step, y * step, step, step);
+    }
+  }
+
+  // Minimal tiny surface pebbles / grain dashes inside tiles (organic warmth)
+  ctx.fillStyle = groutHex;
+  ctx.globalAlpha = 0.28;
+  const dots = [
+    [32, 46, 6, 4], [92, 82, 5, 4], [174, 38, 7, 4],
+    [216, 98, 5, 4], [54, 178, 6, 4], [104, 214, 5, 3],
+    [164, 166, 6, 4], [224, 218, 5, 4],
+  ];
+  for (const [dx, dy, dw, dh] of dots) {
+    ctx.beginPath();
+    ctx.roundRect(dx, dy, dw, dh, 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1.0;
+
+  // Clean subtle seam lines along tile boundaries (x = 0, 128; y = 0, 128)
+  ctx.strokeStyle = groutHex;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i <= tiles; i++) {
+    const p = i * step;
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, size);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(size, p);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1.0;
+
+  // Signature small dark-accent diamonds (◆) centered on every grid vertex (wraps seamlessly!)
+  const drawDiamond = (cx, cy, r) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+    ctx.fillStyle = diamondHex;
+    ctx.fill();
+    ctx.strokeStyle = '#1b2633';
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+  };
+
+  for (let gy = 0; gy <= tiles; gy++) {
+    for (let gx = 0; gx <= tiles; gx++) {
+      drawDiamond(gx * step, gy * step, 9.5);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a clean flat stylized wall-side shading texture (subtle top highlight + bottom shadow).
+ */
+export function getWallTexture(biomeId, topHex, sideHex, trimHex) {
+  const key = `wall_${biomeId}_v2`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = sideHex;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Subtle horizontal bevel band near top
+  ctx.fillStyle = topHex;
+  ctx.fillRect(0, 0, 128, 22);
+  ctx.fillStyle = trimHex;
+  ctx.globalAlpha = 0.35;
+  ctx.fillRect(0, 22, 128, 6);
+  ctx.globalAlpha = 1;
+
+  // Clean bottom shadow anchor
+  ctx.fillStyle = 'rgba(20, 28, 40, 0.22)';
+  ctx.fillRect(0, 102, 128, 26);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates clean flat stylized crate face texture (backup/UV enhancement).
+ */
+export function getCrateTexture() {
+  const key = 'crate_mythic_v2';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#9e5c2e';
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.fillStyle = '#b46d39';
+  ctx.fillRect(14, 14, 100, 100);
+
+  // Subtle plank seam
+  ctx.strokeStyle = 'rgba(30, 18, 10, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(14, 64);
+  ctx.lineTo(114, 64);
+  ctx.stroke();
+
+  // Warm tan outer trim frame
+  ctx.strokeStyle = '#dfb05a';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 114, 114);
+
+  // Single bold diagonal plank brace (matching reference crates)
+  ctx.strokeStyle = '#dfb05a';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(16, 112);
+  ctx.lineTo(112, 16);
+  ctx.stroke();
+
+  // Crisp dark navy outline framing the crate
+  ctx.strokeStyle = '#1b2633';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 124, 124);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates flat turquoise water / mystic spore pool / molten magma texture
+ * with clean minimal horizontal ripple dashes.
+ */
+export function getHazardTexture(biomeId, colA, colB, highlight) {
+  const key = `hazard_${biomeId}_v2`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const canvas = document.createElement('canvas');
@@ -37,177 +283,41 @@ export function getFloorTexture(biomeId, baseHex, accentHex, groutHex) {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = groutHex;
-  ctx.fillRect(0, 0, 256, 256);
-
-  const tiles = 4;
-  const step = 256 / tiles;
-
-  for (let y = 0; y < tiles; y++) {
-    for (let x = 0; x < tiles; x++) {
-      const px = x * step + 3;
-      const py = y * step + 3;
-      const sz = step - 6;
-      const checker = (x + y) % 2 === 0;
-      ctx.fillStyle = checker ? baseHex : accentHex;
-      ctx.fillRect(px, py, sz, sz);
-
-      // Stylized bevel highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(px, py, sz, 5);
-      ctx.fillRect(px, py, 5, sz);
-
-      // Subtle bevel shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.14)';
-      ctx.fillRect(px, py + sz - 5, sz, 5);
-
-      // Mythic rune / crack accent on some tiles
-      if ((x * 7 + y * 13) % 5 === 0) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(px + 12, py + 12, sz - 24, sz - 24);
-      }
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(key, tex);
-  return tex;
-}
-
-/**
- * Generates stylized masonry / wall texture per biome.
- */
-export function getWallTexture(biomeId, topHex, brickHex, trimHex) {
-  const key = `wall_${biomeId}`;
-  if (textureCache.has(key)) return textureCache.get(key);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = brickHex;
-  ctx.fillRect(0, 0, 128, 128);
-
-  // Stone blocks
-  ctx.strokeStyle = 'rgba(0,0,0,0.38)';
-  ctx.lineWidth = 4;
-  for (let row = 0; row < 4; row++) {
-    const y = row * 32;
-    const offset = (row % 2) * 32;
-    for (let col = -1; col < 3; col++) {
-      const x = col * 64 + offset;
-      ctx.fillStyle = (row + col) % 2 === 0 ? brickHex : topHex;
-      ctx.fillRect(x + 2, y + 2, 60, 28);
-      ctx.strokeRect(x, y, 64, 32);
-    }
-  }
-
-  // Ornamental gold/biome trim band
-  ctx.fillStyle = trimHex;
-  ctx.fillRect(0, 10, 128, 8);
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ctx.fillRect(0, 10, 128, 3);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(key, tex);
-  return tex;
-}
-
-/**
- * Generates stylized destructible crate / mythic urn wood-bronze texture.
- */
-export function getCrateTexture() {
-  const key = 'crate_mythic';
-  if (textureCache.has(key)) return textureCache.get(key);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#9c6230';
-  ctx.fillRect(0, 0, 128, 128);
-
-  // Planks
-  ctx.fillStyle = '#b4743b';
-  for (let i = 0; i < 4; i++) {
-    ctx.fillRect(8, 8 + i * 28, 112, 22);
-  }
-
-  // Cross brace & bronze frame
-  ctx.strokeStyle = '#4e2c11';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, 118, 118);
-
-  ctx.strokeStyle = '#d9a441';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(10, 10, 108, 108);
-
-  ctx.beginPath();
-  ctx.moveTo(14, 14);
-  ctx.lineTo(114, 114);
-  ctx.moveTo(114, 14);
-  ctx.lineTo(14, 114);
-  ctx.strokeStyle = '#6d3e18';
-  ctx.lineWidth = 8;
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(key, tex);
-  return tex;
-}
-
-/**
- * Generates water / abyss / magma hazard texture.
- */
-export function getHazardTexture(biomeId, colA, colB, highlight) {
-  const key = `hazard_${biomeId}`;
-  if (textureCache.has(key)) return textureCache.get(key);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  const grad = ctx.createLinearGradient(0, 0, 128, 128);
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0, colA);
-  grad.addColorStop(0.5, colB);
+  grad.addColorStop(0.55, colB);
   grad.addColorStop(1, colA);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = highlight;
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 4; i++) {
-    const y = 16 + i * 32;
+  // Crisp flat horizontal ripple dashes (clean cartoon water aesthetic)
+  ctx.fillStyle = highlight;
+  const ripples = [
+    [28, 44, 48, 7], [148, 56, 36, 7],
+    [82, 112, 58, 7], [192, 124, 34, 6],
+    [22, 178, 42, 7], [126, 192, 54, 7],
+    [198, 228, 38, 6], [62, 236, 32, 6],
+  ];
+  for (const [rx, ry, rw, rh] of ripples) {
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(32, y - 10, 96, y + 10, 128, y);
-    ctx.stroke();
+    ctx.roundRect(rx, ry, rw, rh, rh / 2);
+    ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
   textureCache.set(key, tex);
   return tex;
 }
 
 /**
- * Creates a circular soft glow sprite / ground rune texture.
+ * Creates a crisp circular stylized ground rune / glow ring texture.
  */
 export function getRuneRingTexture(colorHex = '#ffd15c') {
-  const key = `rune_${colorHex}`;
+  const key = `rune_${colorHex}_v2`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const canvas = document.createElement('canvas');
@@ -217,22 +327,69 @@ export function getRuneRingTexture(colorHex = '#ffd15c') {
 
   const cx = 64;
   const cy = 64;
-  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 62);
+  const grad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 60);
   grad.addColorStop(0, 'rgba(255,255,255,0)');
-  grad.addColorStop(0.68, 'rgba(255,255,255,0.08)');
+  grad.addColorStop(0.68, 'rgba(255,255,255,0.06)');
   grad.addColorStop(0.84, colorHex);
   grad.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
 
+  // Crisp segmented mythic ring dashes
   ctx.strokeStyle = colorHex;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 5;
+  ctx.setLineDash([18, 10]);
   ctx.beginPath();
-  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 50, 0, Math.PI * 2);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates the signature flat sticker ground-disc under characters (tinted fill + crisp dark navy border).
+ */
+export function getFootRingTexture(fillHex = '#f6e7c1', borderHex = '#1b2633') {
+  const key = `footring_${fillHex}_${borderHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const cx = 64;
+  const cy = 64;
+
+  // Translucent inner fill
+  ctx.beginPath();
+  ctx.arc(cx, cy, 54, 0, Math.PI * 2);
+  ctx.fillStyle = fillHex;
+  ctx.globalAlpha = 0.42;
+  ctx.fill();
+
+  // Solid crisp colored band
+  ctx.globalAlpha = 0.92;
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = fillHex;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 50, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crisp dark navy outer & inner comic edge
+  ctx.globalAlpha = 1.0;
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = borderHex;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
   textureCache.set(key, tex);
   return tex;
 }

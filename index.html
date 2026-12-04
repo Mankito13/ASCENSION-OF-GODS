@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles/main.css" />
   <script type="importmap">
     {
@@ -28,12 +29,11 @@
     <section id="screen-title" class="screen screen-title active">
       <div class="title-backdrop"></div>
       <div class="title-content">
-        <div class="title-emblem" aria-hidden="true">
-          <div class="emblem-ring ring-outer"></div>
-          <div class="emblem-ring ring-inner"></div>
-          <div class="emblem-core">✦</div>
+        <div class="title-eyebrow-row">
+          <span class="eyebrow-line"></span>
+          <p class="title-eyebrow">PANTEÓN MÍTICO · ROGUELIKE BULLET HELL</p>
+          <span class="eyebrow-line"></span>
         </div>
-        <p class="title-eyebrow">PANTEÓN MÍTICO · ROGUELIKE BULLET HELL</p>
         <h1 class="game-logo">
           <span class="logo-top">ASCENSION</span>
           <span class="logo-mid">OF</span>
@@ -42,7 +42,6 @@
         <p class="title-tagline">Desciende a los reinos divinos, domina armas celestiales y derrota a los titanes.</p>
         <div class="title-actions">
           <button id="btn-play-title" class="btn btn-primary btn-hero">
-            <span class="btn-glow"></span>
             <span class="btn-label">JUGAR</span>
           </button>
           <button id="btn-title-mute" class="btn btn-ghost">🔊 Audio: ON</button>
@@ -57,112 +56,109 @@
       </div>
     </section>
 
-    <!-- SANCTUARY / GOD SELECTION SCREEN -->
+    <!-- SANCTUARY / GOD SELECTION SCREEN (Open Diorama Layout) -->
     <section id="screen-sanctuary" class="screen screen-sanctuary">
+      <!-- Interactive 3D Diorama Drag Layer (covers right/center behind buttons) -->
+      <div id="sanctuary-stage" class="sanctuary-stage" title="Arrastra para rotar al dios"></div>
+
+      <!-- Top Bar: Back button left, Essence + Difficulty + Mute right -->
       <header class="sanctuary-header">
-        <div class="sanctuary-brand">
-          <span class="brand-badge">SANTUARIO CELESTIAL</span>
-          <h2>INCURSIÓN DIVINA</h2>
+        <div class="sanctuary-top-left">
+          <button id="btn-sanctuary-back" class="btn btn-square" title="Volver al título">‹</button>
+          <span class="sanctuary-mode-pill">INCURSIÓN DIVINA</span>
         </div>
+
         <div class="sanctuary-resources">
           <div class="essence-pill" title="Esencia Divina ganada en incursiones">
             <span class="essence-icon">◈</span>
             <span id="sanctuary-essence">0</span>
             <span class="essence-label">ESENCIA</span>
           </div>
-          <div class="difficulty-toggle" role="group" aria-label="Selector de dificultad">
-            <button id="diff-normal" class="diff-btn active" data-diff="normal">Normal</button>
-            <button id="diff-hard" class="diff-btn" data-diff="hard">Difícil <small>+50% ◈</small></button>
+          <div class="difficulty-wrap">
+            <span class="diff-caption">Dificultad</span>
+            <div class="difficulty-toggle" role="group" aria-label="Selector de dificultad">
+              <button id="diff-normal" class="diff-btn active" data-diff="normal">Normal</button>
+              <button id="diff-hard" class="diff-btn" data-diff="hard">Difícil <small>+50%◈</small></button>
+            </div>
           </div>
-          <button id="btn-sanctuary-mute" class="btn btn-icon" title="Silenciar música y efectos">🔊</button>
-          <button id="btn-sanctuary-back" class="btn btn-ghost btn-sm">Título</button>
+          <button id="btn-sanctuary-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
         </div>
       </header>
 
-      <div class="sanctuary-layout">
-        <!-- Left: 5 Gods Selector -->
-        <aside class="sanctuary-roster">
-          <h3 class="panel-title">ELIGE TU DIOS</h3>
-          <div id="god-roster-list" class="god-roster-list"></div>
-        </aside>
+      <!-- Left Open Combatant Info Column (Floats directly over teal topographic backdrop!) -->
+      <aside class="sanctuary-info-column">
+        <div class="choose-eyebrow">
+          <span class="eyebrow-line"></span>
+          <span>ELIGE COMBATIENTE</span>
+        </div>
 
-        <!-- Center: Transparent Viewport over 3D Pedestal + Quick Info -->
-        <div id="sanctuary-stage" class="sanctuary-stage">
-          <div class="stage-nameplate">
-            <div class="stage-god-title">
-              <h2 id="stage-god-name">KRONAR</h2>
-              <span id="stage-god-role" class="role-pill">Vanguardia de Piedra</span>
-            </div>
-            <div class="stage-level-badge">
-              <span>NIVEL</span>
-              <strong id="stage-god-level">1 / 5</strong>
-            </div>
+        <div class="god-title-row">
+          <h2 id="stage-god-name" class="god-display-name">KRONAR</h2>
+          <div class="stage-level-badge">
+            <span>NV</span>
+            <strong id="stage-god-level">1 / 5</strong>
           </div>
+        </div>
+        <div id="stage-god-role" class="god-role-sub">Vanguardia de Piedra</div>
 
-          <div class="stage-footer">
-            <span class="stage-rotate-hint">⟳ Arrastra en el centro para rotar el modelo</span>
-            <button id="btn-start-run" class="btn btn-primary btn-launch">
-              <span>⚔ INICIAR INCURSIÓN DIVINA</span>
+        <!-- Crisp Thin Mint Stat Bars -->
+        <div id="inspector-stats" class="stat-bars"></div>
+
+        <!-- Clean Inline Kit Descriptions (Ataque / Súper / Pasiva) -->
+        <div class="kit-lines">
+          <p class="kit-line">
+            <strong class="kit-lead">Ataque.</strong>
+            <span id="kit-weapon-name" class="kit-inline-title">Mazo de Basalto</span> —
+            <span id="kit-weapon-desc"></span>
+            <span id="kit-weapon-lv5" class="kit-sub-bonus"></span>
+          </p>
+          <p class="kit-line">
+            <strong class="kit-lead">Súper.</strong>
+            <span id="kit-ability-name" class="kit-inline-title">Salto de Impacto</span> —
+            <span id="kit-ability-desc"></span>
+            <span id="kit-ability-lv4" class="kit-sub-bonus"></span>
+          </p>
+          <p class="kit-line">
+            <strong class="kit-lead">Pasiva.</strong>
+            <span id="kit-passive-name" class="kit-inline-title">Piel de Basalto</span> —
+            <span id="kit-passive-desc"></span>
+          </p>
+        </div>
+
+        <!-- Compact Ascension & Lv.5 Weapon Forge Strip -->
+        <div class="progression-strip">
+          <div class="prog-header">
+            <span class="prog-title">ASCENSIÓN</span>
+            <span id="prog-tier-tag" class="tier-tag">Nivel 1</span>
+          </div>
+          <div id="prog-milestones" class="prog-milestones"></div>
+          <div class="prog-actions">
+            <button id="btn-upgrade-god" class="btn btn-upgrade">
+              <span id="upgrade-god-text">Subir a Nv.2</span>
+              <span id="upgrade-god-cost" class="cost-chip">◈ 80</span>
+            </button>
+            <button id="btn-upgrade-weapon" class="btn btn-forge" disabled>
+              <span id="upgrade-weapon-text">Forjar Arma Nv.5</span>
+              <span id="upgrade-weapon-cost" class="cost-chip">◈ 360</span>
             </button>
           </div>
         </div>
+      </aside>
 
-        <!-- Right: Stats, Progression (Lv 1-5 + Lv 5 Weapon Forge) & Kit -->
-        <aside class="sanctuary-inspector">
-          <div class="inspector-section">
-            <h3 class="panel-title">ATRIBUTOS DIVINOS</h3>
-            <div id="inspector-stats" class="stat-bars"></div>
-          </div>
+      <!-- Bottom Bar: Horizontal 5-God Pill Tabs (Left) + Launch CTA (Right) -->
+      <footer class="sanctuary-bottom-bar">
+        <div id="god-roster-list" class="god-roster-tabs" role="tablist" aria-label="Dioses jugables"></div>
 
-          <div class="inspector-section progression-box">
-            <div class="prog-header">
-              <h3 class="panel-title">ASCENSIÓN (NIVEL 1–5)</h3>
-              <span id="prog-tier-tag" class="tier-tag">Nivel 1</span>
-            </div>
-            <div id="prog-milestones" class="prog-milestones"></div>
-            <div class="prog-actions">
-              <button id="btn-upgrade-god" class="btn btn-upgrade">
-                <span id="upgrade-god-text">Subir a Nivel 2</span>
-                <span id="upgrade-god-cost" class="cost-chip">◈ 80</span>
-              </button>
-              <button id="btn-upgrade-weapon" class="btn btn-forge" disabled>
-                <span id="upgrade-weapon-text">Forjar Arma Nv. 5 (Requiere Nv. 5)</span>
-                <span id="upgrade-weapon-cost" class="cost-chip">◈ 300</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="inspector-section kit-box">
-            <h3 class="panel-title">ARSENAL Y PODERES</h3>
-            <div class="kit-card">
-              <div class="kit-card-head">
-                <span class="kit-tag tag-weapon">ARMA INICIAL · 0 MANÁ</span>
-                <strong id="kit-weapon-name">Mazo de Basalto</strong>
-              </div>
-              <p id="kit-weapon-desc"></p>
-              <p id="kit-weapon-lv5" class="kit-bonus"></p>
-            </div>
-            <div class="kit-card">
-              <div class="kit-card-head">
-                <span class="kit-tag tag-ability">HABILIDAD DIVINA</span>
-                <strong id="kit-ability-name">Salto de Impacto</strong>
-              </div>
-              <p id="kit-ability-desc"></p>
-              <p id="kit-ability-lv4" class="kit-bonus"></p>
-            </div>
-            <div class="kit-card">
-              <div class="kit-card-head">
-                <span class="kit-tag tag-passive">PASIVA</span>
-                <strong id="kit-passive-name">Piel de Basalto</strong>
-              </div>
-              <p id="kit-passive-desc"></p>
-            </div>
-          </div>
-        </aside>
-      </div>
+        <div class="sanctuary-cta-wrap">
+          <span class="stage-rotate-hint">⟳ Arrastra para rotar</span>
+          <button id="btn-start-run" class="btn btn-primary btn-launch">
+            <span>⚔ INICIAR INCURSIÓN</span>
+          </button>
+        </div>
+      </footer>
     </section>
 
-    <!-- IN-GAME HUD (Clean & Minimal) -->
+    <!-- IN-GAME HUD (Clean Flat Sticker Aesthetic) -->
     <section id="hud-overlay" class="hud-overlay">
       <!-- Top-Left: Compact Vitality Cluster -->
       <div class="hud-top-left">
@@ -195,12 +191,12 @@
         </div>
       </div>
 
-      <!-- Top-Center: Minimal Biome/Room Pill & Boss HP Bar -->
+      <!-- Top-Center: Minimal Scoreboard Pill & Boss HP Bar -->
       <div class="hud-top-center">
         <div class="room-banner">
           <span id="hud-biome-name" class="biome-name">Olimpo Solar</span>
           <span class="banner-sep">·</span>
-          <span id="hud-room-label" class="room-label">1/4</span>
+          <span id="hud-room-label" class="room-label">1-1</span>
           <span class="banner-sep">·</span>
           <span id="hud-room-status" class="room-status-inline">⚔ 4</span>
         </div>
@@ -219,7 +215,7 @@
       <!-- Top-Right: Compact Minimap & Quick Controls -->
       <div class="hud-top-right">
         <div class="minimap-frame">
-          <canvas id="minimap-canvas" width="116" height="88"></canvas>
+          <canvas id="minimap-canvas" width="118" height="90"></canvas>
         </div>
         <div class="hud-quick-btns">
           <button id="btn-hud-mute" class="btn btn-icon-sm" title="Audio">🔊</button>

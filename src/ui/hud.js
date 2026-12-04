@@ -316,7 +316,7 @@ export class HUDManager {
     const ch = this.minimapCanvas.height;
     ctx.clearRect(0, 0, cw, ch);
 
-    ctx.fillStyle = '#090d1b';
+    ctx.fillStyle = '#142f34';
     ctx.fillRect(0, 0, cw, ch);
 
     if (!floorMap || floorMap.rooms.size === 0) return;
@@ -346,7 +346,7 @@ export class HUDManager {
     });
 
     // 1) Draw Corridors between revealed rooms
-    ctx.strokeStyle = 'rgba(130, 165, 220, 0.45)';
+    ctx.strokeStyle = 'rgba(130, 218, 200, 0.45)';
     ctx.lineWidth = 2.5;
     for (const r of rooms) {
       const pA = toScreen(r.gx, r.gy);
@@ -354,7 +354,7 @@ export class HUDManager {
         if (!nKey) continue;
         const nb = floorMap.rooms.get(nKey);
         if (!nb || !nb.revealed) continue;
-        if (r.key > nb.key) continue; // draw once
+        if (r.key > nb.key) continue;
         const pB = toScreen(nb.gx, nb.gy);
         ctx.beginPath();
         ctx.moveTo(pA.x, pA.y);
@@ -374,49 +374,47 @@ export class HUDManager {
       const half = boxSize / 2;
 
       if (!r.visited) {
-        // Fog-of-war adjacent undiscovered room: dark box with "?"
-        ctx.fillStyle = '#182038';
-        ctx.strokeStyle = 'rgba(170, 195, 240, 0.42)';
-        ctx.lineWidth = 1;
+        ctx.fillStyle = '#1f444a';
+        ctx.strokeStyle = 'rgba(180, 232, 222, 0.45)';
+        ctx.lineWidth = 1.2;
         ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
         ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
-        ctx.fillStyle = '#9db2d9';
+        ctx.fillStyle = '#a9dcd2';
         ctx.fillText('?', pt.x, pt.y + 0.5);
         continue;
       }
 
-      // Visited room fill by type
-      let fill = '#2b3b63';
+      let fill = '#2b585f';
       let icon = '';
-      let iconCol = '#ffffff';
+      let iconCol = '#f6e7c1';
 
       if (r.type === ROOM_TYPES.START) {
-        fill = '#1f5e4b';
+        fill = '#2c7a62';
       } else if (r.type === ROOM_TYPES.TREASURE) {
-        fill = '#7a5a18';
+        fill = '#9a6e24';
         icon = '★';
-        iconCol = '#ffd15c';
+        iconCol = '#f6e7c1';
       } else if (r.type === ROOM_TYPES.PORTAL) {
-        fill = '#135c73';
+        fill = '#1e7884';
         icon = '◎';
-        iconCol = '#4ae3ff';
+        iconCol = '#63e6be';
       } else if (r.type === ROOM_TYPES.BOSS) {
-        fill = '#7a192a';
+        fill = '#9c2d3b';
         icon = '☠';
-        iconCol = '#ff8fa3';
+        iconCol = '#ffd6dc';
       }
 
       ctx.fillStyle = fill;
       ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
 
-      ctx.strokeStyle = isCurrent ? '#42f59b' : r.cleared ? 'rgba(255,255,255,0.4)' : '#ff4d6d';
-      ctx.lineWidth = isCurrent ? 2 : 1;
+      ctx.strokeStyle = isCurrent ? '#f6e7c1' : r.cleared ? 'rgba(246, 231, 193, 0.48)' : '#ff5a5f';
+      ctx.lineWidth = isCurrent ? 2.2 : 1.2;
       ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
 
       if (isCurrent) {
-        ctx.fillStyle = '#42f59b';
+        ctx.fillStyle = '#63e6be';
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, Math.max(2.5, boxSize * 0.22), 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, Math.max(2.6, boxSize * 0.24), 0, Math.PI * 2);
         ctx.fill();
       } else if (icon) {
         ctx.fillStyle = iconCol;

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG } from '../core/constants.js';
-import { createSacredTreeMesh } from './models.js';
+import { createSacredTreeMesh, addOutline, INK_HEX } from './models.js';
 import {
   isPointInCone,
   pointToSegmentDistSq,
@@ -27,11 +27,11 @@ export class CombatSystem {
   }
 
   _initPools() {
-    // 1) Projectiles Pool (player + enemy + boss bullets)
-    const projGeo = new THREE.SphereGeometry(0.28, 8, 8);
-    const trailGeo = new THREE.ConeGeometry(0.18, 0.95, 6);
+    // 1) Projectiles Pool (player + enemy + boss bullets) — faceted + dark navy outline
+    const projGeo = new THREE.IcosahedronGeometry(0.30, 0);
+    const trailGeo = new THREE.ConeGeometry(0.20, 0.92, 5);
     trailGeo.rotateX(-Math.PI / 2);
-    trailGeo.translate(0, 0, -0.48);
+    trailGeo.translate(0, 0, -0.46);
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -40,9 +40,9 @@ export class CombatSystem {
         const trailMat = new THREE.MeshBasicMaterial({
           color: 0xffd15c,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.62,
         });
-        const core = new THREE.Mesh(projGeo, coreMat);
+        const core = addOutline(new THREE.Mesh(projGeo, coreMat), 0.055, INK_HEX);
         const trail = new THREE.Mesh(trailGeo, trailMat);
         g.add(core, trail);
         g.visible = false;
@@ -185,11 +185,11 @@ export class CombatSystem {
     );
 
     // 4) Pickups Pool (Mana Orbs, Health Hearts, Essence Shards)
-    const orbGeo = new THREE.OctahedronGeometry(0.26, 0);
+    const orbGeo = new THREE.OctahedronGeometry(0.28, 0);
     this.pickupPool = new ObjectPool(
       () => {
         const mat = new THREE.MeshBasicMaterial({ color: 0x9d6bff });
-        const mesh = new THREE.Mesh(orbGeo, mat);
+        const mesh = addOutline(new THREE.Mesh(orbGeo, mat), 0.048, INK_HEX);
         mesh.visible = false;
         this.scene.add(mesh);
         return { mesh, x: 0, z: 0, kind: 'mana', value: 12, life: 22, phase: 0 };
@@ -541,8 +541,12 @@ export class CombatSystem {
   }
 
   launchParabolicBomb(cfg) {
-    const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff5a1f });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(cfg.isMega ? 0.55 : 0.34, 10, 10), mat);
+    const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
+    const mesh = addOutline(
+      new THREE.Mesh(new THREE.IcosahedronGeometry(cfg.isMega ? 0.56 : 0.36, 1), mat),
+      0.052,
+      INK_HEX
+    );
     mesh.position.set(cfg.startX, 1.2, cfg.startZ);
     this.scene.add(mesh);
 

@@ -1,36 +1,166 @@
-// Procedural Stylized Cartoon / Mythic 3D Models (Toon Shading + Cel Outlines)
+// Procedural Low-Poly Faceted Cartoon / Mythic 3D Models
+// Flat-shaded faceted geometry, uniform gap-free dark navy outlines (#1b2633),
+// chunky chibi proportions with iconic dark visor + warm cream eyes.
 
 import * as THREE from 'three';
-import { getToonGradientMap, getCrateTexture, getRuneRingTexture } from '../core/textures.js';
+import { getToonGradientMap, getRuneRingTexture, getFootRingTexture } from '../core/textures.js';
+import { PRIM, mergeParts, ensureOutlineNormals, cachedGeometry } from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
 
-const OUTLINE_MAT = new THREE.MeshBasicMaterial({
-  color: 0x101322,
-  side: THREE.BackSide,
-});
+export const INK_HEX = 0x1b2633;
+const VISOR_HEX = 0x1d2633;
+const EYE_CREAM_HEX = 0xfff3c8;
+const BOOT_LEATHER_HEX = 0x7e5336;
+const DARK_NAVY_HEX = 0x263342;
+
+const OUTLINE_MAT_CACHE = new Map();
 
 const FLASH_MAT = new THREE.MeshBasicMaterial({
   color: 0xffffff,
 });
+FLASH_MAT.userData.shared = true;
 
+const EYE_MAT = new THREE.MeshBasicMaterial({
+  color: EYE_CREAM_HEX,
+});
+EYE_MAT.userData.shared = true;
+
+const BORE_MAT = new THREE.MeshBasicMaterial({
+  color: 0x121922,
+});
+BORE_MAT.userData.shared = true;
+
+/**
+ * Returns a cached uniform-extrusion inverted-hull outline ShaderMaterial.
+ * Extrudes vertices along smooth welded `outlineNormal` so even sharp boxes & cones
+ * render with zero corner gaps and crisp constant ink thickness.
+ */
+export function getOutlineMaterial(thickness = 0.048, colorHex = INK_HEX) {
+  const key = `${thickness.toFixed(4)}_${colorHex}`;
+  let mat = OUTLINE_MAT_CACHE.get(key);
+  if (!mat) {
+    mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uThickness: { value: thickness },
+        uColor: { value: new THREE.Color(colorHex) },
+      },
+      vertexShader: /* glsl */ `
+        attribute vec3 outlineNormal;
+        uniform float uThickness;
+        void main() {
+          vec3 pos = position + outlineNormal * uThickness;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        void main() {
+          gl_FragColor = vec4(uColor, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: true,
+    });
+    mat.userData.shared = true;
+    OUTLINE_MAT_CACHE.set(key, mat);
+  }
+  return mat;
+}
+
+/**
+ * Creates a crisp flat-shaded toon material (faceted low-poly look).
+ */
 export function createToonMat(color, emissive = 0x000000, emissiveIntensity = 0) {
   return new THREE.MeshToonMaterial({
     color,
     gradientMap: getToonGradientMap(),
     emissive,
     emissiveIntensity,
+    flatShading: true,
   });
 }
 
 /**
- * Adds a stylized cel-outline shell mesh as a child of `mesh`.
+ * Creates a flat-shaded vertex-colored toon material for merged multi-part meshes.
  */
-export function addOutline(mesh, thickness = 1.07) {
-  const outline = new THREE.Mesh(mesh.geometry, OUTLINE_MAT);
-  outline.scale.setScalar(thickness);
+export function createVertexToonMat(emissive = 0x000000, emissiveIntensity = 0) {
+  return new THREE.MeshToonMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    gradientMap: getToonGradientMap(),
+    emissive,
+    emissiveIntensity,
+    flatShading: true,
+  });
+}
+
+/**
+ * Adds a gap-free uniform-thickness dark navy outline shell as a child of `mesh`.
+ * Supports both direct world-unit thickness (e.g. 0.048) and legacy scale factors (> 0.5).
+ */
+export function addOutline(mesh, thickness = 0.048, colorHex = INK_HEX) {
+  const worldThick = thickness > 0.5 ? Math.max(0.028, (thickness - 1.0) * 0.72) : thickness;
+  ensureOutlineNormals(mesh.geometry);
+  const outline = new THREE.Mesh(mesh.geometry, getOutlineMaterial(worldThick, colorHex));
   outline.userData.isOutline = true;
+  outline.castShadow = false;
+  outline.receiveShadow = false;
   mesh.add(outline);
   return mesh;
+}
+
+/**
+ * Helper: builds a merged vertex-colored faceted mesh with an optional uniform outline.
+ */
+function buildPartMesh(parts, thickness = 0.046, castShadow = true, emissive = 0x000000, emissiveIntensity = 0) {
+  const geo = mergeParts(parts);
+  const mat = createVertexToonMat(emissive, emissiveIntensity);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = true;
+  if (thickness > 0) addOutline(mesh, thickness);
+  return mesh;
+}
+
+/**
+ * Builds the signature chunky dark navy visor box + glowing warm cream square eyes.
+ */
+function buildVisorGroup(y, z, width = 0.64, height = 0.34, eyeScale = 1.0, eyeCount = 2) {
+  const g = new THREE.Group();
+  g.position.set(0, y, z);
+
+  const visorMesh = buildPartMesh(
+    [{ g: PRIM.box(), c: VISOR_HEX, s: [width, height, 0.24] }],
+    0.036,
+    false
+  );
+  g.add(visorMesh);
+
+  const eyeGeo = cachedGeometry('visor_eye_box', () => new THREE.BoxGeometry(1, 1, 1));
+  const ew = 0.13 * eyeScale;
+  const eh = 0.175 * eyeScale;
+  const ed = 0.06;
+
+  if (eyeCount === 3) {
+    const xs = [-width * 0.28, 0, width * 0.28];
+    for (const ex of xs) {
+      const eye = new THREE.Mesh(eyeGeo, EYE_MAT);
+      eye.scale.set(ew * 0.85, eh * 0.9, ed);
+      eye.position.set(ex, 0.01, 0.125);
+      eye.userData.noFlash = true;
+      g.add(eye);
+    }
+  } else {
+    const sep = width * 0.24;
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, EYE_MAT);
+      eye.scale.set(ew, eh, ed);
+      eye.position.set(side * sep, 0.01, 0.125);
+      eye.userData.noFlash = true;
+      g.add(eye);
+    }
+  }
+  return g;
 }
 
 /**
@@ -48,205 +178,309 @@ export function setHitFlash(group, active) {
   });
 }
 
+// ==================== CHUNKY LOW-POLY WEAPONS ====================
+
 /**
- * Creates a distinct stylized 3D weapon mesh for holding in hand.
+ * Creates a distinct chunky stylized low-poly 3D weapon mesh for holding in hand.
+ * Faces along +Z (matching aim direction).
  */
-export function createWeaponMesh(weaponId, colorHex = 0xffd15c) {
+export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
   const g = new THREE.Group();
-  const matMain = createToonMat(colorHex, colorHex, 0.25);
-  const matHandle = createToonMat(0x4a3423);
-  const matGold = createToonMat(0xffd15c, 0xffae2b, 0.15);
+  const darkMetal = 0x2d3a49;
+  const wood = 0x7c4f2b;
+  const gold = 0xf4c860;
+  const cream = 0xf6e7c1;
 
   if (weaponId.includes('kronar') || weaponId.includes('halberd')) {
-    // Basalt / Thunder Heavy Hammer
-    const shaft = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.35, 8), matHandle));
-    shaft.rotation.x = Math.PI / 2;
-    shaft.position.z = 0.35;
-    const head = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.42), matMain));
-    head.position.z = 0.95;
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.46), matGold);
-    trim.position.z = 0.95;
-    g.add(shaft, head, trim);
+    // Chunky Basalt / Thunder Heavy Hammer
+    const parts = [
+      { g: PRIM.cyl(8), c: wood, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.16, 1.18, 0.16] },
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.86], s: [0.70, 0.48, 0.48] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0, 0.86], s: [0.76, 0.34, 0.34] },
+      { g: PRIM.box(), c: gold, p: [0, 0, 0.86], s: [0.22, 0.52, 0.52] },
+      { g: PRIM.bevelBox(), c: cream, p: [0, 0, 1.11], r: [Math.PI / 2, 0, 0], s: [0.42, 0.10, 0.42] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
   } else if (weaponId.includes('seleneira') || weaponId.includes('bow') || weaponId.includes('repeater')) {
-    // Astral Bow
-    const arc = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 16, Math.PI), matMain));
-    arc.rotation.z = -Math.PI / 2;
-    arc.rotation.y = Math.PI / 2;
-    arc.position.z = 0.35;
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), matGold);
-    gem.position.z = 0.88;
-    g.add(arc, gem);
+    // Chunky Celestial Light-Harpoon / Railbow (Vela-inspired sleek side silhouette!)
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0.04, 0.44], s: [0.26, 0.28, 1.24] },
+      { g: PRIM.box(), c: cream, p: [0, 0.04, 1.10], s: [0.24, 0.24, 0.24] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0.22, 0.34], s: [0.20, 0.16, 0.48] },
+      // Sleek tucked celestial energy fins on the rail sides
+      { g: PRIM.box(), c: colorHex, p: [-0.22, 0.04, 0.72], r: [0, 0.28, 0], s: [0.24, 0.12, 0.14] },
+      { g: PRIM.box(), c: colorHex, p: [0.22, 0.04, 0.72], r: [0, -0.28, 0], s: [0.24, 0.12, 0.14] },
+      { g: PRIM.box(), c: darkMetal, p: [0, -0.14, 0.04], s: [0.24, 0.26, 0.30] },
+    ];
+    g.add(buildPartMesh(parts, 0.04));
   } else if (weaponId.includes('vulkanox') || weaponId.includes('mortar') || weaponId.includes('nova')) {
-    // Ember Mortar Cannon
-    const barrel = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.05, 10), matHandle));
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.z = 0.45;
-    const muzzle = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 12), matMain));
-    muzzle.position.z = 0.96;
-    g.add(barrel, muzzle);
-  } else if (weaponId.includes('zephyrion') || weaponId.includes('scythe')) {
-    // Twin Wind Daggers / Scythe Blade
-    const blade = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.95, 4), matMain));
-    blade.rotation.x = Math.PI / 2;
-    blade.position.z = 0.65;
-    const hilt = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.1), matGold));
-    hilt.position.z = 0.2;
-    g.add(blade, hilt);
+    // Chunky Arm-Mounted Ember Mortar Cannon (Mecha-inspired stout cylindrical barrel!)
+    const parts = [
+      { g: PRIM.cyl(10, 0.52, 0.48), c: darkMetal, p: [0, 0, 0.24], r: [Math.PI / 2, 0, 0], s: [0.64, 0.72, 0.64] },
+      { g: PRIM.cyl(10, 0.52, 0.52), c: colorHex, p: [0, 0, 0.64], r: [Math.PI / 2, 0, 0], s: [0.72, 0.26, 0.72] },
+      { g: PRIM.box(), c: gold, p: [0, 0.28, 0.26], s: [0.24, 0.12, 0.46] },
+    ];
+    g.add(buildPartMesh(parts, 0.044));
+    // Deep black hollow bore at muzzle front
+    const bore = new THREE.Mesh(
+      cachedGeometry('cannon_bore', () => new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10)),
+      BORE_MAT
+    );
+    bore.rotation.x = Math.PI / 2;
+    bore.position.set(0, 0, 0.76);
+    bore.userData.noFlash = true;
+    g.add(bore);
+  } else if (weaponId.includes('zephyrion') || weaponId.includes('scythe') || weaponId.includes('frost_fan')) {
+    // Chunky Twin Wind-Cutter Blade
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.08], s: [0.22, 0.24, 0.38] },
+      { g: PRIM.box(), c: gold, p: [0, 0, 0.30], s: [0.42, 0.16, 0.14] },
+      { g: PRIM.cone(4), c: colorHex, p: [0, 0, 0.84], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.40, 1.05, 0.20] },
+      { g: PRIM.box(), c: cream, p: [0, 0, 0.58], s: [0.12, 0.10, 0.54] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
   } else {
-    // Mythic Staff / Spear / Orb Rod (Sylvana & pickup rods)
-    const staff = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.45, 8), matHandle));
-    staff.rotation.x = Math.PI / 2;
-    staff.position.z = 0.4;
-    const orb = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), matMain));
-    orb.position.z = 1.1;
-    g.add(staff, orb);
+    // Chunky Mythic Crystal Staff / Solar Spear / Spore Rod
+    const parts = [
+      { g: PRIM.cyl(8), c: wood, p: [0, 0, 0.32], r: [Math.PI / 2, 0, 0], s: [0.14, 1.18, 0.14] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.86], r: [Math.PI / 2, 0, 0], s: [0.28, 0.16, 0.28] },
+      { g: PRIM.ico0(), c: colorHex, p: [0, 0, 1.10], s: [0.46, 0.46, 0.46] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.20, 1.06], s: [0.18, 0.22, 0.18] },
+    ];
+    g.add(buildPartMesh(parts, 0.04));
   }
 
   return g;
 }
 
+// ==================== 5 PLAYABLE CHUNKY MYTHIC GODS ====================
+
 /**
- * Builds a recognizable stylized 3D model for any of the 5 Playable Gods.
- * Returns { root, bodyGroup, weaponPivot, auraRing, shadowBlob } for procedural animation.
+ * Builds a chunky low-poly faceted 3D model for any of the 5 Playable Gods.
+ * Preserves exact animation interface: { root, bodyGroup, weaponPivot, leftLeg, rightLeg, auraRing, shadowBlob }
  */
 export function createGodModel(godId) {
   const data = GODS_DATA[godId] || GODS_DATA.kronar;
   const root = new THREE.Group();
 
-  // Soft ground shadow disc
-  const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x050812,
+  // Crisp flat sticker foot disc (cream fill + dark navy rim like reference gameplay)
+  const footMat = new THREE.MeshBasicMaterial({
+    map: getFootRingTexture('#f6e7c1', '#1b2633'),
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.92,
     depthWrite: false,
   });
-  const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.72, 20), shadowMat);
+  const shadowBlob = new THREE.Mesh(
+    cachedGeometry('god_foot_disc', () => new THREE.PlaneGeometry(1.48, 1.48)),
+    footMat
+  );
   shadowBlob.rotation.x = -Math.PI / 2;
-  shadowBlob.position.y = 0.04;
+  shadowBlob.position.y = 0.035;
   shadowBlob.userData.noFlash = true;
   root.add(shadowBlob);
 
-  // Glowing Ability-Ready Aura Ring at feet
+  // Glowing Ability-Ready Dashed Rune Ring outside the foot disc
   const auraMat = new THREE.MeshBasicMaterial({
     map: getRuneRingTexture(data.accentColor),
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const auraRing = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), auraMat);
+  const auraRing = new THREE.Mesh(
+    cachedGeometry('god_aura_plane', () => new THREE.PlaneGeometry(2.25, 2.25)),
+    auraMat
+  );
   auraRing.rotation.x = -Math.PI / 2;
-  auraRing.position.y = 0.07;
+  auraRing.position.y = 0.055;
   auraRing.userData.noFlash = true;
   root.add(auraRing);
 
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const primaryMat = createToonMat(data.primaryHex);
-  const secondaryMat = createToonMat(data.secondaryHex);
-  const trimMat = createToonMat(data.trimHex, data.trimHex, 0.22);
-  const skinMat = createToonMat(0xf5d0b5);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const pri = data.primaryHex;
+  const sec = data.secondaryHex;
+  const trim = data.trimHex;
+  const bootCol = godId === 'seleneira' ? 0x876246 : godId === 'sylvana' ? 0x6f4a32 : BOOT_LEATHER_HEX;
 
-  // Legs
-  const legGeo = new THREE.CapsuleGeometry(0.14, 0.28, 4, 8);
-  const leftLeg = addOutline(new THREE.Mesh(legGeo, secondaryMat));
-  leftLeg.position.set(-0.2, 0.28, 0);
-  const rightLeg = addOutline(new THREE.Mesh(legGeo, secondaryMat));
-  rightLeg.position.set(0.2, 0.28, 0);
+  // Chunky stubby boots & dark legs (wide stance planted solidly on ground)
+  const buildBootLeg = (side) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.25, 0.34, 0);
+    const bootMesh = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.06, 0.0], s: [0.34, 0.26, 0.38] },
+        { g: PRIM.box(), c: bootCol, p: [0, -0.24, 0.05], s: [0.36, 0.18, 0.46] },
+      ],
+      0.044
+    );
+    legPivot.add(bootMesh);
+    return legPivot;
+  };
+  const leftLeg = buildBootLeg(-1);
+  const rightLeg = buildBootLeg(1);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // Distinct God silhouettes!
+  // Chunky compact torso + left armored arm + distinct faceted mythic head
   if (godId === 'kronar') {
-    // Broad stone vanguard with huge basalt pauldrons & horned helm
-    const torso = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.65), secondaryMat));
-    torso.position.y = 0.92;
-    const chestPlate = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.55, 0.72), primaryMat));
-    chestPlate.position.y = 0.96;
-    const lShoulder = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), primaryMat));
-    lShoulder.position.set(-0.62, 1.22, 0);
-    const rShoulder = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), primaryMat));
-    rShoulder.position.set(0.62, 1.22, 0);
-    const head = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.54), secondaryMat));
-    head.position.y = 1.62;
-    const crest = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.58), trimMat));
-    crest.position.y = 1.92;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), trimMat);
-    visor.position.set(0, 1.64, 0.28);
-    bodyGroup.add(torso, chestPlate, lShoulder, rShoulder, head, crest, visor);
+    // KRONAR — Vanguardia de Piedra: warm amber-ochre basalt armor, golden Spartan crest, huge shoulder boulders
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.92, 0.34, 0.68] },
+        { g: PRIM.box(), c: pri, p: [0, 0.80, 0.02], s: [0.88, 0.42, 0.66] },
+        { g: PRIM.box(), c: trim, p: [0, 0.64, 0.35], s: [0.30, 0.16, 0.08] },
+        // Broad faceted basalt pauldrons
+        { g: PRIM.dodeca(), c: pri, p: [-0.58, 0.92, 0], s: [0.48, 0.46, 0.48] },
+        { g: PRIM.dodeca(), c: pri, p: [0.58, 0.92, 0], s: [0.48, 0.46, 0.48] },
+        // Chunky left fist gauntlet
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.56, 0.66, 0.18], s: [0.30, 0.34, 0.38] },
+      ],
+      0.048
+    );
+
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: sec, p: [0, 1.44, -0.02], s: [1.14, 1.04, 1.08] },
+        // Heavy ochre brow plate
+        { g: PRIM.box(), c: pri, p: [0, 1.62, 0.24], s: [0.86, 0.24, 0.66] },
+        { g: PRIM.box(), c: pri, p: [0, 1.16, 0.14], s: [0.74, 0.18, 0.64] },
+        // Tall golden Spartan plume crest
+        { g: PRIM.box(), c: trim, p: [0, 2.04, -0.04], s: [0.22, 0.38, 0.84] },
+        { g: PRIM.box(), c: pri, p: [0, 1.88, -0.44], s: [0.20, 0.30, 0.22] },
+      ],
+      0.05
+    );
+    const visor = buildVisorGroup(1.38, 0.46, 0.68, 0.34);
+    bodyGroup.add(torso, head, visor);
   } else if (godId === 'seleneira') {
-    // Sleek celestial archer with crescent halo & flowing starlight cloak
-    const cloak = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.05, 8), primaryMat));
-    cloak.position.y = 0.82;
-    const sash = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.55, 8), secondaryMat));
-    sash.position.y = 1.02;
-    const head = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.31, 12, 10), skinMat));
-    head.position.y = 1.56;
-    const crown = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 14, Math.PI * 1.35), trimMat));
-    crown.position.set(0, 1.88, -0.04);
-    crown.rotation.z = Math.PI * 0.82;
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.08), eyeMat);
-    eyes.position.set(0, 1.58, 0.28);
-    bodyGroup.add(cloak, sash, head, crown, eyes);
+    // SELENEIRA — Tiradora Astral: celestial lavender faceted dome, twin tall pointed ear-horns & crescent halo
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.84, 0.34, 0.62] },
+        { g: PRIM.cyl(8, 0.44, 0.48), c: pri, p: [0, 0.80, 0], s: [0.88, 0.42, 0.66] },
+        { g: PRIM.box(), c: trim, p: [0, 0.86, 0.31], s: [0.36, 0.14, 0.10] },
+        // Starlight cape tail behind
+        { g: PRIM.box(), c: 0x8b62cc, p: [0, 0.72, -0.36], r: [0.26, 0, 0], s: [0.64, 0.46, 0.12] },
+        // Chunky left dark arm
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.52, 0.72, 0.14], s: [0.26, 0.38, 0.32] },
+        { g: PRIM.ico0(), c: pri, p: [0.46, 0.82, -0.02], s: [0.34, 0.34, 0.34] },
+      ],
+      0.046
+    );
+
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 1.42, -0.02], s: [1.14, 1.06, 1.08] },
+        // Lower lavender chin scarf
+        { g: PRIM.box(), c: 0x875ec9, p: [0, 1.15, 0.24], s: [0.72, 0.18, 0.42] },
+        // Iconic tall twin celestial ear-horns (matching Vela's memorable silhouette!)
+        { g: PRIM.cone(4), c: pri, p: [-0.30, 2.04, -0.02], r: [0, 0, 0.16], s: [0.34, 0.72, 0.28] },
+        { g: PRIM.cone(4), c: pri, p: [0.30, 2.04, -0.02], r: [0, 0, -0.16], s: [0.34, 0.72, 0.28] },
+        // Soft pale gold inner ear facets
+        { g: PRIM.cone(4), c: 0xf7dfc2, p: [-0.29, 2.00, 0.08], r: [0, 0, 0.16], s: [0.16, 0.46, 0.12] },
+        { g: PRIM.cone(4), c: 0xf7dfc2, p: [0.29, 2.00, 0.08], r: [0, 0, -0.16], s: [0.16, 0.46, 0.12] },
+        // Floating crescent starlight tiara gem
+        { g: PRIM.octa(), c: trim, p: [0, 1.98, 0.24], s: [0.22, 0.26, 0.16] },
+      ],
+      0.048
+    );
+    const visor = buildVisorGroup(1.38, 0.46, 0.66, 0.34);
+    bodyGroup.add(torso, head, visor);
   } else if (godId === 'vulkanox') {
-    // Volcanic artillery titan with glowing magma furnace backpack & horned mask
-    const torso = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.9, 8), secondaryMat));
-    torso.position.y = 0.88;
-    const furnace = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 8), primaryMat));
-    furnace.position.set(0, 1.05, -0.42);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), trimMat);
-    core.position.set(0, 1.42, -0.42);
-    const head = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.45, 8), secondaryMat));
-    head.position.y = 1.56;
-    const lHorn = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.45, 6), trimMat));
-    lHorn.position.set(-0.34, 1.82, 0);
-    lHorn.rotation.z = 0.45;
-    const rHorn = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.45, 6), trimMat));
-    rHorn.position.set(0.34, 1.82, 0);
-    rHorn.rotation.z = -0.45;
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.08), trimMat);
-    eyes.position.set(0, 1.56, 0.32);
-    bodyGroup.add(torso, furnace, core, head, lHorn, rHorn, eyes);
+    // VULKANOX — Artillero de Brasas: Mecha-inspired chunky bomber/forge god with glowing volcanic fuse flame & boiler pack!
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.90, 0.34, 0.68] },
+        { g: PRIM.cyl(8, 0.48, 0.50), c: pri, p: [0, 0.82, 0], s: [0.92, 0.44, 0.72] },
+        // Volcanic furnace backpack with glowing ember core
+        { g: PRIM.cyl(8, 0.45, 0.50), c: sec, p: [0, 0.86, -0.44], s: [0.56, 0.58, 0.46] },
+        { g: PRIM.ico0(), c: trim, p: [0, 1.18, -0.44], s: [0.30, 0.30, 0.30] },
+        // Chunky left armored fist
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.54, 0.72, 0.18], s: [0.30, 0.36, 0.36] },
+      ],
+      0.048
+    );
+
+    const head = buildPartMesh(
+      [
+        // Chunky obsidian dome + bright aqua-steel lower jaw/brow collar
+        { g: PRIM.ico1(), c: sec, p: [0, 1.48, -0.02], s: [1.14, 1.04, 1.08] },
+        { g: PRIM.box(), c: pri, p: [0, 1.58, 0.24], s: [0.84, 0.20, 0.64] },
+        { g: PRIM.box(), c: pri, p: [0, 1.18, 0.04], s: [0.92, 0.24, 0.84] },
+        // Volcanic chimney stub + glowing magma ember/fuse orb on crown!
+        { g: PRIM.cyl(6, 0.45, 0.55), c: 0xd99b43, p: [0, 2.02, -0.04], r: [0.1, 0, -0.18], s: [0.26, 0.24, 0.26] },
+        { g: PRIM.ico0(), c: trim, p: [0.06, 2.22, -0.04], s: [0.34, 0.34, 0.34] },
+        // Stubby bronze forge horns
+        { g: PRIM.cone(5), c: trim, p: [-0.50, 1.74, 0.04], r: [0, 0, 0.72], s: [0.22, 0.36, 0.22] },
+        { g: PRIM.cone(5), c: trim, p: [0.50, 1.74, 0.04], r: [0, 0, -0.72], s: [0.22, 0.36, 0.22] },
+      ],
+      0.048
+    );
+    const visor = buildVisorGroup(1.38, 0.46, 0.68, 0.35);
+    bodyGroup.add(torso, head, visor);
   } else if (godId === 'zephyrion') {
-    // Agile wind blade assassin with swept scarf & aerodynamic wing-crests
-    const torso = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 6), secondaryMat));
-    torso.position.y = 0.86;
-    torso.rotation.x = 0.12;
-    const scarf = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.95), primaryMat));
-    scarf.position.set(0, 1.24, -0.45);
-    scarf.rotation.x = 0.35;
-    const head = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), primaryMat));
-    head.position.y = 1.54;
-    const lWing = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 4), trimMat));
-    lWing.position.set(-0.36, 1.68, -0.1);
-    lWing.rotation.set(-0.5, 0, 0.8);
-    const rWing = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 4), trimMat));
-    rWing.position.set(0.36, 1.68, -0.1);
-    rWing.rotation.set(-0.5, 0, -0.8);
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.08), eyeMat);
-    eyes.position.set(0, 1.54, 0.3);
-    bodyGroup.add(torso, scarf, head, lWing, rWing, eyes);
+    // ZEPHYRION — Cuchilla Veloz: Zap-inspired bright lime-green & deep navy assassin with swept wing fins & scarf
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.82, 0.34, 0.60] },
+        { g: PRIM.box(), c: sec, p: [0, 0.80, 0], s: [0.80, 0.40, 0.58] },
+        { g: PRIM.box(), c: pri, p: [0, 0.82, 0.28], s: [0.46, 0.22, 0.12] },
+        // Swept wind scarf tails behind
+        { g: PRIM.box(), c: trim, p: [-0.14, 0.94, -0.52], r: [0.42, -0.18, 0], s: [0.24, 0.12, 0.64] },
+        { g: PRIM.box(), c: pri, p: [0.16, 0.88, -0.58], r: [0.32, 0.2, 0], s: [0.22, 0.11, 0.70] },
+        // Chunky left agile gauntlet
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.50, 0.72, 0.14], s: [0.26, 0.32, 0.32] },
+      ],
+      0.046
+    );
+
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 1.42, -0.02], s: [1.10, 1.02, 1.04] },
+        // Swept aerodynamic twin wing-fins
+        { g: PRIM.cone(4), c: trim, p: [-0.58, 1.62, -0.18], r: [-0.65, 0, 0.95], s: [0.28, 0.72, 0.18] },
+        { g: PRIM.cone(4), c: trim, p: [0.58, 1.62, -0.18], r: [-0.65, 0, -0.95], s: [0.28, 0.72, 0.18] },
+        // Top lightning/wind mohawk fin
+        { g: PRIM.cone(4), c: 0xf7e87c, p: [0, 2.02, -0.04], r: [-0.3, 0, 0], s: [0.24, 0.46, 0.42] },
+      ],
+      0.048
+    );
+    const visor = buildVisorGroup(1.36, 0.45, 0.66, 0.33);
+    bodyGroup.add(torso, head, visor);
   } else {
-    // Sylvana: Forest guardian with leafy mantle, flower crown & floating spore orb
-    const robe = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.05, 8), primaryMat));
-    robe.position.y = 0.82;
-    const mantle = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.36, 0.32, 8), trimMat));
-    mantle.position.y = 1.2;
-    const head = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), skinMat));
-    head.position.y = 1.56;
-    const cap = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.38, 7), primaryMat));
-    cap.position.y = 1.92;
-    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), secondaryMat);
-    flower.position.set(0.28, 1.82, 0.16);
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.08), eyeMat);
-    eyes.position.set(0, 1.56, 0.29);
-    bodyGroup.add(robe, mantle, head, cap, flower, eyes);
+    // SYLVANA — Guardiana del Bosque: Flora-inspired blossom pink & forest green guardian with petal hood & glowing bud!
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.84, 0.34, 0.62] },
+        { g: PRIM.cyl(8, 0.44, 0.52), c: sec, p: [0, 0.78, 0], s: [0.90, 0.44, 0.70] },
+        // Leafy shoulder petals
+        { g: PRIM.cyl(6, 0.54, 0.42), c: trim, p: [0, 0.96, 0], s: [0.92, 0.18, 0.76] },
+        // Chunky left dark arm
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.52, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+      ],
+      0.046
+    );
+
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 1.42, -0.02], s: [1.14, 1.04, 1.08] },
+        // Lush leafy crown & side leaf sprouts
+        { g: PRIM.cone(6), c: sec, p: [0, 1.94, -0.02], s: [0.92, 0.42, 0.88] },
+        { g: PRIM.cone(4), c: trim, p: [-0.46, 1.82, 0.04], r: [0, 0, 0.85], s: [0.28, 0.48, 0.20] },
+        { g: PRIM.cone(4), c: trim, p: [0.46, 1.82, 0.04], r: [0, 0, -0.85], s: [0.28, 0.48, 0.20] },
+        // Warm golden-coral blossom bud on top
+        { g: PRIM.ico0(), c: 0xffd166, p: [0, 2.20, 0.02], s: [0.30, 0.28, 0.30] },
+      ],
+      0.048
+    );
+    const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
+    bodyGroup.add(torso, head, visor);
   }
 
-  // Weapon pivot held on right side
+  // Weapon pivot firmly seated on right side/hip
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.52, 0.96, 0.15);
+  weaponPivot.position.set(0.56, 0.74, 0.15);
   bodyGroup.add(weaponPivot);
 
   return {
@@ -260,22 +494,30 @@ export function createGodModel(godId) {
   };
 }
 
+// ==================== CHUNKY LOW-POLY ENEMIES ====================
+
 /**
- * Builds stylized enemy mesh (melee, archer, elite variants) with crisp readability.
+ * Builds chunky stylized low-poly enemies (melee, archer, elite) with crisp silhouette,
+ * dark navy visor + bright eyes, tinted ground ring, telegraph ring, and slim outlined HP bar.
  */
 export function createEnemyModel(enemyDef) {
   const root = new THREE.Group();
   const scale = enemyDef.scale || 1.0;
 
-  const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x050812,
+  // Flat sticker enemy ground disc (warm coral-red ring with dark ink rim)
+  const footMat = new THREE.MeshBasicMaterial({
+    map: getFootRingTexture('#f06458', '#1b2633'),
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.78,
     depthWrite: false,
   });
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.56 * scale, 16), shadowMat);
+  const shadow = new THREE.Mesh(
+    cachedGeometry('enemy_foot_disc', () => new THREE.PlaneGeometry(1.26, 1.26)),
+    footMat
+  );
+  shadow.scale.setScalar(scale);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.04;
+  shadow.position.y = 0.032;
   shadow.userData.noFlash = true;
   root.add(shadow);
 
@@ -283,84 +525,146 @@ export function createEnemyModel(enemyDef) {
   body.scale.setScalar(scale);
   root.add(body);
 
-  const matMain = createToonMat(enemyDef.color);
-  const matAccent = createToonMat(enemyDef.accent, enemyDef.accent, 0.2);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff066 });
-
+  const pri = enemyDef.color;
+  const acc = enemyDef.accent;
   const isArcher = enemyDef.category === 'archer' || enemyDef.behavior === 'archer';
 
+  // Stubby chunky feet
+  const feet = buildPartMesh(
+    [
+      { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
+      { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
+    ],
+    0.038
+  );
+  body.add(feet);
+
   if (isArcher) {
-    // Hooded agile ranger silhouette + visible bow
-    const cloak = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.0, 7), matMain));
-    cloak.position.y = 0.62;
-    const head = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), matMain));
-    head.position.y = 1.24;
-    const hood = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.42, 6), matAccent));
-    hood.position.set(0, 1.48, -0.05);
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), eyeMat);
-    eyes.position.set(0, 1.25, 0.24);
-    const bow = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 12, Math.PI), matAccent));
-    bow.position.set(0.38, 0.85, 0.25);
-    bow.rotation.y = Math.PI / 2;
-    body.add(cloak, head, hood, eyes, bow);
+    // Chunky Hooded Ranger + Oversized Crossbow/Bow
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.cyl(7, 0.40, 0.48), c: pri, p: [0, 0.56, 0], s: [0.76, 0.58, 0.64] },
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.42, 0], s: [0.74, 0.16, 0.58] },
+        // Quiver on back
+        { g: PRIM.cyl(6), c: 0x7e5336, p: [-0.14, 0.72, -0.36], r: [0.2, 0, 0.3], s: [0.22, 0.52, 0.22] },
+        { g: PRIM.cone(4), c: acc, p: [-0.20, 1.00, -0.40], s: [0.22, 0.18, 0.22] },
+      ],
+      0.042
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0], s: [0.92, 0.86, 0.88] },
+        { g: PRIM.cone(6), c: acc, p: [0, 1.62, -0.06], r: [-0.22, 0, 0], s: [0.68, 0.48, 0.68] },
+      ],
+      0.044
+    );
+    const visor = buildVisorGroup(1.12, 0.38, 0.54, 0.28, 0.85);
+    const bow = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.46, 0.66, 0.30], s: [0.16, 0.18, 0.66] },
+        { g: PRIM.box(), c: acc, p: [0.46, 0.66, 0.54], s: [0.62, 0.12, 0.14] },
+      ],
+      0.036
+    );
+    body.add(torso, head, visor, bow);
   } else {
-    // Stocky armored sentinel + melee axe/blade
-    const torso = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.78, 0.56), matMain));
-    torso.position.y = 0.65;
-    const head = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.46), matMain));
-    head.position.y = 1.26;
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.08), eyeMat);
-    eyes.position.set(0, 1.28, 0.23);
-    const blade = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.95), matAccent));
-    blade.position.set(0.5, 0.78, 0.42);
-    body.add(torso, head, eyes, blade);
+    // Chunky Armored Melee Sentinel + Heavy Axe/Blade
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.80, 0.56, 0.60] },
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.40, 0], s: [0.82, 0.18, 0.62] },
+        { g: PRIM.box(), c: acc, p: [0, 0.66, 0.30], s: [0.40, 0.22, 0.10] },
+        // Small buckler on left arm
+        { g: PRIM.cyl(6), c: acc, p: [-0.48, 0.62, 0.16], r: [0, 0, Math.PI / 2], s: [0.44, 0.14, 0.44] },
+      ],
+      0.042
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.96, 0.88, 0.92] },
+        { g: PRIM.box(), c: acc, p: [0, 1.62, 0], s: [0.18, 0.28, 0.64] },
+      ],
+      0.044
+    );
+    const visor = buildVisorGroup(1.14, 0.39, 0.58, 0.28, 0.88);
+    const blade = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.18], s: [0.14, 0.16, 0.34] },
+        { g: PRIM.box(), c: acc, p: [0.52, 0.66, 0.64], s: [0.18, 0.28, 0.72] },
+      ],
+      0.036
+    );
+    body.add(torso, head, visor, blade);
   }
 
-  // Elite crown & glowing ring
+  // Elite golden faceted crown horns
   if (enemyDef.isElite) {
-    const crown = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), matAccent));
-    crown.position.y = 1.78;
+    const crown = buildPartMesh(
+      [
+        { g: PRIM.cone(4), c: 0xffd15c, p: [-0.30, 1.72, 0.04], r: [0, 0, 0.35], s: [0.22, 0.40, 0.22] },
+        { g: PRIM.cone(4), c: 0xffd15c, p: [0.30, 1.72, 0.04], r: [0, 0, -0.35], s: [0.22, 0.40, 0.22] },
+        { g: PRIM.octa(), c: 0xfff3c8, p: [0, 1.84, 0.08], s: [0.24, 0.26, 0.24] },
+      ],
+      0.036
+    );
     body.add(crown);
   }
 
-  // Telegraph indicator ring (hidden by default, glows red during attack windup)
+  // Telegraph attack windup ring (coral-red)
   const teleMat = new THREE.MeshBasicMaterial({
-    color: 0xff2a4b,
+    color: 0xff3b54,
     transparent: true,
     opacity: 0,
     depthWrite: false,
   });
-  const telegraphRing = new THREE.Mesh(new THREE.RingGeometry(0.55 * scale, 0.8 * scale, 24), teleMat);
+  const telegraphRing = new THREE.Mesh(
+    cachedGeometry('enemy_tele_ring', () => new THREE.RingGeometry(0.62, 0.88, 24)),
+    teleMat
+  );
+  telegraphRing.scale.setScalar(scale);
   telegraphRing.rotation.x = -Math.PI / 2;
-  telegraphRing.position.y = 0.08;
+  telegraphRing.position.y = 0.065;
   telegraphRing.userData.noFlash = true;
   root.add(telegraphRing);
 
-  // Seleneira passive detection ring (only shown when Seleneira detects enemy in/near cover)
+  // Seleneira passive cover-detection ring
   const detectMat = new THREE.MeshBasicMaterial({
-    color: 0x62efff,
+    color: 0x6ae8cf,
     transparent: true,
     opacity: 0,
     depthWrite: false,
   });
-  const detectRing = new THREE.Mesh(new THREE.RingGeometry(0.82 * scale, 0.96 * scale, 20), detectMat);
+  const detectRing = new THREE.Mesh(
+    cachedGeometry('enemy_detect_ring', () => new THREE.RingGeometry(0.84, 1.0, 20)),
+    detectMat
+  );
+  detectRing.scale.setScalar(scale);
   detectRing.rotation.x = -Math.PI / 2;
-  detectRing.position.y = 0.1;
+  detectRing.position.y = 0.085;
   detectRing.userData.noFlash = true;
   root.add(detectRing);
 
-  // Mini floating HP bar
+  // Crisp outlined overhead HP bar (keeps exact width math for enemiesAI.js!)
   const hpBg = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1 * scale, 0.14),
-    new THREE.MeshBasicMaterial({ color: 0x101322, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(1.14 * scale, 0.17),
+    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
   );
-  hpBg.position.set(0, 2.05 * scale, 0);
+  hpBg.position.set(0, 2.02 * scale, 0);
   hpBg.userData.noFlash = true;
-  const hpFill = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.02 * scale, 0.09),
-    new THREE.MeshBasicMaterial({ color: 0xff4d6d, side: THREE.DoubleSide })
+
+  const hpTrack = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.04 * scale, 0.10),
+    new THREE.MeshBasicMaterial({ color: 0x2f3b49, side: THREE.DoubleSide })
   );
-  hpFill.position.z = 0.01;
+  hpTrack.position.z = 0.005;
+  hpTrack.userData.noFlash = true;
+  hpBg.add(hpTrack);
+
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.02 * scale, 0.095),
+    new THREE.MeshBasicMaterial({ color: enemyDef.isElite ? 0xffbe3b : 0xff5a5f, side: THREE.DoubleSide })
+  );
+  hpFill.position.z = 0.012;
   hpFill.userData.noFlash = true;
   hpBg.add(hpFill);
   root.add(hpBg);
@@ -368,123 +672,236 @@ export function createEnemyModel(enemyDef) {
   return { root, body, telegraphRing, detectRing, hpBg, hpFill };
 }
 
+// ==================== 3 TOWERING CHUNKY LOW-POLY BOSSES ====================
+
 /**
- * Builds 3 unique towering Boss models.
+ * Builds 3 unique towering chunky low-poly Boss models with flat facets,
+ * dark navy outlines, dark visors + glowing cream eyes, and orbiting relics.
  */
 export function createBossModel(bossDef) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const matA = createToonMat(bossDef.primaryHex, bossDef.primaryHex, 0.15);
-  const matB = createToonMat(bossDef.secondaryHex, bossDef.secondaryHex, 0.15);
-  const matC = createToonMat(bossDef.accentHex, bossDef.accentHex, 0.35);
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(bossDef.radius * 1.15, 28),
-    new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.48, depthWrite: false })
-  );
+  // Crisp giant ground ring under boss
+  const footMat = new THREE.MeshBasicMaterial({
+    map: getFootRingTexture('#ff6b57', '#1b2633'),
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+  });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(bossDef.radius * 2.35, bossDef.radius * 2.35), footMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.05;
+  shadow.position.y = 0.04;
   shadow.userData.noFlash = true;
   root.add(shadow);
 
   const orbiters = new THREE.Group();
   body.add(orbiters);
 
+  const pri = bossDef.primaryHex;
+  const sec = bossDef.secondaryHex;
+  const acc = bossDef.accentHex;
+
   if (bossDef.id === 'boss_helios') {
-    // HELIOS-REX: Solar colossus with orbiting sun-rings
-    const core = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 2.2, 8), matA));
-    core.position.y = 1.3;
-    const head = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), matC));
-    head.position.y = 2.85;
-    const ring = addOutline(new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.14, 8, 24), matB));
-    ring.position.y = 1.85;
-    ring.rotation.x = Math.PI / 3;
-    orbiters.add(ring);
+    // HELIOS-REX: Chunky Golden Solar Colossus with spiked sun halo & 3-eyed visor
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.65, 0.35, 0], s: [0.68, 0.62, 0.80] },
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.65, 0.35, 0], s: [0.68, 0.62, 0.80] },
+        { g: PRIM.cyl(8, 0.50, 0.56), c: pri, p: [0, 1.35, 0], s: [2.10, 1.50, 1.75] },
+        { g: PRIM.box(), c: sec, p: [0, 1.40, 0.82], s: [1.10, 0.82, 0.30] },
+        { g: PRIM.dodeca(), c: sec, p: [-1.35, 1.85, 0], s: [0.95, 0.90, 0.95] },
+        { g: PRIM.dodeca(), c: sec, p: [1.35, 1.85, 0], s: [0.95, 0.90, 0.95] },
+      ],
+      0.075
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 2.75, 0], s: [1.95, 1.72, 1.82] },
+        // Spiky solar crown rays
+        ...[0, 1, 2, 3, 4, 5].map((i) => {
+          const a = (i / 6) * Math.PI * 2;
+          return {
+            g: PRIM.cone(4),
+            c: i % 2 === 0 ? acc : sec,
+            p: [Math.cos(a) * 0.85, 3.65, Math.sin(a) * 0.85],
+            r: [Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45],
+            s: [0.36, 0.88, 0.36],
+          };
+        }),
+      ],
+      0.075
+    );
+    const visor = buildVisorGroup(2.70, 0.86, 1.25, 0.52, 1.35, 3);
+    body.add(torso, head, visor);
+
+    // Orbiting sun crystals
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
-      const orb = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matC));
-      orb.position.set(Math.cos(a) * 1.7, 1.85, Math.sin(a) * 1.7);
+      const orb = buildPartMesh([{ g: PRIM.octa(), c: i % 2 === 0 ? acc : sec, s: [0.68, 0.84, 0.68] }], 0.055);
+      orb.position.set(Math.cos(a) * 2.2, 2.0, Math.sin(a) * 2.2);
       orbiters.add(orb);
     }
-    body.add(core, head);
   } else if (bossDef.id === 'boss_mycelia') {
-    // MYCELIA: Bioluminescent floating spore queen with blooming petal crown
-    const stem = addOutline(new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.1, 8), matB));
-    stem.position.y = 1.2;
-    const cap = addOutline(new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.0, 10), matA));
-    cap.position.y = 2.55;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), matC);
-    eye.position.set(0, 1.65, 0.72);
+    // MYCELIA: Giant Chunky Lavender & Emerald Spore Empress with pleated mushroom cap
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.cyl(8, 0.46, 0.62), c: 0xefe3c8, p: [0, 1.10, 0], s: [1.95, 1.85, 1.85] },
+        { g: PRIM.cyl(8, 0.56, 0.44), c: pri, p: [0, 1.80, 0], s: [2.15, 0.42, 2.05] },
+      ],
+      0.075
+    );
+    const cap = buildPartMesh(
+      [
+        { g: PRIM.cone(8), c: sec, p: [0, 2.95, 0], s: [3.45, 1.45, 3.45] },
+        { g: PRIM.cyl(8, 0.54, 0.54), c: acc, p: [0, 2.28, 0], s: [3.10, 0.24, 3.10] },
+        // Cute chunky pastel mushroom cap spots
+        ...[0, 1, 2, 3, 4].map((i) => {
+          const a = (i / 5) * Math.PI * 2;
+          return {
+            g: PRIM.ico0(),
+            c: acc,
+            p: [Math.cos(a) * 1.05, 2.90, Math.sin(a) * 1.05],
+            s: [0.52, 0.36, 0.52],
+          };
+        }),
+      ],
+      0.078
+    );
+    const visor = buildVisorGroup(1.42, 0.88, 1.15, 0.50, 1.35, 2);
+    body.add(torso, cap, visor);
+
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const petal = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), matC));
-      petal.position.set(Math.cos(a) * 1.65, 1.9, Math.sin(a) * 1.65);
-      orbiters.add(petal);
+      const spore = buildPartMesh([{ g: PRIM.ico0(), c: i % 2 === 0 ? acc : pri, s: [0.56, 0.56, 0.56] }], 0.05);
+      spore.position.set(Math.cos(a) * 2.25, 1.85, Math.sin(a) * 2.25);
+      orbiters.add(spore);
     }
-    body.add(stem, cap, eye);
   } else {
-    // IGNIS-VORTEX: Obsidian volcanic titan with horned helm & blazing core
-    const torso = addOutline(new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 1.5), matA));
-    torso.position.y = 1.35;
-    const furnace = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), matC);
-    furnace.position.set(0, 1.45, 0.65);
-    const head = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.0), matA));
-    head.position.y = 2.8;
-    const lHorn = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.25, 6), matB));
-    lHorn.position.set(-0.82, 3.45, 0);
-    lHorn.rotation.z = 0.5;
-    const rHorn = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.25, 6), matB));
-    rHorn.position.set(0.82, 3.45, 0);
-    rHorn.rotation.z = -0.5;
+    // IGNIS-VORTEX: Giant Chunky Obsidian Forge Titan with massive horns & blazing furnace core
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.72, 0.38, 0], s: [0.76, 0.68, 0.86] },
+        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.72, 0.38, 0], s: [0.76, 0.68, 0.86] },
+        { g: PRIM.box(), c: pri, p: [0, 1.45, 0], s: [2.35, 1.72, 1.75] },
+        { g: PRIM.octa(), c: acc, p: [0, 1.48, 0.90], s: [1.05, 1.12, 0.45] },
+        { g: PRIM.box(), c: sec, p: [-1.52, 1.85, 0.15], s: [0.82, 0.92, 0.96] },
+        { g: PRIM.box(), c: sec, p: [1.52, 1.85, 0.15], s: [0.82, 0.92, 0.96] },
+      ],
+      0.08
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 2.90, 0], s: [2.00, 1.65, 1.85] },
+        { g: PRIM.cone(5), c: sec, p: [-1.05, 3.65, 0.05], r: [0, 0, 0.56], s: [0.58, 1.45, 0.58] },
+        { g: PRIM.cone(5), c: sec, p: [1.05, 3.65, 0.05], r: [0, 0, -0.56], s: [0.58, 1.45, 0.58] },
+        { g: PRIM.box(), c: acc, p: [0, 3.55, 0.35], s: [0.52, 0.36, 0.52] },
+      ],
+      0.08
+    );
+    const visor = buildVisorGroup(2.85, 0.86, 1.32, 0.54, 1.4, 3);
+    body.add(torso, head, visor);
+
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      const shard = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.35), matB));
-      shard.position.set(Math.cos(a) * 1.9, 2.0, Math.sin(a) * 1.9);
+      const shard = buildPartMesh(
+        [
+          { g: PRIM.box(), c: pri, s: [0.64, 1.15, 0.42] },
+          { g: PRIM.box(), c: acc, p: [0, 0, 0.22], s: [0.34, 0.65, 0.10] },
+        ],
+        0.055
+      );
+      shard.position.set(Math.cos(a) * 2.45, 2.0, Math.sin(a) * 2.45);
       orbiters.add(shard);
     }
-    body.add(torso, furnace, head, lHorn, rHorn);
   }
 
   return { root, body, orbiters };
 }
 
+// ==================== ICONIC LOW-POLY PROPS & INTERACTABLES ====================
+
 /**
- * Destructible mythic crate.
+ * Iconic Chunky Wooden Destructible Crate (matches reference Images 1–4!).
+ * Warm wood box + tan-gold vertical corner posts & trim + bold single diagonal brace + crisp navy outline.
  */
-export function createCrateMesh() {
-  const mat = new THREE.MeshToonMaterial({
-    map: getCrateTexture(),
-    gradientMap: getToonGradientMap(),
+export function createCrateMesh(scale = 1.0) {
+  const geo = cachedGeometry('prop_chunky_crate_v2', () => {
+    const wood = 0x9b5a2d;
+    const woodTop = 0xb56d38;
+    const trim = 0xdeb058;
+    const parts = [
+      // Main wooden cube body
+      { g: PRIM.box(), c: wood, p: [0, 0, 0], s: [1.34, 1.30, 1.34] },
+      // Slightly brighter flat top panel inset
+      { g: PRIM.box(), c: woodTop, p: [0, 0.63, 0], s: [1.14, 0.08, 1.14] },
+      // 4 vertical warm-tan corner edge bands
+      { g: PRIM.box(), c: trim, p: [-0.63, 0, 0.63], s: [0.16, 1.34, 0.16] },
+      { g: PRIM.box(), c: trim, p: [0.63, 0, 0.63], s: [0.16, 1.34, 0.16] },
+      { g: PRIM.box(), c: trim, p: [-0.63, 0, -0.63], s: [0.16, 1.34, 0.16] },
+      { g: PRIM.box(), c: trim, p: [0.63, 0, -0.63], s: [0.16, 1.34, 0.16] },
+      // Mid horizontal band across front/back/sides
+      { g: PRIM.box(), c: trim, p: [0, 0.04, 0], s: [1.40, 0.14, 1.40] },
+      // Bottom rim
+      { g: PRIM.box(), c: trim, p: [0, -0.59, 0], s: [1.40, 0.14, 1.40] },
+      // Signature diagonal wooden brace across front & back lower panel
+      { g: PRIM.box(), c: trim, p: [0, -0.26, 0.66], r: [0, 0, 0.58], s: [1.22, 0.15, 0.10] },
+      { g: PRIM.box(), c: trim, p: [0, -0.26, -0.66], r: [0, 0, -0.58], s: [1.22, 0.15, 0.10] },
+      // Side diagonal braces
+      { g: PRIM.box(), c: trim, p: [0.66, -0.26, 0], r: [0.58, 0, 0], s: [0.10, 0.15, 1.22] },
+      { g: PRIM.box(), c: trim, p: [-0.66, -0.26, 0], r: [-0.58, 0, 0], s: [0.10, 0.15, 1.22] },
+    ];
+    return mergeParts(parts);
   });
-  const mesh = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.32, 1.38), mat), 1.05);
+
+  const mat = createVertexToonMat();
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  if (scale !== 1.0) mesh.scale.setScalar(scale);
+  addOutline(mesh, 0.052);
   return mesh;
 }
 
 /**
- * Interactive Weapon Chest with golden lid.
+ * Interactive Chunky Treasure Chest with hinged lid & golden trim.
  */
 export function createChestMesh() {
   const g = new THREE.Group();
-  const baseMat = createToonMat(0x7f4f24);
-  const goldMat = createToonMat(0xffd15c, 0xffae2b, 0.28);
+  const wood = 0x995729;
+  const gold = 0xf4c85a;
 
-  const base = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.95), baseMat));
-  base.position.y = 0.38;
-  const lid = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.32, 1.0), goldMat));
-  lid.position.y = 0.88;
-  const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.14), goldMat);
-  clasp.position.set(0, 0.65, 0.5);
+  const base = buildPartMesh(
+    [
+      { g: PRIM.box(), c: wood, p: [0, 0.38, 0], s: [1.38, 0.72, 0.96] },
+      { g: PRIM.box(), c: gold, p: [-0.66, 0.38, 0], s: [0.14, 0.76, 1.02] },
+      { g: PRIM.box(), c: gold, p: [0.66, 0.38, 0], s: [0.14, 0.76, 1.02] },
+      { g: PRIM.box(), c: gold, p: [0, 0.68, 0.49], s: [0.28, 0.28, 0.14] },
+    ],
+    0.048
+  );
+
+  // Hinged lid group at back edge so rotation.x = -1.1 opens cleanly!
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.74, -0.46);
+  const lidMesh = buildPartMesh(
+    [
+      { g: PRIM.box(), c: 0xb66d36, p: [0, 0.18, 0.46], s: [1.44, 0.34, 1.00] },
+      { g: PRIM.box(), c: gold, p: [-0.68, 0.18, 0.46], s: [0.16, 0.38, 1.04] },
+      { g: PRIM.box(), c: gold, p: [0.68, 0.18, 0.46], s: [0.16, 0.38, 1.04] },
+      { g: PRIM.box(), c: gold, p: [0, 0.34, 0.46], s: [1.46, 0.09, 0.24] },
+    ],
+    0.046
+  );
+  lid.add(lidMesh);
 
   const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.1, 2.1),
+    new THREE.PlaneGeometry(2.15, 2.15),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#ffd15c'),
+      map: getRuneRingTexture('#f4c85a'),
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
@@ -492,7 +909,7 @@ export function createChestMesh() {
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.05;
 
-  g.add(base, lid, clasp, glow);
+  g.add(base, lid, glow);
   g.userData.lid = lid;
   g.userData.glow = glow;
   return g;
@@ -503,21 +920,37 @@ export function createChestMesh() {
  */
 export function createBossChestMesh() {
   const g = new THREE.Group();
-  const baseMat = createToonMat(0x780000);
-  const goldMat = createToonMat(0xffbe0b, 0xff9f1c, 0.42);
-  const gemMat = createToonMat(0x4ae3ff, 0x4ae3ff, 0.55);
+  const crimson = 0xa8323e;
+  const gold = 0xf7c948;
+  const gem = 0x63e6be;
 
-  const base = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.9, 1.18), baseMat));
-  base.position.y = 0.46;
-  const lid = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.42, 1.24), goldMat));
-  lid.position.y = 1.08;
-  const gem = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), gemMat));
-  gem.position.set(0, 0.85, 0.64);
+  const base = buildPartMesh(
+    [
+      { g: PRIM.box(), c: crimson, p: [0, 0.48, 0], s: [1.74, 0.90, 1.20] },
+      { g: PRIM.box(), c: gold, p: [-0.82, 0.48, 0], s: [0.18, 0.94, 1.26] },
+      { g: PRIM.box(), c: gold, p: [0.82, 0.48, 0], s: [0.18, 0.94, 1.26] },
+      { g: PRIM.box(), c: gold, p: [0, 0.10, 0], s: [1.80, 0.18, 1.26] },
+      { g: PRIM.octa(), c: gem, p: [0, 0.84, 0.66], s: [0.42, 0.46, 0.26] },
+    ],
+    0.056
+  );
+
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.92, -0.58);
+  const lidMesh = buildPartMesh(
+    [
+      { g: PRIM.box(), c: gold, p: [0, 0.24, 0.58], s: [1.84, 0.44, 1.26] },
+      { g: PRIM.box(), c: crimson, p: [0, 0.28, 0.58], s: [1.46, 0.36, 1.18] },
+      { g: PRIM.box(), c: gold, p: [0, 0.46, 0.58], s: [1.86, 0.12, 0.34] },
+    ],
+    0.054
+  );
+  lid.add(lidMesh);
 
   const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.9, 2.9),
+    new THREE.PlaneGeometry(2.95, 2.95),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#ff9f1c'),
+      map: getRuneRingTexture('#f7c948'),
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
@@ -527,46 +960,44 @@ export function createBossChestMesh() {
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.06;
 
-  g.add(base, lid, gem, glow);
+  g.add(base, lid, glow);
   g.userData.lid = lid;
   g.userData.glow = glow;
   return g;
 }
 
 /**
- * Collectible 3D Potion Flask on the floor ('hp' = Ruby Health Potion, 'mana' = Sapphire Mana Potion).
+ * Collectible Chunky 3D Potion Flask ('hp' = Coral-Ruby, 'mana' = Violet-Mint).
  */
 export function createPotionMesh(kind = 'hp') {
   const g = new THREE.Group();
   const isHp = kind === 'hp';
-  const liquidColor = isHp ? 0xff3b5c : 0x7b5cff;
-  const ringColor = isHp ? '#ff4d6d' : '#9d6bff';
+  const liquidColor = isHp ? 0xff5a68 : 0x8f75ff;
+  const ringColor = isHp ? '#ff5a68' : '#9c82ff';
 
-  const bodyMat = createToonMat(liquidColor, liquidColor, 0.42);
-  const corkMat = createToonMat(0xd4a373);
-  const neckMat = createToonMat(0xeef6ff);
-
-  const flask = new THREE.Group();
-  const bulb = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), bodyMat));
-  bulb.position.y = 0.34;
-  const neck = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.24, 8), neckMat));
-  neck.position.y = 0.68;
-  const cork = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.14, 8), corkMat));
-  cork.position.y = 0.84;
-  flask.add(bulb, neck, cork);
+  const flask = buildPartMesh(
+    [
+      { g: PRIM.ico1(), c: liquidColor, p: [0, 0.38, 0], s: [0.68, 0.64, 0.68] },
+      { g: PRIM.cyl(6), c: 0xeef7f5, p: [0, 0.74, 0], s: [0.28, 0.24, 0.28] },
+      { g: PRIM.cyl(6), c: 0xd49d64, p: [0, 0.92, 0], s: [0.24, 0.16, 0.24] },
+    ],
+    0.042,
+    true,
+    liquidColor,
+    0.18
+  );
 
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.45, 1.45),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture(ringColor),
+      map: getFootRingTexture(ringColor, '#1b2633'),
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.85,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     })
   );
   glow.rotation.x = -Math.PI / 2;
-  glow.position.y = 0.06;
+  glow.position.y = 0.05;
 
   g.add(flask, glow);
   g.userData.flask = flask;
@@ -575,59 +1006,81 @@ export function createPotionMesh(kind = 'hp') {
 }
 
 /**
- * Glowing Portal Arch to advance to the next room/biome.
+ * Chunky Faceted Mythic Portal Arch + Glowing Vortex & Ground Basin (inspired by arena centerpiece!).
  */
 export function createPortalMesh() {
   const g = new THREE.Group();
-  const stoneMat = createToonMat(0x8d99ae);
+
+  // Chunky dark-slate octagonal basin with gold accent pegs + glowing teal vortex
+  const ringParts = [
+    { g: PRIM.cyl(10, 0.50, 0.54), c: DARK_NAVY_HEX, p: [0, 0.14, 0], s: [3.2, 0.28, 3.2] },
+    { g: PRIM.torus(10, 0.14), c: 0x3b4d5e, p: [0, 1.45, 0], s: [2.65, 2.65, 2.65] },
+    // 6 golden studs around base rim
+    ...[0, 1, 2, 3, 4, 5].map((i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return {
+        g: PRIM.box(),
+        c: 0xf4c85a,
+        p: [Math.cos(a) * 1.48, 0.26, Math.sin(a) * 1.48],
+        r: [0, -a, 0],
+        s: [0.24, 0.20, 0.34],
+      };
+    }),
+  ];
+  const arch = buildPartMesh(ringParts, 0.058);
+
   const vortexMat = new THREE.MeshBasicMaterial({
-    color: 0x4ae3ff,
+    color: 0x63e6be,
     transparent: true,
     opacity: 0.85,
     side: THREE.DoubleSide,
   });
-
-  const ring = addOutline(new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.22, 8, 20), stoneMat));
-  ring.position.y = 1.45;
-  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.18, 20), vortexMat);
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.12, 12), vortexMat);
   vortex.position.y = 1.45;
+
   const floorGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 3.2),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#4ae3ff'),
+      map: getRuneRingTexture('#63e6be'),
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
   );
   floorGlow.rotation.x = -Math.PI / 2;
-  floorGlow.position.y = 0.06;
+  floorGlow.position.y = 0.30;
 
-  g.add(ring, vortex, floorGlow);
+  g.add(arch, vortex, floorGlow);
   g.userData.vortex = vortex;
   g.userData.floorGlow = floorGlow;
   return g;
 }
 
 /**
- * Sylvana's Sacred Tree summon.
+ * Sylvana's Sacred Tree summon: chunky low-poly trunk + layered faceted foliage cones + healing aura.
  */
 export function createSacredTreeMesh(radius = 4.0) {
   const g = new THREE.Group();
-  const trunk = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.7, 8), createToonMat(0x7f4f24)));
-  trunk.position.y = 0.85;
-  const canopyA = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), createToonMat(0x52b788, 0x2dc653, 0.25)));
-  canopyA.position.y = 2.05;
-  const canopyB = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.72, 0), createToonMat(0x95d5b2, 0x52b788, 0.35)));
-  canopyB.position.set(0.4, 2.55, 0.2);
+  const tree = buildPartMesh(
+    [
+      { g: PRIM.cyl(7, 0.36, 0.55), c: 0x875432, p: [0, 0.80, 0], s: [0.70, 1.60, 0.70] },
+      { g: PRIM.cone(6), c: 0x3e8f52, p: [0, 1.75, 0], s: [2.15, 1.35, 2.15] },
+      { g: PRIM.cone(6), c: 0x58b86b, p: [0, 2.38, 0], r: [0, 0.5, 0], s: [1.65, 1.15, 1.65] },
+      { g: PRIM.cone(6), c: 0x84df8c, p: [0, 2.95, 0], s: [1.05, 0.85, 1.05] },
+      // Blossom buds
+      { g: PRIM.ico0(), c: 0xf494bc, p: [0.68, 1.95, 0.45], s: [0.34, 0.34, 0.34] },
+      { g: PRIM.ico0(), c: 0xffd166, p: [-0.55, 2.35, 0.35], s: [0.30, 0.30, 0.30] },
+    ],
+    0.056
+  );
 
   const aura = new THREE.Mesh(
     new THREE.PlaneGeometry(radius * 2, radius * 2),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#42f59b'),
+      map: getRuneRingTexture('#63e6be'),
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
@@ -635,7 +1088,57 @@ export function createSacredTreeMesh(radius = 4.0) {
   aura.rotation.x = -Math.PI / 2;
   aura.position.y = 0.08;
 
-  g.add(trunk, canopyA, canopyB, aura);
+  g.add(tree, aura);
   g.userData.aura = aura;
   return g;
+}
+
+/**
+ * Low-poly stylized cactus / desert-temple succulent with coral flower bud (used in Sanctuary diorama & Olympus details).
+ */
+export function createStylizedPlantMesh(scale = 1.0) {
+  const geo = cachedGeometry('prop_stylized_plant', () => {
+    const green = 0x3f986d;
+    const greenLight = 0x51ae7f;
+    const bud = 0xf27652;
+    return mergeParts([
+      { g: PRIM.cyl(7, 0.46, 0.52), c: green, p: [0, 0.85, 0], s: [0.76, 1.65, 0.76] },
+      { g: PRIM.ico1(), c: greenLight, p: [0, 1.65, 0], s: [0.70, 0.52, 0.70] },
+      // Left upturned arm
+      { g: PRIM.cyl(6, 0.45, 0.48), c: green, p: [-0.54, 0.92, 0.04], r: [0, 0, 0.62], s: [0.42, 0.82, 0.42] },
+      { g: PRIM.ico0(), c: greenLight, p: [-0.78, 1.24, 0.04], s: [0.40, 0.38, 0.40] },
+      // Right upturned arm
+      { g: PRIM.cyl(6, 0.45, 0.48), c: green, p: [0.52, 1.08, -0.04], r: [0, 0, -0.58], s: [0.38, 0.74, 0.38] },
+      { g: PRIM.ico0(), c: greenLight, p: [0.72, 1.38, -0.04], s: [0.36, 0.34, 0.36] },
+      // Cute coral blossom on crown
+      { g: PRIM.ico0(), c: bud, p: [0, 1.96, 0], s: [0.36, 0.28, 0.36] },
+    ]);
+  });
+  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  mesh.scale.setScalar(scale);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  addOutline(mesh, 0.046);
+  return mesh;
+}
+
+/**
+ * Faceted mint-aqua crystal cluster (signature foreground diorama prop from Images 1–3!).
+ */
+export function createCrystalClusterMesh(scale = 1.0) {
+  const geo = cachedGeometry('prop_mint_crystal', () => {
+    const mintA = 0x5ae6bc;
+    const mintB = 0x35c49e;
+    const mintHi = 0x9cf7db;
+    return mergeParts([
+      { g: PRIM.cyl(5, 0.12, 0.48), c: mintA, p: [0, 0.56, 0], s: [0.56, 1.15, 0.56] },
+      { g: PRIM.cyl(5, 0.14, 0.46), c: mintB, p: [-0.30, 0.36, 0.16], r: [0.18, 0.4, 0.34], s: [0.40, 0.76, 0.40] },
+      { g: PRIM.cyl(5, 0.14, 0.46), c: mintHi, p: [0.28, 0.30, -0.10], r: [-0.15, 0.2, -0.38], s: [0.34, 0.64, 0.34] },
+    ]);
+  });
+  const mesh = new THREE.Mesh(geo, createVertexToonMat(0x28b896, 0.22));
+  mesh.scale.setScalar(scale);
+  mesh.castShadow = true;
+  addOutline(mesh, 0.042);
+  return mesh;
 }

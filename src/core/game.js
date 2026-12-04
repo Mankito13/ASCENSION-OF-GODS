@@ -19,6 +19,7 @@ import { damp, dist2D } from './math.js';
 import { SaveManager } from './storage.js';
 import { InputManager } from './input.js';
 import { SoundEngine } from '../audio/soundEngine.js';
+import { getSanctuaryBackdropTexture } from './textures.js';
 import { getBiome } from '../world/biomes.js';
 import { SanctuaryScene } from '../world/sanctuary.js';
 import { FloorMap } from '../world/floorMap.js';
@@ -101,31 +102,31 @@ export class GameEngine {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x11172b);
-    this.scene.fog = new THREE.FogExp2(0x11172b, 0.015);
+    this.scene.background = getSanctuaryBackdropTexture();
+    this.scene.fog = null;
 
     this.camera = new THREE.PerspectiveCamera(
       CAMERA_CONFIG.BASE_FOV,
       window.innerWidth / window.innerHeight,
       0.5,
-      120
+      140
     );
     this.camera.position.copy(this.camPos);
 
-    this.ambientLight = new THREE.HemisphereLight(0xcce6ff, 0x262040, 1.15);
+    this.ambientLight = new THREE.HemisphereLight(0xfffaf0, 0x62807a, 1.48);
     this.scene.add(this.ambientLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.55);
-    this.sunLight.position.set(14, 28, 12);
+    this.sunLight = new THREE.DirectionalLight(0xfff6e0, 1.32);
+    this.sunLight.position.set(11, 24, 14);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 70;
-    const d = 22;
+    this.sunLight.shadow.camera.far = 75;
+    const d = 24;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -151,14 +152,24 @@ export class GameEngine {
     }
   }
 
+  _applySanctuaryAtmosphere() {
+    this.scene.background = getSanctuaryBackdropTexture();
+    this.scene.fog = null;
+    this.ambientLight.color.setHex(0xfffaf2);
+    this.ambientLight.groundColor.setHex(0x5b827d);
+    this.ambientLight.intensity = 1.5;
+    this.sunLight.color.setHex(0xfff7e6);
+    this.sunLight.intensity = 1.3;
+    this.sunLight.position.set(9, 18, 12);
+  }
+
   enterTitle() {
     this._cleanupActiveRunWorld();
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
     this.sanctuary.setGod(sel, prog.weaponUpgraded);
     this.sanctuary.group.visible = true;
-    this.scene.background.setHex(0x10162d);
-    this.scene.fog.color.setHex(0x10162d);
+    this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.TITLE);
   }
@@ -169,8 +180,7 @@ export class GameEngine {
     const prog = this.save.getGodProgress(sel);
     this.sanctuary.setGod(sel, prog.weaponUpgraded);
     this.sanctuary.group.visible = true;
-    this.scene.background.setHex(0x131b38);
-    this.scene.fog.color.setHex(0x131b38);
+    this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.SANCTUARY);
   }
@@ -224,10 +234,14 @@ export class GameEngine {
     const startRoom = this.floorMap.getCurrentRoom();
 
     const biome = getBiome(biomeIdx);
-    this.scene.background.setHex(biome.skyHex);
-    this.scene.fog.color.setHex(biome.fogHex);
+    this.scene.background = new THREE.Color(biome.skyHex);
+    this.scene.fog = null;
     this.ambientLight.color.setHex(biome.ambientHex);
+    this.ambientLight.groundColor.setHex(biome.hemiGroundHex || 0x8f6b56);
+    this.ambientLight.intensity = 1.48;
     this.sunLight.color.setHex(biome.sunHex);
+    this.sunLight.intensity = 1.32;
+    this.sunLight.position.set(12, 26, 14);
 
     this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded);
 
@@ -736,17 +750,21 @@ export class GameEngine {
   }
 
   _updateMenuCamera(dt) {
-    const t = performance.now() * 0.0003;
+    const t = performance.now() * 0.00032;
     const isTitle = this.state === GAME_STATES.TITLE;
-    const targetX = isTitle ? Math.sin(t) * 2.0 : 0.25;
-    const targetY = isTitle ? 4.4 : 3.4;
-    const targetZ = isTitle ? 8.8 : 7.4;
-    const lookX = isTitle ? 0 : 0.25;
+    const narrow = window.innerWidth < 900;
 
-    this.camera.position.x = damp(this.camera.position.x, targetX, 5, dt);
-    this.camera.position.y = damp(this.camera.position.y, targetY, 5, dt);
-    this.camera.position.z = damp(this.camera.position.z, targetZ, 5, dt);
-    this.camera.lookAt(lookX, 1.55, 0);
+    // Frame the floating diorama cleanly on the right side so Title & Sanctuary left UI never overlap the God!
+    const targetX = narrow ? 0.0 : isTitle ? -2.25 + Math.sin(t) * 0.45 : -2.42;
+    const targetY = narrow ? 5.6 : isTitle ? 4.95 : 4.85;
+    const targetZ = narrow ? 10.6 : isTitle ? 9.15 : 8.95;
+    const lookX = narrow ? 0.0 : isTitle ? -2.15 : -2.35;
+    const lookY = isTitle ? 1.1 : 1.08;
+
+    this.camera.position.x = damp(this.camera.position.x, targetX, 6, dt);
+    this.camera.position.y = damp(this.camera.position.y, targetY, 6, dt);
+    this.camera.position.z = damp(this.camera.position.z, targetZ, 6, dt);
+    this.camera.lookAt(lookX, lookY, 0.1);
   }
 
   _updateGameplayCamera(dt) {

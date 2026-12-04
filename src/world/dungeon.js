@@ -1,11 +1,13 @@
 // Procedural Dungeon Room Builder for Multi-Room Connected Floors
-// Supports N/S/E/W Doorways, Magical Combat Lock Barriers, Persistent Room State,
-// Normal Random Chests, Guaranteed-Weapon Boss Chests, Ground Weapons & Ground Potions.
+// Low-poly stylized tabletop arena: diamond-grid pastel floor on a floating beveled slab,
+// greedy-merged chamfered wall blocks with crisp navy outlines, recessed water/spore/magma basins,
+// sawtooth layered-cone low-poly bushes, chunky crates, dashed doorway bars, and persistent room state.
 
 import * as THREE from 'three';
 import { TILE_SIZE, TILE_TYPES, RARITY_INFO, ROOM_TYPES } from '../core/constants.js';
 import { getBiome } from './biomes.js';
-import { getFloorTexture, getWallTexture, getHazardTexture, getRuneRingTexture } from '../core/textures.js';
+import { getFloorTexture, getHazardTexture, getRuneRingTexture, getFootRingTexture } from '../core/textures.js';
+import { PRIM, mergeParts, cachedGeometry, isSharedResource } from '../core/geometry.js';
 import {
   createCrateMesh,
   createChestMesh,
@@ -14,9 +16,187 @@ import {
   createPortalMesh,
   createWeaponMesh,
   createToonMat,
+  createVertexToonMat,
   addOutline,
+  INK_HEX,
 } from '../entities/models.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
+
+/**
+ * Creates a chamfered 2D rectangle shape centered at (0, 0).
+ */
+function makeChamferRectShape(w, d, chamfer = 0.24) {
+  const hw = w * 0.5;
+  const hd = d * 0.5;
+  const c = Math.min(chamfer, hw * 0.45, hd * 0.45);
+  const s = new THREE.Shape();
+  s.moveTo(-hw + c, -hd);
+  s.lineTo(hw - c, -hd);
+  s.lineTo(hw, -hd + c);
+  s.lineTo(hw, hd - c);
+  s.lineTo(hw - c, hd);
+  s.lineTo(-hw + c, hd);
+  s.lineTo(-hw, hd - c);
+  s.lineTo(-hw, -hd + c);
+  s.closePath();
+  return s;
+}
+
+/**
+ * Builds a seamless single-mesh low-poly beveled wall slab with bright flat top
+ * and darker shaded sides (vertex-colored by face normal) + crisp uniform navy outline.
+ */
+function createBeveledWallSlab(w, h, d, topHex, sideHex) {
+  const chamfer = 0.30;
+  const bevel = 0.14;
+  const shape = makeChamferRectShape(Math.max(0.4, w - bevel * 2), Math.max(0.4, d - bevel * 2), chamfer);
+  const rawGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.2, h - bevel),
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 1,
+  });
+  // Rotate so top beveled cap sits at y = h and bottom rests cleanly at y = 0
+  rawGeo.rotateX(Math.PI / 2);
+  rawGeo.translate(0, h - bevel, 0);
+
+  const geo = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo;
+  if (geo !== rawGeo) rawGeo.dispose();
+  geo.computeVertexNormals();
+
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const colors = new Float32Array(pos.count * 3);
+  const topCol = new THREE.Color(topHex);
+  const bevelCol = new THREE.Color(topHex).lerp(new THREE.Color(sideHex), 0.35);
+  const sideCol = new THREE.Color(sideHex);
+
+  for (let i = 0; i < pos.count; i++) {
+    const ny = nor.getY(i);
+    const col = ny > 0.85 ? topCol : ny > 0.25 ? bevelCol : sideCol;
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  addOutline(mesh, 0.072, INK_HEX);
+  return mesh;
+}
+
+/**
+ * Builds a recessed chamfered water / spore / magma basin with sandy bevel rim & crisp dark outline.
+ */
+function createHazardBasin(w, d, rimHex, hazardMat) {
+  const group = new THREE.Group();
+  const rimShape = makeChamferRectShape(w * 0.96, d * 0.96, 0.42);
+  const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
+    depth: 0.12,
+    bevelEnabled: false,
+  });
+  rimGeo.rotateX(Math.PI / 2);
+  const rimMesh = new THREE.Mesh(rimGeo, createToonMat(rimHex));
+  rimMesh.position.y = 0.08;
+  rimMesh.receiveShadow = true;
+  addOutline(rimMesh, 0.055, INK_HEX);
+
+  const innerShape = makeChamferRectShape(w * 0.84, d * 0.84, 0.32);
+  const waterGeo = new THREE.ShapeGeometry(innerShape);
+  // Normalize UVs smoothly to world meters so ripple dashes stay uniform across any pool size
+  const pos = waterGeo.getAttribute('position');
+  const uv = waterGeo.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) * 0.24 + 0.5, pos.getY(i) * 0.24 + 0.5);
+  }
+  waterGeo.rotateX(-Math.PI / 2);
+  const waterMesh = new THREE.Mesh(waterGeo, hazardMat);
+  waterMesh.position.y = 0.105;
+
+  group.add(rimMesh, waterMesh);
+  return group;
+}
+
+/**
+ * Builds an iconic sawtooth low-poly bush patch (tight cluster of sharp upright faceted leaf cones)
+ * matching reference Image 4! Cached per biome for blazing 60 FPS rendering.
+ */
+function createSawtoothBushMesh(biome) {
+  const key = `bush_sawtooth_${biome.id}_v2`;
+  const geo = cachedGeometry(key, () => {
+    const shades = biome.bushShades || [0x3d853e, 0x52a34c, 0x6ec05f];
+    const parts = [];
+    const gridN = 3;
+    const spacing = 0.54;
+    let idx = 0;
+    for (let rz = 0; rz < gridN; rz++) {
+      for (let cx = 0; cx < gridN; cx++) {
+        const ox = (cx - 1) * spacing + ((rz % 2) * 0.08 - 0.04);
+        const oz = (rz - 1) * spacing + ((cx % 2) * 0.08 - 0.04);
+        const isCenter = cx === 1 && rz === 1;
+        const h = isCenter ? 1.28 : 0.86 + ((idx * 37) % 5) * 0.09;
+        const w = isCenter ? 0.94 : 0.78 + ((idx * 19) % 3) * 0.07;
+        const shade = shades[(cx + rz * 2) % shades.length];
+        parts.push({
+          g: PRIM.cone(4),
+          c: shade,
+          p: [ox, h * 0.5, oz],
+          r: [0, (idx * 0.65) % Math.PI, 0],
+          s: [w, h, w],
+        });
+        idx++;
+      }
+    }
+    return mergeParts(parts);
+  });
+
+  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  addOutline(mesh, 0.048, INK_HEX);
+  return mesh;
+}
+
+/**
+ * Greedily merges contiguous grid cells of `targetType` into larger horizontal/vertical rectangles
+ * so adjacent walls & ponds render as clean unified chamfered blocks instead of noisy tile grids!
+ */
+function mergeGridRectangles(grid, rows, cols, targetType) {
+  const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+  const rects = [];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (visited[r][c] || grid[r][c] !== targetType) continue;
+
+      // Expand right as far as possible
+      let w = 1;
+      while (c + w < cols && !visited[r][c + w] && grid[r][c + w] === targetType) {
+        w++;
+      }
+
+      // Expand downward as long as the full horizontal span matches
+      let h = 1;
+      outer: while (r + h < rows) {
+        for (let k = 0; k < w; k++) {
+          if (visited[r + h][c + k] || grid[r + h][c + k] !== targetType) break outer;
+        }
+        h++;
+      }
+
+      for (let dr = 0; dr < h; dr++) {
+        for (let dc = 0; dc < w; dc++) {
+          visited[r + dr][c + dc] = true;
+        }
+      }
+      rects.push({ c, r, w, h });
+    }
+  }
+  return rects;
+}
 
 export class DungeonRoom {
   constructor() {
@@ -84,7 +264,7 @@ export class DungeonRoom {
       const child = this.group.children[0];
       this.group.remove(child);
       child.traverse((obj) => {
-        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        if (obj.geometry && !isSharedResource(obj.geometry) && !disposedGeos.has(obj.geometry)) {
           obj.geometry.dispose();
           disposedGeos.add(obj.geometry);
         }
@@ -92,6 +272,7 @@ export class DungeonRoom {
           obj.material &&
           !Array.isArray(obj.material) &&
           !obj.userData.isOutline &&
+          !isSharedResource(obj.material) &&
           !disposedMats.has(obj.material)
         ) {
           obj.material.dispose();
@@ -115,6 +296,7 @@ export class DungeonRoom {
     this.healShrine = null;
     this.spawnPoints = [];
     this.cleared = false;
+    this.hazardMaterial = null;
   }
 
   gridToWorld(col, row) {
@@ -169,11 +351,13 @@ export class DungeonRoom {
 
     this.playerSpawn = this.getDoorEntrySpawn(enteredFromDir);
 
-    // Interior layout based on room type & deterministic room variant
+    // Interior layout based on room type & deterministic room variant (rich tactical blocks + ponds + bushes)
     if (this.isBossRoom) {
       const pCoords = [
-        [4, 4], [this.cols - 5, 4],
-        [4, this.rows - 5], [this.cols - 5, this.rows - 5],
+        [4, 4], [5, 4],
+        [this.cols - 6, 4], [this.cols - 5, 4],
+        [4, this.rows - 5], [5, this.rows - 5],
+        [this.cols - 6, this.rows - 5], [this.cols - 5, this.rows - 5],
       ];
       for (const [c, r] of pCoords) this.grid[r][c] = TILE_TYPES.WALL;
       this.grid[2][2] = TILE_TYPES.BUSH;
@@ -181,7 +365,6 @@ export class DungeonRoom {
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][this.cols - 3] = TILE_TYPES.BUSH;
     } else if (roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE) {
-      // Clean ornamental side corners so doors & center are completely open
       this.grid[2][2] = TILE_TYPES.BUSH;
       this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
@@ -189,84 +372,98 @@ export class DungeonRoom {
     } else {
       const pattern = roomNode.layoutVariant % 4;
       if (pattern === 0) {
+        // Side turquoise pools + sleek cover bars (evoking Image 4!)
         for (let r = 4; r <= this.rows - 5; r++) {
           this.grid[r][3] = TILE_TYPES.WATER;
           this.grid[r][this.cols - 4] = TILE_TYPES.WATER;
         }
         this.grid[midR - 2][midC - 2] = TILE_TYPES.WALL;
-        this.grid[midR - 2][midC + 2] = TILE_TYPES.WALL;
-        this.grid[midR + 2][midC - 2] = TILE_TYPES.WALL;
+        this.grid[midR - 2][midC - 1] = TILE_TYPES.WALL;
+        this.grid[midR + 2][midC + 1] = TILE_TYPES.WALL;
         this.grid[midR + 2][midC + 2] = TILE_TYPES.WALL;
         this.grid[3][midC] = TILE_TYPES.BUSH;
+        this.grid[this.rows - 4][midC] = TILE_TYPES.BUSH;
       } else if (pattern === 1) {
-        this.grid[4][5] = TILE_TYPES.WALL;
-        this.grid[4][this.cols - 6] = TILE_TYPES.WALL;
-        this.grid[this.rows - 5][5] = TILE_TYPES.WALL;
-        this.grid[this.rows - 5][this.cols - 6] = TILE_TYPES.WALL;
-        this.grid[midR][midC - 2] = TILE_TYPES.WATER;
-        this.grid[midR][midC + 2] = TILE_TYPES.WATER;
-        this.grid[midR - 2][midC] = TILE_TYPES.BUSH;
-        this.grid[midR + 2][midC] = TILE_TYPES.BUSH;
-      } else if (pattern === 2) {
         this.grid[4][4] = TILE_TYPES.WALL;
+        this.grid[4][5] = TILE_TYPES.WALL;
+        this.grid[this.rows - 5][this.cols - 6] = TILE_TYPES.WALL;
         this.grid[this.rows - 5][this.cols - 5] = TILE_TYPES.WALL;
         this.grid[4][this.cols - 5] = TILE_TYPES.WATER;
+        this.grid[5][this.cols - 5] = TILE_TYPES.WATER;
+        this.grid[this.rows - 6][4] = TILE_TYPES.WATER;
         this.grid[this.rows - 5][4] = TILE_TYPES.WATER;
+        this.grid[midR - 1][midC] = TILE_TYPES.BUSH;
+        this.grid[midR + 1][midC] = TILE_TYPES.BUSH;
+      } else if (pattern === 2) {
+        this.grid[4][4] = TILE_TYPES.WALL;
+        this.grid[5][4] = TILE_TYPES.WALL;
+        this.grid[this.rows - 6][this.cols - 5] = TILE_TYPES.WALL;
+        this.grid[this.rows - 5][this.cols - 5] = TILE_TYPES.WALL;
+        this.grid[4][this.cols - 6] = TILE_TYPES.WATER;
+        this.grid[4][this.cols - 5] = TILE_TYPES.WATER;
+        this.grid[this.rows - 5][4] = TILE_TYPES.WATER;
+        this.grid[this.rows - 5][5] = TILE_TYPES.WATER;
         this.grid[midR][4] = TILE_TYPES.BUSH;
         this.grid[midR][this.cols - 5] = TILE_TYPES.BUSH;
       } else {
-        // Central water cross corners + tactical cover pillars
+        // Horizontal pools + central vertical cover walls
         this.grid[3][3] = TILE_TYPES.WATER;
-        this.grid[3][this.cols - 4] = TILE_TYPES.WATER;
-        this.grid[this.rows - 4][3] = TILE_TYPES.WATER;
+        this.grid[3][4] = TILE_TYPES.WATER;
+        this.grid[this.rows - 4][this.cols - 5] = TILE_TYPES.WATER;
         this.grid[this.rows - 4][this.cols - 4] = TILE_TYPES.WATER;
+        this.grid[midR - 1][midC - 3] = TILE_TYPES.WALL;
         this.grid[midR][midC - 3] = TILE_TYPES.WALL;
         this.grid[midR][midC + 3] = TILE_TYPES.WALL;
+        this.grid[midR + 1][midC + 3] = TILE_TYPES.WALL;
         this.grid[3][midC] = TILE_TYPES.BUSH;
         this.grid[this.rows - 4][midC] = TILE_TYPES.BUSH;
       }
     }
 
-    // Build Floor Mesh
+    // 1) Floating Tabletop Floor Slab + Crisp Diamond-Grid Floor Surface
     const floorW = this.cols * TILE_SIZE;
     const floorH = this.rows * TILE_SIZE;
-    const floorTex = getFloorTexture(biome.id, biome.floorBase, biome.floorAccent, biome.floorGrout);
+
+    // Thick beveled floating stone/terracotta cliff base strictly UNDER the floor plane!
+    const slabShape = makeChamferRectShape(floorW + 0.55, floorH + 0.55, 0.75);
+    const slabGeo = new THREE.ExtrudeGeometry(slabShape, {
+      depth: 1.65,
+      bevelEnabled: true,
+      bevelThickness: 0.14,
+      bevelSize: 0.10,
+      bevelSegments: 1,
+    });
+    slabGeo.rotateX(Math.PI / 2);
+    const cliffSlab = addOutline(new THREE.Mesh(slabGeo, createToonMat(biome.cliffSideHex)), 0.10, INK_HEX);
+    // Top of bevel is +0.14 local, so y = -0.22 places cliff top safely at -0.08 below floor (y = 0)
+    cliffSlab.position.y = -0.22;
+    cliffSlab.receiveShadow = true;
+    this.group.add(cliffSlab);
+
+    const floorTex = getFloorTexture(
+      biome.id,
+      biome.floorBase,
+      biome.floorAccent,
+      biome.floorGrout,
+      biome.floorDiamond
+    );
     floorTex.repeat.set(this.cols / 2, this.rows / 2);
     const floorMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(floorW, floorH),
-      new THREE.MeshToonMaterial({ map: floorTex })
+      new THREE.MeshLambertMaterial({ map: floorTex })
     );
     floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = 0.0;
     floorMesh.receiveShadow = true;
     this.group.add(floorMesh);
 
-    // Wall, Hazard, and Bush Meshes
-    const wallTex = getWallTexture(biome.id, biome.wallTop, biome.wallBrick, biome.wallTrim);
-    const wallMat = new THREE.MeshToonMaterial({ map: wallTex });
-    const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 2.2, TILE_SIZE);
-
-    const hazardTex = getHazardTexture(biome.id, biome.hazardA, biome.hazardB, biome.hazardHi);
-    this.hazardMaterial = new THREE.MeshToonMaterial({
-      map: hazardTex,
-      emissive: biome.hazardEmissive,
-      emissiveIntensity: 0.45,
-    });
-    const hazardGeo = new THREE.PlaneGeometry(TILE_SIZE * 0.98, TILE_SIZE * 0.98);
-    const bushMat = createToonMat(biome.bushColor);
-
+    // 2) Collision AABBs per tile + Bushes
     const halfTile = TILE_SIZE * 0.5;
-
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const type = this.grid[r][c];
         const pos = this.gridToWorld(c, r);
-
         if (type === TILE_TYPES.WALL) {
-          const wall = new THREE.Mesh(wallGeo, wallMat);
-          wall.position.set(pos.x, 1.1, pos.z);
-          wall.castShadow = true;
-          wall.receiveShadow = true;
-          this.group.add(wall);
           this.wallBoxes.push({
             minX: pos.x - halfTile,
             maxX: pos.x + halfTile,
@@ -274,10 +471,6 @@ export class DungeonRoom {
             maxZ: pos.z + halfTile,
           });
         } else if (type === TILE_TYPES.WATER) {
-          const haz = new THREE.Mesh(hazardGeo, this.hazardMaterial);
-          haz.rotation.x = -Math.PI / 2;
-          haz.position.set(pos.x, 0.03, pos.z);
-          this.group.add(haz);
           this.hazardBoxes.push({
             minX: pos.x - halfTile,
             maxX: pos.x + halfTile,
@@ -285,23 +478,60 @@ export class DungeonRoom {
             maxZ: pos.z + halfTile,
           });
         } else if (type === TILE_TYPES.BUSH) {
-          const bushGroup = new THREE.Group();
-          for (let i = 0; i < 3; i++) {
-            const puff = addOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 - i * 0.08, 0), bushMat), 1.06);
-            puff.position.set((i - 1) * 0.38, 0.45 + (i === 1 ? 0.18 : 0), i % 2 === 0 ? -0.15 : 0.18);
-            bushGroup.add(puff);
-          }
-          bushGroup.position.set(pos.x, 0, pos.z);
-          this.group.add(bushGroup);
+          const bush = createSawtoothBushMesh(biome);
+          bush.position.set(pos.x, 0, pos.z);
+          this.group.add(bush);
           this.bushZones.push({ x: pos.x, z: pos.z, radius: TILE_SIZE * 0.65 });
         }
       }
     }
 
-    // Build Doorways, Glowing Floor Chevrons, Triggers & Magical Combat Barriers
-    this._buildDoorways(roomNode, midC, midR);
+    // 3) Greedy-merged Sleek Chamfered Wall Slabs (outer walls slightly taller, interior cover blocks sleek & readable!)
+    const wallRects = mergeGridRectangles(this.grid, this.rows, this.cols, TILE_TYPES.WALL);
+    for (const rect of wallRects) {
+      const topLeft = this.gridToWorld(rect.c, rect.r);
+      const botRight = this.gridToWorld(rect.c + rect.w - 1, rect.r + rect.h - 1);
+      const cx = (topLeft.x + botRight.x) * 0.5;
+      const cz = (topLeft.z + botRight.z) * 0.5;
+      const isPerimeter =
+        rect.r === 0 || rect.r + rect.h === this.rows || rect.c === 0 || rect.c + rect.w === this.cols;
+      const wallH = isPerimeter ? 1.85 : 1.48;
+      const slab = createBeveledWallSlab(
+        rect.w * TILE_SIZE - 0.06,
+        wallH,
+        rect.h * TILE_SIZE - 0.06,
+        biome.wallTopHex,
+        biome.wallSideHex
+      );
+      slab.position.set(cx, 0, cz);
+      this.group.add(slab);
+    }
 
-    // Destructible Crates (restoring saved broken state if returning to visited room)
+    // 4) Greedy-merged Recessed Turquoise / Spore / Magma Basins
+    const hazardTex = getHazardTexture(biome.id, biome.hazardA, biome.hazardB, biome.hazardHi);
+    this.hazardMaterial = new THREE.MeshBasicMaterial({
+      map: hazardTex,
+    });
+    const waterRects = mergeGridRectangles(this.grid, this.rows, this.cols, TILE_TYPES.WATER);
+    for (const rect of waterRects) {
+      const topLeft = this.gridToWorld(rect.c, rect.r);
+      const botRight = this.gridToWorld(rect.c + rect.w - 1, rect.r + rect.h - 1);
+      const cx = (topLeft.x + botRight.x) * 0.5;
+      const cz = (topLeft.z + botRight.z) * 0.5;
+      const basin = createHazardBasin(
+        rect.w * TILE_SIZE,
+        rect.h * TILE_SIZE,
+        biome.hazardRimHex,
+        this.hazardMaterial
+      );
+      basin.position.set(cx, 0, cz);
+      this.group.add(basin);
+    }
+
+    // 5) Doorways, Dashed Cyan Floor Thresholds & Coral-Red Combat Barriers
+    this._buildDoorways(roomNode);
+
+    // 6) Destructible Iconic Wooden Crates (restoring saved broken state if returning to visited room)
     const crateCandidates = this.isBossRoom
       ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
       : roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE
@@ -319,7 +549,7 @@ export class DungeonRoom {
         const pos = this.gridToWorld(c, r);
         const alive = roomNode.cratesState ? Boolean(roomNode.cratesState[crateIdx]) : true;
         crateIdx++;
-        const mesh = createCrateMesh();
+        const mesh = createCrateMesh(1.0);
         mesh.position.set(pos.x, 0.66, pos.z);
         mesh.visible = alive;
         this.group.add(mesh);
@@ -336,11 +566,10 @@ export class DungeonRoom {
       }
     }
 
-    // Initialize or restore Room Chests, Ground Weapons, Ground Potions
+    // 7) Initialize or restore Room Chests, Ground Weapons, Ground Potions
     if (!roomNode.initializedContents) {
       roomNode.initializedContents = true;
       if (roomNode.type === ROOM_TYPES.TREASURE) {
-        // Safe Treasure side-room always has 1 Normal Random Chest!
         const cPos = this.gridToWorld(midC, midR);
         roomNode.chestsData.push({
           x: cPos.x,
@@ -350,7 +579,6 @@ export class DungeonRoom {
           unlocked: true,
         });
       } else if (roomNode.type === ROOM_TYPES.COMBAT && Math.random() < 0.55) {
-        // 55% of combat rooms reward a Normal Random Chest when cleared!
         const cPos = this.gridToWorld(midC, midR);
         roomNode.chestsData.push({
           x: cPos.x,
@@ -372,13 +600,13 @@ export class DungeonRoom {
       this.spawnGroundPotion(gpd.kind, gpd.x, gpd.z);
     }
 
-    // Healing Fountain in Boss-Level Treasure Room
+    // 8) Healing Fountain in Boss-Level Treasure Room
     if (roomNode.hasHealShrine) {
       const shrinePos = this.gridToWorld(midC + 3, midR);
       const shrineGroup = new THREE.Group();
-      const base = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 0.5, 10), createToonMat(0xd9ccb0)));
-      base.position.y = 0.25;
-      const orb = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), createToonMat(0x42f59b, 0x42f59b, 0.5)));
+      const base = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.84, 1.02, 0.48, 8), createToonMat(0xe8d5ad)), 0.052);
+      base.position.y = 0.24;
+      const orb = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), createToonMat(0x63e6be, 0x2ec99b, 0.45)), 0.045);
       orb.position.y = 1.25;
       orb.visible = !roomNode.healShrineUsed;
       shrineGroup.add(base, orb);
@@ -393,7 +621,7 @@ export class DungeonRoom {
       };
     }
 
-    // Level Advance Portal (only exists in PORTAL rooms and BOSS arenas, activates once cleared!)
+    // 9) Level Advance Portal (activates once room is cleared!)
     if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
       const pPos = this.gridToWorld(midC, midR - 1);
       const portalMesh = createPortalMesh();
@@ -408,7 +636,7 @@ export class DungeonRoom {
       };
     }
 
-    // Collect valid enemy spawn points safely away from walls, crates, and doorway entry
+    // 10) Collect valid enemy spawn points safely away from walls, crates, and doorway entry
     for (let r = 2; r < this.rows - 2; r++) {
       for (let c = 2; c < this.cols - 2; c++) {
         if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
@@ -420,53 +648,51 @@ export class DungeonRoom {
     }
   }
 
-  _buildDoorways(roomNode, midC, midR) {
+  _buildDoorways(roomNode) {
     const halfW = (this.cols * TILE_SIZE) / 2;
     const halfH = (this.rows * TILE_SIZE) / 2;
     const doorSpan = TILE_SIZE * 3;
-    const barrierMat = new THREE.MeshBasicMaterial({
-      color: 0xff3b5c,
-      transparent: true,
-      opacity: 0.68,
-      side: THREE.DoubleSide,
-    });
-    const floorGlowMat = new THREE.MeshBasicMaterial({
-      color: 0x4ae3ff,
-      transparent: true,
-      opacity: 0.35,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
 
     const specs = [
-      { dir: 'N', x: 0, z: -halfH + TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, trigZ: -halfH + 0.85, horiz: true },
-      { dir: 'S', x: 0, z: halfH - TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, trigZ: halfH - 0.85, horiz: true },
-      { dir: 'W', x: -halfW + TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, trigX: -halfW + 0.85, horiz: false },
-      { dir: 'E', x: halfW - TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, trigX: halfW - 0.85, horiz: false },
+      { dir: 'N', x: 0, z: -halfH + TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, horiz: true },
+      { dir: 'S', x: 0, z: halfH - TILE_SIZE * 0.5, w: doorSpan, d: TILE_SIZE, horiz: true },
+      { dir: 'W', x: -halfW + TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, horiz: false },
+      { dir: 'E', x: halfW - TILE_SIZE * 0.5, z: 0, w: TILE_SIZE, d: doorSpan, horiz: false },
     ];
 
     for (const s of specs) {
       const targetKey = roomNode.doors[s.dir];
       if (!targetKey) continue;
 
-      // Subtle glowing threshold floor strip so open doors are unmistakably legible
-      const pad = new THREE.Mesh(
-        new THREE.PlaneGeometry(s.horiz ? doorSpan - 0.2 : TILE_SIZE * 0.9, s.horiz ? TILE_SIZE * 0.9 : doorSpan - 0.2),
-        floorGlowMat.clone()
-      );
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.set(s.x, 0.05, s.z);
-      this.group.add(pad);
+      // Dashed bright cyan/mint threshold segments on the floor (matches Image 4 dashed arena bars!)
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0x57d4d8 });
+      const dashGroup = new THREE.Group();
+      const dashCount = 4;
+      const spanLen = doorSpan - 0.8;
+      for (let i = 0; i < dashCount; i++) {
+        const offset = ((i + 0.5) / dashCount - 0.5) * spanLen;
+        const dGeo = new THREE.BoxGeometry(s.horiz ? 0.92 : 0.28, 0.08, s.horiz ? 0.28 : 0.92);
+        const dash = addOutline(new THREE.Mesh(dGeo, dashMat), 0.03, INK_HEX);
+        dash.position.set(s.horiz ? s.x + offset : s.x, 0.05, s.horiz ? s.z : s.z + offset);
+        dashGroup.add(dash);
+      }
+      this.group.add(dashGroup);
 
-      // Magical Lock Barrier (active only while fighting in room!)
+      // Combat Lock Barrier (sleek translucent coral-red laser wall + dark outlined posts)
+      const barMat = new THREE.MeshBasicMaterial({
+        color: 0xff5a5f,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+      });
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(s.horiz ? doorSpan : 0.35, 2.0, s.horiz ? 0.35 : doorSpan),
-        barrierMat.clone()
+        new THREE.BoxGeometry(s.horiz ? doorSpan - 0.2 : 0.34, 1.75, s.horiz ? 0.34 : doorSpan - 0.2),
+        barMat
       );
-      bar.position.set(s.x, 1.0, s.z);
+      bar.position.set(s.x, 0.88, s.z);
       bar.visible = false;
       this.group.add(bar);
-      this.doorBarriers.push({ mesh: bar, pad });
+      this.doorBarriers.push({ mesh: bar, dashMat });
 
       this.doorBoxes.push({
         minX: s.x - s.w * 0.5,
@@ -490,7 +716,7 @@ export class DungeonRoom {
     this.doorsLocked = Boolean(locked);
     for (const b of this.doorBarriers) {
       b.mesh.visible = this.doorsLocked;
-      b.pad.material.color.setHex(this.doorsLocked ? 0xff3b5c : 0x4ae3ff);
+      b.dashMat.color.setHex(this.doorsLocked ? 0xff5a5f : 0x57d4d8);
     }
   }
 
@@ -561,22 +787,21 @@ export class DungeonRoom {
     holder.position.set(x, 0, z);
 
     const glowRing = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.7, 1.7),
+      new THREE.PlaneGeometry(1.75, 1.75),
       new THREE.MeshBasicMaterial({
-        map: getRuneRingTexture(rInfo.color),
+        map: getFootRingTexture(rInfo.color, '#1b2633'),
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.88,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
       })
     );
     glowRing.rotation.x = -Math.PI / 2;
-    glowRing.position.y = 0.07;
+    glowRing.position.y = 0.055;
 
     const wVisual = createWeaponMesh(weapon.id, weapon.color || rInfo.hex);
     wVisual.position.set(0, 0.72, 0);
     wVisual.rotation.x = -0.35;
-    wVisual.scale.setScalar(1.15);
+    wVisual.scale.setScalar(1.12);
 
     holder.add(glowRing, wVisual);
     this.group.add(holder);
@@ -607,7 +832,7 @@ export class DungeonRoom {
     const entry = {
       x,
       z,
-      kind, // 'hp' | 'mana'
+      kind,
       mesh,
       phase: Math.random() * Math.PI * 2,
     };
@@ -627,11 +852,17 @@ export class DungeonRoom {
     const geos = new Set();
     const mats = new Set();
     rootMesh.traverse((obj) => {
-      if (obj.geometry && !geos.has(obj.geometry)) {
+      if (obj.geometry && !isSharedResource(obj.geometry) && !geos.has(obj.geometry)) {
         obj.geometry.dispose();
         geos.add(obj.geometry);
       }
-      if (obj.material && !Array.isArray(obj.material) && !obj.userData.isOutline && !mats.has(obj.material)) {
+      if (
+        obj.material &&
+        !Array.isArray(obj.material) &&
+        !obj.userData.isOutline &&
+        !isSharedResource(obj.material) &&
+        !mats.has(obj.material)
+      ) {
         obj.material.dispose();
         mats.add(obj.material);
       }
@@ -640,15 +871,15 @@ export class DungeonRoom {
 
   update(dt, time) {
     if (this.hazardMaterial && this.hazardMaterial.map) {
-      this.hazardMaterial.map.offset.x = (time * 0.12) % 1;
-      this.hazardMaterial.map.offset.y = (time * 0.08) % 1;
+      this.hazardMaterial.map.offset.x = (time * 0.08) % 1;
+      this.hazardMaterial.map.offset.y = Math.sin(time * 0.6) * 0.025;
     }
     if (this.portal && this.portal.active) {
       this.portal.mesh.userData.vortex.rotation.z += dt * 2.2;
       this.portal.mesh.userData.floorGlow.rotation.z -= dt * 1.4;
     }
     if (this.doorsLocked) {
-      const pulse = 0.52 + Math.sin(time * 8.0) * 0.2;
+      const pulse = 0.56 + Math.sin(time * 7.5) * 0.18;
       for (const b of this.doorBarriers) b.mesh.material.opacity = pulse;
     }
     for (const ch of this.chests) {
@@ -704,7 +935,6 @@ export class DungeonRoom {
       }
     }
 
-    // Clamp to outer room boundary so entity can never escape through an open doorway past bounds
     pos.x = Math.max(-halfW + radius, Math.min(halfW - radius, pos.x));
     pos.z = Math.max(-halfH + radius, Math.min(halfH - radius, pos.z));
   }
