@@ -167,7 +167,7 @@ export class GameEngine {
     this._cleanupActiveRunWorld();
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded);
+    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
@@ -178,7 +178,7 @@ export class GameEngine {
     this._cleanupActiveRunWorld();
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded);
+    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
@@ -217,7 +217,7 @@ export class GameEngine {
     const godId = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(godId);
 
-    this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded);
+    this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
     this.setState(GAME_STATES.PLAYING);
   }
 
@@ -225,7 +225,7 @@ export class GameEngine {
    * Generates a brand-new random connected multi-room floor map (e.g. 1-1, 1-2, 1-3)
    * and places the player inside its safe START room.
    */
-  _startFloor(biomeIdx, levelIdx, isRunStart = false, godId = null, level = 1, weaponUpgraded = false) {
+  _startFloor(biomeIdx, levelIdx, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
     this.biomeIndex = biomeIdx;
     this.levelIndex = levelIdx;
     this.dungeon.roomNode = null; // New floor, don't save old floor's node
@@ -243,7 +243,7 @@ export class GameEngine {
     this.sunLight.intensity = 1.32;
     this.sunLight.position.set(12, 26, 14);
 
-    this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded);
+    this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded, ascended);
 
     const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
     const hint = this.floorMap.isBossLevel ? 'NIVEL DE JEFE' : 'ENCUENTRA EL PORTAL';
@@ -254,7 +254,7 @@ export class GameEngine {
    * Transitions seamlessly between connected sections of the current FloorMap,
    * preserving visited room contents and locking doors upon entering uncleared combat/boss rooms.
    */
-  _enterRoomNode(roomNode, enteredFromDir = null, isRunStart = false, godId = null, level = 1, weaponUpgraded = false) {
+  _enterRoomNode(roomNode, enteredFromDir = null, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
     // Persist current room's crates, chests, ground potions & dropped weapons before switching
     if (this.dungeon.roomNode) {
       this.dungeon.saveStateToNode();
@@ -267,7 +267,7 @@ export class GameEngine {
     this.dungeon.buildFromNode(this.biomeIndex, roomNode, enteredFromDir);
 
     if (isRunStart) {
-      this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn);
+      this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn, ascended);
     } else {
       this.player.x = this.dungeon.playerSpawn.x;
       this.player.z = this.dungeon.playerSpawn.z;

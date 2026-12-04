@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG } from '../core/constants.js';
 import { createSacredTreeMesh, addOutline, INK_HEX } from './models.js';
+import { isSharedResource } from '../core/geometry.js';
 import {
   isPointInCone,
   pointToSegmentDistSq,
@@ -26,12 +27,35 @@ export class CombatSystem {
     this._initPools();
   }
 
+  _disposeObject(obj) {
+    if (!obj) return;
+    obj.traverse((child) => {
+      if (!child.isMesh || child.userData?.isOutline) return;
+      if (child.geometry && !isSharedResource(child.geometry)) {
+        child.geometry.dispose();
+      }
+      if (child.material) {
+        if (Array.isArray(child.material)) {
+          for (const m of child.material) {
+            if (m && !isSharedResource(m)) m.dispose();
+          }
+        } else if (!isSharedResource(child.material)) {
+          child.material.dispose();
+        }
+      }
+    });
+  }
+
   _initPools() {
     // 1) Projectiles Pool (player + enemy + boss bullets) — faceted + dark navy outline
     const projGeo = new THREE.IcosahedronGeometry(0.30, 0);
     const trailGeo = new THREE.ConeGeometry(0.20, 0.92, 5);
     trailGeo.rotateX(-Math.PI / 2);
     trailGeo.translate(0, 0, -0.46);
+    const ascRingGeo = new THREE.TorusGeometry(0.42, 0.065, 5, 8);
+    projGeo.userData.shared = true;
+    trailGeo.userData.shared = true;
+    ascRingGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -42,15 +66,20 @@ export class CombatSystem {
           transparent: true,
           opacity: 0.62,
         });
+        const ascRingMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
         const core = addOutline(new THREE.Mesh(projGeo, coreMat), 0.055, INK_HEX);
         const trail = new THREE.Mesh(trailGeo, trailMat);
-        g.add(core, trail);
+        const ascRing = addOutline(new THREE.Mesh(ascRingGeo, ascRingMat), 0.036, INK_HEX);
+        ascRing.visible = false;
+        g.add(core, trail, ascRing);
         g.visible = false;
         this.scene.add(g);
         return {
           mesh: g,
           core,
           trail,
+          ascRing,
+          ascendedFx: false,
           x: 0,
           z: 0,
           startX: 0,
@@ -88,6 +117,7 @@ export class CombatSystem {
         p.bounces = cfg.bounces ?? 0;
         p.slowDuration = cfg.slowDuration ?? 0;
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
+        p.ascendedFx = Boolean(cfg.ascendedFx);
         p.weaponRef = cfg.weaponRef || null;
         p.hitIds.clear();
 
@@ -95,12 +125,20 @@ export class CombatSystem {
         p.mesh.scale.setScalar(sc);
         p.core.material.color.setHex(cfg.color ?? 0xffd15c);
         p.trail.material.color.setHex(cfg.trailColor ?? cfg.color ?? 0xffffff);
+        p.trail.scale.set(p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.48 : 1);
+        p.ascRing.visible = p.ascendedFx;
+        if (p.ascendedFx) {
+          p.ascRing.material.color.setHex(cfg.ascendedRingColor ?? 0xffe57f);
+          p.ascRing.rotation.set(0.4, 0, 0);
+        }
         p.mesh.position.set(p.x, 0.95, p.z);
         p.mesh.rotation.y = Math.PI / 2 - Math.atan2(p.vz, p.vx);
         p.mesh.visible = true;
       },
       (p) => {
         p.mesh.visible = false;
+        p.ascRing.visible = false;
+        p.ascendedFx = false;
         p.hitIds.clear();
         p.weaponRef = null;
       },
@@ -222,29 +260,26 @@ export class CombatSystem {
 
     for (const b of this.bombs) {
       this.scene.remove(b.mesh, b.shadow);
-      b.mesh.geometry.dispose();
-      b.mesh.material.dispose();
-      b.shadow.geometry.dispose();
-      b.shadow.material.dispose();
+      this._disposeObject(b.mesh);
+      this._disposeObject(b.shadow);
     }
     this.bombs.length = 0;
 
     for (const em of this.embers) {
       this.scene.remove(em.mesh);
-      em.mesh.geometry.dispose();
-      em.mesh.material.dispose();
+      this._disposeObject(em.mesh);
     }
     this.embers.length = 0;
 
     for (const tr of this.trees) {
       this.scene.remove(tr.mesh);
+      this._disposeObject(tr.mesh);
     }
     this.trees.length = 0;
 
     for (const vf of this.vfxTransient) {
       this.scene.remove(vf.mesh);
-      vf.mesh.geometry.dispose();
-      vf.mesh.material.dispose();
+      this._disposeObject(vf.mesh);
     }
     this.vfxTransient.length = 0;
   }
@@ -294,9 +329,10 @@ export class CombatSystem {
     }
 
     const totalCrit = weapon.critChance + player.godConfig.stats.critBonus;
+    const ascFx = Boolean(player.ascended && weapon.isStarter);
 
     if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
-      this._performMeleeSwing(player, weapon, aimAngle, totalCrit);
+      this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx);
     } else if (weapon.type === 'parabolic_bomb') {
       this.launchParabolicBomb({
         startX: player.x,
@@ -306,8 +342,10 @@ export class CombatSystem {
         damage: weapon.damage,
         radius: weapon.blastRadius,
         flightTime: weapon.flightTime,
-        color: weapon.color,
+        color: ascFx ? 0xffa630 : weapon.color,
+        ascendedFx: ascFx,
         leavesEmbers: weapon.leavesEmbers || player.godId === 'vulkanox',
+        emberDuration: ascFx ? 4.4 : 3.5,
         clusterBombs: weapon.clusterBombs || 0,
         critChance: totalCrit,
         critMult: weapon.critMult,
@@ -315,7 +353,7 @@ export class CombatSystem {
       });
       this.game.sound.playBombLaunch();
     } else if (weapon.type === 'beam') {
-      this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, weapon.damage, false, weapon, totalCrit);
+      this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, weapon.damage, false, weapon, totalCrit, ascFx);
       this.game.sound.playBeam();
       this.game.addShake(0.22);
     } else if (weapon.type === 'spread') {
@@ -339,18 +377,25 @@ export class CombatSystem {
           leavesEmbers: weapon.leavesEmbers || false,
           color: weapon.color,
           trailColor: weapon.trailColor,
+          ascendedFx: ascFx,
           weaponRef: weapon,
         });
       }
       this.game.sound.playBow();
     } else {
-      // Standard projectile or spore_bounce
+      // Standard projectile or spore_bounce (with bespoke Ascended visuals for Seleneira & Sylvana!)
+      const isSeleneiraAsc = ascFx && player.godId === 'seleneira';
+      const isSylvanaAsc = ascFx && player.godId === 'sylvana';
+      const primaryColor = isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
+      const primaryTrail = isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
+      const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
+
       this.spawnProjectile({
         x: player.x + Math.cos(aimAngle) * 0.7,
         z: player.z + Math.sin(aimAngle) * 0.7,
         vx: Math.cos(aimAngle) * weapon.speed,
         vz: Math.sin(aimAngle) * weapon.speed,
-        radius: weapon.projectileSize || 0.25,
+        radius: primarySize,
         life: weapon.range / weapon.speed,
         fromPlayer: true,
         damage: weapon.damage,
@@ -358,12 +403,14 @@ export class CombatSystem {
         critMult: weapon.critMult,
         pierce: weapon.pierce || 0,
         bounces: weapon.bounces || 0,
-        color: weapon.color,
-        trailColor: weapon.trailColor,
+        color: primaryColor,
+        trailColor: primaryTrail,
+        ascendedFx: ascFx,
+        ascendedRingColor: isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
         weaponRef: weapon,
       });
 
-      // Seleneira Lv5 weapon extra side shards
+      // Seleneira Lv5 weapon extra side shards (Gilded Starlight Shards when Ascended!)
       if (weapon.extraShards) {
         const shardOffsets = [-0.17, 0.17];
         for (const off of shardOffsets) {
@@ -373,14 +420,16 @@ export class CombatSystem {
             z: player.z + Math.sin(ang) * 0.7,
             vx: Math.cos(ang) * (weapon.speed * 0.92),
             vz: Math.sin(ang) * (weapon.speed * 0.92),
-            radius: 0.18,
+            radius: ascFx ? 0.22 : 0.18,
             life: (weapon.range * 0.75) / weapon.speed,
             fromPlayer: true,
             damage: Math.round(weapon.damage * 0.55),
             critChance: totalCrit,
             critMult: weapon.critMult,
-            color: weapon.trailColor,
-            trailColor: weapon.color,
+            color: ascFx ? 0xffe57f : weapon.trailColor,
+            trailColor: ascFx ? 0xc59bff : weapon.color,
+            ascendedFx: ascFx,
+            ascendedRingColor: 0x9cfcff,
             weaponRef: weapon,
           });
         }
@@ -393,29 +442,79 @@ export class CombatSystem {
     return true;
   }
 
-  _performMeleeSwing(player, weapon, aimAngle, totalCrit) {
+  _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false) {
     const isHeavy = weapon.type === 'melee_cone';
     this.game.sound.playMelee(isHeavy);
-    this.game.addShake(isHeavy ? 0.18 : 0.08);
+    this.game.addShake(isHeavy ? (ascendedFx ? 0.24 : 0.18) : (ascendedFx ? 0.12 : 0.08));
 
     const halfArc = ((weapon.arcDeg || 110) * Math.PI) / 360;
     const range = weapon.range || 3.5;
 
-    // Visual slash arc
-    const arcGeo = new THREE.RingGeometry(range * 0.45, range, 18, 1, -halfArc, halfArc * 2);
-    arcGeo.rotateX(-Math.PI / 2);
-    const arcMat = new THREE.MeshBasicMaterial({
-      color: weapon.trailColor || weapon.color,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const arcMesh = new THREE.Mesh(arcGeo, arcMat);
-    arcMesh.position.set(player.x, 0.9, player.z);
-    arcMesh.rotation.y = -aimAngle;
-    this.scene.add(arcMesh);
-    this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc' });
+    // Visual slash arc (Dual-Layer Golden Radiant Crescent when Ascended!)
+    if (ascendedFx) {
+      const arcGroup = new THREE.Group();
+      const outerColor = isHeavy ? 0xffb740 : 0x68f0c2;
+      const outerGeo = new THREE.RingGeometry(range * 0.38, range * 1.06, 20, 1, -halfArc, halfArc * 2);
+      outerGeo.rotateX(-Math.PI / 2);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: outerColor,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      outerMat.userData.baseOpacity = 0.78;
+      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+
+      const innerGeo = new THREE.RingGeometry(range * 0.64, range * 1.0, 20, 1, -halfArc * 0.92, halfArc * 1.84);
+      innerGeo.rotateX(-Math.PI / 2);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xfff0a0,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      innerMat.userData.baseOpacity = 0.95;
+      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+      innerMesh.position.y = 0.06;
+
+      arcGroup.add(outerMesh, innerMesh);
+      arcGroup.position.set(player.x, 0.9, player.z);
+      arcGroup.rotation.y = -aimAngle;
+      this.scene.add(arcGroup);
+      this.vfxTransient.push({ mesh: arcGroup, life: 0.22, maxLife: 0.22, type: 'arc' });
+
+      // Radiant golden sparks along swing arc
+      for (let s = -1; s <= 1; s++) {
+        const sa = aimAngle + s * halfArc * 0.55;
+        this.spawnParticles(
+          player.x + Math.cos(sa) * range * 0.78,
+          0.95,
+          player.z + Math.sin(sa) * range * 0.78,
+          isHeavy ? 0xffe27a : 0x72ffd0,
+          2,
+          4.2,
+          0.9
+        );
+      }
+    } else {
+      const arcGeo = new THREE.RingGeometry(range * 0.45, range, 18, 1, -halfArc, halfArc * 2);
+      arcGeo.rotateX(-Math.PI / 2);
+      const arcMat = new THREE.MeshBasicMaterial({
+        color: weapon.trailColor || weapon.color,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      arcMat.userData.baseOpacity = 0.78;
+      const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+      arcMesh.position.set(player.x, 0.9, player.z);
+      arcMesh.rotation.y = -aimAngle;
+      this.scene.add(arcMesh);
+      this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc' });
+    }
 
     // Hit enemies & boss inside cone
     const targets = this._getAllLivingTargets();
@@ -441,51 +540,58 @@ export class CombatSystem {
       }
     }
 
-    // Kronar Lv5 / Thunder Halberd Seismic Wave
+    // Kronar Lv5 / Thunder Halberd Seismic Wave (Golden Tectonic Shockwave when Ascended!)
     if (weapon.seismicWave) {
+      if (ascendedFx) {
+        this.spawnShockwave(player.x + Math.cos(aimAngle) * 1.2, player.z + Math.sin(aimAngle) * 1.2, 2.2, 0xffe27a, 0.24);
+      }
       this.spawnProjectile({
         x: player.x + Math.cos(aimAngle) * 1.1,
         z: player.z + Math.sin(aimAngle) * 1.1,
-        vx: Math.cos(aimAngle) * 15,
-        vz: Math.sin(aimAngle) * 15,
-        radius: 0.55,
-        life: 0.45,
+        vx: Math.cos(aimAngle) * (ascendedFx ? 16.5 : 15),
+        vz: Math.sin(aimAngle) * (ascendedFx ? 16.5 : 15),
+        radius: ascendedFx ? 0.68 : 0.55,
+        life: ascendedFx ? 0.50 : 0.45,
         fromPlayer: true,
         damage: Math.round(weapon.damage * 0.72),
         critChance: totalCrit,
         critMult: weapon.critMult,
         pierce: 4,
-        color: weapon.color,
-        trailColor: 0xffffff,
+        color: ascendedFx ? 0xffe27a : weapon.color,
+        trailColor: ascendedFx ? 0xff9f1c : 0xffffff,
+        ascendedFx,
+        ascendedRingColor: 0xfff5c2,
         weaponRef: weapon,
       });
     }
 
-    // Zephyrion Lv5 / Void Scythe Wind Crescent Waves
+    // Zephyrion Lv5 / Void Scythe Wind Crescent Waves (Electric Storm-Gold Blades when Ascended!)
     if (weapon.windWave) {
       const angles = [aimAngle - 0.16, aimAngle, aimAngle + 0.16];
       for (const a of angles) {
         this.spawnProjectile({
           x: player.x + Math.cos(a) * 0.9,
           z: player.z + Math.sin(a) * 0.9,
-          vx: Math.cos(a) * 20,
-          vz: Math.sin(a) * 20,
-          radius: 0.24,
-          life: 0.48,
+          vx: Math.cos(a) * (ascendedFx ? 22 : 20),
+          vz: Math.sin(a) * (ascendedFx ? 22 : 20),
+          radius: ascendedFx ? 0.30 : 0.24,
+          life: ascendedFx ? 0.54 : 0.48,
           fromPlayer: true,
           damage: Math.round(weapon.damage * 0.75),
           critChance: totalCrit,
           critMult: weapon.critMult,
           pierce: 1,
-          color: weapon.color,
-          trailColor: weapon.trailColor,
+          color: ascendedFx ? 0xffe57f : weapon.color,
+          trailColor: ascendedFx ? 0x72ffd0 : weapon.trailColor,
+          ascendedFx,
+          ascendedRingColor: 0x72ffd0,
           weaponRef: weapon,
         });
       }
     }
   }
 
-  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28) {
+  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28, ascendedFx = false) {
     // Raymarch against solid walls so beam stops cleanly at walls
     let finalLen = length;
     const steps = Math.ceil(length / 0.5);
@@ -502,22 +608,57 @@ export class CombatSystem {
     const endX = ox + Math.cos(angle) * finalLen;
     const endZ = oz + Math.sin(angle) * finalLen;
 
-    // Beam mesh
-    const beamGeo = new THREE.PlaneGeometry(finalLen, width);
-    beamGeo.rotateX(-Math.PI / 2);
-    beamGeo.translate(finalLen * 0.5, 0, 0);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: weaponRef ? weaponRef.color : 0x62efff,
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(beamGeo, beamMat);
-    mesh.position.set(ox, 0.95, oz);
-    mesh.rotation.y = -angle;
-    this.scene.add(mesh);
-    this.vfxTransient.push({ mesh, life: 0.28, maxLife: 0.28, type: 'beam' });
+    // Beam visual (Tri-Layer Gilded Empress Beam when Ascended!)
+    if (ascendedFx) {
+      const beamGroup = new THREE.Group();
+      const makeBand = (bandW, col, op, yOff) => {
+        const g = new THREE.PlaneGeometry(finalLen, bandW);
+        g.rotateX(-Math.PI / 2);
+        g.translate(finalLen * 0.5, yOff, 0);
+        const m = new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: op,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        m.userData.baseOpacity = op;
+        return new THREE.Mesh(g, m);
+      };
+      beamGroup.add(
+        makeBand(width * 1.28, 0xc48cff, 0.52, 0.0),
+        makeBand(width * 0.80, 0xffe27a, 0.88, 0.03),
+        makeBand(width * 0.34, 0xe8ffff, 0.98, 0.06)
+      );
+      beamGroup.position.set(ox, 0.95, oz);
+      beamGroup.rotation.y = -angle;
+      this.scene.add(beamGroup);
+      this.vfxTransient.push({ mesh: beamGroup, life: 0.38, maxLife: 0.38, type: 'beam' });
+
+      this.spawnShockwave(ox, oz, 2.3, 0xffe27a, 0.26);
+      for (const frac of [0.25, 0.55, 0.85]) {
+        const bx = ox + Math.cos(angle) * (finalLen * frac);
+        const bz = oz + Math.sin(angle) * (finalLen * frac);
+        this.spawnParticles(bx, 1.0, bz, 0xffe57f, 4, 4.5, 1.0);
+      }
+    } else {
+      const beamGeo = new THREE.PlaneGeometry(finalLen, width);
+      beamGeo.rotateX(-Math.PI / 2);
+      beamGeo.translate(finalLen * 0.5, 0, 0);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: weaponRef ? weaponRef.color : 0x62efff,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      beamMat.userData.baseOpacity = 0.92;
+      const mesh = new THREE.Mesh(beamGeo, beamMat);
+      mesh.position.set(ox, 0.95, oz);
+      mesh.rotation.y = -angle;
+      this.scene.add(mesh);
+      this.vfxTransient.push({ mesh, life: 0.28, maxLife: 0.28, type: 'beam' });
+    }
 
     let firstHit = true;
     for (const t of this._getAllLivingTargets()) {
@@ -527,7 +668,10 @@ export class CombatSystem {
         const effCrit = guaranteedFirstCrit && firstHit ? 1.0 : critChance;
         firstHit = false;
         this.damageTarget(t, damage, effCrit, 2.05, weaponRef);
-        this.spawnParticles(t.x, 1.0, t.z, 0x8ef7ff, 10, 5);
+        this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
+        if (ascendedFx) {
+          this.spawnShockwave(t.x, t.z, 1.7, 0x9cfcff, 0.22);
+        }
       }
     }
 
@@ -541,30 +685,49 @@ export class CombatSystem {
   }
 
   launchParabolicBomb(cfg) {
+    const ascFx = Boolean(cfg.ascendedFx);
+    const coreRad = cfg.isMega ? (ascFx ? 0.64 : 0.56) : (ascFx ? 0.40 : 0.36);
     const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
-    const mesh = addOutline(
-      new THREE.Mesh(new THREE.IcosahedronGeometry(cfg.isMega ? 0.56 : 0.36, 1), mat),
+    const core = addOutline(
+      new THREE.Mesh(new THREE.IcosahedronGeometry(coreRad, 1), mat),
       0.052,
       INK_HEX
     );
+
+    let mesh = core;
+    if (ascFx) {
+      // Crowned Solar-Magma Meteor with spinning golden ring
+      const g = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
+      const ring = addOutline(
+        new THREE.Mesh(new THREE.TorusGeometry(coreRad * 1.48, coreRad * 0.16, 5, 8), ringMat),
+        0.04,
+        INK_HEX
+      );
+      ring.rotation.x = Math.PI / 3;
+      g.add(core, ring);
+      mesh = g;
+    }
+
     mesh.position.set(cfg.startX, 1.2, cfg.startZ);
     this.scene.add(mesh);
 
     // Telegraph landing circle shadow on the ground!
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: cfg.isEnemy ? 0xff2244 : 0xff7b1c,
+      color: cfg.isEnemy ? 0xff2244 : ascFx ? 0xffc83b : 0xff7b1c,
       transparent: true,
-      opacity: 0.38,
+      opacity: ascFx ? 0.48 : 0.38,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const shadow = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.85, cfg.radius, 28), shadowMat);
+    const shadow = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.84, cfg.radius, 28), shadowMat);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.set(cfg.targetX, 0.09, cfg.targetZ);
     this.scene.add(shadow);
 
     this.bombs.push({
       ...cfg,
+      ascendedFx: ascFx,
       mesh,
       shadow,
       t: 0,
@@ -572,9 +735,13 @@ export class CombatSystem {
     });
   }
 
-  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, weaponRef = null }) {
+  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, weaponRef = null, ascendedFx = false }) {
     this.spawnShockwave(x, z, radius, color, 0.38);
-    this.spawnParticles(x, 0.6, z, color, 18, 7.5, 1.3);
+    this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
+    if (ascendedFx) {
+      this.spawnShockwave(x, z, radius * 0.72, 0xffe57f, 0.32);
+      this.spawnParticles(x, 0.8, z, 0xfff2a6, 12, 8.8, 1.2);
+    }
     this.game.addShake(radius > 3.5 ? 0.52 : 0.28);
 
     if (isEnemy) {
@@ -601,27 +768,59 @@ export class CombatSystem {
     }
 
     if (leavesEmbers) {
-      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration);
+      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx);
     }
   }
 
-  _spawnEmberPatch(x, z, radius, duration) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xff5a1f,
-      transparent: true,
-      opacity: 0.45,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 22), mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.07, z);
+  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false) {
+    let mesh;
+    if (ascendedFx) {
+      const g = new THREE.Group();
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: 0xff7b1c,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      fillMat.userData.baseOpacity = 0.48;
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 22), fillMat);
+      fill.rotation.x = -Math.PI / 2;
+
+      const rimMat = new THREE.MeshBasicMaterial({
+        color: 0xffe066,
+        transparent: true,
+        opacity: 0.74,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      rimMat.userData.baseOpacity = 0.74;
+      const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.84, radius, 22), rimMat);
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.y = 0.02;
+
+      g.add(fill, rim);
+      g.position.set(x, 0.07, z);
+      mesh = g;
+    } else {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xff5a1f,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mat.userData.baseOpacity = 0.45;
+      mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 22), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.07, z);
+    }
     this.scene.add(mesh);
-    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh });
+    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx });
   }
 
-  spawnSacredTree(x, z, radius, duration, pulseInterval, upgraded) {
-    const mesh = createSacredTreeMesh(radius);
+  spawnSacredTree(x, z, radius, duration, pulseInterval, upgraded, ascended = false) {
+    const mesh = createSacredTreeMesh(radius, ascended);
     mesh.position.set(x, 0, z);
     this.scene.add(mesh);
     this.trees.push({
@@ -632,6 +831,7 @@ export class CombatSystem {
       pulseInterval,
       pulseTimer: 0.25,
       upgraded,
+      ascended: Boolean(ascended),
       mesh,
     });
   }
@@ -763,10 +963,15 @@ export class CombatSystem {
       p.x += p.vx * dt;
       p.z += p.vz * dt;
       p.mesh.position.set(p.x, 0.95, p.z);
+      if (p.ascendedFx) {
+        p.ascRing.rotation.z += dt * 11;
+        p.ascRing.rotation.x += dt * 4.5;
+      }
 
       // Wall collision (water/abyss does NOT stop projectiles)
       if (dungeon.projectileHitsWall(p.x, p.z, p.radius)) {
         this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
+        if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
         this.projectilePool.releaseAt(i);
         continue;
       }
@@ -805,6 +1010,9 @@ export class CombatSystem {
             if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
             if (p.leavesEmbers && t.applyBurn) t.applyBurn(2.5);
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
+            if (p.ascendedFx) {
+              this.spawnParticles(p.x, 1.05, p.z, 0xffe57f, 4, 5.2, 0.9);
+            }
 
             if (p.bounces > 0) {
               // Redirect toward nearest unhit enemy
@@ -817,6 +1025,9 @@ export class CombatSystem {
                 p.vz = Math.sin(ang) * spd;
                 p.mesh.rotation.y = Math.PI / 2 - ang;
                 p.life = Math.max(p.life, 0.65);
+                if (p.ascendedFx) {
+                  this.spawnShockwave(p.x, p.z, 1.35, 0xffe57f, 0.22);
+                }
                 continue;
               }
             }
@@ -868,7 +1079,23 @@ export class CombatSystem {
       b.mesh.position.set(x, y, z);
       b.mesh.rotation.x += dt * 7;
       b.mesh.rotation.z += dt * 5;
-      b.shadow.material.opacity = 0.25 + p * 0.45;
+      b.shadow.material.opacity = (b.ascendedFx ? 0.34 : 0.25) + p * 0.45;
+
+      // Solar-gold comet sparks trailing behind Ascended meteors
+      if (b.ascendedFx && Math.random() < dt * 26) {
+        this.particlePool.acquire(
+          x + randRange(-0.25, 0.25),
+          y,
+          z + randRange(-0.25, 0.25),
+          randRange(-1.4, 1.4),
+          randRange(0.5, 2.0),
+          randRange(-1.4, 1.4),
+          Math.random() < 0.55 ? 0xffe57f : 0xff7b1c,
+          0.28,
+          b.isMega ? 1.15 : 0.85,
+          3
+        );
+      }
 
       if (p >= 1) {
         this.explodeArea({
@@ -877,6 +1104,7 @@ export class CombatSystem {
           radius: b.radius,
           damage: b.damage,
           color: b.color,
+          ascendedFx: Boolean(b.ascendedFx),
           destroyCrates: true,
           leavesEmbers: b.leavesEmbers,
           emberDuration: b.emberDuration || 3.5,
@@ -900,9 +1128,10 @@ export class CombatSystem {
               damage: Math.round(b.damage * 0.48),
               radius: 1.75,
               flightTime: 0.34,
-              color: 0xffbe0b,
+              color: b.ascendedFx ? 0xffe066 : 0xffbe0b,
+              ascendedFx: Boolean(b.ascendedFx),
               leavesEmbers: true,
-              emberDuration: 2.5,
+              emberDuration: b.ascendedFx ? 3.2 : 2.5,
               critChance: b.critChance,
               critMult: b.critMult,
             });
@@ -910,10 +1139,8 @@ export class CombatSystem {
         }
 
         this.scene.remove(b.mesh, b.shadow);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
-        b.shadow.geometry.dispose();
-        b.shadow.material.dispose();
+        this._disposeObject(b.mesh);
+        this._disposeObject(b.shadow);
         this.bombs.splice(i, 1);
       }
     }
@@ -925,36 +1152,42 @@ export class CombatSystem {
       const em = this.embers[i];
       em.life -= dt;
       em.tickTimer -= dt;
-      em.mesh.material.opacity = Math.min(0.45, em.life * 0.3);
+      const fade = Math.min(1, em.life * 0.65);
+      em.mesh.traverse((child) => {
+        if (child.isMesh && child.material && child.material.transparent) {
+          const baseOp = child.material.userData?.baseOpacity ?? 0.45;
+          child.material.opacity = baseOp * fade;
+        }
+      });
 
-      if (Math.random() < dt * 8) {
+      if (Math.random() < dt * (em.ascendedFx ? 12 : 8)) {
         this.particlePool.acquire(
           em.x + randRange(-em.radius * 0.7, em.radius * 0.7),
           0.2,
           em.z + randRange(-em.radius * 0.7, em.radius * 0.7),
           0,
-          randRange(1.4, 3.0),
+          randRange(1.4, 3.2),
           0,
-          0xffbe0b,
+          em.ascendedFx && Math.random() < 0.5 ? 0xfff0a0 : 0xffbe0b,
           0.35,
-          0.7,
+          em.ascendedFx ? 0.85 : 0.7,
           0
         );
       }
 
       if (em.tickTimer <= 0) {
         em.tickTimer = 0.45;
+        const burnDmg = em.ascendedFx ? 13 : 9;
         for (const t of targets) {
           if (dist2D(em.x, em.z, t.x, t.z) <= em.radius + t.radius) {
-            this.damageTarget(t, 9, 0.08, 1.6, null);
+            this.damageTarget(t, burnDmg, 0.08, 1.6, null);
           }
         }
       }
 
       if (em.life <= 0) {
         this.scene.remove(em.mesh);
-        em.mesh.geometry.dispose();
-        em.mesh.material.dispose();
+        this._disposeObject(em.mesh);
         this.embers.splice(i, 1);
       }
     }
@@ -967,11 +1200,34 @@ export class CombatSystem {
       const tr = this.trees[i];
       tr.life -= dt;
       tr.pulseTimer -= dt;
-      if (tr.mesh.userData.aura) tr.mesh.userData.aura.rotation.z += dt * 1.0;
+      if (tr.mesh.userData.aura) tr.mesh.userData.aura.rotation.z += dt * (tr.ascended ? 1.45 : 1.0);
+      if (tr.mesh.userData.halo) tr.mesh.userData.halo.rotation.y += dt * 1.4;
+
+      if (tr.ascended && Math.random() < dt * 9) {
+        const a = Math.random() * Math.PI * 2;
+        const r = randRange(0.4, tr.radius * 0.72);
+        this.particlePool.acquire(
+          tr.x + Math.cos(a) * r,
+          randRange(0.4, 2.2),
+          tr.z + Math.sin(a) * r,
+          0,
+          randRange(1.0, 2.2),
+          0,
+          Math.random() < 0.5 ? 0xffe57f : 0xffa6d4,
+          0.45,
+          0.75,
+          0
+        );
+      }
 
       if (tr.pulseTimer <= 0) {
         tr.pulseTimer = tr.pulseInterval;
-        this.spawnShockwave(tr.x, tr.z, tr.radius, 0x42f59b, 0.4);
+        if (tr.ascended) {
+          this.spawnShockwave(tr.x, tr.z, tr.radius, 0xffe57f, 0.44);
+          this.spawnShockwave(tr.x, tr.z, tr.radius * 0.68, 0xffa6d4, 0.36);
+        } else {
+          this.spawnShockwave(tr.x, tr.z, tr.radius, 0x42f59b, 0.4);
+        }
 
         // Heal player if inside aura
         if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= tr.radius + 0.5) {
@@ -985,12 +1241,13 @@ export class CombatSystem {
           this.game.sound.playHeal();
         }
 
-        // Slow & gently damage enemies inside; Lv4 shoots homing spore bolts!
+        // Slow & gently damage enemies inside; Lv4+ shoots homing spore bolts (Gilded Lotus when Ascended!)
+        const pulseDmg = tr.ascended ? 18 : 12;
         for (const t of targets) {
           const d = dist2D(tr.x, tr.z, t.x, t.z);
           if (d <= tr.radius + t.radius) {
-            if (t.applySlow) t.applySlow(1.4);
-            this.damageTarget(t, 12, 0.1, 1.6, null);
+            if (t.applySlow) t.applySlow(tr.ascended ? 1.8 : 1.4);
+            this.damageTarget(t, pulseDmg, tr.ascended ? 0.16 : 0.1, 1.6, null);
           }
         }
 
@@ -1002,23 +1259,26 @@ export class CombatSystem {
           this.spawnProjectile({
             x: tr.x,
             z: tr.z,
-            vx: Math.cos(ang) * 16,
-            vz: Math.sin(ang) * 16,
-            radius: 0.28,
-            life: 1.2,
+            vx: Math.cos(ang) * (tr.ascended ? 18 : 16),
+            vz: Math.sin(ang) * (tr.ascended ? 18 : 16),
+            radius: tr.ascended ? 0.34 : 0.28,
+            life: 1.35,
             fromPlayer: true,
-            damage: 24,
-            critChance: 0.18,
-            critMult: 1.8,
-            bounces: 1,
-            color: 0x70e000,
-            trailColor: 0xcaffbf,
+            damage: tr.ascended ? 32 : 24,
+            critChance: tr.ascended ? 0.24 : 0.18,
+            critMult: 1.85,
+            bounces: tr.ascended ? 2 : 1,
+            color: tr.ascended ? 0xffa6d4 : 0x70e000,
+            trailColor: tr.ascended ? 0xffe57f : 0xcaffbf,
+            ascendedFx: tr.ascended,
+            ascendedRingColor: 0xffe57f,
           });
         }
       }
 
       if (tr.life <= 0) {
         this.scene.remove(tr.mesh);
+        this._disposeObject(tr.mesh);
         this.trees.splice(i, 1);
       }
     }
@@ -1107,12 +1367,16 @@ export class CombatSystem {
       const vf = this.vfxTransient[i];
       vf.life -= dt;
       const t = Math.max(0, vf.life / vf.maxLife);
-      vf.mesh.material.opacity = t * 0.9;
+      vf.mesh.traverse((child) => {
+        if (child.isMesh && child.material && child.material.transparent) {
+          const baseOp = child.material.userData?.baseOpacity ?? 0.9;
+          child.material.opacity = t * baseOp;
+        }
+      });
       if (vf.type === 'beam') vf.mesh.scale.z = 0.35 + t * 0.65;
       if (vf.life <= 0) {
         this.scene.remove(vf.mesh);
-        vf.mesh.geometry.dispose();
-        vf.mesh.material.dispose();
+        this._disposeObject(vf.mesh);
         this.vfxTransient.splice(i, 1);
       }
     }

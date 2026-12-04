@@ -30,6 +30,19 @@ export const GODS_DATA = {
       desc: 'Por debajo del 50% de vida, 35% de mitigar impactos entrantes y el escudo regenera un 30% más rápido.',
     },
     weaponLv5Desc: 'Forja Nv.5: Mazo de Basalto libera una onda sísmica frontal con aturdimiento extra.',
+    ascension: {
+      title: 'Titán Sísmico',
+      desc: 'Forma Suprema: Armadura sísmica dorada, +2 Vida, +2 Escudo, +35 Maná, +6% Crít y Salto meteórico dorado.',
+      hpBonus: 2,
+      shieldBonus: 2,
+      manaBonus: 35,
+      speedBonus: 0.4,
+      critBonus: 0.06,
+      abilityDmgMult: 1.24,
+      abilityRadiusBonus: 0.7,
+      abilityCdDelta: -0.6,
+      abilityStunBonus: 0.4,
+    },
   },
 
   seleneira: {
@@ -61,6 +74,18 @@ export const GODS_DATA = {
       desc: 'Sus proyectiles ganan hasta +45% daño según distancia recorrida y revela enemigos ocultos en cobertura.',
     },
     weaponLv5Desc: 'Forja Nv.5: Arco de Luz Astral perfora enemigos y lanza 2 esquirlas estelares extra.',
+    ascension: {
+      title: 'Emperatriz Astral',
+      desc: 'Forma Suprema: Halo lunar dorado, +1 Vida, +2 Escudo, +45 Maná, +8% Crít y Haz Astral triple.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 45,
+      speedBonus: 0.5,
+      critBonus: 0.08,
+      abilityDmgMult: 1.25,
+      abilityWidthBonus: 0.45,
+      abilityCdDelta: -0.6,
+    },
   },
 
   vulkanox: {
@@ -92,6 +117,18 @@ export const GODS_DATA = {
       desc: 'Todas sus explosiones dejan brasas incandescentes en el suelo que queman a los enemigos.',
     },
     weaponLv5Desc: 'Forja Nv.5: Lanzabrasas aumenta su explosión y se fragmenta en 3 minibombas ardientes.',
+    ascension: {
+      title: 'Señor del Cataclismo',
+      desc: 'Forma Suprema: Corona de magma y oro, +2 Vida, +2 Escudo, +45 Maná, +7% Crít y meteoros solares.',
+      hpBonus: 2,
+      shieldBonus: 2,
+      manaBonus: 45,
+      speedBonus: 0.4,
+      critBonus: 0.07,
+      abilityDmgMult: 1.25,
+      abilityRadiusBonus: 0.8,
+      abilityCdDelta: -0.7,
+    },
   },
 
   zephyrion: {
@@ -123,6 +160,18 @@ export const GODS_DATA = {
       desc: 'Gana +28% velocidad al cruzar arbustos/coberturas o durante 2s tras usar Embestida.',
     },
     weaponLv5Desc: 'Forja Nv.5: Dagas de Viento disparan cortes ciclónicos a distancia con velocidad y crítico extra.',
+    ascension: {
+      title: 'Avatar de la Tormenta',
+      desc: 'Forma Suprema: Alas de tormenta doradas, +1 Vida, +2 Escudo, +40 Maná, +0.7 Vel y embestida eléctrica.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 40,
+      speedBonus: 0.7,
+      critBonus: 0.08,
+      abilityDmgMult: 1.26,
+      abilityDistBonus: 1.2,
+      abilityCdDelta: -0.5,
+    },
   },
 
   sylvana: {
@@ -154,18 +203,71 @@ export const GODS_DATA = {
       desc: 'Pulso periódico cada 9s que restaura +1 de Escudo (y +1 de Vida cada 3 pulsos si está herida).',
     },
     weaponLv5Desc: 'Forja Nv.5: Vara de Esporas rebota hasta 3 veces y regenera Escudo cada 5 impactos.',
+    ascension: {
+      title: 'Diosa del Árbol Eterno',
+      desc: 'Forma Suprema: Corona de loto dorada, +2 Vida, +2 Escudo, +55 Maná y Árbol Eterno de flor dorada.',
+      hpBonus: 2,
+      shieldBonus: 2,
+      manaBonus: 55,
+      speedBonus: 0.4,
+      critBonus: 0.06,
+      treeDurationBonus: 2.0,
+      treeRadiusBonus: 1.0,
+      abilityCdDelta: -1.0,
+      treePulseDelta: -0.15,
+    },
   },
 };
 
 export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana'];
 
-export function getGodStatsAtLevel(godId, level = 1) {
+export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
   const god = GODS_DATA[godId] || GODS_DATA.kronar;
   const idx = Math.max(0, Math.min(4, level - 1));
+  const baseStats = { ...god.levels[idx] };
+
+  if (ascended && god.ascension) {
+    const asc = god.ascension;
+    baseStats.hp += asc.hpBonus || 0;
+    baseStats.shield += asc.shieldBonus || 0;
+    baseStats.mana += asc.manaBonus || 0;
+    baseStats.speed = Number((baseStats.speed + (asc.speedBonus || 0)).toFixed(2));
+    baseStats.critBonus = Number((baseStats.critBonus + (asc.critBonus || 0)).toFixed(3));
+    if (baseStats.abilityDmg !== undefined && asc.abilityDmgMult) {
+      baseStats.abilityDmg = Math.round(baseStats.abilityDmg * asc.abilityDmgMult);
+    }
+    if (baseStats.abilityRadius !== undefined && asc.abilityRadiusBonus) {
+      baseStats.abilityRadius = Number((baseStats.abilityRadius + asc.abilityRadiusBonus).toFixed(2));
+    }
+    if (baseStats.abilityWidth !== undefined && asc.abilityWidthBonus) {
+      baseStats.abilityWidth = Number((baseStats.abilityWidth + asc.abilityWidthBonus).toFixed(2));
+    }
+    if (baseStats.abilityDist !== undefined && asc.abilityDistBonus) {
+      baseStats.abilityDist = Number((baseStats.abilityDist + asc.abilityDistBonus).toFixed(2));
+    }
+    if (baseStats.abilityStun !== undefined && asc.abilityStunBonus) {
+      baseStats.abilityStun = Number((baseStats.abilityStun + asc.abilityStunBonus).toFixed(2));
+    }
+    if (baseStats.treeDuration !== undefined && asc.treeDurationBonus) {
+      baseStats.treeDuration = Number((baseStats.treeDuration + asc.treeDurationBonus).toFixed(2));
+    }
+    if (baseStats.treeRadius !== undefined && asc.treeRadiusBonus) {
+      baseStats.treeRadius = Number((baseStats.treeRadius + asc.treeRadiusBonus).toFixed(2));
+    }
+    if (baseStats.treePulseInterval !== undefined && asc.treePulseDelta) {
+      baseStats.treePulseInterval = Math.max(0.75, Number((baseStats.treePulseInterval + asc.treePulseDelta).toFixed(2)));
+    }
+    if (baseStats.abilityCd !== undefined && asc.abilityCdDelta) {
+      baseStats.abilityCd = Math.max(2.5, Number((baseStats.abilityCd + asc.abilityCdDelta).toFixed(2)));
+    }
+  }
+
   return {
     ...god,
+    role: ascended && god.ascension ? `${god.ascension.title} ★` : god.role,
     level,
-    stats: god.levels[idx],
+    ascended: Boolean(ascended),
+    stats: baseStats,
     abilityUpgraded: level >= 4,
   };
 }

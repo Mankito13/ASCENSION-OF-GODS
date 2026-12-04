@@ -71,10 +71,11 @@ export const RARITY_INFO = {
   legendary: { label: 'LEGENDARIA', color: '#ff9f1c', hex: 0xff9f1c },
 };
 
-// Upgrade costs from Lv1->2, Lv2->3, Lv3->4, Lv4->5, and Lv5 Weapon Forge
+// Upgrade costs from Lv1->2, Lv2->3, Lv3->4, Lv4->5, Lv5 Weapon Forge, and Post-Forge Divine Ascension
 export const UPGRADE_COSTS = {
   LEVELS: [0, 80, 140, 220, 320], // index = targetLevel - 1 (e.g. to reach Lv2 = index 1 = 80)
   WEAPON_FORGE: 360,
+  GOD_ASCENSION: 520,
 };
 
 export const LEVELS_PER_BIOME = 3; // e.g. 1-1, 1-2 (exploration + Portal), 1-3 (exploration + Boss)

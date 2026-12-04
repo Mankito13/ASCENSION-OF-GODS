@@ -186,7 +186,8 @@ export class HUDManager {
     this.elAvatar.textContent = player.godConfig.icon;
     this.elAvatar.style.background = player.godConfig.accentColor;
     this.elGodName.textContent = player.godConfig.name;
-    this.elGodLv.textContent = `Nv.${player.level}`;
+    this.elGodLv.textContent = player.ascended ? `Nv.${player.level} 👑` : `Nv.${player.level}`;
+    this.elGodLv.classList.toggle('ascended', Boolean(player.ascended));
     this.elEssence.textContent = `${runEssence}`;
     this.elDiffBadge.textContent = diffLabel;
 

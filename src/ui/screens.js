@@ -89,9 +89,20 @@ export class ScreenManager {
     document.getElementById('btn-upgrade-weapon').addEventListener('click', () => {
       const godId = this.game.save.data.selectedGod;
       if (this.game.save.forgeWeapon(godId)) {
+        const prog = this.game.save.getGodProgress(godId);
         this.game.sound.playChestOpen();
+        this.game.sanctuary.setGod(godId, true, prog.ascended);
         this.renderSanctuary();
-        this.game.sanctuary.setGod(godId, true);
+      }
+    });
+
+    // Supreme God Ascension (Unlocked strictly after forging Lv.5 Weapon)
+    document.getElementById('btn-ascend-god').addEventListener('click', () => {
+      const godId = this.game.save.data.selectedGod;
+      if (this.game.save.ascendGod(godId)) {
+        this.game.sound.playVictory();
+        this.game.sanctuary.setGod(godId, true, true);
+        this.renderSanctuary();
       }
     });
 
@@ -203,15 +214,16 @@ export class ScreenManager {
       btn.className = `god-tab-btn ${id === selectedId ? 'selected' : ''}`;
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', id === selectedId ? 'true' : 'false');
+      const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
       btn.innerHTML = `
         <span class="god-tab-dot" style="background:${god.accentColor}"></span>
         <span class="god-tab-name">${god.name}</span>
-        ${prog.level > 1 || prog.weaponUpgraded ? `<span class="god-tab-lv">N${prog.level}${prog.weaponUpgraded ? '★' : ''}</span>` : ''}
+        ${prog.level > 1 || prog.weaponUpgraded || prog.ascended ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
       `;
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
         save.setSelectedGod(id);
-        this.game.sanctuary.setGod(id, prog.weaponUpgraded);
+        this.game.sanctuary.setGod(id, prog.weaponUpgraded, prog.ascended);
         this.renderSanctuary();
       });
       rosterEl.appendChild(btn);
@@ -219,50 +231,58 @@ export class ScreenManager {
 
     // Selected God details
     const prog = save.getGodProgress(selectedId);
-    const cfg = getGodStatsAtLevel(selectedId, prog.level);
+    const cfg = getGodStatsAtLevel(selectedId, prog.level, prog.ascended);
     const st = cfg.stats;
     const starterW = getStarterWeapon(selectedId, prog.weaponUpgraded);
 
     document.getElementById('stage-god-name').textContent = cfg.name;
     document.getElementById('stage-god-role').textContent = cfg.role;
-    document.getElementById('stage-god-level').textContent = `${prog.level} / 5`;
+    const lvEl = document.getElementById('stage-god-level');
+    lvEl.textContent = prog.ascended ? '5 👑' : `${prog.level} / 5`;
+    lvEl.parentElement.classList.toggle('ascended', prog.ascended);
 
-    // Crisp horizontal mint stat bars (reference Images 1-3 style!)
+    // Crisp horizontal stat bars (Mint base -> Radiant Gold when Ascended!)
     const statsEl = document.getElementById('inspector-stats');
     const statRows = [
-      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 10) * 100 },
-      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 9) * 100 },
-      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 280) * 100 },
-      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10) * 100 },
-      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.65) * 100 },
+      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 11) * 100 },
+      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 10) * 100 },
+      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 335) * 100 },
+      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
+      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
     ];
+    const barCls = prog.ascended ? 'stat-bar-fill ascended' : 'stat-bar-fill';
     statsEl.innerHTML = statRows
       .map(
         (r) => `
       <div class="stat-row">
         <span class="stat-row-label">${r.label}</span>
-        <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100, r.pct)}%"></div></div>
+        <div class="stat-bar-track"><div class="${barCls}" style="width:${Math.min(100, r.pct)}%"></div></div>
         <span class="stat-row-val">${r.val}</span>
       </div>
     `
       )
       .join('');
 
-    // Progression Milestones (Lv 1-5)
-    document.getElementById('prog-tier-tag').textContent = prog.weaponUpgraded
+    // Progression Milestones (Lv 1-5 + Supreme Form)
+    document.getElementById('prog-tier-tag').textContent = prog.ascended
+      ? `👑 ${cfg.ascension.title}`
+      : prog.weaponUpgraded
       ? 'Nv.5 + Arma Forjada ★'
       : prog.level >= 4
       ? `Nv.${prog.level} · Habilidad Mejorada`
       : `Nivel ${prog.level}`;
 
     const milestonesEl = document.getElementById('prog-milestones');
-    const labels = ['Nv.1 Base', 'Nv.2 Stats', 'Nv.3 Stats', 'Nv.4 Hab+', 'Nv.5 Máx'];
-    milestonesEl.innerHTML = labels
-      .map((lbl, idx) => {
-        const reached = prog.level >= idx + 1;
-        const special = idx >= 3 ? 'special' : '';
-        return `<div class="milestone-pip ${special} ${reached ? 'reached' : ''}">${lbl}</div>`;
-      })
+    const pips = [
+      { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
+      { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
+      { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
+      { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
+      { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
+      { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
+    ];
+    milestonesEl.innerHTML = pips
+      .map((p) => `<div class="milestone-pip ${p.cls} ${p.reached ? 'reached' : ''}">${p.lbl}</div>`)
       .join('');
 
     // Upgrade God Button
@@ -296,16 +316,55 @@ export class ScreenManager {
       document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
     }
 
+    // Supreme God Ascension Button (Strictly requires Lv.5 Forged Weapon!)
+    const btnAsc = document.getElementById('btn-ascend-god');
+    const ascText = document.getElementById('ascend-god-text');
+    const ascCost = document.getElementById('ascend-god-cost');
+    const ascDesc = document.getElementById('ascend-god-desc');
+    const ascTitle = cfg.ascension?.title || 'Forma Suprema';
+
+    if (prog.level < 5) {
+      btnAsc.classList.add('hidden');
+      ascDesc.classList.add('hidden');
+    } else if (!prog.weaponUpgraded) {
+      btnAsc.classList.remove('hidden', 'ascended-active');
+      btnAsc.classList.add('locked');
+      btnAsc.disabled = true;
+      ascText.textContent = '🔒 Forma Suprema (Requiere Arma Nv.5)';
+      ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
+      ascDesc.classList.remove('hidden');
+      ascDesc.textContent = 'Forja el Arma Nv.5 para desbloquear la Forma Suprema del dios, sus estadísticas extra y efectos mejorados.';
+    } else if (!prog.ascended) {
+      btnAsc.classList.remove('hidden', 'locked', 'ascended-active');
+      btnAsc.disabled = !save.canAscendGod(selectedId);
+      ascText.textContent = `✦ Ascender: ${ascTitle}`;
+      ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
+      ascDesc.classList.remove('hidden');
+      ascDesc.textContent = cfg.ascension.desc;
+    } else {
+      btnAsc.classList.remove('hidden', 'locked');
+      btnAsc.classList.add('ascended-active');
+      btnAsc.disabled = true;
+      ascText.textContent = `👑 Suprema: ${ascTitle}`;
+      ascCost.textContent = 'ACTIVA';
+      ascDesc.classList.remove('hidden');
+      ascDesc.textContent = `✓ ${cfg.ascension.desc}`;
+    }
+
     // Kit Descriptions
     document.getElementById('kit-weapon-name').textContent = starterW.name;
     document.getElementById('kit-weapon-desc').textContent = starterW.specialEffect;
-    document.getElementById('kit-weapon-lv5').textContent = prog.weaponUpgraded
+    document.getElementById('kit-weapon-lv5').textContent = prog.ascended
+      ? '👑 Arma Forjada Nv.5 + disparos con aspecto supremo dorado.'
+      : prog.weaponUpgraded
       ? '✓ Mejora de Nivel 5 activa en el arma.'
       : cfg.weaponLv5Desc;
 
     document.getElementById('kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
     document.getElementById('kit-ability-desc').textContent = cfg.ability.desc;
-    document.getElementById('kit-ability-lv4').textContent = prog.level >= 4
+    document.getElementById('kit-ability-lv4').textContent = prog.ascended
+      ? `👑 Habilidad Suprema potenciada (+daño/área y aspecto divino).`
+      : prog.level >= 4
       ? `✓ ${cfg.ability.lv4Desc}`
       : cfg.ability.lv4Desc;
 

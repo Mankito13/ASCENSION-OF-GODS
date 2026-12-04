@@ -408,7 +408,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 26px 0;
+  padding: 12px 26px 0;
   pointer-events: none;
 }
 
@@ -510,11 +510,11 @@ kbd {
 .sanctuary-info-column {
   position: relative;
   z-index: 3;
-  width: min(392px, 37.5vw);
+  width: min(404px, 38vw);
   margin: auto 0 auto 30px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   pointer-events: auto;
 }
 
@@ -522,7 +522,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 900;
   letter-spacing: 0.16em;
   color: var(--mint);
@@ -540,8 +540,8 @@ kbd {
   font-family: var(--font-display);
   font-weight: 900;
   font-style: italic;
-  font-size: clamp(2.15rem, 3.65vw, 3.25rem);
-  line-height: 0.96;
+  font-size: clamp(2.0rem, 3.35vw, 2.95rem);
+  line-height: 0.94;
   letter-spacing: -0.02em;
   color: var(--cream);
   white-space: nowrap;
@@ -574,12 +574,22 @@ kbd {
   font-size: 0.84rem;
 }
 
+.stage-level-badge.ascended {
+  background: linear-gradient(135deg, #4b3413 0%, #75501a 100%);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.stage-level-badge.ascended strong {
+  color: #fff2b2;
+}
+
 .god-role-sub {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 900;
   color: var(--gold);
   margin-top: -2px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   text-shadow: 0 2px 0 var(--ink);
 }
 
@@ -587,8 +597,8 @@ kbd {
 .stat-bars {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 3px;
 }
 
 .stat-row {
@@ -599,7 +609,7 @@ kbd {
 }
 
 .stat-row-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #d6ebe6;
   text-shadow: 0 1px 0 var(--ink);
@@ -617,12 +627,16 @@ kbd {
   height: 100%;
   border-radius: 99px;
   background: var(--mint);
-  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+}
+
+.stat-bar-fill.ascended {
+  background: linear-gradient(90deg, #ffd15c 0%, #fff0a0 100%);
 }
 
 .stat-row-val {
   text-align: right;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 900;
   color: #ffffff;
   text-shadow: 0 1px 0 var(--ink);
@@ -632,13 +646,13 @@ kbd {
 .kit-lines {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 2px;
 }
 
 .kit-line {
-  font-size: 0.81rem;
-  line-height: 1.38;
+  font-size: 0.76rem;
+  line-height: 1.28;
   color: #d8ece8;
   text-shadow: 0 1.5px 0 rgba(16, 33, 39, 0.88);
 }
@@ -656,7 +670,7 @@ kbd {
 .kit-sub-bonus {
   display: block;
   margin-top: 1px;
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   font-weight: 700;
   color: var(--gold);
 }
@@ -665,11 +679,11 @@ kbd {
 .progression-strip {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-top: 4px;
-  padding: 10px 12px;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 7px 10px;
   border-radius: 12px;
-  background: rgba(17, 39, 44, 0.78);
+  background: rgba(17, 39, 44, 0.84);
   border: 2px solid var(--ink);
   box-shadow: 0 4px 0 var(--ink);
 }
@@ -681,33 +695,34 @@ kbd {
 }
 
 .prog-title {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.14em;
   color: var(--mint);
 }
 
 .tier-tag {
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   font-weight: 800;
   color: var(--gold);
 }
 
 .prog-milestones {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
 }
 
 .milestone-pip {
   text-align: center;
-  padding: 3px 2px;
+  padding: 2px 2px;
   border-radius: 6px;
-  font-size: 0.64rem;
+  font-size: 0.61rem;
   font-weight: 800;
   color: var(--muted);
   background: var(--panel-deep);
   border: 1.5px solid var(--ink);
+  white-space: nowrap;
 }
 
 .milestone-pip.reached {
@@ -720,19 +735,27 @@ kbd {
   color: var(--ink);
 }
 
+.milestone-pip.supreme.reached {
+  background: linear-gradient(135deg, #ffe27a 0%, #ffaa2b 100%);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 .prog-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 6px;
 }
 
 .btn-upgrade,
-.btn-forge {
-  padding: 7px 9px;
-  font-size: 0.76rem;
+.btn-forge,
+.btn-ascend {
+  padding: 5px 8px;
+  font-size: 0.72rem;
   justify-content: space-between;
   border-radius: 9px;
   box-shadow: 0 3px 0 var(--ink);
+  white-space: nowrap;
 }
 
 .btn-upgrade {
@@ -745,11 +768,45 @@ kbd {
   color: var(--ink);
 }
 
+.btn-ascend {
+  width: 100%;
+  background: linear-gradient(135deg, #ffe787 0%, #ffad33 100%);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-weight: 900;
+}
+
+.btn-ascend.locked {
+  background: rgba(19, 44, 50, 0.92);
+  color: #a8c7c2;
+  opacity: 0.92;
+}
+
+.btn-ascend.ascended-active {
+  background: linear-gradient(135deg, #432e12 0%, #6b4818 100%);
+  color: #ffe787;
+  border-color: #ffd15c;
+  opacity: 1;
+}
+
+.btn-ascend.ascended-active .cost-chip {
+  background: #ffd15c;
+  color: var(--ink);
+}
+
+.ascend-desc {
+  font-size: 0.67rem;
+  line-height: 1.24;
+  font-weight: 700;
+  color: #ffe9a8;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
 .cost-chip {
   padding: 2px 6px;
   border-radius: 6px;
   background: rgba(18, 33, 41, 0.22);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 900;
   white-space: nowrap;
 }
@@ -762,7 +819,7 @@ kbd {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 26px 20px;
+  padding: 0 26px 14px;
   pointer-events: none;
 }
 
@@ -778,7 +835,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 14px;
+  padding: 8px 13px;
   border-radius: 10px;
   border: 2px solid var(--ink);
   background: rgba(24, 52, 57, 0.92);
@@ -837,11 +894,11 @@ kbd {
 }
 
 .btn-launch {
-  padding: 13px 28px;
+  padding: 12px 26px;
   border-radius: 13px;
   font-family: var(--font-display);
   font-style: italic;
-  font-size: 1.05rem;
+  font-size: 1.04rem;
   letter-spacing: 0.04em;
   background: var(--gold);
   color: var(--ink);
@@ -917,6 +974,13 @@ kbd {
   font-size: 0.68rem;
   font-weight: 900;
   border: 1.5px solid var(--ink);
+  white-space: nowrap;
+}
+
+.hud-lv-pill.ascended {
+  background: linear-gradient(135deg, #4b3413 0%, #75501a 100%);
+  color: #fff2b2;
+  border-color: var(--gold);
 }
 
 .hud-essence-chip {

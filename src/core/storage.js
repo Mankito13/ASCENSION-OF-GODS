@@ -14,11 +14,11 @@ const DEFAULT_SAVE = {
     muted: false,
   },
   gods: {
-    kronar: { level: 1, weaponUpgraded: false },
-    seleneira: { level: 1, weaponUpgraded: false },
-    vulkanox: { level: 1, weaponUpgraded: false },
-    zephyrion: { level: 1, weaponUpgraded: false },
-    sylvana: { level: 1, weaponUpgraded: false },
+    kronar: { level: 1, weaponUpgraded: false, ascended: false },
+    seleneira: { level: 1, weaponUpgraded: false, ascended: false },
+    vulkanox: { level: 1, weaponUpgraded: false, ascended: false },
+    zephyrion: { level: 1, weaponUpgraded: false, ascended: false },
+    sylvana: { level: 1, weaponUpgraded: false, ascended: false },
   },
   stats: {
     runsPlayed: 0,
@@ -54,6 +54,7 @@ export class SaveManager {
           if (parsed.gods[id]) {
             merged.gods[id].level = Math.min(5, Math.max(1, Math.floor(parsed.gods[id].level || 1)));
             merged.gods[id].weaponUpgraded = Boolean(parsed.gods[id].weaponUpgraded && merged.gods[id].level >= 5);
+            merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
           }
         }
       }
@@ -75,7 +76,7 @@ export class SaveManager {
   }
 
   getGodProgress(godId) {
-    return this.data.gods[godId] || { level: 1, weaponUpgraded: false };
+    return this.data.gods[godId] || { level: 1, weaponUpgraded: false, ascended: false };
   }
 
   addEssence(amount) {
@@ -112,6 +113,19 @@ export class SaveManager {
     if (!this.canForgeWeapon(godId)) return false;
     this.data.essence -= UPGRADE_COSTS.WEAPON_FORGE;
     this.data.gods[godId].weaponUpgraded = true;
+    this.save();
+    return true;
+  }
+
+  canAscendGod(godId) {
+    const prog = this.getGodProgress(godId);
+    return prog.level >= 5 && prog.weaponUpgraded && !prog.ascended && this.data.essence >= UPGRADE_COSTS.GOD_ASCENSION;
+  }
+
+  ascendGod(godId) {
+    if (!this.canAscendGod(godId)) return false;
+    this.data.essence -= UPGRADE_COSTS.GOD_ASCENSION;
+    this.data.gods[godId].ascended = true;
     this.save();
     return true;
   }

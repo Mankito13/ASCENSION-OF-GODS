@@ -128,11 +128,12 @@ export class Player {
     this.scene.add(this.previewCircle);
   }
 
-  initForRun(godId, level, weaponUpgraded, spawnPos) {
+  initForRun(godId, level, weaponUpgraded, spawnPos, ascended = false) {
     this.godId = godId;
     this.level = level;
     this.weaponUpgraded = weaponUpgraded;
-    this.godConfig = getGodStatsAtLevel(godId, level);
+    this.ascended = Boolean(ascended);
+    this.godConfig = getGodStatsAtLevel(godId, level, this.ascended);
     const st = this.godConfig.stats;
 
     this.maxHp = st.hp;
@@ -174,11 +175,11 @@ export class Player {
     this.weapons = [getStarterWeapon(godId, weaponUpgraded), null];
     this.activeSlot = 0;
 
-    // Build 3D model
+    // Build 3D model (Base or Supreme Ascended Form!)
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
-    this.model = createGodModel(godId);
+    this.model = createGodModel(godId, this.ascended);
     this.group.add(this.model.root);
     this._refreshWeaponVisual();
     this.group.position.set(this.x, 0, this.z);
@@ -551,6 +552,9 @@ export class Player {
       const dz = tz - this.z;
       const dist = clamp(Math.hypot(dx, dz), 1.5, 8.5);
       const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
+      if (this.ascended) {
+        game.combat.spawnShockwave(this.x, this.z, 2.4, 0xffe27a, 0.28);
+      }
       this.leapState = {
         startX: this.x,
         startZ: this.z,
@@ -560,7 +564,7 @@ export class Player {
         duration: 0.42,
       };
     } else if (this.godId === 'seleneira') {
-      // Instant Piercing Astral Beam across the entire room
+      // Instant Piercing Astral Beam across the entire room (Tri-Layer Gilded Cannon when Ascended!)
       game.combat.fireAstralBeam(
         this.x,
         this.z,
@@ -568,12 +572,15 @@ export class Player {
         24,
         st.abilityWidth,
         st.abilityDmg,
-        this.godConfig.abilityUpgraded
+        this.godConfig.abilityUpgraded,
+        null,
+        0.28 + st.critBonus,
+        this.ascended
       );
       game.sound.playBeam();
-      game.addShake(0.38);
+      game.addShake(this.ascended ? 0.52 : 0.38);
     } else if (this.godId === 'vulkanox') {
-      // Launch giant Megabomb toward aim target
+      // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended!)
       const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
       const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
       const dx = rawTx - this.x;
@@ -590,16 +597,20 @@ export class Player {
         damage: st.abilityDmg,
         radius: st.abilityRadius,
         flightTime: 0.52,
-        color: 0xff3b00,
+        color: this.ascended ? 0xffa630 : 0xff3b00,
         isMega: true,
+        ascendedFx: this.ascended,
         leavesEmbers: true,
-        emberDuration: this.godConfig.abilityUpgraded ? 5.5 : 3.8,
+        emberDuration: this.ascended ? 6.5 : this.godConfig.abilityUpgraded ? 5.5 : 3.8,
         critChance: 0.25 + st.critBonus,
         critMult: 1.9,
       });
       game.sound.playBombLaunch();
     } else if (this.godId === 'zephyrion') {
-      // Invulnerable Wind Dash slashing through enemies
+      // Invulnerable Wind Dash slashing through enemies (Electric Storm-Gold Cyclone when Ascended!)
+      if (this.ascended) {
+        game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.28);
+      }
       this.dashState = {
         vx: Math.cos(this.aimAngle) * (st.abilityDist / 0.22),
         vz: Math.sin(this.aimAngle) * (st.abilityDist / 0.22),
@@ -611,14 +622,15 @@ export class Player {
       this.zephyrBoostTimer = 2.2;
       game.sound.playMelee(false);
     } else if (this.godId === 'sylvana') {
-      // Summon Sacred Tree at player location
+      // Summon Sacred Tree (Golden-Blossom Eternal World-Tree when Ascended!)
       game.combat.spawnSacredTree(
         this.x,
         this.z,
         st.treeRadius,
         st.treeDuration,
         st.treePulseInterval,
-        this.godConfig.abilityUpgraded
+        this.godConfig.abilityUpgraded,
+        this.ascended
       );
       game.sound.playHeal();
     }
@@ -635,6 +647,11 @@ export class Player {
     const arcY = Math.sin(p * Math.PI) * 3.4;
     this.model.bodyGroup.position.y = arcY;
 
+    // Ascended Golden Meteor Comet Trail while airborne!
+    if (this.ascended) {
+      game.combat.spawnParticles(this.x, arcY + 0.9, this.z, 0xffe57f, 2, 2.2, 1.0);
+    }
+
     if (p >= 1) {
       this.model.bodyGroup.position.y = 0;
       const st = this.godConfig.stats;
@@ -644,13 +661,18 @@ export class Player {
         radius: st.abilityRadius,
         damage: st.abilityDmg,
         stunDuration: st.abilityStun,
-        color: 0xffae2b,
+        color: this.ascended ? 0xffe27a : 0xffae2b,
+        ascendedFx: this.ascended,
         destroyCrates: true,
         critChance: 0.2 + st.critBonus,
         critMult: 1.85,
       });
+      if (this.ascended) {
+        game.combat.spawnShockwave(this.x, this.z, st.abilityRadius * 0.62, 0xff9f1c, 0.30);
+        game.combat.spawnParticles(this.x, 0.8, this.z, 0xfff5c2, 14, 9.0, 1.35);
+      }
       game.sound.playExplosion(true);
-      game.addShake(0.65);
+      game.addShake(this.ascended ? 0.8 : 0.65);
       this.leapState = null;
     }
   }
@@ -662,8 +684,11 @@ export class Player {
     this.z += ds.vz * dt;
     dungeon.resolveEntityCollision(this, this.radius);
 
-    // Wind trail particles
-    game.combat.spawnParticles(this.x, 0.9, this.z, 0x42f59b, 2, 2.5);
+    // Wind trail particles (Electric Storm-Gold + Mint Cyclone when Ascended!)
+    game.combat.spawnParticles(this.x, 0.9, this.z, this.ascended ? 0xffe57f : 0x42f59b, this.ascended ? 3 : 2, 3.0);
+    if (this.ascended) {
+      game.combat.spawnParticles(this.x, 0.7, this.z, 0x72ffd0, 2, 2.4, 0.9);
+    }
 
     const targets = boss && boss.alive ? [...enemies, boss] : enemies;
     for (const t of targets) {
@@ -672,7 +697,10 @@ export class Player {
       if (d <= this.radius + t.radius + 0.85) {
         ds.hitSet.add(t);
         const killed = game.combat.damageTarget(t, ds.damage, 0.25 + this.godConfig.stats.critBonus, 1.9, null);
-        game.combat.spawnParticles(t.x, 1.0, t.z, 0x80ffdb, 8, 5);
+        game.combat.spawnParticles(t.x, 1.0, t.z, this.ascended ? 0xffe57f : 0x80ffdb, this.ascended ? 12 : 8, 6);
+        if (this.ascended) {
+          game.combat.spawnShockwave(t.x, t.z, 1.8, 0x72ffd0, 0.22);
+        }
         if (killed) {
           this.abilityCooldown = Math.max(0, this.abilityCooldown * (1 - ds.refundRatio));
           if (this.godConfig.abilityUpgraded) {
@@ -686,6 +714,9 @@ export class Player {
     }
 
     if (ds.remaining <= 0) {
+      if (this.ascended) {
+        game.combat.spawnShockwave(this.x, this.z, 2.8, 0x72ffd0, 0.28);
+      }
       this.dashState = null;
     }
   }
@@ -713,6 +744,11 @@ export class Player {
       this.model.bodyGroup.rotation.z = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.08 : 0;
       this.model.leftLeg.rotation.x = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.55 : 0;
       this.model.rightLeg.rotation.x = this.walkCycle > 0 ? -Math.sin(this.walkCycle) * 0.55 : 0;
+    }
+
+    // Smooth rotation of Ascended Divine Halo on back
+    if (this.model.ascendedHalo) {
+      this.model.ascendedHalo.rotation.z += dt * 1.15;
     }
 
     // Attack recoil / swing animation

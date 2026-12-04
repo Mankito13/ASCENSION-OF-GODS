@@ -285,16 +285,19 @@ export class SanctuaryScene {
     }
   }
 
-  setGod(godId, weaponUpgraded = false) {
+  setGod(godId, weaponUpgraded = false, ascended = false) {
     this._disposeShowcase();
 
     this.currentGodId = godId;
     const godData = GODS_DATA[godId] || GODS_DATA.kronar;
 
-    // Gentle warm showcase light lightly tinted by the selected God
-    this.heroLight.color.setHex(0xfff3db).lerp(new THREE.Color(godData.auraHex), 0.16);
+    // Gentle warm showcase light (slightly more radiant gold when Ascended!)
+    this.heroLight.color
+      .setHex(ascended ? 0xfff0c2 : 0xfff3db)
+      .lerp(new THREE.Color(godData.auraHex), ascended ? 0.24 : 0.16);
+    this.heroLight.intensity = ascended ? 1.55 : 1.35;
 
-    this.currentGodModel = createGodModel(godId);
+    this.currentGodModel = createGodModel(godId, ascended);
     const weapon = getStarterWeapon(godId, weaponUpgraded);
     const wMesh = createWeaponMesh(weapon.id, weapon.color);
     this.currentGodModel.weaponPivot.add(wMesh);
@@ -354,6 +357,9 @@ export class SanctuaryScene {
 
       this.currentGodModel.root.rotation.y = this.userYawOffset + Math.sin(this.time * 0.85) * 0.14;
       this.currentGodModel.bodyGroup.position.y = Math.sin(this.time * 3.1) * 0.045;
+      if (this.currentGodModel.ascendedHalo) {
+        this.currentGodModel.ascendedHalo.rotation.z += dt * 0.95;
+      }
     }
   }
 }
