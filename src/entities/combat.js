@@ -11,6 +11,7 @@ import {
   pointToSegmentDistSq,
   dist2D,
   randRange,
+  randInt,
   angleBetween,
 } from '../core/math.js';
 
@@ -244,7 +245,7 @@ export class CombatSystem {
       28
     );
 
-    // 4) Pickups Pool (Mana Orbs, Health Hearts, Essence Shards)
+    // 4) Pickups Pool (Mana Orbs, Health Hearts, Run Gold Coins 🪙, Sanctuary Essence Shards ◈)
     const orbGeo = new THREE.OctahedronGeometry(0.28, 0);
     this.pickupPool = new ObjectPool(
       () => {
@@ -261,16 +262,31 @@ export class CombatSystem {
         pk.value = value;
         pk.life = 26;
         pk.phase = Math.random() * Math.PI * 2;
-        const col = kind === 'hp' ? 0xff4d6d : kind === 'essence' ? 0xffd15c : 0xa57bff;
+        const col =
+          kind === 'hp'
+            ? 0xff4d6d
+            : kind === 'gold'
+            ? 0xffd15c
+            : kind === 'essence'
+            ? 0x63e6be
+            : 0xa57bff;
         pk.mesh.material.color.setHex(col);
-        pk.mesh.scale.setScalar(kind === 'hp' ? 1.25 : 1.0);
+        if (kind === 'hp') {
+          pk.mesh.scale.set(1.25, 1.25, 1.25);
+        } else if (kind === 'gold') {
+          pk.mesh.scale.set(1.16, 0.72, 1.16);
+        } else if (kind === 'essence') {
+          pk.mesh.scale.set(0.96, 1.28, 0.96);
+        } else {
+          pk.mesh.scale.set(0.96, 0.96, 0.96);
+        }
         pk.mesh.position.set(x, 0.55, z);
         pk.mesh.visible = true;
       },
       (pk) => {
         pk.mesh.visible = false;
       },
-      64
+      84
     );
   }
 
@@ -1029,16 +1045,20 @@ export class CombatSystem {
       this.game.sound.playCrateBreak();
       this.spawnParticles(crate.x, 0.7, crate.z, 0xb4743b, 12, 6.2, 1.35);
 
-      // Loot roll: Mana orbs, Health orb, or rare Hidden Chest (random normal chest loot)!
+      // Tighter, riskier crate drops:
+      // 38% Empty | 26% Mana (2-8) | 24% Run Gold Coins (2-6) | 8% HP Heart | 4% Hidden Chest
       const roll = Math.random();
-      if (roll < 0.07) {
-        this.game.dungeon.spawnChest(crate.x, crate.z, false);
-        this.game.spawnFloatingText(crate.x, 1.8, crate.z, '¡COFRE OCULTO!', 'crit');
-      } else if (roll < 0.25) {
+      if (roll < 0.38) {
+        // Empty crate: no loot drop!
+      } else if (roll < 0.64) {
+        this.spawnPickup(crate.x, crate.z, 'mana', randInt(2, 8));
+      } else if (roll < 0.88) {
+        this.spawnPickup(crate.x, crate.z, 'gold', randInt(2, 6));
+      } else if (roll < 0.96) {
         this.spawnPickup(crate.x, crate.z, 'hp', 1);
       } else {
-        this.spawnPickup(crate.x, crate.z, 'mana', 14);
-        if (Math.random() < 0.45) this.spawnPickup(crate.x, crate.z, 'mana', 14);
+        this.game.dungeon.spawnChest(crate.x, crate.z, false);
+        this.game.spawnFloatingText(crate.x, 1.8, crate.z, '¡COFRE OCULTO!', 'crit');
       }
     }
   }
@@ -1513,6 +1533,10 @@ export class CombatSystem {
           const gained = player.healHp(pk.value);
           this.game.sound.playHeal();
           this.game.spawnFloatingText(player.x, 2.0, player.z, gained > 0 ? `+${gained} VIDA` : 'VIDA LLENA', 'heal');
+        } else if (pk.kind === 'gold') {
+          this.game.addRunGold(pk.value);
+          this.game.sound.playManaPickup();
+          this.game.spawnFloatingText(player.x, 2.0, player.z, `+${pk.value} 🪙`, 'gold');
         } else if (pk.kind === 'essence') {
           this.game.addRunEssence(pk.value);
           this.game.sound.playManaPickup();

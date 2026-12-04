@@ -177,12 +177,9 @@ export class ScreenManager {
       this.game.save.updateSettings({ musicVolume: v });
     });
 
-    // Risk Altar Modal (Altar de Riesgo)
+    // Risk Altar Modal (Altar de Riesgo — Pacto de Sangre Permanente)
     document.getElementById('btn-altar-blood').addEventListener('click', () => {
       this.game.executeAltarBloodPact();
-    });
-    document.getElementById('btn-altar-ambush').addEventListener('click', () => {
-      this.game.executeAltarAmbush();
     });
     document.getElementById('btn-altar-leave').addEventListener('click', () => {
       this.game.sound.playUiClick();
@@ -513,6 +510,8 @@ export class ScreenManager {
         ? '✦ MERCADER DEL OLIMPO ✦'
         : source.sourceType === 'altar'
         ? '♦ OFRENDA DEL ALTAR DE RIESGO ♦'
+        : source.sourceType === 'challenge'
+        ? '⚔ DESAFÍO DE SANGRE ⚔'
         : source.isBossChest
         ? '✦ COFRE DE JEFE · ARMA GARANTIZADA ✦'
         : '✦ COFRE DEL PANTEÓN ✦';
@@ -523,6 +522,8 @@ export class ScreenManager {
         ? 'ARMA ADQUIRIDA'
         : source.sourceType === 'altar'
         ? 'RECOMPENSA DEL ALTAR'
+        : source.sourceType === 'challenge'
+        ? 'BOTÍN DE LA ARENA'
         : 'ARMA DIVINA ENCONTRADA';
 
     const fRarity = RARITY_INFO[found.rarity] || RARITY_INFO.common;
@@ -599,7 +600,7 @@ export class ScreenManager {
   }
 
   closeChestModal() {
-    // If declining a weapon that came from a chest, merchant purchase, or Risk Altar, leave it on the floor!
+    // If declining a weapon that came from a chest, merchant purchase, Blood Challenge, or Risk Altar, leave it on the floor!
     if (this.activeWeaponSource && this.activeWeaponSource.sourceType !== 'ground') {
       const { weapon } = this.activeWeaponSource;
       const p = this.game.player;
@@ -651,9 +652,9 @@ export class ScreenManager {
     this.game.claimBlessing(def, cb);
   }
 
-  // ==================== RISK ALTAR MODAL (ALTAR DE RIESGO) ====================
+  // ==================== RISK ALTAR MODAL (ALTAR DE RIESGO — PACTO PERMANENTE) ====================
   openAltarModal() {
-    const canBlood = this.game.player.hp > 1;
+    const canBlood = this.game.player.maxHp > 1;
     const btnBlood = document.getElementById('btn-altar-blood');
     const warnEl = document.getElementById('altar-blood-warn');
     btnBlood.disabled = !canBlood;

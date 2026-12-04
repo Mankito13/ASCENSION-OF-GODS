@@ -1,0 +1,81 @@
+# Modo Endgame (Torre Infinita y Tormento I–V) y Game Feel
+
+> **Fuentes en código**: `src/core/constants.js`, `src/core/storage.js`, `src/core/game.js`, `src/entities/combat.js`, `src/entities/bossAI.js`, `src/entities/player.js`, `src/audio/soundEngine.js`, `src/ui/screens.js`, `src/ui/hud.js`, `styles/main.css`
+
+Este documento especifica el contenido **Endgame** pensado para exprimir el poder de los **Dioses Ascendidos (Forma Suprema 👑)** y las mejoras de **Game Feel y legibilidad en combate** implementadas para combates de alta densidad *bullet hell*.
+
+---
+
+## 1. Requisito de desbloqueo Endgame
+
+- Tanto la **Torre Infinita (`RUN_MODES.TOWER`)** como el selector de **Niveles de Tormento (`TORMENT_LEVELS`, I–V)** se desbloquean automáticamente en el Santuario en cuanto el jugador asciende **al menos 1 Dios** a su Forma Suprema (`save.hasAnyAscendedGod() === true`).
+- Antes de ascender un dios, el botón de Torre Infinita se muestra bloqueado (`🔒 Torre Infinita`) con pista informativa y los controles de Tormento permanecen ocultos.
+- Una vez desbloqueado, cualquier dios del panteón puede entrar en Torre Infinita o activar Tormento I–V.
+
+---
+
+## 2. Torre Infinita (`RUN_MODES.TOWER`)
+
+Modo de escalada sin fin donde el objetivo es alcanzar el piso más alto posible (`save.data.stats.bestTowerFloor`) acumulando bendiciones, armas y grandes recompensas de Esencia.
+
+### Rotación cíclica de biomas y jefes
+- Cada **Ciclo completo** recorre los 9 pisos estándar (`3 biomas × 3 niveles`):
+  - Pisos `1–3`: *Ruinas del Olimpo Solar* (Jefe en Piso `3`: **HELIOS-REX**).
+  - Pisos `4–6`: *Bosque de Esporas Élficas* (Jefe en Piso `6`: **MYCELIA**).
+  - Pisos `7–9`: *Forja de Obsidiana Abisal* (Jefe en Piso `9`: **IGNIS-VORTEX**).
+  - Piso `10+`: comienza el **Ciclo 2 (`C2`)**, reiniciando la rotación de biomas con escalado acumulado y así infinitamente (`towerCycle = floor((towerFloor - 1) / 9)`).
+- Al derrotar a un Jefe en la Torre, el portal nunca termina la partida: cura **`+1 ♥`** como alivio táctico y abre paso al piso `towerFloor + 1`.
+- Al finalizar la run (por derrota), se concede una bonificación de Esencia de `towerFloor × 18` multiplicada por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Santuario).
+
+### Fórmulas de escalado por piso y ciclo (`getCombatSettings()` en `src/core/game.js`)
+Siendo `floorOffset = max(0, towerFloor - 1)` y `cycle = towerCycle`:
+
+| Parámetro | Fórmula en Torre Infinita |
+|---|---|
+| **HP de enemigos y jefes** | `× (1 + floorOffset × 0.065 + cycle × 0.15)` |
+| **Cadencia enemiga** | `× (1 + floor(floorOffset / 3) × 0.04)` *(tope global `×2.15`)* |
+| **Velocidad de proyectiles enemigos** | `× (1 + floor(floorOffset / 3) × 0.03)` *(tope global `×1.65`)* |
+| **Multiplicador de Esencia** | `× (1 + floorOffset × 0.12)` |
+| **Enemigos extra por sala** | `+min(3, cycle)` |
+| **Trampas extra por sala** | `+1` a partir del Ciclo 2 (`cycle >= 1`) |
+| **Peso de aparición de Élites** | `+cycle × 0.35` |
+| **Rareza mínima de Bendición de Jefe** | `epic` (Épica+) a partir del Ciclo 2 (`cycle >= 1`) o Tormento V |
+
+---
+
+## 3. Niveles de Tormento I–V (`TORMENT_LEVELS`)
+
+Modificadores acumulables aplicables tanto a **Incursión (Campaña)** como a **Torre Infinita**, seleccionados en el encabezado del Santuario (`🔥 T-0` a `🔥 T-V`) y mostrados en tiempo real en el HUD (`#hud-torment-pill`).
+
+| Nivel | Nombre | HP Enemigos | Cadencia | Vel. Balas | Enemigos Extra | Trampas Extra | Peso Élites | Retraso Escudo | Esencia (`◈`) | Extra |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **T-0** | *Sin Tormento* | `×1.00` | `×1.00` | `×1.00` | `+0` | `+0` | `×1.00` | `+0.0 s` | `×1.00` | Reglas estándar |
+| **T-I** | *Furia Titánica* | `×1.25` | `×1.10` | `×1.05` | `+1` | `+0` | `×1.25` | `+0.0 s` | **`+35%`** | — |
+| **T-II** | *Lluvia Abisal* | `×1.50` | `×1.20` | `×1.12` | `+1` | `+1` | `×1.45` | `+0.4 s` | **`+75%`** | — |
+| **T-III** | *Guardia de Élite* | `×1.80` | `×1.30` | `×1.18` | `+2` | `+1` | `×1.75` | `+0.7 s` | **`+120%`** | — |
+| **T-IV** | *Sello de Sangre* | `×2.15` | `×1.40` | `×1.24` | `+2` | `+1` | `×1.95` | `+1.2 s` | **`+175%`** | — |
+| **T-V** | *Juicio del Panteón* | `×2.55` | `×1.52` | `×1.30` | `+3` | `+2` | `×2.25` | `+1.8 s` | **`+250%`** | Bendición de Jefe **Épica+** garantizada |
+
+> Todos los multiplicadores de **Dificultad (`Normal` / `Difícil`)**, **Tormento (`T-I`–`T-V`)** y **Torre Infinita** se combinan en un único objeto unificado en `GameEngine.getCombatSettings()`.
+
+---
+
+## 4. Pulido de Game Feel y Legibilidad en Combate
+
+Conjunto de respuestas visuales, de cámara, HUD y audio diseñadas para que el combate se sienta contundente y legible incluso en salas abarrotadas:
+
+1. **Silueta hostil de proyectiles (`enemyHalo` en `src/entities/combat.js`)**:
+   - Todo proyectil enemigo, de jefe o de trampa renderiza un núcleo claro de alto contraste rodeado por un **halo pulsante en el plano del suelo** con el color hostil del ataque, separándolo instantáneamente de los disparos aliados.
+2. **Telegraph de embestida de Jefes (`dashTelegraph` en `src/entities/bossAI.js`)**:
+   - Antes de ejecutar `solar_dash` (HELIOS-REX) o `infernal_dash` (IGNIS-VORTEX), se proyecta un **carril rectangular brillante de advertencia en el suelo** alineado exactamente con la trayectoria de carga para permitir esquivas limpias y justas.
+3. **Marcadores de fase en la Barra de Jefe (`index.html`, `styles/main.css`)**:
+   - Dos marcas verticales nítidas al **30%** y **60%** de la barra superior (`#hud-boss-bar`) señalan exactamente cuándo ocurrirán los cambios a **Fase II** y **Fase III (Furia Final)**.
+4. **Micro *Hit-Stop* táctil (`triggerHitStop` en `src/core/game.js`)**:
+   - Congela la simulación entre `0.024 s` y `0.036 s` (con enfriamiento de `0.14 s` para no entorpecer el flujo) en golpes críticos fuertes (`≥ 35` daño o sobre jefes), detonaciones de *Eco de Brasas*, impactos de habilidades divinas y rupturas de escudo.
+5. **Destello de disparo (*Muzzle Flash* en `src/entities/combat.js`)**:
+   - Cada disparo a distancia, bomba parabólica o rayo astral genera una micro-onda de choque y chispas direccionales en la boca del arma (`spawnMuzzleFlash`).
+6. **Ruptura de Escudo y Pulso de Vida Crítica (`player.js`, `hud.js`, `soundEngine.js`)**:
+   - Al agotarse el último segmento de escudo se reproduce el sonido cristalino `playShieldBreak()`, destella la viñeta azul hielo `#fx-shield-break`, saltan partículas celestes y aparece el aviso flotante **`¡ESCUDO ROTO!`**.
+   - Cuando la vida cae a `1 ♥` (o `≤ 2 ♥` sin escudo), `#fx-low-hp` y la barra de vida pulsan en rojo carmesí como advertencia inmediata.
+7. **Racha de bajas rápidas (*Kill Streak Combo*)**:
+   - Eliminar enemigos en una ventana continua de `3.2 s` incrementa `comboCount`. A partir de **`×3`**, aparece la insignia **`🔥 ×N RACHA`** bajo el banner superior con animación elástica y timbre musical ascendente (`sound.playComboTick`).

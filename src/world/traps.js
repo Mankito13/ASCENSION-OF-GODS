@@ -680,12 +680,13 @@ export class TrapManager {
     this.clear();
     this.biomeIndex = biomeIndex;
 
-    // Safe & Special rooms NEVER have traps!
+    // Safe & Special rooms NEVER have random traps!
     if (
       roomNode.type === ROOM_TYPES.START ||
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
-      roomNode.type === ROOM_TYPES.ALTAR
+      roomNode.type === ROOM_TYPES.ALTAR ||
+      roomNode.type === ROOM_TYPES.CHALLENGE
     ) {
       return;
     }

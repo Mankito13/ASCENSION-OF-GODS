@@ -17,7 +17,7 @@ import {
   ROOM_TYPES,
   OPPOSITE_DIR,
 } from './constants.js';
-import { damp, dist2D } from './math.js';
+import { damp, dist2D, randInt } from './math.js';
 import { SaveManager } from './storage.js';
 import { InputManager } from './input.js';
 import { SoundEngine } from '../audio/soundEngine.js';
@@ -52,12 +52,15 @@ export class GameEngine {
     this.towerFloor = 1;
     this.towerCycle = 0;
 
-    // Run Telemetry
+    // Run Telemetry (runGold resets every run; runEssence feeds permanent Sanctuary progression)
     this.runTime = 0;
+    this.runGold = 0;
     this.runEssence = 0;
     this.roomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
+    this.challengeWave = 0;
+    this.challengeWaveDelay = 0;
 
     // Camera Juice, Slow-Mo, Micro Hit-Stop & Kill Streak
     this.camPos = new THREE.Vector3(0, CAMERA_CONFIG.HEIGHT, CAMERA_CONFIG.DEPTH_OFFSET);
@@ -207,6 +210,9 @@ export class GameEngine {
     this.player.group.visible = false;
     this.player.hidePreviews();
     this.hud.clearFloatingTexts();
+    this.runGold = 0;
+    this.challengeWave = 0;
+    this.challengeWaveDelay = 0;
     this.slowMoTimer = 0;
     this.hitStopTimer = 0;
     this.hitStopCooldown = 0;
@@ -230,10 +236,13 @@ export class GameEngine {
     this.biomeIndex = 0;
     this.levelIndex = 0;
     this.runTime = 0;
+    this.runGold = 0;
     this.runEssence = 0;
     this.roomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
+    this.challengeWave = 0;
+    this.challengeWaveDelay = 0;
     this.pendingEndgameTimer = 0;
     this.pendingVictory = false;
 
@@ -283,7 +292,7 @@ export class GameEngine {
 
   /**
    * Transitions seamlessly between connected sections of the current FloorMap,
-   * preserving visited room contents and locking doors upon entering uncleared combat/boss rooms.
+   * preserving visited room contents and locking doors upon entering uncleared combat/boss/challenge rooms.
    */
   _enterRoomNode(roomNode, enteredFromDir = null, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
     // Persist current room's crates, chests, ground potions & dropped weapons before switching
@@ -295,9 +304,19 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.bossController.clear();
     this.hud.clearFloatingTexts();
+    this.challengeWave = 0;
+    this.challengeWaveDelay = 0;
 
     const combatCfg = this.getCombatSettings();
-    this.dungeon.buildFromNode(this.biomeIndex, roomNode, enteredFromDir, combatCfg.extraTraps);
+    const ownedBlessings = isRunStart ? new Set() : this.player.blessingIds;
+    this.dungeon.buildFromNode(
+      this.biomeIndex,
+      roomNode,
+      enteredFromDir,
+      combatCfg.extraTraps,
+      this.getFloorDepth(),
+      ownedBlessings
+    );
 
     if (isRunStart) {
       this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn, ascended);
@@ -324,6 +343,20 @@ export class GameEngine {
         const cycleMark = this.runMode === RUN_MODES.TOWER && this.towerCycle > 0 ? ` · CICLO ${this.towerCycle + 1}` : '';
         this.showAnnouncement(`⚠ ${boss.def.name}${cycleMark}`, 2.5);
         this.addZoomPunch(-2.8);
+      } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
+        this.challengeWave = 1;
+        this.challengeWaveDelay = 0;
+        this.enemyManager.spawnBloodChallengeWave(
+          this.dungeon,
+          this.biomeIndex,
+          1,
+          combatCfg,
+          this.player
+        );
+        this.combat.spawnShockwave(0, 0, 5.2, 0xff3b5c, 0.55);
+        this.sound.playAbilityCast();
+        this.sound.setMusicMode('combat');
+        this.showAnnouncement('⚔ DESAFÍO DE SANGRE · OLEADA 1 / 2', 2.4);
       } else {
         this.enemyManager.spawnRoomEnemies(this.dungeon, this.biomeIndex, this.levelIndex, combatCfg);
         this.sound.setMusicMode('combat');
@@ -341,6 +374,8 @@ export class GameEngine {
           this.showAnnouncement('★ MERCADER DEL OLIMPO', 1.7);
         } else if (roomNode.type === ROOM_TYPES.ALTAR) {
           this.showAnnouncement('♦ ALTAR DE RIESGO', 1.7);
+        } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
+          this.showAnnouncement('⚔ DESAFÍO DE SANGRE (SUPERADO)', 1.5);
         }
       }
     }
@@ -456,6 +491,16 @@ export class GameEngine {
     this.hud.spawnFloatingText(x, y, z, text, kind);
   }
 
+  getFloorDepth() {
+    return this.runMode === RUN_MODES.TOWER
+      ? Math.max(0, this.towerFloor - 1)
+      : this.biomeIndex * LEVELS_PER_BIOME + this.levelIndex;
+  }
+
+  addRunGold(amount) {
+    this.runGold += Math.max(0, Math.round(amount));
+  }
+
   addRunEssence(amount) {
     const combatMult = this.getCombatSettings().essenceMult;
     const blessMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
@@ -515,11 +560,19 @@ export class GameEngine {
       }
     }
 
-    // Drop Mana Orbs & Essence Shards
-    const drops = enemy.def.manaDrops || 2;
-    for (let i = 0; i < drops; i++) {
-      this.combat.spawnPickup(enemy.x, enemy.z, 'mana', 11);
+    // Tighter Economy Drops:
+    // Normal enemies: 0–4 Run Coins (🪙) & 0–4 Mana (✦) independently
+    // Elite / Large enemies: 0–7 Run Coins (🪙) & 0–7 Mana (✦) independently
+    const maxDrop = enemy.def.isElite ? 7 : 4;
+    const manaDrop = randInt(0, maxDrop);
+    const goldDrop = randInt(0, maxDrop);
+    if (manaDrop > 0) {
+      this.combat.spawnPickup(enemy.x, enemy.z, 'mana', manaDrop);
     }
+    if (goldDrop > 0) {
+      this.combat.spawnPickup(enemy.x, enemy.z, 'gold', goldDrop);
+    }
+    // Permanent Sanctuary Essence shard
     this.combat.spawnPickup(enemy.x, enemy.z, 'essence', enemy.def.essenceValue || 8);
 
     // Occasional health orb drop if player is hurt
@@ -547,7 +600,27 @@ export class GameEngine {
     this.combat.spawnShockwave(boss.x, boss.z, 8.5, boss.def.accentHex, 0.7);
     this.combat.spawnParticles(boss.x, 1.5, boss.z, boss.def.primaryHex, 34, 9.5, 1.6);
 
-    for (let i = 0; i < 6; i++) this.combat.spawnPickup(boss.x, boss.z, 'mana', 16);
+    // Boss Guaranteed Jackpot: 80–120 Mana (split across 6 orbs) + 25–45 Run Coins (split across 5 coins) + 2 HP
+    const totalBossMana = randInt(80, 120);
+    const manaOrbCount = 6;
+    const baseManaPerOrb = Math.floor(totalBossMana / manaOrbCount);
+    let manaRem = totalBossMana - baseManaPerOrb * manaOrbCount;
+    for (let i = 0; i < manaOrbCount; i++) {
+      const val = baseManaPerOrb + (manaRem > 0 ? 1 : 0);
+      if (manaRem > 0) manaRem -= 1;
+      this.combat.spawnPickup(boss.x, boss.z, 'mana', val);
+    }
+
+    const totalBossGold = randInt(25, 45);
+    const goldOrbCount = 5;
+    const baseGoldPerOrb = Math.floor(totalBossGold / goldOrbCount);
+    let goldRem = totalBossGold - baseGoldPerOrb * goldOrbCount;
+    for (let i = 0; i < goldOrbCount; i++) {
+      const val = baseGoldPerOrb + (goldRem > 0 ? 1 : 0);
+      if (goldRem > 0) goldRem -= 1;
+      this.combat.spawnPickup(boss.x, boss.z, 'gold', val);
+    }
+
     this.combat.spawnPickup(boss.x, boss.z, 'hp', 2);
 
     this.enemyManager.clearAll();
@@ -585,6 +658,9 @@ export class GameEngine {
       : `${getBiome(this.biomeIndex).name} (${this.biomeIndex + 1}-${this.levelIndex + 1})`;
     const bonusEssence = isTower ? this.towerFloor * 18 : victory ? 140 : 0;
     const totalEssence = this.runEssence + Math.round(bonusEssence * this.getCombatSettings().essenceMult);
+
+    // Run Coins (🪙) are strictly temporary per run and wiped upon victory or defeat!
+    this.runGold = 0;
 
     const rec = this.save.recordRun({
       victory,
@@ -632,12 +708,11 @@ export class GameEngine {
     // Boss Chest: 100% GUARANTEES a higher-tier weapon!
     if (chest.isBossChest) {
       const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
-      for (let i = 0; i < 4; i++) this.combat.spawnPickup(chest.x, chest.z, 'mana', 14);
       this.screens.openChestWeaponModal(chest, weapon);
       return;
     }
 
-    // Normal Chest: random roll between Mana orbs, Health Potion, Mana Potion, or Weapon!
+    // Normal Chest: random roll between Mana/Gold/Essence burst, Health Potion, Mana Potion, or Weapon!
     const roll = Math.random();
     if (roll < 0.30) {
       // 30% Weapon
@@ -652,10 +727,11 @@ export class GameEngine {
       this.dungeon.spawnGroundPotion('mana', chest.x, chest.z + 1.15);
       this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Poción de Maná!', 'mana');
     } else {
-      // 20% Mana & Essence orb fountain
-      for (let i = 0; i < 7; i++) this.combat.spawnPickup(chest.x, chest.z, 'mana', 12);
+      // 20% Mana, Run Gold & Essence orb fountain
+      for (let i = 0; i < 4; i++) this.combat.spawnPickup(chest.x, chest.z, 'mana', randInt(5, 9));
+      for (let i = 0; i < 2; i++) this.combat.spawnPickup(chest.x, chest.z, 'gold', randInt(4, 7));
       this.combat.spawnPickup(chest.x, chest.z, 'essence', 18 + this.biomeIndex * 8);
-      this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Lluvia de Maná!', 'mana');
+      this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Tesoro Arcano!', 'gold');
     }
   }
 
@@ -687,13 +763,13 @@ export class GameEngine {
       }
     }
     if (bestShop) {
-      const canBuy = this.runEssence >= bestShop.item.cost;
+      const canBuy = this.runGold >= bestShop.item.cost;
       return {
         type: 'shop_item',
         target: bestShop,
         label: canBuy
-          ? `Comprar: ${bestShop.item.name} (◈ ${bestShop.item.cost})`
-          : `${bestShop.item.name} (Falta ◈ ${bestShop.item.cost})`,
+          ? `Comprar: ${bestShop.item.name} (🪙 ${bestShop.item.cost})`
+          : `${bestShop.item.name} (Falta 🪙 ${bestShop.item.cost})`,
       };
     }
 
@@ -710,7 +786,7 @@ export class GameEngine {
     }
 
     // 1d) Risk Altar (Altar de Riesgo)
-    if (this.dungeon.riskAltar && !this.dungeon.riskAltar.used && !this.dungeon.riskAltar.activeAmbush) {
+    if (this.dungeon.riskAltar && !this.dungeon.riskAltar.used) {
       const ra = this.dungeon.riskAltar;
       if (dist2D(p.x, p.z, ra.x, ra.z) <= rad + 0.4) {
         return {
@@ -875,17 +951,17 @@ export class GameEngine {
     }
   }
 
-  // ==================== MERCADER DEL OLIMPO, BENDICIONES Y ALTAR DE RIESGO ====================
+  // ==================== MERCADER DEL OLIMPO, BENDICIONES, ALTAR DE RIESGO Y DESAFÍO DE SANGRE ====================
   _purchaseShopItem(pedestal) {
     if (!pedestal || pedestal.item.sold) return false;
     const item = pedestal.item;
-    if (this.runEssence < item.cost) {
+    if (this.runGold < item.cost) {
       this.sound.playUiClick();
-      this.spawnFloatingText(pedestal.x, 2.1, pedestal.z, `Necesitas ◈ ${item.cost}`, 'dmg');
+      this.spawnFloatingText(pedestal.x, 2.1, pedestal.z, `Necesitas 🪙 ${item.cost}`, 'dmg');
       return false;
     }
 
-    this.runEssence = Math.max(0, this.runEssence - item.cost);
+    this.runGold = Math.max(0, this.runGold - item.cost);
     this.dungeon.markShopPedestalSold(pedestal);
     this.sound.playChestOpen();
     this.combat.spawnShockwave(pedestal.x, pedestal.z, 2.2, 0xf4c85a, 0.35);
@@ -894,7 +970,7 @@ export class GameEngine {
     if (item.kind === 'heal') {
       this.player.healHp(2);
       this.player.shield = this.player.maxShield;
-      this.player.addMana(45);
+      this.player.addMana(40);
       this.sound.playHeal();
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 ♥ · ESCUDO LLENO', 'heal');
     } else if (item.kind === 'weapon' && item.weapon) {
@@ -904,6 +980,42 @@ export class GameEngine {
         weapon: { ...item.weapon },
         isBossChest: false,
       });
+    } else if (item.kind === 'blessing_single' && item.blessing) {
+      // Single displayed blessing is claimed directly — NO 1-of-3 picker modal!
+      if (this.player.hasBlessing(item.blessing.id)) {
+        this.player.healHp(1);
+        this.player.addMana(40);
+        this.sound.playHeal();
+        this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+1 ♥ · +40 ✦', 'heal');
+      } else {
+        this.claimBlessing(item.blessing, null);
+      }
+    } else if (item.kind === 'mana_flask') {
+      this.player.addMana(95);
+      this.sound.playHeal();
+      this.combat.spawnShockwave(this.player.x, this.player.z, 2.4, 0xa57bff, 0.35);
+      this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+95 MANÁ ✦', 'mana');
+    } else if (item.kind === 'mystery_chest') {
+      const roll = Math.random();
+      if (roll < 0.36) {
+        const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
+        const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
+        this.screens.openWeaponModal({
+          sourceType: 'shop',
+          ref: pedestal,
+          weapon,
+          isBossChest: false,
+        });
+      } else if (roll < 0.68) {
+        this.dungeon.spawnGroundPotion('hp', pedestal.x - 0.85, pedestal.z + 1.25);
+        this.dungeon.spawnGroundPotion('mana', pedestal.x + 0.85, pedestal.z + 1.25);
+        this.spawnFloatingText(pedestal.x, 2.2, pedestal.z, '¡POCIONES DOBLES!', 'heal');
+      } else {
+        this.addRunEssence(28 + this.biomeIndex * 10);
+        this.player.addMana(50);
+        this.sound.playUpgrade();
+        this.spawnFloatingText(pedestal.x, 2.2, pedestal.z, '+ESENCIA Y +50 ✦', 'info');
+      }
     } else if (item.kind === 'blessing') {
       this.openBlessingSelection('MERCADER DEL OLIMPO · BENDICIÓN', null, null);
     }
@@ -940,20 +1052,21 @@ export class GameEngine {
   }
 
   /**
-   * Altar de Riesgo — Pacto de Sangre (-1 ♥ directo):
-   * 32% Bendición Rara+ | 28% Arma Épica/Legendaria | 18% +75 ◈ y Maná | 22% NADA (sin recompensa!)
+   * Altar de Riesgo — Pacto de Sangre (-1 ♥ VIDA MÁXIMA PERMANENTE para toda la run):
+   * 32% Bendición Rara+ | 28% Arma Épica/Legendaria | 18% +35 🪙 y Maná | 22% NADA (sin recompensa!)
    */
   executeAltarBloodPact(forcedRoll = null) {
     const altar = this.dungeon.riskAltar;
-    if (!altar || altar.used || altar.activeAmbush || this.player.hp <= 1) return null;
+    if (!altar || altar.used || this.player.maxHp <= 1) return null;
 
-    // Direct blood sacrifice bypassing shield
-    this.player.hp = Math.max(1, this.player.hp - 1);
+    // Permanent Max HP sacrifice for the entire run (6 -> 5 -> 4... cannot be healed back!)
+    this.player.maxHp = Math.max(1, this.player.maxHp - 1);
+    this.player.hp = Math.max(1, Math.min(this.player.maxHp, this.player.hp - 1));
     this.sound.playLifeDamage();
     this.triggerDamageVignette();
-    this.addShake(0.4);
-    this.combat.spawnParticles(this.player.x, 1.0, this.player.z, 0xff4d6d, 14, 5.8, 1.1);
-    this.spawnFloatingText(this.player.x, 2.2, this.player.z, '-1 ♥ PACTO', 'dmg');
+    this.addShake(0.45);
+    this.combat.spawnParticles(this.player.x, 1.0, this.player.z, 0xff4d6d, 16, 5.8, 1.15);
+    this.spawnFloatingText(this.player.x, 2.25, this.player.z, '-1 ♥ VIDA MÁX. PERMANENTE', 'player-dmg');
 
     this.dungeon.markRiskAltarUsed();
 
@@ -977,85 +1090,71 @@ export class GameEngine {
       return 'weapon';
     }
     if (r < 0.78) {
-      this.addRunEssence(75);
-      for (let i = 0; i < 6; i++) this.combat.spawnPickup(altar.x, altar.z + 1.5, 'mana', 14);
+      this.addRunGold(35);
+      for (let i = 0; i < 5; i++) this.combat.spawnPickup(altar.x, altar.z + 1.5, 'mana', 10);
       this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xffd15c, 0.45);
       this.sound.playChestOpen();
-      this.spawnFloatingText(altar.x, 2.3, altar.z, '+75 ◈ · MANÁ', 'info');
-      this.showAnnouncement('¡OFRENDA ACEPTADA! +75 ◈ Y LLUVIA DE MANÁ', 2.2);
+      this.spawnFloatingText(altar.x, 2.3, altar.z, '+35 🪙 · MANÁ', 'gold');
+      this.showAnnouncement('¡OFRENDA ACEPTADA! +35 🪙 Y LLUVIA DE MANÁ', 2.2);
       this.setState(GAME_STATES.PLAYING);
-      return 'essence';
+      return 'gold';
     }
 
-    // 22% chance: NOTHING! The altar consumes the offering in silence.
+    // 22% chance: NOTHING! The altar consumes the permanent Max HP in silence.
     this.combat.spawnShockwave(altar.x, altar.z, 3.0, 0x5c3a6e, 0.45);
     this.combat.spawnParticles(altar.x, 1.4, altar.z, 0x4a325c, 18, 4.5, 1.15);
     this.sound.playTrapWarning();
     this.spawnFloatingText(altar.x, 2.35, altar.z, 'SIN RECOMPENSA', 'dmg');
-    this.showAnnouncement('EL ALTAR DEVORA TU OFRENDA EN SILENCIO · NO RECIBES NADA', 2.6);
+    this.showAnnouncement('EL ALTAR DEVORA TU CORAZÓN EN SILENCIO · NO RECIBES NADA', 2.6);
     this.setState(GAME_STATES.PLAYING);
     return 'nothing';
   }
 
   /**
-   * Altar de Riesgo — Desafío de Sangre (Emboscada Élite):
-   * Locks doors & spawns 3 elite enemies. Clearing rolls 45% Weapon | 35% Blessing Altar | 20% NOTHING!
+   * Standalone Blood Challenge Room ("Sala del Desafío de Sangre") — Wave 2 Victory Judgment:
+   * Awards bonus Essence & Run Coins, then rolls 42% Epic/Legendary Weapon | 36% Rare+ Blessing Altar | 22% NOTHING!
    */
-  executeAltarAmbush() {
-    const altar = this.dungeon.riskAltar;
-    if (!altar || altar.used || altar.activeAmbush) return false;
-
-    altar.activeAmbush = true;
-    this.dungeon.cleared = false;
-    this.dungeon.setDoorsLocked(true);
-    this.enemyManager.spawnAmbushWave(this.dungeon, this.biomeIndex, this.getCombatSettings());
-
-    this.combat.spawnShockwave(altar.x, altar.z, 4.2, 0xff4d6d, 0.52);
-    this.combat.spawnParticles(altar.x, 1.4, altar.z, 0xff4d6d, 20, 6.5, 1.25);
-    this.sound.playAbilityCast();
-    this.sound.setMusicMode('combat');
-    this.showAnnouncement('⚔ ¡EMBOSCADA DEL ALTAR! SOBREVIVE', 2.2);
-    this.setState(GAME_STATES.PLAYING);
-    return true;
-  }
-
-  _resolveAltarAmbushVictory(forcedRoll = null) {
-    const altar = this.dungeon.riskAltar;
+  _resolveBloodChallengeVictory(forcedRoll = null) {
     this.roomsCleared += 1;
-    this.addRunEssence(22 + this.biomeIndex * 10);
+    this.addRunEssence(24 + this.biomeIndex * 10);
+    const bonusGold = randInt(10, 18);
+    this.addRunGold(bonusGold);
     this.dungeon.unlockClearRewards();
-    this.dungeon.markRiskAltarUsed();
+    this.dungeon.dimChallengeSeal();
+    if (this.dungeon.roomNode) {
+      this.dungeon.roomNode.challengeData = { wave: 2, resolved: true };
+    }
     this.sound.setMusicMode('sanctuary');
 
     const r = forcedRoll !== null ? forcedRoll : Math.random();
-    if (r < 0.45) {
+    if (r < 0.42) {
       const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
       const weapon = rollChestWeapon(2, equippedIds);
       this.sound.playChestOpen();
-      this.combat.spawnShockwave(altar.x, altar.z, 3.8, 0xff9f1c, 0.48);
-      this.showAnnouncement('¡DESAFÍO SUPERADO! ARMA DIVINA CONCEDIDA', 2.2);
+      this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
+      this.showAnnouncement(`⚔ ¡DESAFÍO SUPERADO! +${bonusGold} 🪙 · ARMA DIVINA`, 2.4);
       this.screens.openWeaponModal({
-        sourceType: 'altar',
-        ref: altar,
+        sourceType: 'challenge',
+        ref: null,
         weapon,
         isBossChest: false,
       });
       return 'weapon';
     }
-    if (r < 0.80) {
+    if (r < 0.78) {
       this.sound.playChestOpen();
-      this.combat.spawnShockwave(altar.x, altar.z, 3.8, 0x63e6be, 0.48);
-      this.dungeon.spawnBlessingAltar(0, 2.7, 'rare', false);
-      this.showAnnouncement('¡DESAFÍO SUPERADO! ALTAR DE BENDICIONES INVOCADO', 2.4);
+      this.combat.spawnShockwave(0, 0, 4.2, 0x63e6be, 0.5);
+      this.dungeon.spawnBlessingAltar(0, 0, 'rare', false);
+      this.showAnnouncement(`⚔ ¡DESAFÍO SUPERADO! +${bonusGold} 🪙 · ALTAR DE BENDICIONES`, 2.5);
       return 'blessing';
     }
 
-    // 20% chance: NOTHING! The altar extinguishes without granting any reward.
-    this.combat.spawnShockwave(altar.x, altar.z, 3.2, 0x5c3a6e, 0.45);
-    this.combat.spawnParticles(altar.x, 1.4, altar.z, 0x4a325c, 18, 4.5, 1.15);
+    // 22% chance: NOTHING! The blood arena grants no chest, weapon, or blessing.
+    this.combat.spawnShockwave(0, 0, 3.8, 0x5c3a6e, 0.48);
+    this.combat.spawnParticles(0, 1.2, 0, 0x4a325c, 18, 4.8, 1.15);
     this.sound.playTrapWarning();
-    this.spawnFloatingText(altar.x, 2.35, altar.z, 'EL ALTAR SE APAGA · NADA', 'dmg');
-    this.showAnnouncement('SOBREVIVISTE... PERO EL ALTAR SE APAGA SIN DARTE NADA', 2.7);
+    this.spawnFloatingText(0, 2.35, 0, 'LA ARENA NO CONCEDE PREMIO', 'dmg');
+    this.showAnnouncement('⚔ ¡SOBREVIVISTE... PERO LA ARENA NO CONCEDE RECOMPENSA!', 2.7);
     return 'nothing';
   }
 
@@ -1146,12 +1245,40 @@ export class GameEngine {
     this.combat.update(dt);
     this.dungeon.update(dt, this.elapsedTime);
 
+    // Blood Challenge Room Wave 2 delay countdown
+    if (this.challengeWaveDelay > 0) {
+      this.challengeWaveDelay -= dt;
+      if (
+        this.challengeWaveDelay <= 0 &&
+        !this.dungeon.cleared &&
+        this.dungeon.roomNode?.type === ROOM_TYPES.CHALLENGE
+      ) {
+        this.challengeWave = 2;
+        this.enemyManager.spawnBloodChallengeWave(
+          this.dungeon,
+          this.biomeIndex,
+          2,
+          combatCfg,
+          this.player
+        );
+        this.combat.spawnShockwave(0, 0, 5.4, 0xff3b5c, 0.55);
+        this.sound.playAbilityCast();
+        this.showAnnouncement('⚔ ¡OLEADA FINAL 2 / 2! ¡ÉLITES EN CAMINO!', 2.3);
+      }
+    }
+
     // Check room clear condition -> unlocks doors and rewards!
     if (!this.dungeon.cleared) {
       const aliveCount = this.enemyManager.getAliveCount() + (boss && boss.alive ? 1 : 0);
       if (aliveCount === 0) {
-        if (this.dungeon.riskAltar && this.dungeon.riskAltar.activeAmbush) {
-          this._resolveAltarAmbushVictory();
+        if (this.dungeon.roomNode?.type === ROOM_TYPES.CHALLENGE) {
+          if (this.challengeWave === 1 && this.challengeWaveDelay <= 0) {
+            this.challengeWaveDelay = 0.85;
+            this.sound.playTrapWarning();
+            this.showAnnouncement('⚔ ¡OLEADA 1 SUPERADA! PREPÁRATE PARA LA OLEADA 2...', 1.6);
+          } else if (this.challengeWave >= 2 && this.challengeWaveDelay <= 0) {
+            this._resolveBloodChallengeVictory();
+          }
         } else {
           this.roomsCleared += 1;
           this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4);
@@ -1209,7 +1336,9 @@ export class GameEngine {
       boss,
       near ? near.label : null,
       this.runEssence,
-      combatCfg.label
+      combatCfg.label,
+      this.runGold,
+      this.challengeWave
     );
     this.touchControls.syncVisibility(this.state, Boolean(near));
 

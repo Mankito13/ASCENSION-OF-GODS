@@ -1,21 +1,32 @@
-# Armas, Cofres, Críticos y Botín
+# Armas, Economía de Doble Moneda, Cofres y Botín
 
 > **Fuentes en código**: `src/data/weapons.js`, `src/entities/models.js`, `src/entities/combat.js`, `src/core/game.js`, `src/ui/screens.js`
 
 ---
 
-## 1. Sistema de 2 Ranuras y Armas en el Suelo
+## 1. Sistema de Doble Moneda (Incursión vs. Santuario)
 
-- Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (siempre coste `0` de maná) y la **Ranura 2 vacía**.
-- Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
-- **Inspección y comparación**: al abrir un arma de cofre o inspeccionar un arma del suelo con `E`, se abre un modal comparativo que enfrenta el arma encontrada contra el arma en mano mostrando flechas verdes (`▲`) y rojas (`▼`) de daño, cadencia, coste de maná, probabilidad crítica y alcance.
-- **Armas caídas utilizables**: si reemplazas el arma que llevas en mano (o si rechazas el arma recién salida de un cofre), el arma descartada queda físicamente **flotando en el suelo** con su aro de rareza y puede volver a inspeccionarse y equiparse en cualquier momento (y persiste si sales y vuelves a entrar a la sala).
+El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del Santuario, con indicadores independientes y código de color propio tanto en los recogibles 3D como en el HUD superior izquierdo:
+
+| Moneda | Icono y Color | Uso exclusivo | Persistencia |
+|---|---|---|---|
+| **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`, medallón plano facetado) | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. | **Temporal**: se reinicia siempre a `0` al morir, ganar o comenzar una nueva incursión. |
+| **Esencia Divina (`runEssence` → `save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`, cristal alargado) | Mejoras permanentes en el **Santuario** (Niveles 1–5, Forja de Arma Nv. 5 y Ascensión Suprema). | **Permanente**: toda la Esencia obtenida se transfiere al guardado en `localStorage` al terminar la partida. |
 
 ---
 
-## 2. Armas Iniciales (Base y Forjadas Nv. 5)
+## 2. Sistema de 2 Ranuras y Armas en el Suelo
 
-Todas cuestan **0 Maná**. Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `legendary`, ganan un **modelo 3D evolucionado propio** (`starter_*_lv5` en `src/entities/models.js`) y desbloquean nuevas mecánicas. Además, si el dios tiene activa su **Ascensión Suprema**, los disparos y efectos de su arma inicial adquieren estética dorada suprema.
+- Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (siempre coste `0` de maná) y la **Ranura 2 vacía**.
+- Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
+- **Inspección y comparación**: al abrir un arma de cofre, comprarla al Mercader, ganarla en el Altar/Desafío o inspeccionar un arma del suelo con `E`, se abre un modal comparativo que enfrenta el arma encontrada contra el arma en mano mostrando flechas verdes (`▲`) y rojas (`▼`) de daño, cadencia, coste de maná, probabilidad crítica y alcance.
+- **Armas caídas utilizables**: si reemplazas el arma que llevas en mano (o si rechazas el arma recién obtenida), el arma descartada queda físicamente **flotando en el suelo** con su aro de rareza y puede volver a inspeccionarse y equiparse en cualquier momento (y persiste al salir y regresar a la sala).
+
+---
+
+## 3. Armas Iniciales (Base y Forjadas Nv. 5)
+
+Todas cuestan **0 Maná** (garantizando combate continuo incluso cuando escasea el maná). Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `legendary`, ganan un **modelo 3D evolucionado propio** (`starter_*_lv5` en `src/entities/models.js`) y desbloquean nuevas mecánicas. Además, si el dios tiene activa su **Ascensión Suprema**, los disparos y efectos de su arma inicial adquieren estética dorada suprema.
 
 | Dios | Arma Base (`0 ✦`) | Arma Forjada Nv. 5 (`+★`, `0 ✦`) | Tipo | Mejora de Forja Nv. 5 |
 |---|---|---|---|---|
@@ -27,9 +38,9 @@ Todas cuestan **0 Maná**. Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `
 
 ---
 
-## 3. Catálogo de Armas Divinas de Cofre (`CHEST_WEAPONS`)
+## 4. Catálogo de Armas Divinas de Cofre (`CHEST_WEAPONS`)
 
-Las armas encontradas en cofres tienen un coste de maná por disparo y efectos especiales únicos.
+Las armas encontradas en cofres, Mercader, Altar o Desafío de Sangre consumen maná por disparo y poseen efectos especiales únicos.
 
 | Arma | Rareza | Tipo | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---|---:|---:|---:|---:|---:|---|
@@ -46,35 +57,49 @@ Las armas encontradas en cofres tienen un coste de maná por disparo y efectos e
 
 ---
 
-## 4. Sistema de Críticos Extensible (`applyCritEffectHook`)
+## 5. Sistema de Críticos Extensible (`applyCritEffectHook`)
 
 Cada arma posee metadatos `critEffect` evaluados en `CombatSystem.damageTarget()` (`src/entities/combat.js`):
-- La probabilidad crítica total es `weapon.critChance + godConfig.stats.critBonus`.
-- Al impactar un crítico, se multiplica el daño por `weapon.critMult`, se dispara un *zoom punch* de cámara y, si el tipo de enemigo coincide con `critEffect.targetType` (`melee`, `archer`, `elite`, `boss`), aplica bonificaciones extra (`bonusMult`, `bonusStun`, `bonusBurn` o `slowDuration`).
+- La probabilidad crítica total es `weapon.critChance + godConfig.stats.critBonus + player.getCritBonus()`.
+- Al impactar un crítico, se multiplica el daño por `weapon.critMult`, se dispara micro *hit-stop* (en críticos fuertes o jefes) + *zoom punch* de cámara y, si el tipo de enemigo coincide con `critEffect.targetType` (`melee`, `archer`, `elite`, `boss`), aplica bonificaciones extra (`bonusMult`, `bonusStun`, `bonusBurn` o `slowDuration`).
 
 ---
 
-## 5. Probabilidades de Cofres, Pociones y Cajas
+## 6. Tablas de Botín: Enemigos, Jefes, Cajas y Cofres
+
+### Drops de Enemigos y Jefes (`onEnemyKilled` y `onBossDefeated` en `src/core/game.js`)
+Los drops de maná y monedas en enemigos normales y élites se tiran **de forma independiente** (pudiendo ser `0`), lo que hace más exigente la gestión de maná y oro en la incursión:
+
+| Fuente | Monedas de Incursión (`🪙`) | Puntos de Maná (`✦`) | Otros drops |
+|---|---:|---:|---|
+| **Enemigo normal** | **`0 – 4 🪙`** *(puede ser 0)* | **`0 – 4 ✦`** *(puede ser 0)* | Esencia Divina (`8–14 ◈`) + `14%` Corazón (`+1 ♥`) si estás herido. |
+| **Enemigo grande / Élite** | **`0 – 7 🪙`** *(puede ser 0)* | **`0 – 7 ✦`** *(puede ser 0)* | Esencia Divina (`18–28 ◈`) + `14%` Corazón (`+1 ♥`) si estás herido. |
+| **Jefe Titán** | **`25 – 45 🪙`** *(garantizado en 5 monedas)* | **`80 – 120 ✦`** *(garantizado en 6 orbes)* | Esencia de Jefe (`90–175 ◈`), `+2 ♥`, Cofre de Jefe y Altar de Bendiciones Rara+/Épica+. |
+
+### Cajas Destructibles (`damageCrate` en `src/entities/combat.js`)
+Tienen `28 HP` y funcionan como cobertura temporal. **No siempre sueltan botín**:
+
+| Probabilidad | Contenido |
+|---:|---|
+| **38%** | **Vacía** (solo astillas de madera, sin loot). |
+| **26%** | **Orbe de Maná** con **`2 – 8 ✦`** puntos al azar. |
+| **24%** | **Monedas de Incursión** con **`2 – 6 🪙`** al azar. |
+| **8%** | **Orbe de Vida** (`+1 ♥`). |
+| **4%** | **¡Cofre Oculto!** (genera un cofre normal con botín aleatorio). |
 
 ### Cofre Normal (`_openChest` en `src/core/game.js`)
-Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se desbloquea al despejarla) y ocasionalmente al romper cajas:
+Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se desbloquea al despejarla) y en el 4% de cajas rotas:
 
 | Resultado | Probabilidad | Contenido |
 |---|---:|---|
 | **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (abre modal comparativo). |
 | **Poción de Vida** | **26%** | Frasco rojo en el suelo (`E` para beber: `+2 ♥`). |
 | **Poción de Maná** | **24%** | Frasco violeta en el suelo (`E` para beber: `+85 ✦`). |
-| **Lluvia de Maná y Esencia** | **20%** | 7 orbes de maná (`12 ✦` c/u) + fragmento de Esencia (`18 + 8 × bioma`). |
+| **Tesoro Arcano** | **20%** | 4 orbes de maná (`5–9 ✦` c/u), 2 paquetes de monedas (`4–7 🪙` c/u) y Esencia (`18 + 8 × bioma`). |
 
 ### Cofre de Jefe (`isBossChest === true`)
 - Aparece siempre al derrotar a un Jefe Titán.
-- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`) + 4 orbes de maná extra.
-
-### Cajas Destructibles (`damageCrate` en `src/entities/combat.js`)
-- Tienen `28 HP` y sirven como cobertura temporal. Al romperse:
-  - **7%**: ¡Cofre Oculto! (cofre normal con botín aleatorio).
-  - **18%**: Orbe de Vida (`+1 ♥`).
-  - **75%**: 1 o 2 orbes de Maná (`+14 ✦` cada uno).
+- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`).
 
 ### Fuente Sagrada (Salas del Tesoro de pisos `X-3`)
-- Un solo uso por piso (`E` para activar): restaura **`+2 ♥` de Vida**, rellena el **Escudo al máximo** y otorga **`+80 ✦` de Maná**.
+- Un solo uso por piso (`E` para activar): restaura **`+2 ♥` de Vida** (sin superar la Vida Máxima actual), rellena el **Escudo al máximo** y otorga **`+80 ✦` de Maná**.

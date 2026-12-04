@@ -15,6 +15,7 @@ export class HUDManager {
     this.elAvatar = document.getElementById('hud-god-avatar');
     this.elGodName = document.getElementById('hud-god-name');
     this.elGodLv = document.getElementById('hud-god-lv');
+    this.elGold = document.getElementById('hud-run-gold');
     this.elEssence = document.getElementById('hud-run-essence');
     this.elDiffBadge = document.getElementById('hud-diff-badge');
 
@@ -168,7 +169,7 @@ export class HUDManager {
     this.activeFloats.length = 0;
   }
 
-  update(dt, player, dungeon, enemies, boss, interactLabel, runEssence, diffLabel) {
+  update(dt, player, dungeon, enemies, boss, interactLabel, runEssence, diffLabel, runGold = 0, challengeWave = 0) {
     // FX fade timers
     if (this._vignetteTimer > 0) {
       this._vignetteTimer -= dt;
@@ -229,6 +230,7 @@ export class HUDManager {
     this.elGodName.textContent = player.godConfig.name;
     this.elGodLv.textContent = player.ascended ? `Nv.${player.level} 👑` : `Nv.${player.level}`;
     this.elGodLv.classList.toggle('ascended', Boolean(player.ascended));
+    if (this.elGold) this.elGold.textContent = `${runGold}`;
     this.elEssence.textContent = `${runEssence}`;
     this.elDiffBadge.textContent = diffLabel;
 
@@ -265,15 +267,19 @@ export class HUDManager {
       this.elTormentPill.classList.add('hidden');
     }
 
+    const rType = dungeon.roomNode?.type;
     const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
-    if (remaining > 0) {
+    if (rType === ROOM_TYPES.CHALLENGE && !dungeon.cleared) {
+      const wNum = Math.max(1, challengeWave || 1);
+      this.elRoomStatus.textContent = `🔒 ⚔ Desafío ${wNum}/2 (${remaining})`;
+      this.elRoomStatus.classList.remove('cleared');
+    } else if (remaining > 0) {
       this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ JEFE' : `🔒 ⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (dungeon.portal && dungeon.portal.active) {
       this.elRoomStatus.textContent = '✦ Portal';
       this.elRoomStatus.classList.add('cleared');
     } else {
-      const rType = dungeon.roomNode?.type;
       this.elRoomStatus.textContent =
         rType === ROOM_TYPES.TREASURE
           ? '★ Tesoro'
@@ -281,6 +287,8 @@ export class HUDManager {
           ? '★ Mercader'
           : rType === ROOM_TYPES.ALTAR
           ? '♦ Altar'
+          : rType === ROOM_TYPES.CHALLENGE
+          ? '✓ Desafío'
           : '✓ Libre';
       this.elRoomStatus.classList.add('cleared');
     }
@@ -486,12 +494,16 @@ export class HUDManager {
         iconCol = '#f6e7c1';
       } else if (r.type === ROOM_TYPES.SHOP) {
         fill = '#1f7466';
-        icon = '◈';
+        icon = '$';
         iconCol = '#ffd15c';
       } else if (r.type === ROOM_TYPES.ALTAR) {
         fill = '#732450';
         icon = '♦';
         iconCol = '#ff8da8';
+      } else if (r.type === ROOM_TYPES.CHALLENGE) {
+        fill = '#8f1d32';
+        icon = '⚔';
+        iconCol = '#ffd166';
       } else if (r.type === ROOM_TYPES.PORTAL) {
         fill = '#1e7884';
         icon = '◎';

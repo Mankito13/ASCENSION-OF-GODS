@@ -155,12 +155,18 @@ body {
   color: var(--coral);
 }
 
+.float-num.gold {
+  font-size: 1.18rem;
+  color: var(--gold);
+  filter: drop-shadow(0 0 5px rgba(255, 209, 92, 0.55));
+}
+
 .float-num.info {
   font-family: var(--font-ui);
   font-style: normal;
   font-weight: 800;
   font-size: 0.94rem;
-  color: var(--cream);
+  color: var(--mint);
 }
 
 /* ==================== SHARED STICKER BUTTONS & CONTROLS ==================== */
@@ -1067,7 +1073,7 @@ kbd {
   position: absolute;
   top: 14px;
   left: 14px;
-  width: 248px;
+  width: 264px;
   padding: 9px 11px;
   border-radius: 13px;
   background: var(--panel-hud);
@@ -1106,6 +1112,7 @@ kbd {
 }
 
 .hud-lv-pill {
+  margin-left: auto;
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--gold);
@@ -1122,11 +1129,43 @@ kbd {
   border-color: var(--gold);
 }
 
+.hud-currency-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.09);
+}
+
+.hud-gold-chip,
 .hud-essence-chip {
-  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(14, 24, 30, 0.72);
+  border: 1.5px solid var(--ink);
   font-size: 0.74rem;
   font-weight: 900;
+  white-space: nowrap;
+}
+
+.hud-gold-chip {
   color: var(--gold);
+}
+
+.hud-essence-chip {
+  color: var(--mint);
+}
+
+.hud-curr-tag {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
 }
 
 .diff-mini {
@@ -1986,7 +2025,7 @@ kbd {
 /* ==================== RISK ALTAR MODAL (ALTAR DE RIESGO) ==================== */
 
 .altar-modal {
-  width: min(760px, 94vw);
+  width: min(500px, 92vw);
   border-color: #8f2d4b;
 }
 
@@ -1999,6 +2038,10 @@ kbd {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-bottom: 16px;
+}
+
+.altar-options-grid.single {
+  grid-template-columns: 1fr;
 }
 
 .altar-option-card {

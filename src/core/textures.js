@@ -393,3 +393,57 @@ export function getFootRingTexture(fillHex = '#f6e7c1', borderHex = '#1b2633') {
   textureCache.set(key, tex);
   return tex;
 }
+
+/**
+ * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
+ * displayed directly on a Merchant pedestal!
+ */
+export function getBlessingIconTexture(blessingId, icon = '✦', accentHex = '#63e6be') {
+  const key = `blessing_icon_${blessingId}_${accentHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Rounded badge with dark navy outline & vibrant accent fill
+  const pad = 12;
+  const r = 24;
+  ctx.beginPath();
+  ctx.moveTo(pad + r, pad);
+  ctx.lineTo(size - pad - r, pad);
+  ctx.quadraticCurveTo(size - pad, pad, size - pad, pad + r);
+  ctx.lineTo(size - pad, size - pad - r);
+  ctx.quadraticCurveTo(size - pad, size - pad, size - pad - r, size - pad);
+  ctx.lineTo(pad + r, size - pad);
+  ctx.quadraticCurveTo(pad, size - pad, pad, size - pad - r);
+  ctx.lineTo(pad, pad + r);
+  ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+  ctx.closePath();
+
+  ctx.fillStyle = accentHex;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#1b2633';
+  ctx.stroke();
+
+  // Inner bright highlight rim
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255, 250, 232, 0.72)';
+  ctx.stroke();
+
+  // Centered crisp blessing icon
+  ctx.font = 'bold 58px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1b2633';
+  ctx.fillText(icon, size / 2, size / 2 + 4);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}

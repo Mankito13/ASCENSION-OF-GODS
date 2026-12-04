@@ -188,6 +188,7 @@ export const ROOM_TYPES = {
   TREASURE: 'treasure',
   SHOP: 'shop',
   ALTAR: 'altar',
+  CHALLENGE: 'challenge',
   PORTAL: 'portal',
   BOSS: 'boss',
 };

@@ -3,7 +3,12 @@
 // chunky chibi proportions with iconic dark visor + warm cream eyes.
 
 import * as THREE from 'three';
-import { getToonGradientMap, getRuneRingTexture, getFootRingTexture } from '../core/textures.js';
+import {
+  getToonGradientMap,
+  getRuneRingTexture,
+  getFootRingTexture,
+  getBlessingIconTexture,
+} from '../core/textures.js';
 import { PRIM, mergeParts, ensureOutlineNormals, cachedGeometry } from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
 
@@ -1862,6 +1867,112 @@ export function createRiskAltarMesh() {
   g.add(base, crystal, glow);
   g.userData.crystal = crystal;
   g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Floating Single-Blessing Icon Medallion (shown on Merchant pedestal when a single random blessing rolls!).
+ * Displays the exact blessing's icon sticker inside a gilded spinning halo so the player immediately sees what it is.
+ */
+export function createBlessingIconPlaqueMesh(blessingDef) {
+  const g = new THREE.Group();
+  const accentStr = blessingDef?.accentColor || '#63e6be';
+  const accentNum = Number.parseInt(accentStr.replace('#', ''), 16) || 0x63e6be;
+
+  // Spinning horizontal gilded-accent halo orbiting beneath the icon sticker (no sprite clipping!)
+  const halo = buildPartMesh(
+    [{ g: PRIM.torus(10, 0.11), c: accentNum, r: [Math.PI / 2, 0, 0], s: [0.96, 0.96, 0.96] }],
+    0.036,
+    false,
+    accentNum,
+    0.35
+  );
+  halo.position.y = -0.26;
+
+  // Camera-facing crisp sticker sprite showing the exact single Blessing's icon clearly unobstructed!
+  const tex = getBlessingIconTexture(blessingDef?.id || 'blessing', blessingDef?.icon || '✦', accentStr);
+  const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.scale.set(1.14, 1.14, 1.14);
+  sprite.position.y = 0.24;
+  sprite.renderOrder = 2;
+
+  g.add(halo, sprite);
+  g.userData.halo = halo;
+  return g;
+}
+
+/**
+ * Dramatic Crimson Blood-Challenge Arena Floor Seal ("Desafío de Sangre") for CHALLENGE special rooms.
+ */
+export function createBloodChallengeSealMesh() {
+  const g = new THREE.Group();
+
+  // Giant glowing crimson rune circle in the center of the arena
+  const outerGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 6.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ff3b5c'),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  outerGlow.rotation.x = -Math.PI / 2;
+  outerGlow.position.y = 0.06;
+
+  // Inner sharp crimson-gold octagon arena disc
+  const innerDisc = new THREE.Mesh(
+    new THREE.RingGeometry(1.65, 2.05, 8),
+    new THREE.MeshBasicMaterial({
+      color: 0xff5a68,
+      transparent: true,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  innerDisc.rotation.x = -Math.PI / 2;
+  innerDisc.position.y = 0.07;
+
+  // 4 short spiked obsidian ritual braziers placed safely in outer diagonal corners (non-blocking center!)
+  const pillarOffsets = [
+    [-5.8, -3.6],
+    [5.8, -3.6],
+    [-5.8, 3.6],
+    [5.8, 3.6],
+  ];
+  const flames = [];
+  for (const [px, pz] of pillarOffsets) {
+    const pGroup = new THREE.Group();
+    const stand = buildPartMesh(
+      [
+        { g: PRIM.cyl(6, 0.5, 0.6), c: 0x2a1f30, p: [0, 0.25, 0], s: [0.95, 0.5, 0.95] },
+        { g: PRIM.cyl(6, 0.42, 0.48), c: 0x8f2238, p: [0, 0.68, 0], s: [0.76, 0.42, 0.76] },
+        { g: PRIM.torus(6, 0.12), c: 0xf4c85a, p: [0, 0.92, 0], r: [Math.PI / 2, 0, 0], s: [0.84, 0.84, 0.84] },
+      ],
+      0.044
+    );
+    const flame = buildPartMesh(
+      [{ g: PRIM.cone(5), c: 0xff4d6d, p: [0, 0.34, 0], s: [0.46, 0.72, 0.46] }],
+      0.036,
+      false,
+      0xff2a55,
+      0.55
+    );
+    flame.position.y = 0.92;
+    pGroup.add(stand, flame);
+    pGroup.position.set(px, 0, pz);
+    g.add(pGroup);
+    flames.push(flame);
+  }
+
+  g.add(outerGlow, innerDisc);
+  g.userData.outerGlow = outerGlow;
+  g.userData.innerDisc = innerDisc;
+  g.userData.flames = flames;
+  g.userData.pillarCoords = pillarOffsets;
   return g;
 }
 

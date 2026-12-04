@@ -6,35 +6,42 @@
 
 - **5 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion* y *Sylvana*, cada uno con arma inicial gratuita en maná, habilidad divina y pasiva propia, exhibidos en un **Santuario del Olimpo flotante** interactivo (arrastrable para rotar en 3D).
 - **Progresión completa: Niveles 1–5 + Forja de Arma Nv. 5 + Ascensión Suprema**:
-  - Sube de nivel con **Esencia Divina** (el Nivel 4 potencia la Habilidad Divina).
+  - Sube de nivel con **Esencia Divina (`◈`)** (el Nivel 4 potencia la Habilidad Divina).
   - En Nivel 5 puedes **Forjar el Arma Especial**, evolucionando su rendimiento y su modelo 3D exclusivo.
   - Al tener el Arma Nv. 5 forjada se desbloquea la **Ascensión Suprema (Forma Divina)** (`520 ◈`), que transforma el aspecto 3D del dios con corona/halo giratorio acorde a su arma, aumenta sus estadísticas y mejora el aspecto visual de sus disparos y habilidades.
+- **Modo Endgame (Torre Infinita + Tormento I–V)**:
+  - Se desbloquea al Ascender al menos 1 Dios a su Forma Suprema.
+  - **Torre Infinita**: escalada sin fin por ciclos de 9 pisos (3 biomas + 3 jefes repetibles) con escalado creciente de enemigos, trampas, élites y récord de piso máximo.
+  - **Niveles de Tormento I–V**: modificadores de dificultad acumulables aplicables a Campaña o Torre con hasta **+250% Esencia Divina** y Bendiciones de Jefe **Épicas+** en Tormento V.
 - **Mapas procedurales por secciones y 3 Biomas Míticos**:
-  - *Ruinas del Olimpo Solar*, *Bosque de Esporas Élficas* y *Forja de Obsidiana Abisal*, cada uno dividido en 3 pisos (`X-1`, `X-2` con sala de portal y `X-3` con jefe titán).
-  - Generación aleatoria de grafos conectados de salas con minimapa con niebla de guerra, cierre de puertas en combate hasta despejar la sala y persistencia del estado de cada sala visitada.
-- **Bendiciones Divinas por Incursión y Salas Especiales**:
-  - **12 Bendiciones por incursión** elegidas 1 entre 3 en Altares de Bendiciones (al despejar salas de Portal y derrotar Jefes), en el Mercader o en el Altar de Riesgo, visibles en una barra compacta del HUD.
-  - **Mercader del Olimpo (`SHOP`)**: sala lateral segura con 3 pedestales comprables con Esencia de Incursión (Elíxir, Arma Divina 3D y Orbe de Bendición).
-  - **Altar de Riesgo (`ALTAR`)**: ofrece *Pacto de Sangre* (`-1 ♥` directo) o *Desafío de Sangre* (emboscada de Élite y guardias) con grandes recompensas... o la posibilidad real de **no recibir nada**.
+  - *Ruinas del Olimpo Solar*, *Bosque de Esporas Élficas* y *Forja de Obsidiana Abisal*, cada uno dividido en 3 pisos (`X-1`, `X-2` con sala de portal y `X-3` con jefe titán) y densidad elevada de enemigos (`5–7`, `6–8` y `7–10` base por sala).
+  - Generación aleatoria de grafos conectados de `7–9` salas con minimapa con niebla de guerra, cierre de puertas en combate y persistencia del estado de cada sala visitada.
+- **Economía exigente de Doble Moneda**:
+  - **Monedas de Incursión (`🪙 ORO`)**: moneda exclusiva dentro de cada partida para comprar en el Mercader del Olimpo; se reinicia a `0` al morir o terminar la run.
+  - **Esencia Divina (`◈ ESENCIA`)**: moneda permanente conservada en el Santuario para mejorar dioses, forjar armas y ascender.
+  - **Drops tácticos**: cajas destructibles con posibilidad de estar **vacías** (`38%`), soltar `2–8 ✦` maná (`26%`) o `2–6 🪙` monedas (`24%`); enemigos normales sueltan `0–4 🪙` y `0–4 ✦`, élites `0–7 🪙` y `0–7 ✦`, y los **Jefes Titanes garantizan `80–120 ✦` de maná y `25–45 🪙` monedas**.
+- **Bendiciones Divinas por Incursión y Salas Especiales Probabilísticas**:
+  - **12 Bendiciones por incursión** elegidas 1 entre 3 en Altares de Bendiciones (Portal, Jefe, Altar de Riesgo o Desafío de Sangre) y visibles en el HUD.
+  - **Mercader del Olimpo (`SHOP`, 58% por piso)**: acepta solo `🪙 ORO` con precios que inflan por profundidad de piso; con un 52% de probabilidad ofrece **1 única bendición al azar** visible por su icono sobre el pedestal (se adquiere directamente sin lista de elección).
+  - **Altar de Riesgo (`ALTAR`, 48% por piso)**: *Pacto de Sangre Permanente* que reduce **`-1 ♥` tu Vida Máxima de forma irreversible** toda la run (`6 → 5 → 4...`) a cambio de grandes recompensas… o un `22%` de **no recibir nada**.
+  - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **2 oleadas intensas con Élites**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
 - **9 Trampas interactivas (generales y por bioma)**:
   - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* y *Runa Explosiva*.
   - **Exclusivas por bioma**: *Obelisco Solar Giratorio* y *Sello de Rayo Celestial* (Olimpo), *Vaina de Esporas Tóxicas* y *Raíces Espinosas* (Bosque), *Géiser de Magma* y *Sierra de Obsidiana en Riel* (Forja).
-  - Dañan y afectan tanto al jugador como a enemigos; varias son destructibles y las trampas ambientales/mecánicas persisten activas tras limpiar la sala.
-- **Combate por Hits, 2 espacios de arma y botín dinámico**:
-  - Vida y escudo por impactos discretos (escudo autorregenerable), maná por orbes y golpes críticos con efectos preparados por tipo de enemigo.
-  - Los cofres normales ofrecen botín aleatorio (armas, pociones de vida/maná o lluvia de maná y esencia), mientras que los **Cofres de Jefe garantizan siempre un arma de mayor nivel**.
-  - Al cambiar o descartar un arma, el arma reemplazada cae al suelo y permanece utilizable e inspeccionable.
-- **Audio procedural y rendimiento a 60 FPS**: síntesis de música y efectos en tiempo real con Web Audio API y *object pooling* para proyectiles, partículas, ondas de choque y recogibles.
+  - Dañan tanto al jugador como a enemigos; varias son destructibles y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
+- **Game Feel, legibilidad en combate y 60 FPS**:
+  - Halos hostiles en proyectiles enemigos, telegraph de suelo en embestidas de jefes, marcas de fase `30%/60%` en barra de jefe, micro *hit-stop*, destellos de disparo, rotura de escudo cristalina, pulso de vida crítica y racha de bajas rápidas (`🔥 ×N RACHA`), todo sobre Web Audio procedural y *object pooling*.
 
 ## Documentación técnica y de diseño
 
-Toda la especificación detallada del juego (constitución de dioses, curvas de estadísticas, biomas, enemigos, jefes, catálogo de armas, bendiciones, salas especiales, trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
+Toda la especificación detallada del juego (dioses, biomas, enemigos, jefes, economía de doble moneda, armas, bendiciones, salas especiales, endgame, game feel, trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
 
 - [Índice de documentación (`docs/README.md`)](./docs/README.md)
 - [Dioses, progresión y Ascensión Suprema (`docs/dioses.md`)](./docs/dioses.md)
 - [Biomas, generación de pisos, enemigos y jefes (`docs/biomas-y-enemigos.md`)](./docs/biomas-y-enemigos.md)
-- [Catálogo de armas, cofres y botín (`docs/armas-y-botin.md`)](./docs/armas-y-botin.md)
+- [Armas, economía de doble moneda, cofres y botín (`docs/armas-y-botin.md`)](./docs/armas-y-botin.md)
 - [Bendiciones por incursión y Salas Especiales (`docs/bendiciones-y-salas-especiales.md`)](./docs/bendiciones-y-salas-especiales.md)
+- [Modo Endgame (Torre Infinita + Tormento I–V) y Game Feel (`docs/endgame-y-game-feel.md`)](./docs/endgame-y-game-feel.md)
 - [Sistema de trampas generales y por bioma (`docs/trampas.md`)](./docs/trampas.md)
 - [Arquitectura, arte procedural, audio y persistencia (`docs/arquitectura-y-estilo.md`)](./docs/arquitectura-y-estilo.md)
 
@@ -51,6 +58,7 @@ ASCENSION-OF-GODS/
 │   ├── bendiciones-y-salas-especiales.md
 │   ├── biomas-y-enemigos.md
 │   ├── dioses.md
+│   ├── endgame-y-game-feel.md
 │   └── trampas.md
 ├── styles/
 │   └── main.css
@@ -116,6 +124,6 @@ http://localhost:8080
 - **Clic Derecho / Espacio**: activar Habilidad Divina.
 - **Q / Tab / Rueda del ratón / 1-2**: intercambiar entre las 2 armas equipadas.
 - **1 / 2 / 3** *(en Altar de Bendiciones)*: seleccionar rápidamente una de las 3 bendiciones.
-- **E / F**: abrir cofres, comprar en el Mercader del Olimpo, activar Altares de Bendiciones y de Riesgo, beber pociones del suelo, inspeccionar armas caídas, activar fuentes sagradas o entrar en portales.
+- **E / F**: abrir cofres, comprar en el Mercader del Olimpo (`🪙`), activar Altares de Bendiciones y de Riesgo, beber pociones del suelo, inspeccionar armas caídas, activar fuentes sagradas o entrar en portales.
 - **Esc**: menú de pausa / cerrar modal.
 - **Táctil**: controles virtuales adaptativos automáticos en pantallas táctiles.

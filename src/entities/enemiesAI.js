@@ -383,13 +383,13 @@ export class EnemyManager {
     const points = [...dungeon.spawnPoints].sort(() => Math.random() - 0.5);
     const spawnTotal = Math.min(Math.max(2, randomCount), points.length);
 
-    // Scale elite weights (gentler on 1-1 Standard, amplified on Torment III-V & high Tower cycles!)
+    // Scale elite weights (tougher early presence + amplified on Torment III-V & high Tower cycles!)
     const eliteMult = diffSettings.eliteWeightMult || 1.0;
     const weightedPool = biome.enemyPool.map((entry) => {
       const def = ENEMY_TYPES[entry.id];
       let w = entry.weight;
       if (def.isElite) {
-        if (biomeIndex === 0 && levelIndex === 0 && eliteMult <= 1.0) w *= 0.35;
+        if (biomeIndex === 0 && levelIndex === 0 && eliteMult <= 1.0) w *= 0.55;
         else w *= eliteMult;
       }
       return { id: entry.id, weight: w };
@@ -426,27 +426,38 @@ export class EnemyManager {
   }
 
   /**
-   * Spawns a tight 3-enemy elite ambush wave around the Risk Altar when player accepts the Blood Challenge!
+   * Spawns an intense wave for the standalone Blood Challenge special room (Wave 1 or Wave 2).
+   * Higher enemy count than normal combat rooms with guaranteed biome Elites!
    */
-  spawnAmbushWave(dungeon, biomeIndex, diffSettings) {
+  spawnBloodChallengeWave(dungeon, biomeIndex, waveNum, diffSettings, playerPos = null) {
     this.clearAll();
     const biome = getBiome(biomeIndex);
     const elites = biome.enemyPool.filter((e) => ENEMY_TYPES[e.id]?.isElite);
     const normals = biome.enemyPool.filter((e) => !ENEMY_TYPES[e.id]?.isElite);
-    const chosenIds = [
-      pickRandom(elites)?.id || biome.enemyPool[0].id,
-      pickRandom(normals)?.id || biome.enemyPool[0].id,
-      pickRandom(normals)?.id || biome.enemyPool[0].id,
-    ];
-    const ringSpots = [
-      { x: -6.5, z: -3.8 },
-      { x: 6.5, z: -3.8 },
-      { x: 0, z: -5.4 },
-    ];
-    for (let i = 0; i < chosenIds.length; i++) {
-      const def = ENEMY_TYPES[chosenIds[i]];
+
+    const baseCount = (waveNum === 1 ? 6 : 7) + biomeIndex * 2 + (diffSettings.extraEnemies || 0);
+    const guaranteedElites = waveNum === 1 ? 1 + (biomeIndex >= 2 ? 1 : 0) : 2 + (biomeIndex >= 1 ? 1 : 0);
+
+    // Pick spawn points safely away from player's current position so Wave 2 never spawns on top of the player
+    let points = [...dungeon.spawnPoints];
+    if (playerPos) {
+      const safe = points.filter((pt) => dist2D(pt.x, pt.z, playerPos.x, playerPos.z) >= 4.6);
+      if (safe.length >= 4) points = safe;
+    }
+    points.sort(() => Math.random() - 0.5);
+
+    const spawnTotal = Math.min(Math.max(4, baseCount), points.length);
+    for (let i = 0; i < spawnTotal; i++) {
+      const pt = points[i];
+      let chosenId;
+      if (i < guaranteedElites && elites.length > 0) {
+        chosenId = pickRandom(elites).id;
+      } else {
+        const useElite = elites.length > 0 && Math.random() < (waveNum === 2 ? 0.34 : 0.22);
+        chosenId = useElite ? pickRandom(elites).id : pickRandom(normals)?.id || biome.enemyPool[0].id;
+      }
+      const def = ENEMY_TYPES[chosenId];
       if (!def) continue;
-      const pt = ringSpots[i];
       this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
     }
   }

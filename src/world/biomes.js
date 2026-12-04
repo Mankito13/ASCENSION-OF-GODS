@@ -37,12 +37,12 @@ export const BIOMES = [
     // Layered low-poly lush green leaf cones
     bushColor: 0x4ea04b,
     bushShades: [0x3d853e, 0x52a34c, 0x6ec05f],
-    enemyCountRange: [3, 5],
+    enemyCountRange: [5, 7],
     enemyPool: [
-      { id: 'olympus_melee', weight: 42 },
-      { id: 'olympus_archer', weight: 38 },
-      { id: 'olympus_elite_melee', weight: 12 },
-      { id: 'olympus_elite_archer', weight: 8 },
+      { id: 'olympus_melee', weight: 40 },
+      { id: 'olympus_archer', weight: 36 },
+      { id: 'olympus_elite_melee', weight: 14 },
+      { id: 'olympus_elite_archer', weight: 10 },
     ],
   },
   {
@@ -79,12 +79,12 @@ export const BIOMES = [
     // Vibrant mint-emerald foliage cones
     bushColor: 0x3da873,
     bushShades: [0x2d8058, 0x43b079, 0x6ad499],
-    enemyCountRange: [4, 6],
+    enemyCountRange: [6, 8],
     enemyPool: [
-      { id: 'spore_melee', weight: 38 },
-      { id: 'spore_archer', weight: 34 },
-      { id: 'spore_elite_melee', weight: 15 },
-      { id: 'spore_elite_archer', weight: 13 },
+      { id: 'spore_melee', weight: 36 },
+      { id: 'spore_archer', weight: 32 },
+      { id: 'spore_elite_melee', weight: 17 },
+      { id: 'spore_elite_archer', weight: 15 },
     ],
   },
   {
@@ -121,12 +121,12 @@ export const BIOMES = [
     // Warm copper-ember crystal/bramble tufts
     bushColor: 0xc25b3e,
     bushShades: [0x944130, 0xc25b3e, 0xe88754],
-    enemyCountRange: [5, 7],
+    enemyCountRange: [7, 10],
     enemyPool: [
-      { id: 'forge_melee', weight: 34 },
-      { id: 'forge_archer', weight: 30 },
-      { id: 'forge_elite_melee', weight: 18 },
-      { id: 'forge_elite_caster', weight: 18 },
+      { id: 'forge_melee', weight: 32 },
+      { id: 'forge_archer', weight: 28 },
+      { id: 'forge_elite_melee', weight: 20 },
+      { id: 'forge_elite_caster', weight: 20 },
     ],
   },
 ];

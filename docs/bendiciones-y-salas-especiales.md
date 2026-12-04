@@ -2,10 +2,7 @@
 
 > **Fuentes en código**: `src/data/blessings.js`, `src/world/floorMap.js`, `src/world/dungeon.js`, `src/entities/models.js`, `src/entities/player.js`, `src/entities/combat.js`, `src/entities/enemiesAI.js`, `src/core/game.js`, `src/ui/screens.js`, `src/ui/hud.js`
 
-Este sistema combina dos capas diseñadas para multiplicar la rejugabilidad y las decisiones tácticas dentro de cada incursión:
-
-1. **Bendiciones Divinas por Incursión**: mejoras pasivas/activas exclusivas de la partida actual (se reinician al comenzar una nueva incursión) elegidas 1 entre 3.
-2. **Salas Especiales**: dos nuevos tipos de sala generados proceduralmente en el grafo del piso — el **Mercader del Olimpo (`SHOP`)** y el **Altar de Riesgo (`ALTAR`)**.
+Este sistema combina las **Bendiciones Divinas por Incursión** con tres **Salas Especiales probabilísticas** generadas en el grafo de cada piso: el **Mercader del Olimpo (`SHOP`)**, el **Altar de Riesgo (`ALTAR`)** y la **Sala del Desafío de Sangre (`CHALLENGE`)**.
 
 ---
 
@@ -14,16 +11,17 @@ Este sistema combina dos capas diseñadas para multiplicar la rejugabilidad y la
 Las bendiciones se almacenan únicamente en el estado temporal del jugador (`player.blessings` y `player.blessingIds`), sin modificar el guardado permanente en `localStorage`.
 
 ### Cómo se obtienen
-- **Altar de Bendiciones en Sala del Portal (`X-1`, `X-2`)**: aparece junto al portal al despejar todos los enemigos de la sala (cualquier rareza).
-- **Altar de Bendiciones de Jefe (`X-3`)**: aparece junto al Cofre de Jefe al derrotar al titán del bioma (**rareza Rara o superior garantizada**).
-- **Mercader del Olimpo (`SHOP`)**: pedestal de *Orbe de Bendición Divina* (`52 ◈`).
-- **Altar de Riesgo (`ALTAR`)**: posible recompensa en *Pacto de Sangre* (`32%`, Rara+) y *Desafío de Sangre* (`35%`, Rara+).
+- **Altar de Bendiciones en Sala del Portal (`X-1`, `X-2`)**: aparece junto al portal al despejar todos los enemigos de la sala (selector 1 de 3 de cualquier rareza).
+- **Altar de Bendiciones de Jefe (`X-3`)**: aparece junto al Cofre de Jefe al derrotar al titán del bioma (**Rara+**, o **Épica+** en Tormento V / Ciclo 2+ de Torre Infinita).
+- **Mercader del Olimpo (`SHOP`)**: con un **52% de probabilidad** aparece **una única bendición al azar** exhibida directamente por su icono en el pedestal derecho (se compra con Monedas de Incursión `🪙` sin abrir lista de elección).
+- **Altar de Riesgo (`ALTAR`)**: posible recompensa en *Pacto de Sangre* (`32%`, selector 1 de 3 Rara+).
+- **Sala del Desafío de Sangre (`CHALLENGE`)**: posible recompensa tras superar las 2 oleadas (`36%`, invoca un Altar de Bendiciones Rara+ en el centro).
 
 ### Reglas de selección e interfaz
-- `rollBlessingChoices(ownedSet, count = 3, minRarity = null)` selecciona 3 bendiciones distintas que el jugador aún no posee, ponderadas por rareza (`common: 34`, `rare: 34`, `epic: 22`, `legendary: 10`).
-- El modal `#modal-blessing` permite elegir haciendo clic en una tarjeta o pulsando las teclas **`[1]`**, **`[2]`** o **`[3]`**.
+- `rollBlessingChoices(ownedSet, count = 3, minRarity = null)` selecciona bendiciones distintas que el jugador aún no posee, ponderadas por rareza (`common: 34`, `rare: 34`, `epic: 22`, `legendary: 10`).
+- Cuando se abre el modal `#modal-blessing` (1 de 3), permite elegir haciendo clic o pulsando las teclas **`[1]`**, **`[2]`** o **`[3]`**.
 - Si el jugador llegara a reunir las 12 bendiciones en una misma incursión, el altar entrega una recompensa de respaldo (`+1 ♥`, escudo al máximo y `+40 ◈`).
-- Las bendiciones activas se muestran en tiempo real en la tira compacta `#hud-blessings-strip` bajo las barras de vitalidad (con borde de color por rareza y descripción emergente al pasar el ratón).
+- Las bendiciones activas se muestran en tiempo real en la tira compacta `#hud-blessings-strip` bajo la fila de monedas del HUD.
 
 ### Catálogo completo de las 12 Bendiciones (`BLESSINGS_DATA`)
 
@@ -49,66 +47,82 @@ Las bendiciones se almacenan únicamente en el estado temporal del jugador (`pla
 Sala lateral segura dedicada al intercambio táctico durante la incursión.
 
 ### Reglas de generación y economía
-- **Frecuencia**: se genera **1 sala de Mercader garantizada por piso** (manteniendo siempre `≥ 2` salas puras de combate).
+- **Aparición probabilística**: el Mercader **no aparece en todos los pisos** — tiene un **58% de probabilidad** por piso (`floorMap.js`), garantizando siempre al menos `≥ 2` salas puras de combate.
 - **Seguridad**: nunca contiene enemigos ni trampas; usa distribución abierta con 4 arbustos y 4 cajas en las esquinas.
-- **Moneda**: utiliza la **Esencia de Incursión (`runEssence`)** ganada en la partida actual. Esto crea una decisión constante entre gastar ahora para fortalecer la build y vencer al jefe o conservar esencia para mejorar dioses en el Santuario.
-- **Identificación visual**: icono `◈` dorado sobre fondo turquesa en el minimapa y etiqueta `★ Mercader` en el encabezado del HUD.
+- **Moneda exclusiva de partida (`🪙 ORO`)**: todos los artículos se compran con **Monedas de Incursión (`runGold`)**, completamente separadas de la **Esencia Divina (`◈`)** usada en el Santuario. Al morir o terminar la incursión, las monedas `🪙` se reinician a `0`.
+- **Inflación dinámica por profundidad de piso**: todos los precios escalan mediante `priceScale = 1 + floorDepth × 0.22` (donde `floorDepth = biomeIndex × 3 + levelIndex` en Incursión o `towerFloor - 1` en Torre Infinita).
+- **Identificación visual**: icono `$` dorado sobre fondo turquesa en el minimapa y etiqueta `★ Mercader` en el encabezado del HUD.
 
 ### Mercancías en los 3 pedestales (`roomNode.shopItems`)
 
-| Pedestal | Artículo | Coste (`◈`) | Efecto al comprar |
+| Pedestal | Artículo | Coste base (`× priceScale`) | Comportamiento al comprar |
 |---|---|---:|---|
-| Izquierdo | **Elíxir del Olimpo** | `28 ◈` | Cura `+2 ♥`, rellena el Escudo al máximo y otorga `+45 ✦` de maná. |
-| Central | **Arma Divina escalada al bioma** | `42` (Común) / `58` (Rara) / `76` (Épica) / `95` (Legendaria) | Muestra su modelo 3D girando sobre el pedestal; al comprar abre el modal de comparación `#modal-chest` (si el jugador la deja, cae al suelo utilizable para no perder el gasto). |
-| Derecho | **Orbe de Bendición Divina** | `52 ◈` | Abre inmediatamente el selector 1 de 3 bendiciones `#modal-blessing`. |
+| Izquierdo | **Elíxir del Olimpo** | `15 🪙` | Cura `+2 ♥`, rellena el Escudo al máximo y otorga `+40 ✦` de maná. |
+| Central | **Arma Divina escalada al bioma** | `24` (Común) / `32` (Rara) / `40` (Épica) / `48` (Legendaria) `🪙` | Muestra su modelo 3D girando sobre el pedestal; al comprar abre `#modal-chest` (si se declina, cae al suelo utilizable). |
+| Derecho *(52% prob.)* | **1 Bendición Divina única al azar** | `26` (Común) / `32` (Rara) / `38` (Épica) / `46` (Legendaria) `🪙` | **No aparece en todas las tiendas.** Cuando sale, muestra el **icono exacto de esa única bendición** flotando sobre el pedestal (`createBlessingIconPlaqueMesh`); comprarla la otorga directamente al instante (**sin lista de 3 opciones**). |
+| Derecho *(48% alternativo)* | **Frasco de Maná Supremo (`55%`)** o **Cofre Misterioso (`45%`)** | `14 🪙` (Maná) / `20 🪙` (Cofre) | El Frasco otorga `+95 ✦` instantáneos; el Cofre Misterioso rueda entre un arma del bioma (`36%`), pociones dobles de vida + maná (`32%`) o un estallido de Esencia y `+50 ✦` (`32%`). |
 
-El estado `sold` de cada pedestal persiste en `roomNode.shopItems` al salir y volver a entrar en la sala.
+El estado `sold` de cada pedestal persiste en `roomNode.shopItems` al salir y regresar a la sala.
 
 ---
 
 ## 3. Altar de Riesgo (`ROOM_TYPES.ALTAR`)
 
-Sala especial de alto riesgo / alta recompensa presidida por un altar de obsidiana y rubí en el centro (`(0, 0)`).
+Sala especial de sacrificio irreversible presidida por un altar de obsidiana y rubí en el centro (`(0, 0)`).
 
 ### Reglas de generación
-- Se asigna en una rama libre del grafo del piso (pisos de `7–8` salas permiten que coexistan Tesoro, Mercader, Altar de Riesgo y `≥ 2` salas de combate).
+- **Aparición probabilística**: el Altar de Riesgo **no aparece en todos los pisos** — tiene un **48% de probabilidad** por piso (`floorMap.js`).
 - Sin trampas iniciales; icono `♦` carmesí-violeta en el minimapa y etiqueta `♦ Altar` en el HUD.
-- Al interactuar (`[E]`) se abre el modal **`#modal-altar` (*Pacto con el Abismo*)**, donde el jugador elige una de tres opciones. El altar es caprichoso y **ambas apuestas incluyen explícitamente la posibilidad de no recibir nada**.
+- Al interactuar (`[E]`) se abre el modal **`#modal-altar` (*Pacto con el Abismo*)**, dedicado exclusivamente al **Pacto de Sangre Permanente** (ya que el *Desafío de Sangre* es ahora una sala independiente).
 
-### Opciones y tablas de probabilidad
-
-#### 1) Pacto de Sangre (`-1 ♥` Vida directa)
-- Descuenta `1` punto de Vida directamente ignorando el Escudo (deshabilitado si `player.hp <= 1` para evitar suicidios accidentales).
-- Marca el altar como usado inmediatamente (`roomNode.altarData.used = true`) y tira un resultado:
+### Pacto de Sangre (`-1 ♥` Vida MÁXIMA permanente)
+- Reduce **`-1 ♥` tu Vida Máxima de forma permanente durante toda la incursión** (`player.maxHp -= 1`, `player.hp = max(1, min(player.maxHp, player.hp - 1))`). Ese corazón perdido **no se puede volver a recuperar** ni con orbes de corazón, ni con pociones de vida, ni con fuentes sagradas (por ejemplo: `6/6 → 5/5 → 4/4...`).
+- El botón se deshabilita automáticamente cuando `player.maxHp <= 1` para impedir suicidios.
+- Marca el altar como usado (`roomNode.altarData.used = true`) y tira el resultado:
 
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|
 | **32%** | **Bendición Divina (Rara+)** | Abre `#modal-blessing` con 3 bendiciones Raras o superiores. |
 | **28%** | **Arma Épica o Legendaria** | Rueda un arma de nivel alto (`biomeTier = 2`) y abre `#modal-chest`. |
-| **18%** | **Tesoro de Esencia y Maná** | Concede `+75 ◈` inmediatos y una lluvia de 6 orbes de maná. |
-| **22%** | **No recibir nada** | El altar devora la ofrenda en silencio entre humo violeta y se apaga sin conceder recompensa. |
+| **18%** | **Bolsa del Olimpo (`+35 🪙` y Maná)** | Concede `+35 🪙` monedas de incursión inmediatas y una lluvia de 5 orbes de maná (`10 ✦` c/u). |
+| **22%** | **No recibir nada** | El altar devora tu corazón en silencio entre humo violeta y se apaga sin conceder recompensa. |
 
-#### 2) Desafío de Sangre (Emboscada del Altar)
-- Sella todas las puertas de la sala (`doorsLocked = true`) e invoca una emboscada de **1 Élite + 2 Guardias del bioma** (`enemyManager.spawnAmbushWave`).
-- Al derrotar a la oleada, se desbloquean las puertas, se entrega la esencia base de sala (`22 + biomeIndex × 10`), se apaga el altar y se tira el juicio final:
-
-| Probabilidad | Resultado | Detalle |
-|---:|---|---|
-| **45%** | **Arma Épica o Legendaria** | Abre `#modal-chest` con un arma de nivel alto (si se declina, queda en el suelo). |
-| **35%** | **Altar de Bendiciones (Rara+)** | Invoca un Altar de Bendiciones Rara+ frente al altar (`(0, 2.7)`). |
-| **20%** | **No recibir nada** | El altar se extingue sin recompensa adicional tras superar la emboscada. |
-
-#### 3) Retirarse sin arriesgar (`[Esc]`)
-- Cierra el modal sin coste alguno y deja el altar intacto para volver a consultarlo más tarde en el mismo piso.
+- El jugador siempre puede elegir **Retirarse sin arriesgar (`[Esc]`)** sin penalización y conservar el altar intacto.
 
 ---
 
-## 4. Constitución 3D de los nuevos elementos (`src/entities/models.js`)
+## 4. Sala del Desafío de Sangre (`ROOM_TYPES.CHALLENGE`)
+
+Nueva sala especial de combate extremo separada del Altar de Riesgo, diseñada como una arena de supervivencia de alta intensidad.
+
+### Reglas de generación y activación
+- **Aparición probabilística**: **54% de probabilidad** por piso (`floorMap.js`), nunca reemplaza las `≥ 2` salas mínimas de combate ni tiene trampas adicionales.
+- **Identificación visual**: icono `⚔` dorado sobre fondo carmesí oscuro en el minimapa, sello rúnico rojo giratorio en el centro del suelo y 4 braseros rituales de obsidiana con llamas en las diagonales (`createBloodChallengeSealMesh`).
+- **Activación automática al entrar**: en cuanto el jugador cruza la puerta de una sala `CHALLENGE` sin completar, las puertas se sellan automáticamente (`doorsLocked = true`) y comienza la **Oleada 1 / 2**.
+
+### Estructura de las 2 Oleadas (`spawnBloodChallengeWave` en `src/entities/enemiesAI.js`)
+- **Oleada 1 / 2**: `6 + biomeIndex × 2 + extraEnemies` enemigos, incluyendo **al menos 1 Élite garantizado** (y más en biomas avanzados o Difícil/Tormento).
+- **Pausa breve (`0.85 s`)**: al limpiar la Oleada 1, el HUD anuncia la transición manteniendo las puertas cerradas.
+- **Oleada 2 / 2 (Final)**: `7 + biomeIndex × 2 + extraEnemies` enemigos con **al menos `2 + biomeIndex` Élites garantizados** y mayor proporción de arquetipos élite, siempre generados a distancia segura (`≥ 4.6 m`) del jugador.
+
+### Juicio de la Arena al sobrevivir (`_resolveBloodChallengeVictory`)
+Al derrotar a la Oleada 2, las puertas se abren, las llamas de los braseros se extinguen (`dimChallengeSeal`), se entrega la recompensa base (`24 + biomeIndex × 10 ◈` y `10–18 🪙`) y se tira el premio principal:
+
+| Probabilidad | Resultado | Detalle |
+|---:|---|---|
+| **42%** | **Arma Épica o Legendaria** | Abre `#modal-chest` con un arma de nivel alto (`sourceType: 'challenge'`). |
+| **36%** | **Altar de Bendiciones (Rara+)** | Invoca un Altar de Bendiciones Rara+ en el centro `(0, 0)` de la arena. |
+| **22%** | **No recibir nada** | La arena se apaga tras la victoria sin conceder arma ni bendición adicional. |
+
+---
+
+## 5. Constitución 3D de los elementos especiales (`src/entities/models.js`)
 
 Todos los modelos siguen el estilo **low-poly cartoon facetado** con colores por vértice (`buildPartMesh`) y contorno azul marino oscuro (`#1b2633`):
 
 - **`createMerchantNpcMesh()`**: Mercader con túnica turquesa y banda dorada, mochila de mercancías a la espalda, capucha con visor oscuro y ojos crema, casco alado dorado estilo Hermes, báculo con linterna cristalina menta y alfombra carmesí con aro dorado.
 - **`createShopPedestalMesh(accentColor)`**: columna baja de mármol biselado con remate dorado, aro en el suelo del color de la categoría y ancla rotatoria `itemAnchor`.
-- **`createBlessingOrbMesh()`**: octaedro menta-esmeralda emisivo rodeado de un anillo dorado inclinado.
+- **`createBlessingIconPlaqueMesh(blessingDef)`**: medallón adhesivo orientado siempre a cámara (`Sprite` con textura cacheada `getBlessingIconTexture`) mostrando el icono exacto de la bendición única del Mercader sobre un halo giratorio horizontal sin solapamientos.
 - **`createBlessingAltarMesh()`**: pedestal escalonado de mármol y oro con cristal flotante menta, halo dorado giratorio y sello rúnico aditivo en el suelo (`spawnBlessingAltar` en `dungeon.js`).
 - **`createRiskAltarMesh()`**: estrado de obsidiana violeta-oscuro, cáliz carmesí con borde dorado, dos cuernos rituales laterales, cristal rubí flotante y sello rúnico carmesí en el suelo.
+- **`createBloodChallengeSealMesh()`**: círculo rúnico carmesí aditivo (`6.8 m`), octógono interno rotatorio y 4 braseros de obsidiana y oro con llamas animadas en las diagonales (`(±5.8, ±3.6)`), que se extinguen al superar el desafío.

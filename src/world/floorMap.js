@@ -31,7 +31,7 @@ export class FloorMap {
     this.isBossLevel = levelIndex === LEVELS_PER_BIOME - 1;
     this.rooms.clear();
 
-    const targetRoomCount = this.isBossLevel ? 7 : randInt(7, 8);
+    const targetRoomCount = this.isBossLevel ? randInt(7, 8) : randInt(7, 9);
 
     // Random spanning tree expansion from (0, 0) within a compact 5x5 coordinate bound [-2..2]
     const nodes = new Map();
@@ -54,7 +54,8 @@ export class FloorMap {
       groundWeaponsData: [],  // [{ x, z, weapon }]
       groundPotionsData: [],  // [{ x, z, kind }]
       shopItems: null,        // Merchant pedestals state for SHOP rooms
-      altarData: null,        // Risk Altar state { used, outcome } for ALTAR rooms
+      altarData: null,        // Risk Altar state { used } for ALTAR rooms
+      challengeData: null,    // Blood Challenge 2-wave state { wave, resolved } for CHALLENGE rooms
       blessingAltarData: null,// Blessing Altar state { x, z, used, minRarity }
       healShrineUsed: false,
       hasHealShrine: false,
@@ -114,41 +115,58 @@ export class FloorMap {
     const endNode = nonStart[0];
     endNode.type = this.isBossLevel ? ROOM_TYPES.BOSS : ROOM_TYPES.PORTAL;
 
-    // Assign Special Side-Rooms while keeping at least 2 pure COMBAT rooms per floor!
+    // Assign Special Side-Rooms probabilistically while ALWAYS keeping at least 2 pure COMBAT rooms!
     const pickSpecialCandidate = (excludedSet) => {
       const cands = nonStart.filter((n) => !excludedSet.has(n.key));
-      if (cands.length <= 2) return null; // Preserve at least 2 combat rooms
+      if (cands.length <= 2) return null; // Preserve at least 2 pure combat rooms
       const deadEnds = cands.filter((n) => Object.values(n.doors).filter(Boolean).length === 1);
       return deadEnds.length > 0 ? pickRandom(deadEnds) : pickRandom(cands);
     };
 
     const reserved = new Set([startNode.key, endNode.key]);
 
-    // 1) Treasure Room (Safe side-room)
-    const tNode = pickSpecialCandidate(reserved);
-    if (tNode) {
-      reserved.add(tNode.key);
-      tNode.type = ROOM_TYPES.TREASURE;
-      tNode.cleared = true;
-      if (this.isBossLevel) {
-        tNode.hasHealShrine = true; // Pre-boss level treasure room includes a Healing Fountain
+    // 1) Treasure Room (Always on Boss floors for Healing Fountain; 82% on normal floors)
+    if (this.isBossLevel || Math.random() < 0.82) {
+      const tNode = pickSpecialCandidate(reserved);
+      if (tNode) {
+        reserved.add(tNode.key);
+        tNode.type = ROOM_TYPES.TREASURE;
+        tNode.cleared = true;
+        if (this.isBossLevel) {
+          tNode.hasHealShrine = true;
+        }
       }
     }
 
-    // 2) Merchant Shop Room — Mercader del Olimpo (Guaranteed 1 per floor!)
-    const sNode = pickSpecialCandidate(reserved);
-    if (sNode) {
-      reserved.add(sNode.key);
-      sNode.type = ROOM_TYPES.SHOP;
-      sNode.cleared = true;
+    // 2) Merchant Shop Room — Mercader del Olimpo (Probabilistic: 58% chance per floor — NOT every level!)
+    if (Math.random() < 0.58) {
+      const sNode = pickSpecialCandidate(reserved);
+      if (sNode) {
+        reserved.add(sNode.key);
+        sNode.type = ROOM_TYPES.SHOP;
+        sNode.cleared = true;
+      }
     }
 
-    // 3) Risk Altar Room — Altar de Riesgo (Spawns whenever a branch slot remains!)
-    const aNode = pickSpecialCandidate(reserved);
-    if (aNode) {
-      reserved.add(aNode.key);
-      aNode.type = ROOM_TYPES.ALTAR;
-      aNode.cleared = true;
+    // 3) Risk Altar Room — Altar de Riesgo (Probabilistic: 48% chance per floor — NOT every level!)
+    if (Math.random() < 0.48) {
+      const aNode = pickSpecialCandidate(reserved);
+      if (aNode) {
+        reserved.add(aNode.key);
+        aNode.type = ROOM_TYPES.ALTAR;
+        aNode.cleared = true;
+      }
+    }
+
+    // 4) Blood Challenge Room — Sala del Desafío de Sangre (NEW standalone 2-wave special room, 54% chance!)
+    if (Math.random() < 0.54) {
+      const cNode = pickSpecialCandidate(reserved);
+      if (cNode) {
+        reserved.add(cNode.key);
+        cNode.type = ROOM_TYPES.CHALLENGE;
+        cNode.cleared = false; // Auto-locks doors & begins Wave 1/2 on entry!
+        cNode.challengeData = { wave: 0, resolved: false };
+      }
     }
 
     // Reveal adjacent rooms connected to Start (Fog of War shows "?" on adjacent rooms)

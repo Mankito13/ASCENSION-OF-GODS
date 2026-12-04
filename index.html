@@ -182,7 +182,6 @@
           <div id="hud-god-avatar" class="hud-avatar">K</div>
           <strong id="hud-god-name" class="hud-god-name">KRONAR</strong>
           <span id="hud-god-lv" class="hud-lv-pill">Nv.1</span>
-          <span class="hud-essence-chip">◈ <strong id="hud-run-essence">0</strong></span>
           <span id="hud-diff-badge" class="diff-mini">NORMAL</span>
         </div>
 
@@ -204,6 +203,11 @@
             </div>
             <span id="hud-mana-text" class="track-num">120</span>
           </div>
+        </div>
+
+        <div class="hud-currency-row">
+          <span class="hud-gold-chip" title="Monedas de Incursión — Solo para el Mercader (se reinician al finalizar)">🪙 <strong id="hud-run-gold">0</strong> <small class="hud-curr-tag">ORO</small></span>
+          <span class="hud-essence-chip" title="Esencia Divina — Se conserva en el Santuario para mejoras permanentes">◈ <strong id="hud-run-essence">0</strong> <small class="hud-curr-tag">ESENCIA</small></span>
         </div>
 
         <div id="hud-blessings-strip" class="hud-blessings-strip hidden" aria-label="Bendiciones activas"></div>
@@ -341,47 +345,31 @@
       </div>
     </div>
 
-    <!-- RISK ALTAR PACT MODAL (ALTAR DE RIESGO) -->
+    <!-- RISK ALTAR PACT MODAL (ALTAR DE RIESGO — PACTO DE SANGRE PERMANENTE) -->
     <div id="modal-altar" class="modal-backdrop hidden">
       <div class="modal-card altar-modal">
         <div class="chest-modal-head">
           <span class="chest-eyebrow altar-eyebrow">♦ ALTAR DE RIESGO ♦</span>
           <h2>PACTO CON EL ABISMO</h2>
-          <p class="chest-drop-note">El altar exige sacrificio o valor, pero es caprichoso y puede consumir tu ofrenda sin darte <strong>nada</strong>.</p>
+          <p class="chest-drop-note">El altar exige un sacrificio irreversible de tu vitalidad máxima, y es caprichoso: puede devorar tu corazón sin darte <strong>nada</strong>.</p>
         </div>
-        <div class="altar-options-grid">
+        <div class="altar-options-grid single">
           <button id="btn-altar-blood" class="altar-option-card blood">
             <div class="altar-opt-head">
               <span class="altar-opt-icon">🩸</span>
               <div class="altar-opt-titles">
                 <h3>Pacto de Sangre</h3>
-                <span class="altar-cost-badge">-1 ♥ Vida directa</span>
+                <span class="altar-cost-badge">-1 ♥ Vida MÁXIMA permanente</span>
               </div>
             </div>
-            <p class="altar-opt-desc">Sacrifica 1 hit de Vida al instante (ignora Escudo) para tentar a la fortuna:</p>
+            <p class="altar-opt-desc">Reduce <strong>permanentemente -1 ♥</strong> tu Vida Máxima durante toda la incursión (no se vuelve a recuperar con corazones ni pociones):</p>
             <ul class="altar-odds-list">
               <li><span class="odds-good">32%</span> Bendición Divina (Rara+)</li>
               <li><span class="odds-good">28%</span> Arma Épica o Legendaria</li>
-              <li><span class="odds-gold">18%</span> Tesoro (+75 ◈ y Maná)</li>
-              <li><span class="odds-bad">22%</span> <strong>No recibir nada</strong> (ofrenda perdida)</li>
+              <li><span class="odds-gold">18%</span> Bolsa del Olimpo (+35 🪙 y Maná)</li>
+              <li><span class="odds-bad">22%</span> <strong>No recibir nada</strong> (corazón perdido)</li>
             </ul>
-            <span id="altar-blood-warn" class="altar-warn-note hidden">Requiere al menos 2 ♥ de Vida</span>
-          </button>
-
-          <button id="btn-altar-ambush" class="altar-option-card ambush">
-            <div class="altar-opt-head">
-              <span class="altar-opt-icon">⚔</span>
-              <div class="altar-opt-titles">
-                <h3>Desafío de Sangre</h3>
-                <span class="altar-cost-badge ambush">Emboscada · 1 Élite + 2 Guardias</span>
-              </div>
-            </div>
-            <p class="altar-opt-desc">Sella las puertas y derrota a una emboscada de guardianes liderados por un Élite:</p>
-            <ul class="altar-odds-list">
-              <li><span class="odds-good">45%</span> Arma Épica o Legendaria</li>
-              <li><span class="odds-good">35%</span> Altar de Bendiciones (Rara+)</li>
-              <li><span class="odds-bad">20%</span> <strong>No recibir nada</strong> (el altar se apaga)</li>
-            </ul>
+            <span id="altar-blood-warn" class="altar-warn-note hidden">Requiere al menos 2 ♥ de Vida máxima</span>
           </button>
         </div>
         <div class="altar-modal-actions">
