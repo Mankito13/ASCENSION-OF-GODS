@@ -21,6 +21,7 @@ import {
   INK_HEX,
 } from '../entities/models.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
+import { TrapManager } from './traps.js';
 
 /**
  * Creates a chamfered 2D rectangle shape centered at (0, 0).
@@ -226,6 +227,7 @@ export class DungeonRoom {
     this.hazardMaterial = null;
     this.spawnPoints = [];
     this.playerSpawn = { x: 0, z: 0 };
+    this.trapManager = new TrapManager(this.group);
   }
 
   /**
@@ -235,6 +237,7 @@ export class DungeonRoom {
     if (!this.roomNode) return;
     this.roomNode.cleared = this.cleared;
     this.roomNode.cratesState = this.crates.map((c) => c.alive);
+    this.trapManager.saveStateToNode(this.roomNode);
     this.roomNode.chestsData = this.chests.map((ch) => ({
       x: ch.x,
       z: ch.z,
@@ -258,6 +261,7 @@ export class DungeonRoom {
   }
 
   clearScene() {
+    this.trapManager.clear();
     const disposedGeos = new Set();
     const disposedMats = new Set();
     while (this.group.children.length > 0) {
@@ -636,14 +640,20 @@ export class DungeonRoom {
       };
     }
 
-    // 10) Collect valid enemy spawn points safely away from walls, crates, and doorway entry
+    // 10) Procedural General + Biome Traps (never in Start/Treasure rooms, never blocking doors)
+    this.trapManager.buildForRoom(this, biomeIndex, roomNode);
+
+    // 11) Collect valid enemy spawn points safely away from walls, crates, traps, and doorway entry
     for (let r = 2; r < this.rows - 2; r++) {
       for (let c = 2; c < this.cols - 2; c++) {
         if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
         const pos = this.gridToWorld(c, r);
         if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 5.5) continue;
         const hitsCrate = this.crates.some((cr) => cr.alive && Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
-        if (!hitsCrate) this.spawnPoints.push(pos);
+        const hitsTrap = this.trapManager.traps.some(
+          (tr) => tr.alive && Math.hypot(tr.x - pos.x, tr.z - pos.z) < 1.85
+        );
+        if (!hitsCrate && !hitsTrap) this.spawnPoints.push(pos);
       }
     }
   }
@@ -760,6 +770,7 @@ export class DungeonRoom {
     if (this.cleared) return;
     this.cleared = true;
     this.setDoorsLocked(false);
+    this.trapManager.onRoomCleared();
     if (this.portal) {
       this.portal.active = true;
       this.portal.mesh.visible = true;
@@ -933,6 +944,7 @@ export class DungeonRoom {
         const r = cr.radius;
         resolveCircleAABB(pos, radius, cr.x - r, cr.x + r, cr.z - r, cr.z + r);
       }
+      this.trapManager.resolveEntityCollision(pos, radius);
     }
 
     pos.x = Math.max(-halfW + radius, Math.min(halfW - radius, pos.x));

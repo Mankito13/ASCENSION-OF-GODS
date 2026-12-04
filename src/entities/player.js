@@ -54,6 +54,7 @@ export class Player {
     this.leapState = null;
     this.dashState = null;
     this.zephyrBoostTimer = 0;
+    this.slowTimer = 0;
     this.sylvanaPulseTimer = 0;
     this.sylvanaPulseCount = 0;
 
@@ -163,6 +164,7 @@ export class Player {
     this.leapState = null;
     this.dashState = null;
     this.zephyrBoostTimer = 0;
+    this.slowTimer = 0;
     this.sylvanaPulseTimer = 0;
     this.sylvanaPulseCount = 0;
 
@@ -225,10 +227,18 @@ export class Player {
     this._refreshWeaponVisual();
   }
 
+  applySlow(duration) {
+    if (!this.alive || this.leapState || this.dashState) return;
+    this.slowTimer = Math.max(this.slowTimer, duration);
+  }
+
   getMoveSpeed(inBush = false) {
     let spd = this.godConfig.stats.speed;
     if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
       spd *= 1.28;
+    }
+    if (this.slowTimer > 0) {
+      spd *= 0.54;
     }
     return spd;
   }
@@ -326,6 +336,7 @@ export class Player {
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.zephyrBoostTimer > 0) this.zephyrBoostTimer -= dt;
+    if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
 

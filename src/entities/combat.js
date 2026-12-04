@@ -89,6 +89,7 @@ export class CombatSystem {
           radius: 0.25,
           life: 0,
           fromPlayer: true,
+          hitsEnemies: false,
           damage: 20,
           critChance: 0.1,
           critMult: 1.8,
@@ -110,6 +111,7 @@ export class CombatSystem {
         p.radius = cfg.radius ?? 0.25;
         p.life = cfg.life ?? 2.2;
         p.fromPlayer = cfg.fromPlayer;
+        p.hitsEnemies = Boolean(cfg.hitsEnemies);
         p.damage = cfg.damage ?? 20;
         p.critChance = cfg.critChance ?? 0.1;
         p.critMult = cfg.critMult ?? 1.8;
@@ -139,6 +141,7 @@ export class CombatSystem {
         p.mesh.visible = false;
         p.ascRing.visible = false;
         p.ascendedFx = false;
+        p.hitsEnemies = false;
         p.hitIds.clear();
         p.weaponRef = null;
       },
@@ -540,6 +543,13 @@ export class CombatSystem {
       }
     }
 
+    // Hit destructible traps inside cone
+    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, tr.x, tr.z, tr.radius)) {
+        this.game.dungeon.trapManager.damageTrap(tr, weapon.damage, this.game);
+      }
+    }
+
     // Kronar Lv5 / Thunder Halberd Seismic Wave (Golden Tectonic Shockwave when Ascended!)
     if (weapon.seismicWave) {
       if (ascendedFx) {
@@ -682,6 +692,13 @@ export class CombatSystem {
         this.damageCrate(cr, damage);
       }
     }
+
+    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      const d2 = pointToSegmentDistSq(tr.x, tr.z, ox, oz, endX, endZ);
+      if (d2 <= (width * 0.5 + tr.radius) ** 2) {
+        this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+      }
+    }
   }
 
   launchParabolicBomb(cfg) {
@@ -735,7 +752,7 @@ export class CombatSystem {
     });
   }
 
-  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, weaponRef = null, ascendedFx = false }) {
+  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, hitsAll = false, weaponRef = null, ascendedFx = false }) {
     this.spawnShockwave(x, z, radius, color, 0.38);
     this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
     if (ascendedFx) {
@@ -744,12 +761,12 @@ export class CombatSystem {
     }
     this.game.addShake(radius > 3.5 ? 0.52 : 0.28);
 
-    if (isEnemy) {
+    if (isEnemy || hitsAll) {
       const p = this.game.player;
       if (p.alive && dist2D(x, z, p.x, p.z) <= radius + p.radius * 0.75) {
         p.takeHit(this.game);
       }
-      return;
+      if (isEnemy && !hitsAll) return;
     }
 
     for (const t of this._getAllLivingTargets()) {
@@ -763,6 +780,11 @@ export class CombatSystem {
       for (const cr of this.game.dungeon.crates) {
         if (cr.alive && dist2D(x, z, cr.x, cr.z) <= radius + cr.radius) {
           this.damageCrate(cr, damage);
+        }
+      }
+      for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+        if (tr.alive && dist2D(x, z, tr.x, tr.z) <= radius + tr.radius) {
+          this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
         }
       }
     }
@@ -994,6 +1016,27 @@ export class CombatSystem {
 
       if (p.fromPlayer) {
         let consume = false;
+
+        // Player shots vs Destructible Traps (Totems, Obelisks, Spore Pods, Explosive Runes)
+        for (const tr of dungeon.trapManager.getDestructibleTraps()) {
+          if (p.hitIds.has(tr)) continue;
+          if (dist2D(p.x, p.z, tr.x, tr.z) <= p.radius + tr.radius) {
+            p.hitIds.add(tr);
+            dungeon.trapManager.damageTrap(tr, p.damage, this.game);
+            this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 4, 3.8, 0.8);
+            if (p.pierce > 0) {
+              p.pierce -= 1;
+            } else {
+              consume = true;
+              break;
+            }
+          }
+        }
+        if (consume) {
+          this.projectilePool.releaseAt(i);
+          continue;
+        }
+
         for (const t of targets) {
           if (!t.alive || p.hitIds.has(t)) continue;
           if (dist2D(p.x, p.z, t.x, t.z) <= p.radius + t.radius) {
@@ -1042,13 +1085,29 @@ export class CombatSystem {
         }
         if (consume) this.projectilePool.releaseAt(i);
       } else {
-        // Enemy/Boss bullet vs Player
+        // Enemy/Boss/Trap bullet vs Player
+        let consumed = false;
         if (player.alive && dist2D(p.x, p.z, player.x, player.z) <= p.radius + player.radius * 0.72) {
           const res = player.takeHit(this.game);
           if (res.type !== 'ignored') {
-            this.projectilePool.releaseAt(i);
+            consumed = true;
           }
         }
+        // Trap darts (hitsEnemies) also damage enemies caught in their line of fire!
+        if (!consumed && p.hitsEnemies) {
+          for (const t of targets) {
+            if (!t.alive) continue;
+            if (dist2D(p.x, p.z, t.x, t.z) <= p.radius + t.radius) {
+              const effDmg = Math.max(1, Math.round(t.isBoss ? p.damage * 0.5 : p.damage));
+              t.takeDamage(effDmg, this.game);
+              this.game.spawnFloatingText(t.x, 1.9, t.z, `${effDmg}`, 'dmg');
+              this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
+              consumed = true;
+              break;
+            }
+          }
+        }
+        if (consumed) this.projectilePool.releaseAt(i);
       }
     }
   }

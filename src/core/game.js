@@ -689,6 +689,7 @@ export class GameEngine {
     this.player.update(dt, this.input, this.dungeon, enemies, boss, this);
     this.enemyManager.update(dt, this.player, this.dungeon, diff, this);
     this.bossController.update(dt, this.player, this.dungeon, diff, this);
+    this.dungeon.trapManager.update(dt, this.elapsedTime, this.player, enemies, boss, this.dungeon, this);
     this.combat.update(dt);
     this.dungeon.update(dt, this.elapsedTime);
 

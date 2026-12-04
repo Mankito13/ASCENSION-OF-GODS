@@ -237,6 +237,25 @@ export class SoundEngine {
     notes.forEach((f, i) => this._playTone(f, f * 1.02, 0.16, 'triangle', 0.22, i * 0.06));
   }
 
+  playTrapWarning() {
+    this._playTone(520, 740, 0.08, 'triangle', 0.13);
+  }
+
+  playSpikeSnap() {
+    this._playNoise(0.11, 2400, 'highpass', 0.24);
+    this._playTone(420, 140, 0.1, 'sawtooth', 0.18);
+  }
+
+  playZap() {
+    this._playTone(1320, 260, 0.24, 'sawtooth', 0.26);
+    this._playNoise(0.22, 3200, 'bandpass', 0.28);
+  }
+
+  playSawHit() {
+    this._playNoise(0.14, 1800, 'bandpass', 0.28);
+    this._playTone(280, 110, 0.13, 'sawtooth', 0.22);
+  }
+
   // ==================== ENERGETIC MYTHIC SYNTH LOOP ====================
   setMusicMode(mode) {
     this.musicMode = mode;

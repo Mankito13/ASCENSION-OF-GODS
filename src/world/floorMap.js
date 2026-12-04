@@ -49,6 +49,7 @@ export class FloorMap {
       // Persistent room contents saved when player leaves and re-enters
       initializedContents: false,
       cratesState: null,      // Array of booleans (alive)
+      trapsData: null,        // Persistent room traps state (destroyed/detonated preserved!)
       chestsData: [],         // [{ x, z, isBossChest, opened, unlocked }]
       groundWeaponsData: [],  // [{ x, z, weapon }]
       groundPotionsData: [],  // [{ x, z, kind }]

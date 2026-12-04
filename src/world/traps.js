@@ -1,0 +1,1666 @@
+// Procedural Biome & General Trap System for "ASCENSION OF GODS"
+// Low-poly faceted cartoon traps with dark navy outlines, clear telegraphs,
+// enemy + player damage/status interactions, destructible traps, and selective persistence after room clear.
+//
+// GENERAL TRAPS (any biome):
+//   - spikes:         Retractable spike plate (persists after clear, non-destructible)
+//   - dart_totem:     Rhythmic dart-shooting pillar (deactivates on clear, DESTRUCTIBLE)
+//   - explosive_rune: Proximity/shootable landmine seal (persists until detonated, DESTRUCTIBLE/shootable)
+//
+// BIOME 0 — OLIMPO SOLAR:
+//   - solar_obelisk:  Rotating golden solar laser pillar (deactivates on clear, DESTRUCTIBLE)
+//   - celestial_bolt: Periodic sky-lightning floor sigil (deactivates on clear, non-destructible)
+//
+// BIOME 1 — BOSQUE DE ESPORAS ÉLFICAS:
+//   - spore_pod:      Swelling bioluminescent toxic mushroom cloud (persists unless destroyed, DESTRUCTIBLE)
+//   - thorn_roots:    Snapping thorny bramble mat that heavily slows & pricks (persists after clear, non-destructible)
+//
+// BIOME 2 — FORJA DE OBSIDIANA ABISAL:
+//   - magma_geyser:   Volcanic floor grate erupting molten fire pillar (persists after clear, non-destructible)
+//   - obsidian_saw:   Spinning toothed buzzsaw gliding on linear track rail (deactivates on clear, non-destructible)
+
+import * as THREE from 'three';
+import { TILE_SIZE, TILE_TYPES, ROOM_TYPES } from '../core/constants.js';
+import { PRIM, mergeParts, cachedGeometry, isSharedResource } from '../core/geometry.js';
+import { createToonMat, createVertexToonMat, addOutline, setHitFlash, INK_HEX } from '../entities/models.js';
+import {
+  dist2D,
+  angleBetween,
+  pointToSegmentDistSq,
+  resolveCircleAABB,
+  randRange,
+  pickRandom,
+} from '../core/math.js';
+
+export const TRAP_DEFS = {
+  spikes: {
+    id: 'spikes',
+    label: 'Baldosas de Pinchos',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 0.92,
+  },
+  dart_totem: {
+    id: 'dart_totem',
+    label: 'Tótem Lanzadardos',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.62,
+    baseHp: 78,
+  },
+  explosive_rune: {
+    id: 'explosive_rune',
+    label: 'Runa Explosiva',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.82,
+    baseHp: 22,
+  },
+  solar_obelisk: {
+    id: 'solar_obelisk',
+    label: 'Obelisco Solar',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.65,
+    baseHp: 96,
+  },
+  celestial_bolt: {
+    id: 'celestial_bolt',
+    label: 'Sello de Rayo Celestial',
+    persistsAfterClear: false,
+    destructible: false,
+    solid: false,
+    radius: 1.62,
+  },
+  spore_pod: {
+    id: 'spore_pod',
+    label: 'Vaina de Esporas',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: true,
+    radius: 0.72,
+    baseHp: 58,
+  },
+  thorn_roots: {
+    id: 'thorn_roots',
+    label: 'Raíces Espinosas',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 1.18,
+  },
+  magma_geyser: {
+    id: 'magma_geyser',
+    label: 'Géiser de Magma',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 1.18,
+  },
+  obsidian_saw: {
+    id: 'obsidian_saw',
+    label: 'Sierra de Obsidiana',
+    persistsAfterClear: false,
+    destructible: false,
+    solid: false,
+    radius: 0.86,
+  },
+};
+
+const DIR_ANGLES = {
+  E: 0,
+  S: Math.PI / 2,
+  W: Math.PI,
+  N: -Math.PI / 2,
+};
+
+const DIR_VECS = {
+  E: { dc: 1, dr: 0 },
+  S: { dc: 0, dr: 1 },
+  W: { dc: -1, dr: 0 },
+  N: { dc: 0, dr: -1 },
+};
+
+// ==================== MINI FLOATING HP BAR FOR DESTRUCTIBLE TRAPS ====================
+function createTrapHpBar(yOffset = 1.9) {
+  const hpBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.06, 0.16),
+    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
+  );
+  hpBg.position.set(0, yOffset, 0);
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.96, 0.095),
+    new THREE.MeshBasicMaterial({ color: 0xffb740, side: THREE.DoubleSide })
+  );
+  hpFill.position.set(0, 0, 0.01);
+  hpBg.add(hpFill);
+  hpBg.visible = false; // Shown cleanly once damaged
+  return { hpBg, hpFill };
+}
+
+// ==================== PROCEDURAL 3D TRAP MESH BUILDERS ====================
+
+function buildSpikesMesh() {
+  const root = new THREE.Group();
+
+  // Recessed iron floor plate with 4 dark socket slots
+  const baseGeo = cachedGeometry('trap_spikes_base_v2', () =>
+    mergeParts([
+      { g: PRIM.box(), c: 0x4b5a69, p: [0, 0.05, 0], s: [1.72, 0.10, 1.72] },
+      { g: PRIM.box(), c: 0x6f8091, p: [0, 0.105, 0], s: [1.48, 0.04, 1.48] },
+      { g: PRIM.cyl(6), c: 0x1b2633, p: [-0.42, 0.13, -0.42], s: [0.40, 0.03, 0.40] },
+      { g: PRIM.cyl(6), c: 0x1b2633, p: [0.42, 0.13, -0.42], s: [0.40, 0.03, 0.40] },
+      { g: PRIM.cyl(6), c: 0x1b2633, p: [-0.42, 0.13, 0.42], s: [0.40, 0.03, 0.40] },
+      { g: PRIM.cyl(6), c: 0x1b2633, p: [0.42, 0.13, 0.42], s: [0.40, 0.03, 0.40] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(baseGeo, createVertexToonMat()), 0.045, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  // 4 chunky faceted steel spikes that shoot upward!
+  const spikesGeo = cachedGeometry('trap_spikes_blades_v2', () =>
+    mergeParts([
+      { g: PRIM.cone(4), c: 0xdbe6ef, p: [-0.42, 0.48, -0.42], s: [0.44, 0.96, 0.44] },
+      { g: PRIM.cone(4), c: 0xdbe6ef, p: [0.42, 0.48, -0.42], s: [0.44, 0.96, 0.44] },
+      { g: PRIM.cone(4), c: 0xdbe6ef, p: [-0.42, 0.48, 0.42], s: [0.44, 0.96, 0.44] },
+      { g: PRIM.cone(4), c: 0xdbe6ef, p: [0.42, 0.48, 0.42], s: [0.44, 0.96, 0.44] },
+      // Tips gleaming warm coral-steel
+      { g: PRIM.cone(4), c: 0xff7b54, p: [-0.42, 0.84, -0.42], s: [0.22, 0.30, 0.22] },
+      { g: PRIM.cone(4), c: 0xff7b54, p: [0.42, 0.84, -0.42], s: [0.22, 0.30, 0.22] },
+      { g: PRIM.cone(4), c: 0xff7b54, p: [-0.42, 0.84, 0.42], s: [0.22, 0.30, 0.22] },
+      { g: PRIM.cone(4), c: 0xff7b54, p: [0.42, 0.84, 0.42], s: [0.22, 0.30, 0.22] },
+    ])
+  );
+  const spikesGroup = new THREE.Group();
+  const spikesMesh = addOutline(new THREE.Mesh(spikesGeo, createVertexToonMat()), 0.042, INK_HEX);
+  spikesMesh.castShadow = true;
+  spikesGroup.add(spikesMesh);
+  spikesGroup.position.y = -0.78;
+  spikesGroup.visible = false;
+
+  // Telegraph border ring
+  const warnMat = new THREE.MeshBasicMaterial({
+    color: 0xffa630,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.18, 4), warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.rotation.z = Math.PI / 4;
+  warnRing.position.y = 0.13;
+
+  root.add(baseMesh, spikesGroup, warnRing);
+  return { root, body: baseMesh, spikesGroup, warnRing, warnMat };
+}
+
+function buildDartTotemMesh(biomeIndex, dir) {
+  const root = new THREE.Group();
+  const palettes = [
+    { stone: 0xe6d4ae, dark: 0x8f6b47, accent: 0xf0c252 }, // Olympus marble-gold
+    { stone: 0x6ea385, dark: 0x3b6352, accent: 0x9b7bf2 }, // Sporewood jade-amethyst
+    { stone: 0x5c4b59, dark: 0x322633, accent: 0xf27b3a }, // Obsidian basalt-copper
+  ];
+  const pal = palettes[biomeIndex] || palettes[0];
+
+  const bodyGeo = cachedGeometry(`trap_totem_b${biomeIndex}_v2`, () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: pal.dark, p: [0, 0.14, 0], s: [1.18, 0.28, 1.18] },
+      { g: PRIM.cyl(6), c: pal.stone, p: [0, 0.78, 0], s: [0.88, 1.06, 0.88] },
+      { g: PRIM.cyl(6), c: pal.accent, p: [0, 1.32, 0], s: [1.02, 0.18, 1.02] },
+      // Dark recessed firing nozzle facing +X
+      { g: PRIM.box(), c: 0x1b2633, p: [0.46, 0.88, 0], s: [0.18, 0.28, 0.34] },
+      { g: PRIM.box(), c: pal.accent, p: [0.40, 0.88, 0], s: [0.16, 0.38, 0.46] },
+    ])
+  );
+  const body = new THREE.Group();
+  const bodyMesh = addOutline(new THREE.Mesh(bodyGeo, createVertexToonMat()), 0.052, INK_HEX);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  body.add(bodyMesh);
+
+  // Top charging gem
+  const gemMat = createToonMat(0xff5252, 0xff2244, 0.25);
+  const gem = addOutline(new THREE.Mesh(PRIM.octa(), gemMat), 0.04, INK_HEX);
+  gem.scale.setScalar(0.50);
+  gem.position.set(0, 1.66, 0);
+  body.add(gem);
+
+  // Aim telegraph ray in front of nozzle (+X)
+  const aimGeo = new THREE.PlaneGeometry(5.5, 0.20);
+  aimGeo.rotateX(-Math.PI / 2);
+  aimGeo.translate(2.75, 0, 0);
+  const aimMat = new THREE.MeshBasicMaterial({
+    color: 0xff4d6d,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const aimLine = new THREE.Mesh(aimGeo, aimMat);
+  aimLine.position.set(0.45, 0.14, 0);
+
+  const orientGroup = new THREE.Group();
+  orientGroup.rotation.y = -(DIR_ANGLES[dir] ?? 0);
+  orientGroup.add(body, aimLine);
+
+  const { hpBg, hpFill } = createTrapHpBar(2.2);
+  root.add(orientGroup, hpBg);
+  return { root, body, gem, gemMat, aimLine, aimMat, hpBg, hpFill };
+}
+
+function buildExplosiveRuneMesh() {
+  const root = new THREE.Group();
+
+  const plateGeo = cachedGeometry('trap_rune_plate_v2', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x353b4a, p: [0, 0.045, 0], s: [1.62, 0.09, 1.62] },
+      { g: PRIM.cyl(8), c: 0x5c4654, p: [0, 0.095, 0], s: [1.26, 0.04, 1.26] },
+    ])
+  );
+  const body = new THREE.Group();
+  const plateMesh = addOutline(new THREE.Mesh(plateGeo, createVertexToonMat()), 0.042, INK_HEX);
+  plateMesh.receiveShadow = true;
+
+  const crystalMat = createToonMat(0xff4d5a, 0xff2233, 0.35);
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.038, INK_HEX);
+  crystal.scale.set(0.54, 0.68, 0.54);
+  crystal.position.y = 0.34;
+  body.add(plateMesh, crystal);
+
+  // Outer danger ring
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xff5a5f,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.02, 16), ringMat);
+  dangerRing.rotation.x = -Math.PI / 2;
+  dangerRing.position.y = 0.12;
+
+  // Blast preview ring (visible during primed fuse!)
+  const blastMat = new THREE.MeshBasicMaterial({
+    color: 0xff3b3b,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const blastPreview = new THREE.Mesh(new THREE.RingGeometry(2.45, 2.75, 28), blastMat);
+  blastPreview.rotation.x = -Math.PI / 2;
+  blastPreview.position.y = 0.11;
+
+  // Scorch mark shown permanently once detonated
+  const scorchMat = new THREE.MeshBasicMaterial({
+    color: 0x1b2633,
+    transparent: true,
+    opacity: 0.52,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1.08, 12), scorchMat);
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.04;
+  scorch.visible = false;
+
+  const { hpBg, hpFill } = createTrapHpBar(1.15);
+  root.add(body, dangerRing, blastPreview, scorch, hpBg);
+  return { root, body, crystal, crystalMat, dangerRing, ringMat, blastPreview, blastMat, scorch, hpBg, hpFill };
+}
+
+function buildSolarObeliskMesh() {
+  const root = new THREE.Group();
+
+  const pedGeo = cachedGeometry('trap_solar_obelisk_v2', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0xd9c293, p: [0, 0.14, 0], s: [1.26, 0.28, 1.26] },
+      { g: PRIM.cyl(8), c: 0xf4eddc, p: [0, 0.72, 0], s: [0.86, 0.96, 0.86] },
+      { g: PRIM.cyl(8), c: 0xf2c14e, p: [0, 1.24, 0], s: [1.04, 0.18, 1.04] },
+    ])
+  );
+  const body = new THREE.Group();
+  const pedMesh = addOutline(new THREE.Mesh(pedGeo, createVertexToonMat()), 0.052, INK_HEX);
+  pedMesh.castShadow = true;
+  pedMesh.receiveShadow = true;
+
+  const crystalMat = createToonMat(0xffe066, 0xffaa2b, 0.45);
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.042, INK_HEX);
+  crystal.scale.set(0.68, 0.92, 0.68);
+  crystal.position.y = 1.72;
+  body.add(pedMesh, crystal);
+
+  // Rotating dual-layer solar laser beam (unit length along +X, dynamically scaled by raymarch!)
+  const beamGroup = new THREE.Group();
+  beamGroup.position.y = 0.96;
+
+  const outerGeo = new THREE.PlaneGeometry(1, 0.50);
+  outerGeo.rotateX(-Math.PI / 2);
+  outerGeo.translate(0.5, 0, 0);
+  const outerMat = new THREE.MeshBasicMaterial({
+    color: 0xffb740,
+    transparent: true,
+    opacity: 0.58,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const outerBeam = new THREE.Mesh(outerGeo, outerMat);
+
+  const coreGeo = new THREE.PlaneGeometry(1, 0.18);
+  coreGeo.rotateX(-Math.PI / 2);
+  coreGeo.translate(0.5, 0.03, 0);
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: 0xfff8cc,
+    transparent: true,
+    opacity: 0.96,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const coreBeam = new THREE.Mesh(coreGeo, coreMat);
+
+  beamGroup.add(outerBeam, coreBeam);
+
+  const { hpBg, hpFill } = createTrapHpBar(2.45);
+  root.add(body, beamGroup, hpBg);
+  return { root, body, crystal, crystalMat, beamGroup, outerBeam, coreBeam, hpBg, hpFill };
+}
+
+function buildCelestialBoltMesh() {
+  const root = new THREE.Group();
+
+  // Floor marble-gold sigil ring
+  const sigilMat = new THREE.MeshBasicMaterial({
+    color: 0xf7cf6d,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const outerSigil = new THREE.Mesh(new THREE.RingGeometry(1.36, 1.64, 24), sigilMat);
+  outerSigil.rotation.x = -Math.PI / 2;
+  outerSigil.position.y = 0.08;
+
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: 0xffe57f,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const chargeFill = new THREE.Mesh(new THREE.CircleGeometry(1.54, 24), fillMat);
+  chargeFill.rotation.x = -Math.PI / 2;
+  chargeFill.position.y = 0.09;
+  chargeFill.scale.setScalar(0.05);
+
+  // Vertical lightning pillar shown on strike
+  const boltGroup = new THREE.Group();
+  const boltOuter = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.65, 1.15, 9.0, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
+  );
+  boltOuter.position.y = 4.5;
+  const boltCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.42, 9.0, 6),
+    new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, opacity: 0.96, depthWrite: false })
+  );
+  boltCore.position.y = 4.5;
+  boltGroup.add(boltOuter, boltCore);
+  boltGroup.visible = false;
+
+  root.add(outerSigil, chargeFill, boltGroup);
+  return { root, outerSigil, sigilMat, chargeFill, fillMat, boltGroup };
+}
+
+function buildSporePodMesh() {
+  const root = new THREE.Group();
+
+  const podGeo = cachedGeometry('trap_spore_pod_v2', () =>
+    mergeParts([
+      { g: PRIM.cyl(6), c: 0xd9e8c8, p: [0, 0.32, 0], s: [0.66, 0.64, 0.66] },
+      { g: PRIM.ico0(), c: 0x8b62e8, p: [0, 0.86, 0], s: [1.34, 0.92, 1.34] },
+      // Bioluminescent mint & sakura spots
+      { g: PRIM.octa(), c: 0x72ffd0, p: [0.40, 1.00, 0.26], s: [0.30, 0.26, 0.30] },
+      { g: PRIM.octa(), c: 0x72ffd0, p: [-0.38, 1.06, -0.20], s: [0.28, 0.24, 0.28] },
+      { g: PRIM.octa(), c: 0xffa6d4, p: [0.05, 1.24, -0.26], s: [0.28, 0.26, 0.28] },
+    ])
+  );
+  const body = new THREE.Group();
+  const podMesh = addOutline(new THREE.Mesh(podGeo, createVertexToonMat()), 0.052, INK_HEX);
+  podMesh.castShadow = true;
+  podMesh.receiveShadow = true;
+  body.add(podMesh);
+
+  // Lingering toxic cloud ring
+  const cloudMat = new THREE.MeshBasicMaterial({
+    color: 0xa47bf5,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const cloudDisc = new THREE.Mesh(new THREE.CircleGeometry(2.38, 22), cloudMat);
+  cloudDisc.rotation.x = -Math.PI / 2;
+  cloudDisc.position.y = 0.12;
+  cloudDisc.visible = false;
+
+  const cloudRimMat = new THREE.MeshBasicMaterial({
+    color: 0x72ffd0,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const cloudRim = new THREE.Mesh(new THREE.RingGeometry(2.14, 2.40, 22), cloudRimMat);
+  cloudRim.rotation.x = -Math.PI / 2;
+  cloudRim.position.y = 0.13;
+  cloudRim.visible = false;
+
+  const { hpBg, hpFill } = createTrapHpBar(1.85);
+  root.add(body, cloudDisc, cloudRim, hpBg);
+  return { root, body, cloudDisc, cloudMat, cloudRim, cloudRimMat, hpBg, hpFill };
+}
+
+function buildThornRootsMesh() {
+  const root = new THREE.Group();
+
+  const matGeo = cachedGeometry('trap_thorn_base_v2', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x356b48, p: [0, 0.04, 0], s: [2.20, 0.08, 2.20] },
+      { g: PRIM.box(), c: 0x284e38, p: [0, 0.09, 0], r: [0, 0.5, 0], s: [1.90, 0.07, 0.24] },
+      { g: PRIM.box(), c: 0x284e38, p: [0, 0.09, 0], r: [0, -0.8, 0], s: [1.80, 0.07, 0.24] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(matGeo, createVertexToonMat()), 0.04, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  // Snapping violet-emerald thorny brambles
+  const thornsGeo = cachedGeometry('trap_thorn_spikes_v2', () => {
+    const parts = [];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const r = i === 0 ? 0 : 0.64;
+      parts.push({
+        g: PRIM.cone(4),
+        c: i % 2 === 0 ? 0x45b874 : 0x9b66e8,
+        p: [Math.cos(a) * r, 0.46, Math.sin(a) * r],
+        r: [Math.sin(a) * 0.26, a, -Math.cos(a) * 0.26],
+        s: [0.46, 0.94, 0.46],
+      });
+    }
+    return mergeParts(parts);
+  });
+  const thornsGroup = new THREE.Group();
+  const thornsMesh = addOutline(new THREE.Mesh(thornsGeo, createVertexToonMat()), 0.042, INK_HEX);
+  thornsGroup.add(thornsMesh);
+  thornsGroup.position.y = -0.78;
+  thornsGroup.visible = false;
+
+  const warnMat = new THREE.MeshBasicMaterial({
+    color: 0xa47bf5,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.28, 16), warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.11;
+
+  root.add(baseMesh, thornsGroup, warnRing);
+  return { root, baseMesh, thornsGroup, warnRing, warnMat };
+}
+
+function buildMagmaGeyserMesh() {
+  const root = new THREE.Group();
+
+  const grateGeo = cachedGeometry('trap_magma_grate_v2', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x42333e, p: [0, 0.06, 0], s: [2.32, 0.12, 2.32] },
+      { g: PRIM.cyl(8), c: 0x9e6338, p: [0, 0.11, 0], s: [2.04, 0.05, 2.04] },
+      // Glowing molten core underneath grate bars
+      { g: PRIM.cyl(8), c: 0xff6b24, p: [0, 0.13, 0], s: [1.62, 0.03, 1.62] },
+      { g: PRIM.box(), c: 0x2c222b, p: [0, 0.16, -0.34], s: [1.46, 0.07, 0.16] },
+      { g: PRIM.box(), c: 0x2c222b, p: [0, 0.16, 0], s: [1.64, 0.07, 0.16] },
+      { g: PRIM.box(), c: 0x2c222b, p: [0, 0.16, 0.34], s: [1.46, 0.07, 0.16] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(grateGeo, createVertexToonMat()), 0.045, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  const warnMat = new THREE.MeshBasicMaterial({
+    color: 0xffa630,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.36, 18), warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.18;
+
+  // Vertical molten fire pillar
+  const flameGroup = new THREE.Group();
+  const outerFlame = addOutline(
+    new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.6, 7), new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.88 })),
+    0.05,
+    INK_HEX
+  );
+  outerFlame.position.y = 1.8;
+  const innerFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.52, 2.8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffe57f, transparent: true, opacity: 0.95 })
+  );
+  innerFlame.position.y = 1.4;
+  flameGroup.add(outerFlame, innerFlame);
+  flameGroup.visible = false;
+
+  root.add(baseMesh, warnRing, flameGroup);
+  return { root, baseMesh, warnRing, warnMat, flameGroup };
+}
+
+function buildObsidianSawMesh(axis, railHalfLen) {
+  const root = new THREE.Group();
+  const railLen = railHalfLen * 2 + 0.8;
+
+  // Recessed floor track rail + two bronze end-bumpers
+  const railGroup = new THREE.Group();
+  const track = addOutline(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(axis === 'x' ? railLen : 0.38, 0.09, axis === 'z' ? railLen : 0.38),
+      createToonMat(0x3a2e38)
+    ),
+    0.035,
+    INK_HEX
+  );
+  track.position.y = 0.045;
+  const groove = new THREE.Mesh(
+    new THREE.BoxGeometry(axis === 'x' ? railLen - 0.3 : 0.14, 0.04, axis === 'z' ? railLen - 0.3 : 0.14),
+    new THREE.MeshBasicMaterial({ color: 0x1b2633 })
+  );
+  groove.position.y = 0.085;
+
+  const bumperGeo = new THREE.BoxGeometry(0.48, 0.24, 0.48);
+  const bumperMat = createToonMat(0xb87442);
+  const b1 = addOutline(new THREE.Mesh(bumperGeo, bumperMat), 0.036, INK_HEX);
+  const b2 = addOutline(new THREE.Mesh(bumperGeo, bumperMat), 0.036, INK_HEX);
+  if (axis === 'x') {
+    b1.position.set(-railHalfLen - 0.32, 0.12, 0);
+    b2.position.set(railHalfLen + 0.32, 0.12, 0);
+  } else {
+    b1.position.set(0, 0.12, -railHalfLen - 0.32);
+    b2.position.set(0, 0.12, railHalfLen + 0.32);
+  }
+  railGroup.add(track, groove, b1, b2);
+
+  // Chunky toothed buzzsaw disc
+  const bladeGeo = cachedGeometry('trap_saw_blade_v2', () => {
+    const parts = [
+      { g: PRIM.cyl(10), c: 0x433548, p: [0, 0, 0], s: [1.46, 0.12, 1.46] },
+      { g: PRIM.cyl(8), c: 0xd9e2ec, p: [0, 0.03, 0], s: [1.18, 0.08, 1.18] },
+      { g: PRIM.cyl(6), c: 0xff8a30, p: [0, 0.09, 0], s: [0.46, 0.14, 0.46] },
+    ];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      parts.push({
+        g: PRIM.cone(3),
+        c: 0xf4f7fa,
+        p: [Math.cos(a) * 0.78, 0.02, Math.sin(a) * 0.78],
+        r: [0, -a, -Math.PI / 2],
+        s: [0.30, 0.46, 0.18],
+      });
+    }
+    return mergeParts(parts);
+  });
+  const blade = addOutline(new THREE.Mesh(bladeGeo, createVertexToonMat()), 0.045, INK_HEX);
+  blade.position.y = 0.28;
+  blade.castShadow = true;
+
+  root.add(railGroup, blade);
+  return { root, blade };
+}
+
+// ==================== TRAP MANAGER ====================
+
+export class TrapManager {
+  constructor(roomGroup) {
+    this.roomGroup = roomGroup;
+    this.traps = [];
+    this.biomeIndex = 0;
+  }
+
+  clear() {
+    const geos = new Set();
+    const mats = new Set();
+    for (const tr of this.traps) {
+      if (tr.mesh) {
+        this.roomGroup.remove(tr.mesh);
+        tr.mesh.traverse((obj) => {
+          if (obj.geometry && !isSharedResource(obj.geometry) && !geos.has(obj.geometry)) {
+            obj.geometry.dispose();
+            geos.add(obj.geometry);
+          }
+          if (
+            obj.material &&
+            !Array.isArray(obj.material) &&
+            !obj.userData?.isOutline &&
+            !isSharedResource(obj.material) &&
+            !mats.has(obj.material)
+          ) {
+            obj.material.dispose();
+            mats.add(obj.material);
+          }
+        });
+      }
+    }
+    this.traps.length = 0;
+  }
+
+  saveStateToNode(roomNode) {
+    if (!roomNode) return;
+    roomNode.trapsData = this.traps.map((t) => ({
+      type: t.type,
+      x: t.x,
+      z: t.z,
+      dir: t.dir || 'E',
+      axis: t.axis || 'x',
+      railHalfLen: t.railHalfLen || 2.4,
+      phase: t.phase || 0,
+      alive: t.alive,
+      spent: Boolean(t.spent),
+    }));
+  }
+
+  buildForRoom(dungeon, biomeIndex, roomNode) {
+    this.clear();
+    this.biomeIndex = biomeIndex;
+
+    // Safe rooms NEVER have traps!
+    if (roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE) {
+      return;
+    }
+
+    if (!roomNode.trapsData) {
+      roomNode.trapsData = this._generateSpecs(dungeon, biomeIndex, roomNode);
+    }
+
+    const roomCleared = Boolean(roomNode.cleared);
+    for (const spec of roomNode.trapsData) {
+      const trap = this._instantiateTrap(spec, biomeIndex, roomCleared);
+      if (trap) this.traps.push(trap);
+    }
+  }
+
+  _generateSpecs(dungeon, biomeIndex, roomNode) {
+    const specs = [];
+    const midC = Math.floor(dungeon.cols / 2);
+    const midR = Math.floor(dungeon.rows / 2);
+
+    // Door entry safe zones (never place traps near active doors or center chest/portal)
+    const forbidden = [{ x: 0, z: 0, r: 2.55 }];
+    if (roomNode.doors.N) forbidden.push({ ...dungeon.gridToWorld(midC, 2), r: 3.3 });
+    if (roomNode.doors.S) forbidden.push({ ...dungeon.gridToWorld(midC, dungeon.rows - 3), r: 3.3 });
+    if (roomNode.doors.W) forbidden.push({ ...dungeon.gridToWorld(2, midR), r: 3.3 });
+    if (roomNode.doors.E) forbidden.push({ ...dungeon.gridToWorld(dungeon.cols - 3, midR), r: 3.3 });
+
+    const isCellClear = (c, r, extraSpacing = 2.7) => {
+      if (r < 2 || r >= dungeon.rows - 2 || c < 2 || c >= dungeon.cols - 2) return false;
+      if (dungeon.grid[r][c] !== TILE_TYPES.FLOOR) return false;
+      const pos = dungeon.gridToWorld(c, r);
+      for (const f of forbidden) {
+        if (dist2D(pos.x, pos.z, f.x, f.z) < f.r) return false;
+      }
+      for (const cr of dungeon.crates) {
+        if (dist2D(pos.x, pos.z, cr.x, cr.z) < 1.7) return false;
+      }
+      for (const s of specs) {
+        if (dist2D(pos.x, pos.z, s.x, s.z) < extraSpacing) return false;
+      }
+      return true;
+    };
+
+    const pickFloorCell = (extraSpacing = 2.8) => {
+      const candidates = [];
+      for (let r = 2; r < dungeon.rows - 2; r++) {
+        for (let c = 2; c < dungeon.cols - 2; c++) {
+          if (isCellClear(c, r, extraSpacing)) candidates.push({ c, r });
+        }
+      }
+      return candidates.length > 0 ? pickRandom(candidates) : null;
+    };
+
+    const tryPlaceSaw = () => {
+      const candidates = [];
+      // Scan 3-tile clear horizontal or vertical spans
+      for (let r = 3; r < dungeon.rows - 3; r++) {
+        for (let c = 3; c < dungeon.cols - 3; c++) {
+          if (isCellClear(c - 1, r, 2.2) && isCellClear(c, r, 2.6) && isCellClear(c + 1, r, 2.2)) {
+            candidates.push({ c, r, axis: 'x', railHalfLen: 2.2 });
+          }
+          if (isCellClear(c, r - 1, 2.2) && isCellClear(c, r, 2.6) && isCellClear(c, r + 1, 2.2)) {
+            candidates.push({ c, r, axis: 'z', railHalfLen: 2.2 });
+          }
+        }
+      }
+      if (candidates.length === 0) return false;
+      const chosen = pickRandom(candidates);
+      const pos = dungeon.gridToWorld(chosen.c, chosen.r);
+      specs.push({
+        type: 'obsidian_saw',
+        x: pos.x,
+        z: pos.z,
+        axis: chosen.axis,
+        railHalfLen: chosen.railHalfLen,
+        phase: Math.random() * Math.PI * 2,
+        alive: true,
+        spent: false,
+      });
+      return true;
+    };
+
+    const tryPlaceDartTotem = () => {
+      const candidates = [];
+      for (let r = 2; r < dungeon.rows - 2; r++) {
+        for (let c = 2; c < dungeon.cols - 2; c++) {
+          if (!isCellClear(c, r, 2.8)) continue;
+          // Prefer firing toward open arena with at least 3 clear tiles ahead
+          const dirs = ['N', 'S', 'E', 'W'].filter((d) => {
+            const v = DIR_VECS[d];
+            for (let step = 1; step <= 3; step++) {
+              const nr = r + v.dr * step;
+              const nc = c + v.dc * step;
+              if (!dungeon.grid[nr] || dungeon.grid[nr][nc] === TILE_TYPES.WALL) return false;
+            }
+            return true;
+          });
+          if (dirs.length > 0) {
+            // Pick direction pointing most toward center (0,0)
+            const pos = dungeon.gridToWorld(c, r);
+            dirs.sort((a, b) => {
+              const va = DIR_VECS[a];
+              const vb = DIR_VECS[b];
+              const da = (pos.x + va.dc * 2) ** 2 + (pos.z + va.dr * 2) ** 2;
+              const db = (pos.x + vb.dc * 2) ** 2 + (pos.z + vb.dr * 2) ** 2;
+              return da - db;
+            });
+            candidates.push({ c, r, dir: dirs[0] });
+          }
+        }
+      }
+      if (candidates.length === 0) return false;
+      const chosen = pickRandom(candidates);
+      const pos = dungeon.gridToWorld(chosen.c, chosen.r);
+      specs.push({
+        type: 'dart_totem',
+        x: pos.x,
+        z: pos.z,
+        dir: chosen.dir,
+        phase: Math.random() * 1.5,
+        alive: true,
+        spent: false,
+      });
+      return true;
+    };
+
+    const tryPlaceSimple = (type) => {
+      const cell = pickFloorCell(2.85);
+      if (!cell) return false;
+      const pos = dungeon.gridToWorld(cell.c, cell.r);
+      specs.push({
+        type,
+        x: pos.x,
+        z: pos.z,
+        phase: Math.random() * 2.4,
+        alive: true,
+        spent: false,
+      });
+      return true;
+    };
+
+    const biomeTraps = [
+      ['solar_obelisk', 'celestial_bolt'], // Biome 0: Olympus
+      ['spore_pod', 'thorn_roots'],        // Biome 1: Sporewood
+      ['magma_geyser', 'obsidian_saw'],    // Biome 2: Obsidian Forge
+    ][biomeIndex] || ['solar_obelisk', 'celestial_bolt'];
+
+    const generalTraps = ['spikes', 'dart_totem', 'explosive_rune'];
+
+    const placeByType = (t) => {
+      if (t === 'obsidian_saw') return tryPlaceSaw();
+      if (t === 'dart_totem') return tryPlaceDartTotem();
+      return tryPlaceSimple(t);
+    };
+
+    if (roomNode.type === ROOM_TYPES.BOSS) {
+      // Boss Arena: 2 signature biome traps placed away from boss center & doors
+      placeByType(biomeTraps[0]);
+      placeByType(biomeTraps[1]);
+      return specs;
+    }
+
+    // Combat / Portal Room: 3 to 5 traps mixing BOTH biome traps + 2 general traps!
+    const desiredList = [
+      biomeTraps[0],
+      biomeTraps[1],
+      pickRandom(generalTraps),
+      pickRandom(generalTraps),
+    ];
+    if (biomeIndex >= 1 || Math.random() < 0.55) {
+      desiredList.push(Math.random() < 0.5 ? pickRandom(biomeTraps) : pickRandom(generalTraps));
+    }
+
+    for (const type of desiredList) {
+      placeByType(type);
+    }
+    return specs;
+  }
+
+  _instantiateTrap(spec, biomeIndex, roomCleared) {
+    const def = TRAP_DEFS[spec.type];
+    if (!def) return null;
+
+    const maxHp = def.baseHp ? Math.round(def.baseHp * (1 + biomeIndex * 0.25)) : 0;
+    const trap = {
+      type: spec.type,
+      def,
+      x: spec.x,
+      z: spec.z,
+      dir: spec.dir || 'E',
+      axis: spec.axis || 'x',
+      railHalfLen: spec.railHalfLen || 2.2,
+      phase: spec.phase || 0,
+      alive: spec.alive !== undefined ? Boolean(spec.alive) : true,
+      spent: Boolean(spec.spent),
+      deactivated: roomCleared && !def.persistsAfterClear,
+      maxHp,
+      hp: maxHp,
+      radius: def.radius,
+      hitFlashTimer: 0,
+      state: 'idle',
+      timer: spec.phase || 0,
+      angle: spec.phase || 0,
+      bladeOffset: 0,
+      bladeDir: 1,
+      hitSet: new Set(),
+      enemyCooldowns: new Map(),
+      playerCloudExposure: 0,
+      mesh: null,
+      parts: null,
+    };
+
+    let parts;
+    if (spec.type === 'spikes') parts = buildSpikesMesh();
+    else if (spec.type === 'dart_totem') parts = buildDartTotemMesh(biomeIndex, trap.dir);
+    else if (spec.type === 'explosive_rune') parts = buildExplosiveRuneMesh();
+    else if (spec.type === 'solar_obelisk') parts = buildSolarObeliskMesh();
+    else if (spec.type === 'celestial_bolt') parts = buildCelestialBoltMesh();
+    else if (spec.type === 'spore_pod') parts = buildSporePodMesh();
+    else if (spec.type === 'thorn_roots') parts = buildThornRootsMesh();
+    else if (spec.type === 'magma_geyser') parts = buildMagmaGeyserMesh();
+    else if (spec.type === 'obsidian_saw') parts = buildObsidianSawMesh(trap.axis, trap.railHalfLen);
+    else return null;
+
+    trap.parts = parts;
+    trap.mesh = parts.root;
+    trap.mesh.position.set(trap.x, 0, trap.z);
+
+    // Restore destroyed / spent visual state cleanly
+    if (!trap.alive) {
+      if (trap.type === 'explosive_rune' && trap.spent) {
+        parts.body.visible = false;
+        parts.dangerRing.visible = false;
+        parts.blastPreview.visible = false;
+        parts.scorch.visible = true;
+      } else {
+        trap.mesh.visible = false;
+      }
+    } else if (trap.deactivated) {
+      this._applyDeactivatedVisuals(trap);
+    }
+
+    this.roomGroup.add(trap.mesh);
+    return trap;
+  }
+
+  _applyDeactivatedVisuals(trap) {
+    trap.deactivated = true;
+    const p = trap.parts;
+    if (trap.type === 'dart_totem') {
+      p.aimMat.opacity = 0;
+      p.gemMat.color.setHex(0x4b5c6b);
+      p.gemMat.emissive.setHex(0x000000);
+    } else if (trap.type === 'solar_obelisk') {
+      p.beamGroup.visible = false;
+      p.crystalMat.color.setHex(0x7c8a96);
+      p.crystalMat.emissive.setHex(0x000000);
+    } else if (trap.type === 'celestial_bolt') {
+      p.boltGroup.visible = false;
+      p.fillMat.opacity = 0;
+      p.sigilMat.opacity = 0.22;
+    } else if (trap.type === 'obsidian_saw') {
+      trap.state = 'parked';
+    }
+  }
+
+  /**
+   * Called when all room enemies / boss are defeated:
+   * - Non-persistent traps power down cleanly (dart_totem, solar_obelisk, celestial_bolt, obsidian_saw).
+   * - Persistent traps stay active (spikes, explosive_rune, spore_pod, thorn_roots, magma_geyser)!
+   */
+  onRoomCleared() {
+    for (const trap of this.traps) {
+      if (!trap.alive) continue;
+      if (!trap.def.persistsAfterClear) {
+        this._applyDeactivatedVisuals(trap);
+      }
+    }
+  }
+
+  /**
+   * Solid pillar collision for upright traps (dart_totem, solar_obelisk, living spore_pod).
+   */
+  resolveEntityCollision(pos, radius) {
+    for (const tr of this.traps) {
+      if (!tr.alive || !tr.def.solid) continue;
+      const r = tr.radius * 0.85;
+      resolveCircleAABB(pos, radius, tr.x - r, tr.x + r, tr.z - r, tr.z + r);
+    }
+  }
+
+  getDestructibleTraps() {
+    return this.traps.filter((t) => t.alive && t.def.destructible);
+  }
+
+  /**
+   * Player weapon/ability damage against destructible traps!
+   */
+  damageTrap(trap, dmg, game) {
+    if (!trap || !trap.alive || !trap.def.destructible) return false;
+
+    trap.hp -= dmg;
+    trap.hitFlashTimer = 0.09;
+    if (trap.parts.body) setHitFlash(trap.parts.body, true);
+
+    if (trap.parts.hpBg) {
+      trap.parts.hpBg.visible = true;
+      const ratio = Math.max(0.001, trap.hp / trap.maxHp);
+      trap.parts.hpFill.scale.x = ratio;
+      trap.parts.hpFill.position.x = -(1 - ratio) * 0.48;
+    }
+
+    game.sound.playHit();
+    game.spawnFloatingText(trap.x, 1.5, trap.z, `${Math.round(dmg)}`, 'dmg');
+
+    // Shooting an Explosive Rune immediately arms a quick detonation!
+    if (trap.type === 'explosive_rune') {
+      if (trap.hp <= 0) {
+        this._detonateRune(trap, game);
+        return true;
+      } else if (trap.state === 'idle') {
+        trap.state = 'primed';
+        trap.timer = 0.25;
+        game.sound.playTrapWarning();
+      }
+      return false;
+    }
+
+    if (trap.hp <= 0) {
+      trap.alive = false;
+      trap.mesh.visible = false;
+      game.sound.playCrateBreak();
+      const burstCol =
+        trap.type === 'solar_obelisk'
+          ? 0xffe066
+          : trap.type === 'spore_pod'
+          ? 0xa47bf5
+          : 0x9aa8b5;
+      game.combat.spawnParticles(trap.x, 0.9, trap.z, burstCol, 14, 6.2, 1.2);
+      game.combat.spawnShockwave(trap.x, trap.z, 1.8, burstCol, 0.28);
+      game.spawnFloatingText(trap.x, 1.9, trap.z, '¡TRAMPA DESTRUIDA!', 'info');
+
+      // Reward tactical trap destruction with 1-2 mana orbs!
+      game.combat.spawnPickup(trap.x, trap.z, 'mana', 14);
+      if (trap.type === 'solar_obelisk') {
+        game.combat.spawnPickup(trap.x, trap.z, 'mana', 14);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  _detonateRune(trap, game) {
+    if (!trap.alive) return;
+    trap.alive = false;
+    trap.spent = true;
+    trap.state = 'spent';
+    const p = trap.parts;
+    p.body.visible = false;
+    p.dangerRing.visible = false;
+    p.blastPreview.visible = false;
+    if (p.hpBg) p.hpBg.visible = false;
+    p.scorch.visible = true;
+
+    const dmg = 65 + this.biomeIndex * 22;
+    game.sound.playExplosion(true);
+    game.combat.explodeArea({
+      x: trap.x,
+      z: trap.z,
+      radius: 2.75,
+      damage: dmg,
+      color: 0xff5a36,
+      destroyCrates: true,
+      hitsAll: true,
+      critChance: 0.15,
+      critMult: 1.5,
+    });
+  }
+
+  _hurtEnemy(target, dmg, game, color = 0xffb740, knockFromX = null, knockFromZ = null) {
+    if (!target || !target.alive) return;
+    const effDmg = Math.max(1, Math.round(target.isBoss ? dmg * 0.5 : dmg));
+    target.takeDamage(effDmg, game);
+    game.spawnFloatingText(target.x, 1.95, target.z, `${effDmg}`, 'dmg');
+    game.combat.spawnParticles(target.x, 0.95, target.z, color, 6, 4.5, 0.9);
+    if (knockFromX !== null && !target.isBoss && target.alive) {
+      const ang = angleBetween(knockFromX, knockFromZ, target.x, target.z);
+      target.x += Math.cos(ang) * 0.45;
+      target.z += Math.sin(ang) * 0.45;
+      game.dungeon.resolveEntityCollision(target, target.radius);
+    }
+  }
+
+  _canHitEnemyCooldown(trap, target, cdSec) {
+    const rem = trap.enemyCooldowns.get(target) || 0;
+    if (rem > 0) return false;
+    trap.enemyCooldowns.set(target, cdSec);
+    return true;
+  }
+
+  // ==================== MAIN TRAP UPDATE LOOP ====================
+  update(dt, time, player, enemies, boss, dungeon, game) {
+    const targets = [];
+    for (const e of enemies) {
+      if (e.alive) targets.push(e);
+    }
+    if (boss && boss.alive) targets.push(boss);
+
+    for (const tr of this.traps) {
+      if (!tr.alive) continue;
+
+      // Hit flash reset & HP bar billboarding
+      if (tr.hitFlashTimer > 0) {
+        tr.hitFlashTimer -= dt;
+        if (tr.hitFlashTimer <= 0 && tr.parts.body) {
+          setHitFlash(tr.parts.body, false);
+        }
+      }
+      if (tr.parts.hpBg && tr.parts.hpBg.visible) {
+        tr.parts.hpBg.lookAt(game.camera.position);
+      }
+
+      // Tick per-enemy hit cooldowns
+      if (tr.enemyCooldowns.size > 0) {
+        for (const [key, val] of tr.enemyCooldowns.entries()) {
+          if (val - dt <= 0 || !key.alive) tr.enemyCooldowns.delete(key);
+          else tr.enemyCooldowns.set(key, val - dt);
+        }
+      }
+
+      if (tr.deactivated) continue;
+
+      switch (tr.type) {
+        case 'spikes':
+          this._updateSpikes(tr, dt, time, player, targets, game);
+          break;
+        case 'dart_totem':
+          this._updateDartTotem(tr, dt, time, game);
+          break;
+        case 'explosive_rune':
+          this._updateExplosiveRune(tr, dt, time, player, targets, game);
+          break;
+        case 'solar_obelisk':
+          this._updateSolarObelisk(tr, dt, time, player, targets, dungeon, game);
+          break;
+        case 'celestial_bolt':
+          this._updateCelestialBolt(tr, dt, time, player, targets, game);
+          break;
+        case 'spore_pod':
+          this._updateSporePod(tr, dt, time, player, targets, game);
+          break;
+        case 'thorn_roots':
+          this._updateThornRoots(tr, dt, time, player, targets, game);
+          break;
+        case 'magma_geyser':
+          this._updateMagmaGeyser(tr, dt, time, player, targets, game);
+          break;
+        case 'obsidian_saw':
+          this._updateObsidianSaw(tr, dt, time, player, targets, game);
+          break;
+      }
+    }
+  }
+
+  _updateSpikes(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (tr.state === 'idle') {
+      // Trigger immediately when player OR enemy steps on the plate!
+      let triggered = player.alive && !player.leapState && !player.dashState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.02;
+      if (!triggered) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.05 + t.radius * 0.4) {
+            triggered = true;
+            break;
+          }
+        }
+      }
+      if (triggered) {
+        tr.state = 'warning';
+        tr.timer = 0.62;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'warning') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.45 + Math.abs(Math.sin(time * 28)) * 0.45;
+      p.body.position.x = Math.sin(time * 55) * 0.035;
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 1.05;
+        tr.hitSet.clear();
+        p.body.position.x = 0;
+        p.warnMat.opacity = 0.25;
+        p.spikesGroup.visible = true;
+        p.spikesGroup.position.y = 0.06;
+        game.sound.playSpikeSnap();
+        game.combat.spawnParticles(tr.x, 0.3, tr.z, 0xdbe6ef, 6, 3.8, 0.75);
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      // Hurt player & enemies standing on active spikes
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 0.96) {
+        player.takeHit(game);
+      }
+      const spikeDmg = 28 + this.biomeIndex * 9;
+      for (const t of targets) {
+        if (!tr.hitSet.has(t) && dist2D(tr.x, tr.z, t.x, t.z) <= 1.05 + t.radius * 0.4) {
+          tr.hitSet.add(t);
+          this._hurtEnemy(t, spikeDmg, game, 0xdbe6ef, tr.x, tr.z);
+        }
+      }
+      if (tr.timer <= 0) {
+        tr.state = 'cooldown';
+        tr.timer = 1.4;
+        p.warnMat.opacity = 0;
+      }
+    } else if (tr.state === 'cooldown') {
+      tr.timer -= dt;
+      // Smooth retract below floor
+      p.spikesGroup.position.y = Math.max(-0.78, p.spikesGroup.position.y - dt * 3.8);
+      if (p.spikesGroup.position.y <= -0.74) p.spikesGroup.visible = false;
+      if (tr.timer <= 0) {
+        tr.state = 'idle';
+        p.spikesGroup.visible = false;
+      }
+    }
+  }
+
+  _updateDartTotem(tr, dt, time, game) {
+    const p = tr.parts;
+    p.gem.rotation.y += dt * 2.4;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.aimMat.opacity = 0;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.62;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const pulse = 0.35 + Math.abs(Math.sin(time * 24)) * 0.55;
+      p.aimMat.opacity = pulse;
+      p.gem.scale.setScalar(0.50 + (1 - tr.timer / 0.62) * 0.18);
+      if (tr.timer <= 0) {
+        const ang = DIR_ANGLES[tr.dir] ?? 0;
+        const speed = 11.2 + this.biomeIndex * 1.1;
+        game.combat.spawnProjectile({
+          x: tr.x + Math.cos(ang) * 0.82,
+          z: tr.z + Math.sin(ang) * 0.82,
+          vx: Math.cos(ang) * speed,
+          vz: Math.sin(ang) * speed,
+          radius: 0.23,
+          life: 2.2,
+          fromPlayer: false,
+          hitsEnemies: true,
+          damage: 24 + this.biomeIndex * 8,
+          color: 0xff5a5f,
+          trailColor: 0xffd15c,
+        });
+        game.sound.playBow();
+        p.gem.scale.setScalar(0.50);
+        p.aimMat.opacity = 0;
+        tr.state = 'idle';
+        tr.timer = Math.max(1.65, 2.3 - this.biomeIndex * 0.22);
+      }
+    }
+  }
+
+  _updateExplosiveRune(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    p.crystal.rotation.y += dt * (tr.state === 'primed' ? 12 : 2.2);
+
+    if (tr.state === 'idle') {
+      p.ringMat.opacity = 0.32 + Math.sin(time * 4.5 + tr.phase) * 0.16;
+      let trigger = player.alive && !player.leapState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.15;
+      if (!trigger) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.15 + t.radius * 0.4) {
+            trigger = true;
+            break;
+          }
+        }
+      }
+      if (trigger) {
+        tr.state = 'primed';
+        tr.timer = 0.92;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'primed') {
+      tr.timer -= dt;
+      const blink = Math.abs(Math.sin(time * 32));
+      p.ringMat.opacity = 0.4 + blink * 0.6;
+      p.blastMat.opacity = 0.35 + blink * 0.5;
+      p.crystal.position.y = 0.28 + blink * 0.12;
+      if (tr.timer <= 0) {
+        this._detonateRune(tr, game);
+      }
+    }
+  }
+
+  _updateSolarObelisk(tr, dt, time, player, targets, dungeon, game) {
+    const p = tr.parts;
+    p.beamGroup.visible = true;
+    tr.angle += dt * 0.78;
+    p.crystal.rotation.y += dt * 2.5;
+    p.crystal.position.y = 1.66 + Math.sin(time * 4.0 + tr.phase) * 0.06;
+
+    // Raymarch against dungeon walls so the solar laser clips cleanly!
+    const maxLen = 6.4;
+    let finalLen = maxLen;
+    const steps = 16;
+    for (let i = 1; i <= steps; i++) {
+      const d = (i / steps) * maxLen;
+      const px = tr.x + Math.cos(tr.angle) * d;
+      const pz = tr.z + Math.sin(tr.angle) * d;
+      if (dungeon.projectileHitsWall(px, pz, 0.18)) {
+        finalLen = d;
+        break;
+      }
+    }
+
+    p.beamGroup.rotation.y = -tr.angle;
+    p.outerBeam.scale.x = finalLen;
+    p.coreBeam.scale.x = finalLen;
+
+    const endX = tr.x + Math.cos(tr.angle) * finalLen;
+    const endZ = tr.z + Math.sin(tr.angle) * finalLen;
+
+    // Player beam collision (respects invuln / dash / leap)
+    if (player.alive) {
+      const d2 = pointToSegmentDistSq(player.x, player.z, tr.x, tr.z, endX, endZ);
+      const hitR = 0.24 + player.radius * 0.75;
+      if (d2 <= hitR * hitR) {
+        player.takeHit(game);
+      }
+    }
+
+    // Enemy beam collision
+    for (const t of targets) {
+      const d2 = pointToSegmentDistSq(t.x, t.z, tr.x, tr.z, endX, endZ);
+      const hitR = 0.28 + t.radius;
+      if (d2 <= hitR * hitR && this._canHitEnemyCooldown(tr, t, 0.42)) {
+        this._hurtEnemy(t, 19, game, 0xffe066);
+      }
+    }
+  }
+
+  _updateCelestialBolt(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    p.outerSigil.rotation.z += dt * 0.8;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.fillMat.opacity = 0;
+      p.boltGroup.visible = false;
+      p.sigilMat.opacity = 0.55;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 1.15;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 1.15);
+      p.chargeFill.scale.setScalar(0.08 + prog * 0.92);
+      p.fillMat.opacity = 0.18 + prog * 0.48;
+      p.sigilMat.opacity = 0.75 + Math.abs(Math.sin(time * 24)) * 0.25;
+      if (Math.random() < dt * 14) {
+        game.combat.spawnParticles(
+          tr.x + randRange(-1.2, 1.2),
+          0.3,
+          tr.z + randRange(-1.2, 1.2),
+          0xffe57f,
+          1,
+          3.0,
+          0.7
+        );
+      }
+      if (tr.timer <= 0) {
+        tr.state = 'strike';
+        tr.timer = 0.36;
+        p.boltGroup.visible = true;
+        p.fillMat.opacity = 0.75;
+        game.sound.playZap();
+        game.combat.spawnShockwave(tr.x, tr.z, tr.radius + 0.3, 0xffe57f, 0.32);
+        game.combat.spawnParticles(tr.x, 1.0, tr.z, 0xe8ffff, 14, 7.0, 1.15);
+        game.addShake(0.24);
+
+        // Apply strike impact to player & enemies
+        if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= tr.radius + 0.15) {
+          player.takeHit(game);
+        }
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= tr.radius + t.radius) {
+            this._hurtEnemy(t, 42, game, 0xffe57f);
+            if (t.applyStun) t.applyStun(0.75);
+          }
+        }
+      }
+    } else if (tr.state === 'strike') {
+      tr.timer -= dt;
+      const k = Math.max(0.05, tr.timer / 0.36);
+      p.boltGroup.scale.set(k, 1, k);
+      p.fillMat.opacity = k * 0.6;
+      if (tr.timer <= 0) {
+        p.boltGroup.visible = false;
+        p.boltGroup.scale.set(1, 1, 1);
+        tr.state = 'idle';
+        tr.timer = 2.6;
+      }
+    }
+  }
+
+  _updateSporePod(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+
+    if (tr.state === 'idle') {
+      p.body.scale.setScalar(1.0 + Math.sin(time * 3.0 + tr.phase) * 0.04);
+      let near = player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 2.05;
+      if (!near) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 2.05 + t.radius) {
+            near = true;
+            break;
+          }
+        }
+      }
+      if (near) {
+        tr.state = 'swelling';
+        tr.timer = 0.72;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'swelling') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.72);
+      const wobble = Math.sin(time * 36) * 0.06;
+      p.body.scale.set(1 + prog * 0.35 + wobble, 1 + prog * 0.25 - wobble, 1 + prog * 0.35 + wobble);
+      if (tr.timer <= 0) {
+        tr.state = 'cloud';
+        tr.timer = 3.2;
+        tr.playerCloudExposure = 0;
+        p.body.scale.setScalar(0.55);
+        p.cloudDisc.visible = true;
+        p.cloudRim.visible = true;
+        game.sound.playSpore();
+        game.combat.spawnShockwave(tr.x, tr.z, 2.4, 0xa47bf5, 0.38);
+        game.combat.spawnParticles(tr.x, 0.9, tr.z, 0x72ffd0, 14, 5.5, 1.0);
+      }
+    } else if (tr.state === 'cloud') {
+      tr.timer -= dt;
+      const fade = Math.min(1, tr.timer * 0.9);
+      p.cloudMat.opacity = 0.34 * fade;
+      p.cloudRimMat.opacity = 0.72 * fade;
+      p.cloudRim.rotation.z += dt * 1.4;
+
+      if (Math.random() < dt * 10) {
+        game.combat.spawnParticles(
+          tr.x + randRange(-2.0, 2.0),
+          0.3,
+          tr.z + randRange(-2.0, 2.0),
+          Math.random() < 0.5 ? 0xa47bf5 : 0x72ffd0,
+          1,
+          2.0,
+          0.75
+        );
+      }
+
+      // Player inside toxic cloud: slows immediately; hurts if standing inside >= 0.75s!
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 2.4) {
+        player.applySlow(0.55);
+        tr.playerCloudExposure += dt;
+        if (tr.playerCloudExposure >= 0.75) {
+          tr.playerCloudExposure = 0;
+          const res = player.takeHit(game);
+          if (res.type !== 'ignored') {
+            game.spawnFloatingText(player.x, 2.25, player.z, '¡ESPORAS!', 'dmg');
+          }
+        }
+      } else {
+        tr.playerCloudExposure = Math.max(0, tr.playerCloudExposure - dt * 1.5);
+      }
+
+      // Enemies inside toxic cloud: slowed + periodic damage
+      for (const t of targets) {
+        if (dist2D(tr.x, tr.z, t.x, t.z) <= 2.45 + t.radius) {
+          if (t.applySlow) t.applySlow(1.2);
+          if (this._canHitEnemyCooldown(tr, t, 0.55)) {
+            this._hurtEnemy(t, 15, game, 0xa47bf5);
+          }
+        }
+      }
+
+      if (tr.timer <= 0) {
+        p.cloudDisc.visible = false;
+        p.cloudRim.visible = false;
+        tr.state = 'recharging';
+        tr.timer = 4.2;
+      }
+    } else if (tr.state === 'recharging') {
+      tr.timer -= dt;
+      const grow = 1 - Math.max(0, tr.timer / 4.2);
+      p.body.scale.setScalar(0.55 + grow * 0.45);
+      if (tr.timer <= 0) {
+        tr.state = 'idle';
+        p.body.scale.setScalar(1);
+      }
+    }
+  }
+
+  _updateThornRoots(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (tr.state === 'idle') {
+      let stepped = player.alive && !player.leapState && !player.dashState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.15;
+      if (!stepped) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.15 + t.radius * 0.4) {
+            stepped = true;
+            break;
+          }
+        }
+      }
+      if (stepped) {
+        tr.state = 'warning';
+        tr.timer = 0.44;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'warning') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.4 + Math.abs(Math.sin(time * 30)) * 0.5;
+      p.baseMesh.rotation.y = Math.sin(time * 48) * 0.06;
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 1.75;
+        tr.hitSet.clear();
+        p.baseMesh.rotation.y = 0;
+        p.thornsGroup.visible = true;
+        p.thornsGroup.position.y = 0.06;
+        game.sound.playSpikeSnap();
+        game.combat.spawnParticles(tr.x, 0.4, tr.z, 0x45b874, 8, 4.2, 0.85);
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.32;
+
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.18) {
+        const wasSlowed = player.slowTimer > 0.2;
+        player.applySlow(1.55);
+        if (!wasSlowed) {
+          game.spawnFloatingText(player.x, 2.2, player.z, '¡ENREDADO!', 'info');
+        }
+        player.takeHit(game);
+      }
+
+      for (const t of targets) {
+        if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.2 + t.radius * 0.45) {
+          if (t.applySlow) t.applySlow(1.8);
+          if (!tr.hitSet.has(t)) {
+            tr.hitSet.add(t);
+            this._hurtEnemy(t, 24, game, 0x45b874);
+          }
+        }
+      }
+
+      if (tr.timer <= 0) {
+        tr.state = 'cooldown';
+        tr.timer = 2.0;
+        p.warnMat.opacity = 0;
+      }
+    } else if (tr.state === 'cooldown') {
+      tr.timer -= dt;
+      p.thornsGroup.position.y = Math.max(-0.78, p.thornsGroup.position.y - dt * 3.5);
+      if (p.thornsGroup.position.y <= -0.74) p.thornsGroup.visible = false;
+      if (tr.timer <= 0) {
+        tr.state = 'idle';
+        p.thornsGroup.visible = false;
+      }
+    }
+  }
+
+  _updateMagmaGeyser(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0;
+      p.flameGroup.visible = false;
+      if (tr.timer <= 0) {
+        tr.state = 'warning';
+        tr.timer = 1.0;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'warning') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 1.0);
+      p.warnMat.opacity = 0.35 + prog * 0.55;
+      p.warnRing.scale.setScalar(0.85 + Math.abs(Math.sin(time * 22)) * 0.16);
+      if (Math.random() < dt * 18) {
+        game.combat.spawnParticles(
+          tr.x + randRange(-0.75, 0.75),
+          0.25,
+          tr.z + randRange(-0.75, 0.75),
+          Math.random() < 0.5 ? 0xffa630 : 0xff5a1f,
+          1,
+          4.2,
+          0.8
+        );
+      }
+      if (tr.timer <= 0) {
+        tr.state = 'erupting';
+        tr.timer = 1.15;
+        p.flameGroup.visible = true;
+        game.sound.playExplosion(false);
+        game.combat.spawnShockwave(tr.x, tr.z, 1.55, 0xff7b1c, 0.35);
+        game.combat.spawnParticles(tr.x, 1.2, tr.z, 0xffe57f, 12, 6.5, 1.1);
+      }
+    } else if (tr.state === 'erupting') {
+      tr.timer -= dt;
+      p.flameGroup.rotation.y += dt * 9.0;
+      const pulse = 0.92 + Math.sin(time * 32) * 0.14;
+      p.flameGroup.scale.set(pulse, 0.85 + Math.sin(time * 26) * 0.18, pulse);
+      p.warnMat.opacity = 0.7;
+
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.22) {
+        player.takeHit(game);
+      }
+      for (const t of targets) {
+        if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.28 + t.radius * 0.5 && this._canHitEnemyCooldown(tr, t, 0.48)) {
+          this._hurtEnemy(t, 36, game, 0xff6b2b);
+          if (t.applyBurn) t.applyBurn(2.8);
+        }
+      }
+
+      if (tr.timer <= 0) {
+        p.flameGroup.visible = false;
+        p.warnMat.opacity = 0;
+        tr.state = 'idle';
+        tr.timer = 2.65;
+      }
+    }
+  }
+
+  _updateObsidianSaw(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    p.blade.rotation.y += dt * 13.5;
+
+    if (tr.timer > 0) {
+      // Brief pause at end-bumper
+      tr.timer -= dt;
+    } else {
+      tr.bladeOffset += tr.bladeDir * 4.7 * dt;
+      if (tr.bladeOffset >= tr.railHalfLen) {
+        tr.bladeOffset = tr.railHalfLen;
+        tr.bladeDir = -1;
+        tr.timer = 0.22;
+      } else if (tr.bladeOffset <= -tr.railHalfLen) {
+        tr.bladeOffset = -tr.railHalfLen;
+        tr.bladeDir = 1;
+        tr.timer = 0.22;
+      }
+    }
+
+    const bx = tr.axis === 'x' ? tr.x + tr.bladeOffset : tr.x;
+    const bz = tr.axis === 'z' ? tr.z + tr.bladeOffset : tr.z;
+    p.blade.position.x = tr.axis === 'x' ? tr.bladeOffset : 0;
+    p.blade.position.z = tr.axis === 'z' ? tr.bladeOffset : 0;
+
+    if (Math.random() < dt * 10) {
+      game.combat.spawnParticles(bx, 0.24, bz, 0xffa630, 1, 3.0, 0.6);
+    }
+
+    if (player.alive && dist2D(bx, bz, player.x, player.z) <= 0.88) {
+      const res = player.takeHit(game);
+      if (res.type !== 'ignored') game.sound.playSawHit();
+    }
+
+    for (const t of targets) {
+      if (dist2D(bx, bz, t.x, t.z) <= 0.94 + t.radius * 0.65 && this._canHitEnemyCooldown(tr, t, 0.55)) {
+        this._hurtEnemy(t, 34, game, 0xffa630, bx, bz);
+        game.sound.playSawHit();
+      }
+    }
+  }
+}
