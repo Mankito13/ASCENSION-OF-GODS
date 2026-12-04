@@ -29,6 +29,7 @@ import {
   pointToSegmentDistSq,
   resolveCircleAABB,
   randRange,
+  randInt,
   pickRandom,
 } from '../core/math.js';
 
@@ -680,18 +681,20 @@ export class TrapManager {
     this.clear();
     this.biomeIndex = biomeIndex;
 
-    // Safe & Special rooms NEVER have random traps!
+    // Safe rooms NEVER have traps
     if (
       roomNode.type === ROOM_TYPES.START ||
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
-      roomNode.type === ROOM_TYPES.ALTAR ||
-      roomNode.type === ROOM_TYPES.CHALLENGE
+      roomNode.type === ROOM_TYPES.ALTAR
     ) {
       return;
     }
 
-    if (!roomNode.trapsData) {
+    // CHALLENGE rooms start with zero traps, but restore destructible traps spawned during waves on revisit
+    if (roomNode.type === ROOM_TYPES.CHALLENGE) {
+      if (!roomNode.trapsData || roomNode.trapsData.length === 0) return;
+    } else if (!roomNode.trapsData) {
       roomNode.trapsData = this._generateSpecs(dungeon, biomeIndex, roomNode, extraTraps);
     }
 
@@ -893,6 +896,7 @@ export class TrapManager {
       hp: maxHp,
       radius: def.radius,
       hitFlashTimer: 0,
+      spawnWarmup: 0,
       state: 'idle',
       timer: spec.phase || 0,
       angle: spec.phase || 0,
@@ -937,6 +941,164 @@ export class TrapManager {
 
     this.roomGroup.add(trap.mesh);
     return trap;
+  }
+
+  /**
+   * Randomly spawns 1–2 DESTRUCTIBLE traps at the start of a new enemy wave (Wave 2–4).
+   * Respects player safety distance (>= 3.4m), doorway clearances, living traps/crates, and room cap.
+   * Returns the number of traps spawned.
+   */
+  spawnWaveDestructibleTraps(dungeon, biomeIndex, playerPos, game, forceRoll = null) {
+    const livingDestructible = this.traps.filter((t) => t.alive && t.def.destructible).length;
+    const maxCap = 6;
+    if (livingDestructible >= maxCap) return 0;
+
+    // 65% chance per new wave to deploy 1–2 random destructible traps!
+    const roll = forceRoll !== null ? forceRoll : Math.random();
+    if (roll >= 0.65) return 0;
+
+    const biomeDestructibles = [
+      ['dart_totem', 'explosive_rune', 'solar_obelisk'], // Biome 0: Olympus
+      ['dart_totem', 'explosive_rune', 'spore_pod'],     // Biome 1: Sporewood
+      ['dart_totem', 'explosive_rune'],                  // Biome 2: Obsidian Forge
+    ][biomeIndex] || ['dart_totem', 'explosive_rune'];
+
+    const desiredCount = Math.min(randInt(1, 2), maxCap - livingDestructible);
+    const roomNode = dungeon.roomNode;
+    const midC = Math.floor(dungeon.cols / 2);
+    const midR = Math.floor(dungeon.rows / 2);
+
+    const forbidden = [{ x: 0, z: 0, r: 2.35 }];
+    if (roomNode?.doors?.N) forbidden.push({ ...dungeon.gridToWorld(midC, 2), r: 3.1 });
+    if (roomNode?.doors?.S) forbidden.push({ ...dungeon.gridToWorld(midC, dungeon.rows - 3), r: 3.1 });
+    if (roomNode?.doors?.W) forbidden.push({ ...dungeon.gridToWorld(2, midR), r: 3.1 });
+    if (roomNode?.doors?.E) forbidden.push({ ...dungeon.gridToWorld(dungeon.cols - 3, midR), r: 3.1 });
+
+    const isCellValid = (c, r) => {
+      if (r < 2 || r >= dungeon.rows - 2 || c < 2 || c >= dungeon.cols - 2) return false;
+      if (dungeon.grid[r][c] !== TILE_TYPES.FLOOR) return false;
+      const pos = dungeon.gridToWorld(c, r);
+      if (playerPos && dist2D(pos.x, pos.z, playerPos.x, playerPos.z) < 3.4) return false;
+      for (const f of forbidden) {
+        if (dist2D(pos.x, pos.z, f.x, f.z) < f.r) return false;
+      }
+      if (
+        dungeon.challengeSeal &&
+        dungeon.challengeSeal.pillars.some(([px, pz]) => dist2D(pos.x, pos.z, px, pz) < 2.0)
+      ) {
+        return false;
+      }
+      for (const cr of dungeon.crates) {
+        if (cr.alive && dist2D(pos.x, pos.z, cr.x, cr.z) < 1.8) return false;
+      }
+      for (const tr of this.traps) {
+        if (tr.alive && dist2D(pos.x, pos.z, tr.x, tr.z) < 2.4) return false;
+      }
+      return true;
+    };
+
+    let spawned = 0;
+    for (let k = 0; k < desiredCount; k++) {
+      const type = pickRandom(biomeDestructibles);
+      let spec = null;
+
+      if (type === 'dart_totem') {
+        const candidates = [];
+        for (let r = 2; r < dungeon.rows - 2; r++) {
+          for (let c = 2; c < dungeon.cols - 2; c++) {
+            if (!isCellValid(c, r)) continue;
+            const dirs = ['N', 'S', 'E', 'W'].filter((d) => {
+              const v = DIR_VECS[d];
+              for (let step = 1; step <= 3; step++) {
+                const nr = r + v.dr * step;
+                const nc = c + v.dc * step;
+                if (!dungeon.grid[nr] || dungeon.grid[nr][nc] === TILE_TYPES.WALL) return false;
+              }
+              return true;
+            });
+            if (dirs.length > 0) {
+              const pos = dungeon.gridToWorld(c, r);
+              dirs.sort((a, b) => {
+                const va = DIR_VECS[a];
+                const vb = DIR_VECS[b];
+                return (pos.x + va.dc * 2) ** 2 + (pos.z + va.dr * 2) ** 2 -
+                  ((pos.x + vb.dc * 2) ** 2 + (pos.z + vb.dr * 2) ** 2);
+              });
+              candidates.push({ pos, dir: dirs[0] });
+            }
+          }
+        }
+        if (candidates.length > 0) {
+          const chosen = pickRandom(candidates);
+          spec = {
+            type: 'dart_totem',
+            x: chosen.pos.x,
+            z: chosen.pos.z,
+            dir: chosen.dir,
+            phase: 1.2,
+            alive: true,
+            spent: false,
+          };
+        }
+      } else {
+        const candidates = [];
+        for (let r = 2; r < dungeon.rows - 2; r++) {
+          for (let c = 2; c < dungeon.cols - 2; c++) {
+            if (isCellValid(c, r)) candidates.push(dungeon.gridToWorld(c, r));
+          }
+        }
+        if (candidates.length > 0) {
+          const pos = pickRandom(candidates);
+          // For solar_obelisk, aim initial beam safely AWAY from player
+          const safeAngle =
+            type === 'solar_obelisk' && playerPos
+              ? angleBetween(pos.x, pos.z, playerPos.x, playerPos.z) + Math.PI
+              : Math.random() * Math.PI * 2;
+          spec = {
+            type,
+            x: pos.x,
+            z: pos.z,
+            phase: safeAngle,
+            alive: true,
+            spent: false,
+          };
+        }
+      }
+
+      if (!spec) continue;
+      const trap = this._instantiateTrap(spec, biomeIndex, false);
+      if (!trap) continue;
+
+      // Short materialization warmup so dynamically deployed traps never insta-hit on frame 1
+      trap.spawnWarmup = 0.78;
+      if (trap.type === 'solar_obelisk' && trap.parts.beamGroup) {
+        trap.parts.beamGroup.visible = false;
+      }
+      trap.mesh.scale.setScalar(0.25);
+      this.traps.push(trap);
+
+      if (roomNode) {
+        if (!roomNode.trapsData) roomNode.trapsData = [];
+        roomNode.trapsData.push({ ...spec });
+      }
+
+      if (game) {
+        const fxCol =
+          type === 'solar_obelisk'
+            ? 0xffe066
+            : type === 'spore_pod'
+            ? 0xa47bf5
+            : type === 'explosive_rune'
+            ? 0xff5a36
+            : 0xffb740;
+        game.combat.spawnShockwave(trap.x, trap.z, 2.1, fxCol, 0.42);
+        game.combat.spawnParticles(trap.x, 0.7, trap.z, fxCol, 10, 5.0, 1.0);
+        game.spawnFloatingText(trap.x, 1.85, trap.z, '¡TRAMPA!', 'dmg');
+      }
+      spawned += 1;
+    }
+
+    return spawned;
   }
 
   _applyDeactivatedVisuals(trap) {
@@ -1121,6 +1283,17 @@ export class TrapManager {
           if (val - dt <= 0 || !key.alive) tr.enemyCooldowns.delete(key);
           else tr.enemyCooldowns.set(key, val - dt);
         }
+      }
+
+      if (tr.spawnWarmup > 0) {
+        tr.spawnWarmup = Math.max(0, tr.spawnWarmup - dt);
+        const prog = 1 - tr.spawnWarmup / 0.78;
+        const sc = 0.25 + 0.75 * (1 - (1 - prog) * (1 - prog));
+        tr.mesh.scale.setScalar(sc);
+        if (tr.spawnWarmup <= 0) {
+          tr.mesh.scale.setScalar(1);
+        }
+        continue;
       }
 
       if (tr.deactivated) continue;

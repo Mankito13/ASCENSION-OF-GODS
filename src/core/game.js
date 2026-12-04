@@ -59,8 +59,13 @@ export class GameEngine {
     this.roomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
-    this.challengeWave = 0;
-    this.challengeWaveDelay = 0;
+    // Multi-wave combat state (applies to COMBAT, PORTAL & CHALLENGE rooms: 1–4 waves)
+    this.roomWave = 0;
+    this.roomTotalWaves = 1;
+    this.roomWaveDelay = 0;
+    this.pendingWavePoints = [];
+    this.prevWaveSpawnKeys = new Set();
+    this.prevWaveEnemyCount = 0;
 
     // Camera Juice, Slow-Mo, Micro Hit-Stop & Kill Streak
     this.camPos = new THREE.Vector3(0, CAMERA_CONFIG.HEIGHT, CAMERA_CONFIG.DEPTH_OFFSET);
@@ -211,8 +216,12 @@ export class GameEngine {
     this.player.hidePreviews();
     this.hud.clearFloatingTexts();
     this.runGold = 0;
-    this.challengeWave = 0;
-    this.challengeWaveDelay = 0;
+    this.roomWave = 0;
+    this.roomTotalWaves = 1;
+    this.roomWaveDelay = 0;
+    this.pendingWavePoints = [];
+    this.prevWaveSpawnKeys.clear();
+    this.prevWaveEnemyCount = 0;
     this.slowMoTimer = 0;
     this.hitStopTimer = 0;
     this.hitStopCooldown = 0;
@@ -241,8 +250,12 @@ export class GameEngine {
     this.roomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
-    this.challengeWave = 0;
-    this.challengeWaveDelay = 0;
+    this.roomWave = 0;
+    this.roomTotalWaves = 1;
+    this.roomWaveDelay = 0;
+    this.pendingWavePoints = [];
+    this.prevWaveSpawnKeys.clear();
+    this.prevWaveEnemyCount = 0;
     this.pendingEndgameTimer = 0;
     this.pendingVictory = false;
 
@@ -251,6 +264,23 @@ export class GameEngine {
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
     this.setState(GAME_STATES.PLAYING);
+  }
+
+  /**
+   * Rolls progressive wave counts (1–4 for COMBAT/PORTAL, 2–4 for CHALLENGE) scaled by biome & Tower cycle:
+   * - COMBAT & PORTAL: Biome 1 -> 1–2 | Biome 2 -> 1–3 | Biome 3 or Tower Cycle 2+ -> 2–4
+   * - CHALLENGE:       Biome 1 -> 2–3 | Biome 2 -> 2–4 | Biome 3 or Tower Cycle 2+ -> 3–4
+   */
+  rollRoomWaveCount(roomType) {
+    const isHighTower = this.runMode === RUN_MODES.TOWER && this.towerCycle >= 1;
+    if (roomType === ROOM_TYPES.CHALLENGE) {
+      if (isHighTower || this.biomeIndex >= 2) return randInt(3, 4);
+      if (this.biomeIndex === 1) return randInt(2, 4);
+      return randInt(2, 3);
+    }
+    if (isHighTower || this.biomeIndex >= 2) return randInt(2, 4);
+    if (this.biomeIndex === 1) return randInt(1, 3);
+    return randInt(1, 2);
   }
 
   /**
@@ -304,8 +334,12 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.bossController.clear();
     this.hud.clearFloatingTexts();
-    this.challengeWave = 0;
-    this.challengeWaveDelay = 0;
+    this.roomWave = 0;
+    this.roomTotalWaves = 1;
+    this.roomWaveDelay = 0;
+    this.pendingWavePoints = [];
+    this.prevWaveSpawnKeys.clear();
+    this.prevWaveEnemyCount = 0;
 
     const combatCfg = this.getCombatSettings();
     const ownedBlessings = isRunStart ? new Set() : this.player.blessingIds;
@@ -334,7 +368,7 @@ export class GameEngine {
     this.camPos.set(this.player.x, CAMERA_CONFIG.HEIGHT, this.player.z + CAMERA_CONFIG.DEPTH_OFFSET);
 
     if (!roomNode.cleared) {
-      // Lock all doors until the room is cleared!
+      // Lock all doors until all waves in the room are cleared!
       this.dungeon.setDoorsLocked(true);
 
       if (roomNode.type === ROOM_TYPES.BOSS) {
@@ -344,24 +378,49 @@ export class GameEngine {
         this.showAnnouncement(`⚠ ${boss.def.name}${cycleMark}`, 2.5);
         this.addZoomPunch(-2.8);
       } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
-        this.challengeWave = 1;
-        this.challengeWaveDelay = 0;
-        this.enemyManager.spawnBloodChallengeWave(
+        this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(ROOM_TYPES.CHALLENGE);
+        roomNode.totalWaves = this.roomTotalWaves;
+        this.roomWave = 1;
+        const res = this.enemyManager.spawnBloodChallengeWave(
           this.dungeon,
           this.biomeIndex,
           1,
           combatCfg,
           this.player
         );
+        this.prevWaveSpawnKeys = res.spawnKeys;
+        this.prevWaveEnemyCount = res.count;
         this.combat.spawnShockwave(0, 0, 5.2, 0xff3b5c, 0.55);
         this.sound.playAbilityCast();
         this.sound.setMusicMode('combat');
-        this.showAnnouncement('⚔ DESAFÍO DE SANGRE · OLEADA 1 / 2', 2.4);
+        this.showAnnouncement(`⚔ DESAFÍO DE SANGRE · OLEADA 1 / ${this.roomTotalWaves}`, 2.4);
       } else {
-        this.enemyManager.spawnRoomEnemies(this.dungeon, this.biomeIndex, this.levelIndex, combatCfg);
+        this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(roomNode.type);
+        roomNode.totalWaves = this.roomTotalWaves;
+        this.roomWave = 1;
+        const res = this.enemyManager.spawnRoomEnemies(
+          this.dungeon,
+          this.biomeIndex,
+          this.levelIndex,
+          combatCfg,
+          {
+            waveNum: 1,
+            totalWaves: this.roomTotalWaves,
+            playerPos: this.player,
+          }
+        );
+        this.prevWaveSpawnKeys = res.spawnKeys;
+        this.prevWaveEnemyCount = res.count;
         this.sound.setMusicMode('combat');
         if (roomNode.type === ROOM_TYPES.PORTAL) {
-          this.showAnnouncement('SALA DEL PORTAL · ¡DESPEJA EL PASO!', 1.8);
+          this.showAnnouncement(
+            this.roomTotalWaves > 1
+              ? `SALA DEL PORTAL · OLEADA 1 / ${this.roomTotalWaves}`
+              : 'SALA DEL PORTAL · ¡DESPEJA EL PASO!',
+            1.9
+          );
+        } else if (this.roomTotalWaves > 1) {
+          this.showAnnouncement(`⚔ SALA DE COMBATE · OLEADA 1 / ${this.roomTotalWaves}`, 1.7);
         }
       }
     } else {
@@ -1111,18 +1170,23 @@ export class GameEngine {
   }
 
   /**
-   * Standalone Blood Challenge Room ("Sala del Desafío de Sangre") — Wave 2 Victory Judgment:
-   * Awards bonus Essence & Run Coins, then rolls 42% Epic/Legendary Weapon | 36% Rare+ Blessing Altar | 22% NOTHING!
+   * Standalone Blood Challenge Room ("Sala del Desafío de Sangre") — Final Wave Victory Judgment:
+   * Awards bonus Essence & Run Coins scaled by waves cleared, then rolls 42% Weapon | 36% Blessing | 22% NOTHING!
    */
   _resolveBloodChallengeVictory(forcedRoll = null) {
     this.roomsCleared += 1;
-    this.addRunEssence(24 + this.biomeIndex * 10);
-    const bonusGold = randInt(10, 18);
+    const waveBonus = Math.max(0, this.roomTotalWaves - 2);
+    this.addRunEssence(24 + this.biomeIndex * 10 + waveBonus * 8);
+    const bonusGold = randInt(10, 18) + waveBonus * 5;
     this.addRunGold(bonusGold);
     this.dungeon.unlockClearRewards();
     this.dungeon.dimChallengeSeal();
     if (this.dungeon.roomNode) {
-      this.dungeon.roomNode.challengeData = { wave: 2, resolved: true };
+      this.dungeon.roomNode.challengeData = {
+        wave: this.roomTotalWaves,
+        totalWaves: this.roomTotalWaves,
+        resolved: true,
+      };
     }
     this.sound.setMusicMode('sanctuary');
 
@@ -1156,6 +1220,127 @@ export class GameEngine {
     this.spawnFloatingText(0, 2.35, 0, 'LA ARENA NO CONCEDE PREMIO', 'dmg');
     this.showAnnouncement('⚔ ¡SOBREVIVISTE... PERO LA ARENA NO CONCEDE RECOMPENSA!', 2.7);
     return 'nothing';
+  }
+
+  /**
+   * Queues the next wave inside a multi-wave COMBAT, PORTAL or CHALLENGE room:
+   * Pre-picks distinct spawn positions away from the player & previous wave, emitting clear floor telegraphs.
+   */
+  _queueNextRoomWave(rType, combatCfg) {
+    const nextWave = this.roomWave + 1;
+    const isChallenge = rType === ROOM_TYPES.CHALLENGE;
+    const nextCount = isChallenge
+      ? this.enemyManager.computeChallengeWaveCount(this.biomeIndex, nextWave, combatCfg, this.prevWaveEnemyCount)
+      : this.enemyManager.computeRoomWaveCount(
+          this.biomeIndex,
+          this.levelIndex,
+          combatCfg,
+          nextWave,
+          this.roomTotalWaves,
+          this.prevWaveEnemyCount
+        );
+
+    this.pendingWavePoints = this.enemyManager.selectWaveSpawnPoints(
+      this.dungeon,
+      nextCount,
+      this.player,
+      this.prevWaveSpawnKeys
+    );
+    this.roomWaveDelay = 0.95;
+
+    // Emit crisp floor telegraph rings right where the incoming wave will materialize!
+    const ringCol = isChallenge ? 0xff3b5c : 0xffb740;
+    for (const pt of this.pendingWavePoints) {
+      this.combat.spawnShockwave(pt.x, pt.z, 1.35, ringCol, 0.9);
+    }
+    this.sound.playTrapWarning();
+
+    const isFinal = nextWave >= this.roomTotalWaves;
+    const prefix = isChallenge ? '⚔ DESAFÍO' : '⚔ OLEADA';
+    this.showAnnouncement(
+      isFinal
+        ? `${prefix} ${this.roomWave} / ${this.roomTotalWaves} SUPERADA · ¡OLEADA FINAL EN CAMINO!`
+        : `${prefix} ${this.roomWave} / ${this.roomTotalWaves} SUPERADA · ¡REFUERZOS EN CAMINO!`,
+      1.5
+    );
+  }
+
+  /**
+   * Executes the queued wave once the brief telegraph timer ends:
+   * 1) Randomly deploys 1–2 destructible traps (65% chance) safely away from player
+   * 2) Materializes the new wave's enemies at fresh positions with arrival VFX
+   */
+  _spawnQueuedRoomWave(rType, combatCfg) {
+    this.roomWave += 1;
+    const isChallenge = rType === ROOM_TYPES.CHALLENGE;
+
+    // 1) Random destructible traps can appear at the start of a new wave!
+    const spawnedTraps = this.dungeon.trapManager.spawnWaveDestructibleTraps(
+      this.dungeon,
+      this.biomeIndex,
+      this.player,
+      this
+    );
+
+    // 2) Materialize wave enemies at telegraphed / fresh positions with varied count
+    const spawnOpts = {
+      waveNum: this.roomWave,
+      totalWaves: this.roomTotalWaves,
+      playerPos: this.player,
+      prevSpawnKeys: this.prevWaveSpawnKeys,
+      prevWaveCount: this.prevWaveEnemyCount,
+      preselectedPoints: this.pendingWavePoints,
+    };
+
+    const res = isChallenge
+      ? this.enemyManager.spawnBloodChallengeWave(
+          this.dungeon,
+          this.biomeIndex,
+          this.roomWave,
+          combatCfg,
+          this.player,
+          spawnOpts
+        )
+      : this.enemyManager.spawnRoomEnemies(
+          this.dungeon,
+          this.biomeIndex,
+          this.levelIndex,
+          combatCfg,
+          spawnOpts
+        );
+
+    this.prevWaveSpawnKeys = res.spawnKeys;
+    this.prevWaveEnemyCount = res.count;
+    this.pendingWavePoints = [];
+
+    // 3) Arrival FX on each spawned enemy
+    const arrivalCol = isChallenge ? 0xff3b5c : 0xffe066;
+    for (const pt of res.points) {
+      this.combat.spawnShockwave(pt.x, pt.z, 1.45, arrivalCol, 0.34);
+      this.combat.spawnParticles(pt.x, 0.85, pt.z, arrivalCol, 7, 4.8, 0.95);
+    }
+    if (isChallenge) {
+      this.combat.spawnShockwave(0, 0, 5.4, 0xff3b5c, 0.52);
+    }
+    this.sound.playAbilityCast();
+
+    const isFinal = this.roomWave >= this.roomTotalWaves;
+    const trapNote = spawnedTraps > 0 ? ' · ¡TRAMPAS DESPLEGADAS!' : '';
+    if (isChallenge) {
+      this.showAnnouncement(
+        isFinal
+          ? `⚔ ¡OLEADA FINAL ${this.roomWave} / ${this.roomTotalWaves}! ¡ÉLITES EN CAMINO!${trapNote}`
+          : `⚔ DESAFÍO · OLEADA ${this.roomWave} / ${this.roomTotalWaves}${trapNote}`,
+        2.2
+      );
+    } else {
+      this.showAnnouncement(
+        isFinal
+          ? `⚔ ¡OLEADA FINAL ${this.roomWave} / ${this.roomTotalWaves}!${trapNote}`
+          : `⚔ OLEADA ${this.roomWave} / ${this.roomTotalWaves} · ¡REFUERZOS!${trapNote}`,
+        2.0
+      );
+    }
   }
 
   // ==================== FIXED-TIMESTEP MAIN LOOP ====================
@@ -1245,47 +1430,32 @@ export class GameEngine {
     this.combat.update(dt);
     this.dungeon.update(dt, this.elapsedTime);
 
-    // Blood Challenge Room Wave 2 delay countdown
-    if (this.challengeWaveDelay > 0) {
-      this.challengeWaveDelay -= dt;
-      if (
-        this.challengeWaveDelay <= 0 &&
-        !this.dungeon.cleared &&
-        this.dungeon.roomNode?.type === ROOM_TYPES.CHALLENGE
-      ) {
-        this.challengeWave = 2;
-        this.enemyManager.spawnBloodChallengeWave(
-          this.dungeon,
-          this.biomeIndex,
-          2,
-          combatCfg,
-          this.player
-        );
-        this.combat.spawnShockwave(0, 0, 5.4, 0xff3b5c, 0.55);
-        this.sound.playAbilityCast();
-        this.showAnnouncement('⚔ ¡OLEADA FINAL 2 / 2! ¡ÉLITES EN CAMINO!', 2.3);
+    const rType = this.dungeon.roomNode?.type;
+
+    // Multi-wave telegraph countdown (applies to COMBAT, PORTAL & CHALLENGE rooms)
+    if (this.roomWaveDelay > 0) {
+      this.roomWaveDelay -= dt;
+      if (this.roomWaveDelay <= 0 && !this.dungeon.cleared && !this.dungeon.isBossRoom) {
+        this._spawnQueuedRoomWave(rType, combatCfg);
       }
     }
 
-    // Check room clear condition -> unlocks doors and rewards!
-    if (!this.dungeon.cleared) {
+    // Check wave transition OR final room clear condition -> unlocks doors and rewards!
+    if (!this.dungeon.cleared && this.roomWaveDelay <= 0) {
       const aliveCount = this.enemyManager.getAliveCount() + (boss && boss.alive ? 1 : 0);
       if (aliveCount === 0) {
-        if (this.dungeon.roomNode?.type === ROOM_TYPES.CHALLENGE) {
-          if (this.challengeWave === 1 && this.challengeWaveDelay <= 0) {
-            this.challengeWaveDelay = 0.85;
-            this.sound.playTrapWarning();
-            this.showAnnouncement('⚔ ¡OLEADA 1 SUPERADA! PREPÁRATE PARA LA OLEADA 2...', 1.6);
-          } else if (this.challengeWave >= 2 && this.challengeWaveDelay <= 0) {
-            this._resolveBloodChallengeVictory();
-          }
+        if (!this.dungeon.isBossRoom && this.roomWave > 0 && this.roomWave < this.roomTotalWaves) {
+          this._queueNextRoomWave(rType, combatCfg);
+        } else if (rType === ROOM_TYPES.CHALLENGE) {
+          this._resolveBloodChallengeVictory();
         } else {
           this.roomsCleared += 1;
-          this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4);
+          const multiWaveEssence = Math.max(0, this.roomTotalWaves - 1) * 6;
+          this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4 + multiWaveEssence);
           this.dungeon.unlockClearRewards();
           if (!this.dungeon.isBossRoom) {
             this.sound.playChestOpen();
-            if (this.dungeon.roomNode?.type === ROOM_TYPES.PORTAL && !this.dungeon.blessingAltar) {
+            if (rType === ROOM_TYPES.PORTAL && !this.dungeon.blessingAltar) {
               const baPos = this.dungeon.gridToWorld(
                 Math.floor(this.dungeon.cols / 2) + 2,
                 Math.floor(this.dungeon.rows / 2) - 1
@@ -1338,7 +1508,8 @@ export class GameEngine {
       this.runEssence,
       combatCfg.label,
       this.runGold,
-      this.challengeWave
+      this.roomWave,
+      this.roomTotalWaves
     );
     this.touchControls.syncVisibility(this.state, Boolean(near));
 

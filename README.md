@@ -13,9 +13,10 @@
   - Se desbloquea al Ascender al menos 1 Dios a su Forma Suprema.
   - **Torre Infinita**: escalada sin fin por ciclos de 9 pisos (3 biomas + 3 jefes repetibles) con escalado creciente de enemigos, trampas, élites y récord de piso máximo.
   - **Niveles de Tormento I–V**: modificadores de dificultad acumulables aplicables a Campaña o Torre con hasta **+250% Esencia Divina** y Bendiciones de Jefe **Épicas+** en Tormento V.
-- **Mapas procedurales por secciones y 3 Biomas Míticos**:
-  - *Ruinas del Olimpo Solar*, *Bosque de Esporas Élficas* y *Forja de Obsidiana Abisal*, cada uno dividido en 3 pisos (`X-1`, `X-2` con sala de portal y `X-3` con jefe titán) y densidad elevada de enemigos (`5–7`, `6–8` y `7–10` base por sala).
-  - Generación aleatoria de grafos conectados de `7–9` salas con minimapa con niebla de guerra, cierre de puertas en combate y persistencia del estado de cada sala visitada.
+- **Mapas procedurales por secciones, 3 Biomas Míticos y Oleadas por Sala (`1–4` rondas)**:
+  - *Ruinas del Olimpo Solar*, *Bosque de Esporas Élficas* y *Forja de Obsidiana Abisal*, cada uno dividido en 3 pisos (`X-1`, `X-2` con sala de portal y `X-3` con jefe titán) y densidad elevada de enemigos (`5–7`, `6–8` y `7–10` base por oleada).
+  - Las salas de **Combate (`COMBAT`)** y **Portal (`PORTAL`)** generan progresivamente **`1–2` oleadas** (Bioma 1), **`1–3`** (Bioma 2) y **`2–4`** (Bioma 3 / Torre Ciclo 2+) en puntos y cantidades distintas con anillos de aviso en el suelo antes de cada ronda.
+  - Generación aleatoria de grafos conectados de `7–9` salas con minimapa con niebla de guerra, cierre de puertas en combate hasta limpiar todas las oleadas y persistencia del estado de cada sala visitada.
 - **Economía exigente de Doble Moneda**:
   - **Monedas de Incursión (`🪙 ORO`)**: moneda exclusiva dentro de cada partida para comprar en el Mercader del Olimpo; se reinicia a `0` al morir o terminar la run.
   - **Esencia Divina (`◈ ESENCIA`)**: moneda permanente conservada en el Santuario para mejorar dioses, forjar armas y ascender.
@@ -24,11 +25,11 @@
   - **12 Bendiciones por incursión** elegidas 1 entre 3 en Altares de Bendiciones (Portal, Jefe, Altar de Riesgo o Desafío de Sangre) y visibles en el HUD.
   - **Mercader del Olimpo (`SHOP`, 58% por piso)**: acepta solo `🪙 ORO` con precios que inflan por profundidad de piso; con un 52% de probabilidad ofrece **1 única bendición al azar** visible por su icono sobre el pedestal (se adquiere directamente sin lista de elección).
   - **Altar de Riesgo (`ALTAR`, 48% por piso)**: *Pacto de Sangre Permanente* que reduce **`-1 ♥` tu Vida Máxima de forma irreversible** toda la run (`6 → 5 → 4...`) a cambio de grandes recompensas… o un `22%` de **no recibir nada**.
-  - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **2 oleadas intensas con Élites**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
-- **9 Trampas interactivas (generales y por bioma)**:
+  - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **`2–4` oleadas élite progresivas**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
+- **9 Trampas interactivas (generales, por bioma y refuerzos de oleada)**:
   - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* y *Runa Explosiva*.
   - **Exclusivas por bioma**: *Obelisco Solar Giratorio* y *Sello de Rayo Celestial* (Olimpo), *Vaina de Esporas Tóxicas* y *Raíces Espinosas* (Bosque), *Géiser de Magma* y *Sierra de Obsidiana en Riel* (Forja).
-  - Dañan tanto al jugador como a enemigos; varias son destructibles y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
+  - Dañan tanto al jugador como a enemigos; varias son destructibles, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
 - **Game Feel, legibilidad en combate y 60 FPS**:
   - Halos hostiles en proyectiles enemigos, telegraph de suelo en embestidas de jefes, marcas de fase `30%/60%` en barra de jefe, micro *hit-stop*, destellos de disparo, rotura de escudo cristalina, pulso de vida crítica y racha de bajas rápidas (`🔥 ×N RACHA`), todo sobre Web Audio procedural y *object pooling*.
 

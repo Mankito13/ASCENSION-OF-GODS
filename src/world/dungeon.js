@@ -710,25 +710,44 @@ export class DungeonRoom {
     this.trapManager.buildForRoom(this, biomeIndex, roomNode, extraTraps);
 
     // 11) Collect valid enemy spawn points safely away from walls, crates, traps, altars, braziers, and doorway entry
-    for (let r = 2; r < this.rows - 2; r++) {
-      for (let c = 2; c < this.cols - 2; c++) {
-        if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
-        const pos = this.gridToWorld(c, r);
-        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 5.2) continue;
-        if (this.riskAltar && Math.hypot(pos.x - this.riskAltar.x, pos.z - this.riskAltar.z) < 2.6) continue;
-        if (
-          this.challengeSeal &&
-          this.challengeSeal.pillars.some(([px, pz]) => Math.hypot(pos.x - px, pos.z - pz) < 1.85)
-        ) {
-          continue;
+    this.spawnPoints = this.getValidWaveSpawnPoints(this.playerSpawn, 5.2);
+  }
+
+  /**
+   * Dynamically computes all valid floor spawn points away from the player's CURRENT position,
+   * living crates, living traps, altars, and Blood Challenge braziers (for Waves 1–4).
+   */
+  getValidWaveSpawnPoints(playerPos = null, minPlayerDist = 4.6) {
+    const collect = (minDist) => {
+      const list = [];
+      for (let r = 2; r < this.rows - 2; r++) {
+        for (let c = 2; c < this.cols - 2; c++) {
+          if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
+          const pos = this.gridToWorld(c, r);
+          if (playerPos && Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z) < minDist) continue;
+          if (this.riskAltar && Math.hypot(pos.x - this.riskAltar.x, pos.z - this.riskAltar.z) < 2.6) continue;
+          if (this.blessingAltar && Math.hypot(pos.x - this.blessingAltar.x, pos.z - this.blessingAltar.z) < 2.4) continue;
+          if (
+            this.challengeSeal &&
+            this.challengeSeal.pillars.some(([px, pz]) => Math.hypot(pos.x - px, pos.z - pz) < 1.85)
+          ) {
+            continue;
+          }
+          const hitsCrate = this.crates.some((cr) => cr.alive && Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
+          const hitsTrap = this.trapManager.traps.some(
+            (tr) => tr.alive && Math.hypot(tr.x - pos.x, tr.z - pos.z) < 1.85
+          );
+          if (!hitsCrate && !hitsTrap) list.push(pos);
         }
-        const hitsCrate = this.crates.some((cr) => cr.alive && Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
-        const hitsTrap = this.trapManager.traps.some(
-          (tr) => tr.alive && Math.hypot(tr.x - pos.x, tr.z - pos.z) < 1.85
-        );
-        if (!hitsCrate && !hitsTrap) this.spawnPoints.push(pos);
       }
+      return list;
+    };
+
+    let pts = collect(minPlayerDist);
+    if (pts.length < 6 && minPlayerDist > 3.0) {
+      pts = collect(3.0);
     }
+    return pts;
   }
 
   _buildShopRoom(biomeIndex, roomNode, floorDepth = 0, ownedBlessingIds = new Set()) {

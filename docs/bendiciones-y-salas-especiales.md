@@ -96,17 +96,17 @@ Sala especial de sacrificio irreversible presidida por un altar de obsidiana y r
 Nueva sala especial de combate extremo separada del Altar de Riesgo, diseñada como una arena de supervivencia de alta intensidad.
 
 ### Reglas de generación y activación
-- **Aparición probabilística**: **54% de probabilidad** por piso (`floorMap.js`), nunca reemplaza las `≥ 2` salas mínimas de combate ni tiene trampas adicionales.
+- **Aparición probabilística**: **54% de probabilidad** por piso (`floorMap.js`), nunca reemplaza las `≥ 2` salas mínimas de combate y comienza sin trampas iniciales.
 - **Identificación visual**: icono `⚔` dorado sobre fondo carmesí oscuro en el minimapa, sello rúnico rojo giratorio en el centro del suelo y 4 braseros rituales de obsidiana con llamas en las diagonales (`createBloodChallengeSealMesh`).
-- **Activación automática al entrar**: en cuanto el jugador cruza la puerta de una sala `CHALLENGE` sin completar, las puertas se sellan automáticamente (`doorsLocked = true`) y comienza la **Oleada 1 / 2**.
+- **Activación automática al entrar**: en cuanto el jugador cruza la puerta de una sala `CHALLENGE` sin completar, las puertas se sellan automáticamente (`doorsLocked = true`) y comienza la **Oleada 1 / N**.
 
-### Estructura de las 2 Oleadas (`spawnBloodChallengeWave` en `src/entities/enemiesAI.js`)
-- **Oleada 1 / 2**: `6 + biomeIndex × 2 + extraEnemies` enemigos, incluyendo **al menos 1 Élite garantizado** (y más en biomas avanzados o Difícil/Tormento).
-- **Pausa breve (`0.85 s`)**: al limpiar la Oleada 1, el HUD anuncia la transición manteniendo las puertas cerradas.
-- **Oleada 2 / 2 (Final)**: `7 + biomeIndex × 2 + extraEnemies` enemigos con **al menos `2 + biomeIndex` Élites garantizados** y mayor proporción de arquetipos élite, siempre generados a distancia segura (`≥ 4.6 m`) del jugador.
+### Estructura de las 2 a 4 Oleadas Élite (`spawnBloodChallengeWave` en `src/entities/enemiesAI.js`)
+- **Cantidad progresiva de oleadas**: **2–3** en Bioma 1, **2–4** en Bioma 2 y **3–4** en Bioma 3 o Torre Infinita Ciclo 2+.
+- **Puntos y cantidades variables por oleada**: cada oleada genera un número distinto de enemigos (`4 + waveNum + biomeIndex × 2` a `+3`, más modificadores de dificultad/Tormento) en posiciones frescas alejadas del jugador y de la oleada anterior, con **Élites garantizados crecientes** (`1 + floor(waveNum / 2) + (biomeIndex >= 2 ? 1 : 0)`).
+- **Telegraph (`0.95 s`) y trampas destructibles**: antes de cada nueva oleada aparecen anillos carmesí en el suelo sobre los puntos de aparición y existe un **65% de probabilidad** de que surjan `1–2` trampas destructibles del bioma al azar.
 
 ### Juicio de la Arena al sobrevivir (`_resolveBloodChallengeVictory`)
-Al derrotar a la Oleada 2, las puertas se abren, las llamas de los braseros se extinguen (`dimChallengeSeal`), se entrega la recompensa base (`24 + biomeIndex × 10 ◈` y `10–18 🪙`) y se tira el premio principal:
+Al derrotar la oleada final, las puertas se abren, las llamas de los braseros se extinguen (`dimChallengeSeal`), se entrega la recompensa base escalada por oleadas (`24 + biomeIndex × 10 + (totalWaves - 2) × 8 ◈` y `10–18 + (totalWaves - 2) × 5 🪙`) y se tira el premio principal:
 
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|

@@ -37,7 +37,24 @@ Una incursión de campaña consta de **3 biomas consecutivos**, cada uno dividid
   - `WALL (1)`: bloque biselado sólido (detiene movimiento y proyectiles).
   - `WATER (2)`: pozo empotrado temático (Agua Sagrada / Esporas / Magma); bloquea el paso, pero los proyectiles vuelan por encima.
   - `BUSH (3)`: arbustos de conos facetados en sierra; otorga velocidad extra a Zephyrion y activa detección táctica de Seleneira.
-- **Bloqueo de combate y persistencia**: al entrar en una sala sin despejar (`COMBAT`, `PORTAL`, `BOSS` o `CHALLENGE`), las barreras de puerta coral-rojo se cierran (`setDoorsLocked(true)`) hasta derrotar a todos los enemigos (incluyendo ambas oleadas en `CHALLENGE`). Al salir y regresar a una sala ya visitada, `saveStateToNode()` preserva cajas rotas, cofres abiertos, pociones, armas dejadas en el suelo, trampas destruidas/detonadas, artículos comprados al Mercader y el estado de altares y desafíos.
+- **Bloqueo de combate y persistencia**: al entrar en una sala sin despejar (`COMBAT`, `PORTAL`, `BOSS` o `CHALLENGE`), las barreras de puerta coral-rojo se cierran (`setDoorsLocked(true)`) hasta derrotar a todas las oleadas de la sala. Al salir y regresar a una sala ya visitada, `saveStateToNode()` preserva cajas rotas, cofres abiertos, pociones, armas dejadas en el suelo, trampas destruidas/detonadas (incluidas las aparecidas durante oleadas), artículos comprados al Mercader y el estado de altares y desafíos.
+
+---
+
+## 2b. Sistema de Oleadas en Salas de Enemigos (`rollRoomWaveCount` y `EnemyManager`)
+
+Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)** o **Desafío de Sangre (`CHALLENGE`)**, el motor determina progresivamente entre **1 y 4 rondas (oleadas)** dentro de la misma sala:
+
+| Tipo de sala | Bioma 1 (Olimpo) | Bioma 2 (Bosque) | Bioma 3 (Forja) / Torre Ciclo 2+ |
+|---|---:|---:|---:|
+| **Combate (`COMBAT`) y Portal (`PORTAL`)** | **`1 – 2`** oleadas | **`1 – 3`** oleadas | **`2 – 4`** oleadas |
+| **Desafío de Sangre (`CHALLENGE`)** | **`2 – 3`** oleadas élite | **`2 – 4`** oleadas élite | **`3 – 4`** oleadas élite |
+
+### Mecánicas por transición de oleada (`_queueNextRoomWave` y `_spawnQueuedRoomWave`)
+- **Puntos y cantidades distintas por ronda**: al liquidar a todos los enemigos de una oleada, `selectWaveSpawnPoints()` selecciona puntos frescos evitando repetir los de la oleada anterior (`prevWaveSpawnKeys`) y manteniéndose a distancia segura del jugador (`≥ 4.6 m`), mientras `computeRoomWaveCount()` / `computeChallengeWaveCount()` varían activamente la cantidad de enemigos entre rondas consecutivas e incrementan ligeramente la presencia de Élites (`+18%` peso por oleada).
+- **Aviso breve con telegraph en el suelo (`0.95 s`)**: antes de materializar la nueva oleada, suenan alertas, el HUD mantiene el contador (`🔒 ⚔ Ol.X/Y` o `Desafío X/Y`) y aparecen anillos dorados/carmesí exactamente sobre los puntos donde surgirán los refuerzos.
+- **Trampas destructibles aleatorias al inicio de cada nueva oleada**: al comenzar la Oleada 2, 3 o 4 existe un **65% de probabilidad** de desplegar **`1–2` trampas destructibles al azar** (ver [`trampas.md`](./trampas.md)).
+- **Recompensa adicional**: despejar salas de múltiples oleadas concede `+6 ◈` extra por cada oleada adicional en `COMBAT`/`PORTAL`, y `+5 🪙` / `+8 ◈` por oleada adicional (por encima de 2) en `CHALLENGE`.
 
 ---
 

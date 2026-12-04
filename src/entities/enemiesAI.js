@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createEnemyModel, setHitFlash } from './models.js';
-import { dist2D, angleBetween, randRange, pickRandom } from '../core/math.js';
+import { dist2D, angleBetween, randRange, randInt, pickRandom } from '../core/math.js';
 
 export class Enemy {
   constructor(def, x, z, diffSettings, biomeIndex, scene) {
@@ -370,26 +370,155 @@ export class EnemyManager {
     this.enemies.length = 0;
   }
 
-  spawnRoomEnemies(dungeon, biomeIndex, levelIndex, diffSettings) {
+  _pointKey(pt) {
+    return `${Math.round(pt.x)},${Math.round(pt.z)}`;
+  }
+
+  /**
+   * Computes a varied enemy count for a normal COMBAT / PORTAL room wave (1–4 waves).
+   * Actively avoids repeating the exact same count back-to-back across waves.
+   */
+  computeRoomWaveCount(biomeIndex, levelIndex, diffSettings, waveNum = 1, totalWaves = 1, prevWaveCount = 0) {
+    const biome = getBiome(biomeIndex);
+    const [baseMin, baseMax] = biome.enemyCountRange || [5, 7];
+    const levelBonus = levelIndex;
+    const extra = diffSettings.extraEnemies || 0;
+
+    let minC = totalWaves > 1 ? Math.max(3, baseMin - 1) : baseMin;
+    let maxC = baseMax + (waveNum >= 3 ? 1 : 0);
+    minC += levelBonus + extra;
+    maxC += levelBonus + extra;
+
+    let count = randInt(minC, maxC);
+    if (prevWaveCount > 0 && count === prevWaveCount && maxC > minC) {
+      if (count < maxC && (count === minC || Math.random() < 0.55)) count += 1;
+      else count -= 1;
+    }
+    return Math.max(3, count);
+  }
+
+  /**
+   * Computes a varied enemy count for a Blood Challenge elite wave (2–4 waves).
+   */
+  computeChallengeWaveCount(biomeIndex, waveNum, diffSettings, prevWaveCount = 0) {
+    const minC = Math.max(5, 4 + waveNum + biomeIndex * 2 + (diffSettings.extraEnemies || 0));
+    const maxC = minC + 3;
+    let count = randInt(minC, maxC);
+    if (prevWaveCount > 0 && count === prevWaveCount) {
+      count = count < maxC ? count + 1 : count - 1;
+    }
+    return count;
+  }
+
+  /**
+   * Picks `desiredCount` distinct floor spawn points safely away from `playerPos`,
+   * strongly preferring fresh positions NOT used in `prevSpawnKeys`!
+   */
+  selectWaveSpawnPoints(dungeon, desiredCount, playerPos = null, prevSpawnKeys = null) {
+    const allValid = dungeon.getValidWaveSpawnPoints
+      ? dungeon.getValidWaveSpawnPoints(playerPos, 4.6)
+      : [...dungeon.spawnPoints];
+
+    const fresh = [];
+    const reused = [];
+    for (const pt of allValid) {
+      if (prevSpawnKeys && prevSpawnKeys.has(this._pointKey(pt))) reused.push(pt);
+      else fresh.push(pt);
+    }
+
+    fresh.sort(() => Math.random() - 0.5);
+    reused.sort(() => Math.random() - 0.5);
+    const ordered = [...fresh, ...reused];
+
+    const chosen = [];
+    const target = Math.min(Math.max(2, desiredCount), ordered.length);
+
+    // First pass: prefer spatial spread (>= 1.8m apart) so enemies surround the arena naturally
+    for (const pt of ordered) {
+      if (chosen.length >= target) break;
+      const tooClose = chosen.some((c) => dist2D(c.x, c.z, pt.x, pt.z) < 1.8);
+      if (!tooClose) chosen.push(pt);
+    }
+    // Second pass fallback if room is very dense
+    if (chosen.length < target) {
+      for (const pt of ordered) {
+        if (chosen.length >= target) break;
+        if (!chosen.includes(pt)) chosen.push(pt);
+      }
+    }
+    return chosen;
+  }
+
+  /**
+   * Sanitizes preselected telegraph points right before spawning so no enemy appears
+   * on top of a player who walked onto a spot or a freshly materialized wave trap.
+   */
+  _resolveFinalSpawnPoints(dungeon, desiredCount, playerPos, prevSpawnKeys, preselectedPoints) {
+    let points = [];
+    if (Array.isArray(preselectedPoints) && preselectedPoints.length > 0) {
+      for (const pt of preselectedPoints) {
+        const hitPlayer = playerPos && dist2D(pt.x, pt.z, playerPos.x, playerPos.z) < 2.2;
+        const hitTrap = dungeon.trapManager.traps.some(
+          (tr) => tr.alive && dist2D(tr.x, tr.z, pt.x, pt.z) < 1.8
+        );
+        const hitCrate = dungeon.crates.some(
+          (cr) => cr.alive && dist2D(cr.x, cr.z, pt.x, pt.z) < 1.4
+        );
+        if (!hitPlayer && !hitTrap && !hitCrate) points.push(pt);
+      }
+    }
+
+    const needed = Math.max(2, desiredCount);
+    if (points.length < needed) {
+      const usedKeys = new Set(points.map((p) => this._pointKey(p)));
+      const combinedAvoid = new Set([...(prevSpawnKeys || []), ...usedKeys]);
+      const extras = this.selectWaveSpawnPoints(dungeon, needed, playerPos, combinedAvoid);
+      for (const ep of extras) {
+        if (points.length >= needed) break;
+        if (!usedKeys.has(this._pointKey(ep))) {
+          points.push(ep);
+          usedKeys.add(this._pointKey(ep));
+        }
+      }
+    }
+    return points;
+  }
+
+  spawnRoomEnemies(dungeon, biomeIndex, levelIndex, diffSettings, opts = {}) {
     this.clearAll();
-    if (dungeon.isBossRoom || dungeon.cleared) return;
+    if (dungeon.isBossRoom || dungeon.cleared) return { count: 0, points: [], spawnKeys: new Set() };
+
+    const {
+      waveNum = 1,
+      totalWaves = 1,
+      playerPos = null,
+      prevSpawnKeys = null,
+      prevWaveCount = 0,
+      preselectedPoints = null,
+    } = opts;
 
     const biome = getBiome(biomeIndex);
-    const [minC, maxC] = biome.enemyCountRange || [3, 5];
-    const levelBonus = levelIndex; // +0 on X-1, +1 on X-2, +2 on X-3
-    const randomCount =
-      Math.floor(randRange(minC, maxC + 1)) + levelBonus + (diffSettings.extraEnemies || 0);
+    const desiredCount =
+      preselectedPoints && preselectedPoints.length > 0
+        ? preselectedPoints.length
+        : this.computeRoomWaveCount(biomeIndex, levelIndex, diffSettings, waveNum, totalWaves, prevWaveCount);
 
-    const points = [...dungeon.spawnPoints].sort(() => Math.random() - 0.5);
-    const spawnTotal = Math.min(Math.max(2, randomCount), points.length);
+    const points = this._resolveFinalSpawnPoints(
+      dungeon,
+      desiredCount,
+      playerPos,
+      prevSpawnKeys,
+      preselectedPoints
+    );
 
-    // Scale elite weights (tougher early presence + amplified on Torment III-V & high Tower cycles!)
-    const eliteMult = diffSettings.eliteWeightMult || 1.0;
+    // Scale elite weights (ramps subtly across waves + amplified on Torment III-V & high Tower cycles!)
+    const waveEliteBoost = 1 + Math.max(0, waveNum - 1) * 0.18;
+    const eliteMult = (diffSettings.eliteWeightMult || 1.0) * waveEliteBoost;
     const weightedPool = biome.enemyPool.map((entry) => {
       const def = ENEMY_TYPES[entry.id];
       let w = entry.weight;
       if (def.isElite) {
-        if (biomeIndex === 0 && levelIndex === 0 && eliteMult <= 1.0) w *= 0.55;
+        if (biomeIndex === 0 && levelIndex === 0 && waveNum === 1 && eliteMult <= 1.0) w *= 0.55;
         else w *= eliteMult;
       }
       return { id: entry.id, weight: w };
@@ -406,13 +535,17 @@ export class EnemyManager {
       return weightedPool[0].id;
     };
 
-    for (let i = 0; i < spawnTotal; i++) {
-      const pt = points[i];
+    const spawnKeys = new Set();
+    const spawnedPoints = [];
+    for (const pt of points) {
       const typeId = pickWeighted();
       const def = ENEMY_TYPES[typeId];
       if (!def) continue;
       this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
+      spawnKeys.add(this._pointKey(pt));
+      spawnedPoints.push(pt);
     }
+    return { count: spawnedPoints.length, points: spawnedPoints, spawnKeys };
   }
 
   spawnMinion(typeId, x, z, diffSettings, biomeIndex) {
@@ -426,40 +559,54 @@ export class EnemyManager {
   }
 
   /**
-   * Spawns an intense wave for the standalone Blood Challenge special room (Wave 1 or Wave 2).
-   * Higher enemy count than normal combat rooms with guaranteed biome Elites!
+   * Spawns an intense wave for the standalone Blood Challenge special room (Waves 1–4).
+   * Higher enemy count than normal combat rooms with escalating guaranteed biome Elites!
    */
-  spawnBloodChallengeWave(dungeon, biomeIndex, waveNum, diffSettings, playerPos = null) {
+  spawnBloodChallengeWave(dungeon, biomeIndex, waveNum, diffSettings, playerPos = null, opts = {}) {
     this.clearAll();
+    const { prevSpawnKeys = null, prevWaveCount = 0, preselectedPoints = null } = opts;
+
     const biome = getBiome(biomeIndex);
     const elites = biome.enemyPool.filter((e) => ENEMY_TYPES[e.id]?.isElite);
     const normals = biome.enemyPool.filter((e) => !ENEMY_TYPES[e.id]?.isElite);
 
-    const baseCount = (waveNum === 1 ? 6 : 7) + biomeIndex * 2 + (diffSettings.extraEnemies || 0);
-    const guaranteedElites = waveNum === 1 ? 1 + (biomeIndex >= 2 ? 1 : 0) : 2 + (biomeIndex >= 1 ? 1 : 0);
+    const desiredCount =
+      preselectedPoints && preselectedPoints.length > 0
+        ? preselectedPoints.length
+        : this.computeChallengeWaveCount(biomeIndex, waveNum, diffSettings, prevWaveCount);
 
-    // Pick spawn points safely away from player's current position so Wave 2 never spawns on top of the player
-    let points = [...dungeon.spawnPoints];
-    if (playerPos) {
-      const safe = points.filter((pt) => dist2D(pt.x, pt.z, playerPos.x, playerPos.z) >= 4.6);
-      if (safe.length >= 4) points = safe;
-    }
-    points.sort(() => Math.random() - 0.5);
+    const guaranteedElites = Math.min(
+      desiredCount,
+      1 + Math.floor(waveNum / 2) + (biomeIndex >= 2 ? 1 : 0)
+    );
+    const extraEliteChance = Math.min(0.55, 0.20 + (waveNum - 1) * 0.11);
 
-    const spawnTotal = Math.min(Math.max(4, baseCount), points.length);
-    for (let i = 0; i < spawnTotal; i++) {
+    const points = this._resolveFinalSpawnPoints(
+      dungeon,
+      desiredCount,
+      playerPos,
+      prevSpawnKeys,
+      preselectedPoints
+    );
+
+    const spawnKeys = new Set();
+    const spawnedPoints = [];
+    for (let i = 0; i < points.length; i++) {
       const pt = points[i];
       let chosenId;
       if (i < guaranteedElites && elites.length > 0) {
         chosenId = pickRandom(elites).id;
       } else {
-        const useElite = elites.length > 0 && Math.random() < (waveNum === 2 ? 0.34 : 0.22);
+        const useElite = elites.length > 0 && Math.random() < extraEliteChance;
         chosenId = useElite ? pickRandom(elites).id : pickRandom(normals)?.id || biome.enemyPool[0].id;
       }
       const def = ENEMY_TYPES[chosenId];
       if (!def) continue;
       this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
+      spawnKeys.add(this._pointKey(pt));
+      spawnedPoints.push(pt);
     }
+    return { count: spawnedPoints.length, points: spawnedPoints, spawnKeys };
   }
 
   getAliveCount() {

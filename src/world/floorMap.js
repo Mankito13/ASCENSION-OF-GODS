@@ -55,7 +55,8 @@ export class FloorMap {
       groundPotionsData: [],  // [{ x, z, kind }]
       shopItems: null,        // Merchant pedestals state for SHOP rooms
       altarData: null,        // Risk Altar state { used } for ALTAR rooms
-      challengeData: null,    // Blood Challenge 2-wave state { wave, resolved } for CHALLENGE rooms
+      challengeData: null,    // Blood Challenge multi-wave state { wave, totalWaves, resolved } for CHALLENGE rooms
+      totalWaves: null,       // Rolled wave count (1–4 COMBAT/PORTAL, 2–4 CHALLENGE)
       blessingAltarData: null,// Blessing Altar state { x, z, used, minRarity }
       healShrineUsed: false,
       hasHealShrine: false,

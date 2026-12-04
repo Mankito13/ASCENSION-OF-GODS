@@ -88,8 +88,25 @@
 
 ---
 
-## 4. Distribución por tipo de sala (`_generateSpecs`)
+## 4. Distribución inicial por tipo de sala (`_generateSpecs`)
 
-- **Salas `START` y `TREASURE`**: `0` trampas.
-- **Salas `COMBAT` y `PORTAL`**: `4` a `5` trampas combinando las **2 trampas signature del bioma actual** + **2–3 trampas generales/del bioma**, respetando separación mínima de `2.8 m` entre trampas.
-- **Salas `BOSS`**: `2` trampas temáticas del bioma colocadas en los flancos exteriores (nunca en el centro del jefe ni en las puertas).
+- **Salas `START`, `TREASURE`, `SHOP`, `ALTAR` y `CHALLENGE`**: `0` trampas iniciales al entrar (en `CHALLENGE`, pueden aparecer trampas destructibles durante las oleadas 2–4).
+- **Salas `COMBAT` y `PORTAL`**: `4` a `5` trampas (+ trampas extra en Tormento/Ciclo 2+) combinando las **2 trampas signature del bioma actual** + **2–3 trampas generales/del bioma**, respetando separación mínima de `2.8 m` entre trampas.
+- **Salas `BOSS`**: `2` trampas temáticas del bioma (+ hasta `2` extra en Tormento) colocadas en los flancos exteriores (nunca en el centro del jefe ni en las puertas).
+
+---
+
+## 5. Aparición aleatoria de trampas destructibles entre oleadas (`spawnWaveDestructibleTraps`)
+
+Al comenzar cada nueva oleada (**Oleada 2, 3 o 4**) dentro de una sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)** o **Desafío de Sangre (`CHALLENGE`)**, el motor puede desplegar nuevas trampas **exclusivamente destructibles**:
+
+- **Probabilidad y cantidad**: **65% de probabilidad** por oleada nueva de generar **`1` o `2` trampas destructibles al azar** (hasta un tope máximo de `6` trampas destructibles vivas por sala para evitar saturación).
+- **Catálogo elegible por bioma**:
+  - **Bioma 1 (Olimpo Solar)**: *Tótem Lanzadardos* (`dart_totem`), *Runa Explosiva* (`explosive_rune`) y *Obelisco Solar* (`solar_obelisk`).
+  - **Bioma 2 (Bosque de Esporas)**: *Tótem Lanzadardos* (`dart_totem`), *Runa Explosiva* (`explosive_rune`) y *Vaina de Esporas* (`spore_pod`).
+  - **Bioma 3 (Forja de Obsidiana)**: *Tótem Lanzadardos* (`dart_totem`) y *Runa Explosiva* (`explosive_rune`).
+- **Seguridad y materialización justa**:
+  - Siempre se colocan a **`≥ 3.4 m` del jugador**, `≥ 2.4 m` de otras trampas vivas y fuera de puertas, centro y cajas.
+  - Al aparecer ejecutan una animación de materialización (`spawnWarmup = 0.78 s`) con onda de choque, partículas y aviso flotante `¡TRAMPA!`, durante la cual no infligen daño (los *Obeliscos Solares* inician su rayo apuntando en dirección opuesta al jugador).
+  - Se registran en `roomNode.trapsData` para conservar su estado (destruida, detonada o persistente) al salir y volver a la sala.
+

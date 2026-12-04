@@ -169,7 +169,7 @@ export class HUDManager {
     this.activeFloats.length = 0;
   }
 
-  update(dt, player, dungeon, enemies, boss, interactLabel, runEssence, diffLabel, runGold = 0, challengeWave = 0) {
+  update(dt, player, dungeon, enemies, boss, interactLabel, runEssence, diffLabel, runGold = 0, roomWave = 0, roomTotalWaves = 1) {
     // FX fade timers
     if (this._vignetteTimer > 0) {
       this._vignetteTimer -= dt;
@@ -270,8 +270,13 @@ export class HUDManager {
     const rType = dungeon.roomNode?.type;
     const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
     if (rType === ROOM_TYPES.CHALLENGE && !dungeon.cleared) {
-      const wNum = Math.max(1, challengeWave || 1);
-      this.elRoomStatus.textContent = `🔒 ⚔ Desafío ${wNum}/2 (${remaining})`;
+      const wNum = Math.max(1, roomWave || 1);
+      const wTot = Math.max(2, roomTotalWaves || 2);
+      this.elRoomStatus.textContent = `🔒 ⚔ Desafío ${wNum}/${wTot} (${remaining})`;
+      this.elRoomStatus.classList.remove('cleared');
+    } else if (!dungeon.cleared && !dungeon.isBossRoom && roomTotalWaves > 1) {
+      const wNum = Math.max(1, roomWave || 1);
+      this.elRoomStatus.textContent = `🔒 ⚔ Ol.${wNum}/${roomTotalWaves} (${remaining})`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (remaining > 0) {
       this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ JEFE' : `🔒 ⚔ ${remaining}`;
