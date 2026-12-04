@@ -1,14 +1,18 @@
-// 3D Sanctuary Floating Diorama Island showcasing the selected God
-// Matches the low-poly faceted sticker aesthetic: chamfered warm-sand floating island,
-// terracotta cliff underside, dark-outlined pedestal disc, chunky crate, stylized plants,
-// mint crystal clusters, and scattered pebbles over a teal topographic backdrop.
+// 3D Sanctuary / Title Screen: Floating Mythic Olympus Acropolis Diorama
+// Combines the Greek/Olympus temple theme (fluted marble & gold columns, broken ruin pillar,
+// sacred temple fire braziers, laurel urns, floating celestial crystals, puffy clouds)
+// with the crisp flat-shaded low-poly + thick dark-navy outline art style.
+// Columns strictly frame a back amphitheater arc so the selected God is NEVER obstructed.
 
 import * as THREE from 'three';
 import {
   createGodModel,
   createWeaponMesh,
-  createCrateMesh,
-  createStylizedPlantMesh,
+  createOlympusColumnMesh,
+  createBrokenColumnMesh,
+  createTempleBrazierMesh,
+  createLaurelUrnMesh,
+  createCloudClusterMesh,
   createCrystalClusterMesh,
   createToonMat,
   createVertexToonMat,
@@ -29,19 +33,20 @@ export class SanctuaryScene {
     this.time = 0;
     this.popTimer = 0;
     this.userYawOffset = 0;
-    this.userDragging = false;
+    this.braziers = [];
+    this.floatingCrystals = [];
+    this.clouds = [];
 
     this.group.add(this.dioramaGroup);
-    this._buildDiorama();
+    this._buildOlympusDiorama();
   }
 
-  _buildDiorama() {
-    // 1) Chamfered Floating Sand Island Platform (octagonal-ish wide hexagon/octagon slab)
-    // Built with ExtrudeGeometry so the rounded-bevel silhouette looks razor sharp!
+  _buildOlympusDiorama() {
+    // 1) Floating Chamfered Marble & Gold Olympus Terrace Platform
     const shape = new THREE.Shape();
-    const rx = 3.95;
-    const rz = 2.75;
-    const ch = 0.92; // generous corner chamfer
+    const rx = 4.25;
+    const rz = 3.05;
+    const ch = 1.05;
     shape.moveTo(-rx + ch, -rz);
     shape.lineTo(rx - ch, -rz);
     shape.lineTo(rx, -rz + ch);
@@ -52,7 +57,7 @@ export class SanctuaryScene {
     shape.lineTo(-rx, -rz + ch);
     shape.closePath();
 
-    // Top warm sand deck slab
+    // Sunlit ivory-cream marble upper deck
     const topGeo = new THREE.ExtrudeGeometry(shape, {
       depth: 0.34,
       bevelEnabled: true,
@@ -61,116 +66,197 @@ export class SanctuaryScene {
       bevelSegments: 1,
     });
     topGeo.rotateX(Math.PI / 2);
-    const sandTopMat = createToonMat(0xf4c476);
-    const sandSlab = addOutline(new THREE.Mesh(topGeo, sandTopMat), 0.085, INK_HEX);
-    sandSlab.position.y = 0.0;
-    sandSlab.receiveShadow = true;
-    this.dioramaGroup.add(sandSlab);
+    const marbleDeck = addOutline(new THREE.Mesh(topGeo, createToonMat(0xf1e6cc)), 0.085, INK_HEX);
+    marbleDeck.position.y = 0.0;
+    marbleDeck.receiveShadow = true;
+    this.dioramaGroup.add(marbleDeck);
 
-    // Thick terracotta / sandstone cliff base beneath the sand slab
-    const baseGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.96,
+    // Warm sunlit golden-sand temple courtyard inlay (high contrast against bright ivory marble columns & braziers!)
+    const inlayGeo = new THREE.ShapeGeometry(shape);
+    inlayGeo.rotateX(-Math.PI / 2);
+    inlayGeo.scale(0.86, 1.0, 0.84);
+    const inlay = new THREE.Mesh(inlayGeo, createToonMat(0xe5bd72));
+    inlay.position.y = 0.086;
+    inlay.receiveShadow = true;
+    this.dioramaGroup.add(inlay);
+
+    // Golden-ochre sculpted stone cornice & floating Olympus cliff underside
+    const corniceGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.24,
+      bevelEnabled: false,
+    });
+    corniceGeo.rotateX(Math.PI / 2);
+    corniceGeo.scale(0.985, 1.0, 0.98);
+    const cornice = addOutline(new THREE.Mesh(corniceGeo, createToonMat(0xe6b95c)), 0.082, INK_HEX);
+    cornice.position.y = -0.34;
+    this.dioramaGroup.add(cornice);
+
+    const cliffGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.92,
       bevelEnabled: true,
       bevelThickness: 0.12,
       bevelSize: 0.06,
       bevelSegments: 1,
     });
-    baseGeo.rotateX(Math.PI / 2);
-    baseGeo.scale(0.965, 1.0, 0.955);
-    const cliffMat = createToonMat(0xb5623a);
-    const cliffBase = addOutline(new THREE.Mesh(baseGeo, cliffMat), 0.09, INK_HEX);
-    cliffBase.position.y = -0.34;
+    cliffGeo.rotateX(Math.PI / 2);
+    cliffGeo.scale(0.94, 1.0, 0.93);
+    const cliffBase = addOutline(new THREE.Mesh(cliffGeo, createToonMat(0x9e7d62)), 0.088, INK_HEX);
+    cliffBase.position.y = -0.58;
     this.dioramaGroup.add(cliffBase);
 
-    // Lower dark-terracotta stone underbelly block
     const bellyGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.55,
+      depth: 0.56,
       bevelEnabled: false,
     });
     bellyGeo.rotateX(Math.PI / 2);
-    bellyGeo.scale(0.84, 1.0, 0.82);
-    const bellyMat = createToonMat(0x7c3e26);
-    const belly = addOutline(new THREE.Mesh(bellyGeo, bellyMat), 0.08, INK_HEX);
-    belly.position.y = -1.28;
+    bellyGeo.scale(0.78, 1.0, 0.76);
+    const belly = addOutline(new THREE.Mesh(bellyGeo, createToonMat(0x6d5648)), 0.08, INK_HEX);
+    belly.position.y = -1.50;
     this.dioramaGroup.add(belly);
 
-    // 2) Raised Flat Pedestal Disc directly under the God (clean matte tan sand + crisp thick dark outline)
-    const pedGeo = new THREE.CylinderGeometry(1.42, 1.54, 0.20, 14);
-    const pedMat = createToonMat(0xcfa15c);
-    const pedDisc = addOutline(new THREE.Mesh(pedGeo, pedMat), 0.072, INK_HEX);
-    pedDisc.position.set(0.0, 0.14, 0.18);
-    pedDisc.receiveShadow = true;
-    this.dioramaGroup.add(pedDisc);
+    // 2) Raised Stepped Bright Ivory Marble & Gold Pedestal Altar
+    const pedStep = addOutline(
+      new THREE.Mesh(new THREE.CylinderGeometry(1.56, 1.66, 0.16, 14), createToonMat(0xf5efe0)),
+      0.058,
+      INK_HEX
+    );
+    pedStep.position.set(0.0, 0.17, 0.28);
+    pedStep.receiveShadow = true;
+    this.dioramaGroup.add(pedStep);
 
-    // Subtle crisp inner sand bevel cap (no blurry neon halo!)
-    const pedCapGeo = new THREE.CylinderGeometry(1.26, 1.32, 0.05, 14);
-    const pedCap = new THREE.Mesh(pedCapGeo, createToonMat(0xdcb26c));
-    pedCap.position.set(0.0, 0.25, 0.18);
+    const pedGoldRim = addOutline(
+      new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.44, 0.14, 14), createToonMat(0xf2c14e)),
+      0.054,
+      INK_HEX
+    );
+    pedGoldRim.position.set(0.0, 0.29, 0.28);
+    pedGoldRim.receiveShadow = true;
+    this.dioramaGroup.add(pedGoldRim);
+
+    const pedCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.22, 1.26, 0.05, 14),
+      createToonMat(0xfaf5e8)
+    );
+    pedCap.position.set(0.0, 0.37, 0.28);
     pedCap.receiveShadow = true;
     this.dioramaGroup.add(pedCap);
 
-    // 3) Signature Diorama Props framing the God (exact visual balance of reference Images 1-3!)
-    // Left stylized plant with coral blossom
-    const plantLeft = createStylizedPlantMesh(0.95);
-    plantLeft.position.set(-2.22, 0.08, -0.32);
-    plantLeft.rotation.y = 0.45;
-    this.dioramaGroup.add(plantLeft);
+    // 3) Heroic Olympus Fluted Columns in a BACK Amphitheater Arc (clean headroom beneath top UI!)
+    const colBackLeftOuter = createOlympusColumnMesh(3.05);
+    colBackLeftOuter.position.set(-3.05, 0.095, -1.10);
+    this.dioramaGroup.add(colBackLeftOuter);
 
-    // Right smaller stylized plant
-    const plantRight = createStylizedPlantMesh(0.64);
-    plantRight.position.set(2.96, 0.08, 0.10);
-    plantRight.rotation.y = -0.5;
-    this.dioramaGroup.add(plantRight);
+    const colBackLeftInner = createOlympusColumnMesh(3.05);
+    colBackLeftInner.position.set(-1.75, 0.095, -2.02);
+    this.dioramaGroup.add(colBackLeftInner);
 
-    // Back-right iconic chunky wooden crate
-    const crate = createCrateMesh(0.96);
-    crate.position.set(1.94, 0.70, -0.62);
-    crate.rotation.y = -0.14;
-    this.dioramaGroup.add(crate);
+    // Marble & gold Greek temple architrave lintel spanning the two back-left columns!
+    const lintelParts = [
+      { g: PRIM.box(), c: 0xf2e9d2, p: [0, 0, 0], s: [2.48, 0.34, 0.90] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.21, 0], s: [2.60, 0.13, 1.00] },
+    ];
+    const lintel = new THREE.Mesh(mergeParts(lintelParts), createVertexToonMat());
+    lintel.position.set(-2.40, 3.28, -1.56);
+    lintel.rotation.y = Math.atan2(-2.02 - -1.10, -1.75 - -3.05) * -1;
+    lintel.castShadow = true;
+    addOutline(lintel, 0.052, INK_HEX);
+    this.dioramaGroup.add(lintel);
 
-    // Foreground faceted mint crystal clusters
-    const crystalL = createCrystalClusterMesh(0.76);
-    crystalL.position.set(-1.72, 0.08, 1.38);
+    // Tall back-right column
+    const colBackRight = createOlympusColumnMesh(3.18);
+    colBackRight.position.set(2.05, 0.095, -1.92);
+    this.dioramaGroup.add(colBackRight);
+
+    // Fractured ruin column stump on right flank (classic mythic Acropolis silhouette!)
+    const brokenCol = createBrokenColumnMesh(1.48);
+    brokenCol.position.set(3.02, 0.095, -0.58);
+    brokenCol.rotation.y = -0.35;
+    this.dioramaGroup.add(brokenCol);
+
+    // 4) Sacred Olympus Temple Braziers, Laurel Urns & Celestial Crystals
+    const brazierL = createTempleBrazierMesh(0.86);
+    brazierL.position.set(-2.48, 0.095, 0.65);
+    this.dioramaGroup.add(brazierL);
+    this.braziers.push({ flame: brazierL.userData.flame, phase: 0.0 });
+
+    const brazierR = createTempleBrazierMesh(0.74);
+    brazierR.position.set(2.68, 0.095, 0.72);
+    this.dioramaGroup.add(brazierR);
+    this.braziers.push({ flame: brazierR.userData.flame, phase: 2.1 });
+
+    // Lush Olympus marble & gold laurel urn framing right-midground
+    const urnR = createLaurelUrnMesh(0.82);
+    urnR.position.set(2.22, 0.095, -0.45);
+    urnR.rotation.y = -0.4;
+    this.dioramaGroup.add(urnR);
+
+    // Foreground celestial mint crystals tucked near the marble edge
+    const crystalL = createCrystalClusterMesh(0.62);
+    crystalL.position.set(-1.82, 0.095, 1.72);
     crystalL.rotation.y = 0.5;
     this.dioramaGroup.add(crystalL);
 
-    const crystalR = createCrystalClusterMesh(1.06);
-    crystalR.position.set(2.38, 0.08, 1.12);
-    crystalR.rotation.y = -0.7;
+    const crystalR = createCrystalClusterMesh(0.78);
+    crystalR.position.set(1.96, 0.095, 1.56);
+    crystalR.rotation.y = -0.6;
     this.dioramaGroup.add(crystalR);
-    this.crystals = [
-      { mesh: crystalL, baseY: 0.08, phase: 0.0 },
-      { mesh: crystalR, baseY: 0.08, phase: 1.8 },
-    ];
 
-    // Scattered low-poly pebble chips around the pedestal
-    const pebbleSpots = [
-      [-1.32, 0.85, 0.24, 0.3], [-1.05, 1.24, 0.18, 1.2], [-1.52, 0.45, 0.15, 2.1],
-      [-0.65, 1.68, 0.22, 0.7], [-0.35, 1.82, 0.14, 1.9], [1.28, 1.35, 0.20, 0.5],
-      [1.62, 0.82, 0.16, 2.4], [0.95, 1.66, 0.15, 1.1], [-1.92, -1.15, 0.22, 0.4],
+    // Floating celestial diamond crystals flanking the temple columns cleanly outside the God's crown
+    const floatSpecs = [
+      { x: -1.25, y: 2.55, z: -2.15, sc: 0.36, phase: 0.4 },
+      { x: 1.48, y: 2.62, z: -2.02, sc: 0.38, phase: 2.2 },
     ];
-    const pebbleParts = pebbleSpots.map(([px, pz, sc, rot]) => ({
+    for (const fs of floatSpecs) {
+      const fMat = createToonMat(0x63e6be, 0x35c49e, 0.32);
+      const gem = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(fs.sc, 0), fMat), 0.042, INK_HEX);
+      gem.position.set(fs.x, fs.y, fs.z);
+      this.dioramaGroup.add(gem);
+      this.floatingCrystals.push({ mesh: gem, baseY: fs.y, phase: fs.phase });
+    }
+
+    // Scattered tiny ivory-marble temple stones sitting cleanly atop the marble deck
+    const rubbleSpots = [
+      [-1.50, 1.12, 0.20, 0.3], [-1.12, 1.54, 0.16, 1.2], [-0.55, 2.02, 0.18, 0.8],
+      [1.38, 1.48, 0.18, 0.6], [2.46, -0.02, 0.22, 1.8], [2.78, 0.14, 0.16, 2.3],
+      [-2.15, -0.35, 0.18, 0.9], [0.95, 1.92, 0.15, 1.4],
+    ];
+    const rubbleParts = rubbleSpots.map(([px, pz, sc, rot]) => ({
       g: PRIM.dodeca(),
-      c: 0xb57c46,
-      p: [px, 0.11, pz],
-      r: [0.2, rot, 0.15],
+      c: 0xba854d,
+      p: [px, 0.145, pz],
+      r: [0.18, rot, 0.14],
       s: [sc * 1.3, sc * 0.65, sc],
     }));
-    const pebbles = new THREE.Mesh(mergeParts(pebbleParts), createVertexToonMat());
-    pebbles.receiveShadow = true;
-    addOutline(pebbles, 0.025, INK_HEX);
-    this.dioramaGroup.add(pebbles);
+    const rubble = new THREE.Mesh(mergeParts(rubbleParts), createVertexToonMat());
+    rubble.receiveShadow = true;
+    addOutline(rubble, 0.024, INK_HEX);
+    this.dioramaGroup.add(rubble);
 
-    // Subtle warm showcase key light
-    this.heroLight = new THREE.PointLight(0xffe9b8, 1.3, 14);
-    this.heroLight.position.set(-1.5, 4.4, 3.8);
+    // 5) Chunky Faceted Low-Poly Olympus Clouds gently drifting around the island flanks!
+    const cloudSpecs = [
+      { x: -4.15, y: -0.95, z: 0.85, sc: 1.05, rot: 0.25, phase: 0.0 },
+      { x: 4.35, y: -0.82, z: -0.45, sc: 1.15, rot: -0.35, phase: 1.7 },
+      { x: 3.15, y: -1.35, z: 2.35, sc: 0.82, rot: 0.18, phase: 3.1 },
+      { x: -2.85, y: 0.85, z: -3.25, sc: 0.92, rot: -0.15, phase: 4.4 },
+    ];
+    for (const cs of cloudSpecs) {
+      const cloud = createCloudClusterMesh(cs.sc);
+      cloud.position.set(cs.x, cs.y, cs.z);
+      cloud.rotation.y = cs.rot;
+      this.dioramaGroup.add(cloud);
+      this.clouds.push({ mesh: cloud, baseY: cs.y, baseX: cs.x, phase: cs.phase });
+    }
+
+    // Warm golden Olympus showcase light
+    this.heroLight = new THREE.PointLight(0xffe9b8, 1.35, 15);
+    this.heroLight.position.set(-1.4, 4.6, 3.9);
     this.dioramaGroup.add(this.heroLight);
 
-    // Slight gentle tilt of the island platform for dynamic 3/4 framing
-    this.dioramaGroup.rotation.y = -0.14;
+    // Slight dynamic 3/4 island orientation
+    this.dioramaGroup.rotation.y = -0.13;
 
-    // God stands centered on the raised pedestal disc
-    this.showcaseGroup.position.set(0.0, 0.24, 0.18);
+    // God stands proudly centered on the raised marble & gold altar disc
+    this.showcaseGroup.position.set(0.0, 0.385, 0.28);
     this.dioramaGroup.add(this.showcaseGroup);
   }
 
@@ -213,7 +299,7 @@ export class SanctuaryScene {
     const wMesh = createWeaponMesh(weapon.id, weapon.color);
     this.currentGodModel.weaponPivot.add(wMesh);
 
-    // Hide the gameplay ground disc inside the Sanctuary diorama (pedestal disc serves as base!)
+    // Hide gameplay ground rings on the marble altar pedestal
     if (this.currentGodModel.shadowBlob) this.currentGodModel.shadowBlob.visible = false;
     if (this.currentGodModel.auraRing) this.currentGodModel.auraRing.visible = false;
 
@@ -233,8 +319,28 @@ export class SanctuaryScene {
   update(dt) {
     this.time += dt;
 
-    // Subtle magical float of the entire diorama island
-    this.dioramaGroup.position.y = Math.sin(this.time * 1.4) * 0.06;
+    // Gentle floating breath of the entire Olympus island
+    this.dioramaGroup.position.y = Math.sin(this.time * 1.25) * 0.06;
+
+    // Sacred brazier flames flicker playfully
+    for (const br of this.braziers) {
+      if (!br.flame) continue;
+      const flicker = 1.0 + Math.sin(this.time * 7.5 + br.phase) * 0.09;
+      br.flame.scale.set(1.0, flicker, 1.0);
+      br.flame.rotation.y += dt * 1.4;
+    }
+
+    // Floating celestial crystals bob & rotate beside columns
+    for (const fc of this.floatingCrystals) {
+      fc.mesh.position.y = fc.baseY + Math.sin(this.time * 2.1 + fc.phase) * 0.18;
+      fc.mesh.rotation.y += dt * 1.3;
+    }
+
+    // Low-poly clouds drift smoothly around the floating island
+    for (const cl of this.clouds) {
+      cl.mesh.position.y = cl.baseY + Math.sin(this.time * 0.9 + cl.phase) * 0.12;
+      cl.mesh.position.x = cl.baseX + Math.cos(this.time * 0.45 + cl.phase) * 0.14;
+    }
 
     if (this.currentGodModel) {
       if (this.popTimer > 0) {
@@ -246,7 +352,6 @@ export class SanctuaryScene {
         this.currentGodModel.root.scale.setScalar(1.42);
       }
 
-      // Gentle breathing idle + subtle sway around the 3/4 hero pose (or user's dragged angle)
       this.currentGodModel.root.rotation.y = this.userYawOffset + Math.sin(this.time * 0.85) * 0.14;
       this.currentGodModel.bodyGroup.position.y = Math.sin(this.time * 3.1) * 0.045;
     }

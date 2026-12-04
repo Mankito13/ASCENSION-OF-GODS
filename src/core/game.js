@@ -754,12 +754,12 @@ export class GameEngine {
     const isTitle = this.state === GAME_STATES.TITLE;
     const narrow = window.innerWidth < 900;
 
-    // Frame the floating diorama cleanly on the right side so Title & Sanctuary left UI never overlap the God!
-    const targetX = narrow ? 0.0 : isTitle ? -2.25 + Math.sin(t) * 0.45 : -2.42;
-    const targetY = narrow ? 5.6 : isTitle ? 4.95 : 4.85;
-    const targetZ = narrow ? 10.6 : isTitle ? 9.15 : 8.95;
-    const lookX = narrow ? 0.0 : isTitle ? -2.15 : -2.35;
-    const lookY = isTitle ? 1.1 : 1.08;
+    // Frame the floating Olympus diorama cleanly on the right with headroom below the top bar!
+    const targetX = narrow ? 0.0 : isTitle ? -2.35 + Math.sin(t) * 0.42 : -2.52;
+    const targetY = narrow ? 5.8 : isTitle ? 5.20 : 5.15;
+    const targetZ = narrow ? 11.0 : isTitle ? 9.75 : 9.60;
+    const lookX = narrow ? 0.0 : isTitle ? -2.25 : -2.42;
+    const lookY = isTitle ? 1.35 : 1.36;
 
     this.camera.position.x = damp(this.camera.position.x, targetX, 6, dt);
     this.camera.position.y = damp(this.camera.position.y, targetY, 6, dt);

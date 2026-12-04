@@ -1206,7 +1206,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 148px;
+  min-width: 162px;
   padding: 7px 11px 7px 13px;
   border-radius: 10px;
   background: var(--panel-deep);
@@ -1262,13 +1262,13 @@ kbd {
 }
 
 .weapon-slot-name {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 900;
   color: var(--cream);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 120px;
+  max-width: 152px;
 }
 
 .mana-chip {

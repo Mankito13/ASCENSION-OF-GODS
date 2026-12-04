@@ -182,16 +182,115 @@ export function setHitFlash(group, active) {
 
 /**
  * Creates a distinct chunky stylized low-poly 3D weapon mesh for holding in hand.
+ * Starter weapons forged to Level 5 (`*_lv5`) transform into ornate Divine Evolved models!
  * Faces along +Z (matching aim direction).
  */
 export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
   const g = new THREE.Group();
+  const isEvolved = weaponId.endsWith('_lv5');
   const darkMetal = 0x2d3a49;
+  const obsidian = 0x2c2530;
   const wood = 0x7c4f2b;
-  const gold = 0xf4c860;
+  const gold = 0xf4c85a;
+  const brightGold = 0xffe27a;
   const cream = 0xf6e7c1;
 
-  if (weaponId.includes('kronar') || weaponId.includes('halberd')) {
+  if (weaponId === 'starter_kronar_lv5') {
+    // EVOLVED Nv.5 KRONAR — Martillo Sísmico Divino: giant gilded warhammer with seismic cores & crown spikes
+    const parts = [
+      { g: PRIM.cyl(8), c: obsidian, p: [0, 0, 0.28], r: [Math.PI / 2, 0, 0], s: [0.18, 1.32, 0.18] },
+      { g: PRIM.octa(), c: brightGold, p: [0, 0, -0.34], s: [0.26, 0.26, 0.26] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.56], r: [Math.PI / 2, 0, 0], s: [0.28, 0.16, 0.28] },
+      // Massive double-headed basalt & gold warhammer block
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.94], s: [0.86, 0.56, 0.56] },
+      { g: PRIM.box(), c: gold, p: [0, 0, 0.94], s: [0.92, 0.36, 0.42] },
+      { g: PRIM.box(), c: 0xeb9c3f, p: [0, 0, 0.94], s: [0.30, 0.62, 0.62] },
+      // Glowing seismic strike plates on both hammer faces + front impact crest
+      { g: PRIM.bevelBox(), c: brightGold, p: [-0.46, 0, 0.94], r: [0, 0, Math.PI / 2], s: [0.44, 0.12, 0.44] },
+      { g: PRIM.bevelBox(), c: brightGold, p: [0.46, 0, 0.94], r: [0, 0, Math.PI / 2], s: [0.44, 0.12, 0.44] },
+      { g: PRIM.octa(), c: cream, p: [0, 0, 1.28], s: [0.34, 0.34, 0.28] },
+      // Top golden crown spikes
+      { g: PRIM.cone(4), c: brightGold, p: [-0.26, 0.42, 0.94], s: [0.20, 0.34, 0.20] },
+      { g: PRIM.cone(4), c: brightGold, p: [0.26, 0.42, 0.94], s: [0.20, 0.34, 0.20] },
+      { g: PRIM.cone(4), c: cream, p: [0, 0.48, 0.94], s: [0.22, 0.42, 0.22] },
+    ];
+    g.add(buildPartMesh(parts, 0.044, true, 0xffae2b, 0.14));
+  } else if (weaponId === 'starter_seleneira_lv5') {
+    // EVOLVED Nv.5 SELENEIRA — Arpón Estelar Supremo: gilded twin-crescent celestial railbow + floating star prism
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0.04, 0.48], s: [0.28, 0.30, 1.40] },
+      { g: PRIM.box(), c: gold, p: [0, 0.04, 0.56], s: [0.32, 0.14, 1.05] },
+      // Radiant starlight lance barrel tip
+      { g: PRIM.cone(4), c: 0x9cfaff, p: [0, 0.04, 1.34], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.30, 0.48, 0.30] },
+      // Sweeping twin crescent bow-wings (golden base + luminous aqua tips!)
+      { g: PRIM.box(), c: gold, p: [-0.34, 0.04, 0.80], r: [0, 0.46, 0], s: [0.46, 0.14, 0.16] },
+      { g: PRIM.box(), c: gold, p: [0.34, 0.04, 0.80], r: [0, -0.46, 0], s: [0.46, 0.14, 0.16] },
+      { g: PRIM.cone(4), c: 0x7ef5ff, p: [-0.62, 0.04, 0.58], r: [-Math.PI / 2, 0, 0.65], s: [0.18, 0.52, 0.16] },
+      { g: PRIM.cone(4), c: 0x7ef5ff, p: [0.62, 0.04, 0.58], r: [-Math.PI / 2, 0, -0.65], s: [0.18, 0.52, 0.16] },
+      // Elevated starlight crystal rail sight
+      { g: PRIM.box(), c: gold, p: [0, 0.24, 0.38], s: [0.14, 0.14, 0.44] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.40, 0.42], s: [0.24, 0.26, 0.36] },
+      { g: PRIM.box(), c: darkMetal, p: [0, -0.15, 0.04], s: [0.24, 0.26, 0.32] },
+    ];
+    g.add(buildPartMesh(parts, 0.042, true, 0x6ae8ff, 0.16));
+  } else if (weaponId === 'starter_vulkanox_lv5') {
+    // EVOLVED Nv.5 VULKANOX — Cañón Volcánico Cataclismo: armored crimson-gold siege mortar with spiked magma crown
+    const parts = [
+      { g: PRIM.cyl(10, 0.56, 0.50), c: obsidian, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.74, 0.84, 0.74] },
+      { g: PRIM.cyl(10, 0.58, 0.52), c: 0xd9382e, p: [0, 0, 0.40], r: [Math.PI / 2, 0, 0], s: [0.78, 0.30, 0.78] },
+      // Flared golden-magma crown muzzle ring
+      { g: PRIM.cyl(10, 0.62, 0.54), c: gold, p: [0, 0, 0.74], r: [Math.PI / 2, 0, 0], s: [0.84, 0.28, 0.84] },
+      { g: PRIM.cyl(10, 0.54, 0.54), c: 0xff6b2b, p: [0, 0, 0.84], r: [Math.PI / 2, 0, 0], s: [0.76, 0.12, 0.76] },
+      // 4 spiked obsidian & ember heat-vent fins around the barrel
+      { g: PRIM.cone(4), c: 0xff8c2b, p: [0, 0.44, 0.64], r: [0.35, 0, 0], s: [0.20, 0.38, 0.24] },
+      { g: PRIM.cone(4), c: 0xff8c2b, p: [0, -0.44, 0.64], r: [-0.35, 0, Math.PI], s: [0.20, 0.38, 0.24] },
+      { g: PRIM.cone(4), c: 0xff8c2b, p: [0.44, 0, 0.64], r: [0, 0, -Math.PI / 2], s: [0.20, 0.38, 0.24] },
+      { g: PRIM.cone(4), c: 0xff8c2b, p: [-0.44, 0, 0.64], r: [0, 0, Math.PI / 2], s: [0.20, 0.38, 0.24] },
+      // Twin dorsal glowing magma canisters
+      { g: PRIM.cyl(6), c: 0xffa630, p: [-0.20, 0.36, 0.16], r: [Math.PI / 2, 0, 0], s: [0.18, 0.48, 0.18] },
+      { g: PRIM.cyl(6), c: 0xffa630, p: [0.20, 0.36, 0.16], r: [Math.PI / 2, 0, 0], s: [0.18, 0.48, 0.18] },
+    ];
+    g.add(buildPartMesh(parts, 0.044, true, 0xff5a1f, 0.16));
+    const bore = new THREE.Mesh(
+      cachedGeometry('cannon_bore_lv5', () => new THREE.CylinderGeometry(0.27, 0.27, 0.09, 10)),
+      BORE_MAT
+    );
+    bore.rotation.x = Math.PI / 2;
+    bore.position.set(0, 0, 0.89);
+    bore.userData.noFlash = true;
+    g.add(bore);
+  } else if (weaponId === 'starter_zephyrion_lv5') {
+    // EVOLVED Nv.5 ZEPHYRION — Doble Filo Ciclónico: twin-pronged emerald & gold cyclone blade with storm crystal
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.06], s: [0.22, 0.24, 0.40] },
+      // Winged golden storm crossguard
+      { g: PRIM.box(), c: gold, p: [0, 0, 0.30], s: [0.58, 0.18, 0.16] },
+      { g: PRIM.cone(4), c: brightGold, p: [-0.34, 0, 0.38], r: [0, 0, 0.75], s: [0.16, 0.36, 0.14] },
+      { g: PRIM.cone(4), c: brightGold, p: [0.34, 0, 0.38], r: [0, 0, -0.75], s: [0.16, 0.36, 0.14] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.06, 0.34], s: [0.22, 0.22, 0.22] },
+      // Long razor-emerald primary blade + swept golden-lime secondary dorsal edge!
+      { g: PRIM.cone(4), c: 0x6dffcc, p: [0, 0, 0.96], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.46, 1.28, 0.20] },
+      { g: PRIM.cone(4), c: 0xc2ff5e, p: [0.16, 0.08, 0.78], r: [Math.PI / 2 - 0.12, Math.PI / 4, -0.25], s: [0.24, 0.88, 0.14] },
+      { g: PRIM.box(), c: cream, p: [0, 0, 0.68], s: [0.12, 0.10, 0.68] },
+    ];
+    g.add(buildPartMesh(parts, 0.042, true, 0x42f59b, 0.16));
+  } else if (weaponId === 'starter_sylvana_lv5') {
+    // EVOLVED Nv.5 SYLVANA — Cetro del Árbol Sagrado: gilded ancient scepter with blooming lotus petals & glowing crystal halo
+    const parts = [
+      { g: PRIM.cyl(8), c: 0x6e4226, p: [0, 0, 0.34], r: [Math.PI / 2, 0, 0], s: [0.16, 1.32, 0.16] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.12], r: [Math.PI / 2, 0, 0], s: [0.24, 0.14, 0.24] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.84], r: [Math.PI / 2, 0, 0], s: [0.34, 0.18, 0.34] },
+      // 4 Blooming emerald & blossom-pink petal prongs cradling the sacred lotus orb
+      { g: PRIM.cone(4), c: 0x52c46b, p: [0, 0.26, 1.06], r: [0.7, 0, 0], s: [0.22, 0.46, 0.18] },
+      { g: PRIM.cone(4), c: 0x52c46b, p: [0, -0.26, 1.06], r: [Math.PI - 0.7, 0, 0], s: [0.22, 0.46, 0.18] },
+      { g: PRIM.cone(4), c: 0xf48fb8, p: [0.26, 0, 1.06], r: [0, 0, -0.85], s: [0.20, 0.44, 0.18] },
+      { g: PRIM.cone(4), c: 0xf48fb8, p: [-0.26, 0, 1.06], r: [0, 0, 0.85], s: [0.20, 0.44, 0.18] },
+      // Huge radiant crystal lotus orb + golden halo ring!
+      { g: PRIM.ico1(), c: 0x7eff9b, p: [0, 0, 1.24], s: [0.56, 0.56, 0.56] },
+      { g: PRIM.torus(10, 0.12), c: brightGold, p: [0, 0, 1.24], r: [0.4, 0.5, 0], s: [0.76, 0.76, 0.76] },
+    ];
+    g.add(buildPartMesh(parts, 0.042, true, 0x62f285, 0.18));
+  } else if (weaponId.includes('kronar') || weaponId.includes('halberd')) {
     // Chunky Basalt / Thunder Heavy Hammer
     const parts = [
       { g: PRIM.cyl(8), c: wood, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.16, 1.18, 0.16] },
@@ -207,21 +306,20 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
       { g: PRIM.box(), c: darkMetal, p: [0, 0.04, 0.44], s: [0.26, 0.28, 1.24] },
       { g: PRIM.box(), c: cream, p: [0, 0.04, 1.10], s: [0.24, 0.24, 0.24] },
       { g: PRIM.box(), c: colorHex, p: [0, 0.22, 0.34], s: [0.20, 0.16, 0.48] },
-      // Sleek tucked celestial energy fins on the rail sides
       { g: PRIM.box(), c: colorHex, p: [-0.22, 0.04, 0.72], r: [0, 0.28, 0], s: [0.24, 0.12, 0.14] },
       { g: PRIM.box(), c: colorHex, p: [0.22, 0.04, 0.72], r: [0, -0.28, 0], s: [0.24, 0.12, 0.14] },
       { g: PRIM.box(), c: darkMetal, p: [0, -0.14, 0.04], s: [0.24, 0.26, 0.30] },
     ];
     g.add(buildPartMesh(parts, 0.04));
   } else if (weaponId.includes('vulkanox') || weaponId.includes('mortar') || weaponId.includes('nova')) {
-    // Chunky Arm-Mounted Ember Mortar Cannon (Mecha-inspired stout cylindrical barrel!)
+    // Chunky Arm-Mounted Ember Mortar Cannon (crimson-obsidian & molten muzzle!)
     const parts = [
-      { g: PRIM.cyl(10, 0.52, 0.48), c: darkMetal, p: [0, 0, 0.24], r: [Math.PI / 2, 0, 0], s: [0.64, 0.72, 0.64] },
+      { g: PRIM.cyl(10, 0.52, 0.48), c: obsidian, p: [0, 0, 0.24], r: [Math.PI / 2, 0, 0], s: [0.64, 0.72, 0.64] },
+      { g: PRIM.cyl(10, 0.52, 0.52), c: 0xd93e34, p: [0, 0, 0.42], r: [Math.PI / 2, 0, 0], s: [0.68, 0.22, 0.68] },
       { g: PRIM.cyl(10, 0.52, 0.52), c: colorHex, p: [0, 0, 0.64], r: [Math.PI / 2, 0, 0], s: [0.72, 0.26, 0.72] },
       { g: PRIM.box(), c: gold, p: [0, 0.28, 0.26], s: [0.24, 0.12, 0.46] },
     ];
     g.add(buildPartMesh(parts, 0.044));
-    // Deep black hollow bore at muzzle front
     const bore = new THREE.Mesh(
       cachedGeometry('cannon_bore', () => new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10)),
       BORE_MAT
@@ -250,6 +348,7 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
     g.add(buildPartMesh(parts, 0.04));
   }
 
+  g.userData.isEvolved = isEvolved;
   return g;
 }
 
@@ -388,32 +487,36 @@ export function createGodModel(godId) {
     const visor = buildVisorGroup(1.38, 0.46, 0.66, 0.34);
     bodyGroup.add(torso, head, visor);
   } else if (godId === 'vulkanox') {
-    // VULKANOX — Artillero de Brasas: Mecha-inspired chunky bomber/forge god with glowing volcanic fuse flame & boiler pack!
+    // VULKANOX — Artillero de Brasas: fiery crimson-red & volcanic obsidian forge god with blazing flame plume & boiler pack!
     const torso = buildPartMesh(
       [
         { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.56, 0], s: [0.90, 0.34, 0.68] },
         { g: PRIM.cyl(8, 0.48, 0.50), c: pri, p: [0, 0.82, 0], s: [0.92, 0.44, 0.72] },
+        // Glowing golden-magma chest ember emblem
+        { g: PRIM.box(), c: trim, p: [0, 0.82, 0.34], s: [0.34, 0.22, 0.10] },
         // Volcanic furnace backpack with glowing ember core
         { g: PRIM.cyl(8, 0.45, 0.50), c: sec, p: [0, 0.86, -0.44], s: [0.56, 0.58, 0.46] },
-        { g: PRIM.ico0(), c: trim, p: [0, 1.18, -0.44], s: [0.30, 0.30, 0.30] },
-        // Chunky left armored fist
-        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.54, 0.72, 0.18], s: [0.30, 0.36, 0.36] },
+        { g: PRIM.ico0(), c: trim, p: [0, 1.18, -0.44], s: [0.32, 0.32, 0.32] },
+        // Chunky left armored obsidian fist with crimson shoulder trim
+        { g: PRIM.box(), c: sec, p: [-0.54, 0.72, 0.18], s: [0.30, 0.36, 0.36] },
+        { g: PRIM.box(), c: pri, p: [-0.52, 0.92, 0.04], s: [0.30, 0.16, 0.32] },
       ],
       0.048
     );
 
     const head = buildPartMesh(
       [
-        // Chunky obsidian dome + bright aqua-steel lower jaw/brow collar
+        // Chunky obsidian dome + vivid crimson-red armored brow band & jaw guard
         { g: PRIM.ico1(), c: sec, p: [0, 1.48, -0.02], s: [1.14, 1.04, 1.08] },
-        { g: PRIM.box(), c: pri, p: [0, 1.58, 0.24], s: [0.84, 0.20, 0.64] },
+        { g: PRIM.box(), c: pri, p: [0, 1.58, 0.24], s: [0.84, 0.22, 0.64] },
         { g: PRIM.box(), c: pri, p: [0, 1.18, 0.04], s: [0.92, 0.24, 0.84] },
-        // Volcanic chimney stub + glowing magma ember/fuse orb on crown!
-        { g: PRIM.cyl(6, 0.45, 0.55), c: 0xd99b43, p: [0, 2.02, -0.04], r: [0.1, 0, -0.18], s: [0.26, 0.24, 0.26] },
-        { g: PRIM.ico0(), c: trim, p: [0.06, 2.22, -0.04], s: [0.34, 0.34, 0.34] },
-        // Stubby bronze forge horns
-        { g: PRIM.cone(5), c: trim, p: [-0.50, 1.74, 0.04], r: [0, 0, 0.72], s: [0.22, 0.36, 0.22] },
-        { g: PRIM.cone(5), c: trim, p: [0.50, 1.74, 0.04], r: [0, 0, -0.72], s: [0.22, 0.36, 0.22] },
+        // Volcanic bronze chimney vent + blazing layered amber-gold flame on crown!
+        { g: PRIM.cyl(6, 0.45, 0.55), c: 0xd99238, p: [0, 2.02, -0.04], r: [0.1, 0, -0.18], s: [0.26, 0.24, 0.26] },
+        { g: PRIM.ico0(), c: trim, p: [0.06, 2.22, -0.04], s: [0.36, 0.36, 0.36] },
+        { g: PRIM.cone(5), c: 0xffe066, p: [0.08, 2.44, -0.04], s: [0.22, 0.26, 0.22] },
+        // Stubby molten-gold forge horns
+        { g: PRIM.cone(5), c: trim, p: [-0.50, 1.74, 0.04], r: [0, 0, 0.72], s: [0.22, 0.38, 0.22] },
+        { g: PRIM.cone(5), c: trim, p: [0.50, 1.74, 0.04], r: [0, 0, -0.72], s: [0.22, 0.38, 0.22] },
       ],
       0.048
     );
@@ -1142,3 +1245,125 @@ export function createCrystalClusterMesh(scale = 1.0) {
   addOutline(mesh, 0.042);
   return mesh;
 }
+
+// ==================== MYTHIC OLYMPUS SANCTUARY PROPS ====================
+
+/**
+ * Fluted Greek/Olympus marble column with stepped plinth & gilded capital (low-poly faceted + dark navy outline).
+ */
+export function createOlympusColumnMesh(height = 3.5) {
+  const marble = 0xf2e9d2;
+  const marbleShade = 0xdccca8;
+  const gold = 0xf2c14e;
+  const shaftH = Math.max(1.2, height - 0.76);
+  const parts = [
+    // Stepped marble base plinth
+    { g: PRIM.box(), c: marbleShade, p: [0, 0.14, 0], s: [0.96, 0.28, 0.96] },
+    { g: PRIM.cyl(8, 0.52, 0.56), c: marble, p: [0, 0.34, 0], s: [0.80, 0.16, 0.80] },
+    // Fluted 8-sided marble column shaft
+    { g: PRIM.cyl(8, 0.44, 0.48), c: marble, p: [0, 0.42 + shaftH * 0.5, 0], s: [0.72, shaftH, 0.72] },
+    // Decorative golden neck collar
+    { g: PRIM.cyl(8, 0.52, 0.48), c: gold, p: [0, 0.42 + shaftH + 0.07, 0], s: [0.80, 0.14, 0.80] },
+    // Ornate Greek capital & top abacus slab
+    { g: PRIM.box(), c: gold, p: [0, 0.42 + shaftH + 0.22, 0], s: [0.98, 0.16, 0.98] },
+    { g: PRIM.box(), c: marble, p: [0, 0.42 + shaftH + 0.36, 0], s: [1.08, 0.16, 1.08] },
+  ];
+  return buildPartMesh(parts, 0.056);
+}
+
+/**
+ * Chunky fractured marble ruin column stump (adds classic Olympus Acropolis storytelling!).
+ */
+export function createBrokenColumnMesh(height = 1.55) {
+  const marble = 0xf0e6cc;
+  const marbleShade = 0xd9c8a4;
+  const gold = 0xf2c14e;
+  const parts = [
+    { g: PRIM.box(), c: marbleShade, p: [0, 0.14, 0], s: [0.94, 0.28, 0.94] },
+    { g: PRIM.cyl(8, 0.50, 0.54), c: gold, p: [0, 0.32, 0], s: [0.78, 0.12, 0.78] },
+    { g: PRIM.cyl(8, 0.46, 0.48), c: marble, p: [0, 0.38 + (height - 0.5) * 0.5, 0], s: [0.72, height - 0.5, 0.72] },
+    // Slanted jagged broken marble crown
+    { g: PRIM.cyl(7, 0.36, 0.45), c: marbleShade, p: [-0.06, height - 0.04, 0.04], r: [0.22, 0.3, -0.32], s: [0.66, 0.34, 0.66] },
+  ];
+  return buildPartMesh(parts, 0.054);
+}
+
+/**
+ * Sacred Olympus Golden Fire Brazier on a marble altar stand, with animated faceted flame reference.
+ */
+export function createTempleBrazierMesh(scale = 1.0) {
+  const g = new THREE.Group();
+  const base = buildPartMesh(
+    [
+      { g: PRIM.box(), c: 0xf4eee0, p: [0, 0.14, 0], s: [0.94, 0.28, 0.94] },
+      { g: PRIM.cyl(6, 0.38, 0.48), c: 0xe6dcc4, p: [0, 0.50, 0], s: [0.68, 0.46, 0.68] },
+      { g: PRIM.cyl(8, 0.58, 0.34), c: 0x33404f, p: [0, 0.88, 0], s: [0.98, 0.36, 0.98] },
+      { g: PRIM.torus(8, 0.13), c: 0xf2c14e, p: [0, 1.04, 0], r: [Math.PI / 2, 0, 0], s: [0.98, 0.98, 0.98] },
+    ],
+    0.046
+  );
+
+  const flame = buildPartMesh(
+    [
+      { g: PRIM.ico0(), c: 0xff7b29, p: [0, 0.20, 0], s: [0.56, 0.62, 0.56] },
+      { g: PRIM.cone(5), c: 0xffc845, p: [0, 0.54, 0], s: [0.42, 0.58, 0.42] },
+      { g: PRIM.octa(), c: 0xfff2a6, p: [0, 0.36, 0.08], s: [0.26, 0.34, 0.26] },
+    ],
+    0.038,
+    false,
+    0xff8424,
+    0.35
+  );
+  flame.position.y = 0.98;
+
+  g.add(base, flame);
+  g.scale.setScalar(scale);
+  g.userData.flame = flame;
+  return g;
+}
+
+/**
+ * Ornate Marble & Gold Olympus Laurel Urn holding layered low-poly olive/laurel foliage cones.
+ */
+export function createLaurelUrnMesh(scale = 1.0) {
+  const geo = cachedGeometry('prop_olympus_laurel_urn', () => {
+    return mergeParts([
+      { g: PRIM.cyl(8, 0.44, 0.32), c: 0xf0e6cc, p: [0, 0.34, 0], s: [0.84, 0.68, 0.84] },
+      { g: PRIM.torus(8, 0.14), c: 0xf2c14e, p: [0, 0.66, 0], r: [Math.PI / 2, 0, 0], s: [0.82, 0.82, 0.82] },
+      // Lush layered olive-laurel low-poly shrub cones
+      { g: PRIM.cone(5), c: 0x3f8f5a, p: [0, 1.06, 0], s: [0.92, 0.92, 0.92] },
+      { g: PRIM.cone(5), c: 0x55b06e, p: [-0.26, 0.94, 0.16], r: [0.12, 0.4, 0.22], s: [0.64, 0.72, 0.64] },
+      { g: PRIM.cone(5), c: 0x67c47a, p: [0.24, 0.98, -0.10], r: [-0.1, 0.8, -0.22], s: [0.62, 0.76, 0.62] },
+      // Golden laurel berries
+      { g: PRIM.ico0(), c: 0xf4c85a, p: [0, 1.54, 0], s: [0.22, 0.22, 0.22] },
+      { g: PRIM.ico0(), c: 0xf4c85a, p: [0.28, 1.15, 0.22], s: [0.16, 0.16, 0.16] },
+    ]);
+  });
+  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  mesh.scale.setScalar(scale);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  addOutline(mesh, 0.044);
+  return mesh;
+}
+
+/**
+ * Chunky faceted low-poly cloud cluster drifting beside the floating Olympus island!
+ */
+export function createCloudClusterMesh(scale = 1.0) {
+  const geo = cachedGeometry('prop_olympus_cloud', () => {
+    const white = 0xfaf5e8;
+    const soft = 0xddebe8;
+    return mergeParts([
+      { g: PRIM.ico1(), c: white, p: [0, 0.12, 0], s: [1.35, 0.78, 0.98] },
+      { g: PRIM.ico1(), c: white, p: [-0.68, -0.02, 0.08], s: [0.95, 0.62, 0.82] },
+      { g: PRIM.ico1(), c: soft, p: [0.72, -0.05, -0.06], s: [0.92, 0.58, 0.80] },
+      { g: PRIM.ico0(), c: soft, p: [0.10, -0.20, 0.14], s: [1.10, 0.44, 0.76] },
+    ]);
+  });
+  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  mesh.scale.setScalar(scale);
+  addOutline(mesh, 0.056);
+  return mesh;
+}
+
