@@ -3,7 +3,7 @@
 
 import { GODS_DATA, GOD_IDS, getGodStatsAtLevel } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
-import { GAME_STATES, RARITY_INFO, UPGRADE_COSTS } from '../core/constants.js';
+import { GAME_STATES, RARITY_INFO, UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS } from '../core/constants.js';
 
 export class ScreenManager {
   constructor(game) {
@@ -63,6 +63,34 @@ export class ScreenManager {
 
     document.getElementById('btn-sanctuary-mute').addEventListener('click', () => {
       this.game.toggleMute();
+    });
+
+    // Endgame Mode Switcher (Campaign vs Infinite Tower) & Torment Level (I–V)
+    document.getElementById('mode-campaign').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.setRunMode(RUN_MODES.CAMPAIGN);
+    });
+    document.getElementById('mode-tower').addEventListener('click', () => {
+      if (!this.game.save.hasAnyAscendedGod()) {
+        this.game.sound.playTrapWarning();
+        return;
+      }
+      this.game.sound.playUiClick();
+      this.game.setRunMode(RUN_MODES.TOWER);
+    });
+    document.getElementById('btn-torment-dec').addEventListener('click', () => {
+      const cur = this.game.save.data.tormentLevel || 0;
+      if (cur > 0) {
+        this.game.sound.playUiClick();
+        this.game.setTormentLevel(cur - 1);
+      }
+    });
+    document.getElementById('btn-torment-inc').addEventListener('click', () => {
+      const cur = this.game.save.data.tormentLevel || 0;
+      if (cur < TORMENT_LEVELS.length - 1) {
+        this.game.sound.playUpgrade();
+        this.game.setTormentLevel(cur + 1);
+      }
     });
 
     document.getElementById('btn-start-run').addEventListener('click', () => {
@@ -237,6 +265,52 @@ export class ScreenManager {
     const selectedId = save.data.selectedGod;
     document.getElementById('sanctuary-essence').textContent = `${save.data.essence}`;
     this.syncDifficultyUI(save.data.difficulty);
+
+    // Endgame Mode Switcher & Torment I–V (Unlocked upon Ascending at least 1 God!)
+    const endgameUnlocked = save.hasAnyAscendedGod();
+    const activeMode = endgameUnlocked ? (save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
+    const tormentLv = endgameUnlocked ? (save.data.tormentLevel || 0) : 0;
+    const tDef = TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0];
+
+    const btnCamp = document.getElementById('mode-campaign');
+    const btnTower = document.getElementById('mode-tower');
+    btnCamp.classList.toggle('active', activeMode === RUN_MODES.CAMPAIGN);
+    btnTower.classList.toggle('active', activeMode === RUN_MODES.TOWER);
+    btnTower.classList.toggle('locked', !endgameUnlocked);
+    btnTower.textContent = endgameUnlocked ? '🗼 Torre Infinita' : '🔒 Torre Infinita';
+    btnTower.title = endgameUnlocked
+      ? `Torre Infinita · Récord: Piso ${save.data.stats.bestTowerFloor || 0}`
+      : 'Se desbloquea al Ascender un Dios (Forma Suprema 👑)';
+
+    const tormentWrap = document.getElementById('torment-wrap');
+    tormentWrap.classList.toggle('hidden', !endgameUnlocked);
+    tormentWrap.classList.toggle('active-torment', tormentLv > 0);
+    document.getElementById('torment-display').textContent = tormentLv > 0 ? `🔥 T-${tDef.roman}` : '🔥 T-0';
+    tormentWrap.title = `${tDef.name}: ${tDef.shortDesc}`;
+    document.getElementById('btn-torment-dec').disabled = tormentLv <= 0;
+    document.getElementById('btn-torment-inc').disabled = tormentLv >= TORMENT_LEVELS.length - 1;
+
+    // Meta pill above Launch CTA (shows Torment mutator & Tower record cleanly)
+    const metaEl = document.getElementById('sanctuary-endgame-meta');
+    const metaParts = [];
+    if (endgameUnlocked && activeMode === RUN_MODES.TOWER) {
+      metaParts.push(`🗼 Récord: Piso ${save.data.stats.bestTowerFloor || 0}`);
+    }
+    if (endgameUnlocked && tormentLv > 0) {
+      metaParts.push(`🔥 Tormento ${tDef.roman} · ${tDef.name} (${tDef.shortDesc})`);
+    }
+    if (metaParts.length > 0) {
+      metaEl.textContent = metaParts.join(' · ');
+      metaEl.classList.remove('hidden');
+    } else {
+      metaEl.classList.add('hidden');
+    }
+
+    // Dynamic Launch CTA text
+    const launchLabel = document.getElementById('btn-start-run-label');
+    const tSuffix = tormentLv > 0 ? ` · T-${tDef.roman}` : '';
+    launchLabel.textContent =
+      activeMode === RUN_MODES.TOWER ? `🗼 ASCENDER TORRE${tSuffix}` : `⚔ INICIAR INCURSIÓN${tSuffix}`;
 
     // Build 5 God compact horizontal pill tabs (colored dot + uppercase name + tiny Lv chip)
     const rosterEl = document.getElementById('god-roster-list');
@@ -592,15 +666,45 @@ export class ScreenManager {
   }
 
   // ==================== VICTORY / DEFEAT SUMMARY ====================
-  showEndgame({ victory, godName, biomeReached, roomsCleared, enemiesSlain, bossesDefeated, durationSec, essenceEarned }) {
-    const badge = document.getElementById('endgame-badge');
-    badge.textContent = victory ? 'VICTORIA DIVINA' : 'DERROTA EN LA INCURSIÓN';
-    badge.className = `endgame-badge ${victory ? 'victory' : 'defeat'}`;
+  showEndgame({
+    victory,
+    runMode = RUN_MODES.CAMPAIGN,
+    towerFloor = 1,
+    newTowerRecord = false,
+    tormentLevel = 0,
+    blessingsCount = 0,
+    godName,
+    biomeReached,
+    roomsCleared,
+    enemiesSlain,
+    bossesDefeated,
+    durationSec,
+    essenceEarned,
+  }) {
+    const isTower = runMode === RUN_MODES.TOWER;
+    const tDef = TORMENT_LEVELS[tormentLevel] || TORMENT_LEVELS[0];
+    const tTag = tormentLevel > 0 ? ` · TORMENTO ${tDef.roman}` : '';
 
-    document.getElementById('endgame-title').textContent = victory
+    const badge = document.getElementById('endgame-badge');
+    if (isTower) {
+      badge.textContent = newTowerRecord
+        ? `🗼 NUEVO RÉCORD · PISO ${towerFloor}${tTag}`
+        : `🗼 TORRE INFINITA · PISO ${towerFloor}${tTag}`;
+      badge.className = `endgame-badge ${newTowerRecord ? 'victory' : 'defeat'}`;
+    } else {
+      badge.textContent = victory ? `VICTORIA DIVINA${tTag}` : `DERROTA EN LA INCURSIÓN${tTag}`;
+      badge.className = `endgame-badge ${victory ? 'victory' : 'defeat'}`;
+    }
+
+    document.getElementById('endgame-title').textContent = isTower
+      ? `${godName} ALCANZÓ EL PISO ${towerFloor}`
+      : victory
       ? `¡${godName} HA ASCENDIDO!`
       : `${godName} HA CAÍDO`;
-    document.getElementById('endgame-subtitle').textContent = victory
+
+    document.getElementById('endgame-subtitle').textContent = isTower
+      ? `Tu récord en la Torre Infinita es el Piso ${this.game.save.data.stats.bestTowerFloor || towerFloor}.`
+      : victory
       ? 'Has purgado los 3 Reinos Míticos y vencido a todos los Titanes.'
       : `Alcanzaste ${biomeReached}. Usa tu Esencia Divina en el Santuario para ascender.`;
 
@@ -608,10 +712,10 @@ export class ScreenManager {
     const secs = Math.floor(durationSec % 60).toString().padStart(2, '0');
 
     document.getElementById('endgame-stats').innerHTML = `
-      <div class="end-stat"><span>Salas Completadas</span><strong>${roomsCleared}</strong></div>
+      <div class="end-stat"><span>${isTower ? 'Piso Alcanzado' : 'Salas Completadas'}</span><strong>${isTower ? `Piso ${towerFloor}` : roomsCleared}</strong></div>
       <div class="end-stat"><span>Enemigos Derrotados</span><strong>${enemiesSlain}</strong></div>
-      <div class="end-stat"><span>Jefes Vencidos</span><strong>${bossesDefeated} / 3</strong></div>
-      <div class="end-stat"><span>Tiempo</span><strong>${mins}:${secs}</strong></div>
+      <div class="end-stat"><span>Jefes Vencidos</span><strong>${isTower ? bossesDefeated : `${bossesDefeated} / 3`}</strong></div>
+      <div class="end-stat"><span>Bendiciones · Tiempo</span><strong>✦${blessingsCount} · ${mins}:${secs}</strong></div>
     `;
     document.getElementById('endgame-essence').textContent = `+${Math.floor(essenceEarned)} ◈`;
 

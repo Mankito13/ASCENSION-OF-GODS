@@ -31,17 +31,21 @@ export class Enemy {
     this.burnTimer = 0;
     this.burnTick = 0;
     this.hitFlashTimer = 0;
+    this.hitPopTimer = 0;
+    this.spawnTimer = 0.28;
+    this.baseScale = def.scale || 1.0;
     this.animTime = Math.random() * 10;
 
     this.scene = scene;
     this.model = createEnemyModel(def);
     this.model.root.position.set(x, 0, z);
+    this.model.body.scale.setScalar(this.baseScale * 0.2);
     this.scene.add(this.model.root);
 
     // Visible laser sight telegraph line for archers
     const isArcher = def.category === 'archer' || def.behavior === 'archer';
     if (isArcher) {
-      const lineGeo = new THREE.PlaneGeometry(1, 0.12);
+      const lineGeo = new THREE.PlaneGeometry(1, 0.14);
       lineGeo.rotateX(-Math.PI / 2);
       lineGeo.translate(0.5, 0, 0);
       const lineMat = new THREE.MeshBasicMaterial({
@@ -79,6 +83,7 @@ export class Enemy {
     if (!this.alive) return false;
     this.hp -= amount;
     this.hitFlashTimer = 0.1;
+    this.hitPopTimer = 0.12;
     setHitFlash(this.model.body, true);
 
     const ratio = Math.max(0, this.hp / this.maxHp);
@@ -107,6 +112,25 @@ export class Enemy {
   update(dt, player, dungeon, diffSettings, game) {
     if (!this.alive || !player.alive) return;
     this.animTime += dt;
+
+    // Smooth spawn-in telegraph scale pop
+    if (this.spawnTimer > 0) {
+      this.spawnTimer = Math.max(0, this.spawnTimer - dt);
+      const t = 1 - this.spawnTimer / 0.28;
+      const overshoot = t < 0.7 ? (t / 0.7) * 1.12 : 1.12 - ((t - 0.7) / 0.3) * 0.12;
+      this.model.body.scale.setScalar(this.baseScale * Math.max(0.2, overshoot));
+      if (this.spawnTimer > 0.08) return;
+    } else if (this.hitPopTimer > 0) {
+      this.hitPopTimer = Math.max(0, this.hitPopTimer - dt);
+      const p = this.hitPopTimer / 0.12;
+      this.model.body.scale.set(
+        this.baseScale * (1 + p * 0.16),
+        this.baseScale * (1 - p * 0.13),
+        this.baseScale * (1 + p * 0.16)
+      );
+    } else {
+      this.model.body.scale.setScalar(this.baseScale);
+    }
 
     // Hit flash reset
     if (this.hitFlashTimer > 0) {
@@ -359,10 +383,15 @@ export class EnemyManager {
     const points = [...dungeon.spawnPoints].sort(() => Math.random() - 0.5);
     const spawnTotal = Math.min(Math.max(2, randomCount), points.length);
 
-    // Filter elite weights down slightly on the very first level (1-1) so early pacing feels fair
+    // Scale elite weights (gentler on 1-1 Standard, amplified on Torment III-V & high Tower cycles!)
+    const eliteMult = diffSettings.eliteWeightMult || 1.0;
     const weightedPool = biome.enemyPool.map((entry) => {
       const def = ENEMY_TYPES[entry.id];
-      const w = biomeIndex === 0 && levelIndex === 0 && def.isElite ? entry.weight * 0.35 : entry.weight;
+      let w = entry.weight;
+      if (def.isElite) {
+        if (biomeIndex === 0 && levelIndex === 0 && eliteMult <= 1.0) w *= 0.35;
+        else w *= eliteMult;
+      }
       return { id: entry.id, weight: w };
     });
 

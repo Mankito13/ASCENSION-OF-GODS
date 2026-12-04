@@ -1,6 +1,6 @@
 // Persistent save system (localStorage) for Sanctuary progression & settings
 
-import { UPGRADE_COSTS } from './constants.js';
+import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS } from './constants.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
@@ -8,6 +8,8 @@ const DEFAULT_SAVE = {
   essence: 160, // Starter essence so players can test upgrades in Sanctuary immediately
   selectedGod: 'kronar',
   difficulty: 'normal',
+  runMode: RUN_MODES.CAMPAIGN,
+  tormentLevel: 0,
   settings: {
     sfxVolume: 0.8,
     musicVolume: 0.45,
@@ -25,6 +27,8 @@ const DEFAULT_SAVE = {
     victories: 0,
     bossesDefeated: 0,
     enemiesSlain: 0,
+    bestTowerFloor: 0,
+    highestTormentVictory: 0,
   },
 };
 
@@ -58,6 +62,13 @@ export class SaveManager {
           }
         }
       }
+      const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
+      if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
+        merged.runMode = parsed.runMode;
+      }
+      if (anyAscended && typeof parsed.tormentLevel === 'number') {
+        merged.tormentLevel = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(parsed.tormentLevel)));
+      }
       if (parsed.stats) {
         Object.assign(merged.stats, parsed.stats);
       }
@@ -77,6 +88,10 @@ export class SaveManager {
 
   getGodProgress(godId) {
     return this.data.gods[godId] || { level: 1, weaponUpgraded: false, ascended: false };
+  }
+
+  hasAnyAscendedGod() {
+    return Object.values(this.data.gods).some((g) => g.ascended);
   }
 
   addEssence(amount) {
@@ -144,17 +159,44 @@ export class SaveManager {
     }
   }
 
+  setRunMode(mode) {
+    if (mode !== RUN_MODES.CAMPAIGN && mode !== RUN_MODES.TOWER) return false;
+    if (mode === RUN_MODES.TOWER && !this.hasAnyAscendedGod()) return false;
+    this.data.runMode = mode;
+    this.save();
+    return true;
+  }
+
+  setTormentLevel(level) {
+    if (!this.hasAnyAscendedGod()) return false;
+    const clamped = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(level)));
+    this.data.tormentLevel = clamped;
+    this.save();
+    return true;
+  }
+
   updateSettings(partial) {
     Object.assign(this.data.settings, partial);
     this.save();
   }
 
-  recordRun({ victory, bossesDefeated, enemiesSlain, essenceEarned }) {
+  recordRun({ victory, bossesDefeated, enemiesSlain, essenceEarned, runMode = RUN_MODES.CAMPAIGN, towerFloor = 0, tormentLevel = 0 }) {
     this.data.stats.runsPlayed += 1;
-    if (victory) this.data.stats.victories += 1;
+    if (victory) {
+      this.data.stats.victories += 1;
+      if (tormentLevel > (this.data.stats.highestTormentVictory || 0)) {
+        this.data.stats.highestTormentVictory = tormentLevel;
+      }
+    }
+    let newTowerRecord = false;
+    if (runMode === RUN_MODES.TOWER && towerFloor > (this.data.stats.bestTowerFloor || 0)) {
+      this.data.stats.bestTowerFloor = towerFloor;
+      newTowerRecord = true;
+    }
     this.data.stats.bossesDefeated += bossesDefeated;
     this.data.stats.enemiesSlain += enemiesSlain;
     this.data.essence += Math.floor(essenceEarned);
     this.save();
+    return { newTowerRecord };
   }
 }

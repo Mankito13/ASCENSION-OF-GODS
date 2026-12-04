@@ -676,7 +676,7 @@ export class TrapManager {
     }));
   }
 
-  buildForRoom(dungeon, biomeIndex, roomNode) {
+  buildForRoom(dungeon, biomeIndex, roomNode, extraTraps = 0) {
     this.clear();
     this.biomeIndex = biomeIndex;
 
@@ -691,7 +691,7 @@ export class TrapManager {
     }
 
     if (!roomNode.trapsData) {
-      roomNode.trapsData = this._generateSpecs(dungeon, biomeIndex, roomNode);
+      roomNode.trapsData = this._generateSpecs(dungeon, biomeIndex, roomNode, extraTraps);
     }
 
     const roomCleared = Boolean(roomNode.cleared);
@@ -701,7 +701,7 @@ export class TrapManager {
     }
   }
 
-  _generateSpecs(dungeon, biomeIndex, roomNode) {
+  _generateSpecs(dungeon, biomeIndex, roomNode, extraTraps = 0) {
     const specs = [];
     const midC = Math.floor(dungeon.cols / 2);
     const midR = Math.floor(dungeon.rows / 2);
@@ -842,13 +842,16 @@ export class TrapManager {
     };
 
     if (roomNode.type === ROOM_TYPES.BOSS) {
-      // Boss Arena: 2 signature biome traps placed away from boss center & doors
+      // Boss Arena: 2 signature biome traps (+ extraTraps at Torment II/IV/V) placed away from boss center & doors
       placeByType(biomeTraps[0]);
       placeByType(biomeTraps[1]);
+      for (let e = 0; e < Math.min(2, extraTraps); e++) {
+        placeByType(e % 2 === 0 ? pickRandom(generalTraps) : pickRandom(biomeTraps));
+      }
       return specs;
     }
 
-    // Combat / Portal Room: 3 to 5 traps mixing BOTH biome traps + 2 general traps!
+    // Combat / Portal Room: 3 to 5 traps (+ Torment extraTraps) mixing BOTH biome traps + general traps!
     const desiredList = [
       biomeTraps[0],
       biomeTraps[1],
@@ -857,6 +860,9 @@ export class TrapManager {
     ];
     if (biomeIndex >= 1 || Math.random() < 0.55) {
       desiredList.push(Math.random() < 0.5 ? pickRandom(biomeTraps) : pickRandom(generalTraps));
+    }
+    for (let e = 0; e < extraTraps; e++) {
+      desiredList.push(e % 2 === 0 ? pickRandom(biomeTraps) : pickRandom(generalTraps));
     }
 
     for (const type of desiredList) {

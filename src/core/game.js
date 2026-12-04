@@ -9,6 +9,8 @@ import {
   MAX_FRAME_DT,
   CAMERA_CONFIG,
   DIFFICULTY_SETTINGS,
+  RUN_MODES,
+  TORMENT_LEVELS,
   PLAYER_CONFIG,
   LEVELS_PER_BIOME,
   TOTAL_BIOMES,
@@ -44,6 +46,12 @@ export class GameEngine {
     this.biomeIndex = 0;
     this.levelIndex = 0; // 0 = X-1, 1 = X-2, 2 = X-3 (Boss level)
 
+    // Endgame Mode State (Campaign vs Infinite Tower + Torment I–V)
+    this.runMode = this.save.data.runMode || RUN_MODES.CAMPAIGN;
+    this.tormentLevel = this.save.data.tormentLevel || 0;
+    this.towerFloor = 1;
+    this.towerCycle = 0;
+
     // Run Telemetry
     this.runTime = 0;
     this.runEssence = 0;
@@ -51,12 +59,16 @@ export class GameEngine {
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
 
-    // Camera Juice & Slow-Mo
+    // Camera Juice, Slow-Mo, Micro Hit-Stop & Kill Streak
     this.camPos = new THREE.Vector3(0, CAMERA_CONFIG.HEIGHT, CAMERA_CONFIG.DEPTH_OFFSET);
     this.camLook = new THREE.Vector3(0, 0, 0);
     this.shakeIntensity = 0;
     this.zoomOffset = 0;
     this.slowMoTimer = 0;
+    this.hitStopTimer = 0;
+    this.hitStopCooldown = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
     this.pendingEndgameTimer = 0;
     this.pendingVictory = false;
     this.doorCooldown = 0;
@@ -196,6 +208,10 @@ export class GameEngine {
     this.player.hidePreviews();
     this.hud.clearFloatingTexts();
     this.slowMoTimer = 0;
+    this.hitStopTimer = 0;
+    this.hitStopCooldown = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
     this.pendingEndgameTimer = 0;
     this.shakeIntensity = 0;
     this.zoomOffset = 0;
@@ -204,6 +220,12 @@ export class GameEngine {
   startNewRun() {
     this._cleanupActiveRunWorld();
     this.sanctuary.group.visible = false;
+
+    const canEndgame = this.save.hasAnyAscendedGod();
+    this.runMode = canEndgame ? (this.save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
+    this.tormentLevel = canEndgame ? (this.save.data.tormentLevel || 0) : 0;
+    this.towerFloor = 1;
+    this.towerCycle = 0;
 
     this.biomeIndex = 0;
     this.levelIndex = 0;
@@ -223,7 +245,7 @@ export class GameEngine {
   }
 
   /**
-   * Generates a brand-new random connected multi-room floor map (e.g. 1-1, 1-2, 1-3)
+   * Generates a brand-new random connected multi-room floor map (e.g. 1-1, 1-2, 1-3 or Tower P1, P2...)
    * and places the player inside its safe START room.
    */
   _startFloor(biomeIdx, levelIdx, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
@@ -246,9 +268,17 @@ export class GameEngine {
 
     this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded, ascended);
 
-    const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
+    const tDef = this.getTormentConfig();
+    const tormentTag = tDef.level > 0 ? ` · TORMENTO ${tDef.roman}` : '';
     const hint = this.floorMap.isBossLevel ? 'NIVEL DE JEFE' : 'ENCUENTRA EL PORTAL';
-    this.showAnnouncement(`${biome.shortName.toUpperCase()} ${floorTag} · ${hint}`, 2.3);
+
+    if (this.runMode === RUN_MODES.TOWER) {
+      const cycleTag = this.towerCycle > 0 ? ` (CICLO ${this.towerCycle + 1})` : '';
+      this.showAnnouncement(`🗼 TORRE PISO ${this.towerFloor}${cycleTag} · ${biome.shortName.toUpperCase()}${tormentTag}`, 2.5);
+    } else {
+      const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
+      this.showAnnouncement(`${biome.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.3);
+    }
   }
 
   /**
@@ -266,7 +296,8 @@ export class GameEngine {
     this.bossController.clear();
     this.hud.clearFloatingTexts();
 
-    this.dungeon.buildFromNode(this.biomeIndex, roomNode, enteredFromDir);
+    const combatCfg = this.getCombatSettings();
+    this.dungeon.buildFromNode(this.biomeIndex, roomNode, enteredFromDir, combatCfg.extraTraps);
 
     if (isRunStart) {
       this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn, ascended);
@@ -283,19 +314,18 @@ export class GameEngine {
     this.camLook.set(this.player.x, 0, this.player.z);
     this.camPos.set(this.player.x, CAMERA_CONFIG.HEIGHT, this.player.z + CAMERA_CONFIG.DEPTH_OFFSET);
 
-    const diff = this.getDifficultySettings();
-
     if (!roomNode.cleared) {
       // Lock all doors until the room is cleared!
       this.dungeon.setDoorsLocked(true);
 
       if (roomNode.type === ROOM_TYPES.BOSS) {
-        const boss = this.bossController.spawnBoss(this.biomeIndex, this.dungeon, diff);
+        const boss = this.bossController.spawnBoss(this.biomeIndex, this.dungeon, combatCfg);
         this.sound.setMusicMode('boss');
-        this.showAnnouncement(`⚠ ${boss.def.name}`, 2.5);
+        const cycleMark = this.runMode === RUN_MODES.TOWER && this.towerCycle > 0 ? ` · CICLO ${this.towerCycle + 1}` : '';
+        this.showAnnouncement(`⚠ ${boss.def.name}${cycleMark}`, 2.5);
         this.addZoomPunch(-2.8);
       } else {
-        this.enemyManager.spawnRoomEnemies(this.dungeon, this.biomeIndex, this.levelIndex, diff);
+        this.enemyManager.spawnRoomEnemies(this.dungeon, this.biomeIndex, this.levelIndex, combatCfg);
         this.sound.setMusicMode('combat');
         if (roomNode.type === ROOM_TYPES.PORTAL) {
           this.showAnnouncement('SALA DEL PORTAL · ¡DESPEJA EL PASO!', 1.8);
@@ -316,14 +346,66 @@ export class GameEngine {
     }
   }
 
-  // ==================== PUBLIC HOOKS & JUICE ====================
+  // ==================== PUBLIC HOOKS, ENDGAME SCALING & JUICE ====================
   getDifficultySettings() {
     return DIFFICULTY_SETTINGS[this.save.data.difficulty] || DIFFICULTY_SETTINGS.normal;
+  }
+
+  getTormentConfig(levelOverride = null) {
+    const lv = levelOverride !== null ? levelOverride : this.tormentLevel;
+    return TORMENT_LEVELS[Math.max(0, Math.min(TORMENT_LEVELS.length - 1, lv))] || TORMENT_LEVELS[0];
+  }
+
+  /**
+   * Unified effective combat scaling combining Difficulty + Torment I–V + Infinite Tower Cycle.
+   */
+  getCombatSettings() {
+    const diff = this.getDifficultySettings();
+    const t = this.getTormentConfig();
+    const isTower = this.runMode === RUN_MODES.TOWER;
+    const floorOffset = isTower ? Math.max(0, this.towerFloor - 1) : 0;
+    const cycle = isTower ? this.towerCycle : 0;
+
+    const towerHpMult = isTower ? 1 + floorOffset * 0.065 + cycle * 0.15 : 1.0;
+    const towerFireMult = isTower ? 1 + Math.floor(floorOffset / 3) * 0.04 : 1.0;
+    const towerBulletMult = isTower ? 1 + Math.floor(floorOffset / 3) * 0.03 : 1.0;
+    const towerEssenceMult = isTower ? 1 + floorOffset * 0.12 : 1.0;
+
+    return {
+      label: t.level > 0 ? `${diff.label} · T-${t.roman}` : diff.label,
+      enemyHpMult: diff.enemyHpMult * t.enemyHpMult * towerHpMult,
+      enemyFireRateMult: Math.min(2.15, diff.enemyFireRateMult * t.enemyFireRateMult * towerFireMult),
+      bulletSpeedMult: Math.min(1.65, diff.bulletSpeedMult * t.bulletSpeedMult * towerBulletMult),
+      essenceMult: diff.essenceMult * t.essenceBonusMult * towerEssenceMult,
+      extraEnemies: (diff.extraEnemies || 0) + (t.extraEnemies || 0) + Math.min(3, cycle),
+      extraTraps: (t.extraTraps || 0) + (cycle >= 1 ? 1 : 0),
+      eliteWeightMult: (t.eliteWeightMult || 1.0) + cycle * 0.35,
+      shieldDelayBonus: t.shieldDelayBonus || 0,
+      bossBlessingMinRarity: t.level >= 5 || cycle >= 1 ? 'epic' : 'rare',
+    };
   }
 
   setDifficulty(diff) {
     this.save.setDifficulty(diff);
     this.screens.syncDifficultyUI(diff);
+  }
+
+  setRunMode(mode) {
+    if (this.save.setRunMode(mode)) {
+      this.runMode = mode;
+      this.screens.renderSanctuary();
+      return true;
+    }
+    return false;
+  }
+
+  setTormentLevel(level) {
+    if (this.save.setTormentLevel(level)) {
+      this.tormentLevel = this.save.data.tormentLevel;
+      this.screens.renderSanctuary();
+      return true;
+    }
+    return false;
   }
 
   toggleMute() {
@@ -348,8 +430,18 @@ export class GameEngine {
     this.zoomOffset = Math.max(-4.2, Math.min(2.0, this.zoomOffset + deltaHeight));
   }
 
+  triggerHitStop(duration = 0.025) {
+    if (this.hitStopCooldown > 0) return;
+    this.hitStopTimer = Math.min(0.06, Math.max(this.hitStopTimer, duration));
+    this.hitStopCooldown = 0.14;
+  }
+
   triggerDamageVignette() {
     this.hud.triggerDamageVignette();
+  }
+
+  triggerShieldBreakFlash() {
+    this.hud.triggerShieldBreakFlash();
   }
 
   triggerAbilityFlash() {
@@ -365,18 +457,28 @@ export class GameEngine {
   }
 
   addRunEssence(amount) {
-    const diffMult = this.getDifficultySettings().essenceMult;
+    const combatMult = this.getCombatSettings().essenceMult;
     const blessMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
-    this.runEssence += Math.round(amount * diffMult * blessMult);
+    this.runEssence += Math.round(amount * combatMult * blessMult);
   }
 
   onEnemyKilled(enemy) {
     this.enemiesSlain += 1;
+
+    // Rapid Kill Streak Combo feedback!
+    this.comboCount += 1;
+    this.comboTimer = 3.2;
+    if (this.comboCount >= 3) {
+      this.sound.playComboTick(this.comboCount);
+      this.hud.pulseComboBadge(this.comboCount);
+    }
+
     this.combat.spawnParticles(enemy.x, 0.9, enemy.z, enemy.def.color, 12, 6, 1.15);
     this.combat.spawnShockwave(enemy.x, enemy.z, 1.4, enemy.def.accent, 0.24);
 
     // Blessing: Eco de Brasas (pyro_demise) — enemies explode on death!
     if (this.player.hasBlessing('pyro_demise')) {
+      this.triggerHitStop(0.024);
       this.combat.explodeArea({
         x: enemy.x,
         z: enemy.z,
@@ -451,15 +553,22 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.dungeon.unlockClearRewards();
 
-    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon + a Rare+ Blessing Altar!
+    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon + a Rare+ (or Epic+ at Torment V / Cycle 2+) Blessing Altar!
     const bx = Math.max(-7, Math.min(7, boss.x));
     const bz = Math.max(-4, Math.min(4, boss.z));
+    const blessRarity = this.getCombatSettings().bossBlessingMinRarity;
     this.dungeon.spawnChest(bx, bz + 1.8, true);
     if (!this.dungeon.blessingAltar) {
-      this.dungeon.spawnBlessingAltar(-3.8, -2.2, 'rare', false);
+      this.dungeon.spawnBlessingAltar(-3.8, -2.2, blessRarity, false);
     }
 
-    if (this.biomeIndex >= TOTAL_BIOMES - 1) {
+    if (this.runMode === RUN_MODES.TOWER) {
+      this.showAnnouncement(
+        `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
+        2.7
+      );
+      this.sound.setMusicMode('sanctuary');
+    } else if (this.biomeIndex >= TOTAL_BIOMES - 1) {
       this.showAnnouncement('¡TODOS LOS TITANES HAN CAÍDO!', 2.6);
       this.pendingVictory = true;
       this.pendingEndgameTimer = 2.4;
@@ -470,23 +579,34 @@ export class GameEngine {
   }
 
   _finishRun(victory) {
-    const biomeName = `${getBiome(this.biomeIndex).name} (${this.biomeIndex + 1}-${this.levelIndex + 1})`;
-    const bonusEssence = victory ? 140 : 0;
-    const totalEssence = this.runEssence + Math.round(bonusEssence * this.getDifficultySettings().essenceMult);
+    const isTower = this.runMode === RUN_MODES.TOWER;
+    const biomeName = isTower
+      ? `Piso ${this.towerFloor} · ${getBiome(this.biomeIndex).shortName}`
+      : `${getBiome(this.biomeIndex).name} (${this.biomeIndex + 1}-${this.levelIndex + 1})`;
+    const bonusEssence = isTower ? this.towerFloor * 18 : victory ? 140 : 0;
+    const totalEssence = this.runEssence + Math.round(bonusEssence * this.getCombatSettings().essenceMult);
 
-    this.save.recordRun({
+    const rec = this.save.recordRun({
       victory,
       bossesDefeated: this.bossesDefeated,
       enemiesSlain: this.enemiesSlain,
       essenceEarned: totalEssence,
+      runMode: this.runMode,
+      towerFloor: isTower ? this.towerFloor : 0,
+      tormentLevel: this.tormentLevel,
     });
 
-    if (victory) this.sound.playVictory();
+    if (victory || (isTower && rec.newTowerRecord)) this.sound.playVictory();
     else this.sound.playDefeat();
     this.sound.setMusicMode('sanctuary');
 
     this.screens.showEndgame({
       victory,
+      runMode: this.runMode,
+      towerFloor: this.towerFloor,
+      newTowerRecord: rec.newTowerRecord,
+      tormentLevel: this.tormentLevel,
+      blessingsCount: this.player.blessings.length,
       godName: this.player.godConfig.name,
       biomeReached: biomeName,
       roomsCleared: this.roomsCleared,
@@ -649,6 +769,16 @@ export class GameEngine {
     if (this.dungeon.portal && this.dungeon.portal.active) {
       const pt = this.dungeon.portal;
       if (dist2D(p.x, p.z, pt.x, pt.z) <= rad + 0.35) {
+        if (this.runMode === RUN_MODES.TOWER) {
+          const nextFloor = this.towerFloor + 1;
+          const nextCycle = Math.floor((nextFloor - 1) / (LEVELS_PER_BIOME * TOTAL_BIOMES));
+          const cycleHint = nextCycle > this.towerCycle ? ` · Ciclo ${nextCycle + 1}` : '';
+          return {
+            type: 'portal',
+            target: pt,
+            label: `Subir al Piso ${nextFloor}${cycleHint}`,
+          };
+        }
         const isNextBiome = this.levelIndex >= LEVELS_PER_BIOME - 1;
         return {
           type: 'portal',
@@ -672,8 +802,9 @@ export class GameEngine {
     } else if (interactable.type === 'blessing_altar') {
       const ba = interactable.target;
       this.sound.playUpgrade();
+      const tierTag = ba.minRarity === 'epic' ? 'ÉPICA+' : ba.minRarity ? 'RARA+' : '';
       this.openBlessingSelection(
-        ba.minRarity ? 'ALTAR DE BENDICIONES · RARA+' : 'ALTAR DE BENDICIONES',
+        tierTag ? `ALTAR DE BENDICIONES · ${tierTag}` : 'ALTAR DE BENDICIONES',
         ba.minRarity || null,
         () => this.dungeon.markBlessingAltarUsed()
       );
@@ -724,7 +855,19 @@ export class GameEngine {
       this.player.shield = this.player.maxShield;
       this.player.addMana(Math.round(this.player.maxMana * 0.25));
 
-      if (this.levelIndex < LEVELS_PER_BIOME - 1) {
+      if (this.runMode === RUN_MODES.TOWER) {
+        // Reward beating a Boss Floor in Tower with +1 HP recovery before climbing!
+        if (this.dungeon.isBossRoom) {
+          this.player.healHp(1);
+        }
+        this.towerFloor += 1;
+        const totalCycleFloors = LEVELS_PER_BIOME * TOTAL_BIOMES;
+        this.towerCycle = Math.floor((this.towerFloor - 1) / totalCycleFloors);
+        const withinCycle = (this.towerFloor - 1) % totalCycleFloors;
+        const nextBiome = Math.floor(withinCycle / LEVELS_PER_BIOME);
+        const nextLevel = withinCycle % LEVELS_PER_BIOME;
+        this._startFloor(nextBiome, nextLevel, false);
+      } else if (this.levelIndex < LEVELS_PER_BIOME - 1) {
         this._startFloor(this.biomeIndex, this.levelIndex + 1, false);
       } else if (this.biomeIndex < TOTAL_BIOMES - 1) {
         this._startFloor(this.biomeIndex + 1, 0, false);
@@ -865,7 +1008,7 @@ export class GameEngine {
     altar.activeAmbush = true;
     this.dungeon.cleared = false;
     this.dungeon.setDoorsLocked(true);
-    this.enemyManager.spawnAmbushWave(this.dungeon, this.biomeIndex, this.getDifficultySettings());
+    this.enemyManager.spawnAmbushWave(this.dungeon, this.biomeIndex, this.getCombatSettings());
 
     this.combat.spawnShockwave(altar.x, altar.z, 4.2, 0xff4d6d, 0.52);
     this.combat.spawnParticles(altar.x, 1.4, altar.z, 0xff4d6d, 20, 6.5, 1.25);
@@ -947,6 +1090,15 @@ export class GameEngine {
     }
 
     if (this.state === GAME_STATES.PLAYING) {
+      if (this.hitStopCooldown > 0) this.hitStopCooldown = Math.max(0, this.hitStopCooldown - rawDt);
+
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
+        this._updateGameplayCamera(rawDt);
+        this.renderer.render(this.scene, this.camera);
+        return;
+      }
+
       let timeScale = 1.0;
       if (this.slowMoTimer > 0) {
         this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
@@ -976,16 +1128,20 @@ export class GameEngine {
     this.elapsedTime += dt;
     this.runTime += dt;
     if (this.doorCooldown > 0) this.doorCooldown -= dt;
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
 
     this.input.update(dt);
 
-    const diff = this.getDifficultySettings();
+    const combatCfg = this.getCombatSettings();
     const enemies = this.enemyManager.enemies;
     const boss = this.bossController.boss;
 
     this.player.update(dt, this.input, this.dungeon, enemies, boss, this);
-    this.enemyManager.update(dt, this.player, this.dungeon, diff, this);
-    this.bossController.update(dt, this.player, this.dungeon, diff, this);
+    this.enemyManager.update(dt, this.player, this.dungeon, combatCfg, this);
+    this.bossController.update(dt, this.player, this.dungeon, combatCfg, this);
     this.dungeon.trapManager.update(dt, this.elapsedTime, this.player, enemies, boss, this.dungeon, this);
     this.combat.update(dt);
     this.dungeon.update(dt, this.elapsedTime);
@@ -1053,7 +1209,7 @@ export class GameEngine {
       boss,
       near ? near.label : null,
       this.runEssence,
-      diff.label
+      combatCfg.label
     );
     this.touchControls.syncVisibility(this.state, Boolean(near));
 

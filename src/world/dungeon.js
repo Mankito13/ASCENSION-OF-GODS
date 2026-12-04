@@ -355,7 +355,7 @@ export class DungeonRoom {
     return this.gridToWorld(midC, midR);
   }
 
-  buildFromNode(biomeIndex, roomNode, enteredFromDir = null) {
+  buildFromNode(biomeIndex, roomNode, enteredFromDir = null, extraTraps = 0) {
     this.clearScene();
     this.biomeIndex = biomeIndex;
     this.roomNode = roomNode;
@@ -697,7 +697,7 @@ export class DungeonRoom {
     }
 
     // 10) Procedural General + Biome Traps (never in Start/Treasure/Shop/Altar rooms, never blocking doors)
-    this.trapManager.buildForRoom(this, biomeIndex, roomNode);
+    this.trapManager.buildForRoom(this, biomeIndex, roomNode, extraTraps);
 
     // 11) Collect valid enemy spawn points safely away from walls, crates, traps, altars, and doorway entry
     for (let r = 2; r < this.rows - 2; r++) {

@@ -1,5 +1,6 @@
 // Bullet-Hell Boss Controller: 3 Unique Multi-Phase Mythic Bosses (Helios-Rex, Mycelia, Ignis-Vortex)
 
+import * as THREE from 'three';
 import { BOSS_DEFINITIONS } from '../data/enemies.js';
 import { createBossModel, setHitFlash } from './models.js';
 import { dist2D, angleBetween, randRange } from '../core/math.js';
@@ -13,6 +14,11 @@ export class BossController {
   clear() {
     if (this.boss) {
       this.scene.remove(this.boss.model.root);
+      if (this.boss.dashTelegraph) {
+        this.scene.remove(this.boss.dashTelegraph);
+        this.boss.dashTelegraph.geometry.dispose();
+        this.boss.dashTelegraph.material.dispose();
+      }
       this.boss = null;
     }
   }
@@ -26,11 +32,28 @@ export class BossController {
     model.root.position.set(startX, 0, startZ);
     this.scene.add(model.root);
 
+    // Readable glowing floor trajectory lane before solar_dash / infernal_dash!
+    const laneGeo = new THREE.PlaneGeometry(11.5, def.radius * 1.45);
+    laneGeo.rotateX(-Math.PI / 2);
+    laneGeo.translate(5.75, 0, 0);
+    const laneMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b54,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const dashTelegraph = new THREE.Mesh(laneGeo, laneMat);
+    dashTelegraph.position.set(startX, 0.11, startZ);
+    dashTelegraph.visible = false;
+    this.scene.add(dashTelegraph);
+
     const maxHp = Math.round(def.hp * diffSettings.enemyHpMult);
 
     this.boss = {
       def,
       model,
+      dashTelegraph,
       isBoss: true,
       alive: true,
       x: startX,
@@ -45,8 +68,10 @@ export class BossController {
       subTicksLeft: 0,
       spiralAngle: 0,
       dashVec: null,
+      dashWindup: 0,
       dashRemaining: 0,
       hitFlashTimer: 0,
+      hitPopTimer: 0,
       stunTimer: 0,
       slowTimer: 0,
       burnTimer: 0,
@@ -75,6 +100,7 @@ export class BossController {
     if (!b || !b.alive) return false;
     b.hp = Math.max(0, b.hp - amount);
     b.hitFlashTimer = 0.08;
+    b.hitPopTimer = 0.09;
     setHitFlash(b.model.body, true);
 
     // Phase transitions at 60% and 30% HP!
@@ -84,19 +110,28 @@ export class BossController {
       game.showAnnouncement(`${b.def.name} · ¡FASE II!`);
       game.addZoomPunch(-2.4);
       game.addShake(0.45);
+      game.triggerHitStop(0.05);
       game.combat.spawnShockwave(b.x, b.z, 6.5, b.def.accentHex, 0.5);
     } else if (b.phase === 2 && hpRatio <= 0.3) {
       b.phase = 3;
       game.showAnnouncement(`${b.def.name} · ¡FURIA FINAL!`);
       game.addZoomPunch(-3.0);
       game.addShake(0.6);
+      game.triggerHitStop(0.055);
       game.combat.spawnShockwave(b.x, b.z, 8.0, 0xff3b5c, 0.55);
     }
 
     if (b.hp <= 0) {
       b.alive = false;
+      if (b.dashTelegraph) b.dashTelegraph.visible = false;
       game.onBossDefeated(b);
       this.scene.remove(b.model.root);
+      if (b.dashTelegraph) {
+        this.scene.remove(b.dashTelegraph);
+        b.dashTelegraph.geometry.dispose();
+        b.dashTelegraph.material.dispose();
+        b.dashTelegraph = null;
+      }
       return true;
     }
     return false;
@@ -110,6 +145,13 @@ export class BossController {
     if (b.hitFlashTimer > 0) {
       b.hitFlashTimer -= dt;
       if (b.hitFlashTimer <= 0) setHitFlash(b.model.body, false);
+    }
+    if (b.hitPopTimer > 0) {
+      b.hitPopTimer = Math.max(0, b.hitPopTimer - dt);
+      const p = b.hitPopTimer / 0.09;
+      b.model.body.scale.set(1 + p * 0.08, 1 - p * 0.07, 1 + p * 0.08);
+    } else {
+      b.model.body.scale.setScalar(1);
     }
 
     if (b.burnTimer > 0) {
@@ -142,6 +184,28 @@ export class BossController {
     // Contact damage if player touches boss directly
     if (player.alive && dist2D(b.x, b.z, player.x, player.z) <= b.radius + player.radius * 0.7) {
       player.takeHit(game);
+    }
+
+    // Readable Dash Windup Telegraph (0.42s red-gold floor lane before rocket dash!)
+    if (b.dashWindup > 0 && b.dashVec) {
+      b.dashWindup -= dt;
+      if (b.dashTelegraph) {
+        b.dashTelegraph.visible = true;
+        b.dashTelegraph.position.set(b.x, 0.11, b.z);
+        const dashAng = Math.atan2(b.dashVec.z, b.dashVec.x);
+        b.dashTelegraph.rotation.y = -dashAng;
+        const flash = 0.34 + Math.abs(Math.sin(b.animTime * 24)) * 0.36;
+        b.dashTelegraph.material.opacity = flash;
+      }
+      if (b.dashWindup <= 0) {
+        if (b.dashTelegraph) b.dashTelegraph.visible = false;
+        b.dashRemaining = 0.52;
+        b.attackSubTimer = 0.08;
+        game.sound.playMelee(true);
+        game.combat.spawnShockwave(b.x, b.z, 2.6, 0xff5a5f, 0.22);
+      }
+      b.model.root.position.set(b.x, 0, b.z);
+      return;
     }
 
     // Active Dash Movement
@@ -233,10 +297,10 @@ export class BossController {
       const ang = angleBetween(b.x, b.z, player.x, player.z);
       const spd = 14.5 + b.phase * 1.5;
       b.dashVec = { x: Math.cos(ang) * spd, z: Math.sin(ang) * spd };
-      b.dashRemaining = 0.52;
-      b.attackSubTimer = 0.08;
-      b.patternTimer = 1.8;
-      game.sound.playMelee(true);
+      b.dashWindup = 0.42;
+      b.dashRemaining = 0;
+      b.patternTimer = 1.85;
+      game.sound.playTrapWarning();
     } else if (pat === 'summon_sprouts') {
       // Mycelia summons 2 agile biome spore minions + fires a protective ring
       for (let i = 0; i < 2; i++) {

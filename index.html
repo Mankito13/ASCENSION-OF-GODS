@@ -23,6 +23,8 @@
 
     <!-- Vignette & Screen Flash FX -->
     <div id="fx-damage-vignette" class="fx-overlay"></div>
+    <div id="fx-shield-break" class="fx-overlay"></div>
+    <div id="fx-low-hp" class="fx-overlay"></div>
     <div id="fx-ability-flash" class="fx-overlay"></div>
 
     <!-- TITLE SCREEN -->
@@ -61,11 +63,19 @@
       <!-- Interactive 3D Diorama Drag Layer (covers right/center behind buttons) -->
       <div id="sanctuary-stage" class="sanctuary-stage" title="Arrastra para rotar al dios"></div>
 
-      <!-- Top Bar: Back button left, Essence + Difficulty + Mute right -->
+      <!-- Top Bar: Back + Mode + Torment left, Essence + Difficulty + Mute right -->
       <header class="sanctuary-header">
         <div class="sanctuary-top-left">
           <button id="btn-sanctuary-back" class="btn btn-square" title="Volver al título">‹</button>
-          <span class="sanctuary-mode-pill">INCURSIÓN DIVINA</span>
+          <div class="mode-switcher" role="group" aria-label="Modo de juego">
+            <button id="mode-campaign" class="mode-btn active" data-mode="campaign">⚔ Incursión</button>
+            <button id="mode-tower" class="mode-btn locked" data-mode="tower" title="Se desbloquea al Ascender un Dios (Forma Suprema 👑)">🔒 Torre Infinita</button>
+          </div>
+          <div id="torment-wrap" class="torment-pill-wrap hidden" title="Niveles de Tormento (I–V) para Dioses Ascendidos">
+            <button id="btn-torment-dec" class="torment-step" title="Bajar Tormento">−</button>
+            <span id="torment-display" class="torment-display">🔥 T-0</span>
+            <button id="btn-torment-inc" class="torment-step" title="Subir Tormento">+</button>
+          </div>
         </div>
 
         <div class="sanctuary-resources">
@@ -155,9 +165,10 @@
         <div id="god-roster-list" class="god-roster-tabs" role="tablist" aria-label="Dioses jugables"></div>
 
         <div class="sanctuary-cta-wrap">
+          <span id="sanctuary-endgame-meta" class="endgame-meta-pill hidden"></span>
           <span class="stage-rotate-hint">⟳ Arrastra para rotar</span>
           <button id="btn-start-run" class="btn btn-primary btn-launch">
-            <span>⚔ INICIAR INCURSIÓN</span>
+            <span id="btn-start-run-label">⚔ INICIAR INCURSIÓN</span>
           </button>
         </div>
       </footer>
@@ -176,7 +187,7 @@
         </div>
 
         <div class="hud-bars">
-          <div class="hit-track" title="Hits de Vida">
+          <div id="hud-hp-track" class="hit-track" title="Hits de Vida">
             <span class="track-icon hp-label">♥</span>
             <div id="hud-hp-segments" class="hit-segments hp-segments"></div>
             <span id="hud-hp-text" class="track-num">6/6</span>
@@ -198,7 +209,7 @@
         <div id="hud-blessings-strip" class="hud-blessings-strip hidden" aria-label="Bendiciones activas"></div>
       </div>
 
-      <!-- Top-Center: Minimal Scoreboard Pill & Boss HP Bar -->
+      <!-- Top-Center: Minimal Scoreboard Pill, Boss HP Bar & Kill Streak Badge -->
       <div class="hud-top-center">
         <div class="room-banner">
           <span id="hud-biome-name" class="biome-name">Olimpo Solar</span>
@@ -206,6 +217,7 @@
           <span id="hud-room-label" class="room-label">1-1</span>
           <span class="banner-sep">·</span>
           <span id="hud-room-status" class="room-status-inline">⚔ 4</span>
+          <span id="hud-torment-pill" class="hud-torment-pill hidden">🔥 T-I</span>
         </div>
 
         <div id="hud-boss-bar" class="boss-bar hidden">
@@ -215,8 +227,12 @@
           </div>
           <div class="boss-bar-outer">
             <div id="hud-boss-fill" class="boss-bar-fill"></div>
+            <span class="boss-tick tick-30" aria-hidden="true"></span>
+            <span class="boss-tick tick-60" aria-hidden="true"></span>
           </div>
         </div>
+
+        <div id="hud-combo-badge" class="hud-combo-badge hidden">🔥 ×3 RACHA</div>
       </div>
 
       <!-- Top-Right: Compact Minimap & Quick Controls -->

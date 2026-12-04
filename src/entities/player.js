@@ -81,18 +81,34 @@ export class Player {
     this.scene.add(this.previewGroup);
     this._buildAimPreviews();
 
-    this.lockReticle = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 0.85, 24),
+    const lockGroup = new THREE.Group();
+    const lockOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.68, 0.88, 24),
       new THREE.MeshBasicMaterial({
         color: 0xffd15c,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         depthWrite: false,
       })
     );
-    this.lockReticle.rotation.x = -Math.PI / 2;
-    this.lockReticle.position.y = 0.12;
-    this.lockReticle.visible = false;
+    lockOuter.rotation.x = -Math.PI / 2;
+    const lockInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.56, 4),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff5c2,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+      })
+    );
+    lockInner.rotation.x = -Math.PI / 2;
+    lockInner.position.y = 0.02;
+    lockGroup.add(lockOuter, lockInner);
+    lockGroup.position.y = 0.12;
+    lockGroup.visible = false;
+    lockGroup.userData.outer = lockOuter;
+    lockGroup.userData.inner = lockInner;
+    this.lockReticle = lockGroup;
     this.scene.add(this.lockReticle);
   }
 
@@ -359,16 +375,28 @@ export class Player {
 
     if (this.shield > 0) {
       this.shield -= 1;
-      game.sound.playShieldDamage();
-      game.addShake(0.32);
-      game.spawnFloatingText(this.x, 1.9, this.z, '-1 ESCUDO', 'shield');
-      game.combat.spawnParticles(this.x, 1.0, this.z, 0x4cc9f0, 10, 5);
+      if (this.shield === 0) {
+        // Dramatic Shield Break feedback so player immediately knows next hit costs real HP!
+        game.sound.playShieldBreak();
+        game.addShake(0.48);
+        game.triggerHitStop(0.04);
+        if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
+        game.spawnFloatingText(this.x, 2.05, this.z, '¡ESCUDO ROTO!', 'shield');
+        game.combat.spawnShockwave(this.x, this.z, 2.8, 0x4cc9f0, 0.34);
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x72efdd, 16, 6.8, 1.15);
+      } else {
+        game.sound.playShieldDamage();
+        game.addShake(0.32);
+        game.spawnFloatingText(this.x, 1.9, this.z, '-1 ESCUDO', 'shield');
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x4cc9f0, 10, 5);
+      }
       return { mitigated: false, type: 'shield' };
     }
 
     this.hp = Math.max(0, this.hp - 1);
     game.sound.playLifeDamage();
-    game.addShake(0.55);
+    game.addShake(0.58);
+    game.triggerHitStop(0.045);
     game.triggerDamageVignette();
     game.spawnFloatingText(this.x, 2.0, this.z, '-1 VIDA', 'player-dmg');
     game.combat.spawnParticles(this.x, 1.0, this.z, 0xff4d6d, 14, 6);
@@ -426,12 +454,15 @@ export class Player {
       }
     }
 
-    // Shield Automatic Regeneration after delay without damage
+    // Shield Automatic Regeneration after delay without damage (respects Torment IV-V Sello de Sangre!)
     this.timeSinceDamage += dt;
     const aegisFactor = this.hasBlessing('aegis_plate') ? 0.75 : 1.0;
-    const regenDelay = (this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
-      ? PLAYER_CONFIG.SHIELD_REGEN_DELAY * 0.7
-      : PLAYER_CONFIG.SHIELD_REGEN_DELAY) * aegisFactor;
+    const tormentBonus = game.getCombatSettings ? (game.getCombatSettings().shieldDelayBonus || 0) : 0;
+    const baseDelay =
+      this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
+        ? PLAYER_CONFIG.SHIELD_REGEN_DELAY * 0.7
+        : PLAYER_CONFIG.SHIELD_REGEN_DELAY;
+    const regenDelay = (baseDelay + tormentBonus) * aegisFactor;
     const regenInterval = PLAYER_CONFIG.SHIELD_REGEN_INTERVAL * aegisFactor;
 
     if (this.shield < this.maxShield && this.timeSinceDamage >= regenDelay) {
@@ -511,11 +542,15 @@ export class Player {
       this.aimTargetPos.z = nearestTarget.z;
     }
 
-    // Update Auto-Aim Reticle & Manual Ground Preview
+    // Update Upgraded Dual-Ring Auto-Aim Reticle & Manual Ground Preview
     if (nearestTarget && !input.manualAimActive) {
       this.lockReticle.visible = true;
       this.lockReticle.position.set(nearestTarget.x, 0.12, nearestTarget.z);
-      this.lockReticle.rotation.z += dt * 3.0;
+      const pulse = (nearestTarget.isBoss ? 1.65 : 1.0) * (1.0 + Math.sin(this.animTime * 8) * 0.08);
+      this.lockReticle.scale.setScalar(pulse);
+      this.lockReticle.userData.outer.rotation.z += dt * 2.6;
+      this.lockReticle.userData.inner.rotation.z -= dt * 3.8;
+      this.lockReticle.userData.outer.material.color.setHex(nearestTarget.isBoss ? 0xff5a5f : 0xffd15c);
     } else {
       this.lockReticle.visible = false;
     }

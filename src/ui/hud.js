@@ -2,7 +2,7 @@
 // Divine Ability Timer/Mana, Boss Bar, Minimap, Prompts & Floating Damage Numbers.
 
 import * as THREE from 'three';
-import { RARITY_INFO, ROOM_TYPES } from '../core/constants.js';
+import { RARITY_INFO, ROOM_TYPES, RUN_MODES } from '../core/constants.js';
 import { getBiome } from '../world/biomes.js';
 
 export class HUDManager {
@@ -18,6 +18,7 @@ export class HUDManager {
     this.elEssence = document.getElementById('hud-run-essence');
     this.elDiffBadge = document.getElementById('hud-diff-badge');
 
+    this.elHpTrack = document.getElementById('hud-hp-track');
     this.elHpSegs = document.getElementById('hud-hp-segments');
     this.elHpText = document.getElementById('hud-hp-text');
     this.elShSegs = document.getElementById('hud-shield-segments');
@@ -29,6 +30,8 @@ export class HUDManager {
     this.elBiomeName = document.getElementById('hud-biome-name');
     this.elRoomLabel = document.getElementById('hud-room-label');
     this.elRoomStatus = document.getElementById('hud-room-status');
+    this.elTormentPill = document.getElementById('hud-torment-pill');
+    this.elComboBadge = document.getElementById('hud-combo-badge');
 
     this.elBossBar = document.getElementById('hud-boss-bar');
     this.elBossName = document.getElementById('hud-boss-name');
@@ -53,6 +56,8 @@ export class HUDManager {
     this.minimapCtx = this.minimapCanvas.getContext('2d');
 
     this.elVignette = document.getElementById('fx-damage-vignette');
+    this.elShieldBreak = document.getElementById('fx-shield-break');
+    this.elLowHp = document.getElementById('fx-low-hp');
     this.elAbilityFlash = document.getElementById('fx-ability-flash');
 
     this._lastMaxHp = -1;
@@ -60,6 +65,7 @@ export class HUDManager {
     this._lastBlessingSig = '__init__';
     this._announcementTimer = 0;
     this._vignetteTimer = 0;
+    this._shieldBreakTimer = 0;
     this._abilityFlashTimer = 0;
 
     // Pooled floating DOM numbers
@@ -97,6 +103,9 @@ export class HUDManager {
       this.clearFloatingTexts();
       this.elInteract.classList.add('hidden');
       this.elAnnouncement.classList.add('hidden');
+      this.elComboBadge.classList.add('hidden');
+      this.elLowHp.classList.remove('active');
+      this.elShieldBreak.style.opacity = '0';
     }
   }
 
@@ -105,9 +114,22 @@ export class HUDManager {
     this.elVignette.style.opacity = '1';
   }
 
+  triggerShieldBreakFlash() {
+    this._shieldBreakTimer = 0.34;
+    this.elShieldBreak.style.opacity = '1';
+  }
+
   triggerAbilityFlash() {
     this._abilityFlashTimer = 0.24;
     this.elAbilityFlash.style.opacity = '1';
+  }
+
+  pulseComboBadge(streak) {
+    this.elComboBadge.textContent = `🔥 ×${streak} RACHA`;
+    this.elComboBadge.classList.remove('hidden', 'pop');
+    // Force reflow for crisp punch animation
+    void this.elComboBadge.offsetWidth;
+    this.elComboBadge.classList.add('pop');
   }
 
   showAnnouncement(text, duration = 2.0) {
@@ -129,12 +151,12 @@ export class HUDManager {
 
     this.activeFloats.push({
       el,
-      x: worldX + (Math.random() - 0.5) * 0.45,
+      x: worldX + (Math.random() - 0.5) * 0.65,
       y: worldY,
-      z: worldZ,
-      vy: kind === 'crit' ? 2.4 : 1.7,
-      life: kind === 'crit' ? 0.95 : 0.72,
-      maxLife: kind === 'crit' ? 0.95 : 0.72,
+      z: worldZ + (Math.random() - 0.5) * 0.25,
+      vy: kind === 'crit' ? 2.55 : 1.75,
+      life: kind === 'crit' ? 0.98 : 0.74,
+      maxLife: kind === 'crit' ? 0.98 : 0.74,
     });
   }
 
@@ -152,6 +174,10 @@ export class HUDManager {
       this._vignetteTimer -= dt;
       if (this._vignetteTimer <= 0) this.elVignette.style.opacity = '0';
     }
+    if (this._shieldBreakTimer > 0) {
+      this._shieldBreakTimer -= dt;
+      if (this._shieldBreakTimer <= 0) this.elShieldBreak.style.opacity = '0';
+    }
     if (this._abilityFlashTimer > 0) {
       this._abilityFlashTimer -= dt;
       if (this._abilityFlashTimer <= 0) this.elAbilityFlash.style.opacity = '0';
@@ -159,6 +185,19 @@ export class HUDManager {
     if (this._announcementTimer > 0) {
       this._announcementTimer -= dt;
       if (this._announcementTimer <= 0) this.elAnnouncement.classList.add('hidden');
+    }
+
+    // Low HP danger pulse (unmistakable warning when Shield is depleted & HP <= 2, or HP === 1)
+    const lowDanger = player.alive && (player.hp <= 1 || (player.hp <= 2 && player.shield === 0));
+    this.elLowHp.classList.toggle('active', lowDanger);
+    this.elHpTrack.classList.toggle('low-danger', lowDanger);
+
+    // Rapid Kill Streak Combo Badge
+    if (this.game.comboCount >= 3 && this.game.comboTimer > 0) {
+      this.elComboBadge.classList.remove('hidden');
+      this.elComboBadge.textContent = `🔥 ×${this.game.comboCount} RACHA`;
+    } else {
+      this.elComboBadge.classList.add('hidden');
     }
 
     // Floating text projection
@@ -207,10 +246,24 @@ export class HUDManager {
     // Active Run Blessings strip (renders only when blessings change)
     this._syncBlessings(player.blessings || []);
 
-    // Biome & Level (e.g. "Olimpo Solar · 1-1 · ⚔ 4")
+    // Biome & Level / Tower Floor + Torment Pill
     const biome = getBiome(this.game.biomeIndex);
     this.elBiomeName.textContent = biome.shortName;
-    this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
+    if (this.game.runMode === RUN_MODES.TOWER) {
+      const cyc = this.game.towerCycle > 0 ? ` C${this.game.towerCycle + 1}` : '';
+      this.elRoomLabel.textContent = `🗼 P${this.game.towerFloor}${cyc}`;
+    } else {
+      this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
+    }
+
+    if (this.game.tormentLevel > 0) {
+      const tDef = this.game.getTormentConfig();
+      this.elTormentPill.textContent = `🔥 T-${tDef.roman}`;
+      this.elTormentPill.title = `${tDef.name}: ${tDef.shortDesc}`;
+      this.elTormentPill.classList.remove('hidden');
+    } else {
+      this.elTormentPill.classList.add('hidden');
+    }
 
     const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
     if (remaining > 0) {

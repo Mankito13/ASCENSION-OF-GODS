@@ -207,6 +207,17 @@ export class SoundEngine {
     this._playTone(440, 740, 0.16, 'sine', 0.16);
   }
 
+  playShieldBreak() {
+    this._playNoise(0.24, 3400, 'highpass', 0.36);
+    this._playTone(880, 180, 0.22, 'sawtooth', 0.28);
+    this._playTone(1240, 320, 0.16, 'triangle', 0.22, 0.04);
+  }
+
+  playComboTick(streak = 3) {
+    const pitch = Math.min(1320, 460 + Math.min(10, streak) * 68);
+    this._playTone(pitch, pitch * 1.18, 0.09, 'triangle', 0.15);
+  }
+
   playLifeDamage() {
     this._playTone(170, 58, 0.26, 'sawtooth', 0.36);
     this._playNoise(0.18, 520, 'lowpass', 0.3);

@@ -47,15 +47,18 @@ export class CombatSystem {
   }
 
   _initPools() {
-    // 1) Projectiles Pool (player + enemy + boss bullets) — faceted + dark navy outline
+    // 1) Projectiles Pool (player + enemy + boss bullets) — faceted + dark navy outline + hostile halo
     const projGeo = new THREE.IcosahedronGeometry(0.30, 0);
     const trailGeo = new THREE.ConeGeometry(0.20, 0.92, 5);
     trailGeo.rotateX(-Math.PI / 2);
     trailGeo.translate(0, 0, -0.46);
     const ascRingGeo = new THREE.TorusGeometry(0.42, 0.065, 5, 8);
+    const enemyHaloGeo = new THREE.RingGeometry(0.34, 0.56, 12);
+    enemyHaloGeo.rotateX(-Math.PI / 2);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
+    enemyHaloGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -67,11 +70,21 @@ export class CombatSystem {
           opacity: 0.62,
         });
         const ascRingMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
-        const core = addOutline(new THREE.Mesh(projGeo, coreMat), 0.055, INK_HEX);
+        const enemyHaloMat = new THREE.MeshBasicMaterial({
+          color: 0xff2a55,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const core = addOutline(new THREE.Mesh(projGeo, coreMat), 0.06, INK_HEX);
         const trail = new THREE.Mesh(trailGeo, trailMat);
         const ascRing = addOutline(new THREE.Mesh(ascRingGeo, ascRingMat), 0.036, INK_HEX);
         ascRing.visible = false;
-        g.add(core, trail, ascRing);
+        const enemyHalo = new THREE.Mesh(enemyHaloGeo, enemyHaloMat);
+        enemyHalo.position.y = -0.08;
+        enemyHalo.visible = false;
+        g.add(core, trail, ascRing, enemyHalo);
         g.visible = false;
         this.scene.add(g);
         return {
@@ -79,6 +92,7 @@ export class CombatSystem {
           core,
           trail,
           ascRing,
+          enemyHalo,
           ascendedFx: false,
           x: 0,
           z: 0,
@@ -125,10 +139,14 @@ export class CombatSystem {
 
         const sc = p.radius / 0.28;
         p.mesh.scale.setScalar(sc);
-        p.core.material.color.setHex(cfg.color ?? 0xffd15c);
-        p.trail.material.color.setHex(cfg.trailColor ?? cfg.color ?? 0xffffff);
+        p.core.material.color.setHex(p.fromPlayer ? (cfg.color ?? 0xffd15c) : 0xfff0f3);
+        p.trail.material.color.setHex(p.fromPlayer ? (cfg.trailColor ?? cfg.color ?? 0xffffff) : (cfg.color ?? 0xff3b54));
         p.trail.scale.set(p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.48 : 1);
         p.ascRing.visible = p.ascendedFx;
+        p.enemyHalo.visible = !p.fromPlayer;
+        if (!p.fromPlayer) {
+          p.enemyHalo.material.color.setHex(cfg.color ?? 0xff2a55);
+        }
         if (p.ascendedFx) {
           p.ascRing.material.color.setHex(cfg.ascendedRingColor ?? 0xffe57f);
           p.ascRing.rotation.set(0.4, 0, 0);
@@ -140,12 +158,13 @@ export class CombatSystem {
       (p) => {
         p.mesh.visible = false;
         p.ascRing.visible = false;
+        p.enemyHalo.visible = false;
         p.ascendedFx = false;
         p.hitsEnemies = false;
         p.hitIds.clear();
         p.weaponRef = null;
       },
-      160
+      180
     );
 
     // 2) Particles & Destructible Debris Pool
@@ -318,6 +337,25 @@ export class CombatSystem {
     return this.projectilePool.acquire(cfg);
   }
 
+  spawnMuzzleFlash(x, z, color = 0xffe57f) {
+    this.shockwavePool.acquire(x, z, 0.82, color, 0.11);
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.particlePool.acquire(
+        x,
+        0.95,
+        z,
+        Math.cos(a) * randRange(2.5, 5.2),
+        randRange(0.8, 2.5),
+        Math.sin(a) * randRange(2.5, 5.2),
+        color,
+        0.14,
+        0.55,
+        8
+      );
+    }
+  }
+
   // ==================== PLAYER WEAPON FIRING ====================
   firePlayerWeapon(player, weapon, aimAngle, targetPos) {
     if (!weapon) return false;
@@ -336,10 +374,13 @@ export class CombatSystem {
     const scaledDmg = Math.round(weapon.damage * dmgMult);
     const bonusBounces = player.hasBlessing('ricochet_bless') ? 1 : 0;
     const ascFx = Boolean(player.ascended && weapon.isStarter);
+    const muzzleX = player.x + Math.cos(aimAngle) * 0.85;
+    const muzzleZ = player.z + Math.sin(aimAngle) * 0.85;
 
     if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
     } else if (weapon.type === 'parabolic_bomb') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
       this.launchParabolicBomb({
         startX: player.x,
         startZ: player.z,
@@ -359,10 +400,12 @@ export class CombatSystem {
       });
       this.game.sound.playBombLaunch();
     } else if (weapon.type === 'beam') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
       this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, scaledDmg, false, weapon, totalCrit, ascFx);
       this.game.sound.playBeam();
       this.game.addShake(0.22);
     } else if (weapon.type === 'spread') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.color);
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
       for (let i = 0; i < count; i++) {
@@ -396,6 +439,7 @@ export class CombatSystem {
       const primaryColor = isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
       const primaryTrail = isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
       const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : primaryColor);
 
       this.spawnProjectile({
         x: player.x + Math.cos(aimAngle) * 0.7,
@@ -890,6 +934,9 @@ export class CombatSystem {
     if (isCrit) {
       this.game.sound.playCrit();
       this.game.addZoomPunch(-0.8);
+      if (finalDmg >= 35 || target.isBoss) {
+        this.game.triggerHitStop(0.024);
+      }
       this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${finalDmg}!`, 'crit');
       this.spawnParticles(target.x, 1.2, target.z, 0xffd15c, 9, 5.5, 1.15);
 
@@ -1039,6 +1086,9 @@ export class CombatSystem {
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
         p.ascRing.rotation.x += dt * 4.5;
+      } else if (!p.fromPlayer && p.enemyHalo.visible) {
+        const pulse = 1.0 + Math.sin(p.life * 22) * 0.14;
+        p.enemyHalo.scale.setScalar(pulse);
       }
 
       // Wall collision (water/abyss does NOT stop projectiles)
