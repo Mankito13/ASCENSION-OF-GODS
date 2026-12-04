@@ -1138,6 +1138,10 @@ kbd {
   border-top: 1.5px solid rgba(255, 255, 255, 0.09);
 }
 
+.hud-currency-row.single {
+  grid-template-columns: 1fr;
+}
+
 .hud-gold-chip,
 .hud-essence-chip {
   display: inline-flex;
@@ -2268,6 +2272,45 @@ kbd {
   font-style: italic;
   font-size: 1.15rem;
   color: var(--cream);
+}
+
+.endgame-essence-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 13px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: rgba(14, 24, 30, 0.72);
+  border: 2px solid var(--ink);
+  text-align: left;
+}
+
+.essence-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--cream-soft);
+}
+
+.essence-row strong {
+  color: var(--mint);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.essence-mult-row {
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.1);
+  color: var(--gold);
+}
+
+.essence-mult-row strong {
+  color: var(--gold);
 }
 
 .endgame-reward-banner {

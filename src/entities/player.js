@@ -606,6 +606,15 @@ export class Player {
         bestDistSq = d2;
       }
     }
+
+    // Fallback auto-aim target: intact Mana Crystal Structure or Golden Statue in safe chambers
+    if (!best && dungeon.destructibleStructure && dungeon.destructibleStructure.alive) {
+      const st = dungeon.destructibleStructure;
+      const d2 = (st.x - this.x) ** 2 + (st.z - this.z) ** 2;
+      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, st.x, st.z)) {
+        best = st;
+      }
+    }
     return best;
   }
 

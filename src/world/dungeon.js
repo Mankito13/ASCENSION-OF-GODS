@@ -22,9 +22,12 @@ import {
   createBlessingAltarMesh,
   createRiskAltarMesh,
   createBloodChallengeSealMesh,
+  createManaStructureMesh,
+  createGoldStatueMesh,
   createToonMat,
   createVertexToonMat,
   addOutline,
+  setHitFlash,
   INK_HEX,
 } from '../entities/models.js';
 import { rollChestWeapon } from '../data/weapons.js';
@@ -237,6 +240,7 @@ export class DungeonRoom {
     this.riskAltar = null;
     this.blessingAltar = null;
     this.challengeSeal = null;
+    this.destructibleStructure = null;
     this.cleared = false;
     this.hazardMaterial = null;
     this.spawnPoints = [];
@@ -292,6 +296,12 @@ export class DungeonRoom {
         used: Boolean(this.blessingAltar.used),
       };
     }
+    if (this.destructibleStructure) {
+      this.roomNode.structureData = {
+        kind: this.destructibleStructure.kind,
+        alive: Boolean(this.destructibleStructure.alive),
+      };
+    }
   }
 
   clearScene() {
@@ -337,6 +347,7 @@ export class DungeonRoom {
     this.riskAltar = null;
     this.blessingAltar = null;
     this.challengeSeal = null;
+    this.destructibleStructure = null;
     this.spawnPoints = [];
     this.cleared = false;
     this.hazardMaterial = null;
@@ -412,7 +423,9 @@ export class DungeonRoom {
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
       roomNode.type === ROOM_TYPES.ALTAR ||
-      roomNode.type === ROOM_TYPES.CHALLENGE
+      roomNode.type === ROOM_TYPES.CHALLENGE ||
+      roomNode.type === ROOM_TYPES.MANA_ROOM ||
+      roomNode.type === ROOM_TYPES.GOLD_ROOM
     ) {
       this.grid[2][2] = TILE_TYPES.BUSH;
       this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
@@ -586,7 +599,9 @@ export class DungeonRoom {
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
       roomNode.type === ROOM_TYPES.ALTAR ||
-      roomNode.type === ROOM_TYPES.CHALLENGE;
+      roomNode.type === ROOM_TYPES.CHALLENGE ||
+      roomNode.type === ROOM_TYPES.MANA_ROOM ||
+      roomNode.type === ROOM_TYPES.GOLD_ROOM;
     const crateCandidates = this.isBossRoom
       ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
       : isSpecialOpen
@@ -676,13 +691,17 @@ export class DungeonRoom {
       };
     }
 
-    // 8b) Special Rooms: Mercader del Olimpo (SHOP), Altar de Riesgo (ALTAR) & Desafío de Sangre (CHALLENGE)
+    // 8b) Special Rooms: Shop, Risk Altar, Blood Challenge, Mana Chamber & Gold Chamber
     if (roomNode.type === ROOM_TYPES.SHOP) {
       this._buildShopRoom(biomeIndex, roomNode, floorDepth, ownedBlessingIds);
     } else if (roomNode.type === ROOM_TYPES.ALTAR) {
       this._buildRiskAltarRoom(roomNode);
     } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
       this._buildChallengeRoom(roomNode);
+    } else if (roomNode.type === ROOM_TYPES.MANA_ROOM) {
+      this._buildStructureRoom(roomNode, 'mana');
+    } else if (roomNode.type === ROOM_TYPES.GOLD_ROOM) {
+      this._buildStructureRoom(roomNode, 'gold');
     }
 
     // 8c) Restore persisted Divine Blessing Altar (spawned on cleared Portal / Boss / Blood Challenge rooms)
@@ -926,6 +945,33 @@ export class DungeonRoom {
     if (ud.flames) {
       for (const fl of ud.flames) fl.visible = false;
     }
+  }
+
+  _buildStructureRoom(roomNode, kind) {
+    const alive = roomNode.structureData ? Boolean(roomNode.structureData.alive) : true;
+    const mesh = kind === 'mana' ? createManaStructureMesh() : createGoldStatueMesh();
+    mesh.position.set(0, 0, 0);
+    const ud = mesh.userData;
+    if (!alive) {
+      if (ud.body) ud.body.visible = false;
+      if (ud.shards) ud.shards.visible = false;
+      if (ud.halo) ud.halo.visible = false;
+      if (ud.hpBg) ud.hpBg.visible = false;
+      if (ud.glow) ud.glow.material.opacity = 0.14;
+    }
+    this.group.add(mesh);
+    const maxHp = kind === 'mana' ? 110 : 120;
+    this.destructibleStructure = {
+      kind,
+      x: 0,
+      z: 0,
+      radius: 1.15,
+      hp: alive ? maxHp : 0,
+      maxHp,
+      alive,
+      flashTimer: 0,
+      mesh,
+    };
   }
 
   _buildRiskAltarRoom(roomNode) {
@@ -1219,7 +1265,7 @@ export class DungeonRoom {
     });
   }
 
-  update(dt, time) {
+  update(dt, time, camera = null) {
     if (this.hazardMaterial && this.hazardMaterial.map) {
       this.hazardMaterial.map.offset.x = (time * 0.08) % 1;
       this.hazardMaterial.map.offset.y = Math.sin(time * 0.6) * 0.025;
@@ -1289,6 +1335,35 @@ export class DungeonRoom {
         }
       }
     }
+    if (this.destructibleStructure) {
+      const st = this.destructibleStructure;
+      const ud = st.mesh.userData;
+      if (st.alive) {
+        if (ud.shards) {
+          ud.shards.rotation.y += dt * 1.8;
+          ud.shards.position.y = 1.95 + Math.sin(time * 3.2) * 0.12;
+        }
+        if (ud.halo) {
+          ud.halo.rotation.z += dt * 1.5;
+        }
+        if (ud.glow) {
+          ud.glow.rotation.z -= dt * 0.9;
+        }
+        if (st.flashTimer > 0) {
+          st.flashTimer -= dt;
+          if (ud.body) {
+            ud.body.position.x = Math.sin(time * 58) * 0.09;
+            if (st.flashTimer <= 0) {
+              setHitFlash(ud.body, false);
+              ud.body.position.x = 0;
+            }
+          }
+        }
+        if (camera && ud.hpBg && ud.hpBg.visible) {
+          ud.hpBg.lookAt(camera.position);
+        }
+      }
+    }
     for (const cr of this.crates) {
       if (cr.alive && cr.flashTimer > 0) {
         cr.flashTimer -= dt;
@@ -1335,6 +1410,11 @@ export class DungeonRoom {
       if (this.blessingAltar) {
         const ba = this.blessingAltar;
         resolveCircleAABB(pos, radius, ba.x - 0.76, ba.x + 0.76, ba.z - 0.76, ba.z + 0.76);
+      }
+      if (this.destructibleStructure) {
+        const ds = this.destructibleStructure;
+        const r = ds.alive ? 1.06 : 0.88;
+        resolveCircleAABB(pos, radius, ds.x - r, ds.x + r, ds.z - r, ds.z + r);
       }
       if (this.challengeSeal && this.challengeSeal.pillars) {
         for (const [px, pz] of this.challengeSeal.pillars) {

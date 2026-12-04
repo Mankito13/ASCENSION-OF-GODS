@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG } from '../core/constants.js';
-import { createSacredTreeMesh, addOutline, INK_HEX } from './models.js';
+import { createSacredTreeMesh, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { isSharedResource } from '../core/geometry.js';
 import {
   isPointInCone,
@@ -245,7 +245,7 @@ export class CombatSystem {
       28
     );
 
-    // 4) Pickups Pool (Mana Orbs, Health Hearts, Run Gold Coins 🪙, Sanctuary Essence Shards ◈)
+    // 4) Pickups Pool (Mana Orbs ✦, Health Hearts ♥, Run Gold Coins 🪙 — zero mid-run Essence drops!)
     const orbGeo = new THREE.OctahedronGeometry(0.28, 0);
     this.pickupPool = new ObjectPool(
       () => {
@@ -262,21 +262,12 @@ export class CombatSystem {
         pk.value = value;
         pk.life = 26;
         pk.phase = Math.random() * Math.PI * 2;
-        const col =
-          kind === 'hp'
-            ? 0xff4d6d
-            : kind === 'gold'
-            ? 0xffd15c
-            : kind === 'essence'
-            ? 0x63e6be
-            : 0xa57bff;
+        const col = kind === 'hp' ? 0xff4d6d : kind === 'gold' ? 0xffd15c : 0xa57bff;
         pk.mesh.material.color.setHex(col);
         if (kind === 'hp') {
           pk.mesh.scale.set(1.25, 1.25, 1.25);
         } else if (kind === 'gold') {
           pk.mesh.scale.set(1.16, 0.72, 1.16);
-        } else if (kind === 'essence') {
-          pk.mesh.scale.set(0.96, 1.28, 0.96);
         } else {
           pk.mesh.scale.set(0.96, 0.96, 0.96);
         }
@@ -617,6 +608,12 @@ export class CombatSystem {
       }
     }
 
+    // Hit destructible Mana Crystal / Gold Statue structure inside cone
+    const st = this.game.dungeon.destructibleStructure;
+    if (st && st.alive && isPointInCone(player.x, player.z, aimAngle, range, halfArc, st.x, st.z, st.radius)) {
+      this.damageStructure(st, baseMeleeDmg);
+    }
+
     // Kronar Lv5 / Thunder Halberd Seismic Wave (Golden Tectonic Shockwave when Ascended!)
     if (weapon.seismicWave) {
       if (ascendedFx) {
@@ -768,6 +765,14 @@ export class CombatSystem {
         this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
       }
     }
+
+    const beamSt = this.game.dungeon.destructibleStructure;
+    if (beamSt && beamSt.alive) {
+      const d2 = pointToSegmentDistSq(beamSt.x, beamSt.z, ox, oz, endX, endZ);
+      if (d2 <= (width * 0.5 + beamSt.radius) ** 2) {
+        this.damageStructure(beamSt, damage);
+      }
+    }
   }
 
   launchParabolicBomb(cfg) {
@@ -855,6 +860,10 @@ export class CombatSystem {
         if (tr.alive && dist2D(x, z, tr.x, tr.z) <= radius + tr.radius) {
           this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
         }
+      }
+      const expSt = this.game.dungeon.destructibleStructure;
+      if (expSt && expSt.alive && dist2D(x, z, expSt.x, expSt.z) <= radius + expSt.radius) {
+        this.damageStructure(expSt, damage);
       }
     }
 
@@ -1063,6 +1072,85 @@ export class CombatSystem {
     }
   }
 
+  /**
+   * Damages a destructible Mana Crystal Structure (80–180 Mana) or Golden Deity Statue (20–50 Gold).
+   */
+  damageStructure(struct, dmg) {
+    if (!struct || !struct.alive) return false;
+    const finalDmg = Math.max(1, Math.round(dmg));
+    struct.hp -= finalDmg;
+    struct.flashTimer = 0.09;
+
+    const ud = struct.mesh.userData;
+    if (ud.body) setHitFlash(ud.body, true);
+    if (ud.hpBg && ud.hpFill) {
+      ud.hpBg.visible = true;
+      const ratio = Math.max(0.001, struct.hp / struct.maxHp);
+      ud.hpFill.scale.x = ratio;
+      ud.hpFill.position.x = -(1 - ratio) * 0.81;
+    }
+
+    const isMana = struct.kind === 'mana';
+    const sparkHex = isMana ? 0xb78cff : 0xffd15c;
+    this.game.sound.playHit();
+    this.game.addShake(0.07);
+    this.spawnParticles(struct.x, 1.5, struct.z, sparkHex, 6, 4.8, 0.95);
+    this.game.spawnFloatingText(struct.x, 2.35, struct.z, `${finalDmg}`, 'dmg');
+
+    if (struct.hp <= 0) {
+      struct.alive = false;
+      struct.hp = 0;
+      if (ud.body) ud.body.visible = false;
+      if (ud.shards) ud.shards.visible = false;
+      if (ud.halo) ud.halo.visible = false;
+      if (ud.hpBg) ud.hpBg.visible = false;
+      if (ud.glow) ud.glow.material.opacity = 0.14;
+      if (this.game.dungeon.roomNode) {
+        this.game.dungeon.roomNode.structureData = { kind: struct.kind, alive: false };
+      }
+
+      this.game.sound.playCrateBreak();
+      this.game.sound.playChestOpen();
+      this.game.triggerHitStop(0.032);
+      this.game.addShake(0.48);
+      this.game.addZoomPunch(-1.8);
+      this.spawnShockwave(struct.x, struct.z, 4.4, sparkHex, 0.5);
+      this.spawnParticles(struct.x, 1.4, struct.z, sparkHex, 26, 8.2, 1.45);
+
+      if (isMana) {
+        const totalMana = randInt(80, 180);
+        const orbCount = 8;
+        const base = Math.floor(totalMana / orbCount);
+        let rem = totalMana - base * orbCount;
+        for (let i = 0; i < orbCount; i++) {
+          const val = base + (rem > 0 ? 1 : 0);
+          if (rem > 0) rem -= 1;
+          const a = (i / orbCount) * Math.PI * 2 + Math.random() * 0.4;
+          const dist = randRange(1.25, 2.1);
+          this.spawnPickup(struct.x + Math.cos(a) * dist, struct.z + Math.sin(a) * dist, 'mana', val);
+        }
+        this.game.spawnFloatingText(struct.x, 2.5, struct.z, `¡+${totalMana} ✦ MANÁ!`, 'mana');
+        this.game.showAnnouncement(`✦ ¡CRISTAL DESTRUIDO! +${totalMana} PUNTOS DE MANÁ`, 2.2);
+      } else {
+        const totalGold = randInt(20, 50);
+        const coinCount = 7;
+        const base = Math.floor(totalGold / coinCount);
+        let rem = totalGold - base * coinCount;
+        for (let i = 0; i < coinCount; i++) {
+          const val = base + (rem > 0 ? 1 : 0);
+          if (rem > 0) rem -= 1;
+          const a = (i / coinCount) * Math.PI * 2 + Math.random() * 0.4;
+          const dist = randRange(1.25, 2.1);
+          this.spawnPickup(struct.x + Math.cos(a) * dist, struct.z + Math.sin(a) * dist, 'gold', val);
+        }
+        this.game.spawnFloatingText(struct.x, 2.5, struct.z, `¡+${totalGold} 🪙 ORO!`, 'gold');
+        this.game.showAnnouncement(`🪙 ¡ESTATUA DESTRUIDA! +${totalGold} PIEZAS DE ORO`, 2.2);
+      }
+      return true;
+    }
+    return false;
+  }
+
   _getAllLivingTargets() {
     const list = [];
     for (const e of this.game.enemyManager.enemies) {
@@ -1137,6 +1225,19 @@ export class CombatSystem {
 
       if (p.fromPlayer) {
         let consume = false;
+
+        // Player shots vs Destructible Mana Crystal / Gold Statue Structure
+        const st = dungeon.destructibleStructure;
+        if (st && st.alive && !p.hitIds.has(st) && dist2D(p.x, p.z, st.x, st.z) <= p.radius + st.radius) {
+          p.hitIds.add(st);
+          this.damageStructure(st, p.damage);
+          if (p.pierce > 0) {
+            p.pierce -= 1;
+          } else {
+            this.projectilePool.releaseAt(i);
+            continue;
+          }
+        }
 
         // Player shots vs Destructible Traps (Totems, Obelisks, Spore Pods, Explosive Runes)
         for (const tr of dungeon.trapManager.getDestructibleTraps()) {
@@ -1537,10 +1638,6 @@ export class CombatSystem {
           this.game.addRunGold(pk.value);
           this.game.sound.playManaPickup();
           this.game.spawnFloatingText(player.x, 2.0, player.z, `+${pk.value} 🪙`, 'gold');
-        } else if (pk.kind === 'essence') {
-          this.game.addRunEssence(pk.value);
-          this.game.sound.playManaPickup();
-          this.game.spawnFloatingText(player.x, 2.0, player.z, `+${pk.value} ◈`, 'info');
         }
         this.pickupPool.releaseAt(i);
       }

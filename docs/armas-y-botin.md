@@ -6,12 +6,27 @@
 
 ## 1. Sistema de Doble Moneda (Incursión vs. Santuario)
 
-El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del Santuario, con indicadores independientes y código de color propio tanto en los recogibles 3D como en el HUD superior izquierdo:
+El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del Santuario:
 
-| Moneda | Icono y Color | Uso exclusivo | Persistencia |
+| Moneda | Icono y Visibilidad | Cómo se obtiene | Uso y Persistencia |
 |---|---|---|---|
-| **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`, medallón plano facetado) | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. | **Temporal**: se reinicia siempre a `0` al morir, ganar o comenzar una nueva incursión. |
-| **Esencia Divina (`runEssence` → `save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`, cristal alargado) | Mejoras permanentes en el **Santuario** (Niveles 1–5, Forja de Arma Nv. 5 y Ascensión Suprema). | **Permanente**: toda la Esencia obtenida se transfiere al guardado en `localStorage` al terminar la partida. |
+| **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`) — **única moneda mostrada en el HUD durante la partida** | Drops de enemigos, jefes, cajas, cofres, **Estatua de Oro (`20–50 🪙`)** y Desafío de Sangre. | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. **Temporal**: se reinicia siempre a `0` al morir, ganar o iniciar una nueva incursión. |
+| **Esencia Divina (`save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`) — **visible en el Santuario y en el desglose final (`#modal-endgame`)** | **Nunca cae como botín durante la partida** (ni de enemigos, ni de cofres, ni de jefes). Se **calcula automáticamente al finalizar la incursión** según tu desempeño real (`calculateEssenceBreakdown`). | Mejoras permanentes en el **Santuario** (Niveles 1–5, Forja de Arma Nv. 5 y Ascensión Suprema). **Permanente** en `localStorage`. |
+
+### Fórmula de Esencia Divina al finalizar la incursión (`calculateEssenceBreakdown` en `src/core/game.js`)
+
+Al morir o lograr la victoria, el juego presenta el **desglose transparente** en `#modal-endgame`:
+
+| Concepto de desempeño | Valor base en Esencia (`◈`) |
+|---|---:|
+| **Enemigos derrotados** (`enemiesSlain`) | **`× 2 ◈`** por enemigo |
+| **Salas de Combate / Portal despejadas** (`combatRoomsCleared`) | **`× 12 ◈`** por sala |
+| **Salas de Desafío de Sangre superadas** (`challengeRoomsCleared`) | **`× 28 ◈`** por desafío |
+| **Jefes Titanes vencidos** (`bossesDefeated`) | **`× 75 ◈`** por jefe |
+| **Bono de Victoria (Campaña)** / **Torre Infinita** | **`+120 ◈`** (Victoria) / **`Piso × 15 ◈`** (Torre) |
+
+El subtotal base se multiplica por el producto acumulado de modificadores activos:
+`Total ◈ = round(Subtotal × Dificultad (×1.0 / ×1.5) × Tormento (×1.0–3.5) × Torre (1 + (piso - 1) × 0.12) × Sifón de Almas (×1.25))`
 
 ---
 
@@ -65,16 +80,25 @@ Cada arma posee metadatos `critEffect` evaluados en `CombatSystem.damageTarget()
 
 ---
 
-## 6. Tablas de Botín: Enemigos, Jefes, Cajas y Cofres
+## 6. Tablas de Botín: Enemigos, Jefes, Estructuras, Cajas y Cofres
+
+> **Nota**: Ningún enemigo, caja, cofre ni estructura suelta **Esencia Divina (`◈`)** en el suelo; todos los recogibles de combate son estrictamente **Maná (`✦`)**, **Monedas de Incursión (`🪙`)** y **Vida (`♥`)**.
 
 ### Drops de Enemigos y Jefes (`onEnemyKilled` y `onBossDefeated` en `src/core/game.js`)
 Los drops de maná y monedas en enemigos normales y élites se tiran **de forma independiente** (pudiendo ser `0`), lo que hace más exigente la gestión de maná y oro en la incursión:
 
 | Fuente | Monedas de Incursión (`🪙`) | Puntos de Maná (`✦`) | Otros drops |
 |---|---:|---:|---|
-| **Enemigo normal** | **`0 – 4 🪙`** *(puede ser 0)* | **`0 – 4 ✦`** *(puede ser 0)* | Esencia Divina (`8–14 ◈`) + `14%` Corazón (`+1 ♥`) si estás herido. |
-| **Enemigo grande / Élite** | **`0 – 7 🪙`** *(puede ser 0)* | **`0 – 7 ✦`** *(puede ser 0)* | Esencia Divina (`18–28 ◈`) + `14%` Corazón (`+1 ♥`) si estás herido. |
-| **Jefe Titán** | **`25 – 45 🪙`** *(garantizado en 5 monedas)* | **`80 – 120 ✦`** *(garantizado en 6 orbes)* | Esencia de Jefe (`90–175 ◈`), `+2 ♥`, Cofre de Jefe y Altar de Bendiciones Rara+/Épica+. |
+| **Enemigo normal** | **`0 – 4 🪙`** *(puede ser 0)* | **`0 – 4 ✦`** *(puede ser 0)* | `14%` Corazón (`+1 ♥`) si estás herido. *(Aporta `+2 ◈` al final de la run).* |
+| **Enemigo grande / Élite** | **`0 – 7 🪙`** *(puede ser 0)* | **`0 – 7 ✦`** *(puede ser 0)* | `14%` Corazón (`+1 ♥`) si estás herido. *(Aporta `+2 ◈` al final de la run).* |
+| **Jefe Titán** | **`25 – 45 🪙`** *(garantizado en 5 monedas)* | **`80 – 120 ✦`** *(garantizado en 6 orbes)* | `+2 ♥`, Cofre de Jefe y Altar de Bendiciones Rara+/Épica+. *(Aporta `+75 ◈` al final de la run).* |
+
+### Estructuras Destructibles de Salas Especiales (`damageStructure` en `src/entities/combat.js`)
+
+| Estructura | Sala (Probabilidad) | Vida (`HP`) | Botín garantizado al destruirla |
+|---|---|---:|---|
+| **Cristal / Estructura de Maná** | Cámara de Maná (`MANA_ROOM`, `42%`) | `110 HP` | **`80 – 180 ✦`** puntos de maná repartidos en 8 orbes violeta. |
+| **Estatua de Oro** | Cámara de Oro (`GOLD_ROOM`, `42%`) | `120 HP` | **`20 – 50 🪙`** piezas de oro repartidas en 7 monedas. |
 
 ### Cajas Destructibles (`damageCrate` en `src/entities/combat.js`)
 Tienen `28 HP` y funcionan como cobertura temporal. **No siempre sueltan botín**:
@@ -95,7 +119,7 @@ Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se de
 | **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (abre modal comparativo). |
 | **Poción de Vida** | **26%** | Frasco rojo en el suelo (`E` para beber: `+2 ♥`). |
 | **Poción de Maná** | **24%** | Frasco violeta en el suelo (`E` para beber: `+85 ✦`). |
-| **Tesoro Arcano** | **20%** | 4 orbes de maná (`5–9 ✦` c/u), 2 paquetes de monedas (`4–7 🪙` c/u) y Esencia (`18 + 8 × bioma`). |
+| **Tesoro Arcano** | **20%** | 4 orbes de maná (`5–9 ✦` c/u) y 3 paquetes de monedas (`5–8 🪙` c/u). |
 
 ### Cofre de Jefe (`isBossChest === true`)
 - Aparece siempre al derrotar a un Jefe Titán.
@@ -103,3 +127,4 @@ Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se de
 
 ### Fuente Sagrada (Salas del Tesoro de pisos `X-3`)
 - Un solo uso por piso (`E` para activar): restaura **`+2 ♥` de Vida** (sin superar la Vida Máxima actual), rellena el **Escudo al máximo** y otorga **`+80 ✦` de Maná**.
+

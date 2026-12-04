@@ -686,7 +686,9 @@ export class TrapManager {
       roomNode.type === ROOM_TYPES.START ||
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
-      roomNode.type === ROOM_TYPES.ALTAR
+      roomNode.type === ROOM_TYPES.ALTAR ||
+      roomNode.type === ROOM_TYPES.MANA_ROOM ||
+      roomNode.type === ROOM_TYPES.GOLD_ROOM
     ) {
       return;
     }

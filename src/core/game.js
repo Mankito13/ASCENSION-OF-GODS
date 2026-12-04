@@ -52,11 +52,12 @@ export class GameEngine {
     this.towerFloor = 1;
     this.towerCycle = 0;
 
-    // Run Telemetry (runGold resets every run; runEssence feeds permanent Sanctuary progression)
+    // Run Telemetry (runGold resets every run; Divine Essence is calculated from run performance at end!)
     this.runTime = 0;
     this.runGold = 0;
-    this.runEssence = 0;
     this.roomsCleared = 0;
+    this.combatRoomsCleared = 0;
+    this.challengeRoomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
     // Multi-wave combat state (applies to COMBAT, PORTAL & CHALLENGE rooms: 1–4 waves)
@@ -246,8 +247,9 @@ export class GameEngine {
     this.levelIndex = 0;
     this.runTime = 0;
     this.runGold = 0;
-    this.runEssence = 0;
     this.roomsCleared = 0;
+    this.combatRoomsCleared = 0;
+    this.challengeRoomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
     this.roomWave = 0;
@@ -435,6 +437,18 @@ export class GameEngine {
           this.showAnnouncement('♦ ALTAR DE RIESGO', 1.7);
         } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
           this.showAnnouncement('⚔ DESAFÍO DE SANGRE (SUPERADO)', 1.5);
+        } else if (roomNode.type === ROOM_TYPES.MANA_ROOM) {
+          const alive = roomNode.structureData ? roomNode.structureData.alive : true;
+          this.showAnnouncement(
+            alive ? '✦ CÁMARA DE MANÁ · ¡DESTRUYE EL CRISTAL!' : '✦ CÁMARA DE MANÁ (AGOTADA)',
+            1.8
+          );
+        } else if (roomNode.type === ROOM_TYPES.GOLD_ROOM) {
+          const alive = roomNode.structureData ? roomNode.structureData.alive : true;
+          this.showAnnouncement(
+            alive ? '🪙 CÁMARA DE ORO · ¡DESTRUYE LA ESTATUA!' : '🪙 CÁMARA DE ORO (SAQUEADA)',
+            1.8
+          );
         }
       }
     }
@@ -560,10 +574,45 @@ export class GameEngine {
     this.runGold += Math.max(0, Math.round(amount));
   }
 
-  addRunEssence(amount) {
+  /**
+   * Computes permanent Sanctuary Divine Essence (◈) strictly at run end
+   * based on enemies defeated, combat/portal rooms cleared, blood challenges conquered,
+   * bosses slain, and victory/tower progression, multiplied by Difficulty, Torment, Tower & Blessings.
+   */
+  calculateEssenceBreakdown(victory) {
+    const isTower = this.runMode === RUN_MODES.TOWER;
+    const enemiesPts = this.enemiesSlain * 2;
+    const combatPts = this.combatRoomsCleared * 12;
+    const challengePts = this.challengeRoomsCleared * 28;
+    const bossPts = this.bossesDefeated * 75;
+    const modeBonusLabel = isTower
+      ? `Torre Infinita (Piso ${this.towerFloor})`
+      : victory
+      ? 'Bono de Victoria'
+      : '';
+    const modeBonusPts = isTower ? this.towerFloor * 15 : victory ? 120 : 0;
+
+    const baseSubtotal = enemiesPts + combatPts + challengePts + bossPts + modeBonusPts;
     const combatMult = this.getCombatSettings().essenceMult;
-    const blessMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
-    this.runEssence += Math.round(amount * combatMult * blessMult);
+    const siphonMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
+    const totalMult = combatMult * siphonMult;
+    const totalEssence = Math.round(baseSubtotal * totalMult);
+
+    return {
+      enemiesSlain: this.enemiesSlain,
+      enemiesPts,
+      combatRoomsCleared: this.combatRoomsCleared,
+      combatPts,
+      challengeRoomsCleared: this.challengeRoomsCleared,
+      challengePts,
+      bossesDefeated: this.bossesDefeated,
+      bossPts,
+      modeBonusLabel,
+      modeBonusPts,
+      baseSubtotal,
+      totalMult,
+      totalEssence,
+    };
   }
 
   onEnemyKilled(enemy) {
@@ -619,7 +668,7 @@ export class GameEngine {
       }
     }
 
-    // Tighter Economy Drops:
+    // Tighter Economy Drops (ZERO mid-run Essence drops — Essence is awarded at run end!):
     // Normal enemies: 0–4 Run Coins (🪙) & 0–4 Mana (✦) independently
     // Elite / Large enemies: 0–7 Run Coins (🪙) & 0–7 Mana (✦) independently
     const maxDrop = enemy.def.isElite ? 7 : 4;
@@ -631,8 +680,6 @@ export class GameEngine {
     if (goldDrop > 0) {
       this.combat.spawnPickup(enemy.x, enemy.z, 'gold', goldDrop);
     }
-    // Permanent Sanctuary Essence shard
-    this.combat.spawnPickup(enemy.x, enemy.z, 'essence', enemy.def.essenceValue || 8);
 
     // Occasional health orb drop if player is hurt
     if (this.player.hp < this.player.maxHp && Math.random() < 0.14) {
@@ -642,8 +689,7 @@ export class GameEngine {
 
   onBossDefeated(boss) {
     this.bossesDefeated += 1;
-    this.enemiesSlain += 1;
-    this.addRunEssence(boss.def.essenceReward);
+    this.roomsCleared += 1;
 
     // Clear enemy bullets so player can't die after winning
     const active = this.combat.projectilePool.active;
@@ -715,8 +761,8 @@ export class GameEngine {
     const biomeName = isTower
       ? `Piso ${this.towerFloor} · ${getBiome(this.biomeIndex).shortName}`
       : `${getBiome(this.biomeIndex).name} (${this.biomeIndex + 1}-${this.levelIndex + 1})`;
-    const bonusEssence = isTower ? this.towerFloor * 18 : victory ? 140 : 0;
-    const totalEssence = this.runEssence + Math.round(bonusEssence * this.getCombatSettings().essenceMult);
+    const essenceBreakdown = this.calculateEssenceBreakdown(victory);
+    const totalEssence = essenceBreakdown.totalEssence;
 
     // Run Coins (🪙) are strictly temporary per run and wiped upon victory or defeat!
     this.runGold = 0;
@@ -749,6 +795,7 @@ export class GameEngine {
       bossesDefeated: this.bossesDefeated,
       durationSec: this.runTime,
       essenceEarned: totalEssence,
+      essenceBreakdown,
     });
   }
 
@@ -771,7 +818,7 @@ export class GameEngine {
       return;
     }
 
-    // Normal Chest: random roll between Mana/Gold/Essence burst, Health Potion, Mana Potion, or Weapon!
+    // Normal Chest: random roll between Mana/Gold burst, Health Potion, Mana Potion, or Weapon!
     const roll = Math.random();
     if (roll < 0.30) {
       // 30% Weapon
@@ -786,10 +833,9 @@ export class GameEngine {
       this.dungeon.spawnGroundPotion('mana', chest.x, chest.z + 1.15);
       this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Poción de Maná!', 'mana');
     } else {
-      // 20% Mana, Run Gold & Essence orb fountain
+      // 20% Mana & Run Gold orb fountain (zero mid-run Essence drops!)
       for (let i = 0; i < 4; i++) this.combat.spawnPickup(chest.x, chest.z, 'mana', randInt(5, 9));
-      for (let i = 0; i < 2; i++) this.combat.spawnPickup(chest.x, chest.z, 'gold', randInt(4, 7));
-      this.combat.spawnPickup(chest.x, chest.z, 'essence', 18 + this.biomeIndex * 8);
+      for (let i = 0; i < 3; i++) this.combat.spawnPickup(chest.x, chest.z, 'gold', randInt(5, 8));
       this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Tesoro Arcano!', 'gold');
     }
   }
@@ -1070,10 +1116,11 @@ export class GameEngine {
         this.dungeon.spawnGroundPotion('mana', pedestal.x + 0.85, pedestal.z + 1.25);
         this.spawnFloatingText(pedestal.x, 2.2, pedestal.z, '¡POCIONES DOBLES!', 'heal');
       } else {
-        this.addRunEssence(28 + this.biomeIndex * 10);
-        this.player.addMana(50);
+        const goldGift = 18 + this.biomeIndex * 6;
+        this.addRunGold(goldGift);
+        this.player.addMana(55);
         this.sound.playUpgrade();
-        this.spawnFloatingText(pedestal.x, 2.2, pedestal.z, '+ESENCIA Y +50 ✦', 'info');
+        this.spawnFloatingText(pedestal.x, 2.2, pedestal.z, `+${goldGift} 🪙 · +55 ✦`, 'gold');
       }
     } else if (item.kind === 'blessing') {
       this.openBlessingSelection('MERCADER DEL OLIMPO · BENDICIÓN', null, null);
@@ -1087,10 +1134,10 @@ export class GameEngine {
       // Safety fallback if the player somehow owns all 12 blessings in a single run
       this.player.healHp(1);
       this.player.shield = this.player.maxShield;
-      this.addRunEssence(40);
+      this.addRunGold(25);
       if (onClaimed) onClaimed();
       this.sound.playHeal();
-      this.showAnnouncement('¡TODAS LAS BENDICIONES ACTIVAS! +1 ♥ · +40 ◈', 2.2);
+      this.showAnnouncement('¡TODAS LAS BENDICIONES ACTIVAS! +1 ♥ · +25 🪙', 2.2);
       this.setState(GAME_STATES.PLAYING);
       return;
     }
@@ -1171,12 +1218,13 @@ export class GameEngine {
 
   /**
    * Standalone Blood Challenge Room ("Sala del Desafío de Sangre") — Final Wave Victory Judgment:
-   * Awards bonus Essence & Run Coins scaled by waves cleared, then rolls 42% Weapon | 36% Blessing | 22% NOTHING!
+   * Increments challengeRoomsCleared for end-of-run Essence, grants bonus Run Coins scaled by waves cleared,
+   * then rolls 42% Weapon | 36% Blessing | 22% NOTHING!
    */
   _resolveBloodChallengeVictory(forcedRoll = null) {
     this.roomsCleared += 1;
+    this.challengeRoomsCleared += 1;
     const waveBonus = Math.max(0, this.roomTotalWaves - 2);
-    this.addRunEssence(24 + this.biomeIndex * 10 + waveBonus * 8);
     const bonusGold = randInt(10, 18) + waveBonus * 5;
     this.addRunGold(bonusGold);
     this.dungeon.unlockClearRewards();
@@ -1428,7 +1476,7 @@ export class GameEngine {
     this.bossController.update(dt, this.player, this.dungeon, combatCfg, this);
     this.dungeon.trapManager.update(dt, this.elapsedTime, this.player, enemies, boss, this.dungeon, this);
     this.combat.update(dt);
-    this.dungeon.update(dt, this.elapsedTime);
+    this.dungeon.update(dt, this.elapsedTime, this.camera);
 
     const rType = this.dungeon.roomNode?.type;
 
@@ -1450,8 +1498,7 @@ export class GameEngine {
           this._resolveBloodChallengeVictory();
         } else {
           this.roomsCleared += 1;
-          const multiWaveEssence = Math.max(0, this.roomTotalWaves - 1) * 6;
-          this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4 + multiWaveEssence);
+          this.combatRoomsCleared += 1;
           this.dungeon.unlockClearRewards();
           if (!this.dungeon.isBossRoom) {
             this.sound.playChestOpen();
@@ -1505,7 +1552,6 @@ export class GameEngine {
       enemies,
       boss,
       near ? near.label : null,
-      this.runEssence,
       combatCfg.label,
       this.runGold,
       this.roomWave,

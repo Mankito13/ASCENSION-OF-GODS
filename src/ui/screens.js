@@ -681,6 +681,7 @@ export class ScreenManager {
     bossesDefeated,
     durationSec,
     essenceEarned,
+    essenceBreakdown = null,
   }) {
     const isTower = runMode === RUN_MODES.TOWER;
     const tDef = TORMENT_LEVELS[tormentLevel] || TORMENT_LEVELS[0];
@@ -718,6 +719,48 @@ export class ScreenManager {
       <div class="end-stat"><span>Jefes Vencidos</span><strong>${isTower ? bossesDefeated : `${bossesDefeated} / 3`}</strong></div>
       <div class="end-stat"><span>Bendiciones · Tiempo</span><strong>✦${blessingsCount} · ${mins}:${secs}</strong></div>
     `;
+
+    const breakdownEl = document.getElementById('endgame-essence-breakdown');
+    if (breakdownEl && essenceBreakdown) {
+      const b = essenceBreakdown;
+      const rows = [
+        { label: `Enemigos derrotados (${b.enemiesSlain} × 2)`, val: `+${b.enemiesPts} ◈` },
+        { label: `Salas de combate / portal (${b.combatRoomsCleared} × 12)`, val: `+${b.combatPts} ◈` },
+      ];
+      if (b.challengeRoomsCleared > 0) {
+        rows.push({
+          label: `Desafíos de Sangre (${b.challengeRoomsCleared} × 28)`,
+          val: `+${b.challengePts} ◈`,
+        });
+      }
+      if (b.bossesDefeated > 0) {
+        rows.push({
+          label: `Jefes Titanes (${b.bossesDefeated} × 75)`,
+          val: `+${b.bossPts} ◈`,
+        });
+      }
+      if (b.modeBonusPts > 0 && b.modeBonusLabel) {
+        rows.push({
+          label: b.modeBonusLabel,
+          val: `+${b.modeBonusPts} ◈`,
+        });
+      }
+
+      let html = rows
+        .map(
+          (r) => `<div class="essence-row"><span>${r.label}</span><strong>${r.val}</strong></div>`
+        )
+        .join('');
+      if (b.totalMult > 1.005) {
+        html += `<div class="essence-row essence-mult-row"><span>Multiplicador (Dif. / Tormento / Bendición)</span><strong>×${b.totalMult.toFixed(2)}</strong></div>`;
+      }
+      breakdownEl.innerHTML = html;
+      breakdownEl.classList.remove('hidden');
+    } else if (breakdownEl) {
+      breakdownEl.innerHTML = '';
+      breakdownEl.classList.add('hidden');
+    }
+
     document.getElementById('endgame-essence').textContent = `+${Math.floor(essenceEarned)} ◈`;
 
     this.game.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.DEFEAT);

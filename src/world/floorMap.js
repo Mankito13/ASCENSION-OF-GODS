@@ -31,7 +31,7 @@ export class FloorMap {
     this.isBossLevel = levelIndex === LEVELS_PER_BIOME - 1;
     this.rooms.clear();
 
-    const targetRoomCount = this.isBossLevel ? randInt(7, 8) : randInt(7, 9);
+    const targetRoomCount = this.isBossLevel ? randInt(7, 9) : randInt(8, 10);
 
     // Random spanning tree expansion from (0, 0) within a compact 5x5 coordinate bound [-2..2]
     const nodes = new Map();
@@ -56,6 +56,7 @@ export class FloorMap {
       shopItems: null,        // Merchant pedestals state for SHOP rooms
       altarData: null,        // Risk Altar state { used } for ALTAR rooms
       challengeData: null,    // Blood Challenge multi-wave state { wave, totalWaves, resolved } for CHALLENGE rooms
+      structureData: null,    // Destructible Mana Crystal / Gold Statue state { kind, alive }
       totalWaves: null,       // Rolled wave count (1–4 COMBAT/PORTAL, 2–4 CHALLENGE)
       blessingAltarData: null,// Blessing Altar state { x, z, used, minRarity }
       healShrineUsed: false,
@@ -139,34 +140,28 @@ export class FloorMap {
       }
     }
 
-    // 2) Merchant Shop Room — Mercader del Olimpo (Probabilistic: 58% chance per floor — NOT every level!)
-    if (Math.random() < 0.58) {
-      const sNode = pickSpecialCandidate(reserved);
-      if (sNode) {
-        reserved.add(sNode.key);
-        sNode.type = ROOM_TYPES.SHOP;
-        sNode.cleared = true;
-      }
-    }
+    // 2) Shuffle probabilistic special rooms so every type has fair independent odds while keeping >= 2 COMBAT rooms!
+    const specialDefs = [
+      { type: ROOM_TYPES.SHOP, chance: 0.58, cleared: true },
+      { type: ROOM_TYPES.ALTAR, chance: 0.48, cleared: true },
+      { type: ROOM_TYPES.CHALLENGE, chance: 0.54, cleared: false },
+      { type: ROOM_TYPES.MANA_ROOM, chance: 0.42, cleared: true },
+      { type: ROOM_TYPES.GOLD_ROOM, chance: 0.42, cleared: true },
+    ].sort(() => Math.random() - 0.5);
 
-    // 3) Risk Altar Room — Altar de Riesgo (Probabilistic: 48% chance per floor — NOT every level!)
-    if (Math.random() < 0.48) {
-      const aNode = pickSpecialCandidate(reserved);
-      if (aNode) {
-        reserved.add(aNode.key);
-        aNode.type = ROOM_TYPES.ALTAR;
-        aNode.cleared = true;
-      }
-    }
-
-    // 4) Blood Challenge Room — Sala del Desafío de Sangre (NEW standalone 2-wave special room, 54% chance!)
-    if (Math.random() < 0.54) {
-      const cNode = pickSpecialCandidate(reserved);
-      if (cNode) {
-        reserved.add(cNode.key);
-        cNode.type = ROOM_TYPES.CHALLENGE;
-        cNode.cleared = false; // Auto-locks doors & begins Wave 1/2 on entry!
-        cNode.challengeData = { wave: 0, resolved: false };
+    for (const sd of specialDefs) {
+      if (Math.random() >= sd.chance) continue;
+      const node = pickSpecialCandidate(reserved);
+      if (!node) break;
+      reserved.add(node.key);
+      node.type = sd.type;
+      node.cleared = sd.cleared;
+      if (sd.type === ROOM_TYPES.CHALLENGE) {
+        node.challengeData = { wave: 0, totalWaves: null, resolved: false };
+      } else if (sd.type === ROOM_TYPES.MANA_ROOM) {
+        node.structureData = { kind: 'mana', alive: true };
+      } else if (sd.type === ROOM_TYPES.GOLD_ROOM) {
+        node.structureData = { kind: 'gold', alive: true };
       }
     }
 

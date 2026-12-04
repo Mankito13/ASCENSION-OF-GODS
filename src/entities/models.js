@@ -1976,4 +1976,166 @@ export function createBloodChallengeSealMesh() {
   return g;
 }
 
+/**
+ * Helper: Floating HP Bar above destructible room structures (Mana Crystal / Gold Statue).
+ */
+function createStructureHpBar(yOffset = 3.25, fillHex = 0xa57bff) {
+  const hpBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 0.24),
+    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
+  );
+  hpBg.position.set(0, yOffset, 0);
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.62, 0.145),
+    new THREE.MeshBasicMaterial({ color: fillHex, side: THREE.DoubleSide })
+  );
+  hpFill.position.set(0, 0, 0.012);
+  hpBg.add(hpFill);
+  hpBg.visible = false;
+  return { hpBg, hpFill };
+}
+
+/**
+ * Destructible Arcane Mana Crystal Spire ("Estructura de Maná") for MANA_ROOM special rooms.
+ * Shatters when destroyed to drop 80–180 Mana points!
+ */
+export function createManaStructureMesh() {
+  const g = new THREE.Group();
+
+  // Persistent carved marble & indigo pedestal base (remains as shattered stub after destruction)
+  const baseParts = [
+    { g: PRIM.cyl(8, 0.72, 0.80), c: 0xd9d2e8, p: [0, 0.18, 0], s: [2.15, 0.36, 2.15] },
+    { g: PRIM.cyl(8, 0.56, 0.64), c: 0x3b2c5c, p: [0, 0.50, 0], s: [1.56, 0.32, 1.56] },
+    { g: PRIM.torus(8, 0.11), c: 0xb78cff, p: [0, 0.68, 0], r: [Math.PI / 2, 0, 0], s: [1.52, 1.52, 1.52] },
+  ];
+  const base = buildPartMesh(baseParts, 0.056);
+
+  // Destructible upper crystal cluster (central towering spire + 4 angled flank crystals)
+  const body = new THREE.Group();
+  const crystalParts = [
+    { g: PRIM.octa(), c: 0x9c6bff, p: [0, 1.72, 0], s: [0.95, 1.95, 0.95] },
+    { g: PRIM.octa(), c: 0xc29cff, p: [0, 2.08, 0], s: [0.56, 1.15, 0.56] },
+    { g: PRIM.octa(), c: 0x7b4ce0, p: [-0.66, 1.24, 0.24], r: [0.22, 0, 0.42], s: [0.46, 1.05, 0.46] },
+    { g: PRIM.octa(), c: 0x8d5cf5, p: [0.66, 1.28, -0.22], r: [-0.22, 0, -0.40], s: [0.48, 1.10, 0.48] },
+    { g: PRIM.octa(), c: 0x6f40d4, p: [0.18, 1.18, 0.64], r: [0.44, 0, -0.14], s: [0.42, 0.95, 0.42] },
+    { g: PRIM.octa(), c: 0xae82ff, p: [-0.22, 1.22, -0.62], r: [-0.42, 0, 0.16], s: [0.44, 1.02, 0.44] },
+  ];
+  const cluster = buildPartMesh(crystalParts, 0.054, true, 0x7a42f4, 0.42);
+  body.add(cluster);
+
+  // 3 hovering orbital mana shards
+  const shards = new THREE.Group();
+  shards.position.y = 1.95;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const sh = buildPartMesh(
+      [{ g: PRIM.octa(), c: 0xdac2ff, s: [0.28, 0.52, 0.28] }],
+      0.036,
+      false,
+      0xa57bff,
+      0.5
+    );
+    sh.position.set(Math.cos(a) * 1.28, (i % 2) * 0.28, Math.sin(a) * 1.28);
+    shards.add(sh);
+  }
+
+  // Luminous arcane violet floor rune ring
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 4.2),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#b78cff'),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.065;
+
+  const { hpBg, hpFill } = createStructureHpBar(3.65, 0xb78cff);
+
+  g.add(base, body, shards, glow, hpBg);
+  g.userData.body = body;
+  g.userData.shards = shards;
+  g.userData.glow = glow;
+  g.userData.hpBg = hpBg;
+  g.userData.hpFill = hpFill;
+  return g;
+}
+
+/**
+ * Destructible Golden Deity Statue ("Estatua de Oro") for GOLD_ROOM special rooms.
+ * Shatters when destroyed to drop 20–50 Run Gold Coins!
+ */
+export function createGoldStatueMesh() {
+  const g = new THREE.Group();
+
+  // Persistent stepped marble-and-bronze plinth (stays as fractured base after destruction)
+  const baseParts = [
+    { g: PRIM.box(), c: 0xeadcc0, p: [0, 0.20, 0], s: [2.16, 0.40, 2.16] },
+    { g: PRIM.box(), c: 0xd8c39b, p: [0, 0.54, 0], s: [1.68, 0.28, 1.68] },
+    { g: PRIM.box(), c: 0xc9962c, p: [0, 0.72, 0], s: [1.46, 0.12, 1.46] },
+  ];
+  const base = buildPartMesh(baseParts, 0.056);
+
+  // Destructible gleaming golden low-poly deity idol with laurel crown, wings & held sun-coin orb
+  const body = new THREE.Group();
+  const statueParts = [
+    // Draped golden robe pedestal lower body
+    { g: PRIM.cyl(6, 0.44, 0.56), c: 0xf4c430, p: [0, 1.24, 0], s: [1.18, 0.96, 1.02] },
+    // Sculpted torso & chest armor
+    { g: PRIM.box(), c: 0xffd659, p: [0, 1.94, 0], s: [1.02, 0.78, 0.64] },
+    // Broad golden pauldrons
+    { g: PRIM.box(), c: 0xe6a825, p: [-0.66, 2.12, 0], r: [0, 0, 0.25], s: [0.46, 0.34, 0.56] },
+    { g: PRIM.box(), c: 0xe6a825, p: [0.66, 2.12, 0], r: [0, 0, -0.25], s: [0.46, 0.34, 0.56] },
+    // Raised stylized golden wings framing the idol
+    { g: PRIM.box(), c: 0xffe07d, p: [-0.94, 2.18, -0.24], r: [0, 0.28, 0.42], s: [0.82, 1.05, 0.16] },
+    { g: PRIM.box(), c: 0xffe07d, p: [0.94, 2.18, -0.24], r: [0, -0.28, -0.42], s: [0.82, 1.05, 0.16] },
+    // Sculpted head & radiant crown
+    { g: PRIM.box(), c: 0xffdc70, p: [0, 2.62, 0.02], s: [0.58, 0.56, 0.56] },
+    { g: PRIM.cone(4), c: 0xfff0a0, p: [0, 3.08, 0.02], s: [0.42, 0.44, 0.42] },
+    { g: PRIM.cone(4), c: 0xf4c430, p: [-0.26, 2.98, 0.02], r: [0, 0, 0.38], s: [0.24, 0.34, 0.24] },
+    { g: PRIM.cone(4), c: 0xf4c430, p: [0.26, 2.98, 0.02], r: [0, 0, -0.38], s: [0.24, 0.34, 0.24] },
+    // Gleaming golden coin-orb held in front
+    { g: PRIM.octa(), c: 0xfff5b8, p: [0, 1.88, 0.52], s: [0.42, 0.42, 0.28] },
+  ];
+  const idol = buildPartMesh(statueParts, 0.052, true, 0xd4961a, 0.32);
+  body.add(idol);
+
+  // Spinning golden halo behind the idol's crown
+  const halo = buildPartMesh(
+    [{ g: PRIM.torus(10, 0.095), c: 0xffe57f, r: [0, 0, 0], s: [1.18, 1.18, 1.18] }],
+    0.036,
+    false,
+    0xffd15c,
+    0.45
+  );
+  halo.position.set(0, 2.64, -0.22);
+
+  // Warm golden floor rune ring
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 4.2),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ffd15c'),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.065;
+
+  const { hpBg, hpFill } = createStructureHpBar(4.18, 0xffd15c);
+
+  g.add(base, body, halo, glow, hpBg);
+  g.userData.body = body;
+  g.userData.halo = halo;
+  g.userData.glow = glow;
+  g.userData.hpBg = hpBg;
+  g.userData.hpFill = hpFill;
+  return g;
+}
+
 

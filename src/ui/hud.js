@@ -16,7 +16,6 @@ export class HUDManager {
     this.elGodName = document.getElementById('hud-god-name');
     this.elGodLv = document.getElementById('hud-god-lv');
     this.elGold = document.getElementById('hud-run-gold');
-    this.elEssence = document.getElementById('hud-run-essence');
     this.elDiffBadge = document.getElementById('hud-diff-badge');
 
     this.elHpTrack = document.getElementById('hud-hp-track');
@@ -169,7 +168,7 @@ export class HUDManager {
     this.activeFloats.length = 0;
   }
 
-  update(dt, player, dungeon, enemies, boss, interactLabel, runEssence, diffLabel, runGold = 0, roomWave = 0, roomTotalWaves = 1) {
+  update(dt, player, dungeon, enemies, boss, interactLabel, diffLabel, runGold = 0, roomWave = 0, roomTotalWaves = 1) {
     // FX fade timers
     if (this._vignetteTimer > 0) {
       this._vignetteTimer -= dt;
@@ -231,7 +230,6 @@ export class HUDManager {
     this.elGodLv.textContent = player.ascended ? `Nv.${player.level} 👑` : `Nv.${player.level}`;
     this.elGodLv.classList.toggle('ascended', Boolean(player.ascended));
     if (this.elGold) this.elGold.textContent = `${runGold}`;
-    this.elEssence.textContent = `${runEssence}`;
     this.elDiffBadge.textContent = diffLabel;
 
     // HP & Shield discrete hit segments
@@ -294,6 +292,10 @@ export class HUDManager {
           ? '♦ Altar'
           : rType === ROOM_TYPES.CHALLENGE
           ? '✓ Desafío'
+          : rType === ROOM_TYPES.MANA_ROOM
+          ? '✦ Maná'
+          : rType === ROOM_TYPES.GOLD_ROOM
+          ? '🪙 Oro'
           : '✓ Libre';
       this.elRoomStatus.classList.add('cleared');
     }
@@ -509,6 +511,14 @@ export class HUDManager {
         fill = '#8f1d32';
         icon = '⚔';
         iconCol = '#ffd166';
+      } else if (r.type === ROOM_TYPES.MANA_ROOM) {
+        fill = '#583296';
+        icon = '✦';
+        iconCol = '#dac2ff';
+      } else if (r.type === ROOM_TYPES.GOLD_ROOM) {
+        fill = '#8a5e14';
+        icon = '◉';
+        iconCol = '#ffe066';
       } else if (r.type === ROOM_TYPES.PORTAL) {
         fill = '#1e7884';
         icon = '◎';
