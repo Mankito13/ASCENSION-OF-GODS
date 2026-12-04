@@ -1,0 +1,135 @@
+# Dioses Jugables, Progresión y Ascensión Suprema
+
+> **Fuentes en código**: `src/data/gods.js`, `src/entities/models.js`, `src/entities/player.js`, `src/core/storage.js`, `src/core/constants.js`
+
+---
+
+## 1. Sistema de progresión de un Dios
+
+Cada uno de los 5 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
+
+### Costes en Esencia Divina (`UPGRADE_COSTS`)
+
+| Hito | Coste | Requisito previo | Efecto principal |
+|---|---:|---|---|
+| Nivel 1 → **Nivel 2** | `80 ◈` | Ninguno | Aumento de Vida, Escudo, Maná, Velocidad, Crítico y Habilidad. |
+| Nivel 2 → **Nivel 3** | `140 ◈` | Nivel 2 | Aumento general de estadísticas y recarga más rápida. |
+| Nivel 3 → **Nivel 4** | `220 ◈` | Nivel 3 | **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
+| Nivel 4 → **Nivel 5** | `320 ◈` | Nivel 4 | Estadísticas máximas base y desbloqueo de la Forja de Arma. |
+| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | Evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias y mecánica adicional). |
+| **Ascensión Suprema** | `520 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | Desbloquea la **Forma Divina** del dios: nuevo aspecto 3D con corona/halo giratorio acorde al arma, bonificaciones de estadísticas y aspecto mejorado en disparos y habilidad. |
+
+> **Regla estricta de desbloqueo**: La Ascensión Suprema permanece oculta por debajo de Nivel 5, aparece **bloqueada** en Nivel 5 si aún no se ha forjado el arma, y únicamente puede comprarse tras forjar el arma de Nivel 5 (`canAscendGod` y `ascendGod` en `src/core/storage.js`).
+
+---
+
+## 2. Constitución visual 3D de los Dioses (`createGodModel`)
+
+Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos oscuros uniformes (`#1b2633`) construida mediante `mergeParts` (`src/core/geometry.js`):
+
+- **Cabeza y visor**: cubo/prisma con visor frontal oscuro (`#18202c`) y dos ojos rectangulares color crema cálido (`#fff4cc`), rodeados por yelmos, coronas, capuchas o crestas propias de cada dios.
+- **Torso y extremidades**: cuerpo compacto blindado/túnica, brazos con pivote de arma (`weaponPivot`) donde se acopla dinámicamente `createWeaponMesh(weapon.id)`, y piernas independientes (`leftLeg`, `rightLeg`) animadas por `walkCycle`.
+- **Anillo de pies y aura**: sombra ovalada en el suelo, aro indicador de pies (`footRing`, dorado `#ffe07d` en Forma Suprema) y anillo de aura rúnica (`auraRing`) que brilla y gira cuando la Habilidad Divina está lista.
+- **Forma Suprema (`ascended = true`)**: reconstruye el modelo con armadura/ornamentos dorados exclusivos y añade un **`ascendedHalo`** (aro/corona dorsal facetada y contorneada) que gira continuamente tanto en el Santuario del Olimpo como en partida.
+
+---
+
+## 3. Definición detallada de los 5 Dioses
+
+### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
+- **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
+- **Arma inicial**: *Mazo de Basalto* (cuerpo a cuerpo en arco con empuje; en Nv. 5 libera onda sísmica frontal perforante que aturde 0.6s).
+- **Habilidad Divina — Salto de Impacto** (`35 ✦`): salta invulnerable hacia el objetivo, aplasta en área y aturde.
+  - *Nv. 4*: gran radio sísmico (`4.8m`), `+30%` daño, `2.2s` de aturdimiento y `6.2s` de recarga.
+  - *Ascendido*: onda de choque dorada al despegar, estela cometa dorada en el aire y doble impacto sísmico dorado.
+- **Pasiva — Piel de Basalto**: por debajo del 50% de vida tiene 35% de probabilidad de mitigar impactos entrantes y su escudo regenera 30% más rápido.
+- **Ascensión Suprema — Titán Sísmico ★**: `+2` Vida, `+2` Escudo, `+35` Maná, `+0.4 m/s` Velocidad, `+6%` Crítico, `×1.24` daño de habilidad, `+0.7m` radio, `-0.6s` recarga, `+0.4s` aturdimiento.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Daño Hab. | Radio | Aturd. | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 6 | 6 | 120 | 6.3 m/s | +4% | 65 | 3.4 m | 1.4 s | 8.0 s |
+| Nv. 2 | 7 | 6 | 130 | 6.5 m/s | +6% | 75 | 3.6 m | 1.5 s | 7.7 s |
+| Nv. 3 | 7 | 7 | 145 | 6.7 m/s | +8% | 86 | 3.8 m | 1.6 s | 7.3 s |
+| Nv. 4 | 8 | 7 | 155 | 6.8 m/s | +9% | 112 | 4.8 m | 2.2 s | 6.2 s |
+| Nv. 5 | 9 | 8 | 170 | 7.0 m/s | +11% | 124 | 5.0 m | 2.3 s | 6.0 s |
+| **Nv. 5 Suprema** | **11** | **10** | **205** | **7.4 m/s** | **+17%** | **154** | **5.7 m** | **2.7 s** | **5.4 s** |
+
+---
+
+### 2) SELENEIRA — *Tiradora Astral* (`seleneira`)
+- **Identidad visual**: capucha y túnica lavanda-amatista (`#b185f2`), acentos cian-aguamarina (`#6ae8cf`) y diadema lunar. En **Forma Suprema**, diadema imperial con cristales aguamarina y halo lunar dorado-cristalino.
+- **Arma inicial**: *Arco de Luz Astral* (flecha rápida de largo alcance; en Nv. 5 perfora hasta 2 enemigos y dispara 2 esquirlas estelares laterales).
+- **Habilidad Divina — Haz Astral Perforante** (`40 ✦`): rayo luminoso instantáneo que atraviesa todos los enemigos hasta chocar con muro.
+  - *Nv. 4*: haz más ancho (`1.75m`), `+35%` daño, crítico garantizado al primer objetivo y `5.8s` de recarga.
+  - *Ascendida*: **Haz Astral triple** (banda violeta, haz dorado central y núcleo cian incandescente) + onda dorada de origen y chispas en el trayecto; flechas y esquirlas con aro dorado giratorio.
+- **Pasiva — Ojo Estelar**: sus proyectiles ganan hasta `+45%` de daño según distancia recorrida y revela enemigos ocultos en arbustos o sin línea de visión directa mediante un anillo detector.
+- **Ascensión Suprema — Emperatriz Astral ★**: `+1` Vida, `+2` Escudo, `+45` Maná, `+0.5 m/s` Velocidad, `+8%` Crítico, `×1.25` daño de habilidad, `+0.45m` ancho de haz, `-0.6s` recarga.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Daño Hab. | Ancho Haz | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 4 | 4 | 150 | 7.5 m/s | +12% | 85 | 1.10 m | 7.5 s |
+| Nv. 2 | 4 | 5 | 165 | 7.7 m/s | +15% | 96 | 1.15 m | 7.2 s |
+| Nv. 3 | 5 | 5 | 180 | 7.9 m/s | +18% | 108 | 1.20 m | 6.8 s |
+| Nv. 4 | 5 | 6 | 195 | 8.0 m/s | +20% | 145 | 1.75 m | 5.8 s |
+| Nv. 5 | 6 | 6 | 215 | 8.2 m/s | +24% | 160 | 1.85 m | 5.5 s |
+| **Nv. 5 Suprema** | **7** | **8** | **260** | **8.7 m/s** | **+32%** | **200** | **2.30 m** | **4.9 s** |
+
+---
+
+### 3) VULKANOX — *Artillero de Brasas* (`vulkanox`)
+- **Identidad visual**: armadura volcánica rojo carmesí (`#e34539`), acero carbón (`#2f2833`) y detalles naranja-dorado (`#ffa630`) con cuernos y cresta de llama. En **Forma Suprema**, corona de magma y oro con aro solar flameante giratorio.
+- **Arma inicial**: *Lanzabrasas en Parábola* (mortero explosivo que supera muros; en Nv. 5 amplía explosión y libera 3 minibombas ardientes).
+- **Habilidad Divina — Megabomba Ígnea** (`45 ✦`): enorme meteoro parabólico que destruye coberturas y arrasa en gran área.
+  - *Nv. 4*: radio masivo (`5.8m`), caldera ardiente prolongada (`5.5s`) y `6.8s` de recarga.
+  - *Ascendido*: bombas y megabomba coronadas con aro dorado giratorio, estela de chispas solares, doble onda explosiva y calderas de brasas con borde dorado más potentes (`6.5s`).
+- **Pasiva — Suelo Ardiente**: todas sus explosiones dejan charcos de brasas incandescentes que queman continuamente a los enemigos.
+- **Ascensión Suprema — Señor del Cataclismo ★**: `+2` Vida, `+2` Escudo, `+45` Maná, `+0.4 m/s` Velocidad, `+7%` Crítico, `×1.25` daño de habilidad, `+0.8m` radio, `-0.7s` recarga.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Daño Hab. | Radio | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 5 | 5 | 150 | 6.9 m/s | +6% | 95 | 4.2 m | 9.0 s |
+| Nv. 2 | 6 | 5 | 165 | 7.0 m/s | +8% | 108 | 4.5 m | 8.6 s |
+| Nv. 3 | 6 | 6 | 180 | 7.2 m/s | +10% | 122 | 4.8 m | 8.2 s |
+| Nv. 4 | 6 | 7 | 195 | 7.3 m/s | +12% | 158 | 5.8 m | 6.8 s |
+| Nv. 5 | 7 | 7 | 215 | 7.5 m/s | +15% | 175 | 6.1 m | 6.5 s |
+| **Nv. 5 Suprema** | **9** | **9** | **260** | **7.9 m/s** | **+22%** | **219** | **6.9 m** | **5.8 s** |
+
+---
+
+### 4) ZEPHYRION — *Cuchilla Veloz* (`zephyrion`)
+- **Identidad visual**: yelmo aerodinámico lima-esmeralda (`#a6e545`), coraza azul profundo (`#263547`) y filos menta (`#68f0c2`). En **Forma Suprema**, corona de tormenta dorada, aletas afiladas y halo ciclónico verde-menta.
+- **Arma inicial**: *Dagas de Viento* (ráfagas cortantes muy rápidas; en Nv. 5 lanza 3 cuchillas de viento a distancia).
+- **Habilidad Divina — Embestida de Viento** (`30 ✦`): *dash* invulnerable que atraviesa enemigos cortándolos; eliminar objetivos devuelve parte de la recarga.
+  - *Nv. 4*: alcance aumentado (`8.2m`), devuelve `75%` de recarga al matar y restaura `+1` Escudo.
+  - *Ascendido*: tajos dobles ciclónicos dorado-menta, cuchillas doradas con aro giratorio y embestida eléctrica con ondas de choque al inicio, impacto y cierre.
+- **Pasiva — Brisa Fugaz**: gana `+28%` de velocidad al cruzar arbustos o durante `2.2s` tras usar Embestida.
+- **Ascensión Suprema — Avatar de la Tormenta ★**: `+1` Vida, `+2` Escudo, `+40` Maná, `+0.7 m/s` Velocidad, `+8%` Crítico, `×1.26` daño de habilidad, `+1.2m` distancia de dash, `-0.5s` recarga.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Daño Hab. | Dist. Dash | Reemb. CD | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 4 | 4 | 140 | 8.5 m/s | +11% | 58 | 6.4 m | 50% | 6.0 s |
+| Nv. 2 | 4 | 5 | 155 | 8.7 m/s | +14% | 66 | 6.8 m | 55% | 5.7 s |
+| Nv. 3 | 5 | 5 | 170 | 9.0 m/s | +17% | 75 | 7.2 m | 60% | 5.4 s |
+| Nv. 4 | 5 | 6 | 185 | 9.2 m/s | +20% | 96 | 8.2 m | 75% | 4.5 s |
+| Nv. 5 | 6 | 6 | 205 | 9.5 m/s | +23% | 108 | 8.6 m | 80% | 4.2 s |
+| **Nv. 5 Suprema** | **7** | **8** | **245** | **10.2 m/s** | **+31%** | **136** | **9.8 m** | **80%** | **3.7 s** |
+
+---
+
+### 5) SYLVANA — *Guardiana del Bosque* (`sylvana`)
+- **Identidad visual**: corona floral rosa sakura (`#f08ab5`), túnica bosque (`#4ea864`) y brotes lima-dorados (`#bef29c`). En **Forma Suprema**, corona de loto dorada y halo floral dorado-esmeralda.
+- **Arma inicial**: *Vara de Esporas* (orbe que rebota entre enemigos; en Nv. 5 rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos).
+- **Habilidad Divina — Árbol Sagrado** (`45 ✦`): invoca un árbol luminoso que cura Vida/Escudo en área, frena y daña enemigos dentro de su radio.
+  - *Nv. 4*: dura `8.5s`, radio `5.5m`, pulso cada `1.15s` y dispara esporas guiadas contra enemigos.
+  - *Ascendida*: invoca el **Árbol Eterno de flor dorada** (tronco marfil-oro, copa esmeralda/sakura/oro, halo orbital giratorio, doble pulso dorado-sakura y esporas de loto doradas más fuertes con 2 rebotes); sus disparos básicos brillan en rosa-oro con destello al rebotar.
+- **Pasiva — Savia Vital**: cada `9s` emite un pulso curativo que restaura `+1` Escudo (y `+1` Vida cada 3 pulsos si está herida).
+- **Ascensión Suprema — Diosa del Árbol Eterno ★**: `+2` Vida, `+2` Escudo, `+55` Maná, `+0.4 m/s` Velocidad, `+6%` Crítico, `+2.0s` duración del árbol, `+1.0m` radio, `-0.15s` intervalo de pulso, `-1.0s` recarga.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Duración | Radio Árbol | Pulso | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 5 | 4 | 190 | 7.1 m/s | +6% | 6.0 s | 4.0 m | 1.60 s | 11.0 s |
+| Nv. 2 | 5 | 5 | 210 | 7.2 m/s | +8% | 6.5 s | 4.3 m | 1.50 s | 10.5 s |
+| Nv. 3 | 6 | 5 | 230 | 7.4 m/s | +10% | 7.0 s | 4.6 m | 1.40 s | 10.0 s |
+| Nv. 4 | 6 | 6 | 250 | 7.5 m/s | +12% | 8.5 s | 5.5 m | 1.15 s | 8.2 s |
+| Nv. 5 | 7 | 6 | 280 | 7.7 m/s | +14% | 9.0 s | 5.8 m | 1.10 s | 7.8 s |
+| **Nv. 5 Suprema** | **9** | **8** | **335** | **8.1 m/s** | **+20%** | **11.0 s** | **6.8 m** | **0.95 s** | **6.8 s** |
