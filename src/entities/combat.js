@@ -331,18 +331,21 @@ export class CombatSystem {
       player.mana -= weapon.manaCost;
     }
 
-    const totalCrit = weapon.critChance + player.godConfig.stats.critBonus;
+    const totalCrit = weapon.critChance + player.godConfig.stats.critBonus + player.getCritBonus();
+    const dmgMult = player.getDamageMult();
+    const scaledDmg = Math.round(weapon.damage * dmgMult);
+    const bonusBounces = player.hasBlessing('ricochet_bless') ? 1 : 0;
     const ascFx = Boolean(player.ascended && weapon.isStarter);
 
     if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
-      this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx);
+      this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
     } else if (weapon.type === 'parabolic_bomb') {
       this.launchParabolicBomb({
         startX: player.x,
         startZ: player.z,
         targetX: targetPos.x,
         targetZ: targetPos.z,
-        damage: weapon.damage,
+        damage: scaledDmg,
         radius: weapon.blastRadius,
         flightTime: weapon.flightTime,
         color: ascFx ? 0xffa630 : weapon.color,
@@ -356,7 +359,7 @@ export class CombatSystem {
       });
       this.game.sound.playBombLaunch();
     } else if (weapon.type === 'beam') {
-      this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, weapon.damage, false, weapon, totalCrit, ascFx);
+      this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, scaledDmg, false, weapon, totalCrit, ascFx);
       this.game.sound.playBeam();
       this.game.addShake(0.22);
     } else if (weapon.type === 'spread') {
@@ -373,9 +376,10 @@ export class CombatSystem {
           radius: weapon.projectileSize || 0.22,
           life: weapon.range / weapon.speed,
           fromPlayer: true,
-          damage: weapon.damage,
+          damage: scaledDmg,
           critChance: totalCrit,
           critMult: weapon.critMult,
+          bounces: bonusBounces,
           slowDuration: weapon.slowDuration || 0,
           leavesEmbers: weapon.leavesEmbers || false,
           color: weapon.color,
@@ -401,11 +405,11 @@ export class CombatSystem {
         radius: primarySize,
         life: weapon.range / weapon.speed,
         fromPlayer: true,
-        damage: weapon.damage,
+        damage: scaledDmg,
         critChance: totalCrit,
         critMult: weapon.critMult,
         pierce: weapon.pierce || 0,
-        bounces: weapon.bounces || 0,
+        bounces: (weapon.bounces || 0) + bonusBounces,
         color: primaryColor,
         trailColor: primaryTrail,
         ascendedFx: ascFx,
@@ -426,9 +430,10 @@ export class CombatSystem {
             radius: ascFx ? 0.22 : 0.18,
             life: (weapon.range * 0.75) / weapon.speed,
             fromPlayer: true,
-            damage: Math.round(weapon.damage * 0.55),
+            damage: Math.round(scaledDmg * 0.55),
             critChance: totalCrit,
             critMult: weapon.critMult,
+            bounces: bonusBounces,
             color: ascFx ? 0xffe57f : weapon.trailColor,
             trailColor: ascFx ? 0xc59bff : weapon.color,
             ascendedFx: ascFx,
@@ -445,7 +450,7 @@ export class CombatSystem {
     return true;
   }
 
-  _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false) {
+  _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false, dmgMult = 1.0, bonusBounces = 0) {
     const isHeavy = weapon.type === 'melee_cone';
     this.game.sound.playMelee(isHeavy);
     this.game.addShake(isHeavy ? (ascendedFx ? 0.24 : 0.18) : (ascendedFx ? 0.12 : 0.08));
@@ -519,11 +524,13 @@ export class CombatSystem {
       this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc' });
     }
 
+    const baseMeleeDmg = Math.round(weapon.damage * dmgMult);
+
     // Hit enemies & boss inside cone
     const targets = this._getAllLivingTargets();
     for (const t of targets) {
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, t.x, t.z, t.radius)) {
-        const dmg = weapon.type === 'melee_fan' ? weapon.damage * (weapon.pellets === 3 ? 1.15 : 1.0) : weapon.damage;
+        const dmg = weapon.type === 'melee_fan' ? baseMeleeDmg * (weapon.pellets === 3 ? 1.15 : 1.0) : baseMeleeDmg;
         this.damageTarget(t, dmg, totalCrit, weapon.critMult, weapon);
         if (weapon.stunDuration && t.applyStun) t.applyStun(weapon.stunDuration);
         if (weapon.knockback && !t.isBoss) {
@@ -539,14 +546,14 @@ export class CombatSystem {
     for (const cr of this.game.dungeon.crates) {
       if (!cr.alive) continue;
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, cr.x, cr.z, cr.radius)) {
-        this.damageCrate(cr, weapon.damage);
+        this.damageCrate(cr, baseMeleeDmg);
       }
     }
 
     // Hit destructible traps inside cone
     for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, tr.x, tr.z, tr.radius)) {
-        this.game.dungeon.trapManager.damageTrap(tr, weapon.damage, this.game);
+        this.game.dungeon.trapManager.damageTrap(tr, baseMeleeDmg, this.game);
       }
     }
 
@@ -563,10 +570,11 @@ export class CombatSystem {
         radius: ascendedFx ? 0.68 : 0.55,
         life: ascendedFx ? 0.50 : 0.45,
         fromPlayer: true,
-        damage: Math.round(weapon.damage * 0.72),
+        damage: Math.round(baseMeleeDmg * 0.72),
         critChance: totalCrit,
         critMult: weapon.critMult,
         pierce: 4,
+        bounces: bonusBounces,
         color: ascendedFx ? 0xffe27a : weapon.color,
         trailColor: ascendedFx ? 0xff9f1c : 0xffffff,
         ascendedFx,
@@ -587,10 +595,11 @@ export class CombatSystem {
           radius: ascendedFx ? 0.30 : 0.24,
           life: ascendedFx ? 0.54 : 0.48,
           fromPlayer: true,
-          damage: Math.round(weapon.damage * 0.75),
+          damage: Math.round(baseMeleeDmg * 0.75),
           critChance: totalCrit,
           critMult: weapon.critMult,
           pierce: 1,
+          bounces: bonusBounces,
           color: ascendedFx ? 0xffe57f : weapon.color,
           trailColor: ascendedFx ? 0x72ffd0 : weapon.trailColor,
           ascendedFx,
@@ -764,7 +773,7 @@ export class CombatSystem {
     if (isEnemy || hitsAll) {
       const p = this.game.player;
       if (p.alive && dist2D(x, z, p.x, p.z) <= radius + p.radius * 0.75) {
-        p.takeHit(this.game);
+        p.takeHit(this.game, hitsAll);
       }
       if (isEnemy && !hitsAll) return;
     }
@@ -883,6 +892,11 @@ export class CombatSystem {
       this.game.addZoomPunch(-0.8);
       this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${finalDmg}!`, 'crit');
       this.spawnParticles(target.x, 1.2, target.z, 0xffd15c, 9, 5.5, 1.15);
+
+      // Blessing: Críticos Fulminantes (chains a lightning bolt to nearest enemy for 60% damage!)
+      if (this.game.player.hasBlessing('thunder_crits')) {
+        this._triggerChainLightning(target, Math.max(4, Math.round(finalDmg * 0.6)));
+      }
     } else {
       this.game.sound.playHit();
       this.game.spawnFloatingText(target.x, 1.85, target.z, `${finalDmg}`, 'dmg');
@@ -902,6 +916,43 @@ export class CombatSystem {
     }
 
     return died;
+  }
+
+  _triggerChainLightning(sourceTarget, chainDmg) {
+    let best = null;
+    let bestDist = 7.2;
+    for (const t of this._getAllLivingTargets()) {
+      if (!t.alive || t === sourceTarget) continue;
+      const d = dist2D(sourceTarget.x, sourceTarget.z, t.x, t.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    if (!best) return;
+
+    const ang = angleBetween(sourceTarget.x, sourceTarget.z, best.x, best.z);
+    const boltGeo = new THREE.PlaneGeometry(bestDist, 0.32);
+    boltGeo.rotateX(-Math.PI / 2);
+    boltGeo.translate(bestDist * 0.5, 0, 0);
+    const boltMat = new THREE.MeshBasicMaterial({
+      color: 0xffe57f,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    boltMat.userData.baseOpacity = 0.95;
+    const mesh = new THREE.Mesh(boltGeo, boltMat);
+    mesh.position.set(sourceTarget.x, 1.05, sourceTarget.z);
+    mesh.rotation.y = -ang;
+    this.scene.add(mesh);
+    this.vfxTransient.push({ mesh, life: 0.18, maxLife: 0.18, type: 'beam' });
+
+    best.takeDamage(chainDmg, this.game);
+    this.game.sound.playZap();
+    this.game.spawnFloatingText(best.x, 2.1, best.z, `⚡${chainDmg}`, 'crit');
+    this.spawnParticles(best.x, 1.1, best.z, 0xffe57f, 8, 5.2, 0.95);
   }
 
   /**
@@ -1088,7 +1139,7 @@ export class CombatSystem {
         // Enemy/Boss/Trap bullet vs Player
         let consumed = false;
         if (player.alive && dist2D(p.x, p.z, player.x, player.z) <= p.radius + player.radius * 0.72) {
-          const res = player.takeHit(this.game);
+          const res = player.takeHit(this.game, Boolean(p.hitsEnemies));
           if (res.type !== 'ignored') {
             consumed = true;
           }
@@ -1404,9 +1455,10 @@ export class CombatSystem {
 
       if (player.alive && d < PLAYER_CONFIG.PICKUP_COLLECT_RADIUS) {
         if (pk.kind === 'mana') {
-          player.addMana(pk.value);
+          const gain = player.hasBlessing('astral_conduit') ? Math.round(pk.value * 1.35) : pk.value;
+          player.addMana(gain);
           this.game.sound.playManaPickup();
-          this.game.spawnFloatingText(player.x, 1.8, player.z, `+${pk.value} ✦`, 'mana');
+          this.game.spawnFloatingText(player.x, 1.8, player.z, `+${gain} ✦`, 'mana');
         } else if (pk.kind === 'hp') {
           const gained = player.healHp(pk.value);
           this.game.sound.playHeal();

@@ -194,6 +194,8 @@
             <span id="hud-mana-text" class="track-num">120</span>
           </div>
         </div>
+
+        <div id="hud-blessings-strip" class="hud-blessings-strip hidden" aria-label="Bendiciones activas"></div>
       </div>
 
       <!-- Top-Center: Minimal Scoreboard Pill & Boss HP Bar -->
@@ -307,6 +309,67 @@
           <button id="btn-chest-equip-empty" class="btn btn-primary hidden">Equipar en Ranura 2</button>
           <button id="btn-chest-swap" class="btn btn-primary">Intercambiar por Arma en Mano [E]</button>
           <button id="btn-chest-leave" class="btn btn-ghost">Dejar y Cerrar [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVINE BLESSING SELECTION MODAL (1 OF 3) -->
+    <div id="modal-blessing" class="modal-backdrop hidden">
+      <div class="modal-card blessing-modal">
+        <div class="chest-modal-head">
+          <span id="blessing-modal-eyebrow" class="chest-eyebrow">✦ ALTAR DE BENDICIONES ✦</span>
+          <h2>ELIGE UNA BENDICIÓN DIVINA</h2>
+          <p class="chest-drop-note">Activa durante toda la incursión actual · Haz clic o pulsa [1], [2] o [3].</p>
+        </div>
+        <div id="blessing-choices-grid" class="blessing-choices-grid"></div>
+      </div>
+    </div>
+
+    <!-- RISK ALTAR PACT MODAL (ALTAR DE RIESGO) -->
+    <div id="modal-altar" class="modal-backdrop hidden">
+      <div class="modal-card altar-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow altar-eyebrow">♦ ALTAR DE RIESGO ♦</span>
+          <h2>PACTO CON EL ABISMO</h2>
+          <p class="chest-drop-note">El altar exige sacrificio o valor, pero es caprichoso y puede consumir tu ofrenda sin darte <strong>nada</strong>.</p>
+        </div>
+        <div class="altar-options-grid">
+          <button id="btn-altar-blood" class="altar-option-card blood">
+            <div class="altar-opt-head">
+              <span class="altar-opt-icon">🩸</span>
+              <div class="altar-opt-titles">
+                <h3>Pacto de Sangre</h3>
+                <span class="altar-cost-badge">-1 ♥ Vida directa</span>
+              </div>
+            </div>
+            <p class="altar-opt-desc">Sacrifica 1 hit de Vida al instante (ignora Escudo) para tentar a la fortuna:</p>
+            <ul class="altar-odds-list">
+              <li><span class="odds-good">32%</span> Bendición Divina (Rara+)</li>
+              <li><span class="odds-good">28%</span> Arma Épica o Legendaria</li>
+              <li><span class="odds-gold">18%</span> Tesoro (+75 ◈ y Maná)</li>
+              <li><span class="odds-bad">22%</span> <strong>No recibir nada</strong> (ofrenda perdida)</li>
+            </ul>
+            <span id="altar-blood-warn" class="altar-warn-note hidden">Requiere al menos 2 ♥ de Vida</span>
+          </button>
+
+          <button id="btn-altar-ambush" class="altar-option-card ambush">
+            <div class="altar-opt-head">
+              <span class="altar-opt-icon">⚔</span>
+              <div class="altar-opt-titles">
+                <h3>Desafío de Sangre</h3>
+                <span class="altar-cost-badge ambush">Emboscada · 1 Élite + 2 Guardias</span>
+              </div>
+            </div>
+            <p class="altar-opt-desc">Sella las puertas y derrota a una emboscada de guardianes liderados por un Élite:</p>
+            <ul class="altar-odds-list">
+              <li><span class="odds-good">45%</span> Arma Épica o Legendaria</li>
+              <li><span class="odds-good">35%</span> Altar de Bendiciones (Rara+)</li>
+              <li><span class="odds-bad">20%</span> <strong>No recibir nada</strong> (el altar se apaga)</li>
+            </ul>
+          </button>
+        </div>
+        <div class="altar-modal-actions">
+          <button id="btn-altar-leave" class="btn btn-ghost">Retirarse sin arriesgar [Esc]</button>
         </div>
       </div>
     </div>

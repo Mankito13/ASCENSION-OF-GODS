@@ -31,7 +31,7 @@ export class FloorMap {
     this.isBossLevel = levelIndex === LEVELS_PER_BIOME - 1;
     this.rooms.clear();
 
-    const targetRoomCount = this.isBossLevel ? randInt(4, 5) : randInt(5, 6);
+    const targetRoomCount = this.isBossLevel ? 7 : randInt(7, 8);
 
     // Random spanning tree expansion from (0, 0) within a compact 5x5 coordinate bound [-2..2]
     const nodes = new Map();
@@ -53,6 +53,9 @@ export class FloorMap {
       chestsData: [],         // [{ x, z, isBossChest, opened, unlocked }]
       groundWeaponsData: [],  // [{ x, z, weapon }]
       groundPotionsData: [],  // [{ x, z, kind }]
+      shopItems: null,        // Merchant pedestals state for SHOP rooms
+      altarData: null,        // Risk Altar state { used, outcome } for ALTAR rooms
+      blessingAltarData: null,// Blessing Altar state { x, z, used, minRarity }
       healShrineUsed: false,
       hasHealShrine: false,
     });
@@ -67,10 +70,10 @@ export class FloorMap {
     const frontier = [startNode];
     let guard = 0;
 
-    while (nodes.size < targetRoomCount && guard < 120) {
+    while (nodes.size < targetRoomCount && guard < 150) {
       guard++;
       // Prefer branching moderately so maps feel explorative like Soul Knight
-      const base = Math.random() < 0.65 ? frontier[frontier.length - 1] : pickRandom(frontier);
+      const base = Math.random() < 0.62 ? frontier[frontier.length - 1] : pickRandom(frontier);
       const shuffled = [...DIR_DELTAS].sort(() => Math.random() - 0.5);
 
       for (const d of shuffled) {
@@ -111,19 +114,41 @@ export class FloorMap {
     const endNode = nonStart[0];
     endNode.type = this.isBossLevel ? ROOM_TYPES.BOSS : ROOM_TYPES.PORTAL;
 
-    // Pick a branch/dead-end room (not Start, not End) as a Treasure Room
-    const treasureCandidates = nonStart.filter((n) => n.key !== endNode.key);
-    if (treasureCandidates.length > 0) {
-      // Prefer dead-ends (degree 1) for classic roguelike treasure side-rooms
-      const deadEnds = treasureCandidates.filter(
-        (n) => Object.values(n.doors).filter(Boolean).length === 1
-      );
-      const tNode = deadEnds.length > 0 ? pickRandom(deadEnds) : pickRandom(treasureCandidates);
+    // Assign Special Side-Rooms while keeping at least 2 pure COMBAT rooms per floor!
+    const pickSpecialCandidate = (excludedSet) => {
+      const cands = nonStart.filter((n) => !excludedSet.has(n.key));
+      if (cands.length <= 2) return null; // Preserve at least 2 combat rooms
+      const deadEnds = cands.filter((n) => Object.values(n.doors).filter(Boolean).length === 1);
+      return deadEnds.length > 0 ? pickRandom(deadEnds) : pickRandom(cands);
+    };
+
+    const reserved = new Set([startNode.key, endNode.key]);
+
+    // 1) Treasure Room (Safe side-room)
+    const tNode = pickSpecialCandidate(reserved);
+    if (tNode) {
+      reserved.add(tNode.key);
       tNode.type = ROOM_TYPES.TREASURE;
-      tNode.cleared = true; // Treasure room is a safe side-room!
+      tNode.cleared = true;
       if (this.isBossLevel) {
         tNode.hasHealShrine = true; // Pre-boss level treasure room includes a Healing Fountain
       }
+    }
+
+    // 2) Merchant Shop Room — Mercader del Olimpo (Guaranteed 1 per floor!)
+    const sNode = pickSpecialCandidate(reserved);
+    if (sNode) {
+      reserved.add(sNode.key);
+      sNode.type = ROOM_TYPES.SHOP;
+      sNode.cleared = true;
+    }
+
+    // 3) Risk Altar Room — Altar de Riesgo (Spawns whenever a branch slot remains!)
+    const aNode = pickSpecialCandidate(reserved);
+    if (aNode) {
+      reserved.add(aNode.key);
+      aNode.type = ROOM_TYPES.ALTAR;
+      aNode.cleared = true;
     }
 
     // Reveal adjacent rooms connected to Start (Fog of War shows "?" on adjacent rooms)

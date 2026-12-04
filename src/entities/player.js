@@ -58,6 +58,11 @@ export class Player {
     this.sylvanaPulseTimer = 0;
     this.sylvanaPulseCount = 0;
 
+    // Run-Only Divine Blessings
+    this.blessings = [];
+    this.blessingIds = new Set();
+    this.blessingKillCounter = 0;
+
     // Animation timers
     this.animTime = 0;
     this.walkCycle = 0;
@@ -156,6 +161,11 @@ export class Player {
     this.fireCooldown = 0;
     this.sylvanaHitCounter = 0;
 
+    // Reset Run Blessings
+    this.blessings = [];
+    this.blessingIds.clear();
+    this.blessingKillCounter = 0;
+
     // Ability starts CHARGED and ready!
     this.abilityMaxCooldown = st.abilityCd;
     this.abilityCooldown = 0;
@@ -186,6 +196,53 @@ export class Player {
     this._refreshWeaponVisual();
     this.group.position.set(this.x, 0, this.z);
     this.group.visible = true;
+  }
+
+  hasBlessing(id) {
+    return this.blessingIds.has(id);
+  }
+
+  addBlessing(blessingDef, game = null) {
+    if (!blessingDef || this.blessingIds.has(blessingDef.id)) return false;
+    this.blessings.push(blessingDef);
+    this.blessingIds.add(blessingDef.id);
+
+    if (blessingDef.id === 'aegis_plate') {
+      this.maxShield += 2;
+      this.shield = this.maxShield;
+    } else if (blessingDef.id === 'titan_heart') {
+      this.maxHp += 2;
+      this.healHp(2);
+    } else if (blessingDef.id === 'astral_conduit') {
+      this.maxMana += 45;
+      this.addMana(45);
+    } else if (blessingDef.id === 'quick_prayer') {
+      this.abilityMaxCooldown = Number((this.abilityMaxCooldown * 0.78).toFixed(2));
+      this.abilityCooldown = Math.min(this.abilityCooldown, this.abilityMaxCooldown);
+    }
+
+    if (game) {
+      game.sound.playUpgrade();
+      game.combat.spawnShockwave(this.x, this.z, 3.2, 0x63e6be, 0.45);
+      game.combat.spawnParticles(this.x, 1.2, this.z, 0xffe066, 16, 6.5, 1.15);
+      game.spawnFloatingText(this.x, 2.4, this.z, `${blessingDef.icon} ${blessingDef.name}`, 'crit');
+    }
+    return true;
+  }
+
+  getDamageMult() {
+    let m = 1.0;
+    if (this.hasBlessing('solar_fury')) m *= 1.28;
+    if (this.hasBlessing('ricochet_bless')) m *= 1.15;
+    return m;
+  }
+
+  getFireRateMult() {
+    return this.hasBlessing('wind_strider') ? 1.2 : 1.0;
+  }
+
+  getCritBonus() {
+    return this.hasBlessing('thunder_crits') ? 0.08 : 0;
   }
 
   _refreshWeaponVisual() {
@@ -229,6 +286,7 @@ export class Player {
 
   applySlow(duration) {
     if (!this.alive || this.leapState || this.dashState) return;
+    if (this.hasBlessing('trap_walker')) return;
     this.slowTimer = Math.max(this.slowTimer, duration);
   }
 
@@ -236,6 +294,9 @@ export class Player {
     let spd = this.godConfig.stats.speed;
     if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
       spd *= 1.28;
+    }
+    if (this.hasBlessing('wind_strider')) {
+      spd *= 1.18;
     }
     if (this.slowTimer > 0) {
       spd *= 0.54;
@@ -267,9 +328,18 @@ export class Player {
    * Takes 1 discrete hit of damage. Shield absorbs first, then HP.
    * Returns { mitigated, type: 'shield'|'hp'|'dead'|'ignored' }
    */
-  takeHit(game) {
+  takeHit(game, fromTrap = false) {
     if (!this.alive || this.invulnTimer > 0 || this.dashState || this.leapState) {
       return { mitigated: false, type: 'ignored' };
+    }
+
+    // Blessing: Paso Imperturbable (50% chance to nullify trap hits!)
+    if (fromTrap && this.hasBlessing('trap_walker') && Math.random() < 0.5) {
+      this.invulnTimer = 0.48;
+      game.spawnFloatingText(this.x, 2.0, this.z, '¡ESQUIVADA!', 'shield');
+      game.sound.playShieldRegen();
+      game.combat.spawnShockwave(this.x, this.z, 1.5, 0xf2c14e);
+      return { mitigated: true, type: 'ignored' };
     }
 
     // Kronar Passive: Piel de Basalto (<50% HP => 35% mitigation chance)
@@ -358,13 +428,15 @@ export class Player {
 
     // Shield Automatic Regeneration after delay without damage
     this.timeSinceDamage += dt;
-    const regenDelay = this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
+    const aegisFactor = this.hasBlessing('aegis_plate') ? 0.75 : 1.0;
+    const regenDelay = (this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
       ? PLAYER_CONFIG.SHIELD_REGEN_DELAY * 0.7
-      : PLAYER_CONFIG.SHIELD_REGEN_DELAY;
+      : PLAYER_CONFIG.SHIELD_REGEN_DELAY) * aegisFactor;
+    const regenInterval = PLAYER_CONFIG.SHIELD_REGEN_INTERVAL * aegisFactor;
 
     if (this.shield < this.maxShield && this.timeSinceDamage >= regenDelay) {
       this.shieldRegenAccum += dt;
-      if (this.shieldRegenAccum >= PLAYER_CONFIG.SHIELD_REGEN_INTERVAL) {
+      if (this.shieldRegenAccum >= regenInterval) {
         this.shieldRegenAccum = 0;
         this.shield += 1;
         game.sound.playShieldRegen();
@@ -465,7 +537,7 @@ export class Player {
     if (!this.leapState && !this.dashState && input.isFiring() && this.fireCooldown <= 0) {
       const fired = game.combat.firePlayerWeapon(this, activeWeapon, this.aimAngle, this.aimTargetPos);
       if (fired) {
-        this.fireCooldown = 1 / activeWeapon.fireRate;
+        this.fireCooldown = 1 / (activeWeapon.fireRate * this.getFireRateMult());
         this.attackAnimTimer = Math.min(0.18, this.fireCooldown * 0.6);
       }
     }
@@ -554,6 +626,8 @@ export class Player {
     game.addZoomPunch(-2.2);
 
     const st = this.godConfig.stats;
+    const dmgMult = this.getDamageMult();
+    const extraCrit = this.getCritBonus();
 
     if (this.godId === 'kronar') {
       // Leap to aim target (mouse when manual, nearest enemy when auto-aiming, or touch aim)
@@ -582,10 +656,10 @@ export class Player {
         this.aimAngle,
         24,
         st.abilityWidth,
-        st.abilityDmg,
+        Math.round(st.abilityDmg * dmgMult),
         this.godConfig.abilityUpgraded,
         null,
-        0.28 + st.critBonus,
+        0.28 + st.critBonus + extraCrit,
         this.ascended
       );
       game.sound.playBeam();
@@ -605,7 +679,7 @@ export class Player {
         startZ: this.z,
         targetX: tx,
         targetZ: tz,
-        damage: st.abilityDmg,
+        damage: Math.round(st.abilityDmg * dmgMult),
         radius: st.abilityRadius,
         flightTime: 0.52,
         color: this.ascended ? 0xffa630 : 0xff3b00,
@@ -613,7 +687,7 @@ export class Player {
         ascendedFx: this.ascended,
         leavesEmbers: true,
         emberDuration: this.ascended ? 6.5 : this.godConfig.abilityUpgraded ? 5.5 : 3.8,
-        critChance: 0.25 + st.critBonus,
+        critChance: 0.25 + st.critBonus + extraCrit,
         critMult: 1.9,
       });
       game.sound.playBombLaunch();
@@ -627,7 +701,7 @@ export class Player {
         vz: Math.sin(this.aimAngle) * (st.abilityDist / 0.22),
         remaining: 0.22,
         hitSet: new Set(),
-        damage: st.abilityDmg,
+        damage: Math.round(st.abilityDmg * dmgMult),
         refundRatio: st.refundRatio,
       };
       this.zephyrBoostTimer = 2.2;
@@ -670,12 +744,12 @@ export class Player {
         x: this.x,
         z: this.z,
         radius: st.abilityRadius,
-        damage: st.abilityDmg,
+        damage: Math.round(st.abilityDmg * this.getDamageMult()),
         stunDuration: st.abilityStun,
         color: this.ascended ? 0xffe27a : 0xffae2b,
         ascendedFx: this.ascended,
         destroyCrates: true,
-        critChance: 0.2 + st.critBonus,
+        critChance: 0.2 + st.critBonus + this.getCritBonus(),
         critMult: 1.85,
       });
       if (this.ascended) {
@@ -707,7 +781,7 @@ export class Player {
       const d = Math.hypot(t.x - this.x, t.z - this.z);
       if (d <= this.radius + t.radius + 0.85) {
         ds.hitSet.add(t);
-        const killed = game.combat.damageTarget(t, ds.damage, 0.25 + this.godConfig.stats.critBonus, 1.9, null);
+        const killed = game.combat.damageTarget(t, ds.damage, 0.25 + this.godConfig.stats.critBonus + this.getCritBonus(), 1.9, null);
         game.combat.spawnParticles(t.x, 1.0, t.z, this.ascended ? 0xffe57f : 0x80ffdb, this.ascended ? 12 : 8, 6);
         if (this.ascended) {
           game.combat.spawnShockwave(t.x, t.z, 1.8, 0x72ffd0, 0.22);

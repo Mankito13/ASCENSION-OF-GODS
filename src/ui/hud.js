@@ -24,6 +24,7 @@ export class HUDManager {
     this.elShText = document.getElementById('hud-shield-text');
     this.elManaFill = document.getElementById('hud-mana-fill');
     this.elManaText = document.getElementById('hud-mana-text');
+    this.elBlessingsStrip = document.getElementById('hud-blessings-strip');
 
     this.elBiomeName = document.getElementById('hud-biome-name');
     this.elRoomLabel = document.getElementById('hud-room-label');
@@ -56,6 +57,7 @@ export class HUDManager {
 
     this._lastMaxHp = -1;
     this._lastMaxShield = -1;
+    this._lastBlessingSig = '__init__';
     this._announcementTimer = 0;
     this._vignetteTimer = 0;
     this._abilityFlashTimer = 0;
@@ -202,6 +204,9 @@ export class HUDManager {
     this.elManaFill.style.width = `${manaPct}%`;
     this.elManaText.textContent = `${Math.floor(player.mana)}`;
 
+    // Active Run Blessings strip (renders only when blessings change)
+    this._syncBlessings(player.blessings || []);
+
     // Biome & Level (e.g. "Olimpo Solar · 1-1 · ⚔ 4")
     const biome = getBiome(this.game.biomeIndex);
     this.elBiomeName.textContent = biome.shortName;
@@ -216,7 +221,14 @@ export class HUDManager {
       this.elRoomStatus.classList.add('cleared');
     } else {
       const rType = dungeon.roomNode?.type;
-      this.elRoomStatus.textContent = rType === ROOM_TYPES.TREASURE ? '★ Tesoro' : '✓ Libre';
+      this.elRoomStatus.textContent =
+        rType === ROOM_TYPES.TREASURE
+          ? '★ Tesoro'
+          : rType === ROOM_TYPES.SHOP
+          ? '★ Mercader'
+          : rType === ROOM_TYPES.ALTAR
+          ? '♦ Altar'
+          : '✓ Libre';
       this.elRoomStatus.classList.add('cleared');
     }
 
@@ -311,6 +323,30 @@ export class HUDManager {
     }
   }
 
+  _syncBlessings(blessings) {
+    const sig = blessings.map((b) => b.id).join(',');
+    if (sig === this._lastBlessingSig) return;
+    this._lastBlessingSig = sig;
+
+    if (blessings.length === 0) {
+      this.elBlessingsStrip.classList.add('hidden');
+      this.elBlessingsStrip.innerHTML = '';
+      return;
+    }
+
+    this.elBlessingsStrip.classList.remove('hidden');
+    this.elBlessingsStrip.innerHTML = blessings
+      .map(
+        (b) => `
+      <div class="hud-blessing-chip rarity-chip-${b.rarity}" title="${b.name} — ${b.desc}">
+        <span class="hud-blessing-dot" style="background:${b.accentColor}"></span>
+        <span class="hud-blessing-icon">${b.icon}</span>
+      </div>
+    `
+      )
+      .join('');
+  }
+
   _drawMinimap(floorMap) {
     const ctx = this.minimapCtx;
     const cw = this.minimapCanvas.width;
@@ -395,6 +431,14 @@ export class HUDManager {
         fill = '#9a6e24';
         icon = '★';
         iconCol = '#f6e7c1';
+      } else if (r.type === ROOM_TYPES.SHOP) {
+        fill = '#1f7466';
+        icon = '◈';
+        iconCol = '#ffd15c';
+      } else if (r.type === ROOM_TYPES.ALTAR) {
+        fill = '#732450';
+        icon = '♦';
+        iconCol = '#ff8da8';
       } else if (r.type === ROOM_TYPES.PORTAL) {
         fill = '#1e7884';
         icon = '◎';

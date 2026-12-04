@@ -12,10 +12,14 @@ export class ScreenManager {
     this.screenTitle = document.getElementById('screen-title');
     this.screenSanctuary = document.getElementById('screen-sanctuary');
     this.modalChest = document.getElementById('modal-chest');
+    this.modalBlessing = document.getElementById('modal-blessing');
+    this.modalAltar = document.getElementById('modal-altar');
     this.modalPause = document.getElementById('modal-pause');
     this.modalEndgame = document.getElementById('modal-endgame');
 
-    this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground', ref, weapon }
+    this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
+    this.activeBlessingChoices = [];
+    this.activeBlessingCallback = null;
     this._bindEvents();
   }
 
@@ -145,6 +149,29 @@ export class ScreenManager {
       this.game.save.updateSettings({ musicVolume: v });
     });
 
+    // Risk Altar Modal (Altar de Riesgo)
+    document.getElementById('btn-altar-blood').addEventListener('click', () => {
+      this.game.executeAltarBloodPact();
+    });
+    document.getElementById('btn-altar-ambush').addEventListener('click', () => {
+      this.game.executeAltarAmbush();
+    });
+    document.getElementById('btn-altar-leave').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeAltarModal();
+    });
+
+    // Keyboard 1 / 2 / 3 shortcuts while Blessing Modal is open
+    window.addEventListener('keydown', (e) => {
+      if (this.game.state !== GAME_STATES.BLESSING_MODAL) return;
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const idx = Number(e.key) - 1;
+        if (this.activeBlessingChoices[idx]) {
+          this._selectBlessingIndex(idx);
+        }
+      }
+    });
+
     // Endgame Modal
     document.getElementById('btn-endgame-retry').addEventListener('click', () => {
       this.game.sound.playUiClick();
@@ -160,10 +187,17 @@ export class ScreenManager {
     this.screenTitle.classList.toggle('active', state === GAME_STATES.TITLE);
     this.screenSanctuary.classList.toggle('active', state === GAME_STATES.SANCTUARY);
     this.modalChest.classList.toggle('hidden', state !== GAME_STATES.CHEST_MODAL);
+    this.modalBlessing.classList.toggle('hidden', state !== GAME_STATES.BLESSING_MODAL);
+    this.modalAltar.classList.toggle('hidden', state !== GAME_STATES.ALTAR_MODAL);
     this.modalPause.classList.toggle('hidden', state !== GAME_STATES.PAUSED);
     this.modalEndgame.classList.toggle('hidden', state !== GAME_STATES.VICTORY && state !== GAME_STATES.DEFEAT);
 
-    const showHud = state === GAME_STATES.PLAYING || state === GAME_STATES.CHEST_MODAL || state === GAME_STATES.PAUSED;
+    const showHud =
+      state === GAME_STATES.PLAYING ||
+      state === GAME_STATES.CHEST_MODAL ||
+      state === GAME_STATES.BLESSING_MODAL ||
+      state === GAME_STATES.ALTAR_MODAL ||
+      state === GAME_STATES.PAUSED;
     this.game.hud.setVisible(showHud);
 
     if (state === GAME_STATES.SANCTUARY) {
@@ -401,11 +435,21 @@ export class ScreenManager {
     document.getElementById('chest-modal-eyebrow').textContent =
       source.sourceType === 'ground'
         ? '✦ ARMA EN EL SUELO ✦'
+        : source.sourceType === 'shop'
+        ? '✦ MERCADER DEL OLIMPO ✦'
+        : source.sourceType === 'altar'
+        ? '♦ OFRENDA DEL ALTAR DE RIESGO ♦'
         : source.isBossChest
         ? '✦ COFRE DE JEFE · ARMA GARANTIZADA ✦'
         : '✦ COFRE DEL PANTEÓN ✦';
     document.getElementById('chest-modal-title').textContent =
-      source.sourceType === 'ground' ? 'INSPECCIONAR ARMA' : 'ARMA DIVINA ENCONTRADA';
+      source.sourceType === 'ground'
+        ? 'INSPECCIONAR ARMA'
+        : source.sourceType === 'shop'
+        ? 'ARMA ADQUIRIDA'
+        : source.sourceType === 'altar'
+        ? 'RECOMPENSA DEL ALTAR'
+        : 'ARMA DIVINA ENCONTRADA';
 
     const fRarity = RARITY_INFO[found.rarity] || RARITY_INFO.common;
     const cRarity = RARITY_INFO[current.rarity] || RARITY_INFO.starter;
@@ -423,7 +467,7 @@ export class ScreenManager {
     document.getElementById('chest-curr-effect').textContent = current.specialEffect;
     document.getElementById('chest-current-badge').textContent = `EN MANO (RANURA ${player.activeSlot + 1})`;
 
-    const critBonus = player.godConfig.stats.critBonus;
+    const critBonus = player.getCritBonus ? player.getCritBonus() : player.godConfig.stats.critBonus;
     const fmtDelta = (val, ref, invert = false) => {
       const diff = val - ref;
       if (Math.abs(diff) < 0.01) return '';
@@ -481,14 +525,69 @@ export class ScreenManager {
   }
 
   closeChestModal() {
-    // If declining a weapon that just came out of an already-opened chest, leave it on the floor!
-    if (this.activeWeaponSource && this.activeWeaponSource.sourceType === 'chest') {
+    // If declining a weapon that came from a chest, merchant purchase, or Risk Altar, leave it on the floor!
+    if (this.activeWeaponSource && this.activeWeaponSource.sourceType !== 'ground') {
       const { weapon } = this.activeWeaponSource;
       const p = this.game.player;
       this.game.dungeon.spawnGroundWeapon(weapon, p.x, p.z);
       this.game.spawnFloatingText(p.x, 1.8, p.z, `${weapon.name} en el suelo`, 'info');
     }
     this.activeWeaponSource = null;
+    this.game.setState(GAME_STATES.PLAYING);
+  }
+
+  // ==================== DIVINE BLESSING SELECTION (1 OF 3) ====================
+  openBlessingModal(title, choices, onClaimed = null) {
+    this.activeBlessingChoices = choices || [];
+    this.activeBlessingCallback = onClaimed || null;
+
+    document.getElementById('blessing-modal-eyebrow').textContent = `✦ ${title} ✦`;
+    const grid = document.getElementById('blessing-choices-grid');
+    grid.innerHTML = '';
+
+    this.activeBlessingChoices.forEach((b, idx) => {
+      const rInfo = RARITY_INFO[b.rarity] || RARITY_INFO.common;
+      const card = document.createElement('button');
+      card.className = `blessing-card rarity-border-${b.rarity}`;
+      card.dataset.blessingId = b.id;
+      card.innerHTML = `
+        <div class="blessing-card-top">
+          <span class="blessing-key-badge">${idx + 1}</span>
+          <span class="rarity-pill rarity-${b.rarity}">${rInfo.label}</span>
+        </div>
+        <div class="blessing-icon-badge" style="background:${b.accentColor}">${b.icon}</div>
+        <h3 class="blessing-card-name">${b.name}</h3>
+        <div class="blessing-card-short">${b.shortDesc}</div>
+        <p class="blessing-card-desc">${b.desc}</p>
+        <span class="blessing-pick-cta">ELEGIR</span>
+      `;
+      card.addEventListener('click', () => this._selectBlessingIndex(idx));
+      grid.appendChild(card);
+    });
+
+    this.game.setState(GAME_STATES.BLESSING_MODAL);
+  }
+
+  _selectBlessingIndex(idx) {
+    const def = this.activeBlessingChoices[idx];
+    if (!def) return;
+    const cb = this.activeBlessingCallback;
+    this.activeBlessingChoices = [];
+    this.activeBlessingCallback = null;
+    this.game.claimBlessing(def, cb);
+  }
+
+  // ==================== RISK ALTAR MODAL (ALTAR DE RIESGO) ====================
+  openAltarModal() {
+    const canBlood = this.game.player.hp > 1;
+    const btnBlood = document.getElementById('btn-altar-blood');
+    const warnEl = document.getElementById('altar-blood-warn');
+    btnBlood.disabled = !canBlood;
+    warnEl.classList.toggle('hidden', canBlood);
+    this.game.setState(GAME_STATES.ALTAR_MODAL);
+  }
+
+  closeAltarModal() {
     this.game.setState(GAME_STATES.PLAYING);
   }
 

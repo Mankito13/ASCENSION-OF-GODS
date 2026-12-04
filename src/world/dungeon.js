@@ -15,11 +15,17 @@ import {
   createPotionMesh,
   createPortalMesh,
   createWeaponMesh,
+  createMerchantNpcMesh,
+  createShopPedestalMesh,
+  createBlessingOrbMesh,
+  createBlessingAltarMesh,
+  createRiskAltarMesh,
   createToonMat,
   createVertexToonMat,
   addOutline,
   INK_HEX,
 } from '../entities/models.js';
+import { rollChestWeapon } from '../data/weapons.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
 import { TrapManager } from './traps.js';
 
@@ -223,6 +229,10 @@ export class DungeonRoom {
     this.groundPotions = [];  // { x, z, kind: 'hp'|'mana', mesh, phase }
     this.portal = null;
     this.healShrine = null;
+    this.merchantNpc = null;
+    this.shopPedestals = [];
+    this.riskAltar = null;
+    this.blessingAltar = null;
     this.cleared = false;
     this.hazardMaterial = null;
     this.spawnPoints = [];
@@ -257,6 +267,25 @@ export class DungeonRoom {
     }));
     if (this.healShrine) {
       this.roomNode.healShrineUsed = this.healShrine.used;
+    }
+    if (this.shopPedestals.length > 0) {
+      this.roomNode.shopItems = this.shopPedestals.map((sp) => ({
+        ...sp.item,
+        weapon: sp.item.weapon ? { ...sp.item.weapon } : null,
+      }));
+    }
+    if (this.riskAltar) {
+      this.roomNode.altarData = {
+        used: Boolean(this.riskAltar.used),
+      };
+    }
+    if (this.blessingAltar) {
+      this.roomNode.blessingAltarData = {
+        x: this.blessingAltar.x,
+        z: this.blessingAltar.z,
+        minRarity: this.blessingAltar.minRarity || null,
+        used: Boolean(this.blessingAltar.used),
+      };
     }
   }
 
@@ -298,6 +327,10 @@ export class DungeonRoom {
     this.groundPotions = [];
     this.portal = null;
     this.healShrine = null;
+    this.merchantNpc = null;
+    this.shopPedestals = [];
+    this.riskAltar = null;
+    this.blessingAltar = null;
     this.spawnPoints = [];
     this.cleared = false;
     this.hazardMaterial = null;
@@ -368,7 +401,12 @@ export class DungeonRoom {
       this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][this.cols - 3] = TILE_TYPES.BUSH;
-    } else if (roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE) {
+    } else if (
+      roomNode.type === ROOM_TYPES.START ||
+      roomNode.type === ROOM_TYPES.TREASURE ||
+      roomNode.type === ROOM_TYPES.SHOP ||
+      roomNode.type === ROOM_TYPES.ALTAR
+    ) {
       this.grid[2][2] = TILE_TYPES.BUSH;
       this.grid[2][this.cols - 3] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
@@ -536,9 +574,14 @@ export class DungeonRoom {
     this._buildDoorways(roomNode);
 
     // 6) Destructible Iconic Wooden Crates (restoring saved broken state if returning to visited room)
+    const isSpecialOpen =
+      roomNode.type === ROOM_TYPES.START ||
+      roomNode.type === ROOM_TYPES.TREASURE ||
+      roomNode.type === ROOM_TYPES.SHOP ||
+      roomNode.type === ROOM_TYPES.ALTAR;
     const crateCandidates = this.isBossRoom
       ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
-      : roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE
+      : isSpecialOpen
       ? [[3, 3], [this.cols - 4, 3], [3, this.rows - 4], [this.cols - 4, this.rows - 4]]
       : [
           [2, 2], [this.cols - 3, 2],
@@ -625,6 +668,19 @@ export class DungeonRoom {
       };
     }
 
+    // 8b) Special Rooms: Mercader del Olimpo (SHOP) & Altar de Riesgo (ALTAR)
+    if (roomNode.type === ROOM_TYPES.SHOP) {
+      this._buildShopRoom(biomeIndex, roomNode);
+    } else if (roomNode.type === ROOM_TYPES.ALTAR) {
+      this._buildRiskAltarRoom(roomNode);
+    }
+
+    // 8c) Restore persisted Divine Blessing Altar (spawned on cleared Portal / Boss rooms)
+    if (roomNode.blessingAltarData) {
+      const ba = roomNode.blessingAltarData;
+      this.spawnBlessingAltar(ba.x, ba.z, ba.minRarity || null, Boolean(ba.used));
+    }
+
     // 9) Level Advance Portal (activates once room is cleared!)
     if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
       const pPos = this.gridToWorld(midC, midR - 1);
@@ -640,21 +696,194 @@ export class DungeonRoom {
       };
     }
 
-    // 10) Procedural General + Biome Traps (never in Start/Treasure rooms, never blocking doors)
+    // 10) Procedural General + Biome Traps (never in Start/Treasure/Shop/Altar rooms, never blocking doors)
     this.trapManager.buildForRoom(this, biomeIndex, roomNode);
 
-    // 11) Collect valid enemy spawn points safely away from walls, crates, traps, and doorway entry
+    // 11) Collect valid enemy spawn points safely away from walls, crates, traps, altars, and doorway entry
     for (let r = 2; r < this.rows - 2; r++) {
       for (let c = 2; c < this.cols - 2; c++) {
         if (this.grid[r][c] !== TILE_TYPES.FLOOR) continue;
         const pos = this.gridToWorld(c, r);
-        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 5.5) continue;
+        if (Math.hypot(pos.x - this.playerSpawn.x, pos.z - this.playerSpawn.z) < 5.2) continue;
+        if (this.riskAltar && Math.hypot(pos.x - this.riskAltar.x, pos.z - this.riskAltar.z) < 2.6) continue;
         const hitsCrate = this.crates.some((cr) => cr.alive && Math.hypot(cr.x - pos.x, cr.z - pos.z) < 1.5);
         const hitsTrap = this.trapManager.traps.some(
           (tr) => tr.alive && Math.hypot(tr.x - pos.x, tr.z - pos.z) < 1.85
         );
         if (!hitsCrate && !hitsTrap) this.spawnPoints.push(pos);
       }
+    }
+  }
+
+  _buildShopRoom(biomeIndex, roomNode) {
+    // Merchant NPC standing behind a crimson rug at (0, -3.2) facing South (+Z)
+    const npcMesh = createMerchantNpcMesh();
+    npcMesh.position.set(0, 0, -3.2);
+    this.group.add(npcMesh);
+    this.merchantNpc = { x: 0, z: -3.2, mesh: npcMesh };
+
+    // Initialize 3 persistent shop wares on first visit
+    if (!roomNode.shopItems) {
+      const weapon = rollChestWeapon(Math.min(2, biomeIndex + (Math.random() < 0.45 ? 1 : 0)));
+      const rarityPrice = { common: 42, rare: 58, epic: 76, legendary: 95 };
+      const wCost = rarityPrice[weapon.rarity] || 58;
+      const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.rare;
+
+      roomNode.shopItems = [
+        {
+          kind: 'heal',
+          name: 'Elíxir del Olimpo (+2 ♥ · Escudo)',
+          cost: 28,
+          sold: false,
+          accentColor: '#ff5a7a',
+          weapon: null,
+        },
+        {
+          kind: 'weapon',
+          name: `${weapon.name} (${rInfo.label})`,
+          cost: wCost,
+          sold: false,
+          accentColor: rInfo.color,
+          weapon: { ...weapon },
+        },
+        {
+          kind: 'blessing',
+          name: 'Orbe de Bendición Divina',
+          cost: 52,
+          sold: false,
+          accentColor: '#63e6be',
+          weapon: null,
+        },
+      ];
+    }
+
+    const pedestalCoords = [
+      { x: -4.2, z: 0.9 },
+      { x: 0.0, z: 0.9 },
+      { x: 4.2, z: 0.9 },
+    ];
+
+    roomNode.shopItems.forEach((rawItem, idx) => {
+      const pos = pedestalCoords[idx] || { x: 0, z: 0.9 };
+      const item = {
+        ...rawItem,
+        weapon: rawItem.weapon ? { ...rawItem.weapon } : null,
+      };
+      const pedMesh = createShopPedestalMesh(item.accentColor || '#ffd15c');
+      pedMesh.position.set(pos.x, 0, pos.z);
+
+      let preview = null;
+      if (item.kind === 'heal') {
+        preview = createPotionMesh('hp');
+        if (preview.userData.glow) preview.userData.glow.visible = false;
+        preview.position.y = -0.35;
+        preview.scale.setScalar(1.08);
+      } else if (item.kind === 'weapon' && item.weapon) {
+        const rInfo = RARITY_INFO[item.weapon.rarity] || RARITY_INFO.rare;
+        preview = createWeaponMesh(item.weapon.id, item.weapon.color || rInfo.hex);
+        preview.rotation.x = -0.32;
+        preview.scale.setScalar(1.12);
+      } else {
+        preview = createBlessingOrbMesh();
+        preview.scale.setScalar(1.05);
+      }
+      pedMesh.userData.itemAnchor.add(preview);
+
+      if (item.sold) {
+        pedMesh.userData.itemAnchor.visible = false;
+        pedMesh.userData.glow.material.opacity = 0.2;
+      }
+
+      this.group.add(pedMesh);
+      this.shopPedestals.push({
+        index: idx,
+        x: pos.x,
+        z: pos.z,
+        item,
+        mesh: pedMesh,
+        phase: idx * 1.4,
+      });
+    });
+  }
+
+  markShopPedestalSold(pedestal) {
+    if (!pedestal) return;
+    pedestal.item.sold = true;
+    pedestal.mesh.userData.itemAnchor.visible = false;
+    pedestal.mesh.userData.glow.material.opacity = 0.2;
+    if (this.roomNode && this.roomNode.shopItems && this.roomNode.shopItems[pedestal.index]) {
+      this.roomNode.shopItems[pedestal.index].sold = true;
+    }
+  }
+
+  _buildRiskAltarRoom(roomNode) {
+    const used = Boolean(roomNode.altarData?.used);
+    const altarMesh = createRiskAltarMesh();
+    altarMesh.position.set(0, 0, 0);
+    if (used) {
+      altarMesh.userData.crystal.visible = false;
+      altarMesh.userData.glow.material.opacity = 0.16;
+    }
+    this.group.add(altarMesh);
+    this.riskAltar = {
+      x: 0,
+      z: 0,
+      used,
+      activeAmbush: false,
+      mesh: altarMesh,
+    };
+  }
+
+  markRiskAltarUsed() {
+    if (!this.riskAltar) return;
+    this.riskAltar.used = true;
+    this.riskAltar.activeAmbush = false;
+    this.riskAltar.mesh.userData.crystal.visible = false;
+    this.riskAltar.mesh.userData.glow.material.opacity = 0.16;
+    if (this.roomNode) {
+      this.roomNode.altarData = { used: true };
+    }
+  }
+
+  spawnBlessingAltar(x, z, minRarity = null, used = false) {
+    if (this.blessingAltar) {
+      this._disposeGroup(this.blessingAltar.mesh);
+      this.blessingAltar = null;
+    }
+    const altarMesh = createBlessingAltarMesh();
+    altarMesh.position.set(x, 0, z);
+    if (used) {
+      altarMesh.userData.crystal.visible = false;
+      altarMesh.userData.halo.visible = false;
+      altarMesh.userData.glow.visible = false;
+    }
+    this.group.add(altarMesh);
+    this.blessingAltar = {
+      x,
+      z,
+      minRarity,
+      used: Boolean(used),
+      mesh: altarMesh,
+    };
+    if (this.roomNode) {
+      this.roomNode.blessingAltarData = {
+        x,
+        z,
+        minRarity,
+        used: Boolean(used),
+      };
+    }
+    return this.blessingAltar;
+  }
+
+  markBlessingAltarUsed() {
+    if (!this.blessingAltar) return;
+    this.blessingAltar.used = true;
+    this.blessingAltar.mesh.userData.crystal.visible = false;
+    this.blessingAltar.mesh.userData.halo.visible = false;
+    this.blessingAltar.mesh.userData.glow.visible = false;
+    if (this.roomNode && this.roomNode.blessingAltarData) {
+      this.roomNode.blessingAltarData.used = true;
     }
   }
 
@@ -912,6 +1141,30 @@ export class DungeonRoom {
       this.healShrine.orb.rotation.y += dt * 2.0;
       this.healShrine.orb.position.y = 1.25 + Math.sin(time * 3.0) * 0.14;
     }
+    if (this.merchantNpc && this.merchantNpc.mesh.userData.body) {
+      this.merchantNpc.mesh.userData.body.position.y = Math.sin(time * 2.6) * 0.06;
+    }
+    for (const sp of this.shopPedestals) {
+      if (!sp.item.sold) {
+        sp.mesh.userData.itemAnchor.rotation.y += dt * 1.9;
+        sp.mesh.userData.itemAnchor.position.y = 1.48 + Math.sin(time * 3.1 + sp.phase) * 0.12;
+        sp.mesh.userData.glow.rotation.z -= dt * 1.0;
+      }
+    }
+    if (this.blessingAltar && !this.blessingAltar.used) {
+      const ba = this.blessingAltar.mesh.userData;
+      ba.crystal.rotation.y += dt * 2.2;
+      ba.crystal.position.y = 1.82 + Math.sin(time * 3.2) * 0.14;
+      ba.halo.rotation.z += dt * 1.6;
+      ba.halo.position.y = ba.crystal.position.y;
+      ba.glow.rotation.z -= dt * 1.1;
+    }
+    if (this.riskAltar && !this.riskAltar.used) {
+      const ra = this.riskAltar.mesh.userData;
+      ra.crystal.rotation.y += dt * 2.5;
+      ra.crystal.position.y = 1.96 + Math.sin(time * 3.6) * 0.15;
+      ra.glow.rotation.z += dt * 1.3;
+    }
     for (const cr of this.crates) {
       if (cr.alive && cr.flashTimer > 0) {
         cr.flashTimer -= dt;
@@ -921,7 +1174,7 @@ export class DungeonRoom {
   }
 
   /**
-   * Sliding movement collision against walls, locked door barriers, water/abyss hazards, and living crates.
+   * Sliding movement collision against walls, locked door barriers, water/abyss hazards, crates, and special altars/pedestals.
    */
   resolveEntityCollision(pos, radius) {
     const halfW = (this.cols * TILE_SIZE) / 2;
@@ -943,6 +1196,21 @@ export class DungeonRoom {
         if (!cr.alive) continue;
         const r = cr.radius;
         resolveCircleAABB(pos, radius, cr.x - r, cr.x + r, cr.z - r, cr.z + r);
+      }
+      if (this.merchantNpc) {
+        const m = this.merchantNpc;
+        resolveCircleAABB(pos, radius, m.x - 0.78, m.x + 0.78, m.z - 0.78, m.z + 0.78);
+      }
+      for (const sp of this.shopPedestals) {
+        resolveCircleAABB(pos, radius, sp.x - 0.68, sp.x + 0.68, sp.z - 0.68, sp.z + 0.68);
+      }
+      if (this.riskAltar) {
+        const ra = this.riskAltar;
+        resolveCircleAABB(pos, radius, ra.x - 0.95, ra.x + 0.95, ra.z - 0.95, ra.z + 0.95);
+      }
+      if (this.blessingAltar) {
+        const ba = this.blessingAltar;
+        resolveCircleAABB(pos, radius, ba.x - 0.76, ba.x + 0.76, ba.z - 0.76, ba.z + 0.76);
       }
       this.trapManager.resolveEntityCollision(pos, radius);
     }

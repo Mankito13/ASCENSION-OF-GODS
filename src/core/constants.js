@@ -5,6 +5,8 @@ export const GAME_STATES = {
   SANCTUARY: 'SANCTUARY',
   PLAYING: 'PLAYING',
   CHEST_MODAL: 'CHEST_MODAL',
+  BLESSING_MODAL: 'BLESSING_MODAL',
+  ALTAR_MODAL: 'ALTAR_MODAL',
   PAUSED: 'PAUSED',
   VICTORY: 'VICTORY',
   DEFEAT: 'DEFEAT',
@@ -85,6 +87,8 @@ export const ROOM_TYPES = {
   START: 'start',
   COMBAT: 'combat',
   TREASURE: 'treasure',
+  SHOP: 'shop',
+  ALTAR: 'altar',
   PORTAL: 'portal',
   BOSS: 'boss',
 };

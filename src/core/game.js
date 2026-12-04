@@ -25,6 +25,7 @@ import { SanctuaryScene } from '../world/sanctuary.js';
 import { FloorMap } from '../world/floorMap.js';
 import { DungeonRoom } from '../world/dungeon.js';
 import { rollChestWeapon } from '../data/weapons.js';
+import { rollBlessingChoices } from '../data/blessings.js';
 import { Player } from '../entities/player.js';
 import { CombatSystem } from '../entities/combat.js';
 import { EnemyManager } from '../entities/enemiesAI.js';
@@ -263,6 +264,7 @@ export class GameEngine {
     this.combat.clearAll();
     this.enemyManager.clearAll();
     this.bossController.clear();
+    this.hud.clearFloatingTexts();
 
     this.dungeon.buildFromNode(this.biomeIndex, roomNode, enteredFromDir);
 
@@ -302,8 +304,14 @@ export class GameEngine {
     } else {
       this.dungeon.setDoorsLocked(false);
       this.sound.setMusicMode('sanctuary');
-      if (roomNode.type === ROOM_TYPES.TREASURE && enteredFromDir) {
-        this.showAnnouncement('★ SALA DEL TESORO', 1.4);
+      if (enteredFromDir) {
+        if (roomNode.type === ROOM_TYPES.TREASURE) {
+          this.showAnnouncement('★ SALA DEL TESORO', 1.5);
+        } else if (roomNode.type === ROOM_TYPES.SHOP) {
+          this.showAnnouncement('★ MERCADER DEL OLIMPO', 1.7);
+        } else if (roomNode.type === ROOM_TYPES.ALTAR) {
+          this.showAnnouncement('♦ ALTAR DE RIESGO', 1.7);
+        }
       }
     }
   }
@@ -357,14 +365,53 @@ export class GameEngine {
   }
 
   addRunEssence(amount) {
-    const mult = this.getDifficultySettings().essenceMult;
-    this.runEssence += Math.round(amount * mult);
+    const diffMult = this.getDifficultySettings().essenceMult;
+    const blessMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
+    this.runEssence += Math.round(amount * diffMult * blessMult);
   }
 
   onEnemyKilled(enemy) {
     this.enemiesSlain += 1;
     this.combat.spawnParticles(enemy.x, 0.9, enemy.z, enemy.def.color, 12, 6, 1.15);
     this.combat.spawnShockwave(enemy.x, enemy.z, 1.4, enemy.def.accent, 0.24);
+
+    // Blessing: Eco de Brasas (pyro_demise) — enemies explode on death!
+    if (this.player.hasBlessing('pyro_demise')) {
+      this.combat.explodeArea({
+        x: enemy.x,
+        z: enemy.z,
+        radius: 2.6,
+        damage: Math.round(38 * this.player.getDamageMult()),
+        color: 0xff7b3b,
+        destroyCrates: false,
+        critChance: 0.1 + this.player.getCritBonus(),
+        critMult: 1.5,
+      });
+      this.sound.playExplosion(false);
+    }
+
+    // Blessing: Marea Arcana (mana_surge) — +14 mana & -0.5s ability CD on kill
+    if (this.player.hasBlessing('mana_surge')) {
+      this.player.addMana(14);
+      this.player.abilityCooldown = Math.max(0, this.player.abilityCooldown - 0.5);
+    }
+
+    // Blessing: Sifón de Almas (soul_siphon) — heal +1 HP (or +1 Shield) every 6 kills
+    if (this.player.hasBlessing('soul_siphon')) {
+      this.player.blessingKillCounter += 1;
+      if (this.player.blessingKillCounter >= 6) {
+        this.player.blessingKillCounter = 0;
+        if (this.player.hp < this.player.maxHp) {
+          this.player.healHp(1);
+          this.sound.playHeal();
+          this.spawnFloatingText(this.player.x, 2.25, this.player.z, '+1 ♥ SIFÓN', 'heal');
+        } else if (this.player.shield < this.player.maxShield) {
+          this.player.healShield(1);
+          this.sound.playShieldRegen();
+          this.spawnFloatingText(this.player.x, 2.25, this.player.z, '+1 🛡 SIFÓN', 'shield');
+        }
+      }
+    }
 
     // Drop Mana Orbs & Essence Shards
     const drops = enemy.def.manaDrops || 2;
@@ -404,15 +451,20 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.dungeon.unlockClearRewards();
 
-    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon!
-    this.dungeon.spawnChest(boss.x, boss.z + 1.8, true);
+    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon + a Rare+ Blessing Altar!
+    const bx = Math.max(-7, Math.min(7, boss.x));
+    const bz = Math.max(-4, Math.min(4, boss.z));
+    this.dungeon.spawnChest(bx, bz + 1.8, true);
+    if (!this.dungeon.blessingAltar) {
+      this.dungeon.spawnBlessingAltar(-3.8, -2.2, 'rare', false);
+    }
 
     if (this.biomeIndex >= TOTAL_BIOMES - 1) {
       this.showAnnouncement('¡TODOS LOS TITANES HAN CAÍDO!', 2.6);
       this.pendingVictory = true;
       this.pendingEndgameTimer = 2.4;
     } else {
-      this.showAnnouncement(`¡${boss.def.name} DERROTADO! · COFRE DE JEFE`, 2.5);
+      this.showAnnouncement(`¡${boss.def.name} DERROTADO! · COFRE Y BENDICIÓN`, 2.6);
       this.sound.setMusicMode('sanctuary');
     }
   }
@@ -487,7 +539,7 @@ export class GameEngine {
     }
   }
 
-  // ==================== INTERACTABLES (CHESTS, POTIONS, GROUND WEAPONS, SHRINE, PORTAL) ====================
+  // ==================== INTERACTABLES (CHESTS, SHOP, ALTARS, POTIONS, GROUND WEAPONS, SHRINE, PORTAL) ====================
   _findNearestInteractable() {
     const p = this.player;
     const rad = PLAYER_CONFIG.INTERACT_RADIUS;
@@ -499,6 +551,52 @@ export class GameEngine {
           type: 'chest',
           target: ch,
           label: ch.isBossChest ? 'Abrir Cofre de Jefe (Arma)' : 'Abrir Cofre',
+        };
+      }
+    }
+
+    // 1b) Merchant Shop Pedestals (Mercader del Olimpo)
+    let bestShop = null;
+    let bestShopDist = rad + 0.25;
+    for (const sp of this.dungeon.shopPedestals) {
+      if (sp.item.sold) continue;
+      const d = dist2D(p.x, p.z, sp.x, sp.z);
+      if (d <= bestShopDist) {
+        bestShopDist = d;
+        bestShop = sp;
+      }
+    }
+    if (bestShop) {
+      const canBuy = this.runEssence >= bestShop.item.cost;
+      return {
+        type: 'shop_item',
+        target: bestShop,
+        label: canBuy
+          ? `Comprar: ${bestShop.item.name} (◈ ${bestShop.item.cost})`
+          : `${bestShop.item.name} (Falta ◈ ${bestShop.item.cost})`,
+      };
+    }
+
+    // 1c) Divine Blessing Altar (Altar de Bendiciones)
+    if (this.dungeon.blessingAltar && !this.dungeon.blessingAltar.used) {
+      const ba = this.dungeon.blessingAltar;
+      if (dist2D(p.x, p.z, ba.x, ba.z) <= rad + 0.3) {
+        return {
+          type: 'blessing_altar',
+          target: ba,
+          label: ba.minRarity ? 'Altar de Bendiciones (Rara+)' : 'Altar de Bendiciones (Elegir 1 de 3)',
+        };
+      }
+    }
+
+    // 1d) Risk Altar (Altar de Riesgo)
+    if (this.dungeon.riskAltar && !this.dungeon.riskAltar.used && !this.dungeon.riskAltar.activeAmbush) {
+      const ra = this.dungeon.riskAltar;
+      if (dist2D(p.x, p.z, ra.x, ra.z) <= rad + 0.4) {
+        return {
+          type: 'risk_altar',
+          target: ra,
+          label: 'Consultar Altar de Riesgo',
         };
       }
     }
@@ -569,6 +667,19 @@ export class GameEngine {
     if (!interactable) return;
     if (interactable.type === 'chest') {
       this._openChest(interactable.target);
+    } else if (interactable.type === 'shop_item') {
+      this._purchaseShopItem(interactable.target);
+    } else if (interactable.type === 'blessing_altar') {
+      const ba = interactable.target;
+      this.sound.playUpgrade();
+      this.openBlessingSelection(
+        ba.minRarity ? 'ALTAR DE BENDICIONES · RARA+' : 'ALTAR DE BENDICIONES',
+        ba.minRarity || null,
+        () => this.dungeon.markBlessingAltarUsed()
+      );
+    } else if (interactable.type === 'risk_altar') {
+      this.sound.playUiClick();
+      this.screens.openAltarModal();
     } else if (interactable.type === 'ground_potion') {
       const gp = interactable.target;
       if (gp.kind === 'hp') {
@@ -621,6 +732,190 @@ export class GameEngine {
     }
   }
 
+  // ==================== MERCADER DEL OLIMPO, BENDICIONES Y ALTAR DE RIESGO ====================
+  _purchaseShopItem(pedestal) {
+    if (!pedestal || pedestal.item.sold) return false;
+    const item = pedestal.item;
+    if (this.runEssence < item.cost) {
+      this.sound.playUiClick();
+      this.spawnFloatingText(pedestal.x, 2.1, pedestal.z, `Necesitas ◈ ${item.cost}`, 'dmg');
+      return false;
+    }
+
+    this.runEssence = Math.max(0, this.runEssence - item.cost);
+    this.dungeon.markShopPedestalSold(pedestal);
+    this.sound.playChestOpen();
+    this.combat.spawnShockwave(pedestal.x, pedestal.z, 2.2, 0xf4c85a, 0.35);
+    this.combat.spawnParticles(pedestal.x, 1.3, pedestal.z, 0xf4c85a, 14, 5.5, 1.1);
+
+    if (item.kind === 'heal') {
+      this.player.healHp(2);
+      this.player.shield = this.player.maxShield;
+      this.player.addMana(45);
+      this.sound.playHeal();
+      this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 ♥ · ESCUDO LLENO', 'heal');
+    } else if (item.kind === 'weapon' && item.weapon) {
+      this.screens.openWeaponModal({
+        sourceType: 'shop',
+        ref: pedestal,
+        weapon: { ...item.weapon },
+        isBossChest: false,
+      });
+    } else if (item.kind === 'blessing') {
+      this.openBlessingSelection('MERCADER DEL OLIMPO · BENDICIÓN', null, null);
+    }
+    return true;
+  }
+
+  openBlessingSelection(title = 'ALTAR DE BENDICIONES', minRarity = null, onClaimed = null) {
+    const choices = rollBlessingChoices(this.player.blessingIds, 3, minRarity);
+    if (choices.length === 0) {
+      // Safety fallback if the player somehow owns all 12 blessings in a single run
+      this.player.healHp(1);
+      this.player.shield = this.player.maxShield;
+      this.addRunEssence(40);
+      if (onClaimed) onClaimed();
+      this.sound.playHeal();
+      this.showAnnouncement('¡TODAS LAS BENDICIONES ACTIVAS! +1 ♥ · +40 ◈', 2.2);
+      this.setState(GAME_STATES.PLAYING);
+      return;
+    }
+    this.screens.openBlessingModal(title, choices, onClaimed);
+  }
+
+  claimBlessing(blessingDef, onClaimed = null) {
+    if (!blessingDef) return;
+    this.player.addBlessing(blessingDef, this);
+    this.hud._syncBlessings(this.player.blessings);
+    if (onClaimed) onClaimed();
+    this.sound.playUpgrade();
+    this.combat.spawnShockwave(this.player.x, this.player.z, 3.0, 0x63e6be, 0.45);
+    this.combat.spawnParticles(this.player.x, 1.2, this.player.z, 0xffe066, 16, 6.2, 1.15);
+    this.spawnFloatingText(this.player.x, 2.35, this.player.z, `${blessingDef.icon} ${blessingDef.name}`, 'heal');
+    this.showAnnouncement(`✦ BENDICIÓN: ${blessingDef.name.toUpperCase()}`, 1.8);
+    this.setState(GAME_STATES.PLAYING);
+  }
+
+  /**
+   * Altar de Riesgo — Pacto de Sangre (-1 ♥ directo):
+   * 32% Bendición Rara+ | 28% Arma Épica/Legendaria | 18% +75 ◈ y Maná | 22% NADA (sin recompensa!)
+   */
+  executeAltarBloodPact(forcedRoll = null) {
+    const altar = this.dungeon.riskAltar;
+    if (!altar || altar.used || altar.activeAmbush || this.player.hp <= 1) return null;
+
+    // Direct blood sacrifice bypassing shield
+    this.player.hp = Math.max(1, this.player.hp - 1);
+    this.sound.playLifeDamage();
+    this.triggerDamageVignette();
+    this.addShake(0.4);
+    this.combat.spawnParticles(this.player.x, 1.0, this.player.z, 0xff4d6d, 14, 5.8, 1.1);
+    this.spawnFloatingText(this.player.x, 2.2, this.player.z, '-1 ♥ PACTO', 'dmg');
+
+    this.dungeon.markRiskAltarUsed();
+
+    const r = forcedRoll !== null ? forcedRoll : Math.random();
+    if (r < 0.32) {
+      this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0x63e6be, 0.45);
+      this.openBlessingSelection('PACTO DE SANGRE · BENDICIÓN RARA+', 'rare', null);
+      return 'blessing';
+    }
+    if (r < 0.60) {
+      const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
+      const weapon = rollChestWeapon(2, equippedIds);
+      this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xff9f1c, 0.45);
+      this.sound.playChestOpen();
+      this.screens.openWeaponModal({
+        sourceType: 'altar',
+        ref: altar,
+        weapon,
+        isBossChest: false,
+      });
+      return 'weapon';
+    }
+    if (r < 0.78) {
+      this.addRunEssence(75);
+      for (let i = 0; i < 6; i++) this.combat.spawnPickup(altar.x, altar.z + 1.5, 'mana', 14);
+      this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xffd15c, 0.45);
+      this.sound.playChestOpen();
+      this.spawnFloatingText(altar.x, 2.3, altar.z, '+75 ◈ · MANÁ', 'info');
+      this.showAnnouncement('¡OFRENDA ACEPTADA! +75 ◈ Y LLUVIA DE MANÁ', 2.2);
+      this.setState(GAME_STATES.PLAYING);
+      return 'essence';
+    }
+
+    // 22% chance: NOTHING! The altar consumes the offering in silence.
+    this.combat.spawnShockwave(altar.x, altar.z, 3.0, 0x5c3a6e, 0.45);
+    this.combat.spawnParticles(altar.x, 1.4, altar.z, 0x4a325c, 18, 4.5, 1.15);
+    this.sound.playTrapWarning();
+    this.spawnFloatingText(altar.x, 2.35, altar.z, 'SIN RECOMPENSA', 'dmg');
+    this.showAnnouncement('EL ALTAR DEVORA TU OFRENDA EN SILENCIO · NO RECIBES NADA', 2.6);
+    this.setState(GAME_STATES.PLAYING);
+    return 'nothing';
+  }
+
+  /**
+   * Altar de Riesgo — Desafío de Sangre (Emboscada Élite):
+   * Locks doors & spawns 3 elite enemies. Clearing rolls 45% Weapon | 35% Blessing Altar | 20% NOTHING!
+   */
+  executeAltarAmbush() {
+    const altar = this.dungeon.riskAltar;
+    if (!altar || altar.used || altar.activeAmbush) return false;
+
+    altar.activeAmbush = true;
+    this.dungeon.cleared = false;
+    this.dungeon.setDoorsLocked(true);
+    this.enemyManager.spawnAmbushWave(this.dungeon, this.biomeIndex, this.getDifficultySettings());
+
+    this.combat.spawnShockwave(altar.x, altar.z, 4.2, 0xff4d6d, 0.52);
+    this.combat.spawnParticles(altar.x, 1.4, altar.z, 0xff4d6d, 20, 6.5, 1.25);
+    this.sound.playAbilityCast();
+    this.sound.setMusicMode('combat');
+    this.showAnnouncement('⚔ ¡EMBOSCADA DEL ALTAR! SOBREVIVE', 2.2);
+    this.setState(GAME_STATES.PLAYING);
+    return true;
+  }
+
+  _resolveAltarAmbushVictory(forcedRoll = null) {
+    const altar = this.dungeon.riskAltar;
+    this.roomsCleared += 1;
+    this.addRunEssence(22 + this.biomeIndex * 10);
+    this.dungeon.unlockClearRewards();
+    this.dungeon.markRiskAltarUsed();
+    this.sound.setMusicMode('sanctuary');
+
+    const r = forcedRoll !== null ? forcedRoll : Math.random();
+    if (r < 0.45) {
+      const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
+      const weapon = rollChestWeapon(2, equippedIds);
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(altar.x, altar.z, 3.8, 0xff9f1c, 0.48);
+      this.showAnnouncement('¡DESAFÍO SUPERADO! ARMA DIVINA CONCEDIDA', 2.2);
+      this.screens.openWeaponModal({
+        sourceType: 'altar',
+        ref: altar,
+        weapon,
+        isBossChest: false,
+      });
+      return 'weapon';
+    }
+    if (r < 0.80) {
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(altar.x, altar.z, 3.8, 0x63e6be, 0.48);
+      this.dungeon.spawnBlessingAltar(0, 2.7, 'rare', false);
+      this.showAnnouncement('¡DESAFÍO SUPERADO! ALTAR DE BENDICIONES INVOCADO', 2.4);
+      return 'blessing';
+    }
+
+    // 20% chance: NOTHING! The altar extinguishes without granting any reward.
+    this.combat.spawnShockwave(altar.x, altar.z, 3.2, 0x5c3a6e, 0.45);
+    this.combat.spawnParticles(altar.x, 1.4, altar.z, 0x4a325c, 18, 4.5, 1.15);
+    this.sound.playTrapWarning();
+    this.spawnFloatingText(altar.x, 2.35, altar.z, 'EL ALTAR SE APAGA · NADA', 'dmg');
+    this.showAnnouncement('SOBREVIVISTE... PERO EL ALTAR SE APAGA SIN DARTE NADA', 2.7);
+    return 'nothing';
+  }
+
   // ==================== FIXED-TIMESTEP MAIN LOOP ====================
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
@@ -634,6 +929,8 @@ export class GameEngine {
         this.togglePause();
       } else if (this.state === GAME_STATES.CHEST_MODAL) {
         this.screens.closeChestModal();
+      } else if (this.state === GAME_STATES.ALTAR_MODAL) {
+        this.screens.closeAltarModal();
       }
       this.input.consumeFrameFlags();
     } else if (this.state === GAME_STATES.CHEST_MODAL && this.input.interactPressed) {
@@ -697,15 +994,28 @@ export class GameEngine {
     if (!this.dungeon.cleared) {
       const aliveCount = this.enemyManager.getAliveCount() + (boss && boss.alive ? 1 : 0);
       if (aliveCount === 0) {
-        this.roomsCleared += 1;
-        this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4);
-        this.dungeon.unlockClearRewards();
-        if (!this.dungeon.isBossRoom) {
-          this.sound.playChestOpen();
-          this.showAnnouncement(
-            this.dungeon.portal ? '¡PORTAL ACTIVADO!' : '¡SALA DESPEJADA!',
-            1.6
-          );
+        if (this.dungeon.riskAltar && this.dungeon.riskAltar.activeAmbush) {
+          this._resolveAltarAmbushVictory();
+        } else {
+          this.roomsCleared += 1;
+          this.addRunEssence(14 + this.biomeIndex * 8 + this.levelIndex * 4);
+          this.dungeon.unlockClearRewards();
+          if (!this.dungeon.isBossRoom) {
+            this.sound.playChestOpen();
+            if (this.dungeon.roomNode?.type === ROOM_TYPES.PORTAL && !this.dungeon.blessingAltar) {
+              const baPos = this.dungeon.gridToWorld(
+                Math.floor(this.dungeon.cols / 2) + 2,
+                Math.floor(this.dungeon.rows / 2) - 1
+              );
+              this.dungeon.spawnBlessingAltar(baPos.x, baPos.z, null, false);
+              this.showAnnouncement('¡PORTAL Y ALTAR DE BENDICIONES ACTIVADOS!', 2.0);
+            } else {
+              this.showAnnouncement(
+                this.dungeon.portal ? '¡PORTAL ACTIVADO!' : '¡SALA DESPEJADA!',
+                1.6
+              );
+            }
+          }
         }
       }
     }

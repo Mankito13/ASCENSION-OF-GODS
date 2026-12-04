@@ -1672,3 +1672,197 @@ export function createCloudClusterMesh(scale = 1.0) {
   return mesh;
 }
 
+// ==================== SPECIAL ROOMS & BLESSING ALTAR PROPS ====================
+
+/**
+ * Chunky low-poly Mythic Merchant NPC ("Mercader del Olimpo") with hooded teal-gold cloak,
+ * winged golden helm, dark visor + cream eyes, and glowing lantern staff.
+ */
+export function createMerchantNpcMesh() {
+  const g = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+
+  const parts = [
+    // Cloak robe body
+    { g: PRIM.cyl(7, 0.42, 0.62), c: 0x266b73, p: [0, 0.62, 0], s: [1.12, 1.24, 1.04] },
+    // Golden sash & trim
+    { g: PRIM.box(), c: 0xf4c85a, p: [0, 0.66, 0.34], s: [0.24, 0.96, 0.12] },
+    { g: PRIM.cyl(7, 0.56, 0.56), c: 0xf4c85a, p: [0, 0.98, 0], s: [0.92, 0.16, 0.88] },
+    // Big backpack of mythic wares behind shoulders
+    { g: PRIM.box(), c: 0x8f5636, p: [0, 0.95, -0.52], s: [0.88, 0.86, 0.46] },
+    { g: PRIM.cyl(6), c: 0xf4c85a, p: [0, 1.44, -0.52], r: [0, 0, Math.PI / 2], s: [0.34, 0.86, 0.34] },
+    // Hooded chibi head
+    { g: PRIM.box(), c: 0x1e565e, p: [0, 1.48, 0], s: [0.88, 0.80, 0.84] },
+    // Dark visor + bright cream friendly eyes
+    { g: PRIM.box(), c: 0x18202c, p: [0, 1.46, 0.41], s: [0.64, 0.36, 0.08] },
+    { g: PRIM.box(), c: 0xfff4cc, p: [-0.14, 1.47, 0.46], s: [0.14, 0.18, 0.05] },
+    { g: PRIM.box(), c: 0xfff4cc, p: [0.14, 1.47, 0.46], s: [0.14, 0.18, 0.05] },
+    // Winged Hermes golden merchant cap
+    { g: PRIM.cyl(6, 0.35, 0.52), c: 0xf4c85a, p: [0, 1.96, 0], s: [0.96, 0.24, 0.92] },
+    { g: PRIM.cone(4), c: 0xfff2c2, p: [-0.56, 2.04, 0], r: [0, 0, 0.95], s: [0.22, 0.52, 0.16] },
+    { g: PRIM.cone(4), c: 0xfff2c2, p: [0.56, 2.04, 0], r: [0, 0, -0.95], s: [0.22, 0.52, 0.16] },
+    // Lantern staff on right side
+    { g: PRIM.cyl(6), c: 0x8f5636, p: [0.76, 1.05, 0.24], s: [0.14, 2.1, 0.14] },
+    { g: PRIM.octa(), c: 0x63e6be, p: [0.76, 2.18, 0.24], s: [0.42, 0.50, 0.42] },
+  ];
+
+  const mesh = buildPartMesh(parts, 0.052);
+  bodyGroup.add(mesh);
+
+  const rug = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 1.9),
+    new THREE.MeshBasicMaterial({ color: 0x9c3248, side: THREE.DoubleSide })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(0, 0.04, 0.65);
+
+  const rugTrim = new THREE.Mesh(
+    new THREE.RingGeometry(1.1, 1.32, 24),
+    new THREE.MeshBasicMaterial({
+      map: getFootRingTexture('#f4c85a', '#1b2633'),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    })
+  );
+  rugTrim.rotation.x = -Math.PI / 2;
+  rugTrim.position.set(0, 0.06, 0);
+
+  g.add(bodyGroup, rug, rugTrim);
+  g.userData.body = bodyGroup;
+  return g;
+}
+
+/**
+ * Floating Golden Blessing Orb (displayed on Shop pedestals or Blessing shrines).
+ */
+export function createBlessingOrbMesh() {
+  const parts = [
+    { g: PRIM.octa(), c: 0x63e6be, p: [0, 0, 0], s: [0.62, 0.78, 0.62] },
+    { g: PRIM.torus(8, 0.12), c: 0xffe066, p: [0, 0, 0], r: [Math.PI / 3, 0, 0], s: [0.88, 0.88, 0.88] },
+  ];
+  return buildPartMesh(parts, 0.042, true, 0x63e6be, 0.3);
+}
+
+/**
+ * Marble & Gold Display Pedestal for the Merchant's items in SHOP rooms.
+ */
+export function createShopPedestalMesh(accentColor = '#ffd15c') {
+  const g = new THREE.Group();
+  const baseParts = [
+    { g: PRIM.cyl(8, 0.56, 0.62), c: 0xdccca8, p: [0, 0.14, 0], s: [1.32, 0.28, 1.32] },
+    { g: PRIM.cyl(8, 0.44, 0.48), c: 0xf2e9d2, p: [0, 0.54, 0], s: [0.96, 0.58, 0.96] },
+    { g: PRIM.cyl(8, 0.54, 0.50), c: 0xf4c85a, p: [0, 0.88, 0], s: [1.14, 0.14, 1.14] },
+  ];
+  const plinth = buildPartMesh(baseParts, 0.048);
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 2.1),
+    new THREE.MeshBasicMaterial({
+      map: getFootRingTexture(accentColor, '#1b2633'),
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.055;
+
+  const itemAnchor = new THREE.Group();
+  itemAnchor.position.y = 1.48;
+
+  g.add(plinth, glow, itemAnchor);
+  g.userData.glow = glow;
+  g.userData.itemAnchor = itemAnchor;
+  return g;
+}
+
+/**
+ * Divine Blessing Altar ("Altar de Bendiciones") spawning on cleared Portal floors & after Bosses.
+ */
+export function createBlessingAltarMesh() {
+  const g = new THREE.Group();
+  const baseParts = [
+    { g: PRIM.cyl(8, 0.60, 0.68), c: 0xe6d8b5, p: [0, 0.16, 0], s: [1.56, 0.32, 1.56] },
+    { g: PRIM.cyl(8, 0.42, 0.50), c: 0xf5efe0, p: [0, 0.64, 0], s: [1.02, 0.68, 1.02] },
+    { g: PRIM.cyl(8, 0.56, 0.46), c: 0xf4c85a, p: [0, 1.04, 0], s: [1.26, 0.16, 1.26] },
+  ];
+  const base = buildPartMesh(baseParts, 0.052);
+
+  const crystalMat = createToonMat(0x63e6be, 0x2ec99b, 0.5);
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.045, INK_HEX);
+  crystal.scale.set(0.62, 0.92, 0.62);
+  crystal.position.y = 1.82;
+
+  const halo = buildPartMesh(
+    [{ g: PRIM.torus(10, 0.10), c: 0xffe066, r: [Math.PI / 2, 0, 0], s: [1.22, 1.22, 1.22] }],
+    0.038,
+    false,
+    0xffd15c,
+    0.35
+  );
+  halo.position.y = 1.82;
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 3.2),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#63e6be'),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.07;
+
+  g.add(base, crystal, halo, glow);
+  g.userData.crystal = crystal;
+  g.userData.halo = halo;
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Dramatic Crimson-Obsidian Risk Altar ("Altar de Riesgo") in ALTAR special rooms.
+ */
+export function createRiskAltarMesh() {
+  const g = new THREE.Group();
+  const baseParts = [
+    // Stepped obsidian dais
+    { g: PRIM.cyl(8, 0.64, 0.72), c: 0x2d2438, p: [0, 0.18, 0], s: [1.92, 0.36, 1.92] },
+    { g: PRIM.cyl(8, 0.48, 0.56), c: 0x453554, p: [0, 0.68, 0], s: [1.26, 0.72, 1.26] },
+    // Crimson-gold offering chalice rim
+    { g: PRIM.cyl(8, 0.62, 0.44), c: 0xc93b4b, p: [0, 1.12, 0], s: [1.46, 0.24, 1.46] },
+    { g: PRIM.cyl(8, 0.46, 0.46), c: 0xffd15c, p: [0, 1.24, 0], s: [1.14, 0.08, 1.14] },
+    // Two jagged ritual horns flanking the bowl
+    { g: PRIM.cone(4), c: 0x2d2438, p: [-0.88, 1.38, 0], r: [0, 0, 0.36], s: [0.34, 0.96, 0.34] },
+    { g: PRIM.cone(4), c: 0x2d2438, p: [0.88, 1.38, 0], r: [0, 0, -0.36], s: [0.34, 0.96, 0.34] },
+  ];
+  const base = buildPartMesh(baseParts, 0.056);
+
+  const crystalMat = createToonMat(0xff4d6d, 0xd61c4e, 0.55);
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.048, INK_HEX);
+  crystal.scale.set(0.68, 0.98, 0.68);
+  crystal.position.y = 1.96;
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 3.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ff4d6d'),
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.07;
+
+  g.add(base, crystal, glow);
+  g.userData.crystal = crystal;
+  g.userData.glow = glow;
+  return g;
+}
+
+

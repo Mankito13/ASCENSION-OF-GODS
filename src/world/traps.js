@@ -680,8 +680,13 @@ export class TrapManager {
     this.clear();
     this.biomeIndex = biomeIndex;
 
-    // Safe rooms NEVER have traps!
-    if (roomNode.type === ROOM_TYPES.START || roomNode.type === ROOM_TYPES.TREASURE) {
+    // Safe & Special rooms NEVER have traps!
+    if (
+      roomNode.type === ROOM_TYPES.START ||
+      roomNode.type === ROOM_TYPES.TREASURE ||
+      roomNode.type === ROOM_TYPES.SHOP ||
+      roomNode.type === ROOM_TYPES.ALTAR
+    ) {
       return;
     }
 
@@ -1182,7 +1187,7 @@ export class TrapManager {
       tr.timer -= dt;
       // Hurt player & enemies standing on active spikes
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 0.96) {
-        player.takeHit(game);
+        player.takeHit(game, true);
       }
       const spikeDmg = 28 + this.biomeIndex * 9;
       for (const t of targets) {
@@ -1315,7 +1320,7 @@ export class TrapManager {
       const d2 = pointToSegmentDistSq(player.x, player.z, tr.x, tr.z, endX, endZ);
       const hitR = 0.24 + player.radius * 0.75;
       if (d2 <= hitR * hitR) {
-        player.takeHit(game);
+        player.takeHit(game, true);
       }
     }
 
@@ -1372,7 +1377,7 @@ export class TrapManager {
 
         // Apply strike impact to player & enemies
         if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= tr.radius + 0.15) {
-          player.takeHit(game);
+          player.takeHit(game, true);
         }
         for (const t of targets) {
           if (dist2D(tr.x, tr.z, t.x, t.z) <= tr.radius + t.radius) {
@@ -1455,7 +1460,7 @@ export class TrapManager {
         tr.playerCloudExposure += dt;
         if (tr.playerCloudExposure >= 0.75) {
           tr.playerCloudExposure = 0;
-          const res = player.takeHit(game);
+          const res = player.takeHit(game, true);
           if (res.type !== 'ignored') {
             game.spawnFloatingText(player.x, 2.25, player.z, '¡ESPORAS!', 'dmg');
           }
@@ -1532,7 +1537,7 @@ export class TrapManager {
         if (!wasSlowed) {
           game.spawnFloatingText(player.x, 2.2, player.z, '¡ENREDADO!', 'info');
         }
-        player.takeHit(game);
+        player.takeHit(game, true);
       }
 
       for (const t of targets) {
@@ -1604,7 +1609,7 @@ export class TrapManager {
       p.warnMat.opacity = 0.7;
 
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.22) {
-        player.takeHit(game);
+        player.takeHit(game, true);
       }
       for (const t of targets) {
         if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.28 + t.radius * 0.5 && this._canHitEnemyCooldown(tr, t, 0.48)) {
@@ -1652,7 +1657,7 @@ export class TrapManager {
     }
 
     if (player.alive && dist2D(bx, bz, player.x, player.z) <= 0.88) {
-      const res = player.takeHit(game);
+      const res = player.takeHit(game, true);
       if (res.type !== 'ignored') game.sound.playSawHit();
     }
 

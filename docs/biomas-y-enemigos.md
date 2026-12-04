@@ -8,8 +8,8 @@
 
 Una incursión consta de **3 biomas consecutivos**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`):
 
-- **Niveles `X-1` y `X-2` (Exploración + Portal)**: grafo aleatorio de **5 a 6 salas** conectadas. El objetivo es explorar las secciones, despejar salas y encontrar la **Sala del Portal** en el extremo más lejano para avanzar al siguiente nivel.
-- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **4 a 5 salas** que culmina en la **Arena del Jefe** (`21×15` casillas). La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`).
+- **Niveles `X-1` y `X-2` (Exploración + Portal)**: grafo aleatorio de **7 a 8 salas** conectadas. El objetivo es explorar las secciones, despejar salas y encontrar la **Sala del Portal** en el extremo más lejano (que además invoca un **Altar de Bendiciones** al despejarse) para avanzar al siguiente nivel.
+- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 salas** que culmina en la **Arena del Jefe** (`21×15` casillas). La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca un Cofre de Jefe y un **Altar de Bendiciones (Rara+)**.
 
 ---
 
@@ -18,12 +18,14 @@ Una incursión consta de **3 biomas consecutivos**, cada uno dividido en **3 niv
 ### Grafo de secciones (`FloorMap` en `src/world/floorMap.js`)
 1. Parte siempre de la sala inicial `START` en `(0, 0)` (segura, despejada y visitada).
 2. Expande un árbol aleatorio dentro de una cuadrícula acotada de `[-2..2] × [-2..2]` conectando puertas cardinales (`N`, `S`, `E`, `W`), con un 14% de probabilidad de añadir un pasillo extra en bucle entre salas de combate adyacentes.
-3. Asigna los tipos de sala (`ROOM_TYPES`):
+3. Asigna los tipos de sala (`ROOM_TYPES`) preservando siempre `≥ 2` salas puras de combate:
    - `START`: punto de entrada seguro (sin enemigos ni trampas).
    - `PORTAL` / `BOSS`: siempre en el nodo a mayor distancia del inicio.
-   - `TREASURE`: preferentemente un callejón sin salida lateral (sin enemigos ni trampas; contiene cofre desbloqueado y, en pisos `X-3`, Fuente Sagrada).
+   - `TREASURE`: sala lateral segura (sin enemigos ni trampas; contiene cofre desbloqueado y, en pisos `X-3`, Fuente Sagrada).
+   - `SHOP` (**Mercader del Olimpo**): sala lateral segura garantizada por piso con 3 pedestales de compra con Esencia de Incursión (ver [`bendiciones-y-salas-especiales.md`](./bendiciones-y-salas-especiales.md)).
+   - `ALTAR` (**Altar de Riesgo**): sala lateral con altar de pactos de sangre y desafíos de emboscada (ver [`bendiciones-y-salas-especiales.md`](./bendiciones-y-salas-especiales.md)).
    - `COMBAT`: salas de enfrentamiento con enemigos aleatorios del bioma, trampas y 55% de probabilidad de cofre bloqueado hasta limpiar la sala.
-4. **Niebla de guerra y minimapa**: las salas conectadas a una sala visitada se revelan como `?` en el minimapa (`hud.js`); las despejadas muestran su estado e icono (inicio, tesoro, portal o jefe).
+4. **Niebla de guerra y minimapa**: las salas conectadas a una sala visitada se revelan como `?` en el minimapa (`hud.js`); las visitadas muestran su estado e icono (`★` tesoro, `◈` mercader, `♦` altar, `◎` portal o `☠` jefe).
 
 ### Constitución física de cada sala (`DungeonRoom` en `src/world/dungeon.js`)
 - **Dimensiones**: `17×13` casillas (`34×26 m`) en salas estándar y `21×15` (`42×30 m`) en salas de jefe (`TILE_SIZE = 2.0 m`).
@@ -34,7 +36,7 @@ Una incursión consta de **3 biomas consecutivos**, cada uno dividido en **3 niv
   - `WALL (1)`: bloque biselado sólido (detiene movimiento y proyectiles).
   - `WATER (2)`: pozo empotrado temático (Agua Sagrada / Esporas / Magma); bloquea el paso, pero los proyectiles vuelan por encima.
   - `BUSH (3)`: arbustos de conos facetados en sierra; otorga velocidad extra a Zephyrion y activa detección táctica de Seleneira.
-- **Bloqueo de combate y persistencia**: al entrar en una sala sin despejar, las barreras de puerta coral-rojo se cierran (`setDoorsLocked(true)`) hasta derrotar a todos los enemigos. Al salir y regresar a una sala ya visitada, `saveStateToNode()` preserva cajas rotas, cofres abiertos, pociones, armas dejadas en el suelo y trampas destruidas/detonadas.
+- **Bloqueo de combate y persistencia**: al entrar en una sala sin despejar (o al iniciar una emboscada del Altar de Riesgo), las barreras de puerta coral-rojo se cierran (`setDoorsLocked(true)`) hasta derrotar a todos los enemigos. Al salir y regresar a una sala ya visitada, `saveStateToNode()` preserva cajas rotas, cofres abiertos, pociones, armas dejadas en el suelo, trampas destruidas/detonadas, artículos comprados al Mercader y el estado usado de los altares.
 
 ---
 

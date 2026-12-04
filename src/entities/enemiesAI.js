@@ -396,6 +396,32 @@ export class EnemyManager {
     this.enemies.push(e);
   }
 
+  /**
+   * Spawns a tight 3-enemy elite ambush wave around the Risk Altar when player accepts the Blood Challenge!
+   */
+  spawnAmbushWave(dungeon, biomeIndex, diffSettings) {
+    this.clearAll();
+    const biome = getBiome(biomeIndex);
+    const elites = biome.enemyPool.filter((e) => ENEMY_TYPES[e.id]?.isElite);
+    const normals = biome.enemyPool.filter((e) => !ENEMY_TYPES[e.id]?.isElite);
+    const chosenIds = [
+      pickRandom(elites)?.id || biome.enemyPool[0].id,
+      pickRandom(normals)?.id || biome.enemyPool[0].id,
+      pickRandom(normals)?.id || biome.enemyPool[0].id,
+    ];
+    const ringSpots = [
+      { x: -6.5, z: -3.8 },
+      { x: 6.5, z: -3.8 },
+      { x: 0, z: -5.4 },
+    ];
+    for (let i = 0; i < chosenIds.length; i++) {
+      const def = ENEMY_TYPES[chosenIds[i]];
+      if (!def) continue;
+      const pt = ringSpots[i];
+      this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
+    }
+  }
+
   getAliveCount() {
     let n = 0;
     for (const e of this.enemies) if (e.alive) n++;
