@@ -456,6 +456,7 @@ export class CombatSystem {
           damage: scaledDmg,
           critChance: totalCrit,
           critMult: weapon.critMult,
+          pierce: weapon.pierce || 0,
           bounces: bonusBounces,
           slowDuration: weapon.slowDuration || 0,
           leavesEmbers: weapon.leavesEmbers || false,
@@ -488,6 +489,8 @@ export class CombatSystem {
         critMult: weapon.critMult,
         pierce: weapon.pierce || 0,
         bounces: (weapon.bounces || 0) + bonusBounces,
+        slowDuration: weapon.slowDuration || 0,
+        leavesEmbers: weapon.leavesEmbers || false,
         color: primaryColor,
         trailColor: primaryTrail,
         ascendedFx: ascFx,
@@ -495,9 +498,10 @@ export class CombatSystem {
         weaponRef: weapon,
       });
 
-      // Seleneira Lv5 weapon extra side shards (Gilded Starlight Shards when Ascended!)
+      // Seleneira Lv5 / Apollon Starbow / Celestial Ring extra side shards
       if (weapon.extraShards) {
         const shardOffsets = [-0.17, 0.17];
+        const shardBounces = weapon.bounces ? Math.max(1, Math.floor(weapon.bounces * 0.5)) + bonusBounces : bonusBounces;
         for (const off of shardOffsets) {
           const ang = aimAngle + off;
           this.spawnProjectile({
@@ -511,7 +515,7 @@ export class CombatSystem {
             damage: Math.round(scaledDmg * 0.55),
             critChance: totalCrit,
             critMult: weapon.critMult,
-            bounces: bonusBounces,
+            bounces: shardBounces,
             color: ascFx ? 0xffe57f : weapon.trailColor,
             trailColor: ascFx ? 0xc59bff : weapon.color,
             ascendedFx: ascFx,
@@ -611,6 +615,7 @@ export class CombatSystem {
         const dmg = weapon.type === 'melee_fan' ? baseMeleeDmg * (weapon.pellets === 3 ? 1.15 : 1.0) : baseMeleeDmg;
         this.damageTarget(t, dmg, totalCrit, weapon.critMult, weapon);
         if (weapon.stunDuration && t.applyStun) t.applyStun(weapon.stunDuration);
+        if (weapon.slowDuration && t.applySlow) t.applySlow(weapon.slowDuration);
         if (weapon.knockback && !t.isBoss) {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
           t.x += Math.cos(ang) * weapon.knockback * 0.18;
@@ -641,7 +646,7 @@ export class CombatSystem {
       this.damageStructure(st, baseMeleeDmg);
     }
 
-    // Kronar Lv5 / Thunder Halberd Seismic Wave (Golden Tectonic Shockwave when Ascended!)
+    // Kronar Lv5 / Thunder Halberd / Titan Greataxe / Olympus Breaker Seismic Wave
     if (weapon.seismicWave) {
       if (ascendedFx) {
         this.spawnShockwave(player.x + Math.cos(aimAngle) * 1.2, player.z + Math.sin(aimAngle) * 1.2, 2.2, 0xffe27a, 0.24);
@@ -667,9 +672,15 @@ export class CombatSystem {
       });
     }
 
-    // Zephyrion Lv5 / Void Scythe Wind Crescent Waves (Electric Storm-Gold Blades when Ascended!)
+    // Zephyrion Lv5 / Melee Fan Wind Crescent Waves (1, 2 or 3 blades depending on weapon.windWaveCount)
     if (weapon.windWave) {
-      const angles = [aimAngle - 0.16, aimAngle, aimAngle + 0.16];
+      const waveCount = weapon.windWaveCount || 3;
+      const angles =
+        waveCount === 1
+          ? [aimAngle]
+          : waveCount === 2
+          ? [aimAngle - 0.12, aimAngle + 0.12]
+          : [aimAngle - 0.16, aimAngle, aimAngle + 0.16];
       for (const a of angles) {
         this.spawnProjectile({
           x: player.x + Math.cos(a) * 0.9,
@@ -684,6 +695,7 @@ export class CombatSystem {
           critMult: weapon.critMult,
           pierce: 1,
           bounces: bonusBounces,
+          slowDuration: weapon.slowDuration || 0,
           color: ascendedFx ? 0xffe57f : weapon.color,
           trailColor: ascendedFx ? 0x72ffd0 : weapon.trailColor,
           ascendedFx,
@@ -771,6 +783,8 @@ export class CombatSystem {
         const effCrit = guaranteedFirstCrit && firstHit ? 1.0 : critChance;
         firstHit = false;
         this.damageTarget(t, damage, effCrit, 2.05, weaponRef);
+        if (weaponRef?.slowDuration && t.applySlow) t.applySlow(weaponRef.slowDuration);
+        if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
         this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
         if (ascendedFx) {
           this.spawnShockwave(t.x, t.z, 1.7, 0x9cfcff, 0.22);

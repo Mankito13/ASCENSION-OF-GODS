@@ -276,7 +276,7 @@ export class Player {
     }
     const w = this.getActiveWeapon();
     if (w) {
-      this.weaponMesh = createWeaponMesh(w.id, w.color);
+      this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity);
       this.model.weaponPivot.add(this.weaponMesh);
     }
   }

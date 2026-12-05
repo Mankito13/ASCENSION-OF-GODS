@@ -654,19 +654,32 @@ export class GameEngine {
   }
 
   /**
-   * Drops a newly spawned/awarded weapon safely onto a walkable floor tile so the player
-   * can inspect its compact bottom summary card before deciding to pick it up / swap with [E].
+   * Drops a newly spawned/awarded weapon safely onto a walkable floor tile right toward the player,
+   * so the compact bottom summary card appears immediately regardless of which side a chest/altar was opened from!
    */
-  dropWeaponOnFloor(weapon, originX = this.player.x, originZ = this.player.z) {
+  dropWeaponOnFloor(weapon, originX = this.player.x, originZ = this.player.z, dropTowardPlayer = true) {
     if (!weapon) return null;
-    const candidates = [
-      { x: originX, z: originZ },
+    const candidates = [];
+    if (dropTowardPlayer) {
+      const dx = this.player.x - originX;
+      const dz = this.player.z - originZ;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.25) {
+        const nx = dx / d;
+        const nz = dz / d;
+        const step = Math.min(1.05, d * 0.65);
+        candidates.push({ x: originX + nx * step, z: originZ + nz * step });
+      }
+      candidates.push({ x: this.player.x, z: this.player.z });
+    }
+    candidates.push(
       { x: originX, z: originZ + 1.15 },
       { x: originX, z: originZ - 1.15 },
       { x: originX + 1.15, z: originZ },
       { x: originX - 1.15, z: originZ },
-      { x: this.player.x, z: this.player.z },
-    ];
+      { x: originX, z: originZ },
+      { x: this.player.x, z: this.player.z }
+    );
     let dropX = this.player.x;
     let dropZ = this.player.z;
     for (const c of candidates) {
@@ -933,10 +946,10 @@ export class GameEngine {
 
     const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
 
-    // Boss Chest: 100% GUARANTEES a higher-tier weapon, dropped onto the floor so the player inspects it before equipping!
+    // Boss Chest: 100% GUARANTEES a higher-tier weapon, dropped right toward the player so the summary card opens immediately!
     if (chest.isBossChest) {
       const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
-      this.dropWeaponOnFloor(weapon, chest.x, chest.z + 1.15);
+      this.dropWeaponOnFloor(weapon, chest.x, chest.z, true);
       this.showAnnouncement(`✦ ¡ARMA DE JEFE EN EL SUELO: ${weapon.name.toUpperCase()}!`, 2.0);
       return;
     }
@@ -944,9 +957,9 @@ export class GameEngine {
     // Normal Chest: random roll between Mana/Gold burst, Health Potion, Mana Potion, or Weapon!
     const roll = Math.random();
     if (roll < 0.30) {
-      // 30% Weapon — always drops onto the floor first so the player can inspect & decide with [E]!
+      // 30% Weapon — always drops right toward the player first so the player can inspect & decide with [E]!
       const weapon = rollChestWeapon(this.biomeIndex, equippedIds);
-      this.dropWeaponOnFloor(weapon, chest.x, chest.z + 1.15);
+      this.dropWeaponOnFloor(weapon, chest.x, chest.z, true);
     } else if (roll < 0.56) {
       // 26% Health Potion dropped on floor
       this.dungeon.spawnGroundPotion('hp', chest.x, chest.z + 1.15);
@@ -1055,7 +1068,7 @@ export class GameEngine {
 
     // 3) Dropped Ground Weapons (shows compact bottom summary card; [E] equips into empty hand OR swaps with active hand!)
     let bestGround = null;
-    let bestGroundDist = rad;
+    let bestGroundDist = rad + 0.45;
     for (const gw of this.dungeon.groundWeapons) {
       const d = dist2D(p.x, p.z, gw.x, gw.z);
       if (d <= bestGroundDist) {
@@ -1219,7 +1232,7 @@ export class GameEngine {
       this.sound.playHeal();
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 ♥ · ESCUDO LLENO', 'heal');
     } else if (item.kind === 'weapon' && item.weapon) {
-      this.dropWeaponOnFloor({ ...item.weapon }, pedestal.x, pedestal.z + 1.25);
+      this.dropWeaponOnFloor({ ...item.weapon }, pedestal.x, pedestal.z, true);
     } else if (item.kind === 'blessing_single' && item.blessing) {
       // Single displayed blessing is claimed directly — NO 1-of-3 picker modal!
       if (this.player.hasBlessing(item.blessing.id)) {
@@ -1240,7 +1253,7 @@ export class GameEngine {
       if (roll < 0.36) {
         const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
         const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
-        this.dropWeaponOnFloor(weapon, pedestal.x, pedestal.z + 1.25);
+        this.dropWeaponOnFloor(weapon, pedestal.x, pedestal.z, true);
       } else if (roll < 0.68) {
         this.dungeon.spawnGroundPotion('hp', pedestal.x - 0.85, pedestal.z + 1.25);
         this.dungeon.spawnGroundPotion('mana', pedestal.x + 0.85, pedestal.z + 1.25);
@@ -1317,7 +1330,7 @@ export class GameEngine {
       const weapon = rollChestWeapon(2, equippedIds);
       this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xff9f1c, 0.45);
       this.sound.playChestOpen();
-      this.dropWeaponOnFloor(weapon, altar.x, altar.z + 1.45);
+      this.dropWeaponOnFloor(weapon, altar.x, altar.z, true);
       this.showAnnouncement(`¡PACTO ACEPTADO! · ARMA EN EL SUELO: ${weapon.name.toUpperCase()}`, 2.2);
       return 'weapon';
     }
@@ -1370,7 +1383,7 @@ export class GameEngine {
       const weapon = rollChestWeapon(2, equippedIds);
       this.sound.playChestOpen();
       this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
-      this.dropWeaponOnFloor(weapon, 0, 0);
+      this.dropWeaponOnFloor(weapon, 0, 0, false);
       this.showAnnouncement(`⚔ ¡DESAFÍO SUPERADO! +${bonusGold} 🪙 · ARMA EN EL SUELO`, 2.4);
       return 'weapon';
     }
@@ -1428,7 +1441,7 @@ export class GameEngine {
       const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
       this.sound.playChestOpen();
       this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
-      this.dropWeaponOnFloor(weapon, 0, 0);
+      this.dropWeaponOnFloor(weapon, 0, 0, false);
       this.showAnnouncement(`♛ ¡CÁMARA DE ÉLITES SUPERADA! · ARMA EN EL SUELO`, 2.4);
       return 'weapon';
     }

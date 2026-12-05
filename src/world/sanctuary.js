@@ -299,7 +299,7 @@ export class SanctuaryScene {
 
     this.currentGodModel = createGodModel(godId, ascended);
     const weapon = getStarterWeapon(godId, weaponUpgraded);
-    const wMesh = createWeaponMesh(weapon.id, weapon.color);
+    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity);
     this.currentGodModel.weaponPivot.add(wMesh);
 
     // Hide gameplay ground rings on the marble altar pedestal

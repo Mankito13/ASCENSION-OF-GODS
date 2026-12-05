@@ -879,7 +879,7 @@ export class DungeonRoom {
         preview.scale.setScalar(1.08);
       } else if (item.kind === 'weapon' && item.weapon) {
         const rInfo = RARITY_INFO[item.weapon.rarity] || RARITY_INFO.rare;
-        preview = createWeaponMesh(item.weapon.id, item.weapon.color || rInfo.hex);
+        preview = createWeaponMesh(item.weapon.id, item.weapon.color || rInfo.hex, item.weapon.type, item.weapon.rarity);
         preview.rotation.x = -0.32;
         preview.scale.setScalar(1.12);
       } else if (item.kind === 'blessing_single' && item.blessing) {
@@ -1212,7 +1212,7 @@ export class DungeonRoom {
     glowRing.rotation.x = -Math.PI / 2;
     glowRing.position.y = 0.055;
 
-    const wVisual = createWeaponMesh(weapon.id, weapon.color || rInfo.hex);
+    const wVisual = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
     wVisual.position.set(0, 0.72, 0);
     wVisual.rotation.x = -0.35;
     wVisual.scale.setScalar(1.12);

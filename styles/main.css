@@ -1505,7 +1505,6 @@ kbd {
   color: var(--cream);
   text-align: center;
   white-space: nowrap;
-  transition: bottom 0.14s ease;
 }
 .hud-announcement.shifted {
   bottom: 224px;
@@ -1516,12 +1515,13 @@ kbd {
   bottom: 132px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 25;
   display: flex;
   align-items: stretch;
-  max-width: min(560px, calc(100vw - 28px));
-  min-width: min(370px, calc(100vw - 28px));
+  max-width: min(680px, calc(100vw - 24px));
+  min-width: min(440px, calc(100vw - 24px));
   border-radius: 13px;
-  background: rgba(21, 41, 49, 0.95);
+  background: rgba(21, 41, 49, 0.96);
   border: 2.5px solid var(--ink);
   box-shadow: 0 5px 0 var(--ink);
   overflow: hidden;
@@ -1537,7 +1537,7 @@ kbd {
 .wp-body {
   flex: 1;
   min-width: 0;
-  padding: 7px 13px 8px 11px;
+  padding: 7px 14px 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1546,7 +1546,7 @@ kbd {
 .wp-top-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: nowrap;
 }
 
@@ -1556,8 +1556,19 @@ kbd {
   letter-spacing: 0.02em;
   color: var(--cream);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.wp-type-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #d6f5ec;
+  background: rgba(11, 27, 34, 0.82);
+  border: 1.5px solid rgba(154, 214, 200, 0.34);
+  padding: 2px 7px;
+  border-radius: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .wp-context-chip {
@@ -1570,6 +1581,9 @@ kbd {
   padding: 2px 8px;
   border-radius: 7px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 195px;
 }
 .wp-context-chip.free {
   color: var(--mint);

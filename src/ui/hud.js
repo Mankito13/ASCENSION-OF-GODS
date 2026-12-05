@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { RARITY_INFO, ROOM_TYPES, RUN_MODES } from '../core/constants.js';
+import { WEAPON_TYPE_INFO } from '../data/weapons.js';
 import { getBiome } from '../world/biomes.js';
 
 export class HUDManager {
@@ -51,13 +52,7 @@ export class HUDManager {
     this.elInteract = document.getElementById('hud-interact-prompt');
     this.elInteractText = document.getElementById('hud-interact-text');
     this.elAnnouncement = document.getElementById('hud-announcement');
-    this.elWeaponPreview = document.getElementById('hud-weapon-preview');
-    this.elWpRarityBar = document.getElementById('hud-wp-rarity-bar');
-    this.elWpName = document.getElementById('hud-wp-name');
-    this.elWpRarity = document.getElementById('hud-wp-rarity');
-    this.elWpContext = document.getElementById('hud-wp-context');
-    this.elWpStats = document.getElementById('hud-wp-stats');
-    this.elWpEffect = document.getElementById('hud-wp-effect');
+    this._ensureWeaponPreviewDom();
 
     this.minimapCanvas = document.getElementById('minimap-canvas');
     this.minimapCtx = this.minimapCanvas.getContext('2d');
@@ -407,7 +402,52 @@ export class HUDManager {
     this._drawMinimap(this.game.floorMap);
   }
 
+  _ensureWeaponPreviewDom() {
+    let card = document.getElementById('hud-weapon-preview');
+    if (!card && this.overlay) {
+      card = document.createElement('div');
+      card.id = 'hud-weapon-preview';
+      card.className = 'weapon-preview-card hidden';
+      card.setAttribute('aria-live', 'polite');
+      card.innerHTML = `
+        <span id="hud-wp-rarity-bar" class="wp-rarity-bar"></span>
+        <div class="wp-body">
+          <div class="wp-top-row">
+            <strong id="hud-wp-name" class="wp-name"></strong>
+            <span id="hud-wp-rarity" class="rarity-pill rarity-common"></span>
+            <span id="hud-wp-type" class="wp-type-pill"></span>
+            <span id="hud-wp-context" class="wp-context-chip"></span>
+          </div>
+          <div id="hud-wp-stats" class="wp-stats-row"></div>
+          <p id="hud-wp-effect" class="wp-effect-line"></p>
+        </div>
+      `;
+      if (this.elInteract && this.elInteract.parentNode === this.overlay) {
+        this.overlay.insertBefore(card, this.elInteract);
+      } else {
+        this.overlay.appendChild(card);
+      }
+    } else if (card && !document.getElementById('hud-wp-type')) {
+      const rarityEl = card.querySelector('#hud-wp-rarity');
+      if (rarityEl) {
+        const typeEl = document.createElement('span');
+        typeEl.id = 'hud-wp-type';
+        typeEl.className = 'wp-type-pill';
+        rarityEl.insertAdjacentElement('afterend', typeEl);
+      }
+    }
+    this.elWeaponPreview = card;
+    this.elWpRarityBar = document.getElementById('hud-wp-rarity-bar');
+    this.elWpName = document.getElementById('hud-wp-name');
+    this.elWpRarity = document.getElementById('hud-wp-rarity');
+    this.elWpType = document.getElementById('hud-wp-type');
+    this.elWpContext = document.getElementById('hud-wp-context');
+    this.elWpStats = document.getElementById('hud-wp-stats');
+    this.elWpEffect = document.getElementById('hud-wp-effect');
+  }
+
   _syncWeaponPreview(previewInfo, player) {
+    if (!this.elWeaponPreview) this._ensureWeaponPreviewDom();
     if (!this.elWeaponPreview) return;
     const w = previewInfo?.weapon || null;
     if (!w) {
@@ -426,15 +466,19 @@ export class HUDManager {
     const cost = previewInfo.cost || 0;
     const canBuy = Boolean(previewInfo.canBuy);
 
-    const sig = `${w.id}|${w.rarity}|${w.damage}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
+    const sig = `${w.id}|${w.type}|${w.rarity}|${w.damage}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
     if (sig === this._lastWeaponPreviewSig) return;
     this._lastWeaponPreviewSig = sig;
 
     const rInfo = RARITY_INFO[w.rarity] || RARITY_INFO.common;
+    const tInfo = WEAPON_TYPE_INFO[w.type] || { label: 'Arma', icon: '⚔' };
     this.elWpRarityBar.style.background = rInfo.color;
     this.elWpName.textContent = w.name;
     this.elWpRarity.textContent = rInfo.label;
     this.elWpRarity.className = `rarity-pill rarity-${w.rarity}`;
+    if (this.elWpType) {
+      this.elWpType.textContent = `${tInfo.icon} ${tInfo.label}`;
+    }
 
     if (source === 'shop') {
       this.elWpContext.textContent = canBuy ? `🪙 ${cost} · Mercader` : `Falta 🪙 ${cost}`;

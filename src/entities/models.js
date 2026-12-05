@@ -190,7 +190,7 @@ export function setHitFlash(group, active) {
  * Starter weapons forged to Level 5 (`*_lv5`) transform into ornate Divine Evolved models!
  * Faces along +Z (matching aim direction).
  */
-export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
+export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = null, rarity = null) {
   const g = new THREE.Group();
   const isEvolved = weaponId.endsWith('_lv5');
   const darkMetal = 0x2d3a49;
@@ -313,45 +313,87 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
       { g: PRIM.cone(4), c: brightGold, p: [0.34, -0.18, 1.16], r: [Math.PI / 2 + 0.25, 0, -0.45], s: [0.18, 0.54, 0.16] },
     ];
     g.add(buildPartMesh(parts, 0.04, true, 0x52d6ff, 0.32));
-  } else if (weaponId.includes('aetherion')) {
-    // Base AETHERION — Orbe del Relámpago: floating electric-cyan storm sphere ringed by tilted golden band & twin spark pins
+  } else if (weaponId.includes('aetherion') || weaponType === 'lightning_strike') {
+    // Rayo Celestial (`lightning_strike`): floating electric storm orb ringed by tilted golden band & spark prongs
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
     const parts = [
       { g: PRIM.cyl(6), c: darkMetal, p: [0, 0, 0.08], r: [Math.PI / 2, 0, 0], s: [0.26, 0.30, 0.26] },
-      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.30, 0.10, 0.30] },
-      { g: PRIM.ico1(), c: 0x38c9ff, p: [0, 0.04, 0.78], s: [0.46, 0.46, 0.46] },
-      { g: PRIM.torus(10, 0.10), c: gold, p: [0, 0.04, 0.78], r: [0.65, 0.35, 0], s: [0.68, 0.68, 0.68] },
-      { g: PRIM.octa(), c: brightGold, p: [-0.36, 0.04, 0.86], s: [0.16, 0.24, 0.16] },
-      { g: PRIM.octa(), c: brightGold, p: [0.36, 0.04, 0.86], s: [0.16, 0.24, 0.16] },
+      { g: PRIM.cyl(6), c: isHigh ? brightGold : gold, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.32, 0.10, 0.32] },
+      { g: PRIM.ico1(), c: colorHex, p: [0, 0.04, 0.78], s: [0.48, 0.48, 0.48] },
+      { g: PRIM.torus(10, 0.10), c: isHigh ? brightGold : gold, p: [0, 0.04, 0.78], r: [0.65, 0.35, 0], s: [0.72, 0.72, 0.72] },
+      { g: PRIM.octa(), c: brightGold, p: [-0.38, 0.04, 0.86], s: [0.16, 0.26, 0.16] },
+      { g: PRIM.octa(), c: brightGold, p: [0.38, 0.04, 0.86], s: [0.16, 0.26, 0.16] },
     ];
-    g.add(buildPartMesh(parts, 0.04, true, 0x38c9ff, 0.24));
-  } else if (weaponId.includes('kronar') || weaponId.includes('halberd')) {
-    // Chunky Basalt / Thunder Heavy Hammer
+    if (isHigh) {
+      parts.push({ g: PRIM.torus(10, 0.08), c: cream, p: [0, 0.04, 0.78], r: [-0.6, 0.45, 0.3], s: [0.88, 0.88, 0.88] });
+    }
+    g.add(buildPartMesh(parts, 0.04, true, colorHex, isHigh ? 0.28 : 0.22));
+  } else if (weaponId.includes('kronar') || weaponId.includes('halberd') || weaponType === 'melee_cone') {
+    // Pesada (`melee_cone`): Chunky Heavy Warhammer / Halberd / Greataxe
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
     const parts = [
-      { g: PRIM.cyl(8), c: wood, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.16, 1.18, 0.16] },
-      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.86], s: [0.70, 0.48, 0.48] },
-      { g: PRIM.box(), c: colorHex, p: [0, 0, 0.86], s: [0.76, 0.34, 0.34] },
-      { g: PRIM.box(), c: gold, p: [0, 0, 0.86], s: [0.22, 0.52, 0.52] },
-      { g: PRIM.bevelBox(), c: cream, p: [0, 0, 1.11], r: [Math.PI / 2, 0, 0], s: [0.42, 0.10, 0.42] },
+      { g: PRIM.cyl(8), c: isHigh ? obsidian : wood, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.16, 1.22, 0.16] },
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.86], s: [0.74, 0.50, 0.50] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0, 0.86], s: [0.80, 0.36, 0.36] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [0, 0, 0.86], s: [0.24, 0.54, 0.54] },
+      { g: PRIM.bevelBox(), c: cream, p: [0, 0, 1.13], r: [Math.PI / 2, 0, 0], s: [0.44, 0.10, 0.44] },
     ];
+    if (isHigh) {
+      parts.push({ g: PRIM.cone(4), c: brightGold, p: [0, 0.42, 0.86], s: [0.22, 0.36, 0.22] });
+    }
     g.add(buildPartMesh(parts, 0.042));
-  } else if (weaponId.includes('seleneira') || weaponId.includes('bow') || weaponId.includes('repeater')) {
-    // Chunky Celestial Light-Harpoon / Railbow (Vela-inspired sleek side silhouette!)
+  } else if (weaponType === 'beam') {
+    // Haz Láser (`beam`): Twin-prong Celestial Prism Rail-Cannon
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0.02, 0.36], s: [0.30, 0.30, 0.96] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [-0.20, 0.04, 0.92], s: [0.10, 0.16, 0.72] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [0.20, 0.04, 0.92], s: [0.10, 0.16, 0.72] },
+      { g: PRIM.octa(), c: colorHex, p: [0, 0.04, 0.96], s: [0.26, 0.26, 0.54] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.26, 0.44], s: [0.20, 0.22, 0.30] },
+    ];
+    g.add(buildPartMesh(parts, 0.04, true, colorHex, isHigh ? 0.28 : 0.18));
+  } else if (weaponType === 'spore_bounce' && !weaponId.includes('sylvana')) {
+    // Rebote (`spore_bounce`): Glowing Floating Chakram / Pantheon Ring
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.10], s: [0.20, 0.20, 0.32] },
+      { g: PRIM.torus(12, 0.16), c: colorHex, p: [0, 0.04, 0.78], r: [Math.PI / 2, 0, 0], s: [0.78, 0.78, 0.78] },
+      { g: PRIM.torus(10, 0.09), c: isHigh ? brightGold : gold, p: [0, 0.04, 0.78], r: [Math.PI / 2, 0, 0], s: [0.56, 0.56, 0.56] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.04, 0.78], s: [0.26, 0.26, 0.26] },
+    ];
+    g.add(buildPartMesh(parts, 0.04, true, colorHex, isHigh ? 0.24 : 0.15));
+  } else if (weaponType === 'spread') {
+    // Abanico (`spread`): Wide Multi-Barrel Fan Crossbow / Mystic Scepter
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const parts = [
+      { g: PRIM.box(), c: darkMetal, p: [0, 0.02, 0.34], s: [0.24, 0.26, 0.96] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [0, 0.04, 0.78], s: [0.84, 0.16, 0.20] },
+      { g: PRIM.cone(4), c: colorHex, p: [-0.34, 0.04, 0.98], r: [Math.PI / 2, 0, 0.28], s: [0.18, 0.42, 0.18] },
+      { g: PRIM.cone(4), c: colorHex, p: [0, 0.04, 1.04], r: [Math.PI / 2, 0, 0], s: [0.20, 0.46, 0.20] },
+      { g: PRIM.cone(4), c: colorHex, p: [0.34, 0.04, 0.98], r: [Math.PI / 2, 0, -0.28], s: [0.18, 0.42, 0.18] },
+    ];
+    g.add(buildPartMesh(parts, 0.04));
+  } else if (weaponId.includes('seleneira') || weaponId.includes('bow') || weaponId.includes('repeater') || weaponType === 'projectile') {
+    // Precisión (`projectile`): Sleek Celestial Light-Harpoon / Bow / Javelin
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
     const parts = [
       { g: PRIM.box(), c: darkMetal, p: [0, 0.04, 0.44], s: [0.26, 0.28, 1.24] },
-      { g: PRIM.box(), c: cream, p: [0, 0.04, 1.10], s: [0.24, 0.24, 0.24] },
-      { g: PRIM.box(), c: colorHex, p: [0, 0.22, 0.34], s: [0.20, 0.16, 0.48] },
-      { g: PRIM.box(), c: colorHex, p: [-0.22, 0.04, 0.72], r: [0, 0.28, 0], s: [0.24, 0.12, 0.14] },
-      { g: PRIM.box(), c: colorHex, p: [0.22, 0.04, 0.72], r: [0, -0.28, 0], s: [0.24, 0.12, 0.14] },
+      { g: PRIM.cone(4), c: colorHex, p: [0, 0.04, 1.20], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.26, 0.42, 0.26] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [0, 0.22, 0.34], s: [0.20, 0.16, 0.48] },
+      { g: PRIM.box(), c: colorHex, p: [-0.24, 0.04, 0.72], r: [0, 0.30, 0], s: [0.28, 0.12, 0.14] },
+      { g: PRIM.box(), c: colorHex, p: [0.24, 0.04, 0.72], r: [0, -0.30, 0], s: [0.28, 0.12, 0.14] },
       { g: PRIM.box(), c: darkMetal, p: [0, -0.14, 0.04], s: [0.24, 0.26, 0.30] },
     ];
     g.add(buildPartMesh(parts, 0.04));
-  } else if (weaponId.includes('vulkanox') || weaponId.includes('mortar') || weaponId.includes('nova')) {
-    // Chunky Arm-Mounted Ember Mortar Cannon (crimson-obsidian & molten muzzle!)
+  } else if (weaponId.includes('vulkanox') || weaponId.includes('mortar') || weaponId.includes('nova') || weaponType === 'parabolic_bomb') {
+    // Mortero (`parabolic_bomb`): Chunky Arm-Mounted Siege Mortar Cannon
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
     const parts = [
       { g: PRIM.cyl(10, 0.52, 0.48), c: obsidian, p: [0, 0, 0.24], r: [Math.PI / 2, 0, 0], s: [0.64, 0.72, 0.64] },
       { g: PRIM.cyl(10, 0.52, 0.52), c: 0xd93e34, p: [0, 0, 0.42], r: [Math.PI / 2, 0, 0], s: [0.68, 0.22, 0.68] },
       { g: PRIM.cyl(10, 0.52, 0.52), c: colorHex, p: [0, 0, 0.64], r: [Math.PI / 2, 0, 0], s: [0.72, 0.26, 0.72] },
-      { g: PRIM.box(), c: gold, p: [0, 0.28, 0.26], s: [0.24, 0.12, 0.46] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [0, 0.28, 0.26], s: [0.24, 0.12, 0.46] },
     ];
     g.add(buildPartMesh(parts, 0.044));
     const bore = new THREE.Mesh(
@@ -362,17 +404,18 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
     bore.position.set(0, 0, 0.76);
     bore.userData.noFlash = true;
     g.add(bore);
-  } else if (weaponId.includes('zephyrion') || weaponId.includes('scythe') || weaponId.includes('frost_fan')) {
-    // Chunky Twin Wind-Cutter Blade
+  } else if (weaponId.includes('zephyrion') || weaponId.includes('scythe') || weaponId.includes('frost_fan') || weaponType === 'melee_fan') {
+    // Hoja Rápida (`melee_fan`): Sleek Twin Wind-Cutter Blade / Katana / Scythe
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
     const parts = [
       { g: PRIM.box(), c: darkMetal, p: [0, 0, 0.08], s: [0.22, 0.24, 0.38] },
-      { g: PRIM.box(), c: gold, p: [0, 0, 0.30], s: [0.42, 0.16, 0.14] },
-      { g: PRIM.cone(4), c: colorHex, p: [0, 0, 0.84], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.40, 1.05, 0.20] },
-      { g: PRIM.box(), c: cream, p: [0, 0, 0.58], s: [0.12, 0.10, 0.54] },
+      { g: PRIM.box(), c: isHigh ? brightGold : gold, p: [0, 0, 0.30], s: [0.46, 0.16, 0.14] },
+      { g: PRIM.cone(4), c: colorHex, p: [0, 0, 0.86], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.40, 1.12, 0.20] },
+      { g: PRIM.box(), c: cream, p: [0, 0, 0.60], s: [0.12, 0.10, 0.56] },
     ];
     g.add(buildPartMesh(parts, 0.042));
   } else {
-    // Chunky Mythic Crystal Staff / Solar Spear / Spore Rod
+    // Chunky Mythic Crystal Staff / Spore Rod
     const parts = [
       { g: PRIM.cyl(8), c: wood, p: [0, 0, 0.32], r: [Math.PI / 2, 0, 0], s: [0.14, 1.18, 0.14] },
       { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.86], r: [Math.PI / 2, 0, 0], s: [0.28, 0.16, 0.28] },
