@@ -1,26 +1,39 @@
-// Procedural Biome & General Trap System for "ASCENSION OF GODS"
+// Procedural Biome & General Trap System for "ASCENSION OF GODS" (15 Total Traps)
 // Low-poly faceted cartoon traps with dark navy outlines, clear telegraphs,
 // enemy + player damage/status interactions, destructible traps, and selective persistence after room clear.
 //
 // GENERAL TRAPS (any biome):
-//   - spikes:         Retractable spike plate (persists after clear, non-destructible)
-//   - dart_totem:     Rhythmic dart-shooting pillar (deactivates on clear, DESTRUCTIBLE)
-//   - explosive_rune: Proximity/shootable landmine seal (persists until detonated, DESTRUCTIBLE/shootable)
+//   - spikes:            Retractable spike plate (persists after clear, non-destructible)
+//   - dart_totem:        Rhythmic dart-shooting pillar (deactivates on clear, DESTRUCTIBLE)
+//   - explosive_rune:    Proximity/shootable landmine seal (persists until detonated, DESTRUCTIBLE/shootable)
 //
-// BIOME 0 — OLIMPO SOLAR:
-//   - solar_obelisk:  Rotating golden solar laser pillar (deactivates on clear, DESTRUCTIBLE)
-//   - celestial_bolt: Periodic sky-lightning floor sigil (deactivates on clear, non-destructible)
+// TIER 0A — OLIMPO SOLAR:
+//   - solar_obelisk:     Rotating golden solar laser pillar (deactivates on clear, DESTRUCTIBLE)
+//   - celestial_bolt:    Periodic sky-lightning floor sigil (deactivates on clear, non-destructible)
 //
-// BIOME 1 — BOSQUE DE ESPORAS ÉLFICAS:
-//   - spore_pod:      Swelling bioluminescent toxic mushroom cloud (persists unless destroyed, DESTRUCTIBLE)
-//   - thorn_roots:    Snapping thorny bramble mat that heavily slows & pricks (persists after clear, non-destructible)
+// TIER 0B — CUMBRES GLACIARES DE BÓREAS:
+//   - blizzard_crystal:  Periodic radial frost-pulse crystal (deactivates on clear, DESTRUCTIBLE)
+//   - icicle_seal:       Step-triggered erupting ice stalagmite plate (persists after clear, non-destructible)
 //
-// BIOME 2 — FORJA DE OBSIDIANA ABISAL:
-//   - magma_geyser:   Volcanic floor grate erupting molten fire pillar (persists after clear, non-destructible)
-//   - obsidian_saw:   Spinning toothed buzzsaw gliding on linear track rail (deactivates on clear, non-destructible)
+// TIER 1A — BOSQUE DE ESPORAS ÉLFICAS:
+//   - spore_pod:         Swelling bioluminescent toxic mushroom cloud (persists unless destroyed, DESTRUCTIBLE)
+//   - thorn_roots:       Snapping thorny bramble mat that heavily slows & pricks (persists after clear, non-destructible)
+//
+// TIER 1B — NECRÓPOLIS DE LAS ALMAS:
+//   - cursed_tombstone:  Funerary monolith firing alternating 4-way spectral cross bursts (deactivates on clear, DESTRUCTIBLE)
+//   - grave_hands:       Step-triggered skeletal claws slowing & damaging targets (persists after clear, non-destructible)
+//
+// TIER 2A — FORJA DE OBSIDIANA ABISAL:
+//   - magma_geyser:      Volcanic floor grate erupting molten fire pillar (persists after clear, non-destructible)
+//   - obsidian_saw:      Spinning toothed buzzsaw gliding on linear track rail (deactivates on clear, non-destructible)
+//
+// TIER 2B — NEXO CIBERNÉTICO:
+//   - dual_laser_turret: Rotating futuristic turret projecting 2 opposite plasma beams (deactivates on clear, DESTRUCTIBLE)
+//   - emp_mine:          Proximity/shootable cyber EMP mine blasting & stunning enemies (persists until detonated, DESTRUCTIBLE)
 
 import * as THREE from 'three';
 import { TILE_SIZE, TILE_TYPES, ROOM_TYPES } from '../core/constants.js';
+import { getBiome } from './biomes.js';
 import { PRIM, mergeParts, cachedGeometry, isSharedResource } from '../core/geometry.js';
 import { createToonMat, createVertexToonMat, addOutline, setHitFlash, INK_HEX } from '../entities/models.js';
 import {
@@ -77,6 +90,23 @@ export const TRAP_DEFS = {
     solid: false,
     radius: 1.62,
   },
+  blizzard_crystal: {
+    id: 'blizzard_crystal',
+    label: 'Cristal de Ventisca',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.68,
+    baseHp: 88,
+  },
+  icicle_seal: {
+    id: 'icicle_seal',
+    label: 'Sello de Estalagmita',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 1.02,
+  },
   spore_pod: {
     id: 'spore_pod',
     label: 'Vaina de Esporas',
@@ -89,6 +119,23 @@ export const TRAP_DEFS = {
   thorn_roots: {
     id: 'thorn_roots',
     label: 'Raíces Espinosas',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 1.18,
+  },
+  cursed_tombstone: {
+    id: 'cursed_tombstone',
+    label: 'Lápida Maldita',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.66,
+    baseHp: 84,
+  },
+  grave_hands: {
+    id: 'grave_hands',
+    label: 'Manos de la Tumba',
     persistsAfterClear: true,
     destructible: false,
     solid: false,
@@ -109,6 +156,24 @@ export const TRAP_DEFS = {
     destructible: false,
     solid: false,
     radius: 0.86,
+  },
+  dual_laser_turret: {
+    id: 'dual_laser_turret',
+    label: 'Emisor Láser Dual',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.66,
+    baseHp: 102,
+  },
+  emp_mine: {
+    id: 'emp_mine',
+    label: 'Mina de Pulso EMP',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.84,
+    baseHp: 24,
   },
 };
 
@@ -202,14 +267,10 @@ function buildSpikesMesh() {
 
 function buildDartTotemMesh(biomeIndex, dir) {
   const root = new THREE.Group();
-  const palettes = [
-    { stone: 0xe6d4ae, dark: 0x8f6b47, accent: 0xf0c252 }, // Olympus marble-gold
-    { stone: 0x6ea385, dark: 0x3b6352, accent: 0x9b7bf2 }, // Sporewood jade-amethyst
-    { stone: 0x5c4b59, dark: 0x322633, accent: 0xf27b3a }, // Obsidian basalt-copper
-  ];
-  const pal = palettes[biomeIndex] || palettes[0];
+  const biome = getBiome(biomeIndex);
+  const pal = biome?.totemPalette || { stone: 0xe6d4ae, dark: 0x8f6b47, accent: 0xf0c252 };
 
-  const bodyGeo = cachedGeometry(`trap_totem_b${biomeIndex}_v2`, () =>
+  const bodyGeo = cachedGeometry(`trap_totem_${biome?.id || biomeIndex}_v3`, () =>
     mergeParts([
       { g: PRIM.cyl(8), c: pal.dark, p: [0, 0.14, 0], s: [1.18, 0.28, 1.18] },
       { g: PRIM.cyl(6), c: pal.stone, p: [0, 0.78, 0], s: [0.88, 1.06, 0.88] },
@@ -626,6 +687,363 @@ function buildObsidianSawMesh(axis, railHalfLen) {
   return { root, blade };
 }
 
+// ==================== NEW BIOME 1B/2B/3B PROCEDURAL 3D TRAP MESHES ====================
+
+function buildBlizzardCrystalMesh() {
+  const root = new THREE.Group();
+
+  const baseGeo = cachedGeometry('trap_blizzard_base_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x4b779e, p: [0, 0.14, 0], s: [1.34, 0.28, 1.34] },
+      { g: PRIM.cyl(6), c: 0xaedbf5, p: [0, 0.42, 0], s: [1.02, 0.32, 1.02] },
+      { g: PRIM.cone(4), c: 0x72c8f0, p: [-0.46, 0.56, 0.22], r: [0.22, 0, 0.42], s: [0.34, 0.62, 0.34] },
+      { g: PRIM.cone(4), c: 0x72c8f0, p: [0.44, 0.52, -0.24], r: [-0.22, 0, -0.44], s: [0.32, 0.56, 0.32] },
+    ])
+  );
+  const body = new THREE.Group();
+  const baseMesh = addOutline(new THREE.Mesh(baseGeo, createVertexToonMat()), 0.05, INK_HEX);
+  baseMesh.castShadow = true;
+  baseMesh.receiveShadow = true;
+
+  const crystalMat = createToonMat(0x7ef5ff, 0x38b6ff, 0.45);
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.044, INK_HEX);
+  crystal.scale.set(0.68, 1.18, 0.68);
+  crystal.position.y = 1.48;
+  body.add(baseMesh, crystal);
+
+  // Expanding blizzard pulse warning & impact disc (radius 2.65m)
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: 0x7ef5ff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pulseFill = new THREE.Mesh(new THREE.CircleGeometry(2.65, 28), fillMat);
+  pulseFill.rotation.x = -Math.PI / 2;
+  pulseFill.position.y = 0.09;
+  pulseFill.scale.setScalar(0.1);
+
+  const rimMat = new THREE.MeshBasicMaterial({
+    color: 0xc2f8ff,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pulseRim = new THREE.Mesh(new THREE.RingGeometry(2.42, 2.68, 28), rimMat);
+  pulseRim.rotation.x = -Math.PI / 2;
+  pulseRim.position.y = 0.10;
+
+  const { hpBg, hpFill } = createTrapHpBar(2.38);
+  root.add(body, pulseFill, pulseRim, hpBg);
+  return { root, body, crystal, crystalMat, pulseFill, fillMat, pulseRim, rimMat, hpBg, hpFill };
+}
+
+function buildIcicleSealMesh() {
+  const root = new THREE.Group();
+
+  const plateGeo = cachedGeometry('trap_icicle_base_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(6), c: 0x5c8fb8, p: [0, 0.05, 0], s: [1.94, 0.10, 1.94] },
+      { g: PRIM.cyl(6), c: 0xbce6ff, p: [0, 0.10, 0], s: [1.62, 0.04, 1.62] },
+      { g: PRIM.cyl(6), c: 0x2a5678, p: [0, 0.125, 0], s: [0.58, 0.03, 0.58] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(plateGeo, createVertexToonMat()), 0.044, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  // 5 Jagged crystalline ice stalagmites shooting up from the frost plate!
+  const spikesGeo = cachedGeometry('trap_icicle_spikes_v1', () =>
+    mergeParts([
+      { g: PRIM.cone(5), c: 0xe6fbff, p: [0, 0.64, 0], s: [0.58, 1.28, 0.58] },
+      { g: PRIM.cone(4), c: 0x7ef5ff, p: [-0.48, 0.46, -0.34], r: [0.12, 0.4, 0.18], s: [0.40, 0.92, 0.40] },
+      { g: PRIM.cone(4), c: 0x7ef5ff, p: [0.48, 0.46, -0.34], r: [0.12, 0.8, -0.18], s: [0.40, 0.92, 0.40] },
+      { g: PRIM.cone(4), c: 0x5ec8f2, p: [-0.42, 0.44, 0.44], r: [-0.14, 0.2, 0.16], s: [0.38, 0.88, 0.38] },
+      { g: PRIM.cone(4), c: 0x5ec8f2, p: [0.42, 0.44, 0.44], r: [-0.14, 0.6, -0.16], s: [0.38, 0.88, 0.38] },
+    ])
+  );
+  const spikesGroup = new THREE.Group();
+  const spikesMesh = addOutline(new THREE.Mesh(spikesGeo, createVertexToonMat(0x4cc9f0, 0.2)), 0.042, INK_HEX);
+  spikesMesh.castShadow = true;
+  spikesGroup.add(spikesMesh);
+  spikesGroup.position.y = -0.96;
+  spikesGroup.visible = false;
+
+  const warnMat = new THREE.MeshBasicMaterial({
+    color: 0x62e5ff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.22, 6), warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.13;
+
+  root.add(baseMesh, spikesGroup, warnRing);
+  return { root, body: baseMesh, spikesGroup, warnRing, warnMat };
+}
+
+function buildCursedTombstoneMesh() {
+  const root = new THREE.Group();
+
+  const stoneGeo = cachedGeometry('trap_tombstone_v1', () =>
+    mergeParts([
+      { g: PRIM.box(), c: 0x3b4357, p: [0, 0.14, 0], s: [1.34, 0.28, 0.92] },
+      { g: PRIM.box(), c: 0x737e96, p: [0, 0.84, 0], s: [1.02, 1.16, 0.54] },
+      { g: PRIM.cyl(6), c: 0x737e96, p: [0, 1.40, 0], r: [Math.PI / 2, 0, 0], s: [0.98, 0.54, 0.62] },
+      // Glowing carved funerary rune cross on both faces
+      { g: PRIM.box(), c: 0x5cf2c8, p: [0, 0.92, 0.28], s: [0.16, 0.64, 0.06] },
+      { g: PRIM.box(), c: 0x5cf2c8, p: [0, 1.04, 0.28], s: [0.46, 0.15, 0.06] },
+      { g: PRIM.box(), c: 0x5cf2c8, p: [0, 0.92, -0.28], s: [0.16, 0.64, 0.06] },
+      { g: PRIM.box(), c: 0x5cf2c8, p: [0, 1.04, -0.28], s: [0.46, 0.15, 0.06] },
+    ])
+  );
+  const body = new THREE.Group();
+  const stoneMesh = addOutline(new THREE.Mesh(stoneGeo, createVertexToonMat()), 0.052, INK_HEX);
+  stoneMesh.castShadow = true;
+  stoneMesh.receiveShadow = true;
+
+  const orbMat = createToonMat(0x5cf2c8, 0x2ed9a8, 0.45);
+  const orb = addOutline(new THREE.Mesh(PRIM.octa(), orbMat), 0.04, INK_HEX);
+  orb.scale.set(0.46, 0.58, 0.46);
+  orb.position.set(0, 1.98, 0);
+  body.add(stoneMesh, orb);
+
+  // 4-way floor telegraph cross (+ / × alternating before each spectral volley!)
+  const crossGroup = new THREE.Group();
+  crossGroup.position.y = 0.12;
+  const aimMat = new THREE.MeshBasicMaterial({
+    color: 0x5cf2c8,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const barA = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.22), aimMat);
+  barA.rotation.x = -Math.PI / 2;
+  const barB = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 7.2), aimMat);
+  barB.rotation.x = -Math.PI / 2;
+  crossGroup.add(barA, barB);
+
+  const { hpBg, hpFill } = createTrapHpBar(2.45);
+  root.add(body, crossGroup, hpBg);
+  return { root, body, orb, orbMat, crossGroup, aimMat, hpBg, hpFill };
+}
+
+function buildGraveHandsMesh() {
+  const root = new THREE.Group();
+
+  const moundGeo = cachedGeometry('trap_grave_base_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x3b354a, p: [0, 0.045, 0], s: [2.24, 0.09, 2.24] },
+      { g: PRIM.cyl(8), c: 0x292536, p: [0, 0.09, 0], s: [1.74, 0.04, 1.74] },
+      { g: PRIM.box(), c: 0xe2dbca, p: [-0.46, 0.12, 0.34], r: [0, 0.6, 0], s: [0.46, 0.09, 0.14] },
+      { g: PRIM.box(), c: 0xe2dbca, p: [0.44, 0.12, -0.30], r: [0, -0.4, 0], s: [0.42, 0.09, 0.14] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(moundGeo, createVertexToonMat()), 0.042, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  // Skeletal arms & bony claws bursting out of the grave soil!
+  const clawsGeo = cachedGeometry('trap_grave_claws_v1', () => {
+    const bone = 0xeae3d2;
+    const wisp = 0x5cf2c8;
+    const parts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const r = i === 0 ? 0.12 : 0.60;
+      const px = Math.cos(a) * r;
+      const pz = Math.sin(a) * r;
+      // Forearm bone + hooked spectral claw tip
+      parts.push({
+        g: PRIM.cyl(5),
+        c: bone,
+        p: [px, 0.42, pz],
+        r: [Math.sin(a) * 0.22, a, -Math.cos(a) * 0.22],
+        s: [0.22, 0.78, 0.22],
+      });
+      parts.push({
+        g: PRIM.cone(4),
+        c: i % 2 === 0 ? wisp : bone,
+        p: [px * 0.85, 0.84, pz * 0.85],
+        r: [-Math.sin(a) * 0.45, a, Math.cos(a) * 0.45],
+        s: [0.28, 0.42, 0.28],
+      });
+    }
+    return mergeParts(parts);
+  });
+  const clawsGroup = new THREE.Group();
+  const clawsMesh = addOutline(new THREE.Mesh(clawsGeo, createVertexToonMat(0x38d9a9, 0.15)), 0.042, INK_HEX);
+  clawsGroup.add(clawsMesh);
+  clawsGroup.position.y = -0.84;
+  clawsGroup.visible = false;
+
+  const warnMat = new THREE.MeshBasicMaterial({
+    color: 0x5cf2c8,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.30, 16), warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.11;
+
+  root.add(baseMesh, clawsGroup, warnRing);
+  return { root, baseMesh, clawsGroup, warnRing, warnMat };
+}
+
+function buildDualLaserTurretMesh() {
+  const root = new THREE.Group();
+
+  const pedGeo = cachedGeometry('trap_dual_laser_base_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x2b324d, p: [0, 0.16, 0], s: [1.34, 0.32, 1.34] },
+      { g: PRIM.cyl(6), c: 0x4e5b82, p: [0, 0.68, 0], s: [0.90, 0.82, 0.90] },
+      { g: PRIM.cyl(8), c: 0x4ceeff, p: [0, 1.12, 0], s: [1.06, 0.14, 1.06] },
+    ])
+  );
+  const body = new THREE.Group();
+  const pedMesh = addOutline(new THREE.Mesh(pedGeo, createVertexToonMat()), 0.052, INK_HEX);
+  pedMesh.castShadow = true;
+  pedMesh.receiveShadow = true;
+
+  // Rotating dual-nozzle emitter head
+  const headMat = createToonMat(0xff4fd8, 0xff2eb8, 0.5);
+  const emitterHead = new THREE.Group();
+  emitterHead.position.y = 1.44;
+  const coreOrb = addOutline(new THREE.Mesh(PRIM.octa(), headMat), 0.042, INK_HEX);
+  coreOrb.scale.set(0.70, 0.66, 0.70);
+  const barrelMesh = addOutline(
+    new THREE.Mesh(
+      cachedGeometry('trap_dual_laser_barrels_v1', () =>
+        mergeParts([
+          { g: PRIM.box(), c: 0x2f3859, p: [0.44, 0, 0], s: [0.46, 0.28, 0.32] },
+          { g: PRIM.box(), c: 0x2f3859, p: [-0.44, 0, 0], s: [0.46, 0.28, 0.32] },
+          { g: PRIM.box(), c: 0x4ceeff, p: [0.66, 0, 0], s: [0.10, 0.20, 0.24] },
+          { g: PRIM.box(), c: 0x4ceeff, p: [-0.66, 0, 0], s: [0.10, 0.20, 0.24] },
+        ])
+      ),
+      createVertexToonMat()
+    ),
+    0.038,
+    INK_HEX
+  );
+  emitterHead.add(coreOrb, barrelMesh);
+  body.add(pedMesh, emitterHead);
+
+  // Two opposite raymarched neon plasma beams (+X and -X in local beamGroup)
+  const makeBeamArm = (dirSign) => {
+    const outerGeo = new THREE.PlaneGeometry(1, 0.46);
+    outerGeo.rotateX(-Math.PI / 2);
+    outerGeo.translate(0.5 * dirSign, 0, 0);
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: 0xff4fd8,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outer = new THREE.Mesh(outerGeo, outerMat);
+
+    const coreGeo = new THREE.PlaneGeometry(1, 0.16);
+    coreGeo.rotateX(-Math.PI / 2);
+    coreGeo.translate(0.5 * dirSign, 0.03, 0);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xb8fbff,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    return { outer, core };
+  };
+
+  const beamGroup = new THREE.Group();
+  beamGroup.position.y = 0.96;
+  const armA = makeBeamArm(1);
+  const armB = makeBeamArm(-1);
+  beamGroup.add(armA.outer, armA.core, armB.outer, armB.core);
+
+  const { hpBg, hpFill } = createTrapHpBar(2.38);
+  root.add(body, beamGroup, hpBg);
+  return {
+    root,
+    body,
+    emitterHead,
+    headMat,
+    beamGroup,
+    outerBeamA: armA.outer,
+    coreBeamA: armA.core,
+    outerBeamB: armB.outer,
+    coreBeamB: armB.core,
+    hpBg,
+    hpFill,
+  };
+}
+
+function buildEmpMineMesh() {
+  const root = new THREE.Group();
+
+  const plateGeo = cachedGeometry('trap_emp_plate_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(6), c: 0x2b324d, p: [0, 0.055, 0], s: [1.66, 0.11, 1.66] },
+      { g: PRIM.cyl(6), c: 0x52618c, p: [0, 0.115, 0], s: [1.28, 0.05, 1.28] },
+      { g: PRIM.torus(6, 0.10), c: 0xff4fd8, p: [0, 0.14, 0], r: [Math.PI / 2, 0, 0], s: [1.14, 1.14, 1.14] },
+    ])
+  );
+  const body = new THREE.Group();
+  const plateMesh = addOutline(new THREE.Mesh(plateGeo, createVertexToonMat()), 0.042, INK_HEX);
+  plateMesh.receiveShadow = true;
+
+  const coreMat = createToonMat(0x4ceeff, 0x26d0ff, 0.55);
+  const core = addOutline(new THREE.Mesh(PRIM.ico0(), coreMat), 0.036, INK_HEX);
+  core.scale.set(0.50, 0.42, 0.50);
+  core.position.y = 0.30;
+  body.add(plateMesh, core);
+
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0x4ceeff,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.05, 18), ringMat);
+  dangerRing.rotation.x = -Math.PI / 2;
+  dangerRing.position.y = 0.12;
+
+  const blastMat = new THREE.MeshBasicMaterial({
+    color: 0x4ceeff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const blastPreview = new THREE.Mesh(new THREE.RingGeometry(2.60, 2.92, 28), blastMat);
+  blastPreview.rotation.x = -Math.PI / 2;
+  blastPreview.position.y = 0.11;
+
+  const scorchMat = new THREE.MeshBasicMaterial({
+    color: 0x161d2e,
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1.12, 12), scorchMat);
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.04;
+  scorch.visible = false;
+
+  const { hpBg, hpFill } = createTrapHpBar(1.15);
+  root.add(body, dangerRing, blastPreview, scorch, hpBg);
+  return { root, body, core, coreMat, dangerRing, ringMat, blastPreview, blastMat, scorch, hpBg, hpFill };
+}
+
 // ==================== TRAP MANAGER ====================
 
 export class TrapManager {
@@ -833,11 +1251,8 @@ export class TrapManager {
       return true;
     };
 
-    const biomeTraps = [
-      ['solar_obelisk', 'celestial_bolt'], // Biome 0: Olympus
-      ['spore_pod', 'thorn_roots'],        // Biome 1: Sporewood
-      ['magma_geyser', 'obsidian_saw'],    // Biome 2: Obsidian Forge
-    ][biomeIndex] || ['solar_obelisk', 'celestial_bolt'];
+    const biome = getBiome(biomeIndex);
+    const biomeTraps = biome?.signatureTraps || ['solar_obelisk', 'celestial_bolt'];
 
     const generalTraps = ['spikes', 'dart_totem', 'explosive_rune'];
 
@@ -924,6 +1339,7 @@ export class TrapManager {
       state: 'idle',
       timer: spec.phase || 0,
       angle: spec.phase || 0,
+      crossDiag: false,
       bladeOffset: 0,
       bladeDir: 1,
       hitSet: new Set(),
@@ -939,10 +1355,16 @@ export class TrapManager {
     else if (spec.type === 'explosive_rune') parts = buildExplosiveRuneMesh();
     else if (spec.type === 'solar_obelisk') parts = buildSolarObeliskMesh();
     else if (spec.type === 'celestial_bolt') parts = buildCelestialBoltMesh();
+    else if (spec.type === 'blizzard_crystal') parts = buildBlizzardCrystalMesh();
+    else if (spec.type === 'icicle_seal') parts = buildIcicleSealMesh();
     else if (spec.type === 'spore_pod') parts = buildSporePodMesh();
     else if (spec.type === 'thorn_roots') parts = buildThornRootsMesh();
+    else if (spec.type === 'cursed_tombstone') parts = buildCursedTombstoneMesh();
+    else if (spec.type === 'grave_hands') parts = buildGraveHandsMesh();
     else if (spec.type === 'magma_geyser') parts = buildMagmaGeyserMesh();
     else if (spec.type === 'obsidian_saw') parts = buildObsidianSawMesh(trap.axis, trap.railHalfLen);
+    else if (spec.type === 'dual_laser_turret') parts = buildDualLaserTurretMesh();
+    else if (spec.type === 'emp_mine') parts = buildEmpMineMesh();
     else return null;
 
     trap.parts = parts;
@@ -951,7 +1373,7 @@ export class TrapManager {
 
     // Restore destroyed / spent visual state cleanly
     if (!trap.alive) {
-      if (trap.type === 'explosive_rune' && trap.spent) {
+      if ((trap.type === 'explosive_rune' || trap.type === 'emp_mine') && trap.spent) {
         parts.body.visible = false;
         parts.dangerRing.visible = false;
         parts.blastPreview.visible = false;
@@ -981,11 +1403,8 @@ export class TrapManager {
     const roll = forceRoll !== null ? forceRoll : Math.random();
     if (roll >= 0.65) return 0;
 
-    const biomeDestructibles = [
-      ['dart_totem', 'explosive_rune', 'solar_obelisk'], // Biome 0: Olympus
-      ['dart_totem', 'explosive_rune', 'spore_pod'],     // Biome 1: Sporewood
-      ['dart_totem', 'explosive_rune'],                  // Biome 2: Obsidian Forge
-    ][biomeIndex] || ['dart_totem', 'explosive_rune'];
+    const biome = getBiome(biomeIndex);
+    const biomeDestructibles = biome?.waveDestructibleTraps || ['dart_totem', 'explosive_rune'];
 
     const desiredCount = Math.min(randInt(1, 2), maxCap - livingDestructible);
     const roomNode = dungeon.roomNode;
@@ -1073,10 +1492,12 @@ export class TrapManager {
         }
         if (candidates.length > 0) {
           const pos = pickRandom(candidates);
-          // For solar_obelisk, aim initial beam safely AWAY from player
+          // Aim rotating beams safely away from the player on wave spawn
           const safeAngle =
             type === 'solar_obelisk' && playerPos
               ? angleBetween(pos.x, pos.z, playerPos.x, playerPos.z) + Math.PI
+              : type === 'dual_laser_turret' && playerPos
+              ? angleBetween(pos.x, pos.z, playerPos.x, playerPos.z) + Math.PI / 2
               : Math.random() * Math.PI * 2;
           spec = {
             type,
@@ -1095,7 +1516,7 @@ export class TrapManager {
 
       // Short materialization warmup so dynamically deployed traps never insta-hit on frame 1
       trap.spawnWarmup = 0.78;
-      if (trap.type === 'solar_obelisk' && trap.parts.beamGroup) {
+      if ((trap.type === 'solar_obelisk' || trap.type === 'dual_laser_turret') && trap.parts.beamGroup) {
         trap.parts.beamGroup.visible = false;
       }
       trap.mesh.scale.setScalar(0.25);
@@ -1110,6 +1531,14 @@ export class TrapManager {
         const fxCol =
           type === 'solar_obelisk'
             ? 0xffe066
+            : type === 'blizzard_crystal'
+            ? 0x7ef5ff
+            : type === 'cursed_tombstone'
+            ? 0x5cf2c8
+            : type === 'dual_laser_turret'
+            ? 0xff4fd8
+            : type === 'emp_mine'
+            ? 0x4ceeff
             : type === 'spore_pod'
             ? 0xa47bf5
             : type === 'explosive_rune'
@@ -1140,6 +1569,19 @@ export class TrapManager {
       p.boltGroup.visible = false;
       p.fillMat.opacity = 0;
       p.sigilMat.opacity = 0.22;
+    } else if (trap.type === 'blizzard_crystal') {
+      p.fillMat.opacity = 0;
+      p.rimMat.opacity = 0.14;
+      p.crystalMat.color.setHex(0x7a96ab);
+      p.crystalMat.emissive.setHex(0x000000);
+    } else if (trap.type === 'cursed_tombstone') {
+      p.aimMat.opacity = 0;
+      p.orbMat.color.setHex(0x5d677a);
+      p.orbMat.emissive.setHex(0x000000);
+    } else if (trap.type === 'dual_laser_turret') {
+      p.beamGroup.visible = false;
+      p.headMat.color.setHex(0x5c6680);
+      p.headMat.emissive.setHex(0x000000);
     } else if (trap.type === 'obsidian_saw') {
       trap.state = 'parked';
     }
@@ -1147,8 +1589,8 @@ export class TrapManager {
 
   /**
    * Called when all room enemies / boss are defeated:
-   * - Non-persistent traps power down cleanly (dart_totem, solar_obelisk, celestial_bolt, obsidian_saw).
-   * - Persistent traps stay active (spikes, explosive_rune, spore_pod, thorn_roots, magma_geyser)!
+   * - Non-persistent traps power down cleanly (dart_totem, solar_obelisk, celestial_bolt, blizzard_crystal, cursed_tombstone, obsidian_saw, dual_laser_turret).
+   * - Persistent traps stay active (spikes, explosive_rune, icicle_seal, spore_pod, thorn_roots, grave_hands, magma_geyser, emp_mine)!
    */
   onRoomCleared() {
     for (const trap of this.traps) {
@@ -1160,7 +1602,7 @@ export class TrapManager {
   }
 
   /**
-   * Solid pillar collision for upright traps (dart_totem, solar_obelisk, living spore_pod).
+   * Solid pillar collision for upright traps (dart_totem, solar_obelisk, blizzard_crystal, spore_pod, cursed_tombstone, dual_laser_turret).
    */
   resolveEntityCollision(pos, radius) {
     for (const tr of this.traps) {
@@ -1194,10 +1636,11 @@ export class TrapManager {
     game.sound.playHit();
     game.spawnFloatingText(trap.x, 1.5, trap.z, `${Math.round(dmg)}`, 'dmg');
 
-    // Shooting an Explosive Rune immediately arms a quick detonation!
-    if (trap.type === 'explosive_rune') {
+    // Shooting an Explosive Rune or Cyber EMP Mine immediately arms a quick detonation!
+    if (trap.type === 'explosive_rune' || trap.type === 'emp_mine') {
       if (trap.hp <= 0) {
-        this._detonateRune(trap, game);
+        if (trap.type === 'emp_mine') this._detonateEmpMine(trap, game);
+        else this._detonateRune(trap, game);
         return true;
       } else if (trap.state === 'idle') {
         trap.state = 'primed';
@@ -1214,6 +1657,12 @@ export class TrapManager {
       const burstCol =
         trap.type === 'solar_obelisk'
           ? 0xffe066
+          : trap.type === 'blizzard_crystal'
+          ? 0x7ef5ff
+          : trap.type === 'cursed_tombstone'
+          ? 0x5cf2c8
+          : trap.type === 'dual_laser_turret'
+          ? 0xff4fd8
           : trap.type === 'spore_pod'
           ? 0xa47bf5
           : 0x9aa8b5;
@@ -1221,9 +1670,14 @@ export class TrapManager {
       game.combat.spawnShockwave(trap.x, trap.z, 1.8, burstCol, 0.28);
       game.spawnFloatingText(trap.x, 1.9, trap.z, '¡TRAMPA DESTRUIDA!', 'info');
 
-      // Reward tactical trap destruction with 1-2 mana orbs!
+      // Reward tactical trap destruction with 1–2 mana orbs!
       game.combat.spawnPickup(trap.x, trap.z, 'mana', 14);
-      if (trap.type === 'solar_obelisk') {
+      if (
+        trap.type === 'solar_obelisk' ||
+        trap.type === 'blizzard_crystal' ||
+        trap.type === 'cursed_tombstone' ||
+        trap.type === 'dual_laser_turret'
+      ) {
         game.combat.spawnPickup(trap.x, trap.z, 'mana', 14);
       }
       return true;
@@ -1251,6 +1705,36 @@ export class TrapManager {
       radius: 2.75,
       damage: dmg,
       color: 0xff5a36,
+      destroyCrates: true,
+      hitsAll: true,
+      critChance: 0.15,
+      critMult: 1.5,
+    });
+  }
+
+  _detonateEmpMine(trap, game) {
+    if (!trap.alive) return;
+    trap.alive = false;
+    trap.spent = true;
+    trap.state = 'spent';
+    const p = trap.parts;
+    p.body.visible = false;
+    p.dangerRing.visible = false;
+    p.blastPreview.visible = false;
+    if (p.hpBg) p.hpBg.visible = false;
+    p.scorch.visible = true;
+
+    const dmg = 60 + this.biomeIndex * 22;
+    game.sound.playZap();
+    game.sound.playExplosion(false);
+    game.spawnFloatingText(trap.x, 2.0, trap.z, '⚡ ¡PULSO EMP!', 'info');
+    game.combat.explodeArea({
+      x: trap.x,
+      z: trap.z,
+      radius: 2.9,
+      damage: dmg,
+      stunDuration: 1.25,
+      color: 0x4ceeff,
       destroyCrates: true,
       hitsAll: true,
       critChance: 0.15,
@@ -1338,17 +1822,35 @@ export class TrapManager {
         case 'celestial_bolt':
           this._updateCelestialBolt(tr, dt, time, player, targets, game);
           break;
+        case 'blizzard_crystal':
+          this._updateBlizzardCrystal(tr, dt, time, player, targets, game);
+          break;
+        case 'icicle_seal':
+          this._updateIcicleSeal(tr, dt, time, player, targets, game);
+          break;
         case 'spore_pod':
           this._updateSporePod(tr, dt, time, player, targets, game);
           break;
         case 'thorn_roots':
           this._updateThornRoots(tr, dt, time, player, targets, game);
           break;
+        case 'cursed_tombstone':
+          this._updateCursedTombstone(tr, dt, time, game);
+          break;
+        case 'grave_hands':
+          this._updateGraveHands(tr, dt, time, player, targets, game);
+          break;
         case 'magma_geyser':
           this._updateMagmaGeyser(tr, dt, time, player, targets, game);
           break;
         case 'obsidian_saw':
           this._updateObsidianSaw(tr, dt, time, player, targets, game);
+          break;
+        case 'dual_laser_turret':
+          this._updateDualLaserTurret(tr, dt, time, player, targets, dungeon, game);
+          break;
+        case 'emp_mine':
+          this._updateEmpMine(tr, dt, time, player, targets, game);
           break;
       }
     }
@@ -1869,6 +2371,337 @@ export class TrapManager {
       if (dist2D(bx, bz, t.x, t.z) <= 0.94 + t.radius * 0.65 && this._canHitEnemyCooldown(tr, t, 0.55)) {
         this._hurtEnemy(t, 34, game, 0xffa630, bx, bz);
         game.sound.playSawHit();
+      }
+    }
+  }
+
+  // ==================== NEW BIOME 1B / 2B / 3B TRAP BEHAVIORS ====================
+
+  _updateBlizzardCrystal(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    p.crystal.rotation.y += dt * (tr.state === 'windup' ? 7.5 : 2.0);
+    p.crystal.position.y = 1.48 + Math.sin(time * 3.8 + tr.phase) * 0.08;
+    p.pulseRim.rotation.z += dt * 0.65;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.fillMat.opacity = 0;
+      p.rimMat.opacity = 0.28 + Math.sin(time * 3.5 + tr.phase) * 0.1;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.85;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.85);
+      p.pulseFill.scale.setScalar(0.14 + prog * 0.86);
+      p.fillMat.opacity = 0.14 + prog * 0.34;
+      p.rimMat.opacity = 0.6 + Math.abs(Math.sin(time * 24)) * 0.35;
+      p.crystal.position.x = Math.sin(time * 52) * 0.04;
+      if (tr.timer <= 0) {
+        p.crystal.position.x = 0;
+        tr.state = 'pulse';
+        tr.timer = 0.42;
+        tr.hitSet.clear();
+        p.pulseFill.scale.setScalar(1);
+        p.fillMat.opacity = 0.58;
+        game.sound.playSpore();
+        game.combat.spawnShockwave(tr.x, tr.z, 2.75, 0x7ef5ff, 0.36);
+        game.combat.spawnParticles(tr.x, 1.0, tr.z, 0xc2f8ff, 14, 6.0, 1.05);
+
+        const frostRadius = 2.65;
+        const frostDmg = 28 + this.biomeIndex * 8;
+        if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= frostRadius) {
+          player.applySlow(1.45);
+          const res = player.takeHit(game, true);
+          if (res.type !== 'ignored') {
+            game.spawnFloatingText(player.x, 2.25, player.z, '❄ ¡CONGELADO!', 'info');
+          }
+        }
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= frostRadius + t.radius) {
+            if (t.applySlow) t.applySlow(1.85);
+            this._hurtEnemy(t, frostDmg, game, 0x7ef5ff, tr.x, tr.z);
+          }
+        }
+      }
+    } else if (tr.state === 'pulse') {
+      tr.timer -= dt;
+      const fade = Math.max(0, tr.timer / 0.42);
+      p.fillMat.opacity = 0.5 * fade;
+      if (tr.timer <= 0) {
+        p.fillMat.opacity = 0;
+        tr.state = 'idle';
+        tr.timer = 2.35;
+      }
+    }
+  }
+
+  _updateIcicleSeal(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (tr.state === 'idle') {
+      let triggered =
+        player.alive && !player.leapState && !player.dashState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.08;
+      if (!triggered) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.1 + t.radius * 0.4) {
+            triggered = true;
+            break;
+          }
+        }
+      }
+      if (triggered) {
+        tr.state = 'warning';
+        tr.timer = 0.52;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'warning') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.45 + Math.abs(Math.sin(time * 30)) * 0.45;
+      p.body.position.x = Math.sin(time * 58) * 0.035;
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 1.0;
+        tr.hitSet.clear();
+        p.body.position.x = 0;
+        p.warnMat.opacity = 0.28;
+        p.spikesGroup.visible = true;
+        p.spikesGroup.position.y = 0.05;
+        game.sound.playSpikeSnap();
+        game.combat.spawnParticles(tr.x, 0.4, tr.z, 0xa8f3ff, 8, 4.4, 0.85);
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.02) {
+        player.applySlow(1.1);
+        player.takeHit(game, true);
+      }
+      const dmg = 30 + this.biomeIndex * 9;
+      for (const t of targets) {
+        if (!tr.hitSet.has(t) && dist2D(tr.x, tr.z, t.x, t.z) <= 1.08 + t.radius * 0.42) {
+          tr.hitSet.add(t);
+          if (t.applySlow) t.applySlow(1.5);
+          this._hurtEnemy(t, dmg, game, 0x7ef5ff, tr.x, tr.z);
+        }
+      }
+      if (tr.timer <= 0) {
+        tr.state = 'cooldown';
+        tr.timer = 1.45;
+        p.warnMat.opacity = 0;
+      }
+    } else if (tr.state === 'cooldown') {
+      tr.timer -= dt;
+      p.spikesGroup.position.y = Math.max(-0.96, p.spikesGroup.position.y - dt * 4.2);
+      if (p.spikesGroup.position.y <= -0.90) p.spikesGroup.visible = false;
+      if (tr.timer <= 0) {
+        tr.state = 'idle';
+        p.spikesGroup.visible = false;
+      }
+    }
+  }
+
+  _updateCursedTombstone(tr, dt, time, game) {
+    const p = tr.parts;
+    p.orb.rotation.y += dt * 2.6;
+    p.orb.position.y = 1.98 + Math.sin(time * 3.4 + tr.phase) * 0.08;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.aimMat.opacity = 0;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.70;
+        p.crossGroup.rotation.y = tr.crossDiag ? Math.PI / 4 : 0;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      p.aimMat.opacity = 0.32 + Math.abs(Math.sin(time * 24)) * 0.5;
+      p.orb.scale.setScalar(0.46 + (1 - Math.max(0, tr.timer / 0.70)) * 0.22);
+      if (tr.timer <= 0) {
+        const baseAng = tr.crossDiag ? Math.PI / 4 : 0;
+        const speed = 10.6 + this.biomeIndex * 1.0;
+        for (let k = 0; k < 4; k++) {
+          const a = baseAng + (k * Math.PI) / 2;
+          game.combat.spawnProjectile({
+            x: tr.x + Math.cos(a) * 0.75,
+            z: tr.z + Math.sin(a) * 0.75,
+            vx: Math.cos(a) * speed,
+            vz: Math.sin(a) * speed,
+            radius: 0.23,
+            life: 2.1,
+            fromPlayer: false,
+            hitsEnemies: true,
+            damage: 26 + this.biomeIndex * 8,
+            color: 0x5cf2c8,
+            trailColor: 0xb08cff,
+          });
+        }
+        game.sound.playBow();
+        game.combat.spawnShockwave(tr.x, tr.z, 1.5, 0x5cf2c8, 0.25);
+        p.orb.scale.set(0.46, 0.58, 0.46);
+        p.aimMat.opacity = 0;
+        tr.crossDiag = !tr.crossDiag;
+        tr.state = 'idle';
+        tr.timer = Math.max(1.75, 2.25 - this.biomeIndex * 0.18);
+      }
+    }
+  }
+
+  _updateGraveHands(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (tr.state === 'idle') {
+      let stepped =
+        player.alive && !player.leapState && !player.dashState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.15;
+      if (!stepped) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.15 + t.radius * 0.4) {
+            stepped = true;
+            break;
+          }
+        }
+      }
+      if (stepped) {
+        tr.state = 'warning';
+        tr.timer = 0.45;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'warning') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.4 + Math.abs(Math.sin(time * 30)) * 0.5;
+      p.baseMesh.rotation.y = Math.sin(time * 48) * 0.06;
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 1.75;
+        tr.hitSet.clear();
+        p.baseMesh.rotation.y = 0;
+        p.clawsGroup.visible = true;
+        p.clawsGroup.position.y = 0.06;
+        game.sound.playSpikeSnap();
+        game.combat.spawnParticles(tr.x, 0.45, tr.z, 0x5cf2c8, 8, 4.2, 0.85);
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      p.warnMat.opacity = 0.34;
+
+      if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.18) {
+        const wasSlowed = player.slowTimer > 0.2;
+        player.applySlow(1.75);
+        if (!wasSlowed) {
+          game.spawnFloatingText(player.x, 2.2, player.z, '☠ ¡ATRAPADO!', 'info');
+        }
+        player.takeHit(game, true);
+      }
+
+      const dmg = 26 + this.biomeIndex * 8;
+      for (const t of targets) {
+        if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.2 + t.radius * 0.45) {
+          if (t.applySlow) t.applySlow(2.0);
+          if (!tr.hitSet.has(t)) {
+            tr.hitSet.add(t);
+            this._hurtEnemy(t, dmg, game, 0x5cf2c8);
+          }
+        }
+      }
+
+      if (tr.timer <= 0) {
+        tr.state = 'cooldown';
+        tr.timer = 2.0;
+        p.warnMat.opacity = 0;
+      }
+    } else if (tr.state === 'cooldown') {
+      tr.timer -= dt;
+      p.clawsGroup.position.y = Math.max(-0.84, p.clawsGroup.position.y - dt * 3.6);
+      if (p.clawsGroup.position.y <= -0.80) p.clawsGroup.visible = false;
+      if (tr.timer <= 0) {
+        tr.state = 'idle';
+        p.clawsGroup.visible = false;
+      }
+    }
+  }
+
+  _updateDualLaserTurret(tr, dt, time, player, targets, dungeon, game) {
+    const p = tr.parts;
+    p.beamGroup.visible = true;
+    tr.angle += dt * 0.72;
+    p.emitterHead.rotation.y = -tr.angle;
+    p.beamGroup.rotation.y = -tr.angle;
+
+    const raymarchLen = (ang) => {
+      const maxLen = 5.8;
+      let finalLen = maxLen;
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        const d = (i / steps) * maxLen;
+        const px = tr.x + Math.cos(ang) * d;
+        const pz = tr.z + Math.sin(ang) * d;
+        if (dungeon.projectileHitsWall(px, pz, 0.18)) {
+          finalLen = d;
+          break;
+        }
+      }
+      return finalLen;
+    };
+
+    const lenA = raymarchLen(tr.angle);
+    const lenB = raymarchLen(tr.angle + Math.PI);
+    p.outerBeamA.scale.x = lenA;
+    p.coreBeamA.scale.x = lenA;
+    p.outerBeamB.scale.x = lenB;
+    p.coreBeamB.scale.x = lenB;
+
+    const arms = [
+      { ex: tr.x + Math.cos(tr.angle) * lenA, ez: tr.z + Math.sin(tr.angle) * lenA },
+      { ex: tr.x + Math.cos(tr.angle + Math.PI) * lenB, ez: tr.z + Math.sin(tr.angle + Math.PI) * lenB },
+    ];
+
+    for (const arm of arms) {
+      if (player.alive) {
+        const d2 = pointToSegmentDistSq(player.x, player.z, tr.x, tr.z, arm.ex, arm.ez);
+        const hitR = 0.24 + player.radius * 0.75;
+        if (d2 <= hitR * hitR) {
+          player.takeHit(game, true);
+        }
+      }
+      for (const t of targets) {
+        const d2 = pointToSegmentDistSq(t.x, t.z, tr.x, tr.z, arm.ex, arm.ez);
+        const hitR = 0.28 + t.radius;
+        if (d2 <= hitR * hitR && this._canHitEnemyCooldown(tr, t, 0.42)) {
+          this._hurtEnemy(t, 22, game, 0xff4fd8);
+        }
+      }
+    }
+  }
+
+  _updateEmpMine(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    p.core.rotation.y += dt * (tr.state === 'primed' ? 14 : 2.6);
+
+    if (tr.state === 'idle') {
+      p.ringMat.opacity = 0.34 + Math.sin(time * 5.2 + tr.phase) * 0.18;
+      let trigger = player.alive && !player.leapState && dist2D(tr.x, tr.z, player.x, player.z) <= 1.2;
+      if (!trigger) {
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.2 + t.radius * 0.4) {
+            trigger = true;
+            break;
+          }
+        }
+      }
+      if (trigger) {
+        tr.state = 'primed';
+        tr.timer = 0.85;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'primed') {
+      tr.timer -= dt;
+      const blink = Math.abs(Math.sin(time * 36));
+      p.ringMat.opacity = 0.45 + blink * 0.55;
+      p.blastMat.opacity = 0.38 + blink * 0.52;
+      p.core.position.y = 0.28 + blink * 0.14;
+      if (tr.timer <= 0) {
+        this._detonateEmpMine(tr, game);
       }
     }
   }

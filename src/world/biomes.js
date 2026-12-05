@@ -1,13 +1,21 @@
-// 3 Distinct Mythic Biomes for "Incursión Divina"
-// Unified flat low-poly pastel-vibrant aesthetic: warm diamond-grid tiles,
+// 6 Distinct Mythic & Cosmic Biomes across 3 Floor Tiers for "ASCENSION OF GODS"
+// Each floor tier (Piso 1, Piso 2, Piso 3) has 2 alternate realms that roll randomly
+// at the start of every run — and re-roll on every new 9-floor cycle of the Infinite Tower!
+// Unified flat low-poly pastel-vibrant aesthetic: crisp diamond-grid tiles,
 // beveled flat-top obstacles, bright recessed basins, and layered low-poly foliage cones.
 
-export const BIOMES = [
+export const ALL_BIOMES = [
+  // ==================== PISO 1 (TIER 0) — OPCIÓN A: OLIMPO SOLAR ====================
   {
     id: 'olympus',
     index: 0,
+    tierIndex: 0,
     name: 'RUINAS DEL OLIMPO SOLAR',
     shortName: 'Olimpo Solar',
+    bossId: 'boss_helios',
+    signatureTraps: ['solar_obelisk', 'celestial_bolt'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'solar_obelisk'],
+    totemPalette: { stone: 0xe6d4ae, dark: 0x8f6b47, accent: 0xf0c252 },
     skyHex: 0x1c4a4e,
     fogHex: 0x1c4a4e,
     ambientHex: 0xfff8eb,
@@ -45,11 +53,67 @@ export const BIOMES = [
       { id: 'olympus_elite_archer', weight: 10 },
     ],
   },
+
+  // ==================== PISO 1 (TIER 0) — OPCIÓN B: CUMBRES GLACIARES DE BÓREAS ====================
+  {
+    id: 'boreas_peaks',
+    index: 0,
+    tierIndex: 0,
+    name: 'CUMBRES GLACIARES DE BÓREAS',
+    shortName: 'Cumbres Glaciares',
+    bossId: 'boss_boreas',
+    signatureTraps: ['blizzard_crystal', 'icicle_seal'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'blizzard_crystal'],
+    totemPalette: { stone: 0xd9eefc, dark: 0x5682a8, accent: 0x5ee0ff },
+    skyHex: 0x163854,
+    fogHex: 0x163854,
+    ambientHex: 0xebf8ff,
+    hemiGroundHex: 0x6d99ba,
+    sunHex: 0xf7fcff,
+    // Bright alabaster snow-marble slabs with crisp glacier-blue seams & sapphire diamonds
+    floorBase: '#cfe7f5',
+    floorAccent: '#c2def0',
+    floorGrout: '#88b5d4',
+    floorDiamond: '#477ca3',
+    // Beveled glacier crystal-slate blocks & frozen cliff skirt
+    wallTopHex: 0x8ec4e8,
+    wallSideHex: 0x4e82ad,
+    wallTrimHex: 0xe3f6ff,
+    wallTop: '#8ec4e8',
+    wallBrick: '#4e82ad',
+    wallTrim: '#e3f6ff',
+    cliffTopHex: 0x7bb0d4,
+    cliffSideHex: 0x366085,
+    // Deep frozen sapphire ice-lake basin
+    hazardLabel: 'Lago Glacial',
+    hazardA: '#1e7fb8',
+    hazardB: '#36a8e0',
+    hazardHi: 'rgba(235, 252, 255, 0.88)',
+    hazardEmissive: 0x14507a,
+    hazardRimHex: 0x9bc4de,
+    // Frosted boreal pine cones (arctic pine, snow-teal, ice-mint tips)
+    bushColor: 0x4696a6,
+    bushShades: [0x2e6d82, 0x4b99ad, 0xa8e0f0],
+    enemyCountRange: [5, 7],
+    enemyPool: [
+      { id: 'boreas_melee', weight: 40 },
+      { id: 'boreas_archer', weight: 36 },
+      { id: 'boreas_elite_melee', weight: 14 },
+      { id: 'boreas_elite_archer', weight: 10 },
+    ],
+  },
+
+  // ==================== PISO 2 (TIER 1) — OPCIÓN A: BOSQUE DE ESPORAS ÉLFICAS ====================
   {
     id: 'sporewood',
     index: 1,
+    tierIndex: 1,
     name: 'BOSQUE DE ESPORAS ÉLFICAS',
     shortName: 'Bosque Élfico',
+    bossId: 'boss_mycelia',
+    signatureTraps: ['spore_pod', 'thorn_roots'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'spore_pod'],
+    totemPalette: { stone: 0x6ea385, dark: 0x3b6352, accent: 0x9b7bf2 },
     skyHex: 0x163842,
     fogHex: 0x163842,
     ambientHex: 0xe6fff5,
@@ -87,11 +151,67 @@ export const BIOMES = [
       { id: 'spore_elite_archer', weight: 15 },
     ],
   },
+
+  // ==================== PISO 2 (TIER 1) — OPCIÓN B: NECRÓPOLIS DE LAS ALMAS ====================
+  {
+    id: 'soul_necropolis',
+    index: 1,
+    tierIndex: 1,
+    name: 'NECRÓPOLIS DE LAS ALMAS',
+    shortName: 'Necrópolis',
+    bossId: 'boss_thanatos',
+    signatureTraps: ['cursed_tombstone', 'grave_hands'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'cursed_tombstone'],
+    totemPalette: { stone: 0x9aa6ba, dark: 0x454f63, accent: 0x5cf2c8 },
+    skyHex: 0x1a1e30,
+    fogHex: 0x1a1e30,
+    ambientHex: 0xe2f0ff,
+    hemiGroundHex: 0x525d78,
+    sunHex: 0xedf7ff,
+    // Moonlit cemetery slate flagstones (readable cool grey-blue contrast for spectral bullets)
+    floorBase: '#8d99ae',
+    floorAccent: '#828ea3',
+    floorGrout: '#5d6980',
+    floorDiamond: '#3c475c',
+    // Beveled crypt walls with weathered iron-verdigris trim
+    wallTopHex: 0x6b778f,
+    wallSideHex: 0x434d63,
+    wallTrimHex: 0x8ef5d4,
+    wallTop: '#6b778f',
+    wallBrick: '#434d63',
+    wallTrim: '#8ef5d4',
+    cliffTopHex: 0x616c82,
+    cliffSideHex: 0x323a4d,
+    // Eerie turquoise-emerald spectral mist chasm
+    hazardLabel: 'Niebla Espectral',
+    hazardA: '#248a78',
+    hazardB: '#3ed4b0',
+    hazardHi: 'rgba(220, 255, 244, 0.86)',
+    hazardEmissive: 0x15594c,
+    hazardRimHex: 0x58647a,
+    // Withered twilight brambles & ghostly teal moss tips
+    bushColor: 0x5a4c7a,
+    bushShades: [0x3c3457, 0x5d4f82, 0x59b8a0],
+    enemyCountRange: [6, 8],
+    enemyPool: [
+      { id: 'necro_melee', weight: 36 },
+      { id: 'necro_archer', weight: 32 },
+      { id: 'necro_elite_melee', weight: 17 },
+      { id: 'necro_elite_archer', weight: 15 },
+    ],
+  },
+
+  // ==================== PISO 3 (TIER 2) — OPCIÓN A: FORJA DE OBSIDIANA ABISAL ====================
   {
     id: 'obsidian_forge',
     index: 2,
+    tierIndex: 2,
     name: 'FORJA DE OBSIDIANA ABISAL',
     shortName: 'Forja Abisal',
+    bossId: 'boss_ignis',
+    signatureTraps: ['magma_geyser', 'obsidian_saw'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune'],
+    totemPalette: { stone: 0x5c4b59, dark: 0x322633, accent: 0xf27b3a },
     skyHex: 0x241a29,
     fogHex: 0x241a29,
     ambientHex: 0xffe4d6,
@@ -129,8 +249,109 @@ export const BIOMES = [
       { id: 'forge_elite_caster', weight: 20 },
     ],
   },
+
+  // ==================== PISO 3 (TIER 2) — OPCIÓN B: NEXO CIBERNÉTICO ====================
+  {
+    id: 'cyber_nexus',
+    index: 2,
+    tierIndex: 2,
+    name: 'NEXO CIBERNÉTICO',
+    shortName: 'Nexo Cibernético',
+    bossId: 'boss_omega',
+    signatureTraps: ['dual_laser_turret', 'emp_mine'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'dual_laser_turret', 'emp_mine'],
+    totemPalette: { stone: 0x5c698c, dark: 0x2c344f, accent: 0xff4fd8 },
+    skyHex: 0x121226,
+    fogHex: 0x121226,
+    ambientHex: 0xe8f2ff,
+    hemiGroundHex: 0x524578,
+    sunHex: 0xf0f8ff,
+    // Futuristic brushed titanium-indigo circuit floor with luminous cyan grid & diamond nodes
+    floorBase: '#687494',
+    floorAccent: '#5e698a',
+    floorGrout: '#3d88a8',
+    floorDiamond: '#4ceeff',
+    // Beveled cyber titanium armor walls with electric magenta accent
+    wallTopHex: 0x4f5a7d,
+    wallSideHex: 0x323957,
+    wallTrimHex: 0xff4fd8,
+    wallTop: '#4f5a7d',
+    wallBrick: '#323957',
+    wallTrim: '#ff4fd8',
+    cliffTopHex: 0x475173,
+    cliffSideHex: 0x242942,
+    // Electric neon magenta-pink & cyan plasma reactor trench
+    hazardLabel: 'Reactor de Plasma',
+    hazardA: '#c4289b',
+    hazardB: '#ff52cc',
+    hazardHi: 'rgba(140, 250, 255, 0.90)',
+    hazardEmissive: 0x8c1970,
+    hazardRimHex: 0x465170,
+    // Holographic cyber-prism cover clusters (cobalt, electric cyan, neon magenta)
+    bushColor: 0x42c2e8,
+    bushShades: [0x3c52a8, 0x3ec8e8, 0xe856c8],
+    enemyCountRange: [7, 10],
+    enemyPool: [
+      { id: 'cyber_melee', weight: 32 },
+      { id: 'cyber_archer', weight: 28 },
+      { id: 'cyber_elite_melee', weight: 20 },
+      { id: 'cyber_elite_caster', weight: 20 },
+    ],
+  },
 ];
 
-export function getBiome(index) {
-  return BIOMES[Math.max(0, Math.min(BIOMES.length - 1, index))];
+// Grouped by Floor Tier (0 = Piso 1, 1 = Piso 2, 2 = Piso 3)
+export const BIOME_TIERS = [
+  ALL_BIOMES.filter((b) => b.tierIndex === 0),
+  ALL_BIOMES.filter((b) => b.tierIndex === 1),
+  ALL_BIOMES.filter((b) => b.tierIndex === 2),
+];
+
+// Active 3-tier route for the current run / current Infinite Tower cycle (mutated in-place by rollRunBiomes)
+export const BIOMES = [
+  BIOME_TIERS[0][0],
+  BIOME_TIERS[1][0],
+  BIOME_TIERS[2][0],
+];
+
+export function getBiomeById(id) {
+  return ALL_BIOMES.find((b) => b.id === id) || null;
 }
+
+/**
+ * Randomly selects 1 biome for each Floor Tier (2 x 2 x 2 = 8 possible routes)
+ * and updates the active `BIOMES` array in-place.
+ */
+export function rollRunBiomes() {
+  for (let tier = 0; tier < BIOME_TIERS.length; tier++) {
+    const pool = BIOME_TIERS[tier];
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    BIOMES[tier] = chosen;
+  }
+  return BIOMES.map((b) => b.id);
+}
+
+/**
+ * Explicitly assigns the active biomes for Tiers 0..2 by biome ID (useful for deterministic QA & previews).
+ */
+export function setRunBiomes(biomeIds = []) {
+  for (let tier = 0; tier < BIOME_TIERS.length; tier++) {
+    const id = biomeIds[tier];
+    if (!id) continue;
+    const found = getBiomeById(id);
+    if (found) BIOMES[tier] = found;
+  }
+  return BIOMES.map((b) => b.id);
+}
+
+/**
+ * Resolves either a floor tier index (0, 1, 2 -> active rolled biome for that tier)
+ * or a direct string biome ID (e.g. 'boreas_peaks', 'soul_necropolis', 'cyber_nexus').
+ */
+export function getBiome(indexOrId) {
+  if (typeof indexOrId === 'string') {
+    return getBiomeById(indexOrId) || BIOMES[0];
+  }
+  return BIOMES[Math.max(0, Math.min(BIOMES.length - 1, indexOrId))];
+}
+

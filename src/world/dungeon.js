@@ -167,7 +167,11 @@ function createSawtoothBushMesh(biome) {
     return mergeParts(parts);
   });
 
-  const mesh = new THREE.Mesh(geo, createVertexToonMat());
+  const isCyber = biome.id === 'cyber_nexus';
+  const mesh = new THREE.Mesh(
+    geo,
+    isCyber ? createVertexToonMat(0x2eb8e6, 0.18) : createVertexToonMat()
+  );
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   addOutline(mesh, 0.048, INK_HEX);

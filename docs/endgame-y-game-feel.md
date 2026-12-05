@@ -18,14 +18,14 @@ Este documento especifica el contenido **Endgame** pensado para exprimir el pode
 
 Modo de escalada sin fin donde el objetivo es alcanzar el piso más alto posible (`save.data.stats.bestTowerFloor`) acumulando bendiciones, armas y grandes recompensas de Esencia.
 
-### Rotación cíclica de biomas y jefes
-- Cada **Ciclo completo** recorre los 9 pisos estándar (`3 biomas × 3 niveles`):
-  - Pisos `1–3`: *Ruinas del Olimpo Solar* (Jefe en Piso `3`: **HELIOS-REX**).
-  - Pisos `4–6`: *Bosque de Esporas Élficas* (Jefe en Piso `6`: **MYCELIA**).
-  - Pisos `7–9`: *Forja de Obsidiana Abisal* (Jefe en Piso `9`: **IGNIS-VORTEX**).
-  - Piso `10+`: comienza el **Ciclo 2 (`C2`)**, reiniciando la rotación de biomas con escalado acumulado y así infinitamente (`towerCycle = floor((towerFloor - 1) / 9)`).
+### Rotación cíclica y re-sorteo dinámico de biomas y jefes
+- Cada **Ciclo completo** recorre 9 pisos (`3 estratos × 3 niveles`) sorteando al azar **1 de los 2 biomas disponibles por estrato** (`rollRunBiomes()`):
+  - Pisos `1–3`: *Ruinas del Olimpo Solar* (**HELIOS-REX**) **o** *Cumbres Glaciares de Bóreas* (**BÓREAS-KRON**).
+  - Pisos `4–6`: *Bosque de Esporas Élficas* (**MYCELIA**) **o** *Necrópolis de las Almas* (**THANATOS-REX**).
+  - Pisos `7–9`: *Forja de Obsidiana Abisal* (**IGNIS-VORTEX**) **o** *Nexo Cibernético* (**OMEGA-PRIME**).
+  - Piso `10+` (`Ciclo 2`, `Piso 19` = `Ciclo 3`, etc.): al iniciar cada nuevo ciclo de 9 pisos (`nextCycle > towerCycle`), **`rollRunBiomes()` vuelve a sortear al azar los 3 biomas del nuevo ciclo**, garantizando rutas siempre frescas con escalado acumulado (`towerCycle = floor((towerFloor - 1) / 9)`).
 - Al derrotar a un Jefe en la Torre, el portal nunca termina la partida: cura **`+1 ♥`** como alivio táctico y abre paso al piso `towerFloor + 1`.
-- Al finalizar la run (por derrota), se concede una bonificación de Esencia de `towerFloor × 18` multiplicada por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Santuario).
+- Al finalizar la run (por derrota), el desglose de Esencia incluye el bono de progresión `towerFloor × 15 ◈` multiplicado por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Santuario).
 
 ### Fórmulas de escalado por piso y ciclo (`getCombatSettings()` en `src/core/game.js`)
 Siendo `floorOffset = max(0, towerFloor - 1)` y `cycle = towerCycle`:
@@ -67,7 +67,7 @@ Conjunto de respuestas visuales, de cámara, HUD y audio diseñadas para que el 
 1. **Silueta hostil de proyectiles (`enemyHalo` en `src/entities/combat.js`)**:
    - Todo proyectil enemigo, de jefe o de trampa renderiza un núcleo claro de alto contraste rodeado por un **halo pulsante en el plano del suelo** con el color hostil del ataque, separándolo instantáneamente de los disparos aliados.
 2. **Telegraph de embestida de Jefes (`dashTelegraph` en `src/entities/bossAI.js`)**:
-   - Antes de ejecutar `solar_dash` (HELIOS-REX) o `infernal_dash` (IGNIS-VORTEX), se proyecta un **carril rectangular brillante de advertencia en el suelo** alineado exactamente con la trayectoria de carga para permitir esquivas limpias y justas.
+   - Antes de ejecutar cargas rápidas (`solar_dash`, `glacial_dash`, `shadow_dash`, `infernal_dash` o `plasma_dash`), se proyecta un **carril rectangular brillante de advertencia en el suelo** alineado exactamente con la trayectoria de carga para permitir esquivas limpias y justas.
 3. **Marcadores de fase en la Barra de Jefe (`index.html`, `styles/main.css`)**:
    - Dos marcas verticales nítidas al **30%** y **60%** de la barra superior (`#hud-boss-bar`) señalan exactamente cuándo ocurrirán los cambios a **Fase II** y **Fase III (Furia Final)**.
 4. **Micro *Hit-Stop* táctil (`triggerHitStop` en `src/core/game.js`)**:

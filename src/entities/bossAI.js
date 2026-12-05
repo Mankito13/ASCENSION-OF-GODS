@@ -1,7 +1,8 @@
-// Bullet-Hell Boss Controller: 3 Unique Multi-Phase Mythic Bosses (Helios-Rex, Mycelia, Ignis-Vortex)
+// Bullet-Hell Boss Controller: 6 Unique Multi-Phase Mythic & Cosmic Bosses (1 per Biome)
 
 import * as THREE from 'three';
-import { BOSS_DEFINITIONS } from '../data/enemies.js';
+import { getBossDefinitionForBiome } from '../data/enemies.js';
+import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
 import { dist2D, angleBetween, randRange } from '../core/math.js';
 
@@ -25,7 +26,8 @@ export class BossController {
 
   spawnBoss(biomeIndex, dungeon, diffSettings) {
     this.clear();
-    const def = BOSS_DEFINITIONS[Math.max(0, Math.min(BOSS_DEFINITIONS.length - 1, biomeIndex))];
+    const biome = getBiome(biomeIndex);
+    const def = getBossDefinitionForBiome(biome?.id, biomeIndex);
     const model = createBossModel(def);
     const startX = 0;
     const startZ = 0;
@@ -273,11 +275,11 @@ export class BossController {
     // Visual windup shockwave telegraph before each boss pattern
     game.combat.spawnShockwave(b.x, b.z, 2.8, b.def.accentHex, 0.28);
 
-    if (pat === 'solar_spiral' || pat === 'double_spiral' || pat === 'nova_spiral') {
+    if (pat === 'solar_spiral' || pat === 'frost_spiral' || pat === 'double_spiral' || pat === 'nova_spiral') {
       b.subTicksLeft = 9 + b.phase * 3;
       b.attackSubTimer = 0.16;
       b.patternTimer = 2.0;
-    } else if (pat === 'sunburst_ring' || pat === 'toxic_ring') {
+    } else if (pat === 'sunburst_ring' || pat === 'toxic_ring' || pat === 'blizzard_ring' || pat === 'spectral_ring') {
       b.subTicksLeft = 2 + b.phase;
       b.attackSubTimer = 0.42;
       b.patternTimer = 2.1;
@@ -289,11 +291,17 @@ export class BossController {
       b.subTicksLeft = 10 + b.phase * 2;
       b.attackSubTimer = 0.18;
       b.patternTimer = 2.2;
-    } else if (pat === 'meteor_barrage') {
+    } else if (pat === 'meteor_barrage' || pat === 'plasma_barrage') {
       b.subTicksLeft = 4 + b.phase * 2;
       b.attackSubTimer = 0.32;
       b.patternTimer = 2.3;
-    } else if (pat === 'solar_dash' || pat === 'infernal_dash') {
+    } else if (
+      pat === 'solar_dash' ||
+      pat === 'infernal_dash' ||
+      pat === 'glacial_dash' ||
+      pat === 'shadow_dash' ||
+      pat === 'plasma_dash'
+    ) {
       const ang = angleBetween(b.x, b.z, player.x, player.z);
       const spd = 14.5 + b.phase * 1.5;
       b.dashVec = { x: Math.cos(ang) * spd, z: Math.sin(ang) * spd };
@@ -301,8 +309,8 @@ export class BossController {
       b.dashRemaining = 0;
       b.patternTimer = 1.85;
       game.sound.playTrapWarning();
-    } else if (pat === 'summon_sprouts') {
-      // Mycelia summons 2 agile biome spore minions + fires a protective ring
+    } else if (pat === 'summon_sprouts' || pat === 'summon_minions') {
+      // Boss summons 2 agile biome minions + fires a protective ring
       for (let i = 0; i < 2; i++) {
         const a = Math.random() * Math.PI * 2;
         game.enemyManager.spawnMinion(
@@ -323,13 +331,14 @@ export class BossController {
     const pat = b.activePattern;
     const bSpd = diffSettings.bulletSpeedMult;
 
-    if (pat === 'solar_spiral') {
+    if (pat === 'solar_spiral' || pat === 'frost_spiral') {
       b.attackSubTimer = 0.13;
       const arms = b.phase >= 2 ? 4 : 3;
-      b.spiralAngle += 0.32;
+      b.spiralAngle += pat === 'frost_spiral' ? -0.34 : 0.32;
       for (let i = 0; i < arms; i++) {
         const a = b.spiralAngle + (i / arms) * Math.PI * 2;
-        this._spawnBossBullet(b, a, 9.6 * bSpd, game);
+        const col = pat === 'frost_spiral' && i % 2 === 1 ? b.def.accentHex : null;
+        this._spawnBossBullet(b, a, 9.6 * bSpd, game, col);
       }
     } else if (pat === 'double_spiral') {
       b.attackSubTimer = 0.14;
@@ -338,7 +347,7 @@ export class BossController {
         const a1 = b.spiralAngle + (i / 3) * Math.PI * 2;
         const a2 = -b.spiralAngle + (i / 3) * Math.PI * 2;
         this._spawnBossBullet(b, a1, 9.0 * bSpd, game);
-        if (b.phase >= 2) this._spawnBossBullet(b, a2, 7.6 * bSpd, game, 0xc77dff);
+        if (b.phase >= 2) this._spawnBossBullet(b, a2, 7.6 * bSpd, game, b.def.accentHex || 0xc77dff);
       }
     } else if (pat === 'nova_spiral') {
       b.attackSubTimer = 0.12;
@@ -346,9 +355,15 @@ export class BossController {
       const arms = 4 + (b.phase >= 3 ? 2 : 0);
       for (let i = 0; i < arms; i++) {
         const a = b.spiralAngle + (i / arms) * Math.PI * 2;
-        this._spawnBossBullet(b, a, 10.4 * bSpd, game, i % 2 === 0 ? 0xff4d00 : 0xffbe0b);
+        const col = i % 2 === 0 ? b.def.bulletColor : b.def.accentHex;
+        this._spawnBossBullet(b, a, 10.4 * bSpd, game, col);
       }
-    } else if (pat === 'sunburst_ring' || pat === 'toxic_ring') {
+    } else if (
+      pat === 'sunburst_ring' ||
+      pat === 'toxic_ring' ||
+      pat === 'blizzard_ring' ||
+      pat === 'spectral_ring'
+    ) {
       b.attackSubTimer = 0.44;
       const count = 12 + b.phase * 3;
       const offset = b.subTicksLeft * 0.21;
@@ -369,9 +384,10 @@ export class BossController {
       b.spiralAngle += 0.16;
       for (let i = 0; i < 4; i++) {
         const a = b.spiralAngle + (i * Math.PI) / 2;
-        this._spawnBossBullet(b, a, 11.2 * bSpd, game, 0xff5a1f);
+        const col = i % 2 === 0 ? b.def.bulletColor : b.def.accentHex;
+        this._spawnBossBullet(b, a, 11.2 * bSpd, game, col);
       }
-    } else if (pat === 'meteor_barrage') {
+    } else if (pat === 'meteor_barrage' || pat === 'plasma_barrage') {
       b.attackSubTimer = 0.3;
       const tx = player.x + randRange(-3.2, 3.2);
       const tz = player.z + randRange(-3.2, 3.2);
@@ -383,7 +399,7 @@ export class BossController {
         damage: 1,
         radius: 2.35,
         flightTime: 0.78,
-        color: 0xff3b00,
+        color: pat === 'plasma_barrage' ? 0xff4fd8 : 0xff3b00,
         isEnemy: true,
       });
       game.sound.playBombLaunch();

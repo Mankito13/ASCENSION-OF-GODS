@@ -1,0 +1,153 @@
+# Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
+
+> Este compendio narra el universo, la cosmología, los **6 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **24 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
+
+---
+
+## 1. Cosmología: La Fractura del Panteón y las Bifurcaciones del Destino
+
+En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde seis deidades jóvenes mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida y la tormenta. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
+
+Cuando los Titanes rompieron el Pilar, el universo se partió en **tres Estratos Cósmicos** suspendidos sobre el vacío astral, dejando aislado en la cima al **Santuario del Olimpo**, último bastión de los dioses:
+
+- **Estrato I — El Umbral de los Elementos**: donde chocan la radiación solar y el invierno eterno (*Ruinas del Olimpo Solar* y *Cumbres Glaciares de Bóreas*).
+- **Estrato II — El Ciclo de Vida y Muerte**: donde la flora bioluminiscente desbordada y las criptas de almas errantes se disputan el paso del espíritu (*Bosque de Esporas Élficas* y *Necrópolis de las Almas*).
+- **Estrato III — El Crisol del Destino**: donde el pasado volcánico primordial y la singularidad tecnológica del fin de los tiempos libran una guerra silenciosa (*Forja de Obsidiana Abisal* y *Nexo Cibernético*).
+
+### ¿Por qué cambia cada Incursión?
+La fractura dejó los portales en resonancia inestable. Cada vez que un dios desciende desde el Santuario — o cruza un nuevo **Ciclo de 9 pisos en la Torre Infinita** — las **Bifurcaciones del Destino** alinean al azar uno de los dos reinos de cada estrato, generando **8 rutas posibles** (`2 × 2 × 2`). Ningún descenso sigue exactamente la misma geografía ni enfrenta el mismo triunvirato de Titanes.
+
+### Las Dos Monedas del Cosmos
+- **Monedas de Incursión (`🪙 Oro Efímero`)**: metal acuñado dentro de los estratos fracturados. El **Mercader del Olimpo** lo acepta para intercambiar armas, pociones y bendiciones selladas, pero este oro pertenece al plano inferior y se desvanece en ceniza al morir o regresar al Santuario.
+- **Esencia Divina (`◈`)**: no es un mineral que caiga al suelo, sino **memoria pura de combate y hazaña**. Solo al concluir una incursión el Santuario destila tus salas conquistadas, enemigos vencidos y Titanes derribados en Esencia permanente capaz de elevar a un dios hasta su **Forma Suprema Ascendida (👑)**.
+
+---
+
+## 2. Los Seis Dioses del Panteón
+
+### 🪨 KRONAR — *Vanguardia de Piedra* → **Titán Sísmico**
+Nacido del núcleo tectónico sobre el que se alzó el primer templo del Olimpo, Kronar es el escudo inquebrantable del Panteón. Cuando las columnas del Olimpo cayeron, él sostuvo la bóveda celeste con los hombros desnudos hasta que los demás dioses cruzaron hacia el Santuario.
+- **Reliquia inicial**: *Mazo de Basalto* → **Martillo Sísmico Divino** *(Forja Nv. 5)*, forjado con placas tectónicas doradas que agrietan el suelo a cada golpe.
+- **Don divino**: *Salto de Impacto* y *Piel de Basalto* — cuanto más herido está, más densa se vuelve su armadura pétrea.
+- **Ascensión Suprema**: como **Titán Sísmico**, reviste su cuerpo en basalto áureo y corona espartana, convocando un halo gravitatorio que resuena con cada impacto meteórico.
+
+### 🏹 SELENEIRA — *Tiradora Astral* → **Emperatriz Astral**
+Vigía silenciosa de las constelaciones y hermana menor de las mareas nocturnas. Seleneira trazó los mapas celestes que aún guían los portales entre estratos; su mirada atraviesa la maleza, la niebla y las sombras donde otros dioses quedan ciegos.
+- **Reliquia inicial**: *Arco de Luz Astral* → **Arpón Estelar Supremo** *(Forja Nv. 5)*, un arco-lanza de doble media luna cuyos proyectiles perforan filas enteras de enemigos.
+- **Don divino**: *Haz Astral Perforante* y *Ojo Estelar* — sus disparos cobran mayor potencia cuanto más lejos viajan.
+- **Ascensión Suprema**: coronada como **Emperatriz Astral**, despliega prismas alados de luz turquesa y una diadema lunar capaz de desatar haces triples de constelación pura.
+
+### 🌋 VULKANOX — *Artillero de Brasas* → **Señor del Cataclismo**
+Antiguo herrero supremo del Olimpo y creador original de las grandes fraguas abisales antes de que *Ignis-Vortex* usurpara su trono. Lejos de lamentar la traición, Vulkanox transformó su furia en artillería pesada y juró reducir a cenizas toda fortaleza corrupta.
+- **Reliquia inicial**: *Lanzabrasas* → **Cañón Volcánico Cataclismo** *(Forja Nv. 5)*, un mortero de asedio carmesí que fragmenta cada proyectil en racimos ardientes.
+- **Don divino**: *Megabomba Ígnea* y *Suelo Ardiente* — cada detonación deja calderas vivas que calcinan el terreno.
+- **Ascensión Suprema**: como **Señor del Cataclismo**, porta chimeneas volcánicas gemelas, cuernos dorados de forja y un halo solar flameante.
+
+### 🌪 ZEPHYRION — *Cuchilla Veloz* → **Avatar de la Tormenta**
+Espíritu indómito de los vientos de altura y mensajero rebelde que se negó a ver encerrado el cielo. Zephyrion combate en perpetuo movimiento: entra en los arbustos como un suspiro y emerge al otro lado de la arena dejando solo ráfagas cortantes.
+- **Reliquia inicial**: *Dagas de Viento* → **Doble Filo Ciclónico** *(Forja Nv. 5)*, hojas esmeralda que proyectan cuchillas de vendaval a distancia.
+- **Don divino**: *Embestida de Viento* y *Brisa Fugaz* — atravesar enemigos y derribarlos recarga su impulso casi al instante.
+- **Ascensión Suprema**: convertido en **Avatar de la Tormenta**, extiende alas ciclónicas doradas y envuelve sus embestidas en relámpagos esmeralda.
+
+### 🌿 SYLVANA — *Guardiana del Bosque* → **Diosa del Árbol Eterno**
+Tejedora de la savia primordial que alguna vez convirtió los valles del Estrato II en un jardín sereno. Cuando *Mycelia* corrompió las esporas y *Thanatos-Rex* marchitó las fronteras vecinas, Sylvana conservó la última semilla intacta en el corazón de su cetro.
+- **Reliquia inicial**: *Vara de Esporas* → **Cetro del Árbol Sagrado** *(Forja Nv. 5)*, coronado por pétalos de loto luminoso cuyos brotes rebotan entre objetivos y regeneran escudo.
+- **Don divino**: *Árbol Sagrado* y *Savia Vital* — invoca un santuario viviente que sana a su portadora y frena el avance hostil.
+- **Ascensión Suprema**: como **Diosa del Árbol Eterno**, hace florecer el Árbol Mundial de oro y cerezo, irradiando vida inagotable en mitad del caos.
+
+### ⚡ AETHERION — *Señor del Trueno* → **Rey de la Tempestad**
+Heredero del trono de las nubes y soberano de los cielos altos, inspirado en el arquetipo clásico de Zeus. Aetherion fue el primero en advertir la rebelión de los Titanes y concentra el poder bruto de la atmósfera en un orbe tormentoso capaz de invocar rayos directamente desde el firmamento, ignorando cualquier muro o trinchera.
+- **Reliquia inicial**: *Orbe del Trueno* → **Orbe del Relámpago +★** *(Forja Nv. 5)*, suspendido entre anillos giroscópicos dorados que amplían el cráter eléctrico y dispersan arcos hacia enemigos cercanos.
+- **Don divino**: *Rayo Encadenado* y *Carga Estática* — sus descargas saltan de cuerpo en cuerpo paralizando escuadrones completos y acelerando su propia cadencia.
+- **Ascensión Suprema**: entronizado como **Rey de la Tempestad**, luce corona y alas de trueno dorado, tiñendo sus rayos celestiales de oro relampagueante.
+
+---
+
+## 3. Los Seis Biomas, sus Legiones y los Seis Jefes Titanes
+
+### Estrato I — El Umbral de los Elementos *(Pisos 1-1 a 1-3)*
+
+#### ☀️ 1A. Ruinas del Olimpo Solar (`olympus`)
+Antiguas terrazas de arenisca dorada, canales de **Agua Sagrada** turquesa y patios de entrenamiento abandonados tras la caída del Pilar. Aunque el sol todavía brilla con calidez sobre sus losas romboidales, sus defensas automáticas y centinelas ahora sirven únicamente al coloso que se proclamó nuevo rey del cielo.
+- **Peligros del entorno**: *Obeliscos Solares Giratorios* que barroen el patio con luz concentrada y *Sellos de Rayo Celestial* grabados por antiguos sacerdotes.
+- **Legión del Olimpo**:
+  - **Hoplita Solar**: infantería de bronce juramentada para expulsar a los "falsos dioses" que regresan del Santuario.
+  - **Arquero del Olimpo**: tiradores de muralla que fijan la presa con miras de luz dorada antes de soltar flechas solares.
+  - **Guardián de Mármol** *(Élite)*: estatua viviente animada por fuego astral cuya embestida libera ondas concéntricas.
+  - **Tirador Helios** *(Élite)*: maestro arquero capaz de disparar abanicos triples de lanzas de luz.
+- **Jefe Titán — HELIOS-REX, Coloso del Sol** (`boss_helios`):
+  Construido originalmente como guardián ceremonial de los templos altos, Helios-Rex absorbió el fragmento solar del Pilar al estallar la Fractura. Convencido de que solo una estrella eterna merece gobernar, incinera a cualquiera que ose reclamar el Olimpo con espirales solares, anillos incandescentes y embestidas meteóricas.
+
+#### ❄️ 1B. Cumbres Glaciares de Bóreas (`boreas_peaks`)
+Picos de mármol helado, acantilados de zafiro y fosas de **Lago Glacial** que rodeaban la cara norte del Olimpo. Antes eran el refugio donde nacían las brisas estivales, pero al apagarse el calor del Pilar un invierno eterno sepultó sus templos bajo cristales cortantes y ventiscas vivientes.
+- **Peligros del entorno**: *Cristales de Ventisca* que descargan pulsos radiales de escarcha y *Sellos de Estalagmita* ocultos bajo placas congeladas.
+- **Legión Boreal**:
+  - **Guerrero Glacial**: centinelas de armadura helada cuyos filos de hielo eterno jamás se mellan.
+  - **Cazador de Escarcha**: rastreadores cubiertos de pieles árticas armados con proyectiles de cristal criogénico.
+  - **Coloso de Hielo** *(Élite)*: mole glaciar cubierta de púas zafiro que golpea el suelo desatando anillos congelantes.
+  - **Criomante Boreal** *(Élite)*: hechicero de las cumbres que canaliza ráfagas triples de agujas de escarcha.
+- **Jefe Titán — BÓREAS-KRON, Titán del Invierno** (`boss_boreas`):
+  Hermano mayor de los vientos del norte y antiguo rival de Helios-Rex. Mientras Helios pretende quemar el cosmos, Bóreas-Kron desea congelarlo en una perfección inmóvil y silenciosa. Su corona de cinco agujas glaciares y sus prismas orbitantes desatan espirales de ventisca, anillos helados, cargas glaciares y refuerzos de su guardia boreal.
+
+---
+
+### Estrato II — El Ciclo de Vida y Muerte *(Pisos 2-1 a 2-3)*
+
+#### 🍄 2A. Bosque de Esporas Élficas (`sporewood`)
+Ruinas de jade invadidas por vegetación luminiscente, pozos de **Abismo de Esporas** color amatista y copas gigantescas que palpitan al unísono. Fue el santuario natural custodiado por Sylvana hasta que una mente colmena fúngica despertó en sus raíces profundas y convirtió el crecimiento descontrolado en un arma biológica.
+- **Peligros del entorno**: *Vainas de Esporas* capaces de liberar nubes tóxicas asfixiantes y *Raíces Espinosas* que emergen al menor paso.
+- **Legión Fúngica**:
+  - **Acechador de Esporas**: depredadores ágiles que saltan desde la maleza con reflejos venenosos.
+  - **Ballestero Silvano**: antiguos exploradores del bosque asimilados por la red micelial.
+  - **Coloso Fúngico** *(Élite)*: guardián simbiótico de gran masa que aplasta la tierra con ondas tóxicas.
+  - **Tejedor de Esporas** *(Élite)*: emisario místico que dispara abanicos triples de esporas arcanas.
+- **Jefe Titán — MYCELIA, Reina de las Esporas** (`boss_mycelia`):
+  Soberana nacida de la convergencia entre la savia divina caída y los hongos ancestrales del subsuelo. Mycelia no odia a los dioses: desea absorber su divinidad para convertir todos los estratos en un único jardín eterno bajo su corona violácea, tejiendo oleadas de pétalos, dobles espirales y brotes vivientes.
+
+#### 🪦 2B. Necrópolis de las Almas (`soul_necropolis`)
+Camposanto monumental de pizarra lunar, murallas de cripta forjadas en hierro verdigris y fosas abiertas de **Niebla Espectral** turquesa. Aquí reposaban en paz los héroes caídos y los ecos de dioses olvidados, pero la Fractura rompió los sellos funerarios y levantó un reino entero de huesos, linternas fantasmas y lamentos armados.
+- **Peligros del entorno**: *Lápidas Malditas* que disparan cruces espectrales alternantes (`+` y `×`) y *Manos de la Tumba* que brotan de la tierra removida para atrapar a los vivos.
+- **Legión de la Cripta**:
+  - **Esqueleto Segador**: guerreros óseos armados con guadañas espectrales que corren sin descanso ni fatiga.
+  - **Espectro de Linterna**: almas encapuchadas que guían proyectiles de fuego fatuo desde la distancia.
+  - **Caballero de Cripta** *(Élite)*: paladín caído de armadura oscura cuya embestida libera ondas de energía sepulcral.
+  - **Nigromante de Hueso** *(Élite)*: sacerdote de la necrópolis que teje triples descargas violetas de maldición.
+- **Jefe Titán — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`):
+  Antiguo psicopompo encargado de escoltar las almas hacia el descanso eterno. Al quedar atrapado entre estratos rotos, Thanatos-Rex concluyó que el mayor favor que puede hacerse a un dios es darle reposo definitivo. Flotando sin tocar el suelo bajo su manto fúnebre y rodeado por cinco linternas de almas, combina dobles espirales espectrales, anillos turquesa, embestidas sombrías y legiones de segadores.
+
+---
+
+### Estrato III — El Crisol del Destino *(Pisos 3-1 a 3-3)*
+
+#### 🔥 3A. Forja de Obsidiana Abisal (`obsidian_forge`)
+Fortaleza volcánica de basalto, bronce incandescente y canales de **Río de Magma** excavados en la corteza inferior del cosmos. En sus yunques se forjaron las armas originales del Panteón; hoy sus hornos trabajan sin reposo produciendo autómatas de ceniza y sierras rituales para conquistar la cima del cielo.
+- **Peligros del entorno**: *Géiseres de Magma* bajo rejillas de bronce y *Sierras de Obsidiana* deslizándose a toda velocidad sobre rieles de forja.
+- **Legión de la Forja**:
+  - **Forjado de Obsidiana**: constructos pesados templados en lava pura y listos para embestir sin dudar.
+  - **Artillero de Ceniza**: bombarderos de escoria que disparan brasas veloces de largo alcance.
+  - **Verdugo de Basalto** *(Élite)*: gigante de piedra fundida cuyos impactos generan ondas ígneas.
+  - **Acólito de Brasas** *(Élite)*: sacerdote pirómano capaz de liberar anillos completos de 8 proyectiles abrasadores.
+- **Jefe Titán — IGNIS-VORTEX, Señor de la Forja** (`boss_ignis`):
+  El fuego viviente del corazón volcánico que derrocó a Vulkanox y reclamó la Forja Abisal como su trono. Con cuernos de magma y un reactor ardiente en el pecho, somete a los aspirantes divinos a cortinas de fuego cruzado, bombardeos meteóricos, embestidas infernales y espirales de supernova.
+
+#### 🤖 3B. Nexo Cibernético (`cyber_nexus`)
+Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléctrico y fosas abiertas de **Reactor de Plasma** magenta. Nadie sabe si el Nexo es el remanente de una civilización anterior a los dioses o una anomalía filtrada desde el futuro último del universo. Lo único cierto es su directiva: los dioses son variables emocionales e impredecibles, y el cosmos solo sobrevivirá si es reescrito en código perfecto.
+- **Peligros del entorno**: *Emisores Láser Duales* que barren las salas con dos haces opuestos de plasma magenta y *Minas de Pulso EMP* cuya onda electromagnética aturde incluso a sus propias máquinas.
+- **Legión Cibernética**:
+  - **Dron Cuchilla**: unidades de asalto rápido equipadas con propulsores y cuchillas de plasma cian.
+  - **Centinela Láser**: torretas humanoides con anillos estabilizadores y cañones de riel magenta.
+  - **Mecha Ejecutor** *(Élite)*: exoesqueleto pesado de combate cercano que descarga ondas de plasma al embestir.
+  - **Núcleo Cibernético** *(Élite)*: unidad procesadora flotante que dispara anillos radiales de 8 pulsos de energía.
+- **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
+  Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los seis dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
+
+---
+
+## 4. Lugares Singulares, Reliquias y la Torre Infinita
+
+- **El Mercader del Olimpo**: viajero encapuchado de casco alado que cruza las grietas entre estratos vendiendo armas divinas, frascos y bendiciones selladas a cambio de `🪙 Oro Efímero`. Nunca pelea, pero siempre llega antes que nadie a las cámaras más profundas.
+- **Los Cinco Altares de Bendiciones**: ecos intactos del antiguo Pilar del Olimpo que solo resuenan en puntos precisos de la escalada (`1-2`, `1-3`, `2-2`, `2-3` y `3-2`), permitiendo al dios absorber hasta 3 fragmentos de poder a elegir.
+- **El Altar de Riesgo**: cáliz de obsidiana tallado por entidades anteriores al Panteón. Aceptar su *Pacto de Sangre* arranca de forma permanente un fragmento de vitalidad máxima del dios (`-1 ♥` irrecuperable) a cambio de reliquias inmensas… o de un silencio cruel.
+- **Sala del Desafío de Sangre y Cámara de Élites**: coliseos de prueba sellados en los confines de cada estrato. El primero mide la resistencia frente a oleadas sucesivas; el segundo concentra a los campeones de élite del bioma entre un campo denso de trampas.
+- **Cámaras de Maná y de Oro**: bóvedas ocultas donde cristales arcanos y estatuas áureas condensan la riqueza dispersa del estrato para quien logre quebrar su coraza.
+- **La Torre Infinita y los Niveles de Tormento (I–V)**: cuando un dios alcanza su **Forma Suprema Ascendida**, descubre que la derrota de un triunvirato de Titanes no es el final del viaje. Más allá del último portal se alza la **Torre Infinita**, una espiral sin techo donde cada **Ciclo de 9 pisos** vuelve a barajar las **Bifurcaciones del Destino** y endurece la realidad bajo los sellos del **Tormento**, poniendo a prueba hasta dónde puede ascender realmente una deidad.

@@ -23,7 +23,7 @@ import { SaveManager } from './storage.js';
 import { InputManager } from './input.js';
 import { SoundEngine } from '../audio/soundEngine.js';
 import { getSanctuaryBackdropTexture } from './textures.js';
-import { getBiome } from '../world/biomes.js';
+import { getBiome, rollRunBiomes, setRunBiomes } from '../world/biomes.js';
 import { SanctuaryScene } from '../world/sanctuary.js';
 import { FloorMap } from '../world/floorMap.js';
 import { DungeonRoom } from '../world/dungeon.js';
@@ -267,8 +267,16 @@ export class GameEngine {
     const godId = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(godId);
 
+    // Dynamically roll 1 biome per Floor Tier (2x2x2 = 8 possible routes per run!)
+    this.runBiomeIds = rollRunBiomes();
+
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
     this.setState(GAME_STATES.PLAYING);
+  }
+
+  setRunBiomes(biomeIds) {
+    this.runBiomeIds = setRunBiomes(biomeIds);
+    return this.runBiomeIds;
   }
 
   /**
@@ -299,6 +307,7 @@ export class GameEngine {
   _startFloor(biomeIdx, levelIdx, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
     this.biomeIndex = biomeIdx;
     this.levelIndex = levelIdx;
+    this.slowMoTimer = 0;
     this.dungeon.roomNode = null; // New floor, don't save old floor's node
 
     this.floorMap.generate(biomeIdx, levelIdx);
@@ -1114,11 +1123,12 @@ export class GameEngine {
           };
         }
         const isNextBiome = this.levelIndex >= LEVELS_PER_BIOME - 1;
+        const nextBiomeName = isNextBiome ? getBiome(this.biomeIndex + 1).shortName : '';
         return {
           type: 'portal',
           target: pt,
           label: isNextBiome
-            ? `Portal al Bioma ${this.biomeIndex + 2}`
+            ? `Portal a ${nextBiomeName} (${this.biomeIndex + 2}-1)`
             : `Portal al Nivel ${this.biomeIndex + 1}-${this.levelIndex + 2}`,
         };
       }
@@ -1196,7 +1206,12 @@ export class GameEngine {
         }
         this.towerFloor += 1;
         const totalCycleFloors = LEVELS_PER_BIOME * TOTAL_BIOMES;
-        this.towerCycle = Math.floor((this.towerFloor - 1) / totalCycleFloors);
+        const nextCycle = Math.floor((this.towerFloor - 1) / totalCycleFloors);
+        if (nextCycle > this.towerCycle) {
+          // Entering a new 9-floor Tower cycle -> re-roll all 3 tier biomes randomly!
+          this.runBiomeIds = rollRunBiomes();
+        }
+        this.towerCycle = nextCycle;
         const withinCycle = (this.towerFloor - 1) % totalCycleFloors;
         const nextBiome = Math.floor(withinCycle / LEVELS_PER_BIOME);
         const nextLevel = withinCycle % LEVELS_PER_BIOME;

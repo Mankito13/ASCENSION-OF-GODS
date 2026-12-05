@@ -233,7 +233,9 @@ export class Enemy {
       if (this.stateTimer <= 0) {
         // Elite Guardian emits small shockwave ring at end of slam
         if (this.def.shockwaveRing) {
-          game.combat.spawnShockwave(this.x, this.z, 2.3, 0xffbe0b, 0.3);
+          const ringCol = this.def.projectileColor || this.def.accent || 0xffbe0b;
+          const trailCol = this.def.accent || 0xff5a1f;
+          game.combat.spawnShockwave(this.x, this.z, 2.3, ringCol, 0.3);
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
             game.combat.spawnProjectile({
@@ -244,8 +246,8 @@ export class Enemy {
               radius: 0.22,
               life: 1.4,
               fromPlayer: false,
-              color: 0xffbe0b,
-              trailColor: 0xff5a1f,
+              color: ringCol,
+              trailColor: trailCol,
             });
           }
         }
@@ -550,7 +552,8 @@ export class EnemyManager {
 
   spawnMinion(typeId, x, z, diffSettings, biomeIndex) {
     if (this.enemies.filter((e) => e.alive).length >= 6) return;
-    const fallbackId = biomeIndex === 0 ? 'olympus_melee' : biomeIndex === 1 ? 'spore_melee' : 'forge_melee';
+    const activeBiome = getBiome(biomeIndex);
+    const fallbackId = activeBiome?.enemyPool?.[0]?.id || 'olympus_melee';
     const def = ENEMY_TYPES[typeId] || ENEMY_TYPES[fallbackId];
     const e = new Enemy(def, x, z, diffSettings, biomeIndex, this.scene);
     e.maxHp = Math.round(e.maxHp * 0.55);

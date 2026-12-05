@@ -11,11 +11,15 @@
   - Al tener el Arma Nv. 5 forjada se desbloquea la **Ascensión Suprema (Forma Divina)** (`520 ◈`), que transforma el aspecto 3D del dios con corona/halo giratorio acorde a su arma, aumenta sus estadísticas y mejora el aspecto visual de sus disparos y habilidades.
 - **Modo Endgame (Torre Infinita + Tormento I–V)**:
   - Se desbloquea al Ascender al menos 1 Dios a su Forma Suprema.
-  - **Torre Infinita**: escalada sin fin por ciclos de 9 pisos (3 biomas + 3 jefes repetibles) con escalado creciente de enemigos, trampas, élites y récord de piso máximo.
+  - **Torre Infinita**: escalada sin fin por ciclos de 9 pisos con **re-sorteo dinámico de los 3 biomas al iniciar cada nuevo ciclo**, escalado creciente de enemigos, trampas, élites y récord de piso máximo.
   - **Niveles de Tormento I–V**: modificadores de dificultad acumulables aplicables a Campaña o Torre con hasta **+250% Esencia Divina** y Bendiciones de Jefe **Épicas+** en Tormento V.
-- **Mapas procedurales por secciones, 3 Biomas Míticos y Oleadas por Sala (`1–4` rondas)**:
-  - *Ruinas del Olimpo Solar*, *Bosque de Esporas Élficas* y *Forja de Obsidiana Abisal*, cada uno dividido en 3 pisos (`X-1`, `X-2` con sala de portal y `X-3` con jefe titán) y densidad elevada de enemigos (`5–7`, `6–8` y `7–10` base por oleada).
-  - Las salas de **Combate (`COMBAT`)** y **Portal (`PORTAL`)** generan progresivamente **`1–2` oleadas** (Bioma 1), **`1–3`** (Bioma 2) y **`2–4`** (Bioma 3 / Torre Ciclo 2+) en puntos y cantidades distintas con anillos de aviso en el suelo antes de cada ronda.
+- **6 Biomas Míticos y Cósmicos con Rutas Dinámicas (`8` combinaciones) y Oleadas por Sala (`1–4` rondas)**:
+  - **2 biomas alternos por cada estrato** sorteados al azar al comenzar cada incursión (y re-sorteados cada 9 pisos en la Torre Infinita):
+    - **Piso 1**: *Ruinas del Olimpo Solar* (**HELIOS-REX**) o *Cumbres Glaciares de Bóreas* (**BÓREAS-KRON**).
+    - **Piso 2**: *Bosque de Esporas Élficas* (**MYCELIA**) o *Necrópolis de las Almas* (**THANATOS-REX**).
+    - **Piso 3**: *Forja de Obsidiana Abisal* (**IGNIS-VORTEX**) o *Nexo Cibernético* (**OMEGA-PRIME**).
+  - **24 enemigos temáticos** (`4` por bioma: 2 normales + 2 élites con siluetas 3D diferenciadas), **6 Jefes Titanes multifase** y densidad elevada por oleada (`5–7`, `6–8` y `7–10` base).
+  - Las salas de **Combate (`COMBAT`)** y **Portal (`PORTAL`)** generan progresivamente **`1–2` oleadas** (Piso 1), **`1–3`** (Piso 2) y **`2–4`** (Piso 3 / Torre Ciclo 2+) en puntos y cantidades distintas con anillos de aviso en el suelo antes de cada ronda.
   - Generación aleatoria de grafos conectados de `7–10` salas con minimapa con niebla de guerra, cierre de puertas en combate hasta limpiar todas las oleadas y persistencia del estado de cada sala visitada.
 - **Economía exigente de Doble Moneda y Esencia Divina por Desempeño**:
   - **Monedas de Incursión (`🪙 ORO`)**: única moneda visible en el HUD y dropeada durante la partida para comprar en el Mercader del Olimpo; se reinicia a `0` al morir o terminar la run.
@@ -29,18 +33,19 @@
   - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **`2–4` oleadas élite progresivas**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
   - **Cámara de Élites (`ELITE_TRAP`, 44% por piso)**: sala especial de alto riesgo con **100% enemigos Élite (`1–2` oleadas)** y **mayor densidad de trampas (`6–7` base)**; al superarla recompensa con **Vida (`20%`), Arma (`24%`), Monedas (`20%`), Maná (`20%`) o Nada (`16%`)**.
   - **Cámara de Maná (`MANA_ROOM`, 42% por piso)** y **Cámara de Oro (`GOLD_ROOM`, 42% por piso)**: salas seguras sin enemigos ni trampas que albergan monumentos destructibles — un **Cristal de Maná** (`110 HP`, suelta **`80–180 ✦`**) y una **Estatua de Oro** (`120 HP`, suelta **`20–50 🪙`**).
-- **9 Trampas interactivas (generales, por bioma y refuerzos de oleada)**:
-  - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* y *Runa Explosiva*.
-  - **Exclusivas por bioma**: *Obelisco Solar Giratorio* y *Sello de Rayo Celestial* (Olimpo), *Vaina de Esporas Tóxicas* y *Raíces Espinosas* (Bosque), *Géiser de Magma* y *Sierra de Obsidiana en Riel* (Forja).
-  - Dañan tanto al jugador como a enemigos; varias son destructibles, aparecen en **mayor densidad en las Cámaras de Élites**, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
+- **15 Trampas interactivas (3 generales + 2 exclusivas por cada uno de los 6 biomas)**:
+  - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* (con paleta por bioma) y *Runa Explosiva*.
+  - **Exclusivas por bioma**: *Obelisco Solar* y *Sello de Rayo Celestial* (Olimpo), *Cristal de Ventisca* y *Sello de Estalagmita* (Cumbres Glaciares), *Vaina de Esporas* y *Raíces Espinosas* (Bosque), *Lápida Maldita* y *Manos de la Tumba* (Necrópolis), *Géiser de Magma* y *Sierra de Obsidiana* (Forja), *Emisor Láser Dual* y *Mina de Pulso EMP* con aturdimiento (Nexo Cibernético).
+  - Dañan tanto al jugador como a enemigos; 8 tipos son destructibles, aparecen en **mayor densidad en las Cámaras de Élites**, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
 - **Game Feel, legibilidad en combate y 60 FPS**:
   - Halos hostiles en proyectiles enemigos, telegraph de suelo en embestidas de jefes, marcas de fase `30%/60%` en barra de jefe, micro *hit-stop*, destellos de disparo, rotura de escudo cristalina, pulso de vida crítica y racha de bajas rápidas (`🔥 ×N RACHA`), todo sobre Web Audio procedural y *object pooling*.
 
-## Documentación técnica y de diseño
+## Documentación técnica, diseño y lore
 
-Toda la especificación detallada del juego (dioses, biomas, enemigos, jefes, economía de doble moneda, armas, bendiciones, salas especiales, endgame, game feel, trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
+Toda la especificación detallada del juego (lore oficial, dioses, 6 biomas, 24 enemigos, 6 jefes, economía de doble moneda, 32 armas, bendiciones, salas especiales, endgame, game feel, 15 trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
 
 - [Índice de documentación (`docs/README.md`)](./docs/README.md)
+- [Crónicas del Panteón — Lore Oficial (`docs/lore.md`)](./docs/lore.md)
 - [Dioses, progresión y Ascensión Suprema (`docs/dioses.md`)](./docs/dioses.md)
 - [Biomas, generación de pisos, enemigos y jefes (`docs/biomas-y-enemigos.md`)](./docs/biomas-y-enemigos.md)
 - [Armas, economía de doble moneda, cofres y botín (`docs/armas-y-botin.md`)](./docs/armas-y-botin.md)
@@ -63,6 +68,7 @@ ASCENSION-OF-GODS/
 │   ├── biomas-y-enemigos.md
 │   ├── dioses.md
 │   ├── endgame-y-game-feel.md
+│   ├── lore.md
 │   └── trampas.md
 ├── styles/
 │   └── main.css
