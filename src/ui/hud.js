@@ -51,6 +51,13 @@ export class HUDManager {
     this.elInteract = document.getElementById('hud-interact-prompt');
     this.elInteractText = document.getElementById('hud-interact-text');
     this.elAnnouncement = document.getElementById('hud-announcement');
+    this.elWeaponPreview = document.getElementById('hud-weapon-preview');
+    this.elWpRarityBar = document.getElementById('hud-wp-rarity-bar');
+    this.elWpName = document.getElementById('hud-wp-name');
+    this.elWpRarity = document.getElementById('hud-wp-rarity');
+    this.elWpContext = document.getElementById('hud-wp-context');
+    this.elWpStats = document.getElementById('hud-wp-stats');
+    this.elWpEffect = document.getElementById('hud-wp-effect');
 
     this.minimapCanvas = document.getElementById('minimap-canvas');
     this.minimapCtx = this.minimapCanvas.getContext('2d');
@@ -63,6 +70,7 @@ export class HUDManager {
     this._lastMaxHp = -1;
     this._lastMaxShield = -1;
     this._lastBlessingSig = '__init__';
+    this._lastWeaponPreviewSig = '';
     this._announcementTimer = 0;
     this._vignetteTimer = 0;
     this._shieldBreakTimer = 0;
@@ -103,6 +111,9 @@ export class HUDManager {
       this.clearFloatingTexts();
       this.elInteract.classList.add('hidden');
       this.elAnnouncement.classList.add('hidden');
+      this.elAnnouncement.classList.remove('shifted');
+      if (this.elWeaponPreview) this.elWeaponPreview.classList.add('hidden');
+      this._lastWeaponPreviewSig = '';
       this.elComboBadge.classList.add('hidden');
       this.elLowHp.classList.remove('active');
       this.elShieldBreak.style.opacity = '0';
@@ -168,7 +179,19 @@ export class HUDManager {
     this.activeFloats.length = 0;
   }
 
-  update(dt, player, dungeon, enemies, boss, interactLabel, diffLabel, runGold = 0, roomWave = 0, roomTotalWaves = 1) {
+  update(
+    dt,
+    player,
+    dungeon,
+    enemies,
+    boss,
+    interactLabel,
+    diffLabel,
+    runGold = 0,
+    roomWave = 0,
+    roomTotalWaves = 1,
+    previewWeaponInfo = null
+  ) {
     // FX fade timers
     if (this._vignetteTimer > 0) {
       this._vignetteTimer -= dt;
@@ -371,16 +394,89 @@ export class HUDManager {
       this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦`;
     }
 
-    // Interact prompt
+    // Interact prompt + Compact non-blocking bottom Weapon Summary Card
     if (interactLabel) {
       this.elInteractText.textContent = interactLabel;
       this.elInteract.classList.remove('hidden');
     } else {
       this.elInteract.classList.add('hidden');
     }
+    this._syncWeaponPreview(previewWeaponInfo, player);
 
     // Draw Fog-of-War Multi-Room Floor Minimap
     this._drawMinimap(this.game.floorMap);
+  }
+
+  _syncWeaponPreview(previewInfo, player) {
+    if (!this.elWeaponPreview) return;
+    const w = previewInfo?.weapon || null;
+    if (!w) {
+      if (this._lastWeaponPreviewSig !== '') {
+        this._lastWeaponPreviewSig = '';
+        this.elWeaponPreview.classList.add('hidden');
+        this.elAnnouncement.classList.remove('shifted');
+      }
+      return;
+    }
+
+    const held = player.getActiveWeapon();
+    const emptySlot = !player.weapons[0] ? 0 : !player.weapons[1] ? 1 : -1;
+    const critBonus = player.getCritBonus ? player.getCritBonus() : player.godConfig?.stats?.critBonus || 0;
+    const source = previewInfo.source || 'ground';
+    const cost = previewInfo.cost || 0;
+    const canBuy = Boolean(previewInfo.canBuy);
+
+    const sig = `${w.id}|${w.rarity}|${w.damage}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
+    if (sig === this._lastWeaponPreviewSig) return;
+    this._lastWeaponPreviewSig = sig;
+
+    const rInfo = RARITY_INFO[w.rarity] || RARITY_INFO.common;
+    this.elWpRarityBar.style.background = rInfo.color;
+    this.elWpName.textContent = w.name;
+    this.elWpRarity.textContent = rInfo.label;
+    this.elWpRarity.className = `rarity-pill rarity-${w.rarity}`;
+
+    if (source === 'shop') {
+      this.elWpContext.textContent = canBuy ? `🪙 ${cost} · Mercader` : `Falta 🪙 ${cost}`;
+      this.elWpContext.className = `wp-context-chip ${canBuy ? 'swap' : 'shop-no'}`;
+    } else if (emptySlot !== -1) {
+      this.elWpContext.textContent = `+ Mano ${emptySlot + 1} libre`;
+      this.elWpContext.className = 'wp-context-chip free';
+    } else {
+      this.elWpContext.textContent = `⇄ vs. ${held ? held.name : 'En mano'}`;
+      this.elWpContext.className = 'wp-context-chip swap';
+    }
+
+    const fmtDelta = (val, ref, invert = false) => {
+      if (!held || held.id === w.id || ref === undefined || ref === null) return '';
+      const diff = val - ref;
+      if (Math.abs(diff) < 0.01) return '';
+      const good = invert ? diff < 0 : diff > 0;
+      const arrow = diff > 0 ? '▲' : '▼';
+      return ` <span class="${good ? 'delta-up' : 'delta-down'}">${arrow}</span>`;
+    };
+
+    const wPellets = w.pellets && w.pellets > 1 ? w.pellets : 1;
+    const hPellets = held && held.pellets && held.pellets > 1 ? held.pellets : 1;
+    const wDmgTotal = w.damage * wPellets;
+    const hDmgTotal = held ? held.damage * hPellets : wDmgTotal;
+    const dmgLabel = wPellets > 1 ? `${w.damage}×${wPellets}` : `${w.damage}`;
+    const manaLabel = w.manaCost === 0 ? '0' : `${w.manaCost}`;
+    const critPct = Math.round(((w.critChance || 0) + critBonus) * 100);
+
+    this.elWpStats.innerHTML = `
+      <span class="wp-stat-chip"><span class="wp-stat-k">⚔ Daño</span> ${dmgLabel}${fmtDelta(wDmgTotal, hDmgTotal)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">⚡ Cad.</span> ${w.fireRate.toFixed(2)}/s${fmtDelta(w.fireRate, held?.fireRate)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">✦ Maná</span> ${manaLabel}${fmtDelta(w.manaCost, held?.manaCost, true)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">🎯 Crít.</span> ${critPct}%${fmtDelta(w.critChance || 0, held?.critChance || 0)}</span>
+    `;
+
+    const eff = w.specialEffect || '';
+    this.elWpEffect.textContent = eff;
+    this.elWpEffect.classList.toggle('hidden', !eff);
+
+    this.elWeaponPreview.classList.remove('hidden');
+    this.elAnnouncement.classList.add('shifted');
   }
 
   _syncSegments(container, current, max, cacheKey) {

@@ -1505,6 +1505,127 @@ kbd {
   color: var(--cream);
   text-align: center;
   white-space: nowrap;
+  transition: bottom 0.14s ease;
+}
+.hud-announcement.shifted {
+  bottom: 224px;
+}
+
+.weapon-preview-card {
+  position: absolute;
+  bottom: 132px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  max-width: min(560px, calc(100vw - 28px));
+  min-width: min(370px, calc(100vw - 28px));
+  border-radius: 13px;
+  background: rgba(21, 41, 49, 0.95);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wp-rarity-bar {
+  width: 7px;
+  flex-shrink: 0;
+  background: var(--sky);
+}
+
+.wp-body {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 13px 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wp-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.wp-name {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  letter-spacing: 0.02em;
+  color: var(--cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-context-chip {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--cream-soft);
+  background: rgba(12, 26, 32, 0.68);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  padding: 2px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.wp-context-chip.free {
+  color: var(--mint);
+  border-color: rgba(99, 230, 190, 0.42);
+}
+.wp-context-chip.swap {
+  color: var(--gold);
+  border-color: rgba(255, 209, 92, 0.38);
+}
+.wp-context-chip.shop-no {
+  color: var(--coral);
+  border-color: rgba(255, 90, 95, 0.42);
+}
+
+.wp-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wp-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--panel-deep);
+  border: 1.5px solid rgba(18, 33, 41, 0.95);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.wp-stat-chip .wp-stat-k {
+  color: var(--cream-soft);
+  font-weight: 700;
+}
+.wp-stat-chip .delta-up {
+  color: var(--mint);
+  font-weight: 900;
+}
+.wp-stat-chip .delta-down {
+  color: var(--coral);
+  font-weight: 900;
+}
+
+.wp-effect-line {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #cfe8e2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .interact-prompt {
@@ -2453,5 +2574,11 @@ kbd {
   .hud-bottom-bar {
     transform: translateX(-50%) scale(0.88);
     transform-origin: bottom center;
+  }
+
+  .weapon-preview-card {
+    bottom: 126px;
+    min-width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
   }
 }

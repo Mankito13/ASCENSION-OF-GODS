@@ -249,8 +249,20 @@
         </div>
       </div>
 
-      <!-- Center-Bottom Interact Prompt & Announcements -->
+      <!-- Center-Bottom Announcements, Compact Weapon Summary Card & Interact Prompt -->
       <div id="hud-announcement" class="hud-announcement hidden"></div>
+      <div id="hud-weapon-preview" class="weapon-preview-card hidden" aria-live="polite">
+        <span id="hud-wp-rarity-bar" class="wp-rarity-bar"></span>
+        <div class="wp-body">
+          <div class="wp-top-row">
+            <strong id="hud-wp-name" class="wp-name">Arma Divina</strong>
+            <span id="hud-wp-rarity" class="rarity-pill rarity-rare">RARA</span>
+            <span id="hud-wp-context" class="wp-context-chip">+ Mano libre</span>
+          </div>
+          <div id="hud-wp-stats" class="wp-stats-row"></div>
+          <p id="hud-wp-effect" class="wp-effect-line"></p>
+        </div>
+      </div>
       <div id="hud-interact-prompt" class="interact-prompt hidden">
         <kbd>E</kbd> <span id="hud-interact-text">Abrir Cofre</span>
       </div>

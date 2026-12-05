@@ -59,9 +59,9 @@ Sala lateral segura dedicada al intercambio táctico durante la incursión.
 | Pedestal | Artículo | Coste base (`× priceScale`) | Comportamiento al comprar |
 |---|---|---:|---|
 | Izquierdo | **Elíxir del Olimpo** | `15 🪙` | Cura `+2 ♥`, rellena el Escudo al máximo y otorga `+40 ✦` de maná. |
-| Central | **Arma Divina escalada al bioma** | `24` (Común) / `32` (Rara) / `40` (Épica) / `48` (Legendaria) `🪙` | Muestra su modelo 3D girando sobre el pedestal; al comprar se equipa **al instante** en la mano vacía o se intercambia directamente con el arma activa (dejando la reemplazada en el suelo). |
+| Central | **Arma Divina escalada al bioma** | `24` (Común) / `32` (Rara) / `40` (Épica) / `48` (Legendaria) `🪙` | Muestra su modelo 3D girando sobre el pedestal y su **ficha resumida comparativa (`▲`/`▼`)** en la parte inferior al acercarte; al comprarla cae al suelo frente al pedestal para tomarla o cambiarla con `E`. |
 | Derecho *(52% prob.)* | **1 Bendición Divina única al azar** | `26` (Común) / `32` (Rara) / `38` (Épica) / `46` (Legendaria) `🪙` | **No aparece en todas las tiendas.** Cuando sale, muestra el **icono exacto de esa única bendición** flotando sobre el pedestal (`createBlessingIconPlaqueMesh`); comprarla la otorga directamente al instante (**sin lista de 3 opciones**). |
-| Derecho *(48% alternativo)* | **Frasco de Maná Supremo (`55%`)** o **Cofre Misterioso (`45%`)** | `14 🪙` (Maná) / `20 🪙` (Cofre) | El Frasco otorga `+95 ✦` instantáneos; el Cofre Misterioso rueda entre un arma del bioma equipada directamente (`36%`), pociones dobles de vida + maná (`32%`) o una bolsa de `18 + 6 × bioma 🪙` + `+55 ✦` (`32%`). |
+| Derecho *(48% alternativo)* | **Frasco de Maná Supremo (`55%`)** o **Cofre Misterioso (`45%`)** | `14 🪙` (Maná) / `20 🪙` (Cofre) | El Frasco otorga `+95 ✦` instantáneos; el Cofre Misterioso rueda entre un arma del bioma que cae al suelo (`36%`), pociones dobles de vida + maná (`32%`) o una bolsa de `18 + 6 × bioma 🪙` + `+55 ✦` (`32%`). |
 
 El estado `sold` de cada pedestal persiste en `roomNode.shopItems` al salir y regresar a la sala.
 
@@ -84,7 +84,7 @@ Sala especial de sacrificio irreversible presidida por un altar de obsidiana y r
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|
 | **32%** | **Bendición Divina (Rara+)** | Abre `#modal-blessing` con 3 bendiciones Raras o superiores. |
-| **28%** | **Arma Épica o Legendaria** | Rueda un arma de nivel alto (`biomeTier = 2`) y la equipa directamente al instante (o la intercambia con tu arma activa dejando la reemplazada en el suelo). |
+| **28%** | **Arma Épica o Legendaria** | Rueda un arma de nivel alto (`biomeTier = 2`) y la deja caer al suelo frente al altar con su ficha resumida inferior para decidir con `E`. |
 | **18%** | **Bolsa del Olimpo (`+35 🪙` y Maná)** | Concede `+35 🪙` monedas de incursión inmediatas y una lluvia de 5 orbes de maná (`10 ✦` c/u). |
 | **22%** | **No recibir nada** | El altar devora tu corazón en silencio entre humo violeta y se apaga sin conceder recompensa. |
 
@@ -111,7 +111,7 @@ Al derrotar la oleada final, las puertas se abren, las llamas de los braseros se
 
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|
-| **42%** | **Arma Épica o Legendaria** | Equipa o intercambia directamente al instante un arma de nivel alto (`acquireWeaponDirect`). |
+| **42%** | **Arma Épica o Legendaria** | Deja caer en el centro `(0, 0)` un arma de nivel alto (`dropWeaponOnFloor`) para inspeccionarla en la ficha inferior y decidir con `E`. |
 | **36%** | **Altar de Bendiciones (Rara+)** | Invoca un Altar de Bendiciones Rara+ en el centro `(0, 0)` de la arena. |
 | **22%** | **No recibir nada** | La arena se apaga tras la victoria sin conceder arma ni bendición adicional. |
 
@@ -133,7 +133,7 @@ Al derrotar a todos los Élites, las puertas se desbloquean, las balizas se apag
 | Probabilidad | Recompensa | Detalle |
 |---:|---|---|
 | **20%** | **Vida (`♥`)** | Genera 1 Poción de Vida en el suelo (`+2 ♥`) + 2 orbes de corazón (`+1 ♥` c/u). |
-| **24%** | **Arma Divina** | Entrega un arma de nivel superior (`biomeIndex + 1`) equipada o intercambiada directamente al instante. |
+| **24%** | **Arma Divina** | Deja caer en el suelo un arma de nivel superior (`biomeIndex + 1`) con su ficha resumida inferior para tomarla o cambiarla con `E`. |
 | **20%** | **Monedas (`🪙`)** | Estallido de **`22–42 🪙`** monedas de incursión repartidas en 6 paquetes. |
 | **20%** | **Maná (`✦`)** | Estallido de **`70–130 ✦`** puntos de maná repartidos en 6 orbes violeta. |
 | **16%** | **Nada** | La cámara se apaga entre humo violeta sin conceder premio adicional. |

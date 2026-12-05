@@ -31,14 +31,15 @@ El subtotal base se multiplica por el producto acumulado de modificadores activo
 
 ---
 
-## 2. Sistema de 2 Ranuras, Toma Directa e Intercambio Instantáneo
+## 2. Sistema de 2 Ranuras, Ficha Resumida Inferior y Toma Directa
 
 - Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (siempre coste `0` de maná) y la **Ranura 2 vacía**.
 - Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
-- **Toma e intercambio directo al instante (`equipWeaponDirect` / `acquireWeaponDirect`)**: al recoger un arma del suelo con `E` o al obtener un arma de Cofre, Cofre de Jefe, Mercader, Altar de Riesgo, Desafío de Sangre o Cámara de Élites, el juego **no interrumpe el combate con modales**:
-  - **Si alguna mano está libre**: el arma se equipa **automáticamente en la mano vacía** y pasa a ser tu arma activa (`Tomar: <arma> (<rareza> · <daño> dmg · <maná>)`).
-  - **Si ambas manos están ocupadas**: el arma nueva **se intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada físicamente en el suelo (`Cambiar: <arma> (<daño> dmg · ⇄ <arma en mano>)`).
-- **Armas caídas utilizables**: cualquier arma reemplazada queda flotando en el suelo con su aro de rareza y puede volver a intercambiarse al instante con `E` (persiste al salir y regresar a la sala).
+- **Caída al suelo primero (`dropWeaponOnFloor`)**: cualquier arma obtenida de Cofres (normales o de Jefe), compras del Mercader, Altar de Riesgo, Desafío de Sangre o Cámara de Élites **cae siempre primero al suelo** para nunca reemplazar tus armas sin tu consentimiento.
+- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, 4 estadísticas clave (`Daño`, `Cadencia`, `Maná`, `Crít%`) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
+- **Toma e intercambio directo con `[E]` (`equipWeaponDirect` / `acquireWeaponDirect`)**:
+  - **Si alguna mano está libre**: el arma entra **automáticamente en la mano vacía** y pasa a ser tu arma activa.
+  - **Si ambas manos están ocupadas**: se **intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada flotando en el suelo utilizable en cualquier momento (persiste al salir y regresar a la sala).
 
 ---
 
@@ -120,14 +121,14 @@ Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se de
 
 | Resultado | Probabilidad | Contenido |
 |---|---:|---|
-| **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (equipada directamente en la mano libre o intercambiada con el arma activa). |
+| **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (cae primero al suelo con ficha resumida inferior para tomarla o cambiarla con `E`). |
 | **Poción de Vida** | **26%** | Frasco rojo en el suelo (`E` para beber: `+2 ♥`). |
 | **Poción de Maná** | **24%** | Frasco violeta en el suelo (`E` para beber: `+85 ✦`). |
 | **Tesoro Arcano** | **20%** | 4 orbes de maná (`5–9 ✦` c/u) y 3 paquetes de monedas (`5–8 🪙` c/u). |
 
 ### Cofre de Jefe (`isBossChest === true`)
 - Aparece siempre al derrotar a un Jefe Titán.
-- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`), equipada o intercambiada directamente al instante.
+- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`), que cae al suelo frente al cofre mostrando su ficha resumida inferior para decidir con `E`.
 
 ### Fuente Sagrada (Salas del Tesoro de pisos `X-3`)
 - Un solo uso por piso (`E` para activar): restaura **`+2 ♥` de Vida** (sin superar la Vida Máxima actual), rellena el **Escudo al máximo** y otorga **`+80 ✦` de Maná**.
