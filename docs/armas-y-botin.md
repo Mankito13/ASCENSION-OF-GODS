@@ -22,6 +22,7 @@ Al morir o lograr la victoria, el juego presenta el **desglose transparente** en
 | **Enemigos derrotados** (`enemiesSlain`) | **`× 2 ◈`** por enemigo |
 | **Salas de Combate / Portal despejadas** (`combatRoomsCleared`) | **`× 12 ◈`** por sala |
 | **Salas de Desafío de Sangre superadas** (`challengeRoomsCleared`) | **`× 28 ◈`** por desafío |
+| **Cámaras de Élites superadas** (`eliteRoomsCleared`) | **`× 24 ◈`** por cámara |
 | **Jefes Titanes vencidos** (`bossesDefeated`) | **`× 75 ◈`** por jefe |
 | **Bono de Victoria (Campaña)** / **Torre Infinita** | **`+120 ◈`** (Victoria) / **`Piso × 15 ◈`** (Torre) |
 
@@ -30,12 +31,14 @@ El subtotal base se multiplica por el producto acumulado de modificadores activo
 
 ---
 
-## 2. Sistema de 2 Ranuras y Armas en el Suelo
+## 2. Sistema de 2 Ranuras, Toma Directa e Intercambio Instantáneo
 
 - Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (siempre coste `0` de maná) y la **Ranura 2 vacía**.
 - Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
-- **Inspección y comparación**: al abrir un arma de cofre, comprarla al Mercader, ganarla en el Altar/Desafío o inspeccionar un arma del suelo con `E`, se abre un modal comparativo que enfrenta el arma encontrada contra el arma en mano mostrando flechas verdes (`▲`) y rojas (`▼`) de daño, cadencia, coste de maná, probabilidad crítica y alcance.
-- **Armas caídas utilizables**: si reemplazas el arma que llevas en mano (o si rechazas el arma recién obtenida), el arma descartada queda físicamente **flotando en el suelo** con su aro de rareza y puede volver a inspeccionarse y equiparse en cualquier momento (y persiste al salir y regresar a la sala).
+- **Toma e intercambio directo al instante (`equipWeaponDirect` / `acquireWeaponDirect`)**: al recoger un arma del suelo con `E` o al obtener un arma de Cofre, Cofre de Jefe, Mercader, Altar de Riesgo, Desafío de Sangre o Cámara de Élites, el juego **no interrumpe el combate con modales**:
+  - **Si alguna mano está libre**: el arma se equipa **automáticamente en la mano vacía** y pasa a ser tu arma activa (`Tomar: <arma> (<rareza> · <daño> dmg · <maná>)`).
+  - **Si ambas manos están ocupadas**: el arma nueva **se intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada físicamente en el suelo (`Cambiar: <arma> (<daño> dmg · ⇄ <arma en mano>)`).
+- **Armas caídas utilizables**: cualquier arma reemplazada queda flotando en el suelo con su aro de rareza y puede volver a intercambiarse al instante con `E` (persiste al salir y regresar a la sala).
 
 ---
 
@@ -56,7 +59,7 @@ Todas cuestan **0 Maná** (garantizando combate continuo incluso cuando escasea 
 
 ## 4. Catálogo de Armas Divinas de Cofre (`CHEST_WEAPONS`)
 
-Las armas encontradas en cofres, Mercader, Altar o Desafío de Sangre consumen maná por disparo y poseen efectos especiales únicos.
+Las armas encontradas en cofres, Mercader, Altar, Desafío de Sangre o Cámara de Élites consumen maná por disparo y poseen efectos especiales únicos.
 
 | Arma | Rareza | Tipo | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---|---:|---:|---:|---:|---:|---|
@@ -92,7 +95,7 @@ Los drops de maná y monedas en enemigos normales y élites se tiran **de forma 
 |---|---:|---:|---|
 | **Enemigo normal** | **`0 – 4 🪙`** *(puede ser 0)* | **`0 – 4 ✦`** *(puede ser 0)* | `14%` Corazón (`+1 ♥`) si estás herido. *(Aporta `+2 ◈` al final de la run).* |
 | **Enemigo grande / Élite** | **`0 – 7 🪙`** *(puede ser 0)* | **`0 – 7 ✦`** *(puede ser 0)* | `14%` Corazón (`+1 ♥`) si estás herido. *(Aporta `+2 ◈` al final de la run).* |
-| **Jefe Titán** | **`25 – 45 🪙`** *(garantizado en 5 monedas)* | **`80 – 120 ✦`** *(garantizado en 6 orbes)* | `+2 ♥`, Cofre de Jefe y Altar de Bendiciones Rara+/Épica+. *(Aporta `+75 ◈` al final de la run).* |
+| **Jefe Titán** | **`25 – 45 🪙`** *(garantizado en 5 monedas)* | **`80 – 120 ✦`** *(garantizado en 6 orbes)* | `+2 ♥`, Cofre de Jefe garantizado y Altar de Bendiciones Rara+/Épica+ en pisos `1-3` y `2-3`. *(Aporta `+75 ◈` al final de la run).* |
 
 ### Estructuras Destructibles de Salas Especiales (`damageStructure` en `src/entities/combat.js`)
 
@@ -117,14 +120,14 @@ Aparece en salas del tesoro (desbloqueado), en el 55% de salas de combate (se de
 
 | Resultado | Probabilidad | Contenido |
 |---|---:|---|
-| **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (abre modal comparativo). |
+| **Arma Divina** | **30%** | Arma aleatoria escalada al bioma actual (equipada directamente en la mano libre o intercambiada con el arma activa). |
 | **Poción de Vida** | **26%** | Frasco rojo en el suelo (`E` para beber: `+2 ♥`). |
 | **Poción de Maná** | **24%** | Frasco violeta en el suelo (`E` para beber: `+85 ✦`). |
 | **Tesoro Arcano** | **20%** | 4 orbes de maná (`5–9 ✦` c/u) y 3 paquetes de monedas (`5–8 🪙` c/u). |
 
 ### Cofre de Jefe (`isBossChest === true`)
 - Aparece siempre al derrotar a un Jefe Titán.
-- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`).
+- **100% garantiza un Arma Divina** de nivel superior (`biomeIndex + 1`), equipada o intercambiada directamente al instante.
 
 ### Fuente Sagrada (Salas del Tesoro de pisos `X-3`)
 - Un solo uso por piso (`E` para activar): restaura **`+2 ♥` de Vida** (sin superar la Vida Máxima actual), rellena el **Escudo al máximo** y otorga **`+80 ✦` de Maná**.

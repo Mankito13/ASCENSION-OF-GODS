@@ -22,6 +22,7 @@ import {
   createBlessingAltarMesh,
   createRiskAltarMesh,
   createBloodChallengeSealMesh,
+  createEliteChamberSealMesh,
   createManaStructureMesh,
   createGoldStatueMesh,
   createToonMat,
@@ -424,6 +425,7 @@ export class DungeonRoom {
       roomNode.type === ROOM_TYPES.SHOP ||
       roomNode.type === ROOM_TYPES.ALTAR ||
       roomNode.type === ROOM_TYPES.CHALLENGE ||
+      roomNode.type === ROOM_TYPES.ELITE_TRAP ||
       roomNode.type === ROOM_TYPES.MANA_ROOM ||
       roomNode.type === ROOM_TYPES.GOLD_ROOM
     ) {
@@ -600,6 +602,7 @@ export class DungeonRoom {
       roomNode.type === ROOM_TYPES.SHOP ||
       roomNode.type === ROOM_TYPES.ALTAR ||
       roomNode.type === ROOM_TYPES.CHALLENGE ||
+      roomNode.type === ROOM_TYPES.ELITE_TRAP ||
       roomNode.type === ROOM_TYPES.MANA_ROOM ||
       roomNode.type === ROOM_TYPES.GOLD_ROOM;
     const crateCandidates = this.isBossRoom
@@ -691,13 +694,15 @@ export class DungeonRoom {
       };
     }
 
-    // 8b) Special Rooms: Shop, Risk Altar, Blood Challenge, Mana Chamber & Gold Chamber
+    // 8b) Special Rooms: Shop, Risk Altar, Blood Challenge, Elite Chamber, Mana Chamber & Gold Chamber
     if (roomNode.type === ROOM_TYPES.SHOP) {
       this._buildShopRoom(biomeIndex, roomNode, floorDepth, ownedBlessingIds);
     } else if (roomNode.type === ROOM_TYPES.ALTAR) {
       this._buildRiskAltarRoom(roomNode);
     } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
       this._buildChallengeRoom(roomNode);
+    } else if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
+      this._buildEliteTrapRoom(roomNode);
     } else if (roomNode.type === ROOM_TYPES.MANA_ROOM) {
       this._buildStructureRoom(roomNode, 'mana');
     } else if (roomNode.type === ROOM_TYPES.GOLD_ROOM) {
@@ -932,6 +937,19 @@ export class DungeonRoom {
       dimmed: false,
     };
     if (this.cleared || roomNode.challengeData?.resolved) {
+      this.dimChallengeSeal();
+    }
+  }
+
+  _buildEliteTrapRoom(roomNode) {
+    const sealMesh = createEliteChamberSealMesh();
+    this.group.add(sealMesh);
+    this.challengeSeal = {
+      mesh: sealMesh,
+      pillars: sealMesh.userData.pillarCoords || [],
+      dimmed: false,
+    };
+    if (this.cleared || roomNode.eliteTrapData?.resolved) {
       this.dimChallengeSeal();
     }
   }

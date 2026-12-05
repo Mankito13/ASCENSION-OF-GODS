@@ -189,6 +189,7 @@ export const ROOM_TYPES = {
   SHOP: 'shop',
   ALTAR: 'altar',
   CHALLENGE: 'challenge',
+  ELITE_TRAP: 'elite_trap',
   MANA_ROOM: 'mana_room',
   GOLD_ROOM: 'gold_room',
   PORTAL: 'portal',

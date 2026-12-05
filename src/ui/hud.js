@@ -272,6 +272,12 @@ export class HUDManager {
       const wTot = Math.max(2, roomTotalWaves || 2);
       this.elRoomStatus.textContent = `🔒 ⚔ Desafío ${wNum}/${wTot} (${remaining})`;
       this.elRoomStatus.classList.remove('cleared');
+    } else if (rType === ROOM_TYPES.ELITE_TRAP && !dungeon.cleared) {
+      const wNum = Math.max(1, roomWave || 1);
+      const wTot = Math.max(1, roomTotalWaves || 1);
+      this.elRoomStatus.textContent =
+        wTot > 1 ? `🔒 ♛ Élites ${wNum}/${wTot} (${remaining})` : `🔒 ♛ Élites (${remaining})`;
+      this.elRoomStatus.classList.remove('cleared');
     } else if (!dungeon.cleared && !dungeon.isBossRoom && roomTotalWaves > 1) {
       const wNum = Math.max(1, roomWave || 1);
       this.elRoomStatus.textContent = `🔒 ⚔ Ol.${wNum}/${roomTotalWaves} (${remaining})`;
@@ -292,6 +298,8 @@ export class HUDManager {
           ? '♦ Altar'
           : rType === ROOM_TYPES.CHALLENGE
           ? '✓ Desafío'
+          : rType === ROOM_TYPES.ELITE_TRAP
+          ? '✓ Élites'
           : rType === ROOM_TYPES.MANA_ROOM
           ? '✦ Maná'
           : rType === ROOM_TYPES.GOLD_ROOM
@@ -511,6 +519,10 @@ export class HUDManager {
         fill = '#8f1d32';
         icon = '⚔';
         iconCol = '#ffd166';
+      } else if (r.type === ROOM_TYPES.ELITE_TRAP) {
+        fill = '#8c4710';
+        icon = '♛';
+        iconCol = '#ffe066';
       } else if (r.type === ROOM_TYPES.MANA_ROOM) {
         fill = '#583296';
         icon = '✦';

@@ -56,8 +56,9 @@ export class FloorMap {
       shopItems: null,        // Merchant pedestals state for SHOP rooms
       altarData: null,        // Risk Altar state { used } for ALTAR rooms
       challengeData: null,    // Blood Challenge multi-wave state { wave, totalWaves, resolved } for CHALLENGE rooms
+      eliteTrapData: null,    // Elite + Dense Traps room state { wave, totalWaves, resolved } for ELITE_TRAP rooms
       structureData: null,    // Destructible Mana Crystal / Gold Statue state { kind, alive }
-      totalWaves: null,       // Rolled wave count (1–4 COMBAT/PORTAL, 2–4 CHALLENGE)
+      totalWaves: null,       // Rolled wave count (1–4 COMBAT/PORTAL, 2–4 CHALLENGE, 1–2 ELITE_TRAP)
       blessingAltarData: null,// Blessing Altar state { x, z, used, minRarity }
       healShrineUsed: false,
       hasHealShrine: false,
@@ -145,6 +146,7 @@ export class FloorMap {
       { type: ROOM_TYPES.SHOP, chance: 0.58, cleared: true },
       { type: ROOM_TYPES.ALTAR, chance: 0.48, cleared: true },
       { type: ROOM_TYPES.CHALLENGE, chance: 0.54, cleared: false },
+      { type: ROOM_TYPES.ELITE_TRAP, chance: 0.44, cleared: false },
       { type: ROOM_TYPES.MANA_ROOM, chance: 0.42, cleared: true },
       { type: ROOM_TYPES.GOLD_ROOM, chance: 0.42, cleared: true },
     ].sort(() => Math.random() - 0.5);
@@ -158,6 +160,8 @@ export class FloorMap {
       node.cleared = sd.cleared;
       if (sd.type === ROOM_TYPES.CHALLENGE) {
         node.challengeData = { wave: 0, totalWaves: null, resolved: false };
+      } else if (sd.type === ROOM_TYPES.ELITE_TRAP) {
+        node.eliteTrapData = { wave: 0, totalWaves: null, resolved: false };
       } else if (sd.type === ROOM_TYPES.MANA_ROOM) {
         node.structureData = { kind: 'mana', alive: true };
       } else if (sd.type === ROOM_TYPES.GOLD_ROOM) {

@@ -733,6 +733,12 @@ export class ScreenManager {
           val: `+${b.challengePts} ◈`,
         });
       }
+      if (b.eliteRoomsCleared > 0) {
+        rows.push({
+          label: `Cámaras de Élites (${b.eliteRoomsCleared} × 24)`,
+          val: `+${b.elitePts} ◈`,
+        });
+      }
       if (b.bossesDefeated > 0) {
         rows.push({
           label: `Jefes Titanes (${b.bossesDefeated} × 75)`,

@@ -609,6 +609,59 @@ export class EnemyManager {
     return { count: spawnedPoints.length, points: spawnedPoints, spawnKeys };
   }
 
+  /**
+   * Computes wave enemy count for the Cámara de Élites special room (1–2 waves of 100% Elites).
+   */
+  computeEliteChamberWaveCount(biomeIndex, waveNum, diffSettings, prevWaveCount = 0) {
+    const extra = Math.floor((diffSettings.extraEnemies || 0) / 2);
+    const minC = Math.max(3, 2 + biomeIndex + (waveNum > 1 ? 1 : 0) + extra);
+    const maxC = minC + 1;
+    let count = randInt(minC, maxC);
+    if (prevWaveCount > 0 && count === prevWaveCount) {
+      count = count < maxC ? count + 1 : Math.max(3, count - 1);
+    }
+    return count;
+  }
+
+  /**
+   * Spawns a wave of strictly 100% Elite enemies from the current biome for the Cámara de Élites (`ELITE_TRAP`).
+   */
+  spawnEliteChamberWave(dungeon, biomeIndex, waveNum, diffSettings, playerPos = null, opts = {}) {
+    this.clearAll();
+    const { prevSpawnKeys = null, prevWaveCount = 0, preselectedPoints = null } = opts;
+
+    const biome = getBiome(biomeIndex);
+    const elites = biome.enemyPool.filter((e) => ENEMY_TYPES[e.id]?.isElite);
+    const pool = elites.length > 0 ? elites : biome.enemyPool;
+
+    const desiredCount =
+      preselectedPoints && preselectedPoints.length > 0
+        ? preselectedPoints.length
+        : this.computeEliteChamberWaveCount(biomeIndex, waveNum, diffSettings, prevWaveCount);
+
+    const points = this._resolveFinalSpawnPoints(
+      dungeon,
+      desiredCount,
+      playerPos,
+      prevSpawnKeys,
+      preselectedPoints
+    );
+
+    const spawnKeys = new Set();
+    const spawnedPoints = [];
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      // Alternate across biome elite variants so players face a diverse squad (Melee Elite + Ranged/Caster Elite)
+      const chosenEntry = i < pool.length ? pool[i % pool.length] : pickRandom(pool);
+      const def = ENEMY_TYPES[chosenEntry.id];
+      if (!def) continue;
+      this.enemies.push(new Enemy(def, pt.x, pt.z, diffSettings, biomeIndex, this.scene));
+      spawnKeys.add(this._pointKey(pt));
+      spawnedPoints.push(pt);
+    }
+    return { count: spawnedPoints.length, points: spawnedPoints, spawnKeys };
+  }
+
   getAliveCount() {
     let n = 0;
     for (const e of this.enemies) if (e.alive) n++;

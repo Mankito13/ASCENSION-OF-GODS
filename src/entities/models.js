@@ -2111,6 +2111,79 @@ export function createBloodChallengeSealMesh() {
 }
 
 /**
+ * Golden-Amber Elite & Traps Chamber Seal ("Cámara de Élites") for ELITE_TRAP special rooms.
+ * Distinct amber-gold hazard rune + 4 bronze spiked corner beacons so it reads unmistakably from Blood Challenge.
+ */
+export function createEliteChamberSealMesh() {
+  const g = new THREE.Group();
+
+  const outerGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.2, 6.2),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ffaa2b'),
+      transparent: true,
+      opacity: 0.80,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  outerGlow.rotation.x = -Math.PI / 2;
+  outerGlow.position.y = 0.06;
+
+  const innerDisc = new THREE.Mesh(
+    new THREE.RingGeometry(1.45, 1.88, 6),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd15c,
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  innerDisc.rotation.x = -Math.PI / 2;
+  innerDisc.position.y = 0.07;
+
+  // 4 outer bronze-gold elite warning beacons near room corners (leaves arena floor open for dense traps!)
+  const pillarOffsets = [
+    [-6.8, -4.4],
+    [6.8, -4.4],
+    [-6.8, 4.4],
+    [6.8, 4.4],
+  ];
+  const flames = [];
+  for (const [px, pz] of pillarOffsets) {
+    const pGroup = new THREE.Group();
+    const stand = buildPartMesh(
+      [
+        { g: PRIM.box(), c: 0x3b2d24, p: [0, 0.24, 0], s: [0.92, 0.48, 0.92] },
+        { g: PRIM.cyl(4, 0.44, 0.54), c: 0xb56d22, p: [0, 0.68, 0], s: [0.76, 0.44, 0.76] },
+        { g: PRIM.box(), c: 0xf4c85a, p: [0, 0.94, 0], s: [0.84, 0.14, 0.84] },
+      ],
+      0.044
+    );
+    const crownGem = buildPartMesh(
+      [{ g: PRIM.octa(), c: 0xffbe3b, p: [0, 0.36, 0], s: [0.44, 0.62, 0.44] }],
+      0.036,
+      false,
+      0xff9f1c,
+      0.55
+    );
+    crownGem.position.y = 0.96;
+    pGroup.add(stand, crownGem);
+    pGroup.position.set(px, 0, pz);
+    g.add(pGroup);
+    flames.push(crownGem);
+  }
+
+  g.add(outerGlow, innerDisc);
+  g.userData.outerGlow = outerGlow;
+  g.userData.innerDisc = innerDisc;
+  g.userData.flames = flames;
+  g.userData.pillarCoords = pillarOffsets;
+  return g;
+}
+
+/**
  * Helper: Floating HP Bar above destructible room structures (Mana Crystal / Gold Statue).
  */
 function createStructureHpBar(yOffset = 3.25, fillHex = 0xa57bff) {

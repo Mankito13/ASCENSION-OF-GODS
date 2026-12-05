@@ -19,18 +19,19 @@
   - Generación aleatoria de grafos conectados de `7–10` salas con minimapa con niebla de guerra, cierre de puertas en combate hasta limpiar todas las oleadas y persistencia del estado de cada sala visitada.
 - **Economía exigente de Doble Moneda y Esencia Divina por Desempeño**:
   - **Monedas de Incursión (`🪙 ORO`)**: única moneda visible en el HUD y dropeada durante la partida para comprar en el Mercader del Olimpo; se reinicia a `0` al morir o terminar la run.
-  - **Esencia Divina (`◈ ESENCIA`)**: **nunca cae como botín durante la partida**; se calcula con desglose transparente al finalizar la incursión según **enemigos derrotados (`×2 ◈`)**, **salas de combate/portal despejadas (`×12 ◈`)**, **Desafíos de Sangre (`×28 ◈`)**, **Jefes Titanes (`×75 ◈`)** y **bono de Victoria (`+120 ◈`) o Torre (`Piso × 15 ◈`)**, multiplicado por Dificultad, Tormento, Torre y *Sifón de Almas*.
-  - **Drops tácticos**: cajas destructibles con posibilidad de estar **vacías** (`38%`), soltar `2–8 ✦` maná (`26%`) o `2–6 🪙` monedas (`24%`); enemigos normales sueltan `0–4 🪙` y `0–4 ✦`, élites `0–7 🪙` y `0–7 ✦`, y los **Jefes Titanes garantizan `80–120 ✦` de maná y `25–45 🪙` monedas**.
-- **Bendiciones Divinas por Incursión y 5 Salas Especiales Probabilísticas**:
-  - **12 Bendiciones por incursión** elegidas 1 entre 3 en Altares de Bendiciones (Portal, Jefe, Altar de Riesgo o Desafío de Sangre) y visibles en el HUD.
+  - **Esencia Divina (`◈ ESENCIA`)**: **nunca cae como botín durante la partida**; se calcula con desglose transparente al finalizar la incursión según **enemigos derrotados (`×2 ◈`)**, **salas de combate/portal despejadas (`×12 ◈`)**, **Desafíos de Sangre (`×28 ◈`)**, **Cámaras de Élites (`×24 ◈`)**, **Jefes Titanes (`×75 ◈`)** y **bono de Victoria (`+120 ◈`) o Torre (`Piso × 15 ◈`)**, multiplicado por Dificultad, Tormento, Torre y *Sifón de Almas*.
+  - **Drops tácticos y Toma Directa de Armas**: cajas destructibles con posibilidad de estar **vacías** (`38%`), soltar `2–8 ✦` maná (`26%`) o `2–6 🪙` monedas (`24%`); enemigos normales sueltan `0–4 🪙` y `0–4 ✦`, élites `0–7 🪙` y `0–7 ✦`, y los **Jefes Titanes garantizan `80–120 ✦` de maná y `25–45 🪙` monedas**. Al recoger o recibir un arma se equipa **automáticamente en la mano libre** o se **intercambia directamente con el arma activa** (sin pausas de modal, dejando la reemplazada en el suelo).
+- **Bendiciones Divinas por Incursión y 6 Salas Especiales Probabilísticas**:
+  - **12 Bendiciones por incursión** elegidas 1 entre 3; los **Altares de Bendiciones de fin de nivel aparecen exactamente 5 veces por incursión** en los niveles **`1-2`**, **`1-3`**, **`2-2`**, **`2-3`** y **`3-2`** (y también pueden aparecer en Mercader, Altar de Riesgo o Desafío de Sangre).
   - **Mercader del Olimpo (`SHOP`, 58% por piso)**: acepta solo `🪙 ORO` con precios que inflan por profundidad de piso; con un 52% de probabilidad ofrece **1 única bendición al azar** visible por su icono sobre el pedestal (se adquiere directamente sin lista de elección).
   - **Altar de Riesgo (`ALTAR`, 48% por piso)**: *Pacto de Sangre Permanente* que reduce **`-1 ♥` tu Vida Máxima de forma irreversible** toda la run (`6 → 5 → 4...`) a cambio de grandes recompensas… o un `22%` de **no recibir nada**.
   - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **`2–4` oleadas élite progresivas**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
+  - **Cámara de Élites (`ELITE_TRAP`, 44% por piso)**: sala especial de alto riesgo con **100% enemigos Élite (`1–2` oleadas)** y **mayor densidad de trampas (`6–7` base)**; al superarla recompensa con **Vida (`20%`), Arma (`24%`), Monedas (`20%`), Maná (`20%`) o Nada (`16%`)**.
   - **Cámara de Maná (`MANA_ROOM`, 42% por piso)** y **Cámara de Oro (`GOLD_ROOM`, 42% por piso)**: salas seguras sin enemigos ni trampas que albergan monumentos destructibles — un **Cristal de Maná** (`110 HP`, suelta **`80–180 ✦`**) y una **Estatua de Oro** (`120 HP`, suelta **`20–50 🪙`**).
 - **9 Trampas interactivas (generales, por bioma y refuerzos de oleada)**:
   - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* y *Runa Explosiva*.
   - **Exclusivas por bioma**: *Obelisco Solar Giratorio* y *Sello de Rayo Celestial* (Olimpo), *Vaina de Esporas Tóxicas* y *Raíces Espinosas* (Bosque), *Géiser de Magma* y *Sierra de Obsidiana en Riel* (Forja).
-  - Dañan tanto al jugador como a enemigos; varias son destructibles, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
+  - Dañan tanto al jugador como a enemigos; varias son destructibles, aparecen en **mayor densidad en las Cámaras de Élites**, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
 - **Game Feel, legibilidad en combate y 60 FPS**:
   - Halos hostiles en proyectiles enemigos, telegraph de suelo en embestidas de jefes, marcas de fase `30%/60%` en barra de jefe, micro *hit-stop*, destellos de disparo, rotura de escudo cristalina, pulso de vida crítica y racha de bajas rápidas (`🔥 ×N RACHA`), todo sobre Web Audio procedural y *object pooling*.
 
@@ -126,6 +127,6 @@ http://localhost:8080
 - **Clic Derecho / Espacio**: activar Habilidad Divina.
 - **Q / Tab / Rueda del ratón / 1-2**: intercambiar entre las 2 armas equipadas.
 - **1 / 2 / 3** *(en Altar de Bendiciones)*: seleccionar rápidamente una de las 3 bendiciones.
-- **E / F**: abrir cofres, comprar en el Mercader del Olimpo (`🪙`), activar Altares de Bendiciones y de Riesgo, beber pociones del suelo, inspeccionar armas caídas, activar fuentes sagradas o entrar en portales.
+- **E / F**: abrir cofres, comprar en el Mercader del Olimpo (`🪙`), activar Altares de Bendiciones y de Riesgo, beber pociones del suelo, tomar o intercambiar armas caídas al instante, activar fuentes sagradas o entrar en portales.
 - **Esc**: menú de pausa / cerrar modal.
 - **Táctil**: controles virtuales adaptativos automáticos en pantallas táctiles.

@@ -2,7 +2,7 @@
 
 > **Fuentes en código**: `src/data/blessings.js`, `src/world/floorMap.js`, `src/world/dungeon.js`, `src/entities/models.js`, `src/entities/player.js`, `src/entities/combat.js`, `src/entities/enemiesAI.js`, `src/core/game.js`, `src/ui/screens.js`, `src/ui/hud.js`
 
-Este sistema combina las **Bendiciones Divinas por Incursión** con cinco **Salas Especiales probabilísticas** generadas en el grafo de cada piso: el **Mercader del Olimpo (`SHOP`)**, el **Altar de Riesgo (`ALTAR`)**, la **Sala del Desafío de Sangre (`CHALLENGE`)**, la **Cámara de Maná (`MANA_ROOM`)** y la **Cámara de Oro (`GOLD_ROOM`)**.
+Este sistema combina las **Bendiciones Divinas por Incursión** con seis **Salas Especiales probabilísticas** generadas en el grafo de cada piso: el **Mercader del Olimpo (`SHOP`)**, el **Altar de Riesgo (`ALTAR`)**, la **Sala del Desafío de Sangre (`CHALLENGE`)**, la **Cámara de Élites (`ELITE_TRAP`)**, la **Cámara de Maná (`MANA_ROOM`)** y la **Cámara de Oro (`GOLD_ROOM`)**.
 
 ---
 
@@ -11,8 +11,9 @@ Este sistema combina las **Bendiciones Divinas por Incursión** con cinco **Sala
 Las bendiciones se almacenan únicamente en el estado temporal del jugador (`player.blessings` y `player.blessingIds`), sin modificar el guardado permanente en `localStorage`.
 
 ### Cómo se obtienen
-- **Altar de Bendiciones en Sala del Portal (`X-1`, `X-2`)**: aparece junto al portal al despejar todas las oleadas de la sala (selector 1 de 3 de cualquier rareza).
-- **Altar de Bendiciones de Jefe (`X-3`)**: aparece junto al Cofre de Jefe al derrotar al titán del bioma (**Rara+**, o **Épica+** en Tormento V / Ciclo 2+ de Torre Infinita).
+- **Altares de Bendiciones de fin de nivel (exactamente 5 por incursión / por ciclo de 9 pisos)**: controlados por `shouldSpawnEndOfLevelBlessingAltar()` en `src/core/game.js`, aparecen **únicamente** en los niveles **`1-2`**, **`1-3`**, **`2-2`**, **`2-3`** y **`3-2`** (los pisos **`1-1`**, **`2-1`**, **`3-1`** y **`3-3`** no generan altar al final del nivel):
+  - **Sala del Portal (`1-2`, `2-2`, `3-2`)**: aparece junto al portal al despejar todas las oleadas (selector 1 de 3 de cualquier rareza).
+  - **Arena de Jefe (`1-3`, `2-3`)**: aparece junto al Cofre de Jefe al derrotar al titán del bioma (**Rara+**, o **Épica+** en Tormento V / Ciclo 2+ de Torre Infinita).
 - **Mercader del Olimpo (`SHOP`)**: con un **52% de probabilidad** aparece **una única bendición al azar** exhibida directamente por su icono en el pedestal derecho (se compra con Monedas de Incursión `🪙` sin abrir lista de elección).
 - **Altar de Riesgo (`ALTAR`)**: posible recompensa en *Pacto de Sangre* (`32%`, selector 1 de 3 Rara+).
 - **Sala del Desafío de Sangre (`CHALLENGE`)**: posible recompensa tras superar las `2–4` oleadas élite (`36%`, invoca un Altar de Bendiciones Rara+ en el centro).
@@ -58,9 +59,9 @@ Sala lateral segura dedicada al intercambio táctico durante la incursión.
 | Pedestal | Artículo | Coste base (`× priceScale`) | Comportamiento al comprar |
 |---|---|---:|---|
 | Izquierdo | **Elíxir del Olimpo** | `15 🪙` | Cura `+2 ♥`, rellena el Escudo al máximo y otorga `+40 ✦` de maná. |
-| Central | **Arma Divina escalada al bioma** | `24` (Común) / `32` (Rara) / `40` (Épica) / `48` (Legendaria) `🪙` | Muestra su modelo 3D girando sobre el pedestal; al comprar abre `#modal-chest` (si se declina, cae al suelo utilizable). |
+| Central | **Arma Divina escalada al bioma** | `24` (Común) / `32` (Rara) / `40` (Épica) / `48` (Legendaria) `🪙` | Muestra su modelo 3D girando sobre el pedestal; al comprar se equipa **al instante** en la mano vacía o se intercambia directamente con el arma activa (dejando la reemplazada en el suelo). |
 | Derecho *(52% prob.)* | **1 Bendición Divina única al azar** | `26` (Común) / `32` (Rara) / `38` (Épica) / `46` (Legendaria) `🪙` | **No aparece en todas las tiendas.** Cuando sale, muestra el **icono exacto de esa única bendición** flotando sobre el pedestal (`createBlessingIconPlaqueMesh`); comprarla la otorga directamente al instante (**sin lista de 3 opciones**). |
-| Derecho *(48% alternativo)* | **Frasco de Maná Supremo (`55%`)** o **Cofre Misterioso (`45%`)** | `14 🪙` (Maná) / `20 🪙` (Cofre) | El Frasco otorga `+95 ✦` instantáneos; el Cofre Misterioso rueda entre un arma del bioma (`36%`), pociones dobles de vida + maná (`32%`) o una bolsa de `18 + 6 × bioma 🪙` + `+55 ✦` (`32%`). |
+| Derecho *(48% alternativo)* | **Frasco de Maná Supremo (`55%`)** o **Cofre Misterioso (`45%`)** | `14 🪙` (Maná) / `20 🪙` (Cofre) | El Frasco otorga `+95 ✦` instantáneos; el Cofre Misterioso rueda entre un arma del bioma equipada directamente (`36%`), pociones dobles de vida + maná (`32%`) o una bolsa de `18 + 6 × bioma 🪙` + `+55 ✦` (`32%`). |
 
 El estado `sold` de cada pedestal persiste en `roomNode.shopItems` al salir y regresar a la sala.
 
@@ -83,7 +84,7 @@ Sala especial de sacrificio irreversible presidida por un altar de obsidiana y r
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|
 | **32%** | **Bendición Divina (Rara+)** | Abre `#modal-blessing` con 3 bendiciones Raras o superiores. |
-| **28%** | **Arma Épica o Legendaria** | Rueda un arma de nivel alto (`biomeTier = 2`) y abre `#modal-chest`. |
+| **28%** | **Arma Épica o Legendaria** | Rueda un arma de nivel alto (`biomeTier = 2`) y la equipa directamente al instante (o la intercambia con tu arma activa dejando la reemplazada en el suelo). |
 | **18%** | **Bolsa del Olimpo (`+35 🪙` y Maná)** | Concede `+35 🪙` monedas de incursión inmediatas y una lluvia de 5 orbes de maná (`10 ✦` c/u). |
 | **22%** | **No recibir nada** | El altar devora tu corazón en silencio entre humo violeta y se apaga sin conceder recompensa. |
 
@@ -110,13 +111,36 @@ Al derrotar la oleada final, las puertas se abren, las llamas de los braseros se
 
 | Probabilidad | Resultado | Detalle |
 |---:|---|---|
-| **42%** | **Arma Épica o Legendaria** | Abre `#modal-chest` con un arma de nivel alto (`sourceType: 'challenge'`). |
+| **42%** | **Arma Épica o Legendaria** | Equipa o intercambia directamente al instante un arma de nivel alto (`acquireWeaponDirect`). |
 | **36%** | **Altar de Bendiciones (Rara+)** | Invoca un Altar de Bendiciones Rara+ en el centro `(0, 0)` de la arena. |
 | **22%** | **No recibir nada** | La arena se apaga tras la victoria sin conceder arma ni bendición adicional. |
 
 ---
 
-## 5. Cámara de Maná (`ROOM_TYPES.MANA_ROOM`) y Cámara de Oro (`ROOM_TYPES.GOLD_ROOM`)
+## 5. Cámara de Élites (`ROOM_TYPES.ELITE_TRAP`)
+
+Sala especial de alto riesgo que combina un **escuadrón 100% compuesto por enemigos Élite** con una **densidad de trampas superior** al resto de la mazmorra.
+
+### Reglas de generación y combate
+- **Aparición probabilística**: **44% de probabilidad** por piso (`floorMap.js`), preservando siempre al menos `≥ 2` salas puras de combate.
+- **Identificación visual**: icono `♛` dorado sobre casilla ámbar-bronce (`#8c4710`) en el minimapa, sello octagonal ámbar giratorio (`#ffaa2b`) en el suelo y 4 balizas de bronce-oro con llamas en las diagonales (`createEliteChamberSealMesh`), más etiqueta `🔒 ♛ Élites` en el HUD.
+- **Solo enemigos Élite (`spawnEliteChamberWave`)**: al entrar se sellan las puertas y se generan **1–2 oleadas** formadas exclusivamente por los enemigos Élite del bioma actual (`3–5` Élites por oleada, alternando variantes melee y a distancia/caster).
+- **Mayor cantidad de trampas (`traps.js`)**: inicia con **`6–7` trampas base** (+ `extraTraps` de Tormento/Torre), mezclando las 3 trampas generales y las 2 trampas exclusivas del bioma con espaciado compacto (`2.35 m`), y permite hasta `8` trampas destructibles activas si se despliega una segunda oleada.
+
+### Recompensas al despejarla (`_resolveEliteChamberVictory`)
+Al derrotar a todos los Élites, las puertas se desbloquean, las balizas se apagan, se suma **`+1` Cámara de Élites superada** (**`+24 ◈`** base en el cálculo de Esencia al finalizar la incursión) y se tira **1 de 5 recompensas posibles**:
+
+| Probabilidad | Recompensa | Detalle |
+|---:|---|---|
+| **20%** | **Vida (`♥`)** | Genera 1 Poción de Vida en el suelo (`+2 ♥`) + 2 orbes de corazón (`+1 ♥` c/u). |
+| **24%** | **Arma Divina** | Entrega un arma de nivel superior (`biomeIndex + 1`) equipada o intercambiada directamente al instante. |
+| **20%** | **Monedas (`🪙`)** | Estallido de **`22–42 🪙`** monedas de incursión repartidas en 6 paquetes. |
+| **20%** | **Maná (`✦`)** | Estallido de **`70–130 ✦`** puntos de maná repartidos en 6 orbes violeta. |
+| **16%** | **Nada** | La cámara se apaga entre humo violeta sin conceder premio adicional. |
+
+---
+
+## 6. Cámara de Maná (`ROOM_TYPES.MANA_ROOM`) y Cámara de Oro (`ROOM_TYPES.GOLD_ROOM`)
 
 Dos salas especiales **seguras y probabilísticas** (sin enemigos ni trampas) enfocadas en reabastecer recursos críticos de la incursión destruyendo monumentos centrales:
 
@@ -127,12 +151,12 @@ Dos salas especiales **seguras y probabilísticas** (sin enemigos ni trampas) en
 
 ### Mecánicas comunes (`dungeon.js`, `combat.js`, `player.js`)
 - **Distribución segura**: las puertas permanecen siempre abiertas (`cleared = true`), no aparecen enemigos ni trampas (`traps.js` excluye ambos tipos), y cuentan con 4 cajas y 4 arbustos decorativos en las esquinas.
-- **Interacción de combate completa**: reciben daño de ataques cuerpo a cuerpo (`_performMeleeSwing`), proyectiles (`_updateProjectiles`), rayos astrales (`fireAstralBeam`) y bombas/explosiones (`explodeArea`); cuentan con **autoapuntado de respaldo** en `Player._findNearestVisibleTarget` cuando no hay enemigos en la sala, destello de impacto blanco con sacudida, barra de vida flotante orientada a cámara y *hit-stop* + estallido de partículas al romperse.
+- **Interacción de combate completa**: reciben daño de ataques cuerpo a cuerpo (`_performMeleeSwing`), proyectiles (`_updateProjectiles`), rayos astrales (`fireAstralBeam`), relámpagos verticales (`strikeSkyLightning`) y bombas/explosiones (`explodeArea`); cuentan con **autoapuntado de respaldo** en `Player._findNearestVisibleTarget` cuando no hay enemigos en la sala, destello de impacto blanco con sacudida, barra de vida flotante orientada a cámara y *hit-stop* + estallido de partículas al romperse.
 - **Persistencia**: una vez destruida, `roomNode.structureData.alive = false` se conserva al salir y volver a entrar (mostrando únicamente el pedestal fracturado y el aviso de cámara agotada/saqueada).
 
 ---
 
-## 6. Constitución 3D de los elementos especiales (`src/entities/models.js`)
+## 7. Constitución 3D de los elementos especiales (`src/entities/models.js`)
 
 Todos los modelos siguen el estilo **low-poly cartoon facetado** con colores por vértice (`buildPartMesh`) y contorno azul marino oscuro (`#1b2633`):
 
@@ -142,6 +166,7 @@ Todos los modelos siguen el estilo **low-poly cartoon facetado** con colores por
 - **`createBlessingAltarMesh()`**: pedestal escalonado de mármol y oro con cristal flotante menta, halo dorado giratorio y sello rúnico aditivo en el suelo (`spawnBlessingAltar` en `dungeon.js`).
 - **`createRiskAltarMesh()`**: estrado de obsidiana violeta-oscuro, cáliz carmesí con borde dorado, dos cuernos rituales laterales, cristal rubí flotante y sello rúnico carmesí en el suelo.
 - **`createBloodChallengeSealMesh()`**: círculo rúnico carmesí aditivo (`6.8 m`), octógono interno rotatorio y 4 braseros de obsidiana y oro con llamas animadas en las diagonales (`(±5.8, ±3.6)`), que se extinguen al superar el desafío.
+- **`createEliteChamberSealMesh()`**: sello de advertencia octagonal ámbar-dorado (`#ffaa2b`, `7.0 m`) con núcleo rotatorio y 4 balizas rituales de bronce-oro en las diagonales exteriores (`(±6.8, ±4.4)`), que se atenúan al despejar la Cámara de Élites.
 - **`createManaStructureMesh()`**: pedestal octagonal de mármol e índigo, cúmulo central de 6 cristales amatista luminosos con 3 esquirlas orbitales flotantes, anillo rúnico violeta en el suelo y barra de vida flotante (`y = 3.65`).
 - **`createGoldStatueMesh()`**: estrado escalonado de mármol y bronce, ídolo dorado alado sosteniendo un orbe solar con corona radiante, halo dorado giratorio tras la cabeza, sello rúnico dorado en el suelo y barra de vida flotante (`y = 4.18`).
 

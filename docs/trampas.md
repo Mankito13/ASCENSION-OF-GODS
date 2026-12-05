@@ -90,17 +90,18 @@
 
 ## 4. Distribución inicial por tipo de sala (`_generateSpecs`)
 
-- **Salas `START`, `TREASURE`, `SHOP`, `ALTAR` y `CHALLENGE`**: `0` trampas iniciales al entrar (en `CHALLENGE`, pueden aparecer trampas destructibles durante las oleadas 2–4).
+- **Salas `START`, `TREASURE`, `SHOP`, `ALTAR`, `CHALLENGE`, `MANA_ROOM` y `GOLD_ROOM`**: `0` trampas iniciales al entrar (en `CHALLENGE`, pueden aparecer trampas destructibles durante las oleadas 2–4).
 - **Salas `COMBAT` y `PORTAL`**: `4` a `5` trampas (+ trampas extra en Tormento/Ciclo 2+) combinando las **2 trampas signature del bioma actual** + **2–3 trampas generales/del bioma**, respetando separación mínima de `2.8 m` entre trampas.
+- **Cámara de Élites (`ELITE_TRAP`)**: **alta densidad** con **`6` a `7` trampas iniciales** (+ `extraTraps` de Tormento/Ciclo 2+) combinando las 2 trampas exclusivas del bioma y las 3 trampas generales con espaciado compacto (`2.35 m`).
 - **Salas `BOSS`**: `2` trampas temáticas del bioma (+ hasta `2` extra en Tormento) colocadas en los flancos exteriores (nunca en el centro del jefe ni en las puertas).
 
 ---
 
 ## 5. Aparición aleatoria de trampas destructibles entre oleadas (`spawnWaveDestructibleTraps`)
 
-Al comenzar cada nueva oleada (**Oleada 2, 3 o 4**) dentro de una sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)** o **Desafío de Sangre (`CHALLENGE`)**, el motor puede desplegar nuevas trampas **exclusivamente destructibles**:
+Al comenzar cada nueva oleada (**Oleada 2, 3 o 4**) dentro de una sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **Desafío de Sangre (`CHALLENGE`)** o **Cámara de Élites (`ELITE_TRAP`)**, el motor puede desplegar nuevas trampas **exclusivamente destructibles**:
 
-- **Probabilidad y cantidad**: **65% de probabilidad** por oleada nueva de generar **`1` o `2` trampas destructibles al azar** (hasta un tope máximo de `6` trampas destructibles vivas por sala para evitar saturación).
+- **Probabilidad y cantidad**: **65% de probabilidad** por oleada nueva de generar **`1` o `2` trampas destructibles al azar** (hasta un tope máximo de `6` trampas destructibles vivas en salas estándar, o **`8`** dentro de una **Cámara de Élites**).
 - **Catálogo elegible por bioma**:
   - **Bioma 1 (Olimpo Solar)**: *Tótem Lanzadardos* (`dart_totem`), *Runa Explosiva* (`explosive_rune`) y *Obelisco Solar* (`solar_obelisk`).
   - **Bioma 2 (Bosque de Esporas)**: *Tótem Lanzadardos* (`dart_totem`), *Runa Explosiva* (`explosive_rune`) y *Vaina de Esporas* (`spore_pod`).

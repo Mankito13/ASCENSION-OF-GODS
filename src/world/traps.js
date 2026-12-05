@@ -818,8 +818,8 @@ export class TrapManager {
       return true;
     };
 
-    const tryPlaceSimple = (type) => {
-      const cell = pickFloorCell(2.85);
+    const tryPlaceSimple = (type, spacing = 2.85) => {
+      const cell = pickFloorCell(spacing);
       if (!cell) return false;
       const pos = dungeon.gridToWorld(cell.c, cell.r);
       specs.push({
@@ -841,10 +841,10 @@ export class TrapManager {
 
     const generalTraps = ['spikes', 'dart_totem', 'explosive_rune'];
 
-    const placeByType = (t) => {
+    const placeByType = (t, spacing = 2.85) => {
       if (t === 'obsidian_saw') return tryPlaceSaw();
       if (t === 'dart_totem') return tryPlaceDartTotem();
-      return tryPlaceSimple(t);
+      return tryPlaceSimple(t, spacing);
     };
 
     if (roomNode.type === ROOM_TYPES.BOSS) {
@@ -853,6 +853,28 @@ export class TrapManager {
       placeByType(biomeTraps[1]);
       for (let e = 0; e < Math.min(2, extraTraps); e++) {
         placeByType(e % 2 === 0 ? pickRandom(generalTraps) : pickRandom(biomeTraps));
+      }
+      return specs;
+    }
+
+    if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
+      // Cámara de Élites: dense trap gauntlet (6–7 base traps + Torment extraTraps) combining ALL general + biome traps!
+      const denseList = [
+        biomeTraps[0],
+        biomeTraps[1],
+        'spikes',
+        'dart_totem',
+        'explosive_rune',
+        pickRandom(biomeTraps),
+      ];
+      if (biomeIndex >= 1 || Math.random() < 0.65) {
+        denseList.push(pickRandom([...generalTraps, ...biomeTraps]));
+      }
+      for (let e = 0; e < extraTraps; e++) {
+        denseList.push(e % 2 === 0 ? pickRandom(biomeTraps) : pickRandom(generalTraps));
+      }
+      for (const type of denseList) {
+        placeByType(type, 2.35);
       }
       return specs;
     }
@@ -952,7 +974,7 @@ export class TrapManager {
    */
   spawnWaveDestructibleTraps(dungeon, biomeIndex, playerPos, game, forceRoll = null) {
     const livingDestructible = this.traps.filter((t) => t.alive && t.def.destructible).length;
-    const maxCap = 6;
+    const maxCap = dungeon.roomNode?.type === ROOM_TYPES.ELITE_TRAP ? 8 : 6;
     if (livingDestructible >= maxCap) return 0;
 
     // 65% chance per new wave to deploy 1–2 random destructible traps!

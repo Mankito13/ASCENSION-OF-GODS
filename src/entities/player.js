@@ -308,6 +308,25 @@ export class Player {
     this._refreshWeaponVisual();
   }
 
+  /**
+   * Direct weapon acquisition:
+   * - If either hand slot is empty, automatically equips into that empty hand and activates it!
+   * - If both hands are occupied, swaps directly with the currently held weapon (`activeSlot`) and returns the discarded weapon.
+   */
+  equipWeaponDirect(newWeapon) {
+    const emptySlot = !this.weapons[0] ? 0 : !this.weapons[1] ? 1 : -1;
+    if (emptySlot !== -1) {
+      this.weapons[emptySlot] = { ...newWeapon };
+      this.activeSlot = emptySlot;
+      this._refreshWeaponVisual();
+      return { action: 'equipped_empty', slot: emptySlot, discarded: null };
+    }
+    const discarded = this.weapons[this.activeSlot] ? { ...this.weapons[this.activeSlot] } : null;
+    this.weapons[this.activeSlot] = { ...newWeapon };
+    this._refreshWeaponVisual();
+    return { action: 'swapped', slot: this.activeSlot, discarded };
+  }
+
   applySlow(duration) {
     if (!this.alive || this.leapState || this.dashState) return;
     if (this.hasBlessing('trap_walker')) return;

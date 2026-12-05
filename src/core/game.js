@@ -11,6 +11,7 @@ import {
   DIFFICULTY_SETTINGS,
   RUN_MODES,
   TORMENT_LEVELS,
+  RARITY_INFO,
   PLAYER_CONFIG,
   LEVELS_PER_BIOME,
   TOTAL_BIOMES,
@@ -58,6 +59,7 @@ export class GameEngine {
     this.roomsCleared = 0;
     this.combatRoomsCleared = 0;
     this.challengeRoomsCleared = 0;
+    this.eliteRoomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
     // Multi-wave combat state (applies to COMBAT, PORTAL & CHALLENGE rooms: 1–4 waves)
@@ -250,6 +252,7 @@ export class GameEngine {
     this.roomsCleared = 0;
     this.combatRoomsCleared = 0;
     this.challengeRoomsCleared = 0;
+    this.eliteRoomsCleared = 0;
     this.enemiesSlain = 0;
     this.bossesDefeated = 0;
     this.roomWave = 0;
@@ -269,12 +272,16 @@ export class GameEngine {
   }
 
   /**
-   * Rolls progressive wave counts (1–4 for COMBAT/PORTAL, 2–4 for CHALLENGE) scaled by biome & Tower cycle:
+   * Rolls progressive wave counts (1–4 for COMBAT/PORTAL, 2–4 for CHALLENGE, 1–2 for ELITE_TRAP) scaled by biome & Tower cycle:
    * - COMBAT & PORTAL: Biome 1 -> 1–2 | Biome 2 -> 1–3 | Biome 3 or Tower Cycle 2+ -> 2–4
    * - CHALLENGE:       Biome 1 -> 2–3 | Biome 2 -> 2–4 | Biome 3 or Tower Cycle 2+ -> 3–4
+   * - ELITE_TRAP:      1–2 waves of strictly 100% Elite enemies + dense traps
    */
   rollRoomWaveCount(roomType) {
     const isHighTower = this.runMode === RUN_MODES.TOWER && this.towerCycle >= 1;
+    if (roomType === ROOM_TYPES.ELITE_TRAP) {
+      return randInt(1, 2);
+    }
     if (roomType === ROOM_TYPES.CHALLENGE) {
       if (isHighTower || this.biomeIndex >= 2) return randInt(3, 4);
       if (this.biomeIndex === 1) return randInt(2, 4);
@@ -396,6 +403,28 @@ export class GameEngine {
         this.sound.playAbilityCast();
         this.sound.setMusicMode('combat');
         this.showAnnouncement(`⚔ DESAFÍO DE SANGRE · OLEADA 1 / ${this.roomTotalWaves}`, 2.4);
+      } else if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
+        this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(ROOM_TYPES.ELITE_TRAP);
+        roomNode.totalWaves = this.roomTotalWaves;
+        this.roomWave = 1;
+        const res = this.enemyManager.spawnEliteChamberWave(
+          this.dungeon,
+          this.biomeIndex,
+          1,
+          combatCfg,
+          this.player
+        );
+        this.prevWaveSpawnKeys = res.spawnKeys;
+        this.prevWaveEnemyCount = res.count;
+        this.combat.spawnShockwave(0, 0, 5.2, 0xffaa2b, 0.55);
+        this.sound.playAbilityCast();
+        this.sound.setMusicMode('combat');
+        this.showAnnouncement(
+          this.roomTotalWaves > 1
+            ? `♛ CÁMARA DE ÉLITES · OLEADA 1 / ${this.roomTotalWaves}`
+            : '♛ CÁMARA DE ÉLITES · ¡SOLO ÉLITES Y TRAMPAS!',
+          2.4
+        );
       } else {
         this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(roomNode.type);
         roomNode.totalWaves = this.roomTotalWaves;
@@ -437,6 +466,8 @@ export class GameEngine {
           this.showAnnouncement('♦ ALTAR DE RIESGO', 1.7);
         } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
           this.showAnnouncement('⚔ DESAFÍO DE SANGRE (SUPERADO)', 1.5);
+        } else if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
+          this.showAnnouncement('♛ CÁMARA DE ÉLITES (DESPEJADA)', 1.5);
         } else if (roomNode.type === ROOM_TYPES.MANA_ROOM) {
           const alive = roomNode.structureData ? roomNode.structureData.alive : true;
           this.showAnnouncement(
@@ -575,8 +606,56 @@ export class GameEngine {
   }
 
   /**
+   * End-of-level Blessing Altars appear strictly 5 times per 9-floor run (or 9-floor Tower cycle):
+   * Levels 1-2, 1-3, 2-2, 2-3, and 3-2. Levels 1-1, 2-1, 3-1, and 3-3 do NOT spawn an end-of-level altar.
+   */
+  shouldSpawnEndOfLevelBlessingAltar() {
+    return this.levelIndex === 1 || (this.levelIndex === 2 && this.biomeIndex < TOTAL_BIOMES - 1);
+  }
+
+  /**
+   * Direct instant weapon acquisition (zero modal interruption):
+   * - If either hand slot is empty, equips directly into that empty hand and activates it.
+   * - If both hands are occupied, swaps directly with the active hand and drops the replaced weapon on the floor.
+   */
+  acquireWeaponDirect(weapon, opts = {}) {
+    if (!weapon) return null;
+    const { dropX = this.player.x, dropZ = this.player.z, groundRef = null } = opts;
+    const res = this.player.equipWeaponDirect(weapon);
+    if (groundRef) {
+      this.dungeon.removeGroundWeapon(groundRef);
+    }
+    if (res.discarded) {
+      this.dungeon.spawnGroundWeapon(res.discarded, dropX, dropZ);
+    }
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    this.sound.playWeaponSwap();
+    this.combat.spawnShockwave(this.player.x, this.player.z, 2.2, rInfo.hex, 0.32);
+    this.combat.spawnParticles(this.player.x, 1.0, this.player.z, rInfo.hex, 12, 5.2, 1.0);
+    if (res.action === 'equipped_empty') {
+      this.spawnFloatingText(
+        this.player.x,
+        2.3,
+        this.player.z,
+        `+ ${weapon.name} (Mano ${res.slot + 1})`,
+        'crit'
+      );
+    } else if (res.discarded) {
+      this.spawnFloatingText(
+        this.player.x,
+        2.3,
+        this.player.z,
+        `${weapon.name} ⇄ ${res.discarded.name}`,
+        'gold'
+      );
+    }
+    this.setState(GAME_STATES.PLAYING);
+    return res;
+  }
+
+  /**
    * Computes permanent Sanctuary Divine Essence (◈) strictly at run end
-   * based on enemies defeated, combat/portal rooms cleared, blood challenges conquered,
+   * based on enemies defeated, combat/portal rooms cleared, blood challenges & elite chambers conquered,
    * bosses slain, and victory/tower progression, multiplied by Difficulty, Torment, Tower & Blessings.
    */
   calculateEssenceBreakdown(victory) {
@@ -584,6 +663,7 @@ export class GameEngine {
     const enemiesPts = this.enemiesSlain * 2;
     const combatPts = this.combatRoomsCleared * 12;
     const challengePts = this.challengeRoomsCleared * 28;
+    const elitePts = this.eliteRoomsCleared * 24;
     const bossPts = this.bossesDefeated * 75;
     const modeBonusLabel = isTower
       ? `Torre Infinita (Piso ${this.towerFloor})`
@@ -592,7 +672,7 @@ export class GameEngine {
       : '';
     const modeBonusPts = isTower ? this.towerFloor * 15 : victory ? 120 : 0;
 
-    const baseSubtotal = enemiesPts + combatPts + challengePts + bossPts + modeBonusPts;
+    const baseSubtotal = enemiesPts + combatPts + challengePts + elitePts + bossPts + modeBonusPts;
     const combatMult = this.getCombatSettings().essenceMult;
     const siphonMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
     const totalMult = combatMult * siphonMult;
@@ -605,6 +685,8 @@ export class GameEngine {
       combatPts,
       challengeRoomsCleared: this.challengeRoomsCleared,
       challengePts,
+      eliteRoomsCleared: this.eliteRoomsCleared,
+      elitePts,
       bossesDefeated: this.bossesDefeated,
       bossPts,
       modeBonusLabel,
@@ -731,12 +813,13 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.dungeon.unlockClearRewards();
 
-    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon + a Rare+ (or Epic+ at Torment V / Cycle 2+) Blessing Altar!
+    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon; spawn Blessing Altar ONLY on scheduled levels (1-3, 2-3)!
     const bx = Math.max(-7, Math.min(7, boss.x));
     const bz = Math.max(-4, Math.min(4, boss.z));
     const blessRarity = this.getCombatSettings().bossBlessingMinRarity;
+    const spawnAltar = this.shouldSpawnEndOfLevelBlessingAltar();
     this.dungeon.spawnChest(bx, bz + 1.8, true);
-    if (!this.dungeon.blessingAltar) {
+    if (spawnAltar && !this.dungeon.blessingAltar) {
       this.dungeon.spawnBlessingAltar(-3.8, -2.2, blessRarity, false);
     }
 
@@ -751,7 +834,12 @@ export class GameEngine {
       this.pendingVictory = true;
       this.pendingEndgameTimer = 2.4;
     } else {
-      this.showAnnouncement(`¡${boss.def.name} DERROTADO! · COFRE Y BENDICIÓN`, 2.6);
+      this.showAnnouncement(
+        spawnAltar
+          ? `¡${boss.def.name} DERROTADO! · COFRE Y BENDICIÓN`
+          : `¡${boss.def.name} DERROTADO! · COFRE DE JEFE`,
+        2.6
+      );
       this.sound.setMusicMode('sanctuary');
     }
   }
@@ -811,19 +899,20 @@ export class GameEngine {
 
     const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
 
-    // Boss Chest: 100% GUARANTEES a higher-tier weapon!
+    // Boss Chest: 100% GUARANTEES a higher-tier weapon, equipped directly into empty hand or swapped with active hand!
     if (chest.isBossChest) {
       const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
-      this.screens.openChestWeaponModal(chest, weapon);
+      this.acquireWeaponDirect(weapon);
+      this.showAnnouncement(`✦ ¡ARMA DE JEFE: ${weapon.name.toUpperCase()}!`, 2.0);
       return;
     }
 
     // Normal Chest: random roll between Mana/Gold burst, Health Potion, Mana Potion, or Weapon!
     const roll = Math.random();
     if (roll < 0.30) {
-      // 30% Weapon
+      // 30% Weapon — direct auto-equip into empty hand or swap with active hand!
       const weapon = rollChestWeapon(this.biomeIndex, equippedIds);
-      this.screens.openChestWeaponModal(chest, weapon);
+      this.acquireWeaponDirect(weapon);
     } else if (roll < 0.56) {
       // 26% Health Potion dropped on floor
       this.dungeon.spawnGroundPotion('hp', chest.x, chest.z + 1.15);
@@ -920,7 +1009,7 @@ export class GameEngine {
       return { type: 'ground_potion', target: bestPotion, label };
     }
 
-    // 3) Dropped Ground Weapons (still usable!)
+    // 3) Dropped Ground Weapons (instant direct equip into empty hand OR direct swap with active hand!)
     let bestGround = null;
     let bestGroundDist = rad;
     for (const gw of this.dungeon.groundWeapons) {
@@ -931,10 +1020,17 @@ export class GameEngine {
       }
     }
     if (bestGround) {
+      const w = bestGround.weapon;
+      const rInfo = RARITY_INFO[w.rarity] || RARITY_INFO.common;
+      const hasEmptyHand = !p.weapons[0] || !p.weapons[1];
+      const manaTag = w.manaCost === 0 ? '0 ✦' : `${w.manaCost} ✦`;
+      const held = p.getActiveWeapon();
       return {
         type: 'ground_weapon',
         target: bestGround,
-        label: `Inspeccionar: ${bestGround.weapon.name}`,
+        label: hasEmptyHand
+          ? `Tomar: ${w.name} (${rInfo.label} · ${w.damage} dmg · ${manaTag})`
+          : `Cambiar: ${w.name} (${w.damage} dmg · ⇄ ${held ? held.name : 'Mano'})`,
       };
     }
 
@@ -1018,8 +1114,8 @@ export class GameEngine {
         this.spawnFloatingText(this.player.x, 2.2, this.player.z, `+${gained} MANÁ ✦`, 'mana');
       }
     } else if (interactable.type === 'ground_weapon') {
-      this.sound.playUiClick();
-      this.screens.openGroundWeaponModal(interactable.target);
+      const gw = interactable.target;
+      this.acquireWeaponDirect(gw.weapon, { dropX: gw.x, dropZ: gw.z, groundRef: gw });
     } else if (interactable.type === 'shrine') {
       const hs = interactable.target;
       hs.used = true;
@@ -1079,12 +1175,7 @@ export class GameEngine {
       this.sound.playHeal();
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 ♥ · ESCUDO LLENO', 'heal');
     } else if (item.kind === 'weapon' && item.weapon) {
-      this.screens.openWeaponModal({
-        sourceType: 'shop',
-        ref: pedestal,
-        weapon: { ...item.weapon },
-        isBossChest: false,
-      });
+      this.acquireWeaponDirect({ ...item.weapon });
     } else if (item.kind === 'blessing_single' && item.blessing) {
       // Single displayed blessing is claimed directly — NO 1-of-3 picker modal!
       if (this.player.hasBlessing(item.blessing.id)) {
@@ -1105,12 +1196,7 @@ export class GameEngine {
       if (roll < 0.36) {
         const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
         const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
-        this.screens.openWeaponModal({
-          sourceType: 'shop',
-          ref: pedestal,
-          weapon,
-          isBossChest: false,
-        });
+        this.acquireWeaponDirect(weapon);
       } else if (roll < 0.68) {
         this.dungeon.spawnGroundPotion('hp', pedestal.x - 0.85, pedestal.z + 1.25);
         this.dungeon.spawnGroundPotion('mana', pedestal.x + 0.85, pedestal.z + 1.25);
@@ -1187,12 +1273,8 @@ export class GameEngine {
       const weapon = rollChestWeapon(2, equippedIds);
       this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xff9f1c, 0.45);
       this.sound.playChestOpen();
-      this.screens.openWeaponModal({
-        sourceType: 'altar',
-        ref: altar,
-        weapon,
-        isBossChest: false,
-      });
+      this.acquireWeaponDirect(weapon);
+      this.showAnnouncement(`¡PACTO ACEPTADO! · ARMA: ${weapon.name.toUpperCase()}`, 2.2);
       return 'weapon';
     }
     if (r < 0.78) {
@@ -1244,13 +1326,8 @@ export class GameEngine {
       const weapon = rollChestWeapon(2, equippedIds);
       this.sound.playChestOpen();
       this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
-      this.showAnnouncement(`⚔ ¡DESAFÍO SUPERADO! +${bonusGold} 🪙 · ARMA DIVINA`, 2.4);
-      this.screens.openWeaponModal({
-        sourceType: 'challenge',
-        ref: null,
-        weapon,
-        isBossChest: false,
-      });
+      this.acquireWeaponDirect(weapon);
+      this.showAnnouncement(`⚔ ¡DESAFÍO SUPERADO! +${bonusGold} 🪙 · ${weapon.name.toUpperCase()}`, 2.4);
       return 'weapon';
     }
     if (r < 0.78) {
@@ -1271,13 +1348,101 @@ export class GameEngine {
   }
 
   /**
-   * Queues the next wave inside a multi-wave COMBAT, PORTAL or CHALLENGE room:
+   * Cámara de Élites (`ELITE_TRAP`) — Victory Reward Judgment:
+   * High-intensity room with 100% Elite enemies + dense traps.
+   * Rolls 1 of 5 possible rewards: 20% Vida | 24% Arma | 20% Monedas | 20% Maná | 16% Nada.
+   */
+  _resolveEliteChamberVictory(forcedRoll = null) {
+    this.roomsCleared += 1;
+    this.eliteRoomsCleared += 1;
+    this.dungeon.unlockClearRewards();
+    this.dungeon.dimChallengeSeal();
+    if (this.dungeon.roomNode) {
+      this.dungeon.roomNode.eliteTrapData = {
+        wave: this.roomTotalWaves,
+        totalWaves: this.roomTotalWaves,
+        resolved: true,
+      };
+    }
+    this.sound.setMusicMode('sanctuary');
+
+    const r = forcedRoll !== null ? forcedRoll : Math.random();
+    if (r < 0.20) {
+      // 20% Vida: ground Health Potion (+2 ♥) + 2 HP orbs
+      this.dungeon.spawnGroundPotion('hp', 0, 0);
+      this.combat.spawnPickup(-1.1, 0.7, 'hp', 1);
+      this.combat.spawnPickup(1.1, 0.7, 'hp', 1);
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(0, 0, 4.0, 0xff5a7d, 0.5);
+      this.combat.spawnParticles(0, 1.1, 0, 0xff5a7d, 18, 5.5, 1.2);
+      this.showAnnouncement('♛ ¡CÁMARA DE ÉLITES SUPERADA! · RECOMPENSA: VIDA ♥', 2.4);
+      return 'hp';
+    }
+    if (r < 0.44) {
+      // 24% Arma: high-tier weapon directly equipped/swapped!
+      const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
+      const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
+      this.acquireWeaponDirect(weapon);
+      this.showAnnouncement(`♛ ¡CÁMARA DE ÉLITES SUPERADA! · ARMA: ${weapon.name.toUpperCase()}`, 2.4);
+      return 'weapon';
+    }
+    if (r < 0.64) {
+      // 20% Monedas: 22–42 Run Coins burst
+      const totalGold = randInt(22, 42);
+      const orbCount = 6;
+      const base = Math.floor(totalGold / orbCount);
+      let rem = totalGold - base * orbCount;
+      for (let i = 0; i < orbCount; i++) {
+        const val = base + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem -= 1;
+        this.combat.spawnPickup(0, 0, 'gold', val);
+      }
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(0, 0, 4.2, 0xffd15c, 0.5);
+      this.combat.spawnParticles(0, 1.1, 0, 0xffd15c, 18, 5.5, 1.2);
+      this.showAnnouncement(`♛ ¡CÁMARA DE ÉLITES SUPERADA! · +${totalGold} MONEDAS 🪙`, 2.4);
+      return 'gold';
+    }
+    if (r < 0.84) {
+      // 20% Maná: 70–130 Mana orbs burst
+      const totalMana = randInt(70, 130);
+      const orbCount = 6;
+      const base = Math.floor(totalMana / orbCount);
+      let rem = totalMana - base * orbCount;
+      for (let i = 0; i < orbCount; i++) {
+        const val = base + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem -= 1;
+        this.combat.spawnPickup(0, 0, 'mana', val);
+      }
+      this.sound.playChestOpen();
+      this.combat.spawnShockwave(0, 0, 4.2, 0xa57bff, 0.5);
+      this.combat.spawnParticles(0, 1.1, 0, 0xa57bff, 18, 5.5, 1.2);
+      this.showAnnouncement(`♛ ¡CÁMARA DE ÉLITES SUPERADA! · +${totalMana} MANÁ ✦`, 2.4);
+      return 'mana';
+    }
+
+    // 16% Nada: no reward granted
+    this.combat.spawnShockwave(0, 0, 3.8, 0x5c3a6e, 0.48);
+    this.combat.spawnParticles(0, 1.2, 0, 0x4a325c, 18, 4.8, 1.15);
+    this.sound.playTrapWarning();
+    this.spawnFloatingText(0, 2.35, 0, 'LA CÁMARA NO CONCEDE PREMIO', 'dmg');
+    this.showAnnouncement('♛ ¡SOBREVIVISTE... PERO LA CÁMARA NO CONCEDE RECOMPENSA!', 2.7);
+    return 'nothing';
+  }
+
+  /**
+   * Queues the next wave inside a multi-wave COMBAT, PORTAL, CHALLENGE or ELITE_TRAP room:
    * Pre-picks distinct spawn positions away from the player & previous wave, emitting clear floor telegraphs.
    */
   _queueNextRoomWave(rType, combatCfg) {
     const nextWave = this.roomWave + 1;
     const isChallenge = rType === ROOM_TYPES.CHALLENGE;
-    const nextCount = isChallenge
+    const isEliteRoom = rType === ROOM_TYPES.ELITE_TRAP;
+    const nextCount = isEliteRoom
+      ? this.enemyManager.computeEliteChamberWaveCount(this.biomeIndex, nextWave, combatCfg, this.prevWaveEnemyCount)
+      : isChallenge
       ? this.enemyManager.computeChallengeWaveCount(this.biomeIndex, nextWave, combatCfg, this.prevWaveEnemyCount)
       : this.enemyManager.computeRoomWaveCount(
           this.biomeIndex,
@@ -1297,14 +1462,14 @@ export class GameEngine {
     this.roomWaveDelay = 0.95;
 
     // Emit crisp floor telegraph rings right where the incoming wave will materialize!
-    const ringCol = isChallenge ? 0xff3b5c : 0xffb740;
+    const ringCol = isEliteRoom ? 0xffaa2b : isChallenge ? 0xff3b5c : 0xffb740;
     for (const pt of this.pendingWavePoints) {
       this.combat.spawnShockwave(pt.x, pt.z, 1.35, ringCol, 0.9);
     }
     this.sound.playTrapWarning();
 
     const isFinal = nextWave >= this.roomTotalWaves;
-    const prefix = isChallenge ? '⚔ DESAFÍO' : '⚔ OLEADA';
+    const prefix = isEliteRoom ? '♛ ÉLITES' : isChallenge ? '⚔ DESAFÍO' : '⚔ OLEADA';
     this.showAnnouncement(
       isFinal
         ? `${prefix} ${this.roomWave} / ${this.roomTotalWaves} SUPERADA · ¡OLEADA FINAL EN CAMINO!`
@@ -1321,6 +1486,7 @@ export class GameEngine {
   _spawnQueuedRoomWave(rType, combatCfg) {
     this.roomWave += 1;
     const isChallenge = rType === ROOM_TYPES.CHALLENGE;
+    const isEliteRoom = rType === ROOM_TYPES.ELITE_TRAP;
 
     // 1) Random destructible traps can appear at the start of a new wave!
     const spawnedTraps = this.dungeon.trapManager.spawnWaveDestructibleTraps(
@@ -1340,7 +1506,16 @@ export class GameEngine {
       preselectedPoints: this.pendingWavePoints,
     };
 
-    const res = isChallenge
+    const res = isEliteRoom
+      ? this.enemyManager.spawnEliteChamberWave(
+          this.dungeon,
+          this.biomeIndex,
+          this.roomWave,
+          combatCfg,
+          this.player,
+          spawnOpts
+        )
+      : isChallenge
       ? this.enemyManager.spawnBloodChallengeWave(
           this.dungeon,
           this.biomeIndex,
@@ -1362,19 +1537,24 @@ export class GameEngine {
     this.pendingWavePoints = [];
 
     // 3) Arrival FX on each spawned enemy
-    const arrivalCol = isChallenge ? 0xff3b5c : 0xffe066;
+    const arrivalCol = isEliteRoom ? 0xffaa2b : isChallenge ? 0xff3b5c : 0xffe066;
     for (const pt of res.points) {
       this.combat.spawnShockwave(pt.x, pt.z, 1.45, arrivalCol, 0.34);
       this.combat.spawnParticles(pt.x, 0.85, pt.z, arrivalCol, 7, 4.8, 0.95);
     }
-    if (isChallenge) {
-      this.combat.spawnShockwave(0, 0, 5.4, 0xff3b5c, 0.52);
+    if (isChallenge || isEliteRoom) {
+      this.combat.spawnShockwave(0, 0, 5.4, arrivalCol, 0.52);
     }
     this.sound.playAbilityCast();
 
     const isFinal = this.roomWave >= this.roomTotalWaves;
     const trapNote = spawnedTraps > 0 ? ' · ¡TRAMPAS DESPLEGADAS!' : '';
-    if (isChallenge) {
+    if (isEliteRoom) {
+      this.showAnnouncement(
+        `♛ CÁMARA DE ÉLITES · OLEADA ${this.roomWave} / ${this.roomTotalWaves}${trapNote}`,
+        2.2
+      );
+    } else if (isChallenge) {
       this.showAnnouncement(
         isFinal
           ? `⚔ ¡OLEADA FINAL ${this.roomWave} / ${this.roomTotalWaves}! ¡ÉLITES EN CAMINO!${trapNote}`
@@ -1480,7 +1660,7 @@ export class GameEngine {
 
     const rType = this.dungeon.roomNode?.type;
 
-    // Multi-wave telegraph countdown (applies to COMBAT, PORTAL & CHALLENGE rooms)
+    // Multi-wave telegraph countdown (applies to COMBAT, PORTAL, CHALLENGE & ELITE_TRAP rooms)
     if (this.roomWaveDelay > 0) {
       this.roomWaveDelay -= dt;
       if (this.roomWaveDelay <= 0 && !this.dungeon.cleared && !this.dungeon.isBossRoom) {
@@ -1496,13 +1676,19 @@ export class GameEngine {
           this._queueNextRoomWave(rType, combatCfg);
         } else if (rType === ROOM_TYPES.CHALLENGE) {
           this._resolveBloodChallengeVictory();
+        } else if (rType === ROOM_TYPES.ELITE_TRAP) {
+          this._resolveEliteChamberVictory();
         } else {
           this.roomsCleared += 1;
           this.combatRoomsCleared += 1;
           this.dungeon.unlockClearRewards();
           if (!this.dungeon.isBossRoom) {
             this.sound.playChestOpen();
-            if (rType === ROOM_TYPES.PORTAL && !this.dungeon.blessingAltar) {
+            if (
+              rType === ROOM_TYPES.PORTAL &&
+              this.shouldSpawnEndOfLevelBlessingAltar() &&
+              !this.dungeon.blessingAltar
+            ) {
               const baPos = this.dungeon.gridToWorld(
                 Math.floor(this.dungeon.cols / 2) + 2,
                 Math.floor(this.dungeon.rows / 2) - 1
