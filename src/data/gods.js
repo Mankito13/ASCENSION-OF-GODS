@@ -29,7 +29,7 @@ export const GODS_DATA = {
       name: 'Piel de Basalto',
       desc: 'Por debajo del 50% de vida, 35% de mitigar impactos entrantes y el escudo regenera un 30% más rápido.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Mazo de Basalto libera una onda sísmica frontal con aturdimiento extra.',
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Mazo de Basalto libera una onda sísmica frontal con aturdimiento extra.',
     ascension: {
       title: 'Titán Sísmico',
       desc: 'Forma Suprema: Armadura sísmica dorada, +2 Vida, +2 Escudo, +35 Maná, +6% Crít y Salto meteórico dorado.',
@@ -73,7 +73,7 @@ export const GODS_DATA = {
       name: 'Ojo Estelar',
       desc: 'Sus proyectiles ganan hasta +45% daño según distancia recorrida y revela enemigos ocultos en cobertura.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Arco de Luz Astral perfora enemigos y lanza 2 esquirlas estelares extra.',
+    weaponLv5Desc: 'Forja Nv.5 (2 ✦): Arco de Luz Astral perfora enemigos y lanza 2 esquirlas estelares extra.',
     ascension: {
       title: 'Emperatriz Astral',
       desc: 'Forma Suprema: Halo lunar dorado, +1 Vida, +2 Escudo, +45 Maná, +8% Crít y Haz Astral triple.',
@@ -116,7 +116,7 @@ export const GODS_DATA = {
       name: 'Suelo Ardiente',
       desc: 'Todas sus explosiones dejan brasas incandescentes en el suelo que queman a los enemigos.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Lanzabrasas aumenta su explosión y se fragmenta en 3 minibombas ardientes.',
+    weaponLv5Desc: 'Forja Nv.5 (4 ✦): Lanzabrasas aumenta su explosión y se fragmenta en 3 minibombas ardientes.',
     ascension: {
       title: 'Señor del Cataclismo',
       desc: 'Forma Suprema: Corona de magma y oro, +2 Vida, +2 Escudo, +45 Maná, +7% Crít y meteoros solares.',
@@ -159,7 +159,7 @@ export const GODS_DATA = {
       name: 'Brisa Fugaz',
       desc: 'Gana +28% velocidad al cruzar arbustos/coberturas o durante 2s tras usar Embestida.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Dagas de Viento disparan cortes ciclónicos a distancia con velocidad y crítico extra.',
+    weaponLv5Desc: 'Forja Nv.5 (2 ✦): Dagas de Viento disparan cortes ciclónicos a distancia con velocidad y crítico extra.',
     ascension: {
       title: 'Avatar de la Tormenta',
       desc: 'Forma Suprema: Alas de tormenta doradas, +1 Vida, +2 Escudo, +40 Maná, +0.7 Vel y embestida eléctrica.',
@@ -202,7 +202,7 @@ export const GODS_DATA = {
       name: 'Savia Vital',
       desc: 'Pulso periódico cada 9s que restaura +1 de Escudo (y +1 de Vida cada 3 pulsos si está herida).',
     },
-    weaponLv5Desc: 'Forja Nv.5: Vara de Esporas rebota hasta 3 veces y regenera Escudo cada 5 impactos.',
+    weaponLv5Desc: 'Forja Nv.5 (2 ✦): Vara de Esporas rebota hasta 3 veces y regenera Escudo cada 5 impactos.',
     ascension: {
       title: 'Diosa del Árbol Eterno',
       desc: 'Forma Suprema: Corona de loto dorada, +2 Vida, +2 Escudo, +55 Maná y Árbol Eterno de flor dorada.',
@@ -246,7 +246,7 @@ export const GODS_DATA = {
       name: 'Carga Estática',
       desc: 'Cada 4 impactos eléctricos desata una sobrecarga en área (aturde 0.6s) y otorga +15% cadencia durante 3.5s.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Orbe del Trueno amplía el área del rayo celestial y dispersa arcos hacia los enemigos más cercanos.',
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Orbe del Trueno amplía el área del rayo celestial y dispersa arcos hacia los enemigos más cercanos.',
     ascension: {
       title: 'Rey de la Tempestad',
       desc: 'Forma Suprema: Halo y alas de trueno doradas, +2 Vida, +2 Escudo, +50 Maná, +8% Crít y rayos celestiales dorados.',
@@ -290,7 +290,7 @@ export const GODS_DATA = {
       name: 'Eco del Velo',
       desc: 'Con clones activos ganas +12% velocidad y +10% cadencia. Al morir o expirar, cada clon detona en pulso umbrío y restaura +12 ✦ de Maná.',
     },
-    weaponLv5Desc: 'Forja Nv.5: Grimorio del Eclipse +★ dispara 5 esquirlas perforantes que aplican Marca Umbría (+20% daño de tus clones durante 4.5s).',
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Grimorio del Eclipse +★ dispara 5 esquirlas perforantes que aplican Marca Umbría (+20% daño de tus clones durante 4.5s).',
     ascension: {
       title: 'Soberano del Eclipse',
       desc: 'Forma Suprema: Corona del Eclipse dorada, +1 Vida, +2 Escudo, +45 Maná, +7% Crít y 2 clones dorados con 5 ♥ y 15.0s (75% daño, 0 Maná).',

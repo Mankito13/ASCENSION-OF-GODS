@@ -457,12 +457,14 @@ export class ScreenManager {
     }
 
     // Kit Descriptions
-    document.getElementById('kit-weapon-name').textContent = starterW.name;
+    const wDelay = (1 / Math.max(0.1, starterW.fireRate)).toFixed(2);
+    const wManaLabel = starterW.manaCost === 0 ? 'Gratis' : `${starterW.manaCost} ✦`;
+    document.getElementById('kit-weapon-name').textContent = `${starterW.name} (${wManaLabel} · ${wDelay}s)`;
     document.getElementById('kit-weapon-desc').textContent = starterW.specialEffect;
     document.getElementById('kit-weapon-lv5').textContent = prog.ascended
-      ? '👑 Arma Forjada Nv.5 + disparos con aspecto supremo dorado.'
+      ? `👑 Arma Forjada Nv.5 (${starterW.manaCost} ✦ · ${wDelay}s) + aspecto supremo dorado.`
       : prog.weaponUpgraded
-      ? '✓ Mejora de Nivel 5 activa en el arma.'
+      ? `✓ Mejora Nv.5 activa (${starterW.manaCost} ✦ · ${wDelay}s). A 0 maná: golpe 👊 gratis.`
       : cfg.weaponLv5Desc;
 
     document.getElementById('kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
@@ -551,9 +553,12 @@ export class ScreenManager {
       return ` <span class="${good ? 'delta-up' : 'delta-down'}">${arrow}</span>`;
     };
 
+    const fDelay = (1 / Math.max(0.1, found.fireRate)).toFixed(2);
+    const cDelay = (1 / Math.max(0.1, current.fireRate)).toFixed(2);
+
     document.getElementById('chest-found-stats').innerHTML = `
       <div class="wstat-row"><span>Daño</span><strong>${found.damage}${fmtDelta(found.damage, current.damage)}</strong></div>
-      <div class="wstat-row"><span>Cadencia</span><strong>${found.fireRate.toFixed(2)}/s${fmtDelta(found.fireRate, current.fireRate)}</strong></div>
+      <div class="wstat-row"><span>Cadencia</span><strong>${found.fireRate.toFixed(2)}/s (${fDelay}s)${fmtDelta(found.fireRate, current.fireRate)}</strong></div>
       <div class="wstat-row"><span>Coste Maná</span><strong>${found.manaCost === 0 ? '0 (Gratis)' : `${found.manaCost} ✦`}${fmtDelta(found.manaCost, current.manaCost, true)}</strong></div>
       <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((found.critChance + critBonus) * 100)}%${fmtDelta(found.critChance, current.critChance)}</strong></div>
       <div class="wstat-row"><span>Alcance</span><strong>${found.range.toFixed(1)}m</strong></div>
@@ -561,7 +566,7 @@ export class ScreenManager {
 
     document.getElementById('chest-curr-stats').innerHTML = `
       <div class="wstat-row"><span>Daño</span><strong>${current.damage}</strong></div>
-      <div class="wstat-row"><span>Cadencia</span><strong>${current.fireRate.toFixed(2)}/s</strong></div>
+      <div class="wstat-row"><span>Cadencia</span><strong>${current.fireRate.toFixed(2)}/s (${cDelay}s)</strong></div>
       <div class="wstat-row"><span>Coste Maná</span><strong>${current.manaCost === 0 ? '0 (Gratis)' : `${current.manaCost} ✦`}</strong></div>
       <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((current.critChance + critBonus) * 100)}%</strong></div>
       <div class="wstat-row"><span>Alcance</span><strong>${current.range.toFixed(1)}m</strong></div>

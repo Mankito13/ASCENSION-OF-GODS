@@ -43,6 +43,10 @@ export class HUDManager {
       document.getElementById('hud-weapon-0'),
       document.getElementById('hud-weapon-1'),
     ];
+    this.elWeaponMasks = [
+      document.getElementById('hud-w0-cd-mask'),
+      document.getElementById('hud-w1-cd-mask'),
+    ];
     this.elAbilityBtn = document.getElementById('hud-ability-btn');
     this.elAbilityMask = document.getElementById('hud-ability-cd-mask');
     this.elAbilityIcon = document.getElementById('hud-ability-icon');
@@ -336,12 +340,24 @@ export class HUDManager {
       this.elBossBar.classList.add('hidden');
     }
 
-    // 2 Weapon Slots (clean minimal readout)
+    // 2 Weapon Slots (with live per-slot cooldown sweep & 0-mana emergency melee indicator)
     for (let i = 0; i < 2; i++) {
       const slotEl = this.elWeaponSlots[i];
+      const maskEl = this.elWeaponMasks[i];
       const weapon = player.weapons[i];
+      const cd = player.slotCooldowns ? player.slotCooldowns[i] || 0 : 0;
+      const maxCd = player.slotMaxCooldowns ? player.slotMaxCooldowns[i] || 0 : 0;
+      const ratio = player.getSlotCooldownRatio ? player.getSlotCooldownRatio(i) : 0;
+      const notEnoughMana = Boolean(weapon && weapon.manaCost > 0 && player.mana < weapon.manaCost);
+
       slotEl.classList.toggle('active', player.activeSlot === i);
       slotEl.classList.toggle('empty', !weapon);
+      slotEl.classList.toggle('on-cooldown', Boolean(weapon && cd > 0.04));
+      slotEl.classList.toggle('no-mana', notEnoughMana);
+
+      if (maskEl) {
+        maskEl.style.transform = weapon && ratio > 0.01 ? `scaleY(${ratio.toFixed(3)})` : 'scaleY(0)';
+      }
 
       const elName = document.getElementById(`hud-w${i}-name`);
       const elRarity = document.getElementById(`hud-w${i}-rarity`);
@@ -351,18 +367,25 @@ export class HUDManager {
         elName.textContent = weapon.name;
         const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
         elRarity.style.background = rInfo.color;
-        if (weapon.manaCost === 0) {
+        if (cd > 0.05 && maxCd >= 0.4) {
+          const costPart = notEnoughMana ? '👊 Golpe' : weapon.manaCost === 0 ? 'Gratis' : `${weapon.manaCost} ✦`;
+          elMana.textContent = `${costPart} · ⏳ ${cd.toFixed(1)}s`;
+          elMana.className = notEnoughMana ? 'mana-chip nomana' : 'mana-chip cooling';
+        } else if (notEnoughMana) {
+          elMana.textContent = 'Sin Maná · 👊 Golpe';
+          elMana.className = 'mana-chip nomana';
+        } else if (weapon.manaCost === 0) {
           elMana.textContent = 'Gratis';
-          elMana.classList.add('free');
+          elMana.className = 'mana-chip free';
         } else {
           elMana.textContent = `${weapon.manaCost} ✦`;
-          elMana.classList.remove('free');
+          elMana.className = 'mana-chip';
         }
       } else {
         elName.textContent = 'Vacía';
         elRarity.style.background = 'rgba(255,255,255,0.14)';
         elMana.textContent = '—';
-        elMana.classList.remove('free');
+        elMana.className = 'mana-chip';
       }
     }
 
@@ -469,7 +492,7 @@ export class HUDManager {
     const cost = previewInfo.cost || 0;
     const canBuy = Boolean(previewInfo.canBuy);
 
-    const sig = `${w.id}|${w.type}|${w.rarity}|${w.damage}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
+    const sig = `${w.id}|${w.type}|${w.rarity}|${w.damage}|${w.fireRate}|${w.manaCost}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
     if (sig === this._lastWeaponPreviewSig) return;
     this._lastWeaponPreviewSig = sig;
 
@@ -509,11 +532,12 @@ export class HUDManager {
     const hDmgTotal = held ? held.damage * hPellets : wDmgTotal;
     const dmgLabel = wPellets > 1 ? `${w.damage}×${wPellets}` : `${w.damage}`;
     const manaLabel = w.manaCost === 0 ? '0' : `${w.manaCost}`;
+    const delayLabel = (1 / Math.max(0.1, w.fireRate)).toFixed(2);
     const critPct = Math.round(((w.critChance || 0) + critBonus) * 100);
 
     this.elWpStats.innerHTML = `
       <span class="wp-stat-chip"><span class="wp-stat-k">⚔ Daño</span> ${dmgLabel}${fmtDelta(wDmgTotal, hDmgTotal)}</span>
-      <span class="wp-stat-chip"><span class="wp-stat-k">⚡ Cad.</span> ${w.fireRate.toFixed(2)}/s${fmtDelta(w.fireRate, held?.fireRate)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">⚡ Cad.</span> ${w.fireRate.toFixed(2)}/s (${delayLabel}s)${fmtDelta(w.fireRate, held?.fireRate)}</span>
       <span class="wp-stat-chip"><span class="wp-stat-k">✦ Maná</span> ${manaLabel}${fmtDelta(w.manaCost, held?.manaCost, true)}</span>
       <span class="wp-stat-chip"><span class="wp-stat-k">🎯 Crít.</span> ${critPct}%${fmtDelta(w.critChance || 0, held?.critChance || 0)}</span>
     `;

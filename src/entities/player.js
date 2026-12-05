@@ -39,10 +39,12 @@ export class Player {
     this.invulnTimer = 0;
     this.hitFlashTimer = 0;
 
-    // 2 Weapon Slots
+    // 2 Weapon Slots (independent per-slot cooldowns prevent quick-swap spam)
     this.weapons = [null, null];
     this.activeSlot = 0;
-    this.fireCooldown = 0;
+    this.slotCooldowns = [0, 0];
+    this.slotMaxCooldowns = [0, 0];
+    this.emergencyNoticeTimer = 0;
     this.sylvanaHitCounter = 0;
 
     // Divine Ability (starts READY = 0 cooldown!)
@@ -179,7 +181,9 @@ export class Player {
     this.shieldRegenAccum = 0;
     this.invulnTimer = 0;
     this.hitFlashTimer = 0;
-    this.fireCooldown = 0;
+    this.slotCooldowns = [0, 0];
+    this.slotMaxCooldowns = [0, 0];
+    this.emergencyNoticeTimer = 0;
     this.sylvanaHitCounter = 0;
 
     // Reset Run Blessings
@@ -207,7 +211,7 @@ export class Player {
     this.attackAnimTimer = 0;
     this.abilityAnimTimer = 0;
 
-    // Weapons: Starter in Slot 0 (0 mana!), Slot 1 empty
+    // Weapons: Starter in Slot 0 (0 mana base, 2-4 mana Lv.5 forged), Slot 1 empty
     this.weapons = [getStarterWeapon(godId, weaponUpgraded), null];
     this.activeSlot = 0;
 
@@ -220,6 +224,21 @@ export class Player {
     this._refreshWeaponVisual();
     this.group.position.set(this.x, 0, this.z);
     this.group.visible = true;
+  }
+
+  get fireCooldown() {
+    return this.slotCooldowns[this.activeSlot] || 0;
+  }
+
+  set fireCooldown(val) {
+    this.slotCooldowns[this.activeSlot] = Math.max(0, val);
+  }
+
+  getSlotCooldownRatio(slot) {
+    const cd = this.slotCooldowns[slot] || 0;
+    const maxCd = this.slotMaxCooldowns[slot] || 0;
+    if (cd <= 0 || maxCd <= 0) return 0;
+    return Math.min(1, Math.max(0, cd / maxCd));
   }
 
   hasBlessing(id) {
@@ -302,12 +321,16 @@ export class Player {
   }
 
   equipWeapon(newWeapon, intoEmptySlot = false) {
+    let targetSlot = this.activeSlot;
     if (intoEmptySlot && !this.weapons[1]) {
       this.weapons[1] = { ...newWeapon };
       this.activeSlot = 1;
+      targetSlot = 1;
     } else {
       this.weapons[this.activeSlot] = { ...newWeapon };
     }
+    this.slotCooldowns[targetSlot] = 0;
+    this.slotMaxCooldowns[targetSlot] = 0;
     this._refreshWeaponVisual();
   }
 
@@ -321,11 +344,15 @@ export class Player {
     if (emptySlot !== -1) {
       this.weapons[emptySlot] = { ...newWeapon };
       this.activeSlot = emptySlot;
+      this.slotCooldowns[emptySlot] = 0;
+      this.slotMaxCooldowns[emptySlot] = 0;
       this._refreshWeaponVisual();
       return { action: 'equipped_empty', slot: emptySlot, discarded: null };
     }
     const discarded = this.weapons[this.activeSlot] ? { ...this.weapons[this.activeSlot] } : null;
     this.weapons[this.activeSlot] = { ...newWeapon };
+    this.slotCooldowns[this.activeSlot] = 0;
+    this.slotMaxCooldowns[this.activeSlot] = 0;
     this._refreshWeaponVisual();
     return { action: 'swapped', slot: this.activeSlot, discarded };
   }
@@ -463,8 +490,14 @@ export class Player {
       return;
     }
 
-    // Cooldowns & timers
-    if (this.fireCooldown > 0) this.fireCooldown -= dt;
+    // Cooldowns & timers (both weapon slots tick independently so quick-swapping never bypasses cooldown!)
+    for (let s = 0; s < 2; s++) {
+      if (this.slotCooldowns[s] > 0) {
+        this.slotCooldowns[s] = Math.max(0, this.slotCooldowns[s] - dt);
+        if (this.slotCooldowns[s] === 0) this.slotMaxCooldowns[s] = 0;
+      }
+    }
+    if (this.emergencyNoticeTimer > 0) this.emergencyNoticeTimer = Math.max(0, this.emergencyNoticeTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.zephyrBoostTimer > 0) this.zephyrBoostTimer -= dt;
     if (this.staticHasteTimer > 0) this.staticHasteTimer -= dt;
@@ -606,12 +639,26 @@ export class Player {
       if (this.swapWeapon()) game.sound.playWeaponSwap();
     }
 
-    // Attack Trigger
-    if (!this.leapState && !this.dashState && input.isFiring() && this.fireCooldown <= 0) {
-      const fired = game.combat.firePlayerWeapon(this, activeWeapon, this.aimAngle, this.aimTargetPos);
-      if (fired) {
-        this.fireCooldown = 1 / (activeWeapon.fireRate * this.getFireRateMult());
-        this.attackAnimTimer = Math.min(0.18, this.fireCooldown * 0.6);
+    // Attack Trigger (per-slot independent cooldown + tactile weapon recoil + 0-mana emergency melee)
+    const fireWeapon = this.getActiveWeapon();
+    if (!this.leapState && !this.dashState && input.isFiring() && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
+      const fireResult = game.combat.firePlayerWeapon(this, fireWeapon, this.aimAngle, this.aimTargetPos);
+      if (fireResult === 'weapon') {
+        const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
+        this.slotCooldowns[this.activeSlot] = cd;
+        this.slotMaxCooldowns[this.activeSlot] = cd;
+        this.attackAnimTimer = Math.min(0.2, cd * 0.55);
+        // Subtle tactile recoil pushback on heavy/high-impact weapons
+        if (fireWeapon.recoil && fireWeapon.recoil > 0) {
+          this.x -= Math.cos(this.aimAngle) * fireWeapon.recoil;
+          this.z -= Math.sin(this.aimAngle) * fireWeapon.recoil;
+          dungeon.resolveEntityCollision(this, this.radius);
+        }
+      } else if (fireResult === 'emergency_melee') {
+        const cd = 0.42;
+        this.slotCooldowns[this.activeSlot] = cd;
+        this.slotMaxCooldowns[this.activeSlot] = cd;
+        this.attackAnimTimer = 0.16;
       }
     }
 

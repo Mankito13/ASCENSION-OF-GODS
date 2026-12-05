@@ -406,11 +406,12 @@ export class CombatSystem {
   firePlayerWeapon(player, weapon, aimAngle, targetPos) {
     if (!weapon) return false;
 
-    // Starter weapons cost 0 mana; secondary/picked-up weapons cost their manaCost
+    // Base starter weapons cost 0 mana; Lv.5 forged & chest weapons cost manaCost.
+    // Soul Knight-style fallback: attempting to fire without enough mana triggers a free close-range Emergency Melee Strike!
     if (weapon.manaCost > 0) {
       if (player.mana < weapon.manaCost) {
-        this.game.spawnFloatingText(player.x, 2.0, player.z, '¡Sin Maná!', 'mana');
-        return false;
+        this._performEmergencyMelee(player, aimAngle);
+        return 'emergency_melee';
       }
       player.mana -= weapon.manaCost;
     }
@@ -560,7 +561,86 @@ export class CombatSystem {
       else this.game.sound.playBow();
     }
 
-    return true;
+    return 'weapon';
+  }
+
+  /**
+   * Free 0-Mana close-range melee strike (Soul Knight-style fallback) triggered automatically
+   * whenever the player tries to fire a mana-costing weapon without enough mana.
+   * Damages enemies, bosses, crates, destructible traps, and Mana/Gold structures so the run never softlocks.
+   */
+  _performEmergencyMelee(player, aimAngle) {
+    this.game.sound.playMelee(false);
+    this.game.addShake(0.06);
+
+    if (player.emergencyNoticeTimer <= 0) {
+      this.game.spawnFloatingText(player.x, 2.05, player.z, '¡Sin Maná! 👊', 'mana');
+      player.emergencyNoticeTimer = 1.15;
+    }
+
+    const range = 2.45;
+    const halfArc = (115 * Math.PI) / 360;
+    const dmg = Math.max(12, Math.round(16 * player.getDamageMult()));
+    const totalCrit = 0.08 + player.godConfig.stats.critBonus + player.getCritBonus();
+    const knockback = 4.2;
+
+    // Crisp ivory-cream close slash crescent VFX
+    const arcGeo = new THREE.RingGeometry(range * 0.42, range, 14, 1, -halfArc, halfArc * 2);
+    arcGeo.rotateX(-Math.PI / 2);
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: 0xf7f2e4,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    arcMat.userData.baseOpacity = 0.82;
+    const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+    arcMesh.position.set(player.x, 0.9, player.z);
+    arcMesh.rotation.y = -aimAngle;
+    this.scene.add(arcMesh);
+    this.vfxTransient.push({ mesh: arcMesh, life: 0.13, maxLife: 0.13, type: 'arc' });
+
+    this.spawnParticles(
+      player.x + Math.cos(aimAngle) * (range * 0.72),
+      0.95,
+      player.z + Math.sin(aimAngle) * (range * 0.72),
+      0xf7f2e4,
+      4,
+      3.8,
+      0.7
+    );
+
+    const targets = this._getAllLivingTargets();
+    for (const t of targets) {
+      if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, t.x, t.z, t.radius)) {
+        this.damageTarget(t, dmg, totalCrit, 1.5, null, 1.0, false);
+        if (!t.isBoss) {
+          const ang = angleBetween(player.x, player.z, t.x, t.z);
+          t.x += Math.cos(ang) * knockback * 0.16;
+          t.z += Math.sin(ang) * knockback * 0.16;
+          this.game.dungeon.resolveEntityCollision(t, t.radius);
+        }
+      }
+    }
+
+    for (const cr of this.game.dungeon.crates) {
+      if (!cr.alive) continue;
+      if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, cr.x, cr.z, cr.radius)) {
+        this.damageCrate(cr, dmg);
+      }
+    }
+
+    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, tr.x, tr.z, tr.radius)) {
+        this.game.dungeon.trapManager.damageTrap(tr, dmg, this.game);
+      }
+    }
+
+    const st = this.game.dungeon.destructibleStructure;
+    if (st && st.alive && isPointInCone(player.x, player.z, aimAngle, range, halfArc, st.x, st.z, st.radius)) {
+      this.damageStructure(st, dmg);
+    }
   }
 
   _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false, dmgMult = 1.0, bonusBounces = 0, fromClone = false) {

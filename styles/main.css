@@ -1709,6 +1709,25 @@ kbd {
   opacity: 0.56;
 }
 
+.weapon-slot.on-cooldown {
+  border-color: rgba(255, 214, 102, 0.72);
+}
+
+.weapon-slot.no-mana {
+  border-color: rgba(255, 114, 134, 0.85);
+}
+
+.weapon-cd-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 20, 27, 0.78), rgba(16, 32, 42, 0.62));
+  border-top: 2px solid rgba(255, 224, 114, 0.82);
+  transform-origin: bottom;
+  transform: scaleY(0);
+  pointer-events: none;
+  z-index: 2;
+}
+
 .rarity-bar {
   position: absolute;
   left: 0;
@@ -1716,9 +1735,12 @@ kbd {
   bottom: 0;
   width: 5px;
   background: var(--gold);
+  z-index: 3;
 }
 
 .slot-key {
+  position: relative;
+  z-index: 3;
   width: 20px;
   height: 20px;
   border-radius: 6px;
@@ -1738,6 +1760,8 @@ kbd {
 }
 
 .weapon-slot-info {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -1758,10 +1782,19 @@ kbd {
   font-size: 0.7rem;
   font-weight: 800;
   color: #c2b2ff;
+  white-space: nowrap;
 }
 
 .mana-chip.free {
   color: var(--mint);
+}
+
+.mana-chip.cooling {
+  color: var(--gold);
+}
+
+.mana-chip.nomana {
+  color: #ff99a8;
 }
 
 .swap-btn {

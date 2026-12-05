@@ -31,101 +31,109 @@ El subtotal base se multiplica por el producto acumulado de modificadores activo
 
 ---
 
-## 2. Sistema de 2 Ranuras, Ficha Resumida Inferior y Toma Directa
+## 2. Sistema de 2 Ranuras, Enfriamiento Independiente, Retroceso y Golpe a 0 Maná
 
-- Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (siempre coste `0` de maná) y la **Ranura 2 vacía**.
+- Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (gratuita en Nv. 1–4; **`2–4 ✦`** si tiene activa la **Forja Nv. 5**) y la **Ranura 2 vacía**.
 - Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
+- **Enfriamiento independiente por ranura y retroceso táctico (`slotCooldowns` + `recoil`)**:
+  - Cada arma cuenta con su propia cadencia equilibrada según peso y poder (sin cargadores; enfriamiento claro entre disparos).
+  - Ambas ranuras llevan su **temporizador de enfriamiento por separado**: cambiar de arma con `Q`/`Tab`/`1-2` **no reinicia el enfriamiento** del arma anterior, evitando el *quick-swap spam* con armas pesadas, láseres o morteros.
+  - El HUD muestra un **barrido vertical oscuro** y cuenta atrás en segundos (`⏳ X.Xs`) sobre cada ranura en enfriamiento (incluso estando inactiva).
+  - Las armas pesadas, explosivas, haces láser y rayos celestiales aplican un **retroceso físico sutil (`recoil`)** al disparar, reforzando su peso e impacto.
+- **Golpe cuerpo a cuerpo de emergencia a `0` Maná (estilo *Soul Knight*)**:
+  - Si intentas disparar cualquier arma que requiera maná (incluyendo Armas Forjadas Nv. 5 o armas de cofre) sin tener maná suficiente, el dios ejecuta automáticamente un **golpe corto gratuito (`0 ✦`)** en arco frontal (`16` daño base escalado, alcance `2.45m`, enfriamiento `0.42s`, empuje `4.2`) y la ranura del HUD indica `Sin Maná · 👊 Golpe`.
+  - Este golpe daña enemigos, jefes, cajas destructibles, trampas destructibles y monumentos de Maná/Oro, evitando cualquier bloqueo por falta de maná.
 - **Caída al suelo hacia el jugador (`dropWeaponOnFloor`)**: cualquier arma obtenida de Cofres (normales o de Jefe), compras del Mercader o Altar de Riesgo **cae siempre primero al suelo en dirección al jugador** (sin importar desde qué lado abras el cofre) para nunca reemplazar tus armas sin tu consentimiento.
-- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, etiqueta de Tipo de arma (`WEAPON_TYPE_INFO`), 4 estadísticas clave (`Daño`, `Cadencia`, `Maná`, `Crít%`) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
+- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, etiqueta de Tipo de arma (`WEAPON_TYPE_INFO`), 4 estadísticas clave (`Daño`, `Cadencia + intervalo en segundos`, `Maná`, `Crít%`) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
 - **Toma e intercambio directo con `[E]` (`equipWeaponDirect` / `acquireWeaponDirect`)**:
   - **Si alguna mano está libre**: el arma entra **automáticamente en la mano vacía** y pasa a ser tu arma activa.
   - **Si ambas manos están ocupadas**: se **intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada flotando en el suelo utilizable en cualquier momento (persiste al salir y regresar a la sala).
 
 ---
 
-## 3. Armas Iniciales (Base y Forjadas Nv. 5)
+## 3. Armas Iniciales (Base `0 ✦` y Forjadas Nv. 5 `2–4 ✦`)
 
-Todas cuestan **0 Maná** (garantizando combate continuo incluso cuando escasea el maná). Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `legendary`, ganan un **modelo 3D evolucionado propio** (`starter_*_lv5` en `src/entities/models.js`) y desbloquean nuevas mecánicas. Además, si el dios tiene activa su **Ascensión Suprema**, los disparos y efectos de su arma inicial adquieren estética dorada suprema.
+Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`** (gratis). Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `legendary`, ganan un **modelo 3D evolucionado propio** (`starter_*_lv5` en `src/entities/models.js`), desbloquean efectos legendarios y pasan a consumir **`2–4 ✦` de maná por disparo** con cadencia ajustada para equilibrar su enorme potencia *(si te quedas sin maná, siempre podrás dar el golpe cuerpo a cuerpo de emergencia gratuito; además, los clones de Nyxario siguen disparando a `0 ✦`)*. Si el dios tiene activa su **Ascensión Suprema**, los disparos y efectos de su arma inicial adquieren estética dorada suprema.
 
-| Dios | Arma Base (`0 ✦`) | Arma Forjada Nv. 5 (`+★`, `0 ✦`) | Tipo | Mejora de Forja Nv. 5 |
+| Dios | Arma Base (`0 ✦`) | Arma Forjada Nv. 5 (`+★`, con Maná) | Tipo | Mejora de Forja Nv. 5 |
 |---|---|---|---|---|
-| **Kronar** | *Mazo de Basalto* (`32` dmg, `1.55/s`, `14%` crít, `3.6m`) | *Mazo de Basalto +★* (`44` dmg, `1.75/s`, `22%` crít, `4.2m`) | `melee_cone` | Libera onda sísmica frontal perforante (`pierce: 4`) y aturde `0.6s`. |
-| **Seleneira** | *Arco de Luz Astral* (`24` dmg, `2.35/s`, `24%` crít, `18m`) | *Arco de Luz Astral +★* (`32` dmg, `2.6/s`, `34%` crít, `20m`) | `projectile` | Flecha perforante (`pierce: 2`) + 2 esquirlas estelares laterales. |
-| **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.35/s`, `14%` crít, radio `2.55m`) | *Lanzabrasas en Parábola +★* (`46` dmg, `1.55/s`, `22%` crít, radio `3.3m`) | `parabolic_bomb` | Explosión ampliada + fragmentación en 3 minibombas ardientes. |
-| **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.5/s`, `22%` crít, `3.2m`) | *Dagas de Viento +★* (`25` dmg, `4.2/s`, `34%` crít, `3.7m`) | `melee_fan` | Mayor cadencia/crítico + abanico de 3 cuchillas ciclónicas a distancia. |
-| **Sylvana** | *Vara de Esporas* (`21` dmg, `2.15/s`, `14%` crít, `1` rebote) | *Vara de Esporas +★* (`29` dmg, `2.45/s`, `22%` crít, `3` rebotes) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
-| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.65/s`, `18%` crít, radio `2.15m`) | *Orbe del Trueno +★* (`42` dmg, `1.85/s`, `28%` crít, radio `3.15m`) | `lightning_strike` | Rayo vertical desde el cielo de mayor área que dispersa arcos eléctricos hacia hasta 2 enemigos cercanos (`6.4m`). |
-| **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `2.15/s`, `16%` crít, `12.5m`) | *Grimorio del Eclipse +★* (`15×5` dmg, `2.35/s`, `24%` crít, `pierce: 1`) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
+| **Kronar** | *Mazo de Basalto* (`32` dmg, `1.30/s` · `0.77s`, `0 ✦`) | *Mazo de Basalto +★* (`44` dmg, `1.15/s` · `0.87s`, **`3 ✦`**) | `melee_cone` | Libera onda sísmica frontal perforante (`pierce: 4`) y aturde `0.6s`. |
+| **Seleneira** | *Arco de Luz Astral* (`24` dmg, `2.05/s` · `0.49s`, `0 ✦`) | *Arco de Luz Astral +★* (`32` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `projectile` | Flecha perforante (`pierce: 2`) + 2 esquirlas estelares laterales. |
+| **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.05/s` · `0.95s`, `0 ✦`) | *Lanzabrasas en Parábola +★* (`46` dmg, `0.90/s` · `1.11s`, **`4 ✦`**) | `parabolic_bomb` | Explosión ampliada (`radio 3.3m`) + fragmentación en 3 minibombas ardientes. |
+| **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.10/s` · `0.32s`, `0 ✦`) | *Dagas de Viento +★* (`25` dmg, `2.85/s` · `0.35s`, **`2 ✦`**) | `melee_fan` | Alto crítico (`34%`) + abanico de 3 cuchillas ciclónicas a distancia. |
+| **Sylvana** | *Vara de Esporas* (`21` dmg, `1.95/s` · `0.51s`, `0 ✦`) | *Vara de Esporas +★* (`29` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
+| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s` · `0.77s`, `0 ✦`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s` · `0.91s`, **`3 ✦`**) | `lightning_strike` | Rayo vertical desde el cielo (`radio 3.15m`) que dispersa arcos hacia hasta 2 enemigos cercanos (`6.4m`). |
+| **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `1.90/s` · `0.53s`, `0 ✦`) | *Grimorio del Eclipse +★* (`15×5` dmg, `1.65/s` · `0.61s`, **`3 ✦`**) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
 
 ---
 
 ## 4. Catálogo Completo de 32 Armas Divinas (`CHEST_WEAPONS` — 8 Tipos × 4 Rarezas)
 
-El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **32 armas** organizadas en **8 tipos de arma** (`WEAPON_TYPE_INFO`) con **1 arma por cada rareza (`Común`, `Rara`, `Épica`, `Legendaria`)** y silueta 3D propia en `createWeaponMesh`:
+El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **32 armas** organizadas en **8 tipos de arma** (`WEAPON_TYPE_INFO`) con **1 arma por cada rareza (`Común`, `Rara`, `Épica`, `Legendaria`)**, silueta 3D propia en `createWeaponMesh` y cadencias reequilibradas por peso y poder para evitar el spam:
 
 ### 4.1 🪓 Pesada (`melee_cone`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Maza de Bronce** | Común | 42 | 1.50/s | 3 ✦ | 16% | 3.9m | Golpe pesado en arco amplio con fuerte empuje frontal. |
-| **Alabarda de Tormenta** | Rara | 54 | 1.45/s | 5 ✦ | 24% | 4.5m | Gran barrido eléctrico con onda frontal perforante. |
-| **Hacha del Titán** | Épica | 68 | 1.40/s | 7 ✦ | 28% | 4.8m | Corte colosal con onda sísmica que aturde `0.65s`. |
-| **Quebrantador del Olimpo** | Legendaria | 88 | 1.50/s | 9 ✦ | 34% | 5.2m | Martillo divino de arco `155°` con onda sísmica y aturdimiento `0.95s`. |
+| **Maza de Bronce** | Común | 42 | 1.15/s (`0.87s`) | 3 ✦ | 16% | 3.9m | Golpe pesado en arco amplio con fuerte empuje frontal. |
+| **Alabarda de Tormenta** | Rara | 54 | 1.05/s (`0.95s`) | 5 ✦ | 24% | 4.5m | Gran barrido eléctrico con onda frontal perforante. |
+| **Hacha del Titán** | Épica | 68 | 0.90/s (`1.11s`) | 7 ✦ | 28% | 4.8m | Corte colosal con onda sísmica que aturde `0.65s`. |
+| **Quebrantador del Olimpo** | Legendaria | 88 | 0.80/s (`1.25s`) | 10 ✦ | 34% | 5.2m | Martillo divino de arco `155°` con onda sísmica y aturdimiento `0.95s`. |
 
 ### 4.2 🗡 Hoja Rápida (`melee_fan`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Hojas de Céfiro** | Común | 24 | 3.20/s | 2 ✦ | 22% | 3.5m | Tajos veloces que lanzan 1 cuchilla de viento frontal. |
-| **Espadas Gemelas de Jade** | Rara | 33 | 3.00/s | 4 ✦ | 28% | 3.9m | Ráfaga cortante que proyecta 2 cuchillas de jade a distancia. |
-| **Guadaña del Eclipse** | Épica | 44 | 2.80/s | 6 ✦ | 35% | 4.4m | Cortes abisales ultrarrápidos que proyectan 3 cuchillas de vacío. |
-| **Katana de Cronos** | Legendaria | 56 | 3.30/s | 8 ✦ | 40% | 4.8m | Tajos temporales fulminantes con 3 cuchillas perforantes que ralentizan `1.2s`. |
+| **Hojas de Céfiro** | Común | 24 | 2.65/s (`0.38s`) | 2 ✦ | 22% | 3.5m | Tajos veloces que lanzan 1 cuchilla de viento frontal. |
+| **Espadas Gemelas de Jade** | Rara | 33 | 2.40/s (`0.42s`) | 4 ✦ | 28% | 3.9m | Ráfaga cortante que proyecta 2 cuchillas de jade a distancia. |
+| **Guadaña del Eclipse** | Épica | 44 | 2.05/s (`0.49s`) | 6 ✦ | 35% | 4.4m | Cortes abisales veloces que proyectan 3 cuchillas de vacío. |
+| **Katana de Cronos** | Legendaria | 56 | 2.15/s (`0.47s`) | 8 ✦ | 40% | 4.8m | Tajos temporales fulminantes con 3 cuchillas perforantes que ralentizan `1.2s`. |
 
 ### 4.3 🏹 Precisión (`projectile`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Lanza del Sol Naciente** | Común | 34 | 2.20/s | 3 ✦ | 18% | 16.5m | Jabalina solar veloz que perfora 1 objetivo. |
-| **Arco del Glaciar** | Rara | 46 | 2.15/s | 4 ✦ | 24% | 18.0m | Flecha glacial perforante (`pierce: 1`) que ralentiza `1.6s`. |
-| **Jabalina Carmesí** | Épica | 62 | 2.25/s | 6 ✦ | 30% | 19.0m | Lanza ardiente que perfora hasta 3 enemigos y deja llamas. |
-| **Arco Solar de Apolo** | Legendaria | 78 | 2.45/s | 8 ✦ | 36% | 21.0m | Saeta solar perforante (`pierce: 3`) + 2 esquirlas estelares laterales. |
+| **Lanza del Sol Naciente** | Común | 34 | 1.85/s (`0.54s`) | 3 ✦ | 18% | 16.5m | Jabalina solar veloz que perfora 1 objetivo. |
+| **Arco del Glaciar** | Rara | 46 | 1.65/s (`0.61s`) | 4 ✦ | 24% | 18.0m | Flecha glacial perforante (`pierce: 1`) que ralentiza `1.6s`. |
+| **Jabalina Carmesí** | Épica | 62 | 1.45/s (`0.69s`) | 6 ✦ | 30% | 19.0m | Lanza ardiente que perfora hasta 3 enemigos y deja llamas. |
+| **Arco Solar de Apolo** | Legendaria | 78 | 1.35/s (`0.74s`) | 8 ✦ | 36% | 21.0m | Saeta solar perforante (`pierce: 3`) + 2 esquirlas estelares laterales. |
 
 ### 4.4 ✦ Abanico (`spread`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Abanico de Escarcha** | Común | 14×4 | 1.90/s | 4 ✦ | 16% | 11.5m | 4 fragmentos glaciales que ralentizan `1.3s`. |
-| **Ballesta Constelación** | Rara | 19×3 | 2.90/s | 4 ✦ | 26% | 16.0m | Ráfaga veloz de 3 saetas estelares de alta precisión. |
-| **Cetro del Fénix Solar** | Épica | 25×5 | 2.30/s | 6 ✦ | 22% | 14.0m | Abanico de 5 llamas fénix que incendian a los enemigos. |
-| **Báculo de la Hidra Astral** | Legendaria | 28×6 | 2.45/s | 9 ✦ | 30% | 15.5m | Lluvia de 6 cometas astrales perforantes (`pierce: 1`) que ralentizan `1.0s`. |
+| **Abanico de Escarcha** | Común | 14×4 | 1.45/s (`0.69s`) | 4 ✦ | 16% | 11.5m | 4 fragmentos glaciales que ralentizan `1.3s`. |
+| **Ballesta Constelación** | Rara | 19×3 | 2.05/s (`0.49s`) | 4 ✦ | 26% | 16.0m | Ráfaga veloz de 3 saetas estelares de alta precisión. |
+| **Cetro del Fénix Solar** | Épica | 25×5 | 1.35/s (`0.74s`) | 6 ✦ | 22% | 14.0m | Abanico de 5 llamas fénix que incendian a los enemigos. |
+| **Báculo de la Hidra Astral** | Legendaria | 28×6 | 1.15/s (`0.87s`) | 9 ✦ | 30% | 15.5m | Lluvia de 6 cometas astrales perforantes (`pierce: 1`) que ralentizan `1.0s`. |
 
 ### 4.5 ◎ Rebote (`spore_bounce`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Orbe de Ámbar** | Común | 26 | 2.25/s | 3 ✦ | 16% | 13.5m | Esfera cristalina que rebota hasta 2 veces. |
-| **Chakram de Jade** | Rara | 34 | 2.20/s | 4 ✦ | 25% | 15.0m | Disco afilado que rebota entre hasta 3 enemigos cercanos. |
-| **Disco de Esporas Abisales** | Épica | 48 | 2.30/s | 6 ✦ | 28% | 16.5m | Disco tóxico de 4 rebotes que ralentiza `1.4s` a cada objetivo. |
-| **Anillo del Panteón** | Legendaria | 62 | 2.50/s | 8 ✦ | 34% | 18.0m | Aro celestial de 5 rebotes acompañado por 2 discos satélites. |
+| **Orbe de Ámbar** | Común | 26 | 1.80/s (`0.56s`) | 3 ✦ | 16% | 13.5m | Esfera cristalina que rebota hasta 2 veces. |
+| **Chakram de Jade** | Rara | 34 | 1.65/s (`0.61s`) | 4 ✦ | 25% | 15.0m | Disco afilado que rebota entre hasta 3 enemigos cercanos. |
+| **Disco de Esporas Abisales** | Épica | 48 | 1.45/s (`0.69s`) | 6 ✦ | 28% | 16.5m | Disco tóxico de 4 rebotes que ralentiza `1.4s` a cada objetivo. |
+| **Anillo del Panteón** | Legendaria | 62 | 1.30/s (`0.77s`) | 8 ✦ | 34% | 18.0m | Aro celestial de 5 rebotes acompañado por 2 discos satélites. |
 
 ### 4.6 💣 Mortero (`parabolic_bomb`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Mortero de Pedernal** | Común | 44 | 1.25/s | 4 ✦ | 14% | 12.5m | Proyectil parabólico (`radio 2.6m`) que supera muros y explota. |
-| **Cañón de Escoria** | Rara | 58 | 1.15/s | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`) que deja brasas ardientes. |
-| **Catapulta del Abismo** | Épica | 72 | 1.25/s | 8 ✦ | 24% | 14.5m | Bomba abisal (`radio 3.5m`) que libera 2 explosiones secundarias. |
-| **Orbe de la Supernova** | Legendaria | 86 | 1.35/s | 10 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`) que estalla en 4 supernovas + brasas. |
+| **Mortero de Pedernal** | Común | 44 | 0.95/s (`1.05s`) | 4 ✦ | 14% | 12.5m | Proyectil parabólico (`radio 2.6m`) que supera muros y explota. |
+| **Cañón de Escoria** | Rara | 58 | 0.82/s (`1.22s`) | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`) que deja brasas ardientes. |
+| **Catapulta del Abismo** | Épica | 72 | 0.72/s (`1.39s`) | 8 ✦ | 24% | 14.5m | Bomba abisal (`radio 3.5m`) que libera 2 explosiones secundarias. |
+| **Orbe de la Supernova** | Legendaria | 86 | 0.62/s (`1.61s`) | 11 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`) que estalla en 4 supernovas + brasas. |
 
 ### 4.7 🔦 Haz Láser (`beam`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Prisma de Cuarzo** | Común | 42 | 1.45/s | 5 ✦ | 18% | 15.5m | Haz de luz concentrada (`ancho 0.65m`) que atraviesa enemigos en línea. |
-| **Lanza de Cobalto** | Rara | 58 | 1.35/s | 7 ✦ | 25% | 17.5m | Rayo arcano instantáneo (`ancho 0.80m`) que ralentiza `1.2s`. |
-| **Arco Sísmico del Titán** | Épica | 78 | 1.20/s | 9 ✦ | 32% | 19.0m | Rayo instantáneo perforante (`ancho 0.90m`) a través de toda la sala. |
-| **Cañón Solar de Helios** | Legendaria | 102 | 1.30/s | 12 ✦ | 38% | 21.5m | Superhaz solar colosal (`ancho 1.25m`) que perfora la sala y aturde `0.45s`. |
+| **Prisma de Cuarzo** | Común | 42 | 1.05/s (`0.95s`) | 5 ✦ | 18% | 15.5m | Haz de luz concentrada (`ancho 0.65m`) que atraviesa enemigos en línea. |
+| **Lanza de Cobalto** | Rara | 58 | 0.90/s (`1.11s`) | 7 ✦ | 25% | 17.5m | Rayo arcano instantáneo (`ancho 0.80m`) que ralentiza `1.2s`. |
+| **Arco Sísmico del Titán** | Épica | 78 | 0.75/s (`1.33s`) | 9 ✦ | 32% | 19.0m | Rayo instantáneo perforante (`ancho 0.90m`) a través de toda la sala. |
+| **Cañón Solar de Helios** | Legendaria | 102 | 0.65/s (`1.54s`) | 12 ✦ | 38% | 21.5m | Superhaz solar colosal (`ancho 1.25m`) que perfora la sala y aturde `0.45s`. |
 
 ### 4.8 ⚡ Rayo Celestial (`lightning_strike`)
-| Arma | Rareza | Daño | Cadencia | Maná | Crít. | Alcance | Efecto especial |
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Incensario de Chispas** | Común | 36 | 1.60/s | 4 ✦ | 16% | 14.0m | Rayo vertical desde el cielo (`radio 2.15m`) en el punto elegido ignorando muros. |
-| **Cáliz de la Tormenta** | Rara | 48 | 1.65/s | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
-| **Cetro de la Tempestad** | Épica | 64 | 1.70/s | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`) que encadena hasta 2 enemigos (`6.4m`). |
-| **Égida del Trueno Supremo** | Legendaria | 82 | 1.80/s | 10 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
+| **Incensario de Chispas** | Común | 36 | 1.15/s (`0.87s`) | 4 ✦ | 16% | 14.0m | Rayo vertical desde el cielo (`radio 2.15m`) en el punto elegido ignorando muros. |
+| **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
+| **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`) que encadena hasta 2 enemigos (`6.4m`). |
+| **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
 
 ---
 

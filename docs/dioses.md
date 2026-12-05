@@ -16,10 +16,10 @@ Cada uno de los 7 dioses guarda su progreso individual en `localStorage` bajo el
 | Nivel 2 → **Nivel 3** | `140 ◈` | Nivel 2 | Aumento general de estadísticas y recarga más rápida. |
 | Nivel 3 → **Nivel 4** | `220 ◈` | Nivel 3 | **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
 | Nivel 4 → **Nivel 5** | `320 ◈` | Nivel 4 | Estadísticas máximas base y desbloqueo de la Forja de Arma. |
-| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | Evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias y mecánica adicional). |
+| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | Evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias, mecánica adicional y coste equilibrado de **`2–4 ✦` de maná** por disparo; las armas base Nv. 1–4 permanecen a `0 ✦`). |
 | **Ascensión Suprema** | `520 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | Desbloquea la **Forma Divina** del dios: nuevo aspecto 3D con corona/halo giratorio acorde al arma, bonificaciones de estadísticas y aspecto mejorado en disparos y habilidad. |
 
-> **Regla estricta de desbloqueo**: La Ascensión Suprema permanece oculta por debajo de Nivel 5, aparece **bloqueada** en Nivel 5 si aún no se ha forjado el arma, y únicamente puede comprarse tras forjar el arma de Nivel 5 (`canAscendGod` y `ascendGod` en `src/core/storage.js`).
+> **Regla estricta de desbloqueo**: La Ascensión Suprema permanece oculta por debajo de Nivel 5, aparece **bloqueada** en Nivel 5 si aún no se ha forjado el arma, y únicamente puede comprarse tras forjar el arma de Nivel 5 (`canAscendGod` y `ascendGod` en `src/core/storage.js`). Si en combate te quedas sin maná usando un arma forjada Nv. 5, el dios ejecuta automáticamente un **golpe cuerpo a cuerpo de emergencia gratuito (`0 ✦`)**.
 
 ---
 
@@ -38,7 +38,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
 - **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
-- **Arma inicial**: *Mazo de Basalto* (cuerpo a cuerpo en arco con empuje; en Nv. 5 libera onda sísmica frontal perforante que aturde 0.6s).
+- **Arma inicial**: *Mazo de Basalto* (`0 ✦`, `1.30/s`; cuerpo a cuerpo en arco con empuje; en **Nv. 5 (`3 ✦`, `1.15/s`)** libera onda sísmica frontal perforante que aturde 0.6s).
 - **Habilidad Divina — Salto de Impacto** (`35 ✦`): salta invulnerable hacia el objetivo, aplasta en área y aturde.
   - *Nv. 4*: gran radio sísmico (`4.8m`), `+30%` daño, `2.2s` de aturdimiento y `6.2s` de recarga.
   - *Ascendido*: onda de choque dorada al despegar, estela cometa dorada en el aire y doble impacto sísmico dorado.
@@ -58,7 +58,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 2) SELENEIRA — *Tiradora Astral* (`seleneira`)
 - **Identidad visual**: capucha y túnica lavanda-amatista (`#b185f2`), acentos cian-aguamarina (`#6ae8cf`) y diadema lunar. En **Forma Suprema**, diadema imperial con cristales aguamarina y halo lunar dorado-cristalino.
-- **Arma inicial**: *Arco de Luz Astral* (flecha rápida de largo alcance; en Nv. 5 perfora hasta 2 enemigos y dispara 2 esquirlas estelares laterales).
+- **Arma inicial**: *Arco de Luz Astral* (`0 ✦`, `2.05/s`; flecha rápida de largo alcance; en **Nv. 5 (`2 ✦`, `1.85/s`)** perfora hasta 2 enemigos y dispara 2 esquirlas estelares laterales).
 - **Habilidad Divina — Haz Astral Perforante** (`40 ✦`): rayo luminoso instantáneo que atraviesa todos los enemigos hasta chocar con muro.
   - *Nv. 4*: haz más ancho (`1.75m`), `+35%` daño, crítico garantizado al primer objetivo y `5.8s` de recarga.
   - *Ascendida*: **Haz Astral triple** (banda violeta, haz dorado central y núcleo cian incandescente) + onda dorada de origen y chispas en el trayecto; flechas y esquirlas con aro dorado giratorio.
@@ -78,7 +78,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 3) VULKANOX — *Artillero de Brasas* (`vulkanox`)
 - **Identidad visual**: armadura volcánica rojo carmesí (`#e34539`), acero carbón (`#2f2833`) y detalles naranja-dorado (`#ffa630`) con cuernos y cresta de llama. En **Forma Suprema**, corona de magma y oro con aro solar flameante giratorio.
-- **Arma inicial**: *Lanzabrasas en Parábola* (mortero explosivo que supera muros; en Nv. 5 amplía explosión y libera 3 minibombas ardientes).
+- **Arma inicial**: *Lanzabrasas en Parábola* (`0 ✦`, `1.05/s`; mortero explosivo que supera muros; en **Nv. 5 (`4 ✦`, `0.90/s`)** amplía explosión y libera 3 minibombas ardientes).
 - **Habilidad Divina — Megabomba Ígnea** (`45 ✦`): enorme meteoro parabólico que destruye coberturas y arrasa en gran área.
   - *Nv. 4*: radio masivo (`5.8m`), caldera ardiente prolongada (`5.5s`) y `6.8s` de recarga.
   - *Ascendido*: bombas y megabomba coronadas con aro dorado giratorio, estela de chispas solares, doble onda explosiva y calderas de brasas con borde dorado más potentes (`6.5s`).
@@ -98,7 +98,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 4) ZEPHYRION — *Cuchilla Veloz* (`zephyrion`)
 - **Identidad visual**: yelmo aerodinámico lima-esmeralda (`#a6e545`), coraza azul profundo (`#263547`) y filos menta (`#68f0c2`). En **Forma Suprema**, corona de tormenta dorada, aletas afiladas y halo ciclónico verde-menta.
-- **Arma inicial**: *Dagas de Viento* (ráfagas cortantes muy rápidas; en Nv. 5 lanza 3 cuchillas de viento a distancia).
+- **Arma inicial**: *Dagas de Viento* (`0 ✦`, `3.10/s`; ráfagas cortantes muy rápidas; en **Nv. 5 (`2 ✦`, `2.85/s`)** lanza 3 cuchillas de viento a distancia).
 - **Habilidad Divina — Embestida de Viento** (`30 ✦`): *dash* invulnerable que atraviesa enemigos cortándolos; eliminar objetivos devuelve parte de la recarga.
   - *Nv. 4*: alcance aumentado (`8.2m`), devuelve `75%` de recarga al matar y restaura `+1` Escudo.
   - *Ascendido*: tajos dobles ciclónicos dorado-menta, cuchillas doradas con aro giratorio y embestida eléctrica con ondas de choque al inicio, impacto y cierre.
@@ -118,7 +118,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 5) SYLVANA — *Guardiana del Bosque* (`sylvana`)
 - **Identidad visual**: corona floral rosa sakura (`#f08ab5`), túnica bosque (`#4ea864`) y brotes lima-dorados (`#bef29c`). En **Forma Suprema**, corona de loto dorada y halo floral dorado-esmeralda.
-- **Arma inicial**: *Vara de Esporas* (orbe que rebota entre enemigos; en Nv. 5 rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos).
+- **Arma inicial**: *Vara de Esporas* (`0 ✦`, `1.95/s`; orbe que rebota entre enemigos; en **Nv. 5 (`2 ✦`, `1.85/s`)** rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos).
 - **Habilidad Divina — Árbol Sagrado** (`45 ✦`): invoca un árbol luminoso que cura Vida/Escudo en área, frena y daña enemigos dentro de su radio.
   - *Nv. 4*: dura `8.5s`, radio `5.5m`, pulso cada `1.15s` y dispara esporas guiadas contra enemigos.
   - *Ascendida*: invoca el **Árbol Eterno de flor dorada** (tronco marfil-oro, copa esmeralda/sakura/oro, halo orbital giratorio, doble pulso dorado-sakura y esporas de loto doradas más fuertes con 2 rebotes); sus disparos básicos brillan en rosa-oro con destello al rebotar.
@@ -138,8 +138,8 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 6) AETHERION — *Señor del Trueno* (`aetherion`)
 - **Identidad visual**: inspirado en Zeus — túnica olímpica de mármol alabastro (`#f2f6fc`), coraza azul tormenta (`#203654`), banda dorada cruzada, barba estilizada plateada, hombreras celeste eléctrico (`#38c9ff`) y corona de laurel con cuernos de rayo. En **Forma Suprema**, viste armadura dorada olímpica con **alas de trueno dorado-celestes**, corona de triple pico con diamante eléctrico levitando y **halo giratorio de rayos dorados**.
-- **Arma inicial**: *Orbe del Trueno* (`type: 'lightning_strike'`, `0 ✦`): marca un punto en el mapa (círculo de apuntado al mantener clic o autoapuntado al enemigo más cercano ignorando muros) e invoca tras `0.22s` un **rayo vertical desde el cielo** que impacta en área (`2.15m`).
-  - *Forja Nv. 5 (*Orbe del Trueno +★*)*: área ampliada (`3.15m`), caída aún más rápida (`0.20s`), modelo 3D de doble giroscopio dorado con emisores de rayo, y **dispersa arcos eléctricos hacia hasta 2 enemigos cercanos** (`6.4m`, `65%` de daño y micro-aturdimiento `0.25s`, `+1` salto adicional con *Rebote Celestial*).
+- **Arma inicial**: *Orbe del Trueno* (`type: 'lightning_strike'`, `0 ✦`, `1.30/s`): marca un punto en el mapa (círculo de apuntado al mantener clic o autoapuntado al enemigo más cercano ignorando muros) e invoca tras `0.22s` un **rayo vertical desde el cielo** que impacta en área (`2.15m`).
+  - *Forja Nv. 5 (*Orbe del Trueno +★*, **`3 ✦`**, `1.10/s`)*: área ampliada (`3.15m`), caída aún más rápida (`0.20s`), modelo 3D de doble giroscopio dorado con emisores de rayo, y **dispersa arcos eléctricos hacia hasta 2 enemigos cercanos** (`6.4m`, `65%` de daño y micro-aturdimiento `0.25s`, `+1` salto adicional con *Rebote Celestial*).
 - **Habilidad Divina — Rayo Encadenado** (`38 ✦`): lanza un relámpago de alto voltaje que salta y se encadena entre múltiples enemigos cercanos aturdiéndolos (`+35%` descarga concentrada desde el cielo si solo hay un objetivo/jefe solitario).
   - *Nv. 4*: encadena hasta `7` enemigos, radio de salto `9.0m`, `1.3s` de aturdimiento y `5.7s` de recarga.
   - *Ascendido*: encadena hasta `10` enemigos con **dobles arcos dorados e invoca rayos celestiales dorados sobre cada objetivo encadenado**, y el *Orbe del Trueno +★* descarga relámpagos dobles en hélice oro-celeste.
@@ -159,8 +159,8 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ### 7) NYXARIO — *Tejedor de Sombras* (`nyxario`)
 - **Identidad visual**: invocador táctico encapuchado de túnica índigo-obsidiana (`#3b2d6b`), pizarra nocturna (`#1e2640`), doble bufanda de sombra y cresta creciente turquesa espectral (`#2ce8c2`). En **Forma Suprema**, viste manto real índigo-dorado con hombreras aladas, **Corona del Eclipse dorada** y **halo giratorio de espejos astrales**; sus clones adoptan una silueta translúcida **dorada-turquesa**.
-- **Arma inicial**: *Fragmentos del Velo* (`type: 'spread'`, `0 ✦`): abanico rápido de **3 filos espectrales** (`13×3` daño, `2.15/s`, `16%` crít, `12.5m`).
-  - *Forja Nv. 5 (*Grimorio del Eclipse +★*)*: tomo levitante abierto rodeado por **5 esquirlas perforantes** (`15×5` daño, `pierce: 1`, `2.35/s`, `24%` crít) que aplican **Marca Umbría (`4.5s`)**, haciendo que los clones inflijan **`+20%` de daño adicional** a los objetivos marcados.
+- **Arma inicial**: *Fragmentos del Velo* (`type: 'spread'`, `0 ✦`, `1.90/s`): abanico rápido de **3 filos espectrales** (`13×3` daño, `16%` crít, `12.5m`).
+  - *Forja Nv. 5 (*Grimorio del Eclipse +★*, **`3 ✦`**, `1.65/s`)*: tomo levitante abierto rodeado por **5 esquirlas perforantes** (`15×5` daño, `pierce: 1`, `24%` crít) que aplican **Marca Umbría (`4.5s`)**, haciendo que los clones inflijan **`+20%` de daño adicional** a los objetivos marcados.
 - **Habilidad Divina — Reflejo Umbrío** (`42 ✦`): invoca un **clon de sombra autónomo** con vida reducida (`3 ♥`) que ataca automáticamente a los enemigos usando una copia del **arma activa** al **`50%` de daño** y **sin consumir Maná (`0 ✦`)**.
   - *Nv. 4*: invoca **2 clones simultáneos** (**Clon 1** copia el Arma 1 y **Clon 2** copia el Arma 2; si la ranura 2 está vacía, ambos copian el Arma 1), con **`4 ♥`** cada uno, **`13.0s`** de duración, **`75%` de daño (`0 ✦`)** y recarga de **`7.5s`**.
   - *IA, señuelo y persistencia entre salas*: los enemigos cercanos (`≤ 6.5m`) pueden fijar objetivo en los clones y dañarlos (también reciben daño de proyectiles, jefes y trampas); cada clon muestra barra flotante de vida y duración. Cuando no quedan enemigos vivos en la sala, los clones **se reagrupan y siguen a Nyxario**, **cruzan contigo a la siguiente sala del mismo piso** conservando vida y duración restante, y **desaparecen al avanzar de nivel, bioma o piso de Torre**.
