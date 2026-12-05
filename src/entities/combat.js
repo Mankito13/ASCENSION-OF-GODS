@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
-import { PLAYER_CONFIG } from '../core/constants.js';
+import { PLAYER_CONFIG, TILE_SIZE } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { isSharedResource } from '../core/geometry.js';
 import {
@@ -117,6 +117,12 @@ export class CombatSystem {
           pierce: 0,
           bounces: 0,
           slowDuration: 0,
+          stunDuration: 0,
+          knockback: 0,
+          explosiveRadius: 0,
+          clusterBombs: 0,
+          isRocket: false,
+          isTracer: false,
           leavesEmbers: false,
           weaponRef: null,
           hitIds: new Set(),
@@ -140,6 +146,12 @@ export class CombatSystem {
         p.pierce = cfg.pierce ?? 0;
         p.bounces = cfg.bounces ?? 0;
         p.slowDuration = cfg.slowDuration ?? 0;
+        p.stunDuration = cfg.stunDuration ?? 0;
+        p.knockback = cfg.knockback ?? 0;
+        p.explosiveRadius = cfg.explosiveRadius ?? 0;
+        p.clusterBombs = cfg.clusterBombs ?? 0;
+        p.isRocket = Boolean(cfg.isRocket);
+        p.isTracer = Boolean(cfg.isTracer);
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
         p.ascendedFx = Boolean(cfg.ascendedFx);
         p.weaponRef = cfg.weaponRef || null;
@@ -149,7 +161,9 @@ export class CombatSystem {
         p.mesh.scale.setScalar(sc);
         p.core.material.color.setHex(p.fromPlayer ? (cfg.color ?? 0xffd15c) : 0xfff0f3);
         p.trail.material.color.setHex(p.fromPlayer ? (cfg.trailColor ?? cfg.color ?? 0xffffff) : (cfg.color ?? 0xff3b54));
-        p.trail.scale.set(p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.28 : 1, p.ascendedFx ? 1.48 : 1);
+        const trailLen = p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
+        const trailRad = p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
+        p.trail.scale.set(trailRad, trailRad, trailLen);
         p.ascRing.visible = p.ascendedFx;
         p.enemyHalo.visible = !p.fromPlayer;
         if (!p.fromPlayer) {
@@ -170,6 +184,12 @@ export class CombatSystem {
         p.ascendedFx = false;
         p.fromClone = false;
         p.hitsEnemies = false;
+        p.stunDuration = 0;
+        p.knockback = 0;
+        p.explosiveRadius = 0;
+        p.clusterBombs = 0;
+        p.isRocket = false;
+        p.isTracer = false;
         p.hitIds.clear();
         p.weaponRef = null;
       },
@@ -424,7 +444,9 @@ export class CombatSystem {
     const muzzleX = player.x + Math.cos(aimAngle) * 0.85;
     const muzzleZ = player.z + Math.sin(aimAngle) * 0.85;
 
-    if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
+    if (this._isFirearmType(weapon.type)) {
+      this._fireFirearmWeapon(player, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, false);
+    } else if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
     } else if (weapon.type === 'lightning_strike') {
       // Aetherion Orbe del Relámpago: marks the chosen ground point & calls down a sky lightning bolt (ignoring walls!)
@@ -927,6 +949,478 @@ export class CombatSystem {
       const d2 = pointToSegmentDistSq(beamSt.x, beamSt.z, ox, oz, endX, endZ);
       if (d2 <= (width * 0.5 + beamSt.radius) ** 2) {
         this.damageStructure(beamSt, damage);
+      }
+    }
+  }
+
+  _isFirearmType(type) {
+    return (
+      type === 'pistol' ||
+      type === 'smg' ||
+      type === 'rifle' ||
+      type === 'sniper' ||
+      type === 'shotgun' ||
+      type === 'rocket_launcher' ||
+      type === 'laser_gun' ||
+      type === 'railgun'
+    );
+  }
+
+  _fireFirearmWeapon(shooter, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx = false, fromClone = false) {
+    const muzzleX = shooter.x + Math.cos(aimAngle) * 0.85;
+    const muzzleZ = shooter.z + Math.sin(aimAngle) * 0.85;
+    const t = weapon.type;
+
+    if (t === 'laser_gun') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.color || 0x00d9ff);
+      this.fireLaserBounceBeam(
+        shooter.x,
+        shooter.z,
+        aimAngle,
+        weapon.range || 18,
+        weapon.beamWidth || 0.48,
+        (weapon.beamBounces || 1) + bonusBounces,
+        scaledDmg,
+        weapon,
+        totalCrit,
+        fromClone
+      );
+      this.game.sound.playGunshot('laser');
+      if (!fromClone) this.game.addShake(0.10);
+      return;
+    }
+
+    if (t === 'railgun') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.color || 0x72efdd);
+      this.fireRailgunShot(
+        shooter.x,
+        shooter.z,
+        aimAngle,
+        weapon.range || 22,
+        weapon.beamWidth || 0.85,
+        scaledDmg,
+        weapon,
+        totalCrit,
+        fromClone
+      );
+      this.game.sound.playGunshot('railgun');
+      if (!fromClone) this.game.addShake(0.32);
+      return;
+    }
+
+    if (t === 'rocket_launcher') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.trailColor || 0xffa630);
+      const count = weapon.pellets || 1;
+      const spreadRad = ((weapon.spreadDeg || 0) * Math.PI) / 180;
+      for (let i = 0; i < count; i++) {
+        const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spreadRad;
+        const ang = aimAngle + offset;
+        this.spawnProjectile({
+          x: shooter.x + Math.cos(ang) * 0.78,
+          z: shooter.z + Math.sin(ang) * 0.78,
+          vx: Math.cos(ang) * (weapon.speed || 20),
+          vz: Math.sin(ang) * (weapon.speed || 20),
+          radius: weapon.projectileSize || 0.30,
+          life: (weapon.range || 17) / (weapon.speed || 20),
+          fromPlayer: true,
+          fromClone,
+          damage: scaledDmg,
+          critChance: totalCrit,
+          critMult: weapon.critMult || 1.9,
+          explosiveRadius: weapon.blastRadius || 2.75,
+          clusterBombs: weapon.clusterBombs || 0,
+          isRocket: true,
+          stunDuration: weapon.stunDuration || 0,
+          knockback: weapon.knockback || 6.0,
+          leavesEmbers: Boolean(weapon.leavesEmbers),
+          color: weapon.color || 0xff6b35,
+          trailColor: weapon.trailColor || 0xffbe0b,
+          ascendedFx: ascFx,
+          weaponRef: weapon,
+        });
+      }
+      this.game.sound.playGunshot('rocket');
+      if (!fromClone) this.game.addShake(0.24);
+      return;
+    }
+
+    if (t === 'shotgun') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffd166);
+      const count = weapon.pellets || 5;
+      const spreadRad = ((weapon.spreadDeg || 28) * Math.PI) / 180;
+      const jitterRad = (1.8 * Math.PI) / 180;
+      for (let i = 0; i < count; i++) {
+        const baseOff = count === 1 ? 0 : (i / (count - 1) - 0.5) * spreadRad;
+        const ang = aimAngle + baseOff + randRange(-jitterRad, jitterRad);
+        const spd = (weapon.speed || 24) * randRange(0.94, 1.06);
+        this.spawnProjectile({
+          x: shooter.x + Math.cos(ang) * 0.68,
+          z: shooter.z + Math.sin(ang) * 0.68,
+          vx: Math.cos(ang) * spd,
+          vz: Math.sin(ang) * spd,
+          radius: weapon.projectileSize || 0.18,
+          life: (weapon.range || 10.5) / spd,
+          fromPlayer: true,
+          fromClone,
+          damage: scaledDmg,
+          critChance: totalCrit,
+          critMult: weapon.critMult || 1.9,
+          pierce: weapon.pierce || 0,
+          bounces: bonusBounces,
+          knockback: weapon.knockback || 4.5,
+          leavesEmbers: Boolean(weapon.leavesEmbers),
+          color: weapon.color,
+          trailColor: weapon.trailColor || 0xffe599,
+          ascendedFx: ascFx,
+          weaponRef: weapon,
+        });
+      }
+      this.game.sound.playGunshot('shotgun');
+      if (!fromClone) this.game.addShake(0.20);
+      return;
+    }
+
+    // Ballistic firearms: pistol, smg, rifle, sniper
+    this.spawnMuzzleFlash(muzzleX, muzzleZ, t === 'sniper' ? (weapon.trailColor || 0xfff3b0) : 0xffe57f);
+    const count = weapon.pellets || 1;
+    const spreadRad = ((weapon.spreadDeg || 0) * Math.PI) / 180;
+    const jitterRad = ((weapon.spreadJitterDeg || 0) * Math.PI) / 180;
+    const isTracer = t === 'sniper' || t === 'rifle';
+    const spd = weapon.speed || 28;
+
+    for (let i = 0; i < count; i++) {
+      const baseOff = count === 1 ? 0 : (i / (count - 1) - 0.5) * spreadRad;
+      const jitter = jitterRad > 0 ? randRange(-jitterRad, jitterRad) : 0;
+      const ang = aimAngle + baseOff + jitter;
+      this.spawnProjectile({
+        x: shooter.x + Math.cos(ang) * 0.72,
+        z: shooter.z + Math.sin(ang) * 0.72,
+        vx: Math.cos(ang) * spd,
+        vz: Math.sin(ang) * spd,
+        radius: weapon.projectileSize || 0.20,
+        life: (weapon.range || 16) / spd,
+        fromPlayer: true,
+        fromClone,
+        damage: scaledDmg,
+        critChance: totalCrit,
+        critMult: weapon.critMult || 2.0,
+        pierce: weapon.pierce || 0,
+        bounces: (weapon.bounces || 0) + bonusBounces,
+        slowDuration: weapon.slowDuration || 0,
+        stunDuration: weapon.stunDuration || 0,
+        knockback: weapon.knockback || 0,
+        leavesEmbers: Boolean(weapon.leavesEmbers),
+        isTracer,
+        color: weapon.color,
+        trailColor: weapon.trailColor || 0xffe599,
+        ascendedFx: ascFx,
+        weaponRef: weapon,
+      });
+    }
+
+    this.game.sound.playGunshot(t);
+    if (!fromClone) {
+      const shake = t === 'sniper' ? 0.22 : t === 'rifle' ? 0.08 : t === 'pistol' ? 0.05 : 0.03;
+      this.game.addShake(shake);
+    }
+  }
+
+  /**
+   * Tactical Laser Rifle (`laser_gun`): fires a sleek dual-layer instant laser beam that reflects cleanly
+   * off dungeon walls up to `maxBounces` times, piercing enemies, crates, traps & structures along every bounce!
+   */
+  fireLaserBounceBeam(ox, oz, angle, totalRange, width, maxBounces = 1, damage = 40, weaponRef = null, critChance = 0.22, fromClone = false) {
+    const dungeon = this.game.dungeon;
+    const beamHex = weaponRef?.color || 0x00d9ff;
+    const critMult = weaponRef?.critMult || 2.0;
+    const step = 0.35;
+    let curX = ox;
+    let curZ = oz;
+    let dirX = Math.cos(angle);
+    let dirZ = Math.sin(angle);
+    let remaining = totalRange;
+    const segments = [];
+
+    for (let seg = 0; seg <= maxBounces && remaining > 0.8; seg++) {
+      const segBudget = seg === 0 ? remaining : Math.max(remaining, totalRange * 0.65);
+      const steps = Math.max(2, Math.ceil(segBudget / step));
+      let prevX = curX;
+      let prevZ = curZ;
+      let hitWall = false;
+      let traveled = 0;
+
+      for (let s = 1; s <= steps; s++) {
+        const d = (s / steps) * segBudget;
+        const nx = curX + dirX * d;
+        const nz = curZ + dirZ * d;
+        if (dungeon.projectileHitsWall(nx, nz, 0.18)) {
+          hitWall = true;
+          traveled = ((s - 1) / steps) * segBudget;
+          break;
+        }
+        prevX = nx;
+        prevZ = nz;
+        traveled = d;
+      }
+
+      const endX = prevX;
+      const endZ = prevZ;
+      const segLen = Math.hypot(endX - curX, endZ - curZ);
+      if (segLen < 0.25) break;
+
+      const segAng = Math.atan2(endZ - curZ, endX - curX);
+      segments.push({ startX: curX, startZ: curZ, endX, endZ, len: segLen, angle: segAng });
+
+      // Crisp dual-layer tactical laser visual (outer colored glow + white pinpoint core)
+      const grp = new THREE.Group();
+      const makeBand = (bw, col, op, yOff) => {
+        const g = new THREE.PlaneGeometry(segLen, bw);
+        g.rotateX(-Math.PI / 2);
+        g.translate(segLen * 0.5, yOff, 0);
+        const m = new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: op,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        m.userData.baseOpacity = op;
+        return new THREE.Mesh(g, m);
+      };
+      grp.add(makeBand(width, beamHex, 0.72, 0.0), makeBand(width * 0.36, 0xffffff, 0.96, 0.03));
+      grp.position.set(curX, 0.95, curZ);
+      grp.rotation.y = -segAng;
+      this.scene.add(grp);
+      this.vfxTransient.push({ mesh: grp, life: 0.22, maxLife: 0.22, type: 'beam' });
+
+      // Segment hit detection (each wall bounce deals 85% compounding damage so ricochet shots feel rewarding!)
+      const segDmg = Math.max(4, Math.round(damage * Math.pow(0.85, seg)));
+      for (const t of this._getAllLivingTargets()) {
+        const d2 = pointToSegmentDistSq(t.x, t.z, curX, curZ, endX, endZ);
+        const hitRad = width * 0.55 + t.radius;
+        if (d2 <= hitRad * hitRad) {
+          this.damageTarget(t, segDmg, critChance, critMult, weaponRef, 1.0, fromClone);
+          if (weaponRef?.slowDuration && t.applySlow) t.applySlow(weaponRef.slowDuration);
+          if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
+          if (weaponRef?.leavesEmbers && t.applyBurn) t.applyBurn(2.2);
+          this.spawnParticles(t.x, 1.0, t.z, beamHex, 7, 4.8, 0.85);
+        }
+      }
+      for (const cr of dungeon.crates) {
+        if (cr.alive && pointToSegmentDistSq(cr.x, cr.z, curX, curZ, endX, endZ) <= (width * 0.5 + cr.radius) ** 2) {
+          this.damageCrate(cr, segDmg);
+        }
+      }
+      for (const tr of dungeon.trapManager.getDestructibleTraps()) {
+        if (pointToSegmentDistSq(tr.x, tr.z, curX, curZ, endX, endZ) <= (width * 0.5 + tr.radius) ** 2) {
+          dungeon.trapManager.damageTrap(tr, segDmg, this.game);
+        }
+      }
+      const st = dungeon.destructibleStructure;
+      if (st && st.alive && pointToSegmentDistSq(st.x, st.z, curX, curZ, endX, endZ) <= (width * 0.5 + st.radius) ** 2) {
+        this.damageStructure(st, segDmg);
+      }
+
+      if (!hitWall || seg >= maxBounces) break;
+
+      // Reflect velocity across impacted wall axis
+      const probe = 0.42;
+      const hitX = dungeon.projectileHitsWall(endX + dirX * probe, endZ, 0.18);
+      const hitZ = dungeon.projectileHitsWall(endX, endZ + dirZ * probe, 0.18);
+      if (hitX && !hitZ) {
+        dirX = -dirX;
+      } else if (hitZ && !hitX) {
+        dirZ = -dirZ;
+      } else {
+        dirX = -dirX;
+        dirZ = -dirZ;
+      }
+
+      // Bright reflection flash at bounce point
+      this.spawnShockwave(endX, endZ, 0.95, beamHex, 0.16);
+      this.spawnParticles(endX, 0.95, endZ, 0xffffff, 5, 4.4, 0.75);
+
+      curX = endX + dirX * 0.12;
+      curZ = endZ + dirZ * 0.12;
+      remaining = Math.max(0, remaining - traveled);
+    }
+
+    this._lastLaserSegments = segments.length;
+    return segments;
+  }
+
+  /**
+   * Electromagnetic Railgun (`railgun`): massive room-piercing hypervelocity shot with tri-layer energy beam,
+   * crackling lightning filament, stun, knockback, and optional terminal electromagnetic blast on MK-III/MK-IV!
+   */
+  fireRailgunShot(ox, oz, angle, length, width, damage, weaponRef = null, critChance = 0.30, fromClone = false) {
+    const dungeon = this.game.dungeon;
+    const railHex = weaponRef?.color || 0x72efdd;
+    const trailHex = weaponRef?.trailColor || 0xffffff;
+    const critMult = weaponRef?.critMult || 2.25;
+
+    let finalLen = length;
+    const steps = Math.max(2, Math.ceil(length / 0.4));
+    for (let i = 1; i <= steps; i++) {
+      const d = (i / steps) * length;
+      const px = ox + Math.cos(angle) * d;
+      const pz = oz + Math.sin(angle) * d;
+      if (dungeon.projectileHitsWall(px, pz, 0.2)) {
+        finalLen = d;
+        break;
+      }
+    }
+
+    const endX = ox + Math.cos(angle) * finalLen;
+    const endZ = oz + Math.sin(angle) * finalLen;
+
+    // Dramatic 3-layer electromagnetic rail beam
+    const grp = new THREE.Group();
+    const makeBand = (bw, col, op, yOff) => {
+      const g = new THREE.PlaneGeometry(finalLen, bw);
+      g.rotateX(-Math.PI / 2);
+      g.translate(finalLen * 0.5, yOff, 0);
+      const m = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: op,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      m.userData.baseOpacity = op;
+      return new THREE.Mesh(g, m);
+    };
+    grp.add(
+      makeBand(width * 1.45, railHex, 0.44, 0.0),
+      makeBand(width * 0.82, trailHex, 0.85, 0.03),
+      makeBand(width * 0.34, 0xffffff, 0.98, 0.06)
+    );
+    grp.position.set(ox, 0.95, oz);
+    grp.rotation.y = -angle;
+    this.scene.add(grp);
+    this.vfxTransient.push({ mesh: grp, life: 0.36, maxLife: 0.36, type: 'beam' });
+
+    // Crackling electromagnetic lightning arc running straight down the rail shot!
+    this._spawnLightningBolt3D(
+      { x: ox, y: 1.0, z: oz },
+      { x: endX, y: 1.0, z: endZ },
+      {
+        segments: Math.max(5, Math.min(12, Math.ceil(finalLen / 2.2))),
+        jitter: 0.26,
+        coreWidth: 0.11,
+        glowWidth: 0.28,
+        coreHex: 0xffffff,
+        glowHex: railHex,
+        life: 0.28,
+      }
+    );
+
+    this.spawnShockwave(ox + Math.cos(angle) * 0.8, oz + Math.sin(angle) * 0.8, 1.8, railHex, 0.22);
+
+    // Hit all enemies, crates, traps & structures in the path
+    for (const t of this._getAllLivingTargets()) {
+      const d2 = pointToSegmentDistSq(t.x, t.z, ox, oz, endX, endZ);
+      const hitRad = width * 0.6 + t.radius;
+      if (d2 <= hitRad * hitRad) {
+        this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
+        if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
+        if (!t.isBoss) {
+          t.x += Math.cos(angle) * 0.65;
+          t.z += Math.sin(angle) * 0.65;
+          dungeon.resolveEntityCollision(t, t.radius);
+        }
+        this.spawnParticles(t.x, 1.05, t.z, railHex, 12, 6.2, 1.05);
+        this.spawnShockwave(t.x, t.z, 1.5, trailHex, 0.20);
+      }
+    }
+    for (const cr of dungeon.crates) {
+      if (cr.alive && pointToSegmentDistSq(cr.x, cr.z, ox, oz, endX, endZ) <= (width * 0.55 + cr.radius) ** 2) {
+        this.damageCrate(cr, damage);
+      }
+    }
+    for (const tr of dungeon.trapManager.getDestructibleTraps()) {
+      if (pointToSegmentDistSq(tr.x, tr.z, ox, oz, endX, endZ) <= (width * 0.55 + tr.radius) ** 2) {
+        dungeon.trapManager.damageTrap(tr, damage, this.game);
+      }
+    }
+    const st = dungeon.destructibleStructure;
+    if (st && st.alive && pointToSegmentDistSq(st.x, st.z, ox, oz, endX, endZ) <= (width * 0.55 + st.radius) ** 2) {
+      this.damageStructure(st, damage);
+    }
+
+    // Wall impact kinetic shockwave (+ electromagnetic blast on MK-III Gauss & MK-IV Égida!)
+    const impX = endX - Math.cos(angle) * 0.35;
+    const impZ = endZ - Math.sin(angle) * 0.35;
+    this.spawnShockwave(impX, impZ, 1.9, railHex, 0.28);
+    this.spawnParticles(impX, 1.0, impZ, railHex, 14, 7.0, 1.1);
+    if (weaponRef?.blastRadius && weaponRef.blastRadius > 0) {
+      this.explodeArea({
+        x: impX,
+        z: impZ,
+        radius: weaponRef.blastRadius,
+        damage: Math.max(10, Math.round(damage * 0.55)),
+        stunDuration: 0.45,
+        color: railHex,
+        destroyCrates: true,
+        critChance: critChance * 0.75,
+        critMult,
+        weaponRef,
+        fromClone,
+      });
+    }
+  }
+
+  /**
+   * Detonates a straight-flying rocket (`rocket_launcher`) upon hitting any enemy, crate, trap, structure or wall.
+   */
+  _detonateRocket(p) {
+    const color = p.weaponRef?.trailColor || p.core.material.color.getHex();
+    const radius = p.explosiveRadius || 2.75;
+    this.explodeArea({
+      x: p.x,
+      z: p.z,
+      radius,
+      damage: p.damage,
+      stunDuration: p.stunDuration || 0,
+      color,
+      destroyCrates: true,
+      leavesEmbers: Boolean(p.leavesEmbers),
+      emberDuration: 3.4,
+      critChance: p.critChance,
+      critMult: p.critMult,
+      weaponRef: p.weaponRef,
+      ascendedFx: p.ascendedFx,
+      fromClone: Boolean(p.fromClone),
+    });
+    this.game.sound.playExplosion(radius >= 3.5);
+    if (!p.fromClone) this.game.addShake(radius >= 3.5 ? 0.40 : 0.28);
+
+    // Hellfire cluster submunitions fanning outward from rocket impact!
+    if (p.clusterBombs > 0) {
+      const halfW = ((this.game.dungeon.cols || 15) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
+      const halfH = ((this.game.dungeon.rows || 11) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
+      for (let c = 0; c < p.clusterBombs; c++) {
+        const ang = (c / p.clusterBombs) * Math.PI * 2 + randRange(-0.25, 0.25);
+        const dist = randRange(1.8, 3.0);
+        const tx = Math.max(-halfW, Math.min(halfW, p.x + Math.cos(ang) * dist));
+        const tz = Math.max(-halfH, Math.min(halfH, p.z + Math.sin(ang) * dist));
+        this.launchParabolicBomb({
+          startX: p.x,
+          startZ: p.z,
+          targetX: tx,
+          targetZ: tz,
+          damage: Math.max(12, Math.round(p.damage * 0.45)),
+          radius: 1.9,
+          flightTime: 0.34,
+          color: 0xff6b2b,
+          leavesEmbers: Boolean(p.leavesEmbers),
+          emberDuration: 2.8,
+          clusterBombs: 0,
+          critChance: p.critChance * 0.75,
+          critMult: p.critMult,
+          weaponRef: p.weaponRef,
+          fromClone: Boolean(p.fromClone),
+        });
       }
     }
   }
@@ -2031,7 +2525,9 @@ export class CombatSystem {
     const muzzleZ = clone.z + Math.sin(aimAngle) * 0.8;
     const spectralCol = ascFx ? 0xffe27a : weapon.color || 0x2ce8c2;
 
-    if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
+    if (this._isFirearmType(weapon.type)) {
+      this._fireFirearmWeapon(clone, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, true);
+    } else if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(clone, weapon, aimAngle, totalCrit, ascFx, effectiveMult, bonusBounces, true);
     } else if (weapon.type === 'lightning_strike') {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
@@ -2396,6 +2892,7 @@ export class CombatSystem {
       const p = active[i];
       p.life -= dt;
       if (p.life <= 0) {
+        if (p.fromPlayer && p.explosiveRadius > 0) this._detonateRocket(p);
         this.projectilePool.releaseAt(i);
         continue;
       }
@@ -2403,6 +2900,20 @@ export class CombatSystem {
       p.x += p.vx * dt;
       p.z += p.vz * dt;
       p.mesh.position.set(p.x, 0.95, p.z);
+      if (p.isRocket && Math.random() < 0.55) {
+        this.particlePool.acquire(
+          p.x - p.vx * 0.025,
+          0.92,
+          p.z - p.vz * 0.025,
+          randRange(-1.2, 1.2),
+          randRange(0.5, 1.8),
+          randRange(-1.2, 1.2),
+          Math.random() < 0.5 ? 0xff8c2b : 0xb0b8c4,
+          0.22,
+          0.65,
+          2.0
+        );
+      }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
         p.ascRing.rotation.x += dt * 4.5;
@@ -2413,8 +2924,12 @@ export class CombatSystem {
 
       // Wall collision (water/abyss does NOT stop projectiles)
       if (dungeon.projectileHitsWall(p.x, p.z, p.radius)) {
-        this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
-        if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
+        if (p.fromPlayer && p.explosiveRadius > 0) {
+          this._detonateRocket(p);
+        } else {
+          this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
+          if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
+        }
         this.projectilePool.releaseAt(i);
         continue;
       }
@@ -2424,8 +2939,12 @@ export class CombatSystem {
       for (const cr of dungeon.crates) {
         if (!cr.alive) continue;
         if (dist2D(p.x, p.z, cr.x, cr.z) <= p.radius + cr.radius) {
-          if (p.fromPlayer) this.damageCrate(cr, p.damage);
-          this.spawnParticles(p.x, 0.85, p.z, 0xb4743b, 4, 3.5, 0.8);
+          if (p.fromPlayer && p.explosiveRadius > 0) {
+            this._detonateRocket(p);
+          } else {
+            if (p.fromPlayer) this.damageCrate(cr, p.damage);
+            this.spawnParticles(p.x, 0.85, p.z, 0xb4743b, 4, 3.5, 0.8);
+          }
           destroyedByCrate = true;
           break;
         }
@@ -2442,6 +2961,11 @@ export class CombatSystem {
         const st = dungeon.destructibleStructure;
         if (st && st.alive && !p.hitIds.has(st) && dist2D(p.x, p.z, st.x, st.z) <= p.radius + st.radius) {
           p.hitIds.add(st);
+          if (p.explosiveRadius > 0) {
+            this._detonateRocket(p);
+            this.projectilePool.releaseAt(i);
+            continue;
+          }
           this.damageStructure(st, p.damage);
           if (p.pierce > 0) {
             p.pierce -= 1;
@@ -2456,6 +2980,11 @@ export class CombatSystem {
           if (p.hitIds.has(tr)) continue;
           if (dist2D(p.x, p.z, tr.x, tr.z) <= p.radius + tr.radius) {
             p.hitIds.add(tr);
+            if (p.explosiveRadius > 0) {
+              this._detonateRocket(p);
+              consume = true;
+              break;
+            }
             dungeon.trapManager.damageTrap(tr, p.damage, this.game);
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 4, 3.8, 0.8);
             if (p.pierce > 0) {
@@ -2476,6 +3005,13 @@ export class CombatSystem {
           if (dist2D(p.x, p.z, t.x, t.z) <= p.radius + t.radius) {
             p.hitIds.add(t);
 
+            // Straight explosive rockets detonate on impact cleanly (avoiding double direct+blast damage)
+            if (p.explosiveRadius > 0) {
+              this._detonateRocket(p);
+              consume = true;
+              break;
+            }
+
             // Seleneira passive: distance damage bonus up to +45%
             let distMult = 1.0;
             if (player.godId === 'seleneira') {
@@ -2485,7 +3021,14 @@ export class CombatSystem {
 
             this.damageTarget(t, p.damage, p.critChance, p.critMult, p.weaponRef, distMult, Boolean(p.fromClone));
             if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
+            if (p.stunDuration > 0 && t.applyStun) t.applyStun(p.stunDuration);
             if (p.leavesEmbers && t.applyBurn) t.applyBurn(2.5);
+            if (p.knockback > 0 && !t.isBoss) {
+              const ang = Math.atan2(p.vz, p.vx);
+              t.x += Math.cos(ang) * p.knockback * 0.12;
+              t.z += Math.sin(ang) * p.knockback * 0.12;
+              dungeon.resolveEntityCollision(t, t.radius);
+            }
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
             if (p.ascendedFx) {
               this.spawnParticles(p.x, 1.05, p.z, 0xffe57f, 4, 5.2, 0.9);

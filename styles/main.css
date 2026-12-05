@@ -1571,6 +1571,12 @@ kbd {
   flex-shrink: 0;
 }
 
+.wp-type-pill.firearm {
+  color: #ffe8b8;
+  background: rgba(34, 29, 22, 0.88);
+  border-color: rgba(255, 198, 92, 0.56);
+}
+
 .wp-context-chip {
   margin-left: auto;
   font-size: 0.72rem;

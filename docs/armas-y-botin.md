@@ -67,9 +67,9 @@ Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`** (gratis). Al forjarlas en Niv
 
 ---
 
-## 4. Catálogo Completo de 32 Armas Divinas (`CHEST_WEAPONS` — 8 Tipos × 4 Rarezas)
+## 4. Catálogo Completo de 64 Armas de Botín (`CHEST_WEAPONS` — 16 Tipos × 4 Rarezas)
 
-El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **32 armas** organizadas en **8 tipos de arma** (`WEAPON_TYPE_INFO`) con **1 arma por cada rareza (`Común`, `Rara`, `Épica`, `Legendaria`)**, silueta 3D propia en `createWeaponMesh` y cadencias reequilibradas por peso y poder para evitar el spam:
+El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **64 armas** repartidas en **16 tipos de arma** (`WEAPON_TYPE_INFO`): **8 tipos míticos (32 armas)** + **8 tipos de Armas de Fuego modernas/tácticas (32 armas)**, con **1 arma por cada rareza (`Común`, `Rara`, `Épica`, `Legendaria`)**, silueta 3D propia en `createWeaponMesh`, audio Web Audio dedicado y cadencias/retrocesos equilibrados anti-spam:
 
 ### 4.1 🪓 Pesada (`melee_cone`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -134,6 +134,70 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
 | **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`) que encadena hasta 2 enemigos (`6.4m`). |
 | **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
+
+### 4.9 🔫 Pistola (`pistol` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Pistola Táctica 9mm** | Común | 25 | 2.40/s (`0.42s`) | 1 ✦ | 18% | 15.5m | Arma corta semiautomática rápida, precisa y de mínimo consumo de maná. |
+| **Revólver Magnum .357** | Rara | 44 | 1.55/s (`0.65s`) | 2 ✦ | 28% | 16.5m | Tambor de gran calibre: bala perforante (`pierce: 1`) con alto crítico y fuerte empuje. |
+| **Desert Eagle .50** | Épica | 64 | 1.25/s (`0.80s`) | 4 ✦ | 34% | 18.0m | Cañón de mano calibre .50 que perfora 2 enemigos, empuja y aturde `0.35s`. |
+| **Pistolas Gemelas Águila Dorada** | Legendaria | 34×2 | 1.85/s (`0.54s`) | 5 ✦ | 38% | 18.5m | Doble disparo simultáneo perforante (`pierce: 1`) que rebota 1 vez con altísimo crítico. |
+
+### 4.10 🔫 SMG / Ametralladora (`smg` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Subfusil Compacto UZI** | Común | 13 | 5.20/s (`0.19s`) | 1 ✦ | 12% | 13.5m | Fuego automático veloz con ligera dispersión (`±9°`) y consumo mínimo. |
+| **Subfusil Táctico MP5** | Rara | 18 | 4.80/s (`0.21s`) | 1 ✦ | 18% | 15.0m | Ráfagas automáticas estabilizadas (`±6.5°`) y gran movilidad. |
+| **Subfusil P90 Perforante** | Épica | 23 | 5.00/s (`0.20s`) | 2 ✦ | 24% | 16.0m | Munición rápida (`±5.5°`) que atraviesa 1 enemigo en cada ráfaga. |
+| **Ametralladora Rotativa Vulcan** | Legendaria | 26 | 6.00/s (`0.17s`) | 2 ✦ | 26% | 17.5m | Cañón rotativo de fuego continuo (`±8.5°`) con proyectiles trazadores perforantes e incendiarios. |
+
+### 4.11 🔫 Rifle (`rifle` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Carabina Táctica M4** | Común | 28 | 2.35/s (`0.43s`) | 2 ✦ | 18% | 17.5m | Rifle de asalto equilibrado con excelente alcance y control de retroceso. |
+| **Rifle de Asalto AK-47** | Rara | 40 | 1.90/s (`0.53s`) | 3 ✦ | 22% | 18.0m | Alto poder de parada calibre 7.62mm que perfora 1 objetivo y empuja. |
+| **Rifle de Combate SCAR-H** | Épica | 30×2 | 1.75/s (`0.57s`) | 4 ✦ | 28% | 19.5m | Disparo doble de precisión táctica que atraviesa hasta 2 enemigos. |
+| **Rifle Táctico MK-V Supremo** | Legendaria | 34×3 | 1.65/s (`0.61s`) | 6 ✦ | 34% | 20.5m | Ráfaga cerrada de 3 balas perforantes (`pierce: 2`) incendiarias con gran precisión. |
+
+### 4.12 🎯 Rifle de Francotirador (`sniper` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Rifle de Cerrojo M24** | Común | 62 | 0.85/s (`1.18s`) | 4 ✦ | 32% | 22.0m | Disparo hipersónico de largo alcance que perfora 2 enemigos (`×2.25` crít). |
+| **Francotirador AWP Glacial** | Rara | 84 | 0.78/s (`1.28s`) | 6 ✦ | 38% | 23.5m | Munición criogénica que perfora 3 enemigos y ralentiza `2.0s`. |
+| **Francotirador Calibre .50** | Épica | 112 | 0.70/s (`1.43s`) | 8 ✦ | 42% | 25.0m | Rifle antimaterial .50 que atraviesa 4 enemigos y aturde `0.55s`. |
+| **Francotirador Élite .50 Oro** | Legendaria | 142 | 0.62/s (`1.61s`) | 11 ✦ | 50% | 27.0m | `50%` prob. crítica (`×2.6`), perfora 5 objetivos, incendia y aturde `0.8s`. |
+
+### 4.13 💥 Escopeta (`shotgun` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Escopeta de Corredera M870** | Común | 13×5 | 1.05/s (`0.95s`) | 3 ✦ | 16% | 9.5m | Cartucho de 5 perdigones letal a corta distancia con fuerte empuje frontal. |
+| **Escopeta de Combate SPAS-12** | Rara | 16×6 | 1.00/s (`1.00s`) | 5 ✦ | 22% | 10.5m | Dispara 6 perdigones tácticos de alto impacto que rechazan a los enemigos. |
+| **Escopeta Automática AA-12** | Épica | 19×7 | 1.10/s (`0.91s`) | 7 ✦ | 26% | 11.0m | 7 perdigones perforantes (`pierce: 1`) en abanico con cadencia contundente. |
+| **Escopeta Aliento de Dragón** | Legendaria | 22×8 | 0.90/s (`1.11s`) | 9 ✦ | 30% | 12.0m | Descarga masiva de 8 perdigones incendiarios perforantes con gran retroceso. |
+
+### 4.14 🚀 Lanzacohetes / Explosivos (`rocket_launcher` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Lanzacohetes RPG-7** | Común | 54 | 0.82/s (`1.22s`) | 5 ✦ | 14% | 16.5m | Cohete de vuelo recto que detona en área (`2.75m`) al chocar con enemigos, cajas o muros. |
+| **Bazuca Antitanque M20** | Rara | 72 | 0.75/s (`1.33s`) | 7 ✦ | 18% | 18.0m | Cohete veloz de impacto directo (`radio 3.25m`) que deja brasas ardientes. |
+| **Lanzacohetes Doble Salva** | Épica | 48×2 | 0.68/s (`1.47s`) | 9 ✦ | 24% | 18.5m | Lanza 2 cohetes simultáneos (`radio 2.95m`) que estallan en área y aturden `0.45s`. |
+| **Lanzamisiles Táctico Hellfire** | Legendaria | 108 | 0.58/s (`1.72s`) | 12 ✦ | 30% | 20.5m | Misil pesado (`radio 4.1m`) que libera 3 submuniciones explosivas, fuego y aturde `0.65s`. |
+
+### 4.15 🔴 Rifle Láser (`laser_gun` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Carabina Láser Táctica** | Común | 32 | 1.50/s (`0.67s`) | 3 ✦ | 18% | 16.0m | Haz láser fino instantáneo que **rebota 1 vez en muros** perforando enemigos. |
+| **Rifle Láser de Pulso** | Rara | 44 | 1.35/s (`0.74s`) | 5 ✦ | 24% | 18.0m | Rayo láser cian con **2 rebotes en paredes** que ralentiza `1.0s`. |
+| **Rifle Láser Prismático** | Épica | 58 | 1.20/s (`0.83s`) | 6 ✦ | 30% | 20.0m | Haz de alta energía con **3 rebotes en muros** que quema a todos los impactados. |
+| **Rifle Láser Hiperión MK-IV** | Legendaria | 74 | 1.15/s (`0.87s`) | 8 ✦ | 36% | 22.0m | Haz láser táctico de **3 rebotes en muros** que incendia y aturde `0.35s`. |
+
+### 4.16 ⚡ Cañón de Riel (`railgun` — Arma de Fuego)
+| Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Cañón de Riel MK-I** | Común | 66 | 0.78/s (`1.28s`) | 6 ✦ | 24% | 20.0m | Disparo electromagnético instantáneo con arco eléctrico que perfora toda la fila. |
+| **Cañón de Riel MK-II Volt** | Rara | 88 | 0.70/s (`1.43s`) | 8 ✦ | 30% | 22.0m | Descarga de riel de alto voltaje que atraviesa enemigos y aturde `0.55s`. |
+| **Cañón de Riel MK-III Gauss** | Épica | 114 | 0.62/s (`1.61s`) | 10 ✦ | 36% | 24.0m | Proyectil Gauss hiperpenetrante con detonación eléctrica (`2.4m`) al impactar muro. |
+| **Cañón de Riel MK-IV Égida** | Legendaria | 146 | 0.55/s (`1.82s`) | 13 ✦ | 42% | 26.0m | Artillería de riel definitiva: atraviesa toda la sala, aturde `1.0s` y explota en `3.2m`. |
 
 ---
 

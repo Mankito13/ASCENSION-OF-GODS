@@ -504,6 +504,7 @@ export class HUDManager {
     this.elWpRarity.className = `rarity-pill rarity-${w.rarity}`;
     if (this.elWpType) {
       this.elWpType.textContent = `${tInfo.icon} ${tInfo.label}`;
+      this.elWpType.classList.toggle('firearm', tInfo.category === 'firearm');
     }
 
     if (source === 'shop') {

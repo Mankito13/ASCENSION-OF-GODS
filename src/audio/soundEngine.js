@@ -152,6 +152,42 @@ export class SoundEngine {
     this._playNoise(0.24, 2400, 'bandpass', 0.18);
   }
 
+  playGunshot(kind = 'pistol') {
+    if (kind === 'smg') {
+      this._playNoise(0.055, 2200, 'bandpass', 0.19);
+      this._playTone(460, 145, 0.05, 'square', 0.12);
+    } else if (kind === 'rifle') {
+      this._playNoise(0.095, 1600, 'bandpass', 0.28);
+      this._playTone(390, 92, 0.09, 'sawtooth', 0.20);
+    } else if (kind === 'sniper') {
+      this._playNoise(0.18, 2600, 'highpass', 0.34);
+      this._playNoise(0.24, 720, 'lowpass', 0.32);
+      this._playTone(860, 140, 0.19, 'sawtooth', 0.26);
+      this._playTone(1320, 520, 0.14, 'triangle', 0.16, 0.03);
+    } else if (kind === 'shotgun') {
+      this._playNoise(0.22, 920, 'lowpass', 0.44);
+      this._playNoise(0.14, 1900, 'bandpass', 0.28);
+      this._playTone(195, 42, 0.20, 'sawtooth', 0.32);
+    } else if (kind === 'rocket') {
+      this._playNoise(0.26, 850, 'bandpass', 0.32);
+      this._playTone(230, 580, 0.22, 'sawtooth', 0.22);
+      this._playTone(160, 75, 0.14, 'sine', 0.24);
+    } else if (kind === 'laser') {
+      this._playTone(1520, 440, 0.16, 'sine', 0.22);
+      this._playTone(2120, 780, 0.12, 'triangle', 0.16);
+      this._playNoise(0.08, 3400, 'highpass', 0.11);
+    } else if (kind === 'railgun') {
+      this._playTone(165, 34, 0.36, 'sawtooth', 0.34);
+      this._playTone(1880, 290, 0.30, 'sawtooth', 0.24);
+      this._playTone(2600, 920, 0.20, 'triangle', 0.18, 0.02);
+      this._playNoise(0.28, 2200, 'bandpass', 0.30);
+    } else {
+      // Crisp tactical pistol crack
+      this._playNoise(0.08, 1950, 'bandpass', 0.25);
+      this._playTone(540, 125, 0.08, 'triangle', 0.20);
+    }
+  }
+
   playHit() {
     this._playTone(240, 95, 0.07, 'square', 0.14);
   }

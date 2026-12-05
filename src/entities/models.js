@@ -350,6 +350,174 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.cone(4), c: violet, p: [0.28, 0.04, 0.86], r: [Math.PI / 2, Math.PI / 4, -0.32], s: [0.16, 0.44, 0.11] },
     ];
     g.add(buildPartMesh(parts, 0.038, true, 0x2ce8c2, 0.24));
+  } else if (weaponType === 'pistol') {
+    // Pistola (`pistol`): Compact Tactical Sidearm / Revolver / Desert Eagle / Dual Gold Eagles
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const gunMetal = 0x27313d;
+    const grip = 0x1c222b;
+    const isDual = weaponId === 'fw_dual_beretta_gold';
+    const parts = isDual
+      ? [
+          // Twin golden-accent tactical sidearms side-by-side!
+          { g: PRIM.box(), c: colorHex, p: [-0.18, 0.08, 0.42], s: [0.14, 0.17, 0.66] },
+          { g: PRIM.box(), c: gunMetal, p: [-0.18, 0.01, 0.36], s: [0.13, 0.09, 0.56] },
+          { g: PRIM.box(), c: grip, p: [-0.18, -0.14, 0.14], r: [0.22, 0, 0], s: [0.12, 0.26, 0.18] },
+          { g: PRIM.box(), c: colorHex, p: [0.18, 0.08, 0.42], s: [0.14, 0.17, 0.66] },
+          { g: PRIM.box(), c: gunMetal, p: [0.18, 0.01, 0.36], s: [0.13, 0.09, 0.56] },
+          { g: PRIM.box(), c: grip, p: [0.18, -0.14, 0.14], r: [0.22, 0, 0], s: [0.12, 0.26, 0.18] },
+          { g: PRIM.box(), c: brightGold, p: [-0.18, 0.18, 0.66], s: [0.06, 0.06, 0.08] },
+          { g: PRIM.box(), c: brightGold, p: [0.18, 0.18, 0.66], s: [0.06, 0.06, 0.08] },
+        ]
+      : [
+          { g: PRIM.box(), c: colorHex, p: [0, 0.10, 0.44], s: [0.19, 0.20, 0.78] },
+          { g: PRIM.box(), c: gunMetal, p: [0, -0.02, 0.34], s: [0.17, 0.11, 0.64] },
+          { g: PRIM.box(), c: grip, p: [0, -0.18, 0.10], r: [0.26, 0, 0], s: [0.16, 0.32, 0.22] },
+          { g: PRIM.cyl(8), c: gunMetal, p: [0, 0.11, 0.88], r: [Math.PI / 2, 0, 0], s: [0.12, 0.18, 0.12] },
+          { g: PRIM.box(), c: isHigh ? brightGold : cream, p: [0, 0.22, 0.74], s: [0.07, 0.07, 0.10] },
+        ];
+    if (weaponId === 'fw_revolver_357') {
+      parts.push({ g: PRIM.cyl(8), c: darkMetal, p: [0, 0.06, 0.36], r: [Math.PI / 2, 0, 0], s: [0.27, 0.28, 0.27] });
+    }
+    g.add(buildPartMesh(parts, 0.038));
+  } else if (weaponType === 'smg') {
+    // SMG / Ametralladora (`smg`): Compact Submachine Gun or Rotary Vulcan Minigun
+    const isVulcan = weaponId === 'fw_minigun_vulcan';
+    const gunMetal = 0x26313f;
+    const grip = 0x1b212a;
+    const parts = isVulcan
+      ? [
+          // Heavy multi-barrel rotary Vulcan minigun with ammo drum!
+          { g: PRIM.box(), c: gunMetal, p: [0, 0.04, 0.24], s: [0.40, 0.38, 0.56] },
+          { g: PRIM.cyl(8), c: colorHex, p: [0, -0.22, 0.22], r: [0, 0, Math.PI / 2], s: [0.34, 0.34, 0.34] },
+          { g: PRIM.cyl(6), c: darkMetal, p: [-0.11, 0.12, 0.88], r: [Math.PI / 2, 0, 0], s: [0.10, 0.92, 0.10] },
+          { g: PRIM.cyl(6), c: darkMetal, p: [0.11, 0.12, 0.88], r: [Math.PI / 2, 0, 0], s: [0.10, 0.92, 0.10] },
+          { g: PRIM.cyl(6), c: darkMetal, p: [0, -0.05, 0.88], r: [Math.PI / 2, 0, 0], s: [0.10, 0.92, 0.10] },
+          { g: PRIM.cyl(8), c: brightGold, p: [0, 0.05, 0.72], r: [Math.PI / 2, 0, 0], s: [0.34, 0.14, 0.34] },
+          { g: PRIM.cyl(8), c: colorHex, p: [0, 0.05, 1.18], r: [Math.PI / 2, 0, 0], s: [0.34, 0.14, 0.34] },
+          { g: PRIM.box(), c: grip, p: [0, 0.30, 0.30], s: [0.24, 0.08, 0.36] },
+        ]
+      : [
+          { g: PRIM.box(), c: gunMetal, p: [0, 0.06, 0.38], s: [0.22, 0.24, 0.82] },
+          { g: PRIM.box(), c: colorHex, p: [0, 0.12, 0.44], s: [0.25, 0.12, 0.62] },
+          { g: PRIM.box(), c: grip, p: [0, -0.15, 0.12], r: [0.20, 0, 0], s: [0.16, 0.28, 0.20] },
+          // Extended vertical/angled SMG stick magazine
+          { g: PRIM.box(), c: darkMetal, p: [0, -0.24, 0.56], r: [-0.18, 0, 0], s: [0.13, 0.42, 0.18] },
+          { g: PRIM.cyl(8), c: darkMetal, p: [0, 0.07, 0.92], r: [Math.PI / 2, 0, 0], s: [0.12, 0.34, 0.12] },
+          { g: PRIM.box(), c: grip, p: [0, 0.04, -0.14], s: [0.14, 0.22, 0.28] },
+        ];
+    g.add(buildPartMesh(parts, 0.038));
+  } else if (weaponType === 'rifle') {
+    // Rifle de Asalto (`rifle`): Full Tactical Assault Carbine with stock, curved mag & reflex optic
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const gunMetal = 0x263240;
+    const grip = 0x1c232d;
+    const stockCol = weaponId === 'fw_rifle_ak47' ? wood : grip;
+    const parts = [
+      { g: PRIM.box(), c: stockCol, p: [0, 0.00, -0.18], s: [0.18, 0.26, 0.40] },
+      { g: PRIM.box(), c: gunMetal, p: [0, 0.06, 0.36], s: [0.22, 0.24, 0.82] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0.08, 0.68], s: [0.24, 0.18, 0.48] },
+      { g: PRIM.box(), c: grip, p: [0, -0.16, 0.14], r: [0.24, 0, 0], s: [0.15, 0.28, 0.18] },
+      { g: PRIM.box(), c: darkMetal, p: [0, -0.22, 0.52], r: [-0.26, 0, 0], s: [0.14, 0.38, 0.20] },
+      { g: PRIM.cyl(8), c: gunMetal, p: [0, 0.08, 1.14], r: [Math.PI / 2, 0, 0], s: [0.11, 0.52, 0.11] },
+      // Reflex tactical optic on top rail
+      { g: PRIM.box(), c: isHigh ? brightGold : darkMetal, p: [0, 0.24, 0.34], s: [0.16, 0.14, 0.30] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0.24, 0.50], s: [0.11, 0.09, 0.06] },
+    ];
+    g.add(buildPartMesh(parts, 0.038));
+  } else if (weaponType === 'sniper') {
+    // Rifle de Francotirador (`sniper`): Extra-Long Precision Barrel, Heavy Muzzle Brake, Scope & Bipod
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const gunMetal = 0x222c38;
+    const stockCol = weaponId === 'fw_sniper_bolt' ? 0x526157 : 0x1c232d;
+    const parts = [
+      { g: PRIM.box(), c: stockCol, p: [0, -0.02, -0.22], s: [0.18, 0.26, 0.46] },
+      { g: PRIM.box(), c: gunMetal, p: [0, 0.05, 0.36], s: [0.22, 0.22, 0.84] },
+      { g: PRIM.box(), c: colorHex, p: [0, 0.07, 0.52], s: [0.25, 0.14, 0.54] },
+      // Extra-long precision barrel + boxy .50 cal muzzle brake
+      { g: PRIM.cyl(8), c: darkMetal, p: [0, 0.08, 1.24], r: [Math.PI / 2, 0, 0], s: [0.11, 1.05, 0.11] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [0, 0.08, 1.76], s: [0.22, 0.16, 0.22] },
+      // Elevated telescopic sniper scope with glowing lens
+      { g: PRIM.cyl(8), c: gunMetal, p: [0, 0.28, 0.42], r: [Math.PI / 2, 0, 0], s: [0.16, 0.66, 0.16] },
+      { g: PRIM.cyl(8), c: colorHex, p: [0, 0.28, 0.76], r: [Math.PI / 2, 0, 0], s: [0.20, 0.10, 0.20] },
+      // Folded front tactical bipod legs
+      { g: PRIM.box(), c: darkMetal, p: [-0.14, -0.14, 1.06], r: [0.35, 0, 0.35], s: [0.07, 0.34, 0.07] },
+      { g: PRIM.box(), c: darkMetal, p: [0.14, -0.14, 1.06], r: [0.35, 0, -0.35], s: [0.07, 0.34, 0.07] },
+      { g: PRIM.box(), c: darkMetal, p: [0, -0.18, 0.42], s: [0.14, 0.24, 0.22] },
+    ];
+    g.add(buildPartMesh(parts, 0.038));
+  } else if (weaponType === 'shotgun') {
+    // Escopeta (`shotgun`): Chunky Pump/Combat Shotgun with Heavy Barrel + Under-Barrel Tube & Forend
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const gunMetal = 0x26313e;
+    const stockCol = weaponId === 'fw_shotgun_pump' ? wood : 0x1e2530;
+    const parts = [
+      { g: PRIM.box(), c: stockCol, p: [0, -0.04, -0.16], r: [0.12, 0, 0], s: [0.20, 0.24, 0.46] },
+      { g: PRIM.box(), c: gunMetal, p: [0, 0.06, 0.34], s: [0.26, 0.26, 0.66] },
+      // Heavy upper barrel + under-barrel shell tube
+      { g: PRIM.cyl(8), c: darkMetal, p: [0, 0.12, 0.94], r: [Math.PI / 2, 0, 0], s: [0.16, 0.74, 0.16] },
+      { g: PRIM.cyl(8), c: gunMetal, p: [0, -0.02, 0.88], r: [Math.PI / 2, 0, 0], s: [0.14, 0.62, 0.14] },
+      // Chunky pump-action forend grip in rarity color
+      { g: PRIM.box(), c: colorHex, p: [0, -0.02, 0.86], s: [0.28, 0.20, 0.42] },
+      { g: PRIM.box(), c: isHigh ? brightGold : cream, p: [0, 0.21, 0.44], s: [0.14, 0.07, 0.34] },
+    ];
+    if (weaponId === 'fw_shotgun_aa12') {
+      parts.push({ g: PRIM.cyl(8), c: darkMetal, p: [0, -0.22, 0.42], r: [0, 0, Math.PI / 2], s: [0.34, 0.22, 0.34] });
+    }
+    g.add(buildPartMesh(parts, 0.04));
+  } else if (weaponType === 'rocket_launcher') {
+    // Lanzacohetes (`rocket_launcher`): Thick Tubular Launcher + Rear Exhaust + Protruding Warhead Cone!
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const tubeCol = weaponId === 'fw_rocket_rpg' ? 0x4f6d47 : 0x2b3645;
+    const parts = [
+      // Heavy tubular launcher barrel + rear flared exhaust vent
+      { g: PRIM.cyl(10, 0.50, 0.50), c: tubeCol, p: [0, 0.08, 0.44], r: [Math.PI / 2, 0, 0], s: [0.46, 1.32, 0.46] },
+      { g: PRIM.cyl(10, 0.60, 0.48), c: darkMetal, p: [0, 0.08, -0.24], r: [Math.PI / 2, 0, 0], s: [0.54, 0.26, 0.54] },
+      { g: PRIM.cyl(10, 0.56, 0.52), c: isHigh ? brightGold : colorHex, p: [0, 0.08, 0.96], r: [Math.PI / 2, 0, 0], s: [0.54, 0.20, 0.54] },
+      // Protruding warhead cone peeking out the muzzle!
+      { g: PRIM.cone(8), c: colorHex, p: [0, 0.08, 1.24], r: [Math.PI / 2, 0, 0], s: [0.42, 0.46, 0.42] },
+      { g: PRIM.cone(6), c: 0xff5400, p: [0, 0.08, 1.44], r: [Math.PI / 2, 0, 0], s: [0.22, 0.22, 0.22] },
+      // Pistol grip & side optical sight
+      { g: PRIM.box(), c: obsidian, p: [0, -0.20, 0.22], r: [0.18, 0, 0], s: [0.16, 0.30, 0.20] },
+      { g: PRIM.box(), c: darkMetal, p: [0.26, 0.16, 0.46], s: [0.16, 0.18, 0.32] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
+  } else if (weaponType === 'laser_gun') {
+    // Rifle Láser (`laser_gun`): Sleek Angular Tactical Laser Rifle with Glowing Energy Cell & Focusing Emitter
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const chassis = 0x263344;
+    const parts = [
+      { g: PRIM.box(), c: chassis, p: [0, 0.02, -0.14], s: [0.18, 0.24, 0.36] },
+      { g: PRIM.box(), c: chassis, p: [0, 0.06, 0.44], s: [0.26, 0.26, 0.96] },
+      // Glowing energy battery cell on top & side cooling fins
+      { g: PRIM.cyl(8), c: colorHex, p: [0, 0.24, 0.34], r: [Math.PI / 2, 0, 0], s: [0.18, 0.46, 0.18] },
+      { g: PRIM.box(), c: colorHex, p: [-0.16, 0.06, 0.68], s: [0.08, 0.14, 0.48] },
+      { g: PRIM.box(), c: colorHex, p: [0.16, 0.06, 0.68], s: [0.08, 0.14, 0.48] },
+      // Tapered focusing laser emitter nozzle
+      { g: PRIM.cyl(8, 0.34, 0.50), c: isHigh ? brightGold : darkMetal, p: [0, 0.06, 1.06], r: [Math.PI / 2, 0, 0], s: [0.28, 0.32, 0.28] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.06, 1.24], s: [0.20, 0.20, 0.22] },
+      { g: PRIM.box(), c: obsidian, p: [0, -0.16, 0.14], r: [0.22, 0, 0], s: [0.15, 0.28, 0.18] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, colorHex, isHigh ? 0.32 : 0.24));
+  } else if (weaponType === 'railgun') {
+    // Cañón de Riel (`railgun`): Massive Twin Parallel Electromagnetic Rails + Rear Capacitor Block + Glowing Plasma Core
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const chassis = 0x202b38;
+    const parts = [
+      // Heavy rear capacitor housing
+      { g: PRIM.box(), c: chassis, p: [0, 0.04, 0.16], s: [0.38, 0.38, 0.72] },
+      { g: PRIM.box(), c: isHigh ? brightGold : darkMetal, p: [0, 0.26, 0.18], s: [0.28, 0.14, 0.50] },
+      // Twin long parallel magnetic accelerator rails (upper/lower or left/right)
+      { g: PRIM.box(), c: darkMetal, p: [-0.19, 0.05, 1.04], s: [0.13, 0.24, 1.18] },
+      { g: PRIM.box(), c: darkMetal, p: [0.19, 0.05, 1.04], s: [0.13, 0.24, 1.18] },
+      // Glowing electromagnetic coils & central plasma accelerator strip!
+      { g: PRIM.box(), c: colorHex, p: [0, 0.05, 1.02], s: [0.14, 0.12, 1.08] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [-0.24, 0.05, 0.78], s: [0.08, 0.14, 0.18] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [0.24, 0.05, 0.78], s: [0.08, 0.14, 0.18] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [-0.24, 0.05, 1.26], s: [0.08, 0.14, 0.18] },
+      { g: PRIM.box(), c: isHigh ? brightGold : colorHex, p: [0.24, 0.05, 1.26], s: [0.08, 0.14, 0.18] },
+      { g: PRIM.octa(), c: cream, p: [0, 0.05, 1.56], s: [0.20, 0.20, 0.24] },
+    ];
+    g.add(buildPartMesh(parts, 0.04, true, colorHex, isHigh ? 0.34 : 0.26));
   } else if (weaponId.includes('aetherion') || weaponType === 'lightning_strike') {
     // Rayo Celestial (`lightning_strike`): floating electric storm orb ringed by tilted golden band & spark prongs
     const isHigh = rarity === 'epic' || rarity === 'legendary';

@@ -555,9 +555,13 @@ export class ScreenManager {
 
     const fDelay = (1 / Math.max(0.1, found.fireRate)).toFixed(2);
     const cDelay = (1 / Math.max(0.1, current.fireRate)).toFixed(2);
+    const fPellets = found.pellets && found.pellets > 1 ? found.pellets : 1;
+    const cPellets = current.pellets && current.pellets > 1 ? current.pellets : 1;
+    const fDmgLabel = fPellets > 1 ? `${found.damage}×${fPellets}` : `${found.damage}`;
+    const cDmgLabel = cPellets > 1 ? `${current.damage}×${cPellets}` : `${current.damage}`;
 
     document.getElementById('chest-found-stats').innerHTML = `
-      <div class="wstat-row"><span>Daño</span><strong>${found.damage}${fmtDelta(found.damage, current.damage)}</strong></div>
+      <div class="wstat-row"><span>Daño</span><strong>${fDmgLabel}${fmtDelta(found.damage * fPellets, current.damage * cPellets)}</strong></div>
       <div class="wstat-row"><span>Cadencia</span><strong>${found.fireRate.toFixed(2)}/s (${fDelay}s)${fmtDelta(found.fireRate, current.fireRate)}</strong></div>
       <div class="wstat-row"><span>Coste Maná</span><strong>${found.manaCost === 0 ? '0 (Gratis)' : `${found.manaCost} ✦`}${fmtDelta(found.manaCost, current.manaCost, true)}</strong></div>
       <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((found.critChance + critBonus) * 100)}%${fmtDelta(found.critChance, current.critChance)}</strong></div>
@@ -565,7 +569,7 @@ export class ScreenManager {
     `;
 
     document.getElementById('chest-curr-stats').innerHTML = `
-      <div class="wstat-row"><span>Daño</span><strong>${current.damage}</strong></div>
+      <div class="wstat-row"><span>Daño</span><strong>${cDmgLabel}</strong></div>
       <div class="wstat-row"><span>Cadencia</span><strong>${current.fireRate.toFixed(2)}/s (${cDelay}s)</strong></div>
       <div class="wstat-row"><span>Coste Maná</span><strong>${current.manaCost === 0 ? '0 (Gratis)' : `${current.manaCost} ✦`}</strong></div>
       <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((current.critChance + critBonus) * 100)}%</strong></div>
