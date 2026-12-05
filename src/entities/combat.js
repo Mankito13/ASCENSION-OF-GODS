@@ -21,9 +21,11 @@ export class CombatSystem {
     this.game = game;
 
     this.bombs = [];
+    this.lightningStrikes = [];
     this.embers = [];
     this.trees = [];
-    this.vfxTransient = []; // Short-lived beams and slash arcs
+    this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
+    this._inStaticOverload = false;
 
     this._initPools();
   }
@@ -294,6 +296,12 @@ export class CombatSystem {
     }
     this.bombs.length = 0;
 
+    for (const ls of this.lightningStrikes) {
+      this.scene.remove(ls.marker);
+      this._disposeObject(ls.marker);
+    }
+    this.lightningStrikes.length = 0;
+
     for (const em of this.embers) {
       this.scene.remove(em.mesh);
       this._disposeObject(em.mesh);
@@ -386,6 +394,25 @@ export class CombatSystem {
 
     if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
+    } else if (weapon.type === 'lightning_strike') {
+      // Aetherion Orbe del Relámpago: marks the chosen ground point & calls down a sky lightning bolt (ignoring walls!)
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
+      this.launchLightningStrike({
+        targetX: targetPos.x,
+        targetZ: targetPos.z,
+        damage: scaledDmg,
+        radius: weapon.blastRadius || 2.15,
+        delay: weapon.strikeDelay || 0.22,
+        chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
+        chainRadius: weapon.chainRadius || 6.4,
+        chainDmgRatio: weapon.chainDmgRatio || 0.65,
+        color: ascFx ? 0xffe57f : weapon.color,
+        ascendedFx: ascFx,
+        critChance: totalCrit,
+        critMult: weapon.critMult,
+        weaponRef: weapon,
+      });
+      this.game.sound.playTrapWarning();
     } else if (weapon.type === 'parabolic_bomb') {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
       this.launchParabolicBomb({
@@ -1162,10 +1189,500 @@ export class CombatSystem {
     return list;
   }
 
+  // ==================== AETHERION: SKY LIGHTNING ORB, CHAIN LIGHTNING & STATIC CHARGE ====================
+
+  /**
+   * Builds a chunky 3D jagged lightning arc between any two 3D points (x1,y1,z1) -> (x2,y2,z2)
+   * with a bright core and electric outer glow sleeve, registered in vfxTransient for smooth fade + disposal.
+   */
+  _spawnLightningBolt3D(p1, p2, { segments = 5, jitter = 0.32, coreWidth = 0.12, glowWidth = 0.28, coreHex = 0xffffff, glowHex = 0x38c9ff, life = 0.24 } = {}) {
+    const g = new THREE.Group();
+    const start = new THREE.Vector3(p1.x, p1.y, p1.z);
+    const end = new THREE.Vector3(p2.x, p2.y, p2.z);
+    const axis = new THREE.Vector3().subVectors(end, start);
+    const totalLen = axis.length();
+    if (totalLen < 0.08) return;
+
+    const dir = axis.clone().normalize();
+    const refUp = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const perpA = new THREE.Vector3().crossVectors(dir, refUp).normalize();
+    const perpB = new THREE.Vector3().crossVectors(dir, perpA).normalize();
+
+    const pts = [start];
+    for (let i = 1; i < segments; i++) {
+      const f = i / segments;
+      const pt = new THREE.Vector3().lerpVectors(start, end, f);
+      const env = Math.sin(f * Math.PI);
+      pt.addScaledVector(perpA, randRange(-jitter, jitter) * env);
+      pt.addScaledVector(perpB, randRange(-jitter, jitter) * env);
+      pts.push(pt);
+    }
+    pts.push(end);
+
+    const upVec = new THREE.Vector3(0, 1, 0);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: coreHex,
+      transparent: true,
+      opacity: 0.98,
+      depthWrite: false,
+    });
+    coreMat.userData.baseOpacity = 0.98;
+
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: glowHex,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+    });
+    glowMat.userData.baseOpacity = 0.68;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const segVec = new THREE.Vector3().subVectors(b, a);
+      const segLen = Math.max(0.05, segVec.length());
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      const quat = new THREE.Quaternion().setFromUnitVectors(upVec, segVec.clone().normalize());
+
+      const coreMesh = new THREE.Mesh(new THREE.BoxGeometry(coreWidth, segLen + 0.06, coreWidth), coreMat);
+      coreMesh.position.copy(mid);
+      coreMesh.quaternion.copy(quat);
+
+      const glowMesh = new THREE.Mesh(new THREE.BoxGeometry(glowWidth, segLen + 0.08, glowWidth), glowMat);
+      glowMesh.position.copy(mid);
+      glowMesh.quaternion.copy(quat);
+
+      g.add(glowMesh, coreMesh);
+    }
+
+    this.scene.add(g);
+    this.vfxTransient.push({ mesh: g, life, maxLife: life, type: 'lightning' });
+  }
+
+  /**
+   * Calls a vertical jagged sky-to-ground thunderbolt column onto (x, z) + ground impact flash.
+   */
+  _spawnSkyBolt3D(x, z, radius = 2.2, ascendedFx = false) {
+    const glowHex = ascendedFx ? 0xffe57f : 0x38c9ff;
+    const coreHex = ascendedFx ? 0xfff8cf : 0xe8fbff;
+    const topX = x + randRange(-0.85, 0.85);
+    const topZ = z + randRange(-0.85, 0.85);
+
+    this._spawnLightningBolt3D(
+      { x: topX, y: 14.5, z: topZ },
+      { x, y: 0.15, z },
+      {
+        segments: 7,
+        jitter: ascendedFx ? 0.56 : 0.44,
+        coreWidth: ascendedFx ? 0.24 : 0.18,
+        glowWidth: ascendedFx ? 0.58 : 0.44,
+        coreHex,
+        glowHex,
+        life: 0.34,
+      }
+    );
+
+    if (ascendedFx) {
+      // Twin golden-cyan storm helix bolt for Rey de la Tempestad!
+      this._spawnLightningBolt3D(
+        { x: x + randRange(-1.4, 1.4), y: 14.2, z: z + randRange(-1.4, 1.4) },
+        { x: x + randRange(-0.35, 0.35), y: 0.2, z: z + randRange(-0.35, 0.35) },
+        {
+          segments: 6,
+          jitter: 0.62,
+          coreWidth: 0.14,
+          glowWidth: 0.36,
+          coreHex: 0xffffff,
+          glowHex: 0x52d6ff,
+          life: 0.32,
+        }
+      );
+    }
+
+    // Scorched bright electric disc flash on impact
+    const discMat = new THREE.MeshBasicMaterial({
+      color: glowHex,
+      transparent: true,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    discMat.userData.baseOpacity = 0.52;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.85, 22), discMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, 0.11, z);
+    this.scene.add(disc);
+    this.vfxTransient.push({ mesh: disc, life: 0.22, maxLife: 0.22, type: 'lightning' });
+  }
+
+  /**
+   * Queues an Orbe del Relámpago ground target marker that calls down a sky lightning bolt after `delay` seconds (0.20–0.22s).
+   * Ignores walls/obstacles and, when evolved (chainTargets > 0), hits a larger area and arcs to nearby enemies!
+   */
+  launchLightningStrike(cfg) {
+    const ascFx = Boolean(cfg.ascendedFx);
+    const ringHex = ascFx ? 0xffe57f : cfg.color || 0x38c9ff;
+    const g = new THREE.Group();
+
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: ringHex,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outer = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.86, cfg.radius, 28), outerMat);
+    outer.rotation.x = -Math.PI / 2;
+
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: ringHex,
+      transparent: true,
+      opacity: 0.20,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius * 0.86, 24), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const inner = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.72, cfg.radius * 0.84, 20), innerMat);
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.y = 0.02;
+
+    g.add(fill, outer, inner);
+    g.position.set(cfg.targetX, 0.095, cfg.targetZ);
+    this.scene.add(g);
+
+    this.lightningStrikes.push({
+      ...cfg,
+      ascendedFx: ascFx,
+      marker: g,
+      innerRing: inner,
+      fillMesh: fill,
+      t: 0,
+      delay: Math.max(0.05, cfg.delay || 0.22),
+    });
+  }
+
+  _updateLightningStrikes(dt) {
+    for (let i = this.lightningStrikes.length - 1; i >= 0; i--) {
+      const ls = this.lightningStrikes[i];
+      ls.t += dt / ls.delay;
+      const p = Math.min(1, ls.t);
+
+      // Contracting electric ring signals exact instant of sky-bolt impact!
+      const shrink = Math.max(0.14, 1.0 - p * 0.84);
+      ls.innerRing.scale.setScalar(shrink);
+      ls.innerRing.rotation.z += dt * 9.0;
+      ls.fillMesh.material.opacity = 0.16 + p * 0.34;
+
+      if (p >= 1) {
+        this._detonateLightningStrike(ls);
+        this.scene.remove(ls.marker);
+        this._disposeObject(ls.marker);
+        this.lightningStrikes.splice(i, 1);
+      }
+    }
+  }
+
+  _detonateLightningStrike(ls) {
+    const { targetX: x, targetZ: z, radius, damage, critChance, critMult, weaponRef, ascendedFx, chainTargets, chainRadius, chainDmgRatio } = ls;
+    const isEvolved = chainTargets > 0;
+    const fxHex = ascendedFx ? 0xffe57f : 0x38c9ff;
+
+    this._spawnSkyBolt3D(x, z, radius, ascendedFx);
+    this.spawnShockwave(x, z, radius, fxHex, 0.34);
+    this.spawnParticles(x, 0.8, z, fxHex, ascendedFx ? 20 : 14, 7.6, ascendedFx ? 1.3 : 1.15);
+    if (ascendedFx) {
+      this.spawnShockwave(x, z, radius * 0.65, 0x52d6ff, 0.28);
+      this.spawnParticles(x, 1.1, z, 0xffffff, 10, 8.4, 1.0);
+    }
+    this.game.sound.playThunderStrike(ascendedFx || isEvolved);
+    this.game.addShake(isEvolved ? 0.34 : 0.22);
+
+    const targets = this._getAllLivingTargets();
+    const struckTargets = new Set();
+
+    // 1) Primary sky-bolt area impact
+    for (const t of targets) {
+      if (!t.alive) continue;
+      if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
+        struckTargets.add(t);
+        this.damageTarget(t, damage, critChance, critMult, weaponRef);
+        this.triggerStaticChargeHit(t);
+      }
+    }
+
+    // Crates, destructible traps & Mana/Gold structures
+    for (const cr of this.game.dungeon.crates) {
+      if (cr.alive && dist2D(x, z, cr.x, cr.z) <= radius + cr.radius) {
+        this.damageCrate(cr, damage);
+      }
+    }
+    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      if (tr.alive && dist2D(x, z, tr.x, tr.z) <= radius + tr.radius) {
+        this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+      }
+    }
+    const st = this.game.dungeon.destructibleStructure;
+    if (st && st.alive && dist2D(x, z, st.x, st.z) <= radius + st.radius) {
+      this.damageStructure(st, damage);
+    }
+
+    // 2) Evolved Lv.5 Orbe del Relámpago (+★): disperses crackling lightning arcs to nearest enemies!
+    if (chainTargets > 0) {
+      const livingNow = this._getAllLivingTargets();
+      let anchor = { x, y: 1.05, z };
+      // Prefer branching out from the closest struck victim if one survived, else impact center
+      for (const s of struckTargets) {
+        if (s.alive) {
+          anchor = { x: s.x, y: 1.15, z: s.z };
+          break;
+        }
+      }
+
+      const arcHit = new Set();
+      const arcDmg = Math.max(4, Math.round(damage * (chainDmgRatio || 0.65)));
+      const maxJumpDist = chainRadius || 6.4;
+
+      for (let hop = 0; hop < chainTargets; hop++) {
+        // First prefer living enemies OUTSIDE the primary strike; fall back to another distinct target
+        let next = null;
+        let bestDist = maxJumpDist;
+        for (const cand of livingNow) {
+          if (!cand.alive || arcHit.has(cand) || struckTargets.has(cand)) continue;
+          const d = dist2D(anchor.x, anchor.z, cand.x, cand.z);
+          if (d <= bestDist) {
+            bestDist = d;
+            next = cand;
+          }
+        }
+        if (!next) {
+          for (const cand of livingNow) {
+            if (!cand.alive || arcHit.has(cand)) continue;
+            const d = dist2D(anchor.x, anchor.z, cand.x, cand.z);
+            if (d > 0.35 && d <= bestDist) {
+              bestDist = d;
+              next = cand;
+            }
+          }
+        }
+        if (!next) break;
+
+        arcHit.add(next);
+        this._spawnLightningBolt3D(
+          anchor,
+          { x: next.x, y: 1.15, z: next.z },
+          {
+            segments: 5,
+            jitter: 0.30,
+            coreWidth: ascendedFx ? 0.14 : 0.10,
+            glowWidth: ascendedFx ? 0.34 : 0.24,
+            coreHex: ascendedFx ? 0xfff8cf : 0xe8fbff,
+            glowHex: fxHex,
+            life: 0.24,
+          }
+        );
+        this.damageTarget(next, arcDmg, critChance * 0.85, critMult, weaponRef);
+        if (next.applyStun) next.applyStun(0.25);
+        this.spawnParticles(next.x, 1.05, next.z, fxHex, 7, 5.2, 0.95);
+        this.triggerStaticChargeHit(next);
+        anchor = { x: next.x, y: 1.15, z: next.z };
+      }
+    }
+  }
+
+  /**
+   * Aetherion Divine Ability ("Cadena del Trueno"):
+   * Launches a high-voltage lightning bolt that jumps across up to `maxChains` enemies with 3D jagged arcs & stun.
+   * When Ascended ("Rey de la Tempestad"), also summons golden sky-bolts onto every chained victim!
+   */
+  castChainLightning(player, targetPos, aimAngle, cfg) {
+    const {
+      damage = 72,
+      maxChains = 4,
+      chainRadius = 7.2,
+      stunDuration = 0.7,
+      critChance = 0.25,
+      critMult = 1.95,
+      ascendedFx = false,
+    } = cfg;
+
+    const fxHex = ascendedFx ? 0xffe57f : 0x38c9ff;
+    const coreHex = ascendedFx ? 0xfff8cf : 0xffffff;
+    const targets = this._getAllLivingTargets();
+
+    // Pick best primary target: nearest to aimed point (<= 6.5m), else nearest along aim direction, else closest overall
+    let first = null;
+    let bestScore = Infinity;
+    const dirX = Math.cos(aimAngle);
+    const dirZ = Math.sin(aimAngle);
+
+    for (const t of targets) {
+      if (!t.alive) continue;
+      const distPlayer = dist2D(player.x, player.z, t.x, t.z);
+      if (distPlayer > 18.5) continue;
+      const distAim = dist2D(targetPos.x, targetPos.z, t.x, t.z);
+      const dx = t.x - player.x;
+      const dz = t.z - player.z;
+      const dot = (dx * dirX + dz * dirZ) / Math.max(0.01, distPlayer);
+      const score = distAim <= 6.5 ? distAim : distPlayer * (dot > 0.25 ? 0.85 : 1.45);
+      if (score < bestScore) {
+        bestScore = score;
+        first = t;
+      }
+    }
+
+    this.spawnShockwave(player.x, player.z, ascendedFx ? 3.2 : 2.3, fxHex, 0.30);
+
+    // If no enemies exist (e.g., Mana/Gold safe room), fire straight lightning strike at aimed point!
+    if (!first) {
+      const tx = targetPos.x;
+      const tz = targetPos.z;
+      this._spawnLightningBolt3D(
+        { x: player.x, y: 1.25, z: player.z },
+        { x: tx, y: 1.0, z: tz },
+        { segments: 6, jitter: 0.34, coreWidth: 0.16, glowWidth: 0.38, coreHex, glowHex: fxHex, life: 0.30 }
+      );
+      this._spawnSkyBolt3D(tx, tz, 2.6, ascendedFx);
+      this.game.sound.playThunderStrike(true);
+      this.game.addShake(0.36);
+
+      for (const cr of this.game.dungeon.crates) {
+        if (cr.alive && dist2D(tx, tz, cr.x, cr.z) <= 2.8 + cr.radius) this.damageCrate(cr, damage);
+      }
+      for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+        if (tr.alive && dist2D(tx, tz, tr.x, tr.z) <= 2.8 + tr.radius) {
+          this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+        }
+      }
+      const st = this.game.dungeon.destructibleStructure;
+      if (st && st.alive && dist2D(tx, tz, st.x, st.z) <= 3.0 + st.radius) {
+        this.damageStructure(st, damage);
+      }
+      return 0;
+    }
+
+    // Build ordered chain across up to maxChains distinct enemies
+    const chain = [first];
+    const visited = new Set([first]);
+    let cur = first;
+
+    for (let step = 1; step < maxChains; step++) {
+      let next = null;
+      let bestD = chainRadius;
+      for (const cand of targets) {
+        if (!cand.alive || visited.has(cand)) continue;
+        const d = dist2D(cur.x, cur.z, cand.x, cand.z);
+        if (d <= bestD) {
+          bestD = d;
+          next = cand;
+        }
+      }
+      if (!next) break;
+      visited.add(next);
+      chain.push(next);
+      cur = next;
+    }
+
+    this.game.sound.playThunderStrike(true);
+    this.game.addShake(ascendedFx ? 0.56 : 0.42);
+    this.game.triggerHitStop(0.032);
+
+    let prevPt = { x: player.x, y: 1.25, z: player.z };
+    const isSoloTarget = chain.length === 1;
+
+    for (let i = 0; i < chain.length; i++) {
+      const t = chain[i];
+      const nextPt = { x: t.x, y: 1.18, z: t.z };
+
+      this._spawnLightningBolt3D(prevPt, nextPt, {
+        segments: 6,
+        jitter: ascendedFx ? 0.38 : 0.30,
+        coreWidth: ascendedFx ? 0.18 : 0.14,
+        glowWidth: ascendedFx ? 0.44 : 0.34,
+        coreHex,
+        glowHex: fxHex,
+        life: 0.34,
+      });
+
+      if (ascendedFx) {
+        // Golden sky thunderbolt crashes onto every chained victim in Supreme Form!
+        this._spawnSkyBolt3D(t.x, t.z, 2.0, true);
+      }
+
+      const falloff = Math.max(0.75, 1.0 - i * 0.06);
+      const soloMult = isSoloTarget ? 1.35 : 1.0;
+      const stepDmg = Math.max(8, Math.round(damage * falloff * soloMult));
+
+      this.damageTarget(t, stepDmg, critChance, critMult, null);
+      if (t.applyStun) t.applyStun(stunDuration);
+      this.spawnShockwave(t.x, t.z, ascendedFx ? 2.1 : 1.65, fxHex, 0.28);
+      this.spawnParticles(t.x, 1.15, t.z, fxHex, ascendedFx ? 12 : 8, 6.2, 1.1);
+      this.triggerStaticChargeHit(t);
+
+      prevPt = nextPt;
+    }
+
+    // Solo boss / last-enemy sky surge for satisfying 1v1 punch
+    if (isSoloTarget && !ascendedFx) {
+      this._spawnSkyBolt3D(first.x, first.z, 2.5, false);
+      this.game.spawnFloatingText(first.x, 2.5, first.z, '⚡ ¡DESCARGA CONCENTRADA!', 'crit');
+    } else if (chain.length >= 3) {
+      this.game.spawnFloatingText(player.x, 2.35, player.z, `⚡ ×${chain.length} ENCADENADOS`, 'info');
+    }
+
+    return chain.length;
+  }
+
+  /**
+   * Aetherion Passive ("Carga Estática"):
+   * Every 4th electrical hit triggers an AoE Static Overload (2.9m, 0.6s stun) and grants +15% fire rate for 3.5s.
+   */
+  triggerStaticChargeHit(target) {
+    const player = this.game.player;
+    if (!player || player.godId !== 'aetherion' || this._inStaticOverload || !target) return false;
+
+    player.staticChargeHits += 1;
+    if (player.staticChargeHits < 4) return false;
+
+    player.staticChargeHits = 0;
+    player.staticHasteTimer = 3.5;
+
+    this._inStaticOverload = true;
+    try {
+      const radius = 2.9;
+      const dmg = Math.round(36 * player.getDamageMult());
+      const fxHex = player.ascended ? 0xffe57f : 0x52d6ff;
+      this.spawnShockwave(target.x, target.z, radius, fxHex, 0.34);
+      this.spawnParticles(target.x, 1.0, target.z, fxHex, 14, 7.0, 1.15);
+      this.game.sound.playZap();
+      this.game.spawnFloatingText(target.x, 2.45, target.z, '⚡ ¡SOBRECARGA!', 'crit');
+
+      for (const other of this._getAllLivingTargets()) {
+        if (!other.alive) continue;
+        if (dist2D(target.x, target.z, other.x, other.z) <= radius + other.radius) {
+          this.damageTarget(other, dmg, 0.14 + player.getCritBonus(), 1.7, null);
+          if (other.applyStun) other.applyStun(0.6);
+        }
+      }
+    } finally {
+      this._inStaticOverload = false;
+    }
+    return true;
+  }
+
   // ==================== UPDATE LOOP ====================
   update(dt) {
     this._updateProjectiles(dt);
     this._updateBombs(dt);
+    this._updateLightningStrikes(dt);
     this._updateEmbers(dt);
     this._updateSacredTrees(dt);
     this._updateParticles(dt);

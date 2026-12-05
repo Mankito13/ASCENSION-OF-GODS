@@ -6,7 +6,7 @@
 
 ## 1. Sistema de progresión de un Dios
 
-Cada uno de los 5 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
+Cada uno de los 6 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
 
 ### Costes en Esencia Divina (`UPGRADE_COSTS`)
 
@@ -34,7 +34,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ---
 
-## 3. Definición detallada de los 5 Dioses
+## 3. Definición detallada de los 6 Dioses
 
 ### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
 - **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
@@ -133,3 +133,25 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 | Nv. 4 | 6 | 6 | 250 | 7.5 m/s | +12% | 8.5 s | 5.5 m | 1.15 s | 8.2 s |
 | Nv. 5 | 7 | 6 | 280 | 7.7 m/s | +14% | 9.0 s | 5.8 m | 1.10 s | 7.8 s |
 | **Nv. 5 Suprema** | **9** | **8** | **335** | **8.1 m/s** | **+20%** | **11.0 s** | **6.8 m** | **0.95 s** | **6.8 s** |
+
+---
+
+### 6) AETHERION — *Señor del Trueno* (`aetherion`)
+- **Identidad visual**: inspirado en Zeus — túnica olímpica de mármol alabastro (`#f2f6fc`), coraza azul tormenta (`#203654`), banda dorada cruzada, barba estilizada plateada, hombreras celeste eléctrico (`#38c9ff`) y corona de laurel con cuernos de rayo. En **Forma Suprema**, viste armadura dorada olímpica con **alas de trueno dorado-celestes**, corona de triple pico con diamante eléctrico levitando y **halo giratorio de rayos dorados**.
+- **Arma inicial**: *Orbe del Trueno* (`type: 'lightning_strike'`, `0 ✦`): marca un punto en el mapa (círculo de apuntado al mantener clic o autoapuntado al enemigo más cercano ignorando muros) e invoca tras `0.22s` un **rayo vertical desde el cielo** que impacta en área (`2.15m`).
+  - *Forja Nv. 5 (*Orbe del Trueno +★*)*: área ampliada (`3.15m`), caída aún más rápida (`0.20s`), modelo 3D de doble giroscopio dorado con emisores de rayo, y **dispersa arcos eléctricos hacia hasta 2 enemigos cercanos** (`6.4m`, `65%` de daño y micro-aturdimiento `0.25s`, `+1` salto adicional con *Rebote Celestial*).
+- **Habilidad Divina — Rayo Encadenado** (`38 ✦`): lanza un relámpago de alto voltaje que salta y se encadena entre múltiples enemigos cercanos aturdiéndolos (`+35%` descarga concentrada desde el cielo si solo hay un objetivo/jefe solitario).
+  - *Nv. 4*: encadena hasta `7` enemigos, radio de salto `9.0m`, `1.3s` de aturdimiento y `5.7s` de recarga.
+  - *Ascendido*: encadena hasta `10` enemigos con **dobles arcos dorados e invoca rayos celestiales dorados sobre cada objetivo encadenado**, y el *Orbe del Trueno +★* descarga relámpagos dobles en hélice oro-celeste.
+- **Pasiva — Carga Estática**: cada **4 impactos eléctricos** (del Orbe o de *Rayo Encadenado*) desata una **Sobrecarga Estática** en área (`2.9m`, `36` daño base escalado, aturdimiento `0.6s`) y otorga **`+15%` cadencia de ataque durante `3.5s`**.
+- **Ascensión Suprema — Rey de la Tempestad ★**: `+2` Vida, `+2` Escudo, `+50` Maná, `+0.5 m/s` Velocidad, `+8%` Crítico, `×1.25` daño de habilidad, `+2` saltos encadenados, `+1.2m` alcance de salto, `+0.35s` aturdimiento y `-0.6s` recarga.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Daño Hab. | Saltos | Alc. Salto | Aturd. | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 5 | 5 | 165 | 7.2 m/s | +8% | 72 | 4 | 7.2 m | 0.70 s | 7.5 s |
+| Nv. 2 | 5 | 6 | 180 | 7.4 m/s | +10% | 84 | 5 | 7.6 m | 0.80 s | 7.1 s |
+| Nv. 3 | 6 | 6 | 195 | 7.6 m/s | +12% | 96 | 5 | 8.0 m | 0.90 s | 6.7 s |
+| Nv. 4 | 6 | 7 | 215 | 7.8 m/s | +15% | 126 | 7 | 9.0 m | 1.30 s | 5.7 s |
+| Nv. 5 | 7 | 7 | 235 | 8.0 m/s | +18% | 140 | 8 | 9.4 m | 1.40 s | 5.4 s |
+| **Nv. 5 Suprema** | **9** | **9** | **285** | **8.5 m/s** | **+26%** | **175** | **10** | **10.6 m** | **1.75 s** | **4.8 s** |
+

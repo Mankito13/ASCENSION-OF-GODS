@@ -50,6 +50,7 @@ Todas cuestan **0 Maná** (garantizando combate continuo incluso cuando escasea 
 | **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.35/s`, `14%` crít, radio `2.55m`) | *Lanzabrasas en Parábola +★* (`46` dmg, `1.55/s`, `22%` crít, radio `3.3m`) | `parabolic_bomb` | Explosión ampliada + fragmentación en 3 minibombas ardientes. |
 | **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.5/s`, `22%` crít, `3.2m`) | *Dagas de Viento +★* (`25` dmg, `4.2/s`, `34%` crít, `3.7m`) | `melee_fan` | Mayor cadencia/crítico + abanico de 3 cuchillas ciclónicas a distancia. |
 | **Sylvana** | *Vara de Esporas* (`21` dmg, `2.15/s`, `14%` crít, `1` rebote) | *Vara de Esporas +★* (`29` dmg, `2.45/s`, `22%` crít, `3` rebotes) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
+| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.65/s`, `18%` crít, radio `2.15m`) | *Orbe del Trueno +★* (`42` dmg, `1.85/s`, `28%` crít, radio `3.15m`) | `lightning_strike` | Rayo vertical desde el cielo de mayor área que dispersa arcos eléctricos hacia hasta 2 enemigos cercanos (`6.4m`). |
 
 ---
 

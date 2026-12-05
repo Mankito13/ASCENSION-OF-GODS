@@ -217,9 +217,54 @@ export const GODS_DATA = {
       treePulseDelta: -0.15,
     },
   },
+
+  aetherion: {
+    id: 'aetherion',
+    name: 'AETHERION',
+    role: 'Señor del Trueno',
+    icon: '⚡',
+    accentColor: '#38c9ff',
+    primaryHex: 0x38c9ff,
+    secondaryHex: 0x203654,
+    trimHex: 0xffe066,
+    auraHex: 0x52d6ff,
+    levels: [
+      { hp: 5, shield: 5, mana: 165, speed: 7.2, critBonus: 0.08, abilityDmg: 72, abilityChains: 4, abilityChainRadius: 7.2, abilityStun: 0.7, abilityCd: 7.5 },
+      { hp: 5, shield: 6, mana: 180, speed: 7.4, critBonus: 0.10, abilityDmg: 84, abilityChains: 5, abilityChainRadius: 7.6, abilityStun: 0.8, abilityCd: 7.1 },
+      { hp: 6, shield: 6, mana: 195, speed: 7.6, critBonus: 0.12, abilityDmg: 96, abilityChains: 5, abilityChainRadius: 8.0, abilityStun: 0.9, abilityCd: 6.7 },
+      { hp: 6, shield: 7, mana: 215, speed: 7.8, critBonus: 0.15, abilityDmg: 126, abilityChains: 7, abilityChainRadius: 9.0, abilityStun: 1.3, abilityCd: 5.7 }, // Lv4 Ability Upgrade!
+      { hp: 7, shield: 7, mana: 235, speed: 8.0, critBonus: 0.18, abilityDmg: 140, abilityChains: 8, abilityChainRadius: 9.4, abilityStun: 1.4, abilityCd: 5.4 },
+    ],
+    ability: {
+      name: 'Rayo Encadenado',
+      icon: '⚡',
+      manaCost: 38,
+      desc: 'Lanza un rayo de alto voltaje que salta y se encadena entre múltiples enemigos aturdiéndolos.',
+      lv4Desc: 'Nv.4: Encadena hasta 7 enemigos, mayor alcance de salto, aturdimiento de 1.3s y recarga de 5.7s.',
+    },
+    passive: {
+      name: 'Carga Estática',
+      desc: 'Cada 4 impactos eléctricos desata una sobrecarga en área (aturde 0.6s) y otorga +15% cadencia durante 3.5s.',
+    },
+    weaponLv5Desc: 'Forja Nv.5: Orbe del Trueno amplía el área del rayo celestial y dispersa arcos hacia los enemigos más cercanos.',
+    ascension: {
+      title: 'Rey de la Tempestad',
+      desc: 'Forma Suprema: Halo y alas de trueno doradas, +2 Vida, +2 Escudo, +50 Maná, +8% Crít y rayos celestiales dorados.',
+      hpBonus: 2,
+      shieldBonus: 2,
+      manaBonus: 50,
+      speedBonus: 0.5,
+      critBonus: 0.08,
+      abilityDmgMult: 1.25,
+      abilityChainsBonus: 2,
+      abilityChainRadiusBonus: 1.2,
+      abilityStunBonus: 0.35,
+      abilityCdDelta: -0.6,
+    },
+  },
 };
 
-export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana'];
+export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion'];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
   const god = GODS_DATA[godId] || GODS_DATA.kronar;
@@ -247,6 +292,12 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     }
     if (baseStats.abilityStun !== undefined && asc.abilityStunBonus) {
       baseStats.abilityStun = Number((baseStats.abilityStun + asc.abilityStunBonus).toFixed(2));
+    }
+    if (baseStats.abilityChains !== undefined && asc.abilityChainsBonus) {
+      baseStats.abilityChains += asc.abilityChainsBonus;
+    }
+    if (baseStats.abilityChainRadius !== undefined && asc.abilityChainRadiusBonus) {
+      baseStats.abilityChainRadius = Number((baseStats.abilityChainRadius + asc.abilityChainRadiusBonus).toFixed(2));
     }
     if (baseStats.treeDuration !== undefined && asc.treeDurationBonus) {
       baseStats.treeDuration = Number((baseStats.treeDuration + asc.treeDurationBonus).toFixed(2));

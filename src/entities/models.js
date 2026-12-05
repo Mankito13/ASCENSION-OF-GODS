@@ -295,6 +295,35 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b) {
       { g: PRIM.torus(10, 0.12), c: brightGold, p: [0, 0, 1.24], r: [0.4, 0.5, 0], s: [0.76, 0.76, 0.76] },
     ];
     g.add(buildPartMesh(parts, 0.042, true, 0x62f285, 0.18));
+  } else if (weaponId === 'starter_aetherion_lv5') {
+    // EVOLVED Nv.5 AETHERION — Orbe del Relámpago +★: radiant storm-gold orb inside dual crossed gyroscope rings & 3 lightning prongs
+    const parts = [
+      // Sculpted storm-navy & gold channeler gauntlet cuff
+      { g: PRIM.cyl(6), c: darkMetal, p: [0, 0, 0.08], r: [Math.PI / 2, 0, 0], s: [0.30, 0.34, 0.30] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.28], r: [Math.PI / 2, 0, 0], s: [0.36, 0.12, 0.36] },
+      // Radiant sky-electric storm core
+      { g: PRIM.ico1(), c: 0x62e5ff, p: [0, 0.04, 0.86], s: [0.56, 0.56, 0.56] },
+      { g: PRIM.octa(), c: 0xffffff, p: [0, 0.04, 0.86], s: [0.36, 0.44, 0.36] },
+      // Dual crossed golden storm gyroscope rings
+      { g: PRIM.torus(10, 0.10), c: brightGold, p: [0, 0.04, 0.86], r: [0.55, 0.45, 0], s: [0.84, 0.84, 0.84] },
+      { g: PRIM.torus(10, 0.08), c: gold, p: [0, 0.04, 0.86], r: [-0.65, 0.52, 0.4], s: [0.96, 0.96, 0.96] },
+      // 3 Jagged thunderbolt emitter prongs framing the orb
+      { g: PRIM.cone(4), c: brightGold, p: [0, 0.38, 1.18], r: [Math.PI / 2 - 0.35, 0, 0], s: [0.18, 0.58, 0.16] },
+      { g: PRIM.cone(4), c: brightGold, p: [-0.34, -0.18, 1.16], r: [Math.PI / 2 + 0.25, 0, 0.45], s: [0.18, 0.54, 0.16] },
+      { g: PRIM.cone(4), c: brightGold, p: [0.34, -0.18, 1.16], r: [Math.PI / 2 + 0.25, 0, -0.45], s: [0.18, 0.54, 0.16] },
+    ];
+    g.add(buildPartMesh(parts, 0.04, true, 0x52d6ff, 0.32));
+  } else if (weaponId.includes('aetherion')) {
+    // Base AETHERION — Orbe del Relámpago: floating electric-cyan storm sphere ringed by tilted golden band & twin spark pins
+    const parts = [
+      { g: PRIM.cyl(6), c: darkMetal, p: [0, 0, 0.08], r: [Math.PI / 2, 0, 0], s: [0.26, 0.30, 0.26] },
+      { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.26], r: [Math.PI / 2, 0, 0], s: [0.30, 0.10, 0.30] },
+      { g: PRIM.ico1(), c: 0x38c9ff, p: [0, 0.04, 0.78], s: [0.46, 0.46, 0.46] },
+      { g: PRIM.torus(10, 0.10), c: gold, p: [0, 0.04, 0.78], r: [0.65, 0.35, 0], s: [0.68, 0.68, 0.68] },
+      { g: PRIM.octa(), c: brightGold, p: [-0.36, 0.04, 0.86], s: [0.16, 0.24, 0.16] },
+      { g: PRIM.octa(), c: brightGold, p: [0.36, 0.04, 0.86], s: [0.16, 0.24, 0.16] },
+    ];
+    g.add(buildPartMesh(parts, 0.04, true, 0x38c9ff, 0.24));
   } else if (weaponId.includes('kronar') || weaponId.includes('halberd')) {
     // Chunky Basalt / Thunder Heavy Hammer
     const parts = [
@@ -785,6 +814,111 @@ export function createGodModel(godId, ascended = false) {
         0.048
       );
       const visor = buildVisorGroup(1.36, 0.45, 0.66, 0.33);
+      bodyGroup.add(torso, head, visor);
+    }
+  } else if (godId === 'aetherion') {
+    const alabaster = 0xf2f6fc;
+    const skyBlue = 0x38c9ff;
+    const stormBlue = 0x203654;
+    if (ascended) {
+      // ASCENDED AETHERION — REY DE LA TEMPESTAD: gilded Olympic storm armor, sweeping golden-cyan thunder wings, radiant storm crown & spinning thunder halo!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: stormBlue, p: [0, 0.56, 0], s: [0.92, 0.34, 0.68] },
+          { g: PRIM.box(), c: alabaster, p: [0, 0.84, 0], s: [0.88, 0.44, 0.64] },
+          // Gilded Olympic chest plate & storm core
+          { g: PRIM.box(), c: gold, p: [0, 0.84, 0.28], s: [0.64, 0.34, 0.14] },
+          { g: PRIM.octa(), c: skyBlue, p: [0, 0.86, 0.36], s: [0.24, 0.32, 0.14] },
+          // Sculpted golden thunder pauldrons
+          { g: PRIM.box(), c: gold, p: [-0.58, 0.94, 0], r: [0, 0, 0.24], s: [0.36, 0.28, 0.48] },
+          { g: PRIM.box(), c: gold, p: [0.58, 0.94, 0], r: [0, 0, -0.24], s: [0.36, 0.28, 0.48] },
+          { g: PRIM.cone(4), c: skyBlue, p: [-0.66, 1.16, 0], r: [0, 0, 0.52], s: [0.20, 0.42, 0.18] },
+          { g: PRIM.cone(4), c: skyBlue, p: [0.66, 1.16, 0], r: [0, 0, -0.52], s: [0.20, 0.42, 0.18] },
+          // Sweeping stylized golden & electric-blue thunderbolt wings!
+          { g: PRIM.box(), c: brightGold, p: [-0.74, 1.24, -0.44], r: [0.18, 0.32, 0.68], s: [0.92, 0.22, 0.14] },
+          { g: PRIM.box(), c: skyBlue, p: [-0.66, 0.96, -0.46], r: [0.18, 0.28, 0.46], s: [0.76, 0.18, 0.12] },
+          { g: PRIM.box(), c: brightGold, p: [0.74, 1.24, -0.44], r: [0.18, -0.32, -0.68], s: [0.92, 0.22, 0.14] },
+          { g: PRIM.box(), c: skyBlue, p: [0.66, 0.96, -0.46], r: [0.18, -0.28, -0.46], s: [0.76, 0.18, 0.12] },
+          // Royal storm cape & left arm
+          { g: PRIM.box(), c: stormBlue, p: [0, 0.72, -0.38], r: [0.16, 0, 0], s: [0.76, 0.72, 0.12] },
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.54, 0.70, 0.14], s: [0.28, 0.34, 0.34] },
+        ],
+        0.046,
+        true,
+        0x52d6ff,
+        0.14
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: alabaster, p: [0, 1.44, -0.02], s: [1.14, 1.04, 1.06] },
+          // Sculpted storm-silver Olympic mane & Zeus-inspired cloud-crest beard
+          { g: PRIM.box(), c: 0xdce8f8, p: [0, 1.08, 0.34], s: [0.60, 0.24, 0.26] },
+          { g: PRIM.cone(4), c: 0xdce8f8, p: [0, 0.92, 0.38], r: [Math.PI, 0, 0], s: [0.46, 0.30, 0.22] },
+          // Majestic triple-spike golden thunder crown
+          { g: PRIM.cyl(8, 0.56, 0.56), c: gold, p: [0, 1.88, -0.02], s: [0.96, 0.22, 0.94] },
+          { g: PRIM.cone(4), c: brightGold, p: [0, 2.24, 0.06], s: [0.34, 0.62, 0.24] },
+          { g: PRIM.cone(4), c: brightGold, p: [-0.46, 2.12, 0.04], r: [0, 0, 0.45], s: [0.24, 0.54, 0.20] },
+          { g: PRIM.cone(4), c: brightGold, p: [0.46, 2.12, 0.04], r: [0, 0, -0.45], s: [0.24, 0.54, 0.20] },
+          // Levitating electric storm diamond above crown
+          { g: PRIM.octa(), c: skyBlue, p: [0, 2.52, 0.06], s: [0.28, 0.38, 0.28] },
+        ],
+        0.048,
+        true,
+        0xffe57f,
+        0.16
+      );
+      const visor = buildVisorGroup(1.38, 0.46, 0.66, 0.34);
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.54, -0.62);
+      ascendedHalo.add(
+        buildPartMesh(
+          [
+            { g: PRIM.torus(10, 0.095), c: brightGold, s: [1.62, 1.62, 1.62] },
+            { g: PRIM.octa(), c: skyBlue, p: [0, 0.84, 0], s: [0.26, 0.40, 0.22] },
+            { g: PRIM.octa(), c: skyBlue, p: [0, -0.84, 0], s: [0.26, 0.40, 0.22] },
+            { g: PRIM.octa(), c: brightGold, p: [0.84, 0, 0], s: [0.40, 0.26, 0.22] },
+            { g: PRIM.octa(), c: brightGold, p: [-0.84, 0, 0], s: [0.40, 0.26, 0.22] },
+          ],
+          0.036,
+          false,
+          0x52d6ff,
+          0.32
+        )
+      );
+      bodyGroup.add(torso, head, visor, ascendedHalo);
+    } else {
+      // BASE AETHERION — SEÑOR DEL TRUENO: alabaster Olympic tunic, storm-navy cuirass, golden sash, sky-blue thunder pauldrons & laurel-bolt crown
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: stormBlue, p: [0, 0.56, 0], s: [0.88, 0.34, 0.64] },
+          { g: PRIM.box(), c: alabaster, p: [0, 0.82, 0], s: [0.84, 0.42, 0.60] },
+          // Diagonal golden Olympic sash + electric bolt buckle
+          { g: PRIM.box(), c: gold, p: [0, 0.82, 0.28], r: [0, 0, -0.45], s: [0.74, 0.16, 0.10] },
+          { g: PRIM.octa(), c: skyBlue, p: [0, 0.84, 0.34], s: [0.22, 0.28, 0.12] },
+          // Sky-blue storm pauldrons with gold pins
+          { g: PRIM.box(), c: skyBlue, p: [-0.54, 0.90, 0], r: [0, 0, 0.2], s: [0.32, 0.24, 0.44] },
+          { g: PRIM.box(), c: skyBlue, p: [0.54, 0.90, 0], r: [0, 0, -0.2], s: [0.32, 0.24, 0.44] },
+          // Storm-blue royal cape & left arm
+          { g: PRIM.box(), c: stormBlue, p: [0, 0.72, -0.36], r: [0.16, 0, 0], s: [0.72, 0.68, 0.12] },
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.52, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+        ],
+        0.046
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: alabaster, p: [0, 1.42, -0.02], s: [1.12, 1.02, 1.04] },
+          // Stylized cloud-silver Zeus beard chin
+          { g: PRIM.box(), c: 0xdce8f8, p: [0, 1.08, 0.32], s: [0.54, 0.22, 0.24] },
+          { g: PRIM.cone(4), c: 0xdce8f8, p: [0, 0.94, 0.36], r: [Math.PI, 0, 0], s: [0.40, 0.24, 0.20] },
+          // Golden laurel thunder crown + twin electric horns
+          { g: PRIM.cyl(8, 0.54, 0.54), c: gold, p: [0, 1.84, -0.02], s: [0.92, 0.18, 0.90] },
+          { g: PRIM.cone(4), c: skyBlue, p: [-0.42, 2.04, 0.04], r: [0, 0, 0.42], s: [0.22, 0.48, 0.18] },
+          { g: PRIM.cone(4), c: skyBlue, p: [0.42, 2.04, 0.04], r: [0, 0, -0.42], s: [0.22, 0.48, 0.18] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 2.06, 0.34], s: [0.22, 0.28, 0.16] },
+        ],
+        0.048
+      );
+      const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
       bodyGroup.add(torso, head, visor);
     }
   } else {

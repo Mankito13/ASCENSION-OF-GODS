@@ -262,6 +262,12 @@ export class SoundEngine {
     this._playNoise(0.22, 3200, 'bandpass', 0.28);
   }
 
+  playThunderStrike(isBig = false) {
+    this._playTone(isBig ? 1580 : 1240, 210, isBig ? 0.22 : 0.16, 'sawtooth', isBig ? 0.28 : 0.22);
+    this._playNoise(isBig ? 0.34 : 0.22, isBig ? 2400 : 2800, 'bandpass', isBig ? 0.34 : 0.26);
+    this._playTone(isBig ? 128 : 145, 42, isBig ? 0.38 : 0.24, 'triangle', isBig ? 0.34 : 0.24, 0.03);
+  }
+
   playSawHit() {
     this._playNoise(0.14, 1800, 'bandpass', 0.28);
     this._playTone(280, 110, 0.13, 'sawtooth', 0.22);

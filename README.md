@@ -4,7 +4,7 @@
 
 ## Características principales
 
-- **5 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion* y *Sylvana*, cada uno con arma inicial gratuita en maná, habilidad divina y pasiva propia, exhibidos en un **Santuario del Olimpo flotante** interactivo (arrastrable para rotar en 3D).
+- **6 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion*, *Sylvana* y **Aetherion** (*Señor del Trueno*, inspirado en Zeus), cada uno con arma inicial gratuita en maná, habilidad divina y pasiva propia, exhibidos en un **Santuario del Olimpo flotante** interactivo (arrastrable para rotar en 3D).
 - **Progresión completa: Niveles 1–5 + Forja de Arma Nv. 5 + Ascensión Suprema**:
   - Sube de nivel con **Esencia Divina (`◈`)** (el Nivel 4 potencia la Habilidad Divina).
   - En Nivel 5 puedes **Forjar el Arma Especial**, evolucionando su rendimiento y su modelo 3D exclusivo.

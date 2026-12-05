@@ -21,6 +21,7 @@ const DEFAULT_SAVE = {
     vulkanox: { level: 1, weaponUpgraded: false, ascended: false },
     zephyrion: { level: 1, weaponUpgraded: false, ascended: false },
     sylvana: { level: 1, weaponUpgraded: false, ascended: false },
+    aetherion: { level: 1, weaponUpgraded: false, ascended: false },
   },
   stats: {
     runsPlayed: 0,

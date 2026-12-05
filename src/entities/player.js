@@ -57,6 +57,8 @@ export class Player {
     this.slowTimer = 0;
     this.sylvanaPulseTimer = 0;
     this.sylvanaPulseCount = 0;
+    this.staticChargeHits = 0;
+    this.staticHasteTimer = 0;
 
     // Run-Only Divine Blessings
     this.blessings = [];
@@ -139,13 +141,15 @@ export class Player {
     this.previewCone.rotation.x = -Math.PI / 2;
     this.previewGroup.add(this.previewCone);
 
-    // Parabolic Circle preview (placed at mouse target position)
+    // Parabolic / Sky-Lightning Circle preview (placed at mouse target position)
     this.previewCircle = new THREE.Group();
     const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 28), mat.clone());
     fill.rotation.x = -Math.PI / 2;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 28), edgeMat);
     ring.rotation.x = -Math.PI / 2;
     this.previewCircle.add(fill, ring);
+    this.previewCircle.userData.fill = fill;
+    this.previewCircle.userData.ring = ring;
     this.previewCircle.visible = false;
     this.scene.add(this.previewCircle);
   }
@@ -193,6 +197,8 @@ export class Player {
     this.slowTimer = 0;
     this.sylvanaPulseTimer = 0;
     this.sylvanaPulseCount = 0;
+    this.staticChargeHits = 0;
+    this.staticHasteTimer = 0;
 
     this.alive = true;
     this.defeatAnimTimer = 0;
@@ -254,7 +260,9 @@ export class Player {
   }
 
   getFireRateMult() {
-    return this.hasBlessing('wind_strider') ? 1.2 : 1.0;
+    let m = this.hasBlessing('wind_strider') ? 1.2 : 1.0;
+    if (this.staticHasteTimer > 0) m *= 1.15;
+    return m;
   }
 
   getCritBonus() {
@@ -434,6 +442,7 @@ export class Player {
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.zephyrBoostTimer > 0) this.zephyrBoostTimer -= dt;
+    if (this.staticHasteTimer > 0) this.staticHasteTimer -= dt;
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
@@ -521,8 +530,9 @@ export class Player {
     }
 
     // Dual-Aim Logic: Manual aim when holding LMB/touch-stick, Auto-aim at nearest visible enemy on quick tap
-    const nearestTarget = this._findNearestVisibleTarget(dungeon, enemies, boss);
     const activeWeapon = this.getActiveWeapon();
+    const ignoresWalls = activeWeapon?.type === 'lightning_strike';
+    const nearestTarget = this._findNearestVisibleTarget(dungeon, enemies, boss, ignoresWalls, activeWeapon?.range || 22);
 
     let useManual = input.manualAimActive || !nearestTarget;
     if (input.isTouchDevice && input.touchAim.active) {
@@ -586,13 +596,14 @@ export class Player {
     this._updateVisuals(dt);
   }
 
-  _findNearestVisibleTarget(dungeon, enemies, boss) {
+  _findNearestVisibleTarget(dungeon, enemies, boss, ignoreWalls = false, maxRange = 22) {
     let best = null;
-    let bestDistSq = 22 * 22;
+    const cap = ignoreWalls ? Math.min(22, maxRange) : 22;
+    let bestDistSq = cap * cap;
 
     if (boss && boss.alive) {
       const d2 = (boss.x - this.x) ** 2 + (boss.z - this.z) ** 2;
-      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, boss.x, boss.z)) {
+      if (d2 < bestDistSq && (ignoreWalls || dungeon.hasLineOfSight(this.x, this.z, boss.x, boss.z))) {
         best = boss;
         bestDistSq = d2;
       }
@@ -601,7 +612,7 @@ export class Player {
     for (const e of enemies) {
       if (!e.alive) continue;
       const d2 = (e.x - this.x) ** 2 + (e.z - this.z) ** 2;
-      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, e.x, e.z)) {
+      if (d2 < bestDistSq && (ignoreWalls || dungeon.hasLineOfSight(this.x, this.z, e.x, e.z))) {
         best = e;
         bestDistSq = d2;
       }
@@ -611,7 +622,7 @@ export class Player {
     if (!best && dungeon.destructibleStructure && dungeon.destructibleStructure.alive) {
       const st = dungeon.destructibleStructure;
       const d2 = (st.x - this.x) ** 2 + (st.z - this.z) ** 2;
-      if (d2 < bestDistSq && dungeon.hasLineOfSight(this.x, this.z, st.x, st.z)) {
+      if (d2 < bestDistSq && (ignoreWalls || dungeon.hasLineOfSight(this.x, this.z, st.x, st.z))) {
         best = st;
       }
     }
@@ -631,6 +642,17 @@ export class Player {
       this.previewCircle.position.set(this.aimTargetPos.x, 0.1, this.aimTargetPos.z);
       const r = weapon.blastRadius || 2.5;
       this.previewCircle.scale.setScalar(r);
+      const isBolt = weapon.type === 'lightning_strike';
+      if (this.previewCircle.userData.fill) {
+        this.previewCircle.userData.fill.material.color.setHex(
+          isBolt ? (this.ascended && weapon.isStarter ? 0xffe57f : 0x38c9ff) : 0x62efff
+        );
+      }
+      if (this.previewCircle.userData.ring) {
+        this.previewCircle.userData.ring.material.color.setHex(
+          isBolt ? (this.ascended && weapon.isStarter ? 0xfff5b8 : 0x9cfcff) : 0xffffff
+        );
+      }
     } else if (weapon.previewShape === 'cone') {
       this.previewCircle.visible = false;
       this.previewGroup.visible = true;
@@ -762,6 +784,19 @@ export class Player {
         this.ascended
       );
       game.sound.playHeal();
+    } else if (this.godId === 'aetherion') {
+      // Cadena del Trueno: high-voltage chain lightning jumping across multiple enemies (+ golden sky-bolts when Ascended!)
+      const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
+      const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
+      game.combat.castChainLightning(this, { x: rawTx, z: rawTz }, this.aimAngle, {
+        damage: Math.round(st.abilityDmg * dmgMult),
+        maxChains: st.abilityChains || 4,
+        chainRadius: st.abilityChainRadius || 7.2,
+        stunDuration: st.abilityStun || 0.7,
+        critChance: 0.22 + st.critBonus + extraCrit,
+        critMult: 1.95,
+        ascendedFx: this.ascended,
+      });
     }
   }
 
