@@ -1,4 +1,4 @@
-// Complete Weapon Catalog: 6 Starter Weapons (0 Mana + Lv5 Forged Upgrades) + 32 Divine Chest Weapons
+// Complete Weapon Catalog: 7 Starter Weapons (0 Mana + Lv5 Forged Upgrades) + 32 Divine Chest Weapons
 // (8 Weapon Types × 4 Rarities: Común, Rara, Épica, Legendaria) with extensible `critEffect` metadata.
 
 export const WEAPON_TYPE_INFO = {
@@ -291,6 +291,57 @@ export const STARTER_WEAPONS = {
       previewShape: 'circle',
       specialEffect: 'Nv.5: Rayo celestial de área mayor que se dispersa con arcos hacia los enemigos más cercanos.',
       critEffect: { kind: 'shock_arc', targetType: 'elite', bonusStun: 1.0 },
+    },
+  },
+
+  nyxario: {
+    base: {
+      id: 'starter_nyxario',
+      name: 'Fragmentos del Velo',
+      rarity: 'starter',
+      isStarter: true,
+      type: 'spread',
+      damage: 13,
+      fireRate: 2.15,
+      manaCost: 0,
+      critChance: 0.16,
+      critMult: 1.8,
+      range: 12.5,
+      speed: 20.5,
+      projectileSize: 0.22,
+      pellets: 3,
+      spreadDeg: 26,
+      pierce: 0,
+      color: 0x2ce8c2,
+      trailColor: 0x9b7bf2,
+      previewShape: 'cone',
+      specialEffect: 'Abanico de 3 filos espectrales veloces que abren paso a tus clones de sombra.',
+      critEffect: { kind: 'veil_rend', targetType: 'archer', bonusMult: 1.25 },
+    },
+    upgraded: {
+      id: 'starter_nyxario_lv5',
+      name: 'Grimorio del Eclipse +★',
+      rarity: 'legendary',
+      isStarter: true,
+      isUpgraded: true,
+      type: 'spread',
+      damage: 15,
+      fireRate: 2.35,
+      manaCost: 0,
+      critChance: 0.24,
+      critMult: 1.95,
+      range: 14.0,
+      speed: 22.5,
+      projectileSize: 0.25,
+      pellets: 5,
+      spreadDeg: 34,
+      pierce: 1,
+      shadowMark: true,
+      color: 0x52ffd8,
+      trailColor: 0xffe066,
+      previewShape: 'cone',
+      specialEffect: 'Nv.5: 5 esquirlas perforantes que aplican Marca Umbría (+20% daño de tus clones durante 4.5s).',
+      critEffect: { kind: 'veil_rend', targetType: 'archer', bonusMult: 1.35 },
     },
   },
 };

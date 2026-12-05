@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG } from '../core/constants.js';
-import { createSacredTreeMesh, addOutline, setHitFlash, INK_HEX } from './models.js';
+import { createSacredTreeMesh, createShadowCloneModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { isSharedResource } from '../core/geometry.js';
 import {
   isPointInCone,
@@ -13,6 +13,7 @@ import {
   randRange,
   randInt,
   angleBetween,
+  angleDiff,
 } from '../core/math.js';
 
 export class CombatSystem {
@@ -24,8 +25,10 @@ export class CombatSystem {
     this.lightningStrikes = [];
     this.embers = [];
     this.trees = [];
+    this.clones = [];
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
     this._inStaticOverload = false;
+    this._cloneNextId = 1;
 
     this._initPools();
   }
@@ -106,6 +109,7 @@ export class CombatSystem {
           radius: 0.25,
           life: 0,
           fromPlayer: true,
+          fromClone: false,
           hitsEnemies: false,
           damage: 20,
           critChance: 0.1,
@@ -128,6 +132,7 @@ export class CombatSystem {
         p.radius = cfg.radius ?? 0.25;
         p.life = cfg.life ?? 2.2;
         p.fromPlayer = cfg.fromPlayer;
+        p.fromClone = Boolean(cfg.fromClone);
         p.hitsEnemies = Boolean(cfg.hitsEnemies);
         p.damage = cfg.damage ?? 20;
         p.critChance = cfg.critChance ?? 0.1;
@@ -163,6 +168,7 @@ export class CombatSystem {
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
         p.ascendedFx = false;
+        p.fromClone = false;
         p.hitsEnemies = false;
         p.hitIds.clear();
         p.weaponRef = null;
@@ -283,7 +289,7 @@ export class CombatSystem {
     );
   }
 
-  clearAll() {
+  clearAll({ keepClones = false } = {}) {
     this.projectilePool.releaseAll();
     this.particlePool.releaseAll();
     this.shockwavePool.releaseAll();
@@ -319,6 +325,31 @@ export class CombatSystem {
       this._disposeObject(vf.mesh);
     }
     this.vfxTransient.length = 0;
+
+    if (!keepClones) {
+      this.clearClones();
+    }
+  }
+
+  clearClones() {
+    for (const c of this.clones) {
+      c.alive = false;
+      this.scene.remove(c.model.root);
+      this._disposeObject(c.model.root);
+    }
+    this.clones.length = 0;
+  }
+
+  getLivingClones() {
+    return this.clones.filter((c) => c.alive);
+  }
+
+  getActiveCloneCount() {
+    let count = 0;
+    for (const c of this.clones) {
+      if (c.alive) count += 1;
+    }
+    return count;
   }
 
   spawnParticles(x, y, z, color, count = 8, speed = 5, scale = 1) {
@@ -532,10 +563,12 @@ export class CombatSystem {
     return true;
   }
 
-  _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false, dmgMult = 1.0, bonusBounces = 0) {
+  _performMeleeSwing(player, weapon, aimAngle, totalCrit, ascendedFx = false, dmgMult = 1.0, bonusBounces = 0, fromClone = false) {
     const isHeavy = weapon.type === 'melee_cone';
     this.game.sound.playMelee(isHeavy);
-    this.game.addShake(isHeavy ? (ascendedFx ? 0.24 : 0.18) : (ascendedFx ? 0.12 : 0.08));
+    if (!fromClone) {
+      this.game.addShake(isHeavy ? (ascendedFx ? 0.24 : 0.18) : (ascendedFx ? 0.12 : 0.08));
+    }
 
     const halfArc = ((weapon.arcDeg || 110) * Math.PI) / 360;
     const range = weapon.range || 3.5;
@@ -606,14 +639,14 @@ export class CombatSystem {
       this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc' });
     }
 
-    const baseMeleeDmg = Math.round(weapon.damage * dmgMult);
+    const baseMeleeDmg = Math.max(1, Math.round(weapon.damage * dmgMult));
 
     // Hit enemies & boss inside cone
     const targets = this._getAllLivingTargets();
     for (const t of targets) {
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, t.x, t.z, t.radius)) {
         const dmg = weapon.type === 'melee_fan' ? baseMeleeDmg * (weapon.pellets === 3 ? 1.15 : 1.0) : baseMeleeDmg;
-        this.damageTarget(t, dmg, totalCrit, weapon.critMult, weapon);
+        this.damageTarget(t, dmg, totalCrit, weapon.critMult, weapon, 1.0, fromClone);
         if (weapon.stunDuration && t.applyStun) t.applyStun(weapon.stunDuration);
         if (weapon.slowDuration && t.applySlow) t.applySlow(weapon.slowDuration);
         if (weapon.knockback && !t.isBoss) {
@@ -659,7 +692,8 @@ export class CombatSystem {
         radius: ascendedFx ? 0.68 : 0.55,
         life: ascendedFx ? 0.50 : 0.45,
         fromPlayer: true,
-        damage: Math.round(baseMeleeDmg * 0.72),
+        fromClone,
+        damage: Math.max(1, Math.round(baseMeleeDmg * 0.72)),
         critChance: totalCrit,
         critMult: weapon.critMult,
         pierce: 4,
@@ -690,7 +724,8 @@ export class CombatSystem {
           radius: ascendedFx ? 0.30 : 0.24,
           life: ascendedFx ? 0.54 : 0.48,
           fromPlayer: true,
-          damage: Math.round(baseMeleeDmg * 0.75),
+          fromClone,
+          damage: Math.max(1, Math.round(baseMeleeDmg * 0.75)),
           critChance: totalCrit,
           critMult: weapon.critMult,
           pierce: 1,
@@ -706,7 +741,7 @@ export class CombatSystem {
     }
   }
 
-  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28, ascendedFx = false) {
+  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28, ascendedFx = false, fromClone = false) {
     // Raymarch against solid walls so beam stops cleanly at walls
     let finalLen = length;
     const steps = Math.ceil(length / 0.5);
@@ -782,7 +817,7 @@ export class CombatSystem {
       if (d2 <= hitRad * hitRad) {
         const effCrit = guaranteedFirstCrit && firstHit ? 1.0 : critChance;
         firstHit = false;
-        this.damageTarget(t, damage, effCrit, 2.05, weaponRef);
+        this.damageTarget(t, damage, effCrit, 2.05, weaponRef, 1.0, fromClone);
         if (weaponRef?.slowDuration && t.applySlow) t.applySlow(weaponRef.slowDuration);
         if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
         this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
@@ -867,26 +902,31 @@ export class CombatSystem {
     });
   }
 
-  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, hitsAll = false, weaponRef = null, ascendedFx = false }) {
+  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, hitsAll = false, weaponRef = null, ascendedFx = false, fromClone = false }) {
     this.spawnShockwave(x, z, radius, color, 0.38);
     this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
     if (ascendedFx) {
       this.spawnShockwave(x, z, radius * 0.72, 0xffe57f, 0.32);
       this.spawnParticles(x, 0.8, z, 0xfff2a6, 12, 8.8, 1.2);
     }
-    this.game.addShake(radius > 3.5 ? 0.52 : 0.28);
+    this.game.addShake(fromClone ? 0.14 : radius > 3.5 ? 0.52 : 0.28);
 
     if (isEnemy || hitsAll) {
       const p = this.game.player;
       if (p.alive && dist2D(x, z, p.x, p.z) <= radius + p.radius * 0.75) {
         p.takeHit(this.game, hitsAll);
       }
+      for (const c of this.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.8) {
+          this.damageClone(c, 1);
+        }
+      }
       if (isEnemy && !hitsAll) return;
     }
 
     for (const t of this._getAllLivingTargets()) {
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
-        this.damageTarget(t, damage, critChance, critMult, weaponRef);
+        this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
         if (stunDuration > 0 && t.applyStun) t.applyStun(stunDuration);
       }
     }
@@ -982,11 +1022,20 @@ export class CombatSystem {
    * Central damage & critical hit resolver.
    * Returns true if the target died from this hit.
    */
-  damageTarget(target, baseDamage, critChance, critMult = 1.8, weaponRef = null, distanceBonusMult = 1.0) {
+  damageTarget(target, baseDamage, critChance, critMult = 1.8, weaponRef = null, distanceBonusMult = 1.0, fromClone = false) {
     if (!target || !target.alive) return false;
+
+    // Nyxario Lv.5 Grimorio del Eclipse +★: applies Marca Umbría (clones deal +20% bonus damage for 4.5s!)
+    if (!fromClone && weaponRef && weaponRef.shadowMark && target.applyShadowMark) {
+      target.applyShadowMark(4.5);
+    }
 
     const isCrit = Math.random() < critChance;
     let finalDmg = baseDamage * distanceBonusMult;
+
+    if (fromClone && target.shadowMarkTimer > 0) {
+      finalDmg *= 1.2;
+    }
 
     if (isCrit) {
       finalDmg *= critMult;
@@ -999,8 +1048,8 @@ export class CombatSystem {
 
     if (isCrit) {
       this.game.sound.playCrit();
-      this.game.addZoomPunch(-0.8);
-      if (finalDmg >= 35 || target.isBoss) {
+      if (!fromClone) this.game.addZoomPunch(-0.8);
+      if (!fromClone && (finalDmg >= 35 || target.isBoss)) {
         this.game.triggerHitStop(0.024);
       }
       this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${finalDmg}!`, 'crit');
@@ -1016,7 +1065,7 @@ export class CombatSystem {
     }
 
     // Sylvana Lv5 starter weapon: regenerate 1 Shield every 5 hits
-    if (weaponRef && weaponRef.healOnHitEvery > 0) {
+    if (!fromClone && weaponRef && weaponRef.healOnHitEvery > 0) {
       const p = this.game.player;
       p.sylvanaHitCounter += 1;
       if (p.sylvanaHitCounter >= weaponRef.healOnHitEvery) {
@@ -1406,7 +1455,7 @@ export class CombatSystem {
   }
 
   _detonateLightningStrike(ls) {
-    const { targetX: x, targetZ: z, radius, damage, critChance, critMult, weaponRef, ascendedFx, chainTargets, chainRadius, chainDmgRatio } = ls;
+    const { targetX: x, targetZ: z, radius, damage, critChance, critMult, weaponRef, ascendedFx, chainTargets, chainRadius, chainDmgRatio, fromClone = false } = ls;
     const isEvolved = chainTargets > 0;
     const fxHex = ascendedFx ? 0xffe57f : 0x38c9ff;
 
@@ -1418,7 +1467,7 @@ export class CombatSystem {
       this.spawnParticles(x, 1.1, z, 0xffffff, 10, 8.4, 1.0);
     }
     this.game.sound.playThunderStrike(ascendedFx || isEvolved);
-    this.game.addShake(isEvolved ? 0.34 : 0.22);
+    if (!fromClone) this.game.addShake(isEvolved ? 0.34 : 0.22);
 
     const targets = this._getAllLivingTargets();
     const struckTargets = new Set();
@@ -1428,8 +1477,8 @@ export class CombatSystem {
       if (!t.alive) continue;
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
         struckTargets.add(t);
-        this.damageTarget(t, damage, critChance, critMult, weaponRef);
-        this.triggerStaticChargeHit(t);
+        this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, Boolean(fromClone));
+        if (!fromClone) this.triggerStaticChargeHit(t);
       }
     }
 
@@ -1503,10 +1552,10 @@ export class CombatSystem {
             life: 0.24,
           }
         );
-        this.damageTarget(next, arcDmg, critChance * 0.85, critMult, weaponRef);
+        this.damageTarget(next, arcDmg, critChance * 0.85, critMult, weaponRef, 1.0, Boolean(fromClone));
         if (next.applyStun) next.applyStun(0.25);
         this.spawnParticles(next.x, 1.05, next.z, fxHex, 7, 5.2, 0.95);
-        this.triggerStaticChargeHit(next);
+        if (!fromClone) this.triggerStaticChargeHit(next);
         anchor = { x: next.x, y: 1.15, z: next.z };
       }
     }
@@ -1692,8 +1741,560 @@ export class CombatSystem {
     return true;
   }
 
+  // ==================== NYXARIO: AUTONOMOUS SHADOW CLONES & ECO DEL VELO ====================
+
+  /**
+   * Summons 1 (Lv.1-3) or 2 (Lv.4+/Ascended) autonomous Shadow Clones of Nyxario.
+   * - Lv.1-3: 1 clone copying active weapon at 50% dmg (0 Mana)
+   * - Lv.4+ / Ascended: 2 clones — Clone 1 copies Slot 0, Clone 2 copies Slot 1 (or Slot 0 if Slot 1 empty) at 75% dmg (0 Mana)
+   * Recasting cleanly replaces any previous clones without triggering double-stacking.
+   */
+  spawnShadowClones(player, opts = {}) {
+    const {
+      count = 1,
+      hp = 3,
+      duration = 11.0,
+      dmgMult = 0.5,
+      ascended = false,
+    } = opts;
+
+    this.clearClones();
+
+    const activeWeapon = player.getActiveWeapon();
+    if (!activeWeapon) return [];
+
+    const assignedWeapons =
+      count >= 2
+        ? [
+            player.weapons[0] || activeWeapon,
+            player.weapons[1] || player.weapons[0] || activeWeapon,
+          ]
+        : [activeWeapon];
+
+    const dungeon = this.game.dungeon;
+    const perpAngle = player.facingAngle + Math.PI / 2;
+    const fxHex = ascended ? 0xffe27a : 0x2ce8c2;
+    const spawned = [];
+
+    for (let i = 0; i < assignedWeapons.length; i++) {
+      const srcWeapon = assignedWeapons[i];
+      const copiedWeapon = { ...srcWeapon, manaCost: 0 };
+      const side = assignedWeapons.length === 1 ? 1 : i === 0 ? -1 : 1;
+      const offsetDist = assignedWeapons.length === 1 ? 1.45 : 1.55;
+      const pos = {
+        x: player.x + Math.cos(perpAngle) * offsetDist * side - Math.cos(player.facingAngle) * 0.35,
+        z: player.z + Math.sin(perpAngle) * offsetDist * side - Math.sin(player.facingAngle) * 0.35,
+      };
+      if (dungeon) dungeon.resolveEntityCollision(pos, 0.46);
+
+      const model = createShadowCloneModel(copiedWeapon, ascended);
+      model.root.position.set(pos.x, 0, pos.z);
+      model.root.rotation.y = Math.PI / 2 - player.facingAngle;
+      this.scene.add(model.root);
+
+      const clone = {
+        id: this._cloneNextId++,
+        slotIndex: i,
+        isClone: true,
+        alive: true,
+        x: pos.x,
+        z: pos.z,
+        radius: 0.46,
+        facingAngle: player.facingAngle,
+        aimAngle: player.facingAngle,
+        maxHp: hp,
+        hp,
+        maxLife: duration,
+        life: duration,
+        dmgMult,
+        ascended: Boolean(ascended),
+        weapon: copiedWeapon,
+        fireCooldown: 0.25 + i * 0.12,
+        invulnTimer: 0.32,
+        hitFlashTimer: 0,
+        attackAnimTimer: 0,
+        walkCycle: 0,
+        animTime: Math.random() * 5,
+        model,
+      };
+
+      this.clones.push(clone);
+      spawned.push(clone);
+
+      this.spawnShockwave(pos.x, pos.z, 1.85, fxHex, 0.32);
+      this.spawnParticles(pos.x, 1.0, pos.z, fxHex, 12, 5.8, 1.05);
+    }
+
+    this.game.spawnFloatingText(
+      player.x,
+      2.35,
+      player.z,
+      spawned.length >= 2 ? '👥 ¡CLONES GEMELOS!' : '👥 ¡CLON UMBRÍO!',
+      'info'
+    );
+    return spawned;
+  }
+
+  /**
+   * Carries surviving Shadow Clones across doorways on the SAME floor,
+   * repositioning them cleanly alongside Nyxario with their remaining HP, timer & weapon intact.
+   */
+  repositionClonesNear(playerPos, dungeon) {
+    const living = this.getLivingClones();
+    if (living.length === 0) return;
+
+    const baseAng = playerPos.facingAngle ?? -Math.PI / 2;
+    const fxHex = living[0].ascended ? 0xffe27a : 0x2ce8c2;
+
+    for (let i = 0; i < living.length; i++) {
+      const c = living[i];
+      const flankOff = living.length === 1 ? Math.PI * 0.82 : i === 0 ? Math.PI * 0.72 : -Math.PI * 0.72;
+      const a = baseAng + flankOff;
+      const pos = {
+        x: playerPos.x + Math.cos(a) * 1.4,
+        z: playerPos.z + Math.sin(a) * 1.4,
+      };
+      if (dungeon) dungeon.resolveEntityCollision(pos, c.radius);
+      c.x = pos.x;
+      c.z = pos.z;
+      c.facingAngle = baseAng;
+      c.fireCooldown = Math.max(c.fireCooldown, 0.24);
+      c.model.root.position.set(c.x, 0, c.z);
+      c.model.root.rotation.y = Math.PI / 2 - c.facingAngle;
+      this.spawnShockwave(c.x, c.z, 1.25, fxHex, 0.22);
+      this.spawnParticles(c.x, 0.9, c.z, fxHex, 6, 3.8, 0.85);
+    }
+  }
+
+  /**
+   * Deals discrete hit damage to a Shadow Clone (respecting brief invulnerability frames).
+   * Returns true if the hit landed.
+   */
+  damageClone(clone, hits = 1) {
+    if (!clone || !clone.alive || clone.invulnTimer > 0) return false;
+
+    clone.hp = Math.max(0, clone.hp - hits);
+    clone.invulnTimer = 0.45;
+    clone.hitFlashTimer = 0.12;
+    setHitFlash(clone.model.bodyGroup, true);
+
+    const ratio = Math.max(0.001, clone.hp / clone.maxHp);
+    clone.model.hpFill.scale.x = ratio;
+    clone.model.hpFill.position.x = -(1 - ratio) * 0.44;
+
+    const sparkHex = clone.ascended ? 0xffe27a : 0x2ce8c2;
+    this.spawnParticles(clone.x, 1.0, clone.z, sparkHex, 7, 4.8, 0.85);
+    this.game.sound.playShieldDamage();
+
+    if (clone.hp <= 0) {
+      this._dismissClone(clone, true);
+    }
+    return true;
+  }
+
+  /**
+   * Removes a Shadow Clone and optionally triggers Nyxario's Eco del Velo detonation
+   * (2.6m shadow pulse + slow + +12 ✦ Mana restored to Nyxario).
+   */
+  _dismissClone(clone, triggerEcho = true) {
+    if (!clone || !clone.alive) return;
+    clone.alive = false;
+
+    const cx = clone.x;
+    const cz = clone.z;
+    const ascended = clone.ascended;
+
+    this.scene.remove(clone.model.root);
+    this._disposeObject(clone.model.root);
+    const idx = this.clones.indexOf(clone);
+    if (idx !== -1) this.clones.splice(idx, 1);
+
+    if (!triggerEcho) return;
+
+    const player = this.game.player;
+    const fxHex = ascended ? 0xffe27a : 0x2ce8c2;
+    const pulseRadius = 2.6;
+    const pulseDmg = Math.max(8, Math.round(28 * (player ? player.getDamageMult() : 1.0)));
+
+    this.spawnShockwave(cx, cz, pulseRadius, fxHex, 0.36);
+    this.spawnParticles(cx, 0.95, cz, fxHex, 16, 6.4, 1.05);
+    this.game.sound.playSpore();
+
+    for (const t of this._getAllLivingTargets()) {
+      if (!t.alive) continue;
+      if (dist2D(cx, cz, t.x, t.z) <= pulseRadius + t.radius) {
+        this.damageTarget(t, pulseDmg, 0.14 + (player ? player.getCritBonus() : 0), 1.75, null, 1.0, true);
+        if (t.applySlow) t.applySlow(1.5);
+      }
+    }
+
+    if (player && player.alive && player.godId === 'nyxario') {
+      player.addMana(12);
+      this.game.spawnFloatingText(player.x, 2.05, player.z, '+12 ✦ ECO', 'mana');
+    }
+  }
+
+  /**
+   * Fires ANY of the 8 weapon types from a Shadow Clone's position at `clone.dmgMult` (50% or 75%)
+   * and strictly 0 Mana cost (never consumes Nyxario's mana!).
+   */
+  fireCloneWeapon(clone, weapon, aimAngle, targetPos) {
+    if (!clone || !clone.alive || !weapon) return false;
+
+    const player = this.game.player;
+    const totalCrit = weapon.critChance + player.godConfig.stats.critBonus + player.getCritBonus();
+    const effectiveMult = player.getDamageMult() * clone.dmgMult;
+    const scaledDmg = Math.max(1, Math.round(weapon.damage * effectiveMult));
+    const bonusBounces = player.hasBlessing('ricochet_bless') ? 1 : 0;
+    const ascFx = Boolean(clone.ascended);
+    const muzzleX = clone.x + Math.cos(aimAngle) * 0.8;
+    const muzzleZ = clone.z + Math.sin(aimAngle) * 0.8;
+    const spectralCol = ascFx ? 0xffe27a : weapon.color || 0x2ce8c2;
+
+    if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
+      this._performMeleeSwing(clone, weapon, aimAngle, totalCrit, ascFx, effectiveMult, bonusBounces, true);
+    } else if (weapon.type === 'lightning_strike') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      this.launchLightningStrike({
+        targetX: targetPos.x,
+        targetZ: targetPos.z,
+        damage: scaledDmg,
+        radius: weapon.blastRadius || 2.15,
+        delay: weapon.strikeDelay || 0.22,
+        chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
+        chainRadius: weapon.chainRadius || 6.4,
+        chainDmgRatio: weapon.chainDmgRatio || 0.65,
+        color: spectralCol,
+        ascendedFx: ascFx,
+        critChance: totalCrit,
+        critMult: weapon.critMult,
+        weaponRef: weapon,
+        fromClone: true,
+      });
+      this.game.sound.playTrapWarning();
+    } else if (weapon.type === 'parabolic_bomb') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      this.launchParabolicBomb({
+        startX: clone.x,
+        startZ: clone.z,
+        targetX: targetPos.x,
+        targetZ: targetPos.z,
+        damage: scaledDmg,
+        radius: weapon.blastRadius || 2.5,
+        flightTime: weapon.flightTime || 0.54,
+        color: spectralCol,
+        ascendedFx: ascFx,
+        leavesEmbers: Boolean(weapon.leavesEmbers),
+        emberDuration: 3.0,
+        clusterBombs: weapon.clusterBombs || 0,
+        critChance: totalCrit,
+        critMult: weapon.critMult,
+        weaponRef: weapon,
+        fromClone: true,
+      });
+      this.game.sound.playBombLaunch();
+    } else if (weapon.type === 'beam') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      this.fireAstralBeam(
+        clone.x,
+        clone.z,
+        aimAngle,
+        weapon.range || 16,
+        weapon.beamWidth || 0.85,
+        scaledDmg,
+        false,
+        weapon,
+        totalCrit,
+        ascFx,
+        true
+      );
+      this.game.sound.playBeam();
+    } else if (weapon.type === 'spread') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      const count = weapon.pellets || 3;
+      const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
+      for (let i = 0; i < count; i++) {
+        const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spreadRad;
+        const ang = aimAngle + offset;
+        this.spawnProjectile({
+          x: clone.x + Math.cos(ang) * 0.65,
+          z: clone.z + Math.sin(ang) * 0.65,
+          vx: Math.cos(ang) * weapon.speed,
+          vz: Math.sin(ang) * weapon.speed,
+          radius: weapon.projectileSize || 0.22,
+          life: weapon.range / weapon.speed,
+          fromPlayer: true,
+          fromClone: true,
+          damage: scaledDmg,
+          critChance: totalCrit,
+          critMult: weapon.critMult,
+          pierce: weapon.pierce || 0,
+          bounces: bonusBounces,
+          slowDuration: weapon.slowDuration || 0,
+          leavesEmbers: weapon.leavesEmbers || false,
+          color: weapon.color,
+          trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
+          ascendedFx: ascFx,
+          weaponRef: weapon,
+        });
+      }
+      this.game.sound.playBow();
+    } else {
+      // Standard projectile or spore_bounce
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      this.spawnProjectile({
+        x: clone.x + Math.cos(aimAngle) * 0.7,
+        z: clone.z + Math.sin(aimAngle) * 0.7,
+        vx: Math.cos(aimAngle) * weapon.speed,
+        vz: Math.sin(aimAngle) * weapon.speed,
+        radius: weapon.projectileSize || 0.24,
+        life: weapon.range / weapon.speed,
+        fromPlayer: true,
+        fromClone: true,
+        damage: scaledDmg,
+        critChance: totalCrit,
+        critMult: weapon.critMult,
+        pierce: weapon.pierce || 0,
+        bounces: (weapon.bounces || 0) + bonusBounces,
+        slowDuration: weapon.slowDuration || 0,
+        leavesEmbers: weapon.leavesEmbers || false,
+        color: weapon.color,
+        trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
+        ascendedFx: ascFx,
+        weaponRef: weapon,
+      });
+
+      if (weapon.extraShards) {
+        const shardOffsets = [-0.17, 0.17];
+        const shardBounces = weapon.bounces ? Math.max(1, Math.floor(weapon.bounces * 0.5)) + bonusBounces : bonusBounces;
+        for (const off of shardOffsets) {
+          const ang = aimAngle + off;
+          this.spawnProjectile({
+            x: clone.x + Math.cos(ang) * 0.7,
+            z: clone.z + Math.sin(ang) * 0.7,
+            vx: Math.cos(ang) * (weapon.speed * 0.92),
+            vz: Math.sin(ang) * (weapon.speed * 0.92),
+            radius: 0.18,
+            life: (weapon.range * 0.75) / weapon.speed,
+            fromPlayer: true,
+            fromClone: true,
+            damage: Math.max(1, Math.round(scaledDmg * 0.55)),
+            critChance: totalCrit,
+            critMult: weapon.critMult,
+            bounces: shardBounces,
+            color: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
+            trailColor: weapon.color,
+            ascendedFx: ascFx,
+            weaponRef: weapon,
+          });
+        }
+      }
+
+      if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
+      else this.game.sound.playBow();
+    }
+
+    return true;
+  }
+
+  _updateClones(dt) {
+    if (this.clones.length === 0) return;
+
+    const player = this.game.player;
+    const dungeon = this.game.dungeon;
+    const targets = this._getAllLivingTargets();
+
+    for (let i = this.clones.length - 1; i >= 0; i--) {
+      const c = this.clones[i];
+      if (!c.alive) continue;
+
+      c.life -= dt;
+      if (c.life <= 0) {
+        this._dismissClone(c, true);
+        continue;
+      }
+
+      c.animTime += dt;
+      if (c.fireCooldown > 0) c.fireCooldown -= dt;
+      if (c.invulnTimer > 0) c.invulnTimer -= dt;
+      if (c.attackAnimTimer > 0) c.attackAnimTimer -= dt;
+      if (c.hitFlashTimer > 0) {
+        c.hitFlashTimer -= dt;
+        if (c.hitFlashTimer <= 0) setHitFlash(c.model.bodyGroup, false);
+      }
+
+      // Update slim Duration bar & camera billboarding
+      const lifeRatio = Math.max(0.001, c.life / c.maxLife);
+      c.model.durFill.scale.x = lifeRatio;
+      c.model.durFill.position.x = -(1 - lifeRatio) * 0.44;
+      c.model.hpBg.lookAt(this.game.camera.position);
+
+      const moveSpeed = Math.max(6.2, (player.godConfig?.stats?.speed || 7.4) * 0.96);
+      let moved = false;
+
+      // Pick nearest living enemy / boss in the room
+      let target = null;
+      let bestDist = Infinity;
+      for (const t of targets) {
+        if (!t.alive) continue;
+        const d = dist2D(c.x, c.z, t.x, t.z);
+        if (d < bestDist) {
+          bestDist = d;
+          target = t;
+        }
+      }
+
+      if (target) {
+        const w = c.weapon;
+        const isMelee = w.type === 'melee_cone' || w.type === 'melee_fan';
+        const ignoresWalls = w.type === 'parabolic_bomb' || w.type === 'lightning_strike';
+        const attackRange = isMelee
+          ? Math.max(2.1, (w.range || 3.4) * 0.94)
+          : Math.min(15.5, (w.range || 12) * 0.94);
+        const preferredDist = isMelee
+          ? Math.max(1.5, attackRange * 0.72)
+          : Math.min(8.2, attackRange * 0.62);
+
+        const hasLOS = ignoresWalls || dungeon.hasLineOfSight(c.x, c.z, target.x, target.z);
+        const angToTarget = angleBetween(c.x, c.z, target.x, target.z);
+        c.aimAngle = angToTarget;
+
+        // Movement: close in to optimal weapon range or clear LOS; ranged clones gently kite if cornered
+        if (bestDist > preferredDist || !hasLOS) {
+          const strafeSign = c.slotIndex % 2 === 0 ? 1 : -1;
+          const steerAng = hasLOS ? angToTarget : angToTarget + strafeSign * 0.55;
+          c.x += Math.cos(steerAng) * moveSpeed * dt;
+          c.z += Math.sin(steerAng) * moveSpeed * dt;
+          moved = true;
+        } else if (!isMelee && bestDist < 2.65) {
+          c.x -= Math.cos(angToTarget) * moveSpeed * 0.65 * dt;
+          c.z -= Math.sin(angToTarget) * moveSpeed * 0.65 * dt;
+          moved = true;
+        }
+
+        // Gentle clone-to-clone separation so twin clones spread cleanly on flanks
+        for (const other of this.clones) {
+          if (other === c || !other.alive) continue;
+          const sepD = dist2D(c.x, c.z, other.x, other.z);
+          if (sepD > 0.01 && sepD < 1.35) {
+            const pushA = angleBetween(other.x, other.z, c.x, c.z);
+            c.x += Math.cos(pushA) * 3.2 * dt;
+            c.z += Math.sin(pushA) * 3.2 * dt;
+            moved = true;
+          }
+        }
+
+        if (moved) {
+          dungeon.resolveEntityCollision(c, c.radius);
+          c.walkCycle += dt * moveSpeed * 1.65;
+        } else {
+          c.walkCycle = 0;
+        }
+
+        // Turn smoothly toward target & fire autonomously at 0 Mana!
+        c.facingAngle += angleDiff(c.facingAngle, angToTarget) * Math.min(1, dt * 16);
+
+        if (bestDist <= attackRange + target.radius * 0.6 && hasLOS && c.fireCooldown <= 0) {
+          this.fireCloneWeapon(c, w, angToTarget, { x: target.x, z: target.z });
+          c.fireCooldown = 1 / (w.fireRate * 0.95);
+          c.attackAnimTimer = Math.min(0.18, c.fireCooldown * 0.55);
+        }
+      } else if (player && player.alive) {
+        // No enemies in room -> Regroup behind/flanking Nyxario and follow him smoothly!
+        const livingCount = this.clones.length;
+        const flankOff = livingCount <= 1 ? Math.PI * 0.85 : c.slotIndex === 0 ? Math.PI * 0.72 : -Math.PI * 0.72;
+        const anchorAng = player.facingAngle + flankOff;
+        const anchorPos = {
+          x: player.x + Math.cos(anchorAng) * 1.6,
+          z: player.z + Math.sin(anchorAng) * 1.6,
+        };
+        dungeon.resolveEntityCollision(anchorPos, c.radius);
+        const distAnchor = dist2D(c.x, c.z, anchorPos.x, anchorPos.z);
+
+        if (distAnchor > 0.42) {
+          const prevX = c.x;
+          const prevZ = c.z;
+          const followAng = angleBetween(c.x, c.z, anchorPos.x, anchorPos.z);
+          const followSpd = Math.min(11.8, Math.max(moveSpeed, player.getMoveSpeed() * 1.08));
+          const step = Math.min(distAnchor, followSpd * dt);
+          c.x += Math.cos(followAng) * step;
+          c.z += Math.sin(followAng) * step;
+          dungeon.resolveEntityCollision(c, c.radius);
+
+          const movedDist = dist2D(prevX, prevZ, c.x, c.z);
+          if (movedDist < step * 0.45) {
+            // Slide tangentially around pillars/water pits
+            const sideSign = c.slotIndex % 2 === 0 ? 1 : -1;
+            const slideAng = followAng + sideSign * (Math.PI / 3);
+            c.x = prevX + Math.cos(slideAng) * step;
+            c.z = prevZ + Math.sin(slideAng) * step;
+            dungeon.resolveEntityCollision(c, c.radius);
+            c.stuckTimer = (c.stuckTimer || 0) + dt;
+          } else {
+            c.stuckTimer = Math.max(0, (c.stuckTimer || 0) - dt * 2);
+          }
+
+          // Shadow-Step Blink catch-up if snagged behind geometry or far away!
+          if ((c.stuckTimer || 0) >= 0.45 || distAnchor > 8.5) {
+            const fxHex = c.ascended ? 0xffe27a : 0x2ce8c2;
+            this.spawnParticles(prevX, 0.9, prevZ, fxHex, 7, 4.2, 0.85);
+            c.x = anchorPos.x;
+            c.z = anchorPos.z;
+            c.stuckTimer = 0;
+            this.spawnShockwave(c.x, c.z, 1.25, fxHex, 0.22);
+            this.spawnParticles(c.x, 0.9, c.z, fxHex, 7, 4.2, 0.85);
+          }
+
+          c.facingAngle += angleDiff(c.facingAngle, followAng) * Math.min(1, dt * 14);
+          c.walkCycle += dt * followSpd * 1.5;
+        } else {
+          c.stuckTimer = 0;
+          c.facingAngle += angleDiff(c.facingAngle, player.facingAngle) * Math.min(1, dt * 10);
+          c.walkCycle = 0;
+        }
+      }
+
+      // Apply 3D visuals & procedural animations
+      c.model.root.position.set(c.x, 0, c.z);
+      c.model.root.rotation.y = Math.PI / 2 - c.facingAngle;
+
+      if (c.invulnTimer > 0) {
+        c.model.bodyGroup.visible = Math.floor(c.invulnTimer * 22) % 2 === 0;
+      } else {
+        c.model.bodyGroup.visible = true;
+      }
+
+      const bounce =
+        c.walkCycle > 0 ? Math.abs(Math.sin(c.walkCycle)) * 0.16 : Math.sin(c.animTime * 3.8) * 0.05;
+      c.model.bodyGroup.position.y = bounce;
+      c.model.bodyGroup.rotation.z = c.walkCycle > 0 ? Math.sin(c.walkCycle) * 0.07 : 0;
+      c.model.leftLeg.rotation.x = c.walkCycle > 0 ? Math.sin(c.walkCycle) * 0.52 : 0;
+      c.model.rightLeg.rotation.x = c.walkCycle > 0 ? -Math.sin(c.walkCycle) * 0.52 : 0;
+
+      if (c.model.ascendedHalo) {
+        c.model.ascendedHalo.rotation.z += dt * 1.35;
+      }
+      c.model.auraRing.rotation.z -= dt * 2.1;
+
+      if (c.attackAnimTimer > 0) {
+        const p = c.attackAnimTimer / 0.18;
+        if (c.weapon.type === 'melee_cone' || c.weapon.type === 'melee_fan') {
+          c.model.weaponPivot.rotation.y = (p - 0.5) * 2.1;
+          c.model.weaponPivot.position.z = 0.34;
+        } else {
+          c.model.weaponPivot.position.z = 0.15 - p * 0.24;
+          c.model.weaponPivot.rotation.y = 0;
+        }
+      } else {
+        c.model.weaponPivot.position.z = 0.15;
+        c.model.weaponPivot.rotation.y = 0;
+      }
+    }
+  }
+
   // ==================== UPDATE LOOP ====================
   update(dt) {
+    this._updateClones(dt);
     this._updateProjectiles(dt);
     this._updateBombs(dt);
     this._updateLightningStrikes(dt);
@@ -1802,7 +2403,7 @@ export class CombatSystem {
               distMult = 1.0 + Math.min(0.45, traveled * 0.032);
             }
 
-            this.damageTarget(t, p.damage, p.critChance, p.critMult, p.weaponRef, distMult);
+            this.damageTarget(t, p.damage, p.critChance, p.critMult, p.weaponRef, distMult, Boolean(p.fromClone));
             if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
             if (p.leavesEmbers && t.applyBurn) t.applyBurn(2.5);
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
@@ -1844,6 +2445,17 @@ export class CombatSystem {
           const res = player.takeHit(this.game, Boolean(p.hitsEnemies));
           if (res.type !== 'ignored') {
             consumed = true;
+          }
+        }
+        // Enemy/Boss/Trap bullet vs Shadow Clones (clones can absorb shots as decoys!)
+        if (!consumed && this.clones.length > 0) {
+          for (const c of this.getLivingClones()) {
+            if (dist2D(p.x, p.z, c.x, c.z) <= p.radius + c.radius * 0.85) {
+              if (this.damageClone(c, 1)) {
+                consumed = true;
+                break;
+              }
+            }
           }
         }
         // Trap darts (hitsEnemies) also damage enemies caught in their line of fire!
@@ -1924,6 +2536,7 @@ export class CombatSystem {
           critMult: b.critMult,
           isEnemy: b.isEnemy,
           weaponRef: b.weaponRef,
+          fromClone: Boolean(b.fromClone),
         });
         this.game.sound.playExplosion(Boolean(b.isMega));
 
@@ -1937,7 +2550,7 @@ export class CombatSystem {
               startZ: b.targetZ,
               targetX: b.targetX + Math.cos(a) * d,
               targetZ: b.targetZ + Math.sin(a) * d,
-              damage: Math.round(b.damage * 0.48),
+              damage: Math.max(1, Math.round(b.damage * 0.48)),
               radius: 1.75,
               flightTime: 0.34,
               color: b.ascendedFx ? 0xffe066 : 0xffbe0b,
@@ -1946,6 +2559,7 @@ export class CombatSystem {
               emberDuration: b.ascendedFx ? 3.2 : 2.5,
               critChance: b.critChance,
               critMult: b.critMult,
+              fromClone: Boolean(b.fromClone),
             });
           }
         }

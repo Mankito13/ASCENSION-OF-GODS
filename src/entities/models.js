@@ -313,6 +313,43 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.cone(4), c: brightGold, p: [0.34, -0.18, 1.16], r: [Math.PI / 2 + 0.25, 0, -0.45], s: [0.18, 0.54, 0.16] },
     ];
     g.add(buildPartMesh(parts, 0.04, true, 0x52d6ff, 0.32));
+  } else if (weaponId === 'starter_nyxario_lv5') {
+    // EVOLVED Nv.5 NYXARIO — Grimorio del Eclipse +★: open gilded eclipse tome + 5 orbiting turquoise-gold shadow shards
+    const indigo = 0x3b2d6b;
+    const teal = 0x52ffd8;
+    const parts = [
+      // Open tilted mystic grimoire spine & splayed obsidian-gold covers
+      { g: PRIM.box(), c: gold, p: [0, 0.04, 0.36], r: [0.35, 0, 0], s: [0.16, 0.14, 0.56] },
+      { g: PRIM.box(), c: indigo, p: [-0.24, 0.10, 0.36], r: [0.35, 0, -0.32], s: [0.42, 0.09, 0.54] },
+      { g: PRIM.box(), c: indigo, p: [0.24, 0.10, 0.36], r: [0.35, 0, 0.32], s: [0.42, 0.09, 0.54] },
+      // Glowing inscribed pages & golden eclipse clasp
+      { g: PRIM.box(), c: cream, p: [-0.22, 0.16, 0.38], r: [0.35, 0, -0.30], s: [0.34, 0.06, 0.44] },
+      { g: PRIM.box(), c: cream, p: [0.22, 0.16, 0.38], r: [0.35, 0, 0.30], s: [0.34, 0.06, 0.44] },
+      { g: PRIM.torus(10, 0.11), c: brightGold, p: [0, 0.34, 0.56], r: [0.45, 0, 0], s: [0.44, 0.44, 0.44] },
+      { g: PRIM.octa(), c: teal, p: [0, 0.34, 0.56], s: [0.22, 0.26, 0.22] },
+      // 5 Fanned levitating shadow-eclipse shard blades hovering forward!
+      { g: PRIM.cone(4), c: teal, p: [0, 0.12, 1.08], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.20, 0.56, 0.14] },
+      { g: PRIM.cone(4), c: brightGold, p: [-0.26, 0.14, 0.98], r: [Math.PI / 2, Math.PI / 4, 0.24], s: [0.16, 0.48, 0.12] },
+      { g: PRIM.cone(4), c: brightGold, p: [0.26, 0.14, 0.98], r: [Math.PI / 2, Math.PI / 4, -0.24], s: [0.16, 0.48, 0.12] },
+      { g: PRIM.cone(4), c: teal, p: [-0.46, 0.10, 0.82], r: [Math.PI / 2, Math.PI / 4, 0.48], s: [0.14, 0.42, 0.11] },
+      { g: PRIM.cone(4), c: teal, p: [0.46, 0.10, 0.82], r: [Math.PI / 2, Math.PI / 4, -0.48], s: [0.14, 0.42, 0.11] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x2ce8c2, 0.28));
+  } else if (weaponId === 'starter_nyxario') {
+    // BASE NYXARIO — Fragmentos del Velo: shadow-indigo channeler focus fanning 3 turquoise mirror blades
+    const indigo = 0x3b2d6b;
+    const teal = 0x2ce8c2;
+    const violet = 0x9b7bf2;
+    const parts = [
+      { g: PRIM.cyl(6), c: indigo, p: [0, 0, 0.14], r: [Math.PI / 2, 0, 0], s: [0.26, 0.34, 0.26] },
+      { g: PRIM.octa(), c: teal, p: [0, 0.04, 0.48], s: [0.28, 0.30, 0.28] },
+      { g: PRIM.torus(8, 0.10), c: violet, p: [0, 0.04, 0.48], r: [Math.PI / 2, 0, 0], s: [0.46, 0.46, 0.46] },
+      // 3 Floating spectral shadow blades fanned forward
+      { g: PRIM.cone(4), c: teal, p: [0, 0.06, 0.98], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.18, 0.50, 0.12] },
+      { g: PRIM.cone(4), c: violet, p: [-0.28, 0.04, 0.86], r: [Math.PI / 2, Math.PI / 4, 0.32], s: [0.16, 0.44, 0.11] },
+      { g: PRIM.cone(4), c: violet, p: [0.28, 0.04, 0.86], r: [Math.PI / 2, Math.PI / 4, -0.32], s: [0.16, 0.44, 0.11] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x2ce8c2, 0.24));
   } else if (weaponId.includes('aetherion') || weaponType === 'lightning_strike') {
     // Rayo Celestial (`lightning_strike`): floating electric storm orb ringed by tilted golden band & spark prongs
     const isHigh = rarity === 'epic' || rarity === 'legendary';
@@ -964,6 +1001,120 @@ export function createGodModel(godId, ascended = false) {
       const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
       bodyGroup.add(torso, head, visor);
     }
+  } else if (godId === 'nyxario') {
+    const indigo = 0x3b2d6b;
+    const royalIndigo = 0x4b3688;
+    const shadowSlate = 0x1e2640;
+    const veilTeal = 0x2ce8c2;
+    const softViolet = 0x9b7bf2;
+    if (ascended) {
+      // ASCENDED NYXARIO — SOBERANO DEL ECLIPSE: royal eclipse-indigo & gilded mantle, radiant eclipse crown & rotating mirror-eclipse halo!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: shadowSlate, p: [0, 0.56, 0], s: [0.84, 0.34, 0.62] },
+          { g: PRIM.cyl(8, 0.44, 0.50), c: royalIndigo, p: [0, 0.82, 0], s: [0.88, 0.46, 0.64] },
+          // Gilded eclipse chest sigil & turquoise mirror core
+          { g: PRIM.box(), c: gold, p: [0, 0.86, 0.28], s: [0.56, 0.28, 0.12] },
+          { g: PRIM.octa(), c: veilTeal, p: [0, 0.86, 0.36], s: [0.22, 0.30, 0.14] },
+          // Winged gilded eclipse pauldrons
+          { g: PRIM.box(), c: gold, p: [-0.54, 0.94, 0], r: [0, 0, 0.32], s: [0.34, 0.22, 0.44] },
+          { g: PRIM.box(), c: gold, p: [0.54, 0.94, 0], r: [0, 0, -0.32], s: [0.34, 0.22, 0.44] },
+          { g: PRIM.cone(4), c: veilTeal, p: [-0.66, 1.14, -0.02], r: [0, 0, 0.62], s: [0.18, 0.42, 0.16] },
+          { g: PRIM.cone(4), c: veilTeal, p: [0.66, 1.14, -0.02], r: [0, 0, -0.62], s: [0.18, 0.42, 0.16] },
+          // Twin floating royal eclipse cloak ribbons swept behind
+          { g: PRIM.box(), c: indigo, p: [-0.22, 0.78, -0.52], r: [0.38, -0.18, 0], s: [0.28, 0.12, 0.82] },
+          { g: PRIM.box(), c: indigo, p: [0.22, 0.74, -0.56], r: [0.32, 0.18, 0], s: [0.28, 0.12, 0.86] },
+          { g: PRIM.box(), c: brightGold, p: [-0.24, 0.68, -0.84], r: [0.38, -0.18, 0], s: [0.26, 0.10, 0.18] },
+          { g: PRIM.box(), c: veilTeal, p: [0.24, 0.64, -0.88], r: [0.32, 0.18, 0], s: [0.26, 0.10, 0.18] },
+          // Left armored gauntlet
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.50, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+          { g: PRIM.box(), c: gold, p: [-0.50, 0.72, 0.28], s: [0.28, 0.14, 0.12] },
+        ],
+        0.046,
+        true,
+        0x2ce8c2,
+        0.15
+      );
+      const head = buildPartMesh(
+        [
+          // Deep royal hooded eclipse cowl
+          { g: PRIM.ico1(), c: royalIndigo, p: [0, 1.44, -0.04], s: [1.18, 1.08, 1.14] },
+          { g: PRIM.cone(5), c: indigo, p: [0, 1.66, -0.46], r: [-0.95, 0, 0], s: [0.68, 0.82, 0.62] },
+          // Gilded hood trim framing the shadow visor
+          { g: PRIM.box(), c: brightGold, p: [0, 1.76, 0.26], s: [0.84, 0.14, 0.44] },
+          { g: PRIM.box(), c: gold, p: [0, 1.14, 0.22], s: [0.74, 0.14, 0.44] },
+          // Majestic Golden Eclipse Crown + levitating turquoise eclipse core!
+          { g: PRIM.torus(10, 0.13, Math.PI * 1.35), c: brightGold, p: [0, 2.18, 0.08], r: [0.18, 0, Math.PI * 0.82], s: [0.74, 0.74, 0.74] },
+          { g: PRIM.octa(), c: veilTeal, p: [0, 2.24, 0.10], s: [0.30, 0.38, 0.26] },
+          { g: PRIM.cone(4), c: brightGold, p: [-0.46, 2.04, 0.04], r: [0, 0, 0.42], s: [0.20, 0.48, 0.18] },
+          { g: PRIM.cone(4), c: brightGold, p: [0.46, 2.04, 0.04], r: [0, 0, -0.42], s: [0.20, 0.48, 0.18] },
+        ],
+        0.048,
+        true,
+        0xffe57f,
+        0.16
+      );
+      const visor = buildVisorGroup(1.38, 0.47, 0.66, 0.34);
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.48, -0.62);
+      ascendedHalo.add(
+        buildPartMesh(
+          [
+            { g: PRIM.torus(12, 0.095), c: brightGold, s: [1.58, 1.58, 1.58] },
+            { g: PRIM.torus(10, 0.055), c: veilTeal, s: [1.26, 1.26, 1.26] },
+            { g: PRIM.octa(), c: veilTeal, p: [0, 0.82, 0], s: [0.26, 0.36, 0.22] },
+            { g: PRIM.octa(), c: veilTeal, p: [0, -0.82, 0], s: [0.26, 0.36, 0.22] },
+            { g: PRIM.octa(), c: brightGold, p: [0.82, 0, 0], s: [0.36, 0.26, 0.22] },
+            { g: PRIM.octa(), c: brightGold, p: [-0.82, 0, 0], s: [0.36, 0.26, 0.22] },
+          ],
+          0.036,
+          false,
+          0x2ce8c2,
+          0.32
+        )
+      );
+      bodyGroup.add(torso, head, visor, ascendedHalo);
+    } else {
+      // BASE NYXARIO — TEJEDOR DE SOMBRAS: hooded obsidian-indigo summoner coat, glowing turquoise veil crest & shadow scarf tails
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: shadowSlate, p: [0, 0.56, 0], s: [0.82, 0.34, 0.60] },
+          { g: PRIM.cyl(8, 0.42, 0.48), c: indigo, p: [0, 0.80, 0], s: [0.84, 0.44, 0.62] },
+          // Luminous turquoise veil diamond & silver-violet mantle trim
+          { g: PRIM.box(), c: softViolet, p: [0, 0.88, 0.26], s: [0.46, 0.14, 0.10] },
+          { g: PRIM.octa(), c: veilTeal, p: [0, 0.84, 0.33], s: [0.20, 0.26, 0.12] },
+          // Angled mystic hood-mantle pauldrons
+          { g: PRIM.box(), c: indigo, p: [-0.50, 0.90, 0], r: [0, 0, 0.26], s: [0.30, 0.20, 0.42] },
+          { g: PRIM.box(), c: indigo, p: [0.50, 0.90, 0], r: [0, 0, -0.26], s: [0.30, 0.20, 0.42] },
+          // Twin floating shadow scarf ribbons
+          { g: PRIM.box(), c: softViolet, p: [-0.18, 0.80, -0.48], r: [0.38, -0.16, 0], s: [0.22, 0.11, 0.72] },
+          { g: PRIM.box(), c: veilTeal, p: [0.20, 0.74, -0.54], r: [0.30, 0.18, 0], s: [0.20, 0.10, 0.76] },
+          // Left hand
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.48, 0.70, 0.14], s: [0.24, 0.32, 0.30] },
+        ],
+        0.046,
+        true,
+        0x2ce8c2,
+        0.08
+      );
+      const head = buildPartMesh(
+        [
+          // Pointed hooded cowl framing dark visor
+          { g: PRIM.ico1(), c: indigo, p: [0, 1.42, -0.04], s: [1.14, 1.04, 1.12] },
+          { g: PRIM.cone(5), c: shadowSlate, p: [0, 1.62, -0.44], r: [-0.92, 0, 0], s: [0.62, 0.74, 0.56] },
+          { g: PRIM.box(), c: veilTeal, p: [0, 1.72, 0.24], s: [0.76, 0.12, 0.38] },
+          // Floating turquoise eclipse-mirror crest atop hood
+          { g: PRIM.torus(8, 0.11, Math.PI * 1.25), c: softViolet, p: [0, 2.08, 0.12], r: [0.2, 0, Math.PI * 0.87], s: [0.54, 0.54, 0.54] },
+          { g: PRIM.octa(), c: veilTeal, p: [0, 2.12, 0.14], s: [0.24, 0.30, 0.20] },
+        ],
+        0.048,
+        true,
+        0x2ce8c2,
+        0.12
+      );
+      const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
+      bodyGroup.add(torso, head, visor);
+    }
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -1056,6 +1207,87 @@ export function createGodModel(godId, ascended = false) {
     auraRing,
     shadowBlob,
     ascendedHalo,
+  };
+}
+
+/**
+ * Builds an autonomous spectral Shadow Clone of Nyxario carrying a spectral copy of `weapon`.
+ * Features translucent turquoise (base) or golden-eclipse (Ascended) shading, bright allied outline,
+ * glowing ground rune ring, and a compact overhead HP + remaining Duration billboard bar.
+ */
+export function createShadowCloneModel(weapon, ascended = false) {
+  const model = createGodModel('nyxario', ascended);
+  const tintHex = ascended ? 0xffe27a : 0x52ffd8;
+  const emissiveHex = ascended ? 0xffc83b : 0x2ce8c2;
+  const outlineHex = ascended ? 0xffe27a : 0x2ce8c2;
+
+  // Mount a spectral copy of the weapon being duplicated by this clone
+  if (weapon) {
+    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity);
+    model.weaponPivot.add(wMesh);
+  }
+
+  // Convert Nyxario body & copied weapon into unmistakable luminous translucent shadow form
+  model.bodyGroup.traverse((child) => {
+    if (!child.isMesh) return;
+    if (child.userData.isOutline) {
+      child.material = getOutlineMaterial(0.04, outlineHex);
+      return;
+    }
+    if (child.userData.noFlash) return;
+    const mat = child.material;
+    if (mat && !mat.userData?.shared) {
+      mat.transparent = true;
+      mat.opacity = ascended ? 0.84 : 0.78;
+      if (mat.color) mat.color.lerp(new THREE.Color(tintHex), ascended ? 0.34 : 0.42);
+      if (mat.emissive) {
+        mat.emissive.setHex(emissiveHex);
+        mat.emissiveIntensity = ascended ? 0.42 : 0.36;
+      }
+      mat.needsUpdate = true;
+    }
+  });
+
+  // Slightly sleeker silhouette (94%) + distinct allied turquoise/gold foot ring
+  model.bodyGroup.scale.setScalar(0.94);
+  if (model.shadowBlob?.material) {
+    model.shadowBlob.material.map = getFootRingTexture(ascended ? '#ffe27a' : '#2ce8c2', '#1b2633');
+    model.shadowBlob.material.opacity = 0.85;
+    model.shadowBlob.material.needsUpdate = true;
+  }
+  model.auraRing.visible = true;
+  model.auraRing.scale.setScalar(0.84);
+
+  // Compact overhead Clone HP bar + slim Duration timer bar underneath
+  const hpBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.98, 0.24),
+    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
+  );
+  hpBg.position.set(0, ascended ? 2.75 : 2.55, 0);
+  hpBg.userData.noFlash = true;
+
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.88, 0.105),
+    new THREE.MeshBasicMaterial({ color: ascended ? 0xffe27a : 0x2ce8c2, side: THREE.DoubleSide })
+  );
+  hpFill.position.set(0, 0.042, 0.01);
+  hpFill.userData.noFlash = true;
+
+  const durFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.88, 0.055),
+    new THREE.MeshBasicMaterial({ color: ascended ? 0x52ffd8 : 0xb78cff, side: THREE.DoubleSide })
+  );
+  durFill.position.set(0, -0.062, 0.01);
+  durFill.userData.noFlash = true;
+
+  hpBg.add(hpFill, durFill);
+  model.root.add(hpBg);
+
+  return {
+    ...model,
+    hpBg,
+    hpFill,
+    durFill,
   };
 }
 

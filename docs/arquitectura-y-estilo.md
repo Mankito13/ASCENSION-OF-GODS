@@ -15,9 +15,9 @@
 | Carpeta | Módulos | Responsabilidad |
 |---|---|---|
 | `core/` | `constants.js`, `game.js`, `geometry.js`, `input.js`, `math.js`, `pool.js`, `storage.js`, `textures.js` | Configuración global, máquina de estados y bucle fijo (`60 Hz`), fusión de geometrías low-poly, controles ratón/teclado/táctil, utilidades matemáticas, *object pooling*, guardado `localStorage` y texturas procedurales. |
-| `data/` | `gods.js`, `weapons.js`, `enemies.js` | Definiciones de datos puros: curvas de los 5 dioses y Ascensión Suprema, catálogo de armas y definiciones de enemigos/jefes. |
-| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js` | Constructores de modelos 3D low-poly, entidad jugador (movimiento, doble apuntado, habilidades, pasivas), combate con *pooling*, IA de enemigos y jefes de 3 fases. |
-| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `sanctuary.js` | Paletas de biomas, grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de 9 trampas y diorama 3D del Santuario del Olimpo. |
+| `data/` | `gods.js`, `weapons.js`, `enemies.js`, `blessings.js` | Definiciones de datos puros: curvas de los **7 dioses** y Ascensión Suprema, catálogo de armas (7 iniciales + 32 de cofre), 24 enemigos/6 jefes y 12 bendiciones. |
+| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js` | Constructores de modelos 3D low-poly (incluyendo clones de sombra de Nyxario), entidad jugador (movimiento, doble apuntado, habilidades, pasivas), combate con *pooling*, IA de enemigos/clones y jefes de 3 fases. |
+| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `sanctuary.js` | Paletas de los 6 biomas, grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de **15 trampas** y diorama 3D del Santuario del Olimpo. |
 | `ui/` | `screens.js`, `hud.js`, `touchControls.js` | Pantallas de título/Santuario, modales de cofres/pausa/victoria, HUD en partida con minimapa con niebla de guerra y controles táctiles virtuales. |
 | `audio/` | `soundEngine.js` | Síntesis Web Audio API (SFX de armas, impactos, habilidades, trampas y secuenciador musical dinámico por estado). |
 
@@ -28,15 +28,15 @@
 ### Simulación de paso fijo (`src/core/game.js`)
 - `FIXED_DT = 1 / 60` con límite `MAX_FRAME_DT = 0.05` para evitar saltos de colisión ante caídas de pestaña.
 - Soporta cámara lenta dramática (`slowMoTimer`, escala `×0.28`) al derrotar jefes.
-- **Máquina de estados (`GAME_STATES`)**: `TITLE`, `SANCTUARY`, `PLAYING`, `CHEST_MODAL`, `PAUSED`, `VICTORY`, `DEFEAT`.
+- **Máquina de estados (`GAME_STATES`)**: `TITLE`, `SANCTUARY`, `PLAYING`, `CHEST_MODAL`, `BLESSING_MODAL`, `ALTAR_MODAL`, `PAUSED`, `VICTORY`, `DEFEAT`.
 - **Cámara cenital** (`CAMERA_CONFIG`): `FOV 42°`, altura `19.5 m`, desplazamiento en Z `13.5 m` (~55° de elevación), seguimiento suavizado con adelanto al apuntar (`AIM_LEAD`), sacudida (`shakeIntensity`) y *zoom punch* en críticos/habilidades.
 
 ### Object Pooling (`src/core/pool.js` y `src/entities/combat.js`)
 Para evitar pausas de recolección de basura en combate *bullet hell*, `CombatSystem` preasigna 4 pools reutilizables:
-- `projectilePool` (`160` unidades, incluyendo aro dorado `ascRing` preasignado y oculto para disparos Ascendidos).
+- `projectilePool` (`180` unidades, incluyendo aro dorado `ascRing` y halo hostil `enemyHalo`).
 - `particlePool` (`180` cubos con gravedad y escala decreciente).
 - `shockwavePool` (`28` anillos expansivos).
-- `pickupPool` (`64` orbes de maná, corazones de vida y fragmentos de esencia).
+- `pickupPool` (`84` orbes de maná, corazones de vida y monedas de oro de incursión).
 
 ---
 
@@ -55,7 +55,7 @@ Para evitar pausas de recolección de basura en combate *bullet hell*, `CombatSy
 ### Texturas procedurales (`src/core/textures.js`)
 Generadas sobre `<canvas>` en memoria y cacheadas por clave:
 - Baldosas romboidales de suelo por bioma (`getFloorTexture`).
-- Superficies animadas de Agua Sagrada, Esporas y Magma (`getHazardTexture`).
+- Superficies animadas de Agua Sagrada, Lago Glacial, Esporas, Niebla Espectral, Magma y Reactor de Plasma (`getHazardTexture`).
 - Anillos rúnicos de habilidades y aros de pies (`getRuneRingTexture`, `getFootRingTexture`).
 
 ### Diorama del Santuario del Olimpo (`src/world/sanctuary.js`)
@@ -68,7 +68,7 @@ Escenario 3D abierto en tiempo real detrás de la interfaz de selección:
 ## 4. Controles y Doble Sistema de Apuntado (`src/core/input.js`, `src/entities/player.js`)
 
 - **Toque rápido (Clic Izq `< 0.16s`)**: activa autoapuntado hacia el enemigo visible más cercano (resaltado con retícula giratoria `lockReticle`).
-- **Mantener pulsado (Clic Izq `≥ 0.16s`)**: cambia a apuntado manual con previsualización en el suelo adaptada al arma (`line`, `cone` o `circle` para morteros parabólicos).
+- **Mantener pulsado (Clic Izq `≥ 0.16s`)**: cambia a apuntado manual con previsualización en el suelo adaptada al arma (`line`, `cone` o `circle` para morteros parabólicos y rayos celestiales).
 - **Soporte táctil (`src/ui/touchControls.js`)**: detecta dispositivos táctiles y muestra joystick de movimiento, apuntado y botones de habilidad/cambio/interacción.
 
 ---
@@ -76,7 +76,7 @@ Escenario 3D abierto en tiempo real detrás de la interfaz de selección:
 ## 5. Audio Procedural (`src/audio/soundEngine.js`)
 
 Motor 100% sintético con **Web Audio API** (osciladores + buffer de ruido filtrado):
-- **SFX**: ataques cuerpo a cuerpo, arco, esporas, lanzamiento y explosión de bombas, haz astral, críticos, golpes a escudo/vida, curación, cofres, mejoras, victoria/derrota y sonidos dedicados de trampas (`playTrapWarning`, `playSpikeSnap`, `playZap`, `playSawHit`).
+- **SFX**: ataques cuerpo a cuerpo, arco, esporas, lanzamiento y explosión de bombas, haz astral, rayos celestiales, críticos, golpes a escudo/vida, curación, cofres, mejoras, victoria/derrota y sonidos dedicados de trampas (`playTrapWarning`, `playSpikeSnap`, `playZap`, `playSawHit`).
 - **Música adaptativa**: secuenciador a 136 BPM con 3 modos dinámicos (`sanctuary`, `combat`, `boss`) controlables desde los botones de silencio y los deslizadores del menú de pausa.
 
 ---
@@ -90,15 +90,19 @@ Clave: `ascension_of_gods_save_v1`
   "essence": 160,
   "selectedGod": "kronar",
   "difficulty": "normal",
+  "runMode": "campaign",
+  "tormentLevel": 0,
   "settings": { "sfxVolume": 0.8, "musicVolume": 0.45, "muted": false },
   "gods": {
     "kronar":    { "level": 1, "weaponUpgraded": false, "ascended": false },
     "seleneira": { "level": 1, "weaponUpgraded": false, "ascended": false },
     "vulkanox":  { "level": 1, "weaponUpgraded": false, "ascended": false },
     "zephyrion": { "level": 1, "weaponUpgraded": false, "ascended": false },
-    "sylvana":   { "level": 1, "weaponUpgraded": false, "ascended": false }
+    "sylvana":   { "level": 1, "weaponUpgraded": false, "ascended": false },
+    "aetherion": { "level": 1, "weaponUpgraded": false, "ascended": false },
+    "nyxario":   { "level": 1, "weaponUpgraded": false, "ascended": false }
   },
-  "stats": { "runsPlayed": 0, "victories": 0, "bossesDefeated": 0, "enemiesSlain": 0 }
+  "stats": { "runsPlayed": 0, "victories": 0, "bossesDefeated": 0, "enemiesSlain": 0, "bestTowerFloor": 0, "highestTormentVictory": 0 }
 }
 ```
 

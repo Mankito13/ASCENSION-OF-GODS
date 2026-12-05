@@ -468,7 +468,7 @@ export class ScreenManager {
     document.getElementById('kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
     document.getElementById('kit-ability-desc').textContent = cfg.ability.desc;
     document.getElementById('kit-ability-lv4').textContent = prog.ascended
-      ? `👑 Habilidad Suprema potenciada (+daño/área y aspecto divino).`
+      ? cfg.ascension?.abilitySummary || `👑 Habilidad Suprema potenciada (+daño/área y aspecto divino).`
       : prog.level >= 4
       ? `✓ ${cfg.ability.lv4Desc}`
       : cfg.ability.lv4Desc;

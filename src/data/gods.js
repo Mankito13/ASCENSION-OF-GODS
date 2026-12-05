@@ -1,4 +1,4 @@
-// Definitions & 5-Level Progression Curves for all 5 Original Playable Gods
+// Definitions & 5-Level Progression Curves for all 7 Original Playable Gods
 
 export const GODS_DATA = {
   kronar: {
@@ -262,9 +262,52 @@ export const GODS_DATA = {
       abilityCdDelta: -0.6,
     },
   },
+  nyxario: {
+    id: 'nyxario',
+    name: 'NYXARIO',
+    role: 'Tejedor de Sombras',
+    icon: '🌘',
+    accentColor: '#2ce8c2',
+    primaryHex: 0x3b2d6b,
+    secondaryHex: 0x1e2640,
+    trimHex: 0x2ce8c2,
+    auraHex: 0x2ce8c2,
+    levels: [
+      { hp: 4, shield: 4, mana: 175, speed: 7.4, critBonus: 0.08, cloneCount: 1, cloneHp: 3, cloneDuration: 11.0, cloneDmgMult: 0.5, abilityCd: 9.0 },
+      { hp: 4, shield: 4, mana: 190, speed: 7.5, critBonus: 0.10, cloneCount: 1, cloneHp: 3, cloneDuration: 11.5, cloneDmgMult: 0.5, abilityCd: 8.7 },
+      { hp: 5, shield: 4, mana: 205, speed: 7.7, critBonus: 0.12, cloneCount: 1, cloneHp: 3, cloneDuration: 12.0, cloneDmgMult: 0.5, abilityCd: 8.4 },
+      { hp: 5, shield: 5, mana: 225, speed: 7.8, critBonus: 0.14, cloneCount: 2, cloneHp: 4, cloneDuration: 13.0, cloneDmgMult: 0.75, abilityCd: 7.5 }, // Lv4 Ability Upgrade!
+      { hp: 6, shield: 5, mana: 245, speed: 8.0, critBonus: 0.17, cloneCount: 2, cloneHp: 4, cloneDuration: 13.5, cloneDmgMult: 0.75, abilityCd: 7.1 },
+    ],
+    ability: {
+      name: 'Reflejo Umbrío',
+      icon: '👥',
+      manaCost: 42,
+      desc: 'Invoca un clon de sombra autónomo con vida reducida que copia tu arma activa al 50% de daño (0 Maná) y te sigue entre salas del mismo piso.',
+      lv4Desc: 'Nv.4: Invoca 2 clones (1 por cada arma equipada) con 4 ♥, 13.0s y 75% de daño sin gastar Maná; recarga de 7.5s.',
+    },
+    passive: {
+      name: 'Eco del Velo',
+      desc: 'Con clones activos ganas +12% velocidad y +10% cadencia. Al morir o expirar, cada clon detona en pulso umbrío y restaura +12 ✦ de Maná.',
+    },
+    weaponLv5Desc: 'Forja Nv.5: Grimorio del Eclipse +★ dispara 5 esquirlas perforantes que aplican Marca Umbría (+20% daño de tus clones durante 4.5s).',
+    ascension: {
+      title: 'Soberano del Eclipse',
+      desc: 'Forma Suprema: Corona del Eclipse dorada, +1 Vida, +2 Escudo, +45 Maná, +7% Crít y 2 clones dorados con 5 ♥ y 15.0s (75% daño, 0 Maná).',
+      abilitySummary: '👑 Forma Suprema: 2 clones dorados (1 por arma) con 5 ♥, 15.0s, 75% de daño sin gastar Maná y recarga de 6.4s.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 45,
+      speedBonus: 0.4,
+      critBonus: 0.07,
+      cloneHpBonus: 1,
+      cloneDurationBonus: 1.5,
+      abilityCdDelta: -0.7,
+    },
+  },
 };
 
-export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion'];
+export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion', 'nyxario'];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
   const god = GODS_DATA[godId] || GODS_DATA.kronar;
@@ -307,6 +350,12 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     }
     if (baseStats.treePulseInterval !== undefined && asc.treePulseDelta) {
       baseStats.treePulseInterval = Math.max(0.75, Number((baseStats.treePulseInterval + asc.treePulseDelta).toFixed(2)));
+    }
+    if (baseStats.cloneHp !== undefined && asc.cloneHpBonus) {
+      baseStats.cloneHp += asc.cloneHpBonus;
+    }
+    if (baseStats.cloneDuration !== undefined && asc.cloneDurationBonus) {
+      baseStats.cloneDuration = Number((baseStats.cloneDuration + asc.cloneDurationBonus).toFixed(2));
     }
     if (baseStats.abilityCd !== undefined && asc.abilityCdDelta) {
       baseStats.abilityCd = Math.max(2.5, Number((baseStats.abilityCd + asc.abilityCdDelta).toFixed(2)));

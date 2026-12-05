@@ -78,6 +78,7 @@ export class BossController {
       slowTimer: 0,
       burnTimer: 0,
       burnTick: 0,
+      shadowMarkTimer: 0,
       animTime: 0,
       activePattern: null,
 
@@ -90,6 +91,9 @@ export class BossController {
       },
       applyBurn(duration) {
         this.burnTimer = Math.max(this.burnTimer, duration);
+      },
+      applyShadowMark(duration) {
+        this.shadowMarkTimer = Math.max(this.shadowMarkTimer, duration);
       },
       takeDamage: (amount, game) => this._damageBoss(amount, game),
     };
@@ -148,6 +152,9 @@ export class BossController {
       b.hitFlashTimer -= dt;
       if (b.hitFlashTimer <= 0) setHitFlash(b.model.body, false);
     }
+    if (b.shadowMarkTimer > 0) {
+      b.shadowMarkTimer = Math.max(0, b.shadowMarkTimer - dt);
+    }
     if (b.hitPopTimer > 0) {
       b.hitPopTimer = Math.max(0, b.hitPopTimer - dt);
       const p = b.hitPopTimer / 0.09;
@@ -183,9 +190,16 @@ export class BossController {
     const angleToPlayer = angleBetween(b.x, b.z, player.x, player.z);
     b.model.body.rotation.y = Math.PI / 2 - angleToPlayer;
 
-    // Contact damage if player touches boss directly
+    // Contact damage if player or Shadow Clones touch boss directly
     if (player.alive && dist2D(b.x, b.z, player.x, player.z) <= b.radius + player.radius * 0.7) {
       player.takeHit(game);
+    }
+    if (game.combat && game.combat.clones.length > 0) {
+      for (const c of game.combat.getLivingClones()) {
+        if (dist2D(b.x, b.z, c.x, c.z) <= b.radius + c.radius * 0.75) {
+          game.combat.damageClone(c, 1);
+        }
+      }
     }
 
     // Readable Dash Windup Telegraph (0.42s red-gold floor lane before rocket dash!)

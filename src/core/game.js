@@ -323,6 +323,7 @@ export class GameEngine {
     this.sunLight.intensity = 1.32;
     this.sunLight.position.set(12, 26, 14);
 
+    this.combat.clearClones(); // Advancing to a new floor/biome/Pantheon dismisses active shadow clones cleanly
     this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded, ascended);
 
     const tDef = this.getTormentConfig();
@@ -348,7 +349,9 @@ export class GameEngine {
       this.dungeon.saveStateToNode();
     }
 
-    this.combat.clearAll();
+    // Surviving Shadow Clones follow Nyxario between rooms on the SAME floor, but vanish on new floors/runs!
+    const keepClones = Boolean(enteredFromDir) && !isRunStart;
+    this.combat.clearAll({ keepClones });
     this.enemyManager.clearAll();
     this.bossController.clear();
     this.hud.clearFloatingTexts();
@@ -376,6 +379,9 @@ export class GameEngine {
       this.player.x = this.dungeon.playerSpawn.x;
       this.player.z = this.dungeon.playerSpawn.z;
       this.player.group.position.set(this.player.x, 0, this.player.z);
+      if (keepClones) {
+        this.combat.repositionClonesNear(this.player, this.dungeon);
+      }
     }
 
     // Prevent immediate bounce-back through the doorway just entered

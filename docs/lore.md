@@ -1,12 +1,12 @@
 # Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
 
-> Este compendio narra el universo, la cosmología, los **6 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **24 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
+> Este compendio narra el universo, la cosmología, los **7 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **24 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
 
 ---
 
 ## 1. Cosmología: La Fractura del Panteón y las Bifurcaciones del Destino
 
-En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde seis deidades jóvenes mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida y la tormenta. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
+En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde siete deidades mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida, la tormenta y el velo entre reflejos. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
 
 Cuando los Titanes rompieron el Pilar, el universo se partió en **tres Estratos Cósmicos** suspendidos sobre el vacío astral, dejando aislado en la cima al **Santuario del Olimpo**, último bastión de los dioses:
 
@@ -23,7 +23,7 @@ La fractura dejó los portales en resonancia inestable. Cada vez que un dios des
 
 ---
 
-## 2. Los Seis Dioses del Panteón
+## 2. Los Siete Dioses del Panteón
 
 ### 🪨 KRONAR — *Vanguardia de Piedra* → **Titán Sísmico**
 Nacido del núcleo tectónico sobre el que se alzó el primer templo del Olimpo, Kronar es el escudo inquebrantable del Panteón. Cuando las columnas del Olimpo cayeron, él sostuvo la bóveda celeste con los hombros desnudos hasta que los demás dioses cruzaron hacia el Santuario.
@@ -60,6 +60,12 @@ Heredero del trono de las nubes y soberano de los cielos altos, inspirado en el 
 - **Reliquia inicial**: *Orbe del Trueno* → **Orbe del Relámpago +★** *(Forja Nv. 5)*, suspendido entre anillos giroscópicos dorados que amplían el cráter eléctrico y dispersan arcos hacia enemigos cercanos.
 - **Don divino**: *Rayo Encadenado* y *Carga Estática* — sus descargas saltan de cuerpo en cuerpo paralizando escuadrones completos y acelerando su propia cadencia.
 - **Ascensión Suprema**: entronizado como **Rey de la Tempestad**, luce corona y alas de trueno dorado, tiñendo sus rayos celestiales de oro relampagueante.
+
+### 🌘 NYXARIO — *Tejedor de Sombras* → **Soberano del Eclipse**
+Guardián secreto del umbral crepuscular que alguna vez existió entre la luz solar del Olimpo y el silencio espectral de la Necrópolis. De complexión frágil frente a la fuerza bruta de los Titanes, Nyxario jamás camina solo: aprendió a desgarrar su propio reflejo en el Velo para materializar **clones de sombra autónomos** que empuñan ecos idénticos de su arsenal sin consumir una sola gota de maná, le cubren la retaguardia y lo escoltan de sala en sala hasta deshacerse en pulsos umbríos.
+- **Reliquia inicial**: *Fragmentos del Velo* → **Grimorio del Eclipse +★** *(Forja Nv. 5)*, un tomo levitante de obsidiana y oro cuyas cinco esquirlas perforantes graban la **Marca Umbría** sobre el objetivo para multiplicar la ofensiva de sus clones.
+- **Don divino**: *Reflejo Umbrío* y *Eco del Velo* — invoca primero un reflejo de su arma activa y, al evolucionar, dos clones simultáneos (uno por cada arma equipada), acelerando al dios mientras siguen en pie y devolviendo maná al estallar.
+- **Ascensión Suprema**: proclamado **Soberano del Eclipse**, porta la Corona del Eclipse dorada y un halo giratorio de espejos astrales, invocando reflejos dorados de mayor resistencia y duración.
 
 ---
 
@@ -139,7 +145,7 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
   - **Mecha Ejecutor** *(Élite)*: exoesqueleto pesado de combate cercano que descarga ondas de plasma al embestir.
   - **Núcleo Cibernético** *(Élite)*: unidad procesadora flotante que dispara anillos radiales de 8 pulsos de energía.
 - **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
-  Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los seis dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
+  Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los siete dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
 
 ---
 

@@ -59,6 +59,7 @@ export class Player {
     this.sylvanaPulseCount = 0;
     this.staticChargeHits = 0;
     this.staticHasteTimer = 0;
+    this.hasActiveClones = false;
 
     // Run-Only Divine Blessings
     this.blessings = [];
@@ -199,6 +200,7 @@ export class Player {
     this.sylvanaPulseCount = 0;
     this.staticChargeHits = 0;
     this.staticHasteTimer = 0;
+    this.hasActiveClones = false;
 
     this.alive = true;
     this.defeatAnimTimer = 0;
@@ -262,6 +264,7 @@ export class Player {
   getFireRateMult() {
     let m = this.hasBlessing('wind_strider') ? 1.2 : 1.0;
     if (this.staticHasteTimer > 0) m *= 1.15;
+    if (this.hasActiveClones) m *= 1.10;
     return m;
   }
 
@@ -337,6 +340,9 @@ export class Player {
     let spd = this.godConfig.stats.speed;
     if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
       spd *= 1.28;
+    }
+    if (this.hasActiveClones) {
+      spd *= 1.12;
     }
     if (this.hasBlessing('wind_strider')) {
       spd *= 1.18;
@@ -525,6 +531,9 @@ export class Player {
         }
       }
     }
+
+    // Nyxario Passive ("Eco del Velo"): track whether any shadow clone is alive for +12% speed & +10% fire rate
+    this.hasActiveClones = this.godId === 'nyxario' && game.combat.getActiveCloneCount() > 0;
 
     // Handle active special movement abilities (Kronar Leap or Zephyrion Dash)
     if (this.leapState) {
@@ -816,6 +825,16 @@ export class Player {
         critMult: 1.95,
         ascendedFx: this.ascended,
       });
+    } else if (this.godId === 'nyxario') {
+      // Reflejo Umbrío: summons 1 (Lv.1-3, 50% dmg) or 2 (Lv.4+/Ascended, 1 per weapon, 75% dmg) autonomous Shadow Clones at 0 Mana!
+      game.combat.spawnShadowClones(this, {
+        count: st.cloneCount || 1,
+        hp: st.cloneHp || 3,
+        duration: st.cloneDuration || 11.0,
+        dmgMult: st.cloneDmgMult || 0.5,
+        ascended: this.ascended,
+      });
+      this.hasActiveClones = true;
     }
   }
 

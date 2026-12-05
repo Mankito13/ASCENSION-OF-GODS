@@ -6,7 +6,7 @@
 
 ## 1. Sistema de progresión de un Dios
 
-Cada uno de los 6 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
+Cada uno de los 7 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
 
 ### Costes en Esencia Divina (`UPGRADE_COSTS`)
 
@@ -34,7 +34,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ---
 
-## 3. Definición detallada de los 6 Dioses
+## 3. Definición detallada de los 7 Dioses
 
 ### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
 - **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
@@ -155,3 +155,23 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 | Nv. 5 | 7 | 7 | 235 | 8.0 m/s | +18% | 140 | 8 | 9.4 m | 1.40 s | 5.4 s |
 | **Nv. 5 Suprema** | **9** | **9** | **285** | **8.5 m/s** | **+26%** | **175** | **10** | **10.6 m** | **1.75 s** | **4.8 s** |
 
+---
+
+### 7) NYXARIO — *Tejedor de Sombras* (`nyxario`)
+- **Identidad visual**: invocador táctico encapuchado de túnica índigo-obsidiana (`#3b2d6b`), pizarra nocturna (`#1e2640`), doble bufanda de sombra y cresta creciente turquesa espectral (`#2ce8c2`). En **Forma Suprema**, viste manto real índigo-dorado con hombreras aladas, **Corona del Eclipse dorada** y **halo giratorio de espejos astrales**; sus clones adoptan una silueta translúcida **dorada-turquesa**.
+- **Arma inicial**: *Fragmentos del Velo* (`type: 'spread'`, `0 ✦`): abanico rápido de **3 filos espectrales** (`13×3` daño, `2.15/s`, `16%` crít, `12.5m`).
+  - *Forja Nv. 5 (*Grimorio del Eclipse +★*)*: tomo levitante abierto rodeado por **5 esquirlas perforantes** (`15×5` daño, `pierce: 1`, `2.35/s`, `24%` crít) que aplican **Marca Umbría (`4.5s`)**, haciendo que los clones inflijan **`+20%` de daño adicional** a los objetivos marcados.
+- **Habilidad Divina — Reflejo Umbrío** (`42 ✦`): invoca un **clon de sombra autónomo** con vida reducida (`3 ♥`) que ataca automáticamente a los enemigos usando una copia del **arma activa** al **`50%` de daño** y **sin consumir Maná (`0 ✦`)**.
+  - *Nv. 4*: invoca **2 clones simultáneos** (**Clon 1** copia el Arma 1 y **Clon 2** copia el Arma 2; si la ranura 2 está vacía, ambos copian el Arma 1), con **`4 ♥`** cada uno, **`13.0s`** de duración, **`75%` de daño (`0 ✦`)** y recarga de **`7.5s`**.
+  - *IA, señuelo y persistencia entre salas*: los enemigos cercanos (`≤ 6.5m`) pueden fijar objetivo en los clones y dañarlos (también reciben daño de proyectiles, jefes y trampas); cada clon muestra barra flotante de vida y duración. Cuando no quedan enemigos vivos en la sala, los clones **se reagrupan y siguen a Nyxario**, **cruzan contigo a la siguiente sala del mismo piso** conservando vida y duración restante, y **desaparecen al avanzar de nivel, bioma o piso de Torre**.
+- **Pasiva — Eco del Velo**: mientras haya al menos un clon vivo, Nyxario gana **`+12%` velocidad de movimiento** y **`+10%` cadencia de disparo**. Cuando un clon muere o expira, detona en un **pulso umbrío en área** (`2.6m`, ralentiza `1.5s`) y restaura **`+12 ✦` de Maná** a Nyxario.
+- **Ascensión Suprema — Soberano del Eclipse ★**: `+1` Vida, `+2` Escudo, `+45` Maná, `+0.4 m/s` Velocidad, `+7%` Crítico, `+1 ♥` vida por clon (`5 ♥`), `+1.5s` duración (`15.0s`), `-0.7s` recarga (`6.4s`) y clones con estética dorada suprema (**daño de clones mantenido en `75%`** para conservar el equilibrio táctico).
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Clones | Vida Clon | Duración | Daño Clon | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 4 | 4 | 175 | 7.4 m/s | +8% | 1 | 3 ♥ | 11.0 s | 50% (0 ✦) | 9.0 s |
+| Nv. 2 | 4 | 4 | 190 | 7.5 m/s | +10% | 1 | 3 ♥ | 11.5 s | 50% (0 ✦) | 8.7 s |
+| Nv. 3 | 5 | 4 | 205 | 7.7 m/s | +12% | 1 | 3 ♥ | 12.0 s | 50% (0 ✦) | 8.4 s |
+| Nv. 4 | 5 | 5 | 225 | 7.8 m/s | +14% | 2 | 4 ♥ | 13.0 s | 75% (0 ✦) | 7.5 s |
+| Nv. 5 | 6 | 5 | 245 | 8.0 m/s | +17% | 2 | 4 ♥ | 13.5 s | 75% (0 ✦) | 7.1 s |
+| **Nv. 5 Suprema** | **7** | **7** | **290** | **8.4 m/s** | **+24%** | **2** | **5 ♥** | **15.0 s** | **75% (0 ✦)** | **6.4 s** |

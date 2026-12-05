@@ -55,6 +55,7 @@ Todas cuestan **0 Maná** (garantizando combate continuo incluso cuando escasea 
 | **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.5/s`, `22%` crít, `3.2m`) | *Dagas de Viento +★* (`25` dmg, `4.2/s`, `34%` crít, `3.7m`) | `melee_fan` | Mayor cadencia/crítico + abanico de 3 cuchillas ciclónicas a distancia. |
 | **Sylvana** | *Vara de Esporas* (`21` dmg, `2.15/s`, `14%` crít, `1` rebote) | *Vara de Esporas +★* (`29` dmg, `2.45/s`, `22%` crít, `3` rebotes) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
 | **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.65/s`, `18%` crít, radio `2.15m`) | *Orbe del Trueno +★* (`42` dmg, `1.85/s`, `28%` crít, radio `3.15m`) | `lightning_strike` | Rayo vertical desde el cielo de mayor área que dispersa arcos eléctricos hacia hasta 2 enemigos cercanos (`6.4m`). |
+| **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `2.15/s`, `16%` crít, `12.5m`) | *Grimorio del Eclipse +★* (`15×5` dmg, `2.35/s`, `24%` crít, `pierce: 1`) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
 
 ---
 

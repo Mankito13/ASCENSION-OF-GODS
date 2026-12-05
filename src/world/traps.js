@@ -1856,6 +1856,26 @@ export class TrapManager {
     }
   }
 
+  _hurtClonesInRadius(x, z, radius, game) {
+    if (!game.combat || game.combat.clones.length === 0) return;
+    for (const c of game.combat.getLivingClones()) {
+      if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.45) {
+        game.combat.damageClone(c, 1);
+      }
+    }
+  }
+
+  _hurtClonesOnSegment(x1, z1, x2, z2, hitWidth, game) {
+    if (!game.combat || game.combat.clones.length === 0) return;
+    for (const c of game.combat.getLivingClones()) {
+      const d2 = pointToSegmentDistSq(c.x, c.z, x1, z1, x2, z2);
+      const hitR = hitWidth + c.radius * 0.75;
+      if (d2 <= hitR * hitR) {
+        game.combat.damageClone(c, 1);
+      }
+    }
+  }
+
   _updateSpikes(tr, dt, time, player, targets, game) {
     const p = tr.parts;
     if (tr.state === 'idle') {
@@ -1891,10 +1911,11 @@ export class TrapManager {
       }
     } else if (tr.state === 'active') {
       tr.timer -= dt;
-      // Hurt player & enemies standing on active spikes
+      // Hurt player, clones & enemies standing on active spikes
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 0.96) {
         player.takeHit(game, true);
       }
+      this._hurtClonesInRadius(tr.x, tr.z, 0.96, game);
       const spikeDmg = 28 + this.biomeIndex * 9;
       for (const t of targets) {
         if (!tr.hitSet.has(t) && dist2D(tr.x, tr.z, t.x, t.z) <= 1.05 + t.radius * 0.4) {
@@ -2021,7 +2042,7 @@ export class TrapManager {
     const endX = tr.x + Math.cos(tr.angle) * finalLen;
     const endZ = tr.z + Math.sin(tr.angle) * finalLen;
 
-    // Player beam collision (respects invuln / dash / leap)
+    // Player & Shadow Clone beam collision (respects invuln / dash / leap)
     if (player.alive) {
       const d2 = pointToSegmentDistSq(player.x, player.z, tr.x, tr.z, endX, endZ);
       const hitR = 0.24 + player.radius * 0.75;
@@ -2029,6 +2050,7 @@ export class TrapManager {
         player.takeHit(game, true);
       }
     }
+    this._hurtClonesOnSegment(tr.x, tr.z, endX, endZ, 0.24, game);
 
     // Enemy beam collision
     for (const t of targets) {
@@ -2081,10 +2103,11 @@ export class TrapManager {
         game.combat.spawnParticles(tr.x, 1.0, tr.z, 0xe8ffff, 14, 7.0, 1.15);
         game.addShake(0.24);
 
-        // Apply strike impact to player & enemies
+        // Apply strike impact to player, clones & enemies
         if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= tr.radius + 0.15) {
           player.takeHit(game, true);
         }
+        this._hurtClonesInRadius(tr.x, tr.z, tr.radius + 0.15, game);
         for (const t of targets) {
           if (dist2D(tr.x, tr.z, t.x, t.z) <= tr.radius + t.radius) {
             this._hurtEnemy(t, 42, game, 0xffe57f);
@@ -2245,6 +2268,7 @@ export class TrapManager {
         }
         player.takeHit(game, true);
       }
+      this._hurtClonesInRadius(tr.x, tr.z, 1.18, game);
 
       for (const t of targets) {
         if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.2 + t.radius * 0.45) {
@@ -2317,6 +2341,7 @@ export class TrapManager {
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.22) {
         player.takeHit(game, true);
       }
+      this._hurtClonesInRadius(tr.x, tr.z, 1.22, game);
       for (const t of targets) {
         if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.28 + t.radius * 0.5 && this._canHitEnemyCooldown(tr, t, 0.48)) {
           this._hurtEnemy(t, 36, game, 0xff6b2b);
@@ -2366,6 +2391,7 @@ export class TrapManager {
       const res = player.takeHit(game, true);
       if (res.type !== 'ignored') game.sound.playSawHit();
     }
+    this._hurtClonesInRadius(bx, bz, 0.88, game);
 
     for (const t of targets) {
       if (dist2D(bx, bz, t.x, t.z) <= 0.94 + t.radius * 0.65 && this._canHitEnemyCooldown(tr, t, 0.55)) {
@@ -2419,6 +2445,7 @@ export class TrapManager {
             game.spawnFloatingText(player.x, 2.25, player.z, '❄ ¡CONGELADO!', 'info');
           }
         }
+        this._hurtClonesInRadius(tr.x, tr.z, frostRadius, game);
         for (const t of targets) {
           if (dist2D(tr.x, tr.z, t.x, t.z) <= frostRadius + t.radius) {
             if (t.applySlow) t.applySlow(1.85);
@@ -2477,6 +2504,7 @@ export class TrapManager {
         player.applySlow(1.1);
         player.takeHit(game, true);
       }
+      this._hurtClonesInRadius(tr.x, tr.z, 1.02, game);
       const dmg = 30 + this.biomeIndex * 9;
       for (const t of targets) {
         if (!tr.hitSet.has(t) && dist2D(tr.x, tr.z, t.x, t.z) <= 1.08 + t.radius * 0.42) {
@@ -2593,6 +2621,7 @@ export class TrapManager {
         }
         player.takeHit(game, true);
       }
+      this._hurtClonesInRadius(tr.x, tr.z, 1.18, game);
 
       const dmg = 26 + this.biomeIndex * 8;
       for (const t of targets) {
@@ -2664,6 +2693,7 @@ export class TrapManager {
           player.takeHit(game, true);
         }
       }
+      this._hurtClonesOnSegment(tr.x, tr.z, arm.ex, arm.ez, 0.24, game);
       for (const t of targets) {
         const d2 = pointToSegmentDistSq(t.x, t.z, tr.x, tr.z, arm.ex, arm.ez);
         const hitR = 0.28 + t.radius;

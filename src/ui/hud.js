@@ -377,16 +377,19 @@ export class HUDManager {
     this.elAbilityBtn.classList.toggle('cooldown', onCd);
     this.elAbilityBtn.classList.toggle('nomana', !onCd && !enoughMana);
 
+    const cloneCount = player.godId === 'nyxario' ? this.game.combat.getActiveCloneCount() : 0;
+    const cloneSuffix = cloneCount > 0 ? ` · 👥×${cloneCount}` : '';
+
     if (onCd) {
       const ratio = player.abilityCooldown / player.abilityMaxCooldown;
       this.elAbilityMask.style.transform = `scaleY(${Math.max(0, Math.min(1, ratio))})`;
-      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s`;
+      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s${cloneSuffix}`;
     } else if (!enoughMana) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)`;
+      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)${cloneSuffix}`;
     } else {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦`;
+      this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦${cloneSuffix}`;
     }
 
     // Interact prompt + Compact non-blocking bottom Weapon Summary Card

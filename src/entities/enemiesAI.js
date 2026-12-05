@@ -30,6 +30,7 @@ export class Enemy {
     this.slowTimer = 0;
     this.burnTimer = 0;
     this.burnTick = 0;
+    this.shadowMarkTimer = 0;
     this.hitFlashTimer = 0;
     this.hitPopTimer = 0;
     this.spawnTimer = 0.28;
@@ -77,6 +78,10 @@ export class Enemy {
 
   applyBurn(duration) {
     this.burnTimer = Math.max(this.burnTimer, duration);
+  }
+
+  applyShadowMark(duration) {
+    this.shadowMarkTimer = Math.max(this.shadowMarkTimer, duration);
   }
 
   takeDamage(amount, game) {
@@ -138,6 +143,11 @@ export class Enemy {
       if (this.hitFlashTimer <= 0) setHitFlash(this.model.body, false);
     }
 
+    // Marca Umbría countdown (Nyxario Lv.5)
+    if (this.shadowMarkTimer > 0) {
+      this.shadowMarkTimer = Math.max(0, this.shadowMarkTimer - dt);
+    }
+
     // Burn DoT
     if (this.burnTimer > 0) {
       this.burnTimer -= dt;
@@ -151,9 +161,14 @@ export class Enemy {
       }
     }
 
-    // Seleneira passive cover detection ring
+    // Seleneira passive cover detection ring / Nyxario Lv.5 Marca Umbría spectral turquoise ring
     const inCover = dungeon.isInsideBush(this.x, this.z) || !dungeon.hasLineOfSight(player.x, player.z, this.x, this.z);
-    if (player.godId === 'seleneira' && inCover) {
+    if (this.shadowMarkTimer > 0) {
+      this.model.detectRing.material.color.setHex(0x2ce8c2);
+      this.model.detectRing.material.opacity = 0.82;
+      this.model.detectRing.rotation.z -= dt * 4.2;
+    } else if (player.godId === 'seleneira' && inCover) {
+      this.model.detectRing.material.color.setHex(0xb78cff);
       this.model.detectRing.material.opacity = 0.72;
       this.model.detectRing.rotation.z += dt * 3;
     } else {
@@ -174,14 +189,25 @@ export class Enemy {
     const slowMult = this.slowTimer > 0 ? 0.55 : 1.0;
     if (this.slowTimer > 0) this.slowTimer -= dt;
 
-    const dist = dist2D(this.x, this.z, player.x, player.z);
-    const angleToPlayer = angleBetween(this.x, this.z, player.x, player.z);
+    // Decoy aggro: if a Shadow Clone is closer than the player and within 6.5m, aggro onto the clone!
+    let combatTarget = player;
+    let dist = dist2D(this.x, this.z, player.x, player.z);
+    if (game.combat && game.combat.clones.length > 0) {
+      for (const c of game.combat.getLivingClones()) {
+        const dc = dist2D(this.x, this.z, c.x, c.z);
+        if (dc < dist && dc <= 6.5) {
+          dist = dc;
+          combatTarget = c;
+        }
+      }
+    }
+    const angleToTarget = angleBetween(this.x, this.z, combatTarget.x, combatTarget.z);
     const isArcher = this.def.category === 'archer' || this.def.behavior === 'archer';
 
     if (isArcher) {
-      this._updateArcherAI(dt, player, dungeon, dist, angleToPlayer, slowMult, diffSettings, game);
+      this._updateArcherAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game);
     } else {
-      this._updateMeleeAI(dt, player, dungeon, dist, angleToPlayer, slowMult, diffSettings, game);
+      this._updateMeleeAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game);
     }
 
     // Apply visuals
@@ -192,23 +218,23 @@ export class Enemy {
     this.model.hpBg.lookAt(game.camera.position);
   }
 
-  _updateMeleeAI(dt, player, dungeon, dist, angleToPlayer, slowMult, diffSettings, game) {
+  _updateMeleeAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game) {
     this.stateTimer -= dt;
     this.model.telegraphRing.material.opacity = 0;
 
     if (this.state === 'chase') {
-      this.facingAngle = angleToPlayer;
+      this.facingAngle = angleToTarget;
       if (dist > this.def.attackRange * 0.85) {
         const spd = this.def.speed * slowMult;
-        this.x += Math.cos(angleToPlayer) * spd * dt;
-        this.z += Math.sin(angleToPlayer) * spd * dt;
+        this.x += Math.cos(angleToTarget) * spd * dt;
+        this.z += Math.sin(angleToTarget) * spd * dt;
         dungeon.resolveEntityCollision(this, this.radius);
       }
       if (dist <= this.def.attackRange && this.stateTimer <= 0) {
         this.state = 'windup';
         this.stateTimer = this.def.windupTime / diffSettings.enemyFireRateMult;
-        this.lungeDirX = Math.cos(angleToPlayer);
-        this.lungeDirZ = Math.sin(angleToPlayer);
+        this.lungeDirX = Math.cos(angleToTarget);
+        this.lungeDirZ = Math.sin(angleToTarget);
       }
     } else if (this.state === 'windup') {
       // Clear red telegraph warning before lunge
@@ -225,9 +251,23 @@ export class Enemy {
       this.z += this.lungeDirZ * spd * dt;
       dungeon.resolveEntityCollision(this, this.radius);
 
-      if (!this.lungeHitDone && dist2D(this.x, this.z, player.x, player.z) <= this.radius + player.radius + 0.35) {
-        this.lungeHitDone = true;
-        player.takeHit(game);
+      if (!this.lungeHitDone) {
+        const player = game.player;
+        if (target.isClone && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.35) {
+          this.lungeHitDone = true;
+          game.combat.damageClone(target, 1);
+        } else if (player.alive && dist2D(this.x, this.z, player.x, player.z) <= this.radius + player.radius + 0.35) {
+          this.lungeHitDone = true;
+          player.takeHit(game);
+        } else if (game.combat && game.combat.clones.length > 0) {
+          for (const c of game.combat.getLivingClones()) {
+            if (dist2D(this.x, this.z, c.x, c.z) <= this.radius + c.radius + 0.35) {
+              this.lungeHitDone = true;
+              game.combat.damageClone(c, 1);
+              break;
+            }
+          }
+        }
       }
 
       if (this.stateTimer <= 0) {

@@ -22,6 +22,7 @@ const DEFAULT_SAVE = {
     zephyrion: { level: 1, weaponUpgraded: false, ascended: false },
     sylvana: { level: 1, weaponUpgraded: false, ascended: false },
     aetherion: { level: 1, weaponUpgraded: false, ascended: false },
+    nyxario: { level: 1, weaponUpgraded: false, ascended: false },
   },
   stats: {
     runsPlayed: 0,
