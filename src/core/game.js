@@ -773,7 +773,7 @@ export class GameEngine {
     this.combat.spawnParticles(enemy.x, 0.9, enemy.z, enemy.def.color, 12, 6, 1.15);
     this.combat.spawnShockwave(enemy.x, enemy.z, 1.4, enemy.def.accent, 0.24);
 
-    // Blessing: Eco de Brasas (pyro_demise) — enemies explode on death!
+    // Blessing: Eco de Brasas (pyro_demise) — enemies explode on death and ignite survivors!
     if (this.player.hasBlessing('pyro_demise')) {
       this.triggerHitStop(0.024);
       this.combat.explodeArea({
@@ -783,6 +783,7 @@ export class GameEngine {
         damage: Math.round(38 * this.player.getDamageMult()),
         color: 0xff7b3b,
         destroyCrates: false,
+        applyBurnDuration: 3.5,
         critChance: 0.1 + this.player.getCritBonus(),
         critMult: 1.5,
       });

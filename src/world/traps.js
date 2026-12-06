@@ -1,11 +1,15 @@
-// Procedural Biome & General Trap System for "ASCENSION OF GODS" (15 Total Traps)
+// Procedural Biome & General Trap System for "ASCENSION OF GODS" (19 Total Traps)
 // Low-poly faceted cartoon traps with dark navy outlines, clear telegraphs,
 // enemy + player damage/status interactions, destructible traps, and selective persistence after room clear.
 //
 // GENERAL TRAPS (any biome):
-//   - spikes:            Retractable spike plate (persists after clear, non-destructible)
-//   - dart_totem:        Rhythmic dart-shooting pillar (deactivates on clear, DESTRUCTIBLE)
-//   - explosive_rune:    Proximity/shootable landmine seal (persists until detonated, DESTRUCTIBLE/shootable)
+//   - spikes:                Retractable spike plate (persists after clear, non-destructible)
+//   - dart_totem:            Rhythmic dart-shooting pillar (deactivates on clear, DESTRUCTIBLE)
+//   - explosive_rune:        Proximity/shootable landmine seal (persists until detonated, DESTRUCTIBLE/shootable)
+//   - unstable_fire_rune:    Damage-ONLY elemental rune: explodes with knockback + Burn & leaves 6s Fire Pool (DESTRUCTIBLE)
+//   - unstable_ice_rune:     Damage-ONLY elemental rune: freezes close targets & shoots 6 Frost Shards in 60° star (DESTRUCTIBLE)
+//   - unstable_poison_rune:  Damage-ONLY elemental rune: releases 5.5s Poison Cloud applying 6s Poison + Friendly Fire (DESTRUCTIBLE)
+//   - unstable_thunder_rune: Damage-ONLY elemental rune: summons 4.2s sky-lightning storm (+1 Shock per hit, 4 = Rooted!) (DESTRUCTIBLE)
 //
 // TIER 0A — OLIMPO SOLAR:
 //   - solar_obelisk:     Rotating golden solar laser pillar (deactivates on clear, DESTRUCTIBLE)
@@ -29,7 +33,7 @@
 //
 // TIER 2B — NEXO CIBERNÉTICO:
 //   - dual_laser_turret: Rotating futuristic turret projecting 2 opposite plasma beams (deactivates on clear, DESTRUCTIBLE)
-//   - emp_mine:          Proximity/shootable cyber EMP mine blasting & stunning enemies (persists until detonated, DESTRUCTIBLE)
+//   - emp_mine:          Proximity/shootable cyber EMP mine blasting & shocking enemies (persists until detonated, DESTRUCTIBLE)
 
 import * as THREE from 'three';
 import { TILE_SIZE, TILE_TYPES, ROOM_TYPES } from '../core/constants.js';
@@ -45,6 +49,13 @@ import {
   randInt,
   pickRandom,
 } from '../core/math.js';
+
+export const UNSTABLE_RUNE_TYPES = [
+  'unstable_fire_rune',
+  'unstable_ice_rune',
+  'unstable_poison_rune',
+  'unstable_thunder_rune',
+];
 
 export const TRAP_DEFS = {
   spikes: {
@@ -72,6 +83,42 @@ export const TRAP_DEFS = {
     solid: false,
     radius: 0.82,
     baseHp: 22,
+  },
+  unstable_fire_rune: {
+    id: 'unstable_fire_rune',
+    label: 'Runa Inestable de Fuego',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.86,
+    baseHp: 26,
+  },
+  unstable_ice_rune: {
+    id: 'unstable_ice_rune',
+    label: 'Runa Inestable de Hielo',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.86,
+    baseHp: 26,
+  },
+  unstable_poison_rune: {
+    id: 'unstable_poison_rune',
+    label: 'Runa Inestable de Veneno',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.86,
+    baseHp: 26,
+  },
+  unstable_thunder_rune: {
+    id: 'unstable_thunder_rune',
+    label: 'Runa Inestable de Trueno',
+    persistsAfterClear: true,
+    destructible: true,
+    solid: false,
+    radius: 0.86,
+    baseHp: 26,
   },
   solar_obelisk: {
     id: 'solar_obelisk',
@@ -1044,6 +1091,99 @@ function buildEmpMineMesh() {
   return { root, body, core, coreMat, dangerRing, ringMat, blastPreview, blastMat, scorch, hpBg, hpFill };
 }
 
+function buildUnstableRuneMesh(element) {
+  const root = new THREE.Group();
+
+  const pal =
+    element === 'fire'
+      ? { base: 0x452d36, inlay: 0xff6b2b, crystal: 0xff5400, em: 0xff3b00, ring: 0xffe066, aura: 0xff7b29, scorch: 0x2b1b1e }
+      : element === 'ice'
+      ? { base: 0x354d69, inlay: 0x7ef5ff, crystal: 0x8ef7ff, em: 0x38b6ff, ring: 0xd9fbff, aura: 0x7ef5ff, scorch: 0x23445e }
+      : element === 'poison'
+      ? { base: 0x2d3f3a, inlay: 0x56f07a, crystal: 0x4ae874, em: 0x2ec45c, ring: 0xc77dff, aura: 0x56f07a, scorch: 0x1e332c }
+      : { base: 0x2f3759, inlay: 0x38d9ff, crystal: 0x4ceeff, em: 0x26b6ff, ring: 0xffe57f, aura: 0x4ceeff, scorch: 0x1d2642 };
+
+  const pedGeo = cachedGeometry(`trap_unstable_rune_ped_${element}_v1`, () =>
+    mergeParts([
+      { g: PRIM.cyl(6), c: pal.base, p: [0, 0.06, 0], s: [1.56, 0.12, 1.56] },
+      { g: PRIM.cyl(6), c: pal.inlay, p: [0, 0.125, 0], s: [1.14, 0.04, 1.14] },
+      { g: PRIM.cyl(6), c: 0x1b2633, p: [0, 0.148, 0], s: [0.76, 0.025, 0.76] },
+    ])
+  );
+  const body = new THREE.Group();
+  const pedMesh = addOutline(new THREE.Mesh(pedGeo, createVertexToonMat()), 0.044, INK_HEX);
+  pedMesh.receiveShadow = true;
+
+  // Hovering elemental crystal core + tilted orbiting rune ring (clearly shootable & distinct from proximity mines!)
+  const crystalGroup = new THREE.Group();
+  crystalGroup.position.y = 0.78;
+  const crystalMat = createToonMat(pal.crystal, pal.em, 0.55);
+  let crystalMesh;
+  if (element === 'poison') {
+    const clusterGeo = cachedGeometry('trap_unstable_poison_core_v1', () =>
+      mergeParts([
+        { g: PRIM.ico0(), c: 0x4ae874, p: [0, 0, 0], s: [0.58, 0.58, 0.58] },
+        { g: PRIM.ico0(), c: 0xb75cff, p: [0.24, 0.18, 0.16], s: [0.28, 0.28, 0.28] },
+        { g: PRIM.ico0(), c: 0xb75cff, p: [-0.22, -0.14, -0.18], s: [0.26, 0.26, 0.26] },
+      ])
+    );
+    crystalMesh = addOutline(new THREE.Mesh(clusterGeo, createVertexToonMat(pal.em, 0.35)), 0.04, INK_HEX);
+  } else if (element === 'ice') {
+    crystalMesh = addOutline(new THREE.Mesh(PRIM.cyl(6), crystalMat), 0.042, INK_HEX);
+    crystalMesh.scale.set(0.46, 0.96, 0.46);
+  } else if (element === 'thunder') {
+    const boltGeo = cachedGeometry('trap_unstable_thunder_core_v1', () =>
+      mergeParts([
+        { g: PRIM.octa(), c: 0x4ceeff, p: [0, 0.12, 0], s: [0.46, 0.88, 0.46] },
+        { g: PRIM.octa(), c: 0xffe57f, p: [0, -0.18, 0], r: [0, Math.PI / 4, 0], s: [0.54, 0.48, 0.54] },
+      ])
+    );
+    crystalMesh = addOutline(new THREE.Mesh(boltGeo, createVertexToonMat(0xffe57f, 0.35)), 0.04, INK_HEX);
+  } else {
+    // Fire crystal: faceted flame octahedron + golden inner spire
+    const fireGeo = cachedGeometry('trap_unstable_fire_core_v1', () =>
+      mergeParts([
+        { g: PRIM.octa(), c: 0xff5400, p: [0, 0, 0], s: [0.54, 0.94, 0.54] },
+        { g: PRIM.cone(5), c: 0xffe066, p: [0, 0.26, 0], s: [0.34, 0.56, 0.34] },
+      ])
+    );
+    crystalMesh = addOutline(new THREE.Mesh(fireGeo, createVertexToonMat(0xff5400, 0.4)), 0.04, INK_HEX);
+  }
+
+  const orbitRingMat = new THREE.MeshBasicMaterial({ color: pal.ring });
+  const orbitRing = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.055, 5, 12), orbitRingMat), 0.025, INK_HEX);
+  orbitRing.rotation.x = Math.PI / 3;
+  crystalGroup.add(crystalMesh, orbitRing);
+  body.add(pedMesh, crystalGroup);
+
+  const auraMat = new THREE.MeshBasicMaterial({
+    color: pal.aura,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.04, 18), auraMat);
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.13;
+
+  const scorchMat = new THREE.MeshBasicMaterial({
+    color: pal.scorch,
+    transparent: true,
+    opacity: 0.46,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1.06, 12), scorchMat);
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.04;
+  scorch.visible = false;
+
+  const { hpBg, hpFill } = createTrapHpBar(1.62);
+  root.add(body, auraRing, scorch, hpBg);
+  return { root, body, crystalGroup, orbitRing, auraRing, auraMat, scorch, hpBg, hpFill };
+}
+
 // ==================== TRAP MANAGER ====================
 
 export class TrapManager {
@@ -1254,7 +1394,7 @@ export class TrapManager {
     const biome = getBiome(biomeIndex);
     const biomeTraps = biome?.signatureTraps || ['solar_obelisk', 'celestial_bolt'];
 
-    const generalTraps = ['spikes', 'dart_totem', 'explosive_rune'];
+    const generalTraps = ['spikes', 'dart_totem', 'explosive_rune', ...UNSTABLE_RUNE_TYPES];
 
     const placeByType = (t, spacing = 2.85) => {
       if (t === 'obsidian_saw') return tryPlaceSaw();
@@ -1263,9 +1403,10 @@ export class TrapManager {
     };
 
     if (roomNode.type === ROOM_TYPES.BOSS) {
-      // Boss Arena: 2 signature biome traps (+ extraTraps at Torment II/IV/V) placed away from boss center & doors
+      // Boss Arena: 2 signature biome traps + 1 tactical Unstable Rune (+ extraTraps at Torment II/IV/V)
       placeByType(biomeTraps[0]);
       placeByType(biomeTraps[1]);
+      placeByType(pickRandom(UNSTABLE_RUNE_TYPES));
       for (let e = 0; e < Math.min(2, extraTraps); e++) {
         placeByType(e % 2 === 0 ? pickRandom(generalTraps) : pickRandom(biomeTraps));
       }
@@ -1273,14 +1414,14 @@ export class TrapManager {
     }
 
     if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
-      // Cámara de Élites: dense trap gauntlet (6–7 base traps + Torment extraTraps) combining ALL general + biome traps!
+      // Cámara de Élites: dense trap gauntlet combining biome traps, classic traps & 2 Unstable Runes!
       const denseList = [
         biomeTraps[0],
         biomeTraps[1],
         'spikes',
         'dart_totem',
-        'explosive_rune',
-        pickRandom(biomeTraps),
+        pickRandom(UNSTABLE_RUNE_TYPES),
+        pickRandom(UNSTABLE_RUNE_TYPES),
       ];
       if (biomeIndex >= 1 || Math.random() < 0.65) {
         denseList.push(pickRandom([...generalTraps, ...biomeTraps]));
@@ -1294,11 +1435,11 @@ export class TrapManager {
       return specs;
     }
 
-    // Combat / Portal Room: 3 to 5 traps (+ Torment extraTraps) mixing BOTH biome traps + general traps!
+    // Combat / Portal Room: 3 to 5 traps mixing BOTH biome traps + general traps + guaranteed Unstable Rune!
     const desiredList = [
       biomeTraps[0],
       biomeTraps[1],
-      pickRandom(generalTraps),
+      pickRandom(UNSTABLE_RUNE_TYPES),
       pickRandom(generalTraps),
     ];
     if (biomeIndex >= 1 || Math.random() < 0.55) {
@@ -1353,6 +1494,10 @@ export class TrapManager {
     if (spec.type === 'spikes') parts = buildSpikesMesh();
     else if (spec.type === 'dart_totem') parts = buildDartTotemMesh(biomeIndex, trap.dir);
     else if (spec.type === 'explosive_rune') parts = buildExplosiveRuneMesh();
+    else if (spec.type === 'unstable_fire_rune') parts = buildUnstableRuneMesh('fire');
+    else if (spec.type === 'unstable_ice_rune') parts = buildUnstableRuneMesh('ice');
+    else if (spec.type === 'unstable_poison_rune') parts = buildUnstableRuneMesh('poison');
+    else if (spec.type === 'unstable_thunder_rune') parts = buildUnstableRuneMesh('thunder');
     else if (spec.type === 'solar_obelisk') parts = buildSolarObeliskMesh();
     else if (spec.type === 'celestial_bolt') parts = buildCelestialBoltMesh();
     else if (spec.type === 'blizzard_crystal') parts = buildBlizzardCrystalMesh();
@@ -1373,11 +1518,12 @@ export class TrapManager {
 
     // Restore destroyed / spent visual state cleanly
     if (!trap.alive) {
-      if ((trap.type === 'explosive_rune' || trap.type === 'emp_mine') && trap.spent) {
+      if ((trap.type === 'explosive_rune' || trap.type === 'emp_mine' || trap.type.startsWith('unstable_')) && trap.spent) {
         parts.body.visible = false;
-        parts.dangerRing.visible = false;
-        parts.blastPreview.visible = false;
-        parts.scorch.visible = true;
+        if (parts.dangerRing) parts.dangerRing.visible = false;
+        if (parts.blastPreview) parts.blastPreview.visible = false;
+        if (parts.auraRing) parts.auraRing.visible = false;
+        if (parts.scorch) parts.scorch.visible = true;
       } else {
         trap.mesh.visible = false;
       }
@@ -1404,7 +1550,10 @@ export class TrapManager {
     if (roll >= 0.65) return 0;
 
     const biome = getBiome(biomeIndex);
-    const biomeDestructibles = biome?.waveDestructibleTraps || ['dart_totem', 'explosive_rune'];
+    const biomeDestructibles = [
+      ...(biome?.waveDestructibleTraps || ['dart_totem', 'explosive_rune']),
+      ...UNSTABLE_RUNE_TYPES,
+    ];
 
     const desiredCount = Math.min(randInt(1, 2), maxCap - livingDestructible);
     const roomNode = dungeon.roomNode;
@@ -1531,17 +1680,19 @@ export class TrapManager {
         const fxCol =
           type === 'solar_obelisk'
             ? 0xffe066
-            : type === 'blizzard_crystal'
+            : type === 'blizzard_crystal' || type === 'unstable_ice_rune'
             ? 0x7ef5ff
             : type === 'cursed_tombstone'
             ? 0x5cf2c8
             : type === 'dual_laser_turret'
             ? 0xff4fd8
-            : type === 'emp_mine'
+            : type === 'emp_mine' || type === 'unstable_thunder_rune'
             ? 0x4ceeff
             : type === 'spore_pod'
             ? 0xa47bf5
-            : type === 'explosive_rune'
+            : type === 'unstable_poison_rune'
+            ? 0x56f07a
+            : type === 'explosive_rune' || type === 'unstable_fire_rune'
             ? 0xff5a36
             : 0xffb740;
         game.combat.spawnShockwave(trap.x, trap.z, 2.1, fxCol, 0.42);
@@ -1636,6 +1787,15 @@ export class TrapManager {
     game.sound.playHit();
     game.spawnFloatingText(trap.x, 1.5, trap.z, `${Math.round(dmg)}`, 'dmg');
 
+    // Damage-ONLY Unstable Runes: NEVER proximity-triggered — detonate ONLY when destroyed (hp <= 0)!
+    if (trap.type.startsWith('unstable_')) {
+      if (trap.hp <= 0) {
+        this._detonateUnstableRune(trap, game);
+        return true;
+      }
+      return false;
+    }
+
     // Shooting an Explosive Rune or Cyber EMP Mine immediately arms a quick detonation!
     if (trap.type === 'explosive_rune' || trap.type === 'emp_mine') {
       if (trap.hp <= 0) {
@@ -1683,6 +1843,118 @@ export class TrapManager {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Detonates one of the 4 damage-activated Unstable Runes (NEVER triggered by proximity!):
+   * - unstable_fire_rune:    knockback + Burn blast (3.1m) + persistent 6.0s Fire Pool (3.0m)
+   * - unstable_ice_rune:     instant Freeze close blast (2.85m) + 6 Ice Shards in 60° star (hitsAll, +1 Frost stack each)
+   * - unstable_poison_rune:  5.5s Poison Cloud (3.5m) applying 6.0s Poison + Friendly Fire to everyone around/entering
+   * - unstable_thunder_rune: 4.2s Thunder Storm field (4.6m) calling repeated sky-bolts (+1 Shock stack, 4 = Rooted!)
+   */
+  _detonateUnstableRune(trap, game) {
+    if (!trap.alive) return;
+    // Mark dead BEFORE triggering AoE so adjacent Unstable Runes can chain-detonate safely without recursion!
+    trap.alive = false;
+    trap.spent = true;
+    trap.state = 'spent';
+    const p = trap.parts;
+    if (p.body) p.body.visible = false;
+    if (p.auraRing) p.auraRing.visible = false;
+    if (p.hpBg) p.hpBg.visible = false;
+    if (p.scorch) p.scorch.visible = true;
+
+    const biomeIdx = this.biomeIndex || 0;
+
+    if (trap.type === 'unstable_fire_rune') {
+      game.sound.playExplosion(true);
+      game.spawnFloatingText(trap.x, 2.2, trap.z, '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
+      game.combat.explodeArea({
+        x: trap.x,
+        z: trap.z,
+        radius: 3.1,
+        damage: 46 + biomeIdx * 14,
+        color: 0xff5400,
+        destroyCrates: true,
+        hitsAll: true,
+        applyBurnDuration: 3.5,
+        knockback: 2.15,
+        critChance: 0.12,
+        critMult: 1.5,
+      });
+      game.combat.spawnHazardZone('fire', trap.x, trap.z, 3.0, 6.0);
+    } else if (trap.type === 'unstable_ice_rune') {
+      game.sound.playFreeze();
+      game.spawnFloatingText(trap.x, 2.2, trap.z, '❄️ ¡RUNA DE HIELO!', 'shield');
+      game.combat.explodeArea({
+        x: trap.x,
+        z: trap.z,
+        radius: 2.85,
+        damage: 28 + biomeIdx * 10,
+        color: 0x7ef5ff,
+        destroyCrates: true,
+        hitsAll: true,
+        forceFreeze: true,
+        critChance: 0.12,
+        critMult: 1.5,
+      });
+      // Fire 6 glacier ice spikes evenly in 6 directions (60° each) applying +1 Frost stack to anyone hit!
+      const shardSpeed = 12.6;
+      const shardDmg = 26 + biomeIdx * 8;
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        game.combat.spawnProjectile({
+          x: trap.x + Math.cos(ang) * 0.72,
+          z: trap.z + Math.sin(ang) * 0.72,
+          vx: Math.cos(ang) * shardSpeed,
+          vz: Math.sin(ang) * shardSpeed,
+          radius: 0.27,
+          life: 1.9,
+          fromPlayer: false,
+          hitsAll: true,
+          hitsEnemies: true,
+          damage: shardDmg,
+          slowDuration: 2.6,
+          frostStacks: 1,
+          color: 0x7ef5ff,
+          trailColor: 0xd9fbff,
+        });
+      }
+    } else if (trap.type === 'unstable_poison_rune') {
+      game.sound.playPoison();
+      game.spawnFloatingText(trap.x, 2.2, trap.z, '☠️ ¡RUNA DE VENENO!', 'heal');
+      game.combat.spawnShockwave(trap.x, trap.z, 3.6, 0x56f07a, 0.42);
+      game.combat.spawnParticles(trap.x, 0.9, trap.z, 0x56f07a, 18, 6.2, 1.15);
+      game.combat.spawnParticles(trap.x, 1.1, trap.z, 0xb75cff, 12, 5.4, 1.0);
+      // Immediately poison everyone in 3.6m and leave a lingering 5.5s Poison Cloud (6.0s Poison duration)
+      const player = game.player;
+      if (player && player.alive && dist2D(trap.x, trap.z, player.x, player.z) <= 3.6) {
+        player.applyPoison(6.0, game);
+      }
+      for (const c of game.combat.getLivingClones()) {
+        if (dist2D(trap.x, trap.z, c.x, c.z) <= 3.6) {
+          if (c.applyPoison) c.applyPoison(6.0, game);
+        }
+      }
+      for (const e of game.enemyManager.enemies) {
+        if (e.alive && dist2D(trap.x, trap.z, e.x, e.z) <= 3.6 + e.radius) {
+          if (e.applyPoison) e.applyPoison(6.0, game);
+        }
+      }
+      if (game.bossController.boss && game.bossController.boss.alive) {
+        const b = game.bossController.boss;
+        if (dist2D(trap.x, trap.z, b.x, b.z) <= 3.6 + b.radius) {
+          if (b.applyPoison) b.applyPoison(6.0, game);
+        }
+      }
+      game.combat.spawnHazardZone('poison', trap.x, trap.z, 3.5, 5.5);
+    } else if (trap.type === 'unstable_thunder_rune') {
+      game.sound.playThunderStrike(true);
+      game.spawnFloatingText(trap.x, 2.2, trap.z, '⚡ ¡RUNA DE TRUENO!', 'info');
+      game.combat.spawnShockwave(trap.x, trap.z, 4.6, 0x38d9ff, 0.44);
+      game.combat.spawnParticles(trap.x, 1.0, trap.z, 0xffe57f, 18, 6.8, 1.15);
+      game.combat.spawnHazardZone('thunder', trap.x, trap.z, 4.6, 4.2);
+    }
   }
 
   _detonateRune(trap, game) {
@@ -1734,6 +2006,7 @@ export class TrapManager {
       radius: 2.9,
       damage: dmg,
       stunDuration: 1.25,
+      applyShockStacks: 2,
       color: 0x4ceeff,
       destroyCrates: true,
       hitsAll: true,
@@ -1816,6 +2089,12 @@ export class TrapManager {
         case 'explosive_rune':
           this._updateExplosiveRune(tr, dt, time, player, targets, game);
           break;
+        case 'unstable_fire_rune':
+        case 'unstable_ice_rune':
+        case 'unstable_poison_rune':
+        case 'unstable_thunder_rune':
+          this._updateUnstableRune(tr, dt, time);
+          break;
         case 'solar_obelisk':
           this._updateSolarObelisk(tr, dt, time, player, targets, dungeon, game);
           break;
@@ -1856,11 +2135,30 @@ export class TrapManager {
     }
   }
 
-  _hurtClonesInRadius(x, z, radius, game) {
+  /**
+   * Unstable Runes idle animation ONLY — walking near or over them NEVER triggers them!
+   * They exclusively detonate when damaged/destroyed (`hp <= 0`) inside `damageTrap`.
+   */
+  _updateUnstableRune(tr, dt, time) {
+    const p = tr.parts;
+    if (p.crystalGroup) {
+      p.crystalGroup.rotation.y += dt * 1.9;
+      p.crystalGroup.position.y = 0.78 + Math.sin(time * 3.6 + tr.phase) * 0.11;
+    }
+    if (p.orbitRing) {
+      p.orbitRing.rotation.z += dt * 2.8;
+    }
+    if (p.auraMat) {
+      p.auraMat.opacity = 0.28 + Math.sin(time * 4.0 + tr.phase) * 0.16;
+    }
+  }
+
+  _hurtClonesInRadius(x, z, radius, game, onHitClone = null) {
     if (!game.combat || game.combat.clones.length === 0) return;
     for (const c of game.combat.getLivingClones()) {
       if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.45) {
         game.combat.damageClone(c, 1);
+        if (c.alive && onHitClone) onHitClone(c);
       }
     }
   }
@@ -2103,15 +2401,19 @@ export class TrapManager {
         game.combat.spawnParticles(tr.x, 1.0, tr.z, 0xe8ffff, 14, 7.0, 1.15);
         game.addShake(0.24);
 
-        // Apply strike impact to player, clones & enemies
+        // Apply strike impact + Shock stack to player, clones & enemies
         if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= tr.radius + 0.15) {
           player.takeHit(game, true);
+          player.applyShock(1, {}, game);
         }
-        this._hurtClonesInRadius(tr.x, tr.z, tr.radius + 0.15, game);
+        this._hurtClonesInRadius(tr.x, tr.z, tr.radius + 0.15, game, (c) => {
+          if (c.applyShock) c.applyShock(1, {}, game);
+        });
         for (const t of targets) {
           if (dist2D(tr.x, tr.z, t.x, t.z) <= tr.radius + t.radius) {
             this._hurtEnemy(t, 42, game, 0xffe57f);
             if (t.applyStun) t.applyStun(0.75);
+            if (t.alive && t.applyShock) t.applyShock(1, {}, game);
           }
         }
       }
@@ -2183,12 +2485,13 @@ export class TrapManager {
         );
       }
 
-      // Player inside toxic cloud: slows immediately; hurts if standing inside >= 0.75s!
+      // Player inside toxic cloud: slows immediately; applies Poison + hurts if standing inside >= 0.75s!
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 2.4) {
         player.applySlow(0.55);
         tr.playerCloudExposure += dt;
         if (tr.playerCloudExposure >= 0.75) {
           tr.playerCloudExposure = 0;
+          player.applyPoison(5.0, game);
           const res = player.takeHit(game, true);
           if (res.type !== 'ignored') {
             game.spawnFloatingText(player.x, 2.25, player.z, '¡ESPORAS!', 'dmg');
@@ -2198,10 +2501,11 @@ export class TrapManager {
         tr.playerCloudExposure = Math.max(0, tr.playerCloudExposure - dt * 1.5);
       }
 
-      // Enemies inside toxic cloud: slowed + periodic damage
+      // Enemies inside toxic cloud: slowed + poisoned + periodic damage
       for (const t of targets) {
         if (dist2D(tr.x, tr.z, t.x, t.z) <= 2.45 + t.radius) {
           if (t.applySlow) t.applySlow(1.2);
+          if (t.applyPoison) t.applyPoison(5.0, game);
           if (this._canHitEnemyCooldown(tr, t, 0.55)) {
             this._hurtEnemy(t, 15, game, 0xa47bf5);
           }
@@ -2340,12 +2644,15 @@ export class TrapManager {
 
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.22) {
         player.takeHit(game, true);
+        player.applyBurn(3.2, game);
       }
-      this._hurtClonesInRadius(tr.x, tr.z, 1.22, game);
+      this._hurtClonesInRadius(tr.x, tr.z, 1.22, game, (c) => {
+        if (c.applyBurn) c.applyBurn(3.2, game);
+      });
       for (const t of targets) {
         if (dist2D(tr.x, tr.z, t.x, t.z) <= 1.28 + t.radius * 0.5 && this._canHitEnemyCooldown(tr, t, 0.48)) {
           this._hurtEnemy(t, 36, game, 0xff6b2b);
-          if (t.applyBurn) t.applyBurn(2.8);
+          if (t.alive && t.applyBurn) t.applyBurn(3.5, game);
         }
       }
 
@@ -2439,17 +2746,16 @@ export class TrapManager {
         const frostRadius = 2.65;
         const frostDmg = 28 + this.biomeIndex * 8;
         if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= frostRadius) {
-          player.applySlow(1.45);
-          const res = player.takeHit(game, true);
-          if (res.type !== 'ignored') {
-            game.spawnFloatingText(player.x, 2.25, player.z, '❄ ¡CONGELADO!', 'info');
-          }
+          player.takeHit(game, true);
+          player.applyFrost(1, {}, game);
         }
-        this._hurtClonesInRadius(tr.x, tr.z, frostRadius, game);
+        this._hurtClonesInRadius(tr.x, tr.z, frostRadius, game, (c) => {
+          if (c.applyFrost) c.applyFrost(1, {}, game);
+        });
         for (const t of targets) {
           if (dist2D(tr.x, tr.z, t.x, t.z) <= frostRadius + t.radius) {
-            if (t.applySlow) t.applySlow(1.85);
             this._hurtEnemy(t, frostDmg, game, 0x7ef5ff, tr.x, tr.z);
+            if (t.alive && t.applyFrost) t.applyFrost(1, {}, game);
           }
         }
       }
@@ -2501,16 +2807,18 @@ export class TrapManager {
     } else if (tr.state === 'active') {
       tr.timer -= dt;
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.02) {
-        player.applySlow(1.1);
-        player.takeHit(game, true);
+        const res = player.takeHit(game, true);
+        if (res.type !== 'ignored') player.applyFrost(1, {}, game);
       }
-      this._hurtClonesInRadius(tr.x, tr.z, 1.02, game);
+      this._hurtClonesInRadius(tr.x, tr.z, 1.02, game, (c) => {
+        if (c.applyFrost) c.applyFrost(1, {}, game);
+      });
       const dmg = 30 + this.biomeIndex * 9;
       for (const t of targets) {
         if (!tr.hitSet.has(t) && dist2D(tr.x, tr.z, t.x, t.z) <= 1.08 + t.radius * 0.42) {
           tr.hitSet.add(t);
-          if (t.applySlow) t.applySlow(1.5);
           this._hurtEnemy(t, dmg, game, 0x7ef5ff, tr.x, tr.z);
+          if (t.alive && t.applyFrost) t.applyFrost(1, {}, game);
         }
       }
       if (tr.timer <= 0) {

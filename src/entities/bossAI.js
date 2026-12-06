@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { getBossDefinitionForBiome } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
+import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { dist2D, angleBetween, randRange } from '../core/math.js';
 
 export class BossController {
@@ -14,6 +15,10 @@ export class BossController {
 
   clear() {
     if (this.boss) {
+      if (this.boss.statusRig) {
+        disposeStatusVfxRig(this.boss.statusRig);
+        this.boss.statusRig = null;
+      }
       this.scene.remove(this.boss.model.root);
       if (this.boss.dashTelegraph) {
         this.scene.remove(this.boss.dashTelegraph);
@@ -32,6 +37,8 @@ export class BossController {
     const startX = 0;
     const startZ = 0;
     model.root.position.set(startX, 0, startZ);
+    const statusRig = createStatusVfxRig(2.15);
+    model.root.add(statusRig.root);
     this.scene.add(model.root);
 
     // Readable glowing floor trajectory lane before solar_dash / infernal_dash!
@@ -55,6 +62,7 @@ export class BossController {
     this.boss = {
       def,
       model,
+      statusRig,
       dashTelegraph,
       isBoss: true,
       alive: true,
@@ -78,6 +86,16 @@ export class BossController {
       slowTimer: 0,
       burnTimer: 0,
       burnTick: 0,
+      frostStacks: 0,
+      frostDecayTimer: 0,
+      freezeTimer: 0,
+      freezeImmuneTimer: 0,
+      poisonTimer: 0,
+      poisonTick: 0,
+      shockStacks: 0,
+      shockDecayTimer: 0,
+      rootTimer: 0,
+      rootImmuneTimer: 0,
       shadowMarkTimer: 0,
       animTime: 0,
       activePattern: null,
@@ -87,10 +105,80 @@ export class BossController {
         this.stunTimer = Math.max(this.stunTimer, duration * 0.35);
       },
       applySlow(duration) {
-        this.slowTimer = Math.max(this.slowTimer, duration * 0.5);
+        this.slowTimer = Math.max(this.slowTimer, duration * 0.55);
       },
-      applyBurn(duration) {
+      applyBurn(duration = 3.5, game = null) {
+        if (!this.alive) return;
+        const wasBurning = this.burnTimer > 0;
         this.burnTimer = Math.max(this.burnTimer, duration);
+        if (!wasBurning) {
+          this.burnTick = 0.6;
+          if (game) game.combat.spawnParticles(this.x, 1.8, this.z, 0xff6b2b, 7, 4.5, 1.0);
+        }
+      },
+      applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.4, freezeDuration = 0.95 } = {}, game = null) {
+        if (!this.alive) return false;
+        this.slowTimer = Math.max(this.slowTimer, slowDuration * 0.6);
+        if (this.freezeTimer > 0) return false;
+        const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3);
+        if (shouldFreeze && (forceFreeze || this.freezeImmuneTimer <= 0)) {
+          this.frostStacks = 0;
+          this.frostDecayTimer = 0;
+          this.freezeTimer = Math.max(this.freezeTimer, Math.min(1.15, freezeDuration));
+          this.freezeImmuneTimer = this.freezeTimer + 3.4;
+          if (this.dashTelegraph) this.dashTelegraph.visible = false;
+          this.dashWindup = 0;
+          this.dashRemaining = 0;
+          if (game) {
+            game.sound.playFreeze();
+            game.combat.spawnShockwave(this.x, this.z, 3.2, 0x7ef5ff, 0.34);
+            game.combat.spawnParticles(this.x, 1.8, this.z, 0xb8f8ff, 14, 6.2, 1.15);
+            game.spawnFloatingText(this.x, 3.3, this.z, '🧊 ¡CONGELADO!', 'shield');
+          }
+          return true;
+        }
+        this.frostStacks = Math.min(2, this.frostStacks + stacks);
+        this.frostDecayTimer = 5.0;
+        if (game) game.combat.spawnParticles(this.x, 1.6, this.z, 0x7ef5ff, 5, 3.8, 0.9);
+        return false;
+      },
+      applyPoison(duration = 6.0, game = null) {
+        if (!this.alive) return;
+        const wasPoisoned = this.poisonTimer > 0;
+        this.poisonTimer = Math.max(this.poisonTimer, duration);
+        if (!wasPoisoned) {
+          this.poisonTick = 0.65;
+          if (game) {
+            game.sound.playPoison();
+            game.combat.spawnParticles(this.x, 1.9, this.z, 0x56f07a, 10, 4.8, 1.0);
+            game.spawnFloatingText(this.x, 3.3, this.z, '☠️ ¡ENVENENADO!', 'heal');
+          }
+        }
+      },
+      applyShock(stacks = 1, { forceRoot = false, rootDuration = 0.85 } = {}, game = null) {
+        if (!this.alive) return false;
+        if (this.rootTimer > 0) return false;
+        const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
+        if (shouldRoot && (forceRoot || this.rootImmuneTimer <= 0)) {
+          this.shockStacks = 0;
+          this.shockDecayTimer = 0;
+          this.rootTimer = Math.max(this.rootTimer, Math.min(1.0, rootDuration));
+          this.rootImmuneTimer = this.rootTimer + 3.0;
+          if (this.dashTelegraph) this.dashTelegraph.visible = false;
+          this.dashWindup = 0;
+          this.dashRemaining = 0;
+          if (game) {
+            game.sound.playRoot();
+            game.combat.spawnShockwave(this.x, this.z, 3.2, 0x4ceeff, 0.34);
+            game.combat.spawnParticles(this.x, 1.1, this.z, 0xffe57f, 14, 6.2, 1.1);
+            game.spawnFloatingText(this.x, 3.3, this.z, '⚡ ¡ROOTEADO!', 'info');
+          }
+          return true;
+        }
+        this.shockStacks = Math.min(3, this.shockStacks + stacks);
+        this.shockDecayTimer = 5.5;
+        if (game) game.combat.spawnParticles(this.x, 1.6, this.z, 0x4ceeff, 5, 4.2, 0.85);
+        return false;
       },
       applyShadowMark(duration) {
         this.shadowMarkTimer = Math.max(this.shadowMarkTimer, duration);
@@ -131,6 +219,10 @@ export class BossController {
       b.alive = false;
       if (b.dashTelegraph) b.dashTelegraph.visible = false;
       game.onBossDefeated(b);
+      if (b.statusRig) {
+        disposeStatusVfxRig(b.statusRig);
+        b.statusRig = null;
+      }
       this.scene.remove(b.model.root);
       if (b.dashTelegraph) {
         this.scene.remove(b.dashTelegraph);
@@ -163,15 +255,50 @@ export class BossController {
       b.model.body.scale.setScalar(1);
     }
 
+    // Status decay & immunity timers
+    if (b.freezeImmuneTimer > 0) b.freezeImmuneTimer = Math.max(0, b.freezeImmuneTimer - dt);
+    if (b.rootImmuneTimer > 0) b.rootImmuneTimer = Math.max(0, b.rootImmuneTimer - dt);
+    if (b.frostDecayTimer > 0) {
+      b.frostDecayTimer -= dt;
+      if (b.frostDecayTimer <= 0) b.frostStacks = 0;
+    }
+    if (b.shockDecayTimer > 0) {
+      b.shockDecayTimer -= dt;
+      if (b.shockDecayTimer <= 0) b.shockStacks = 0;
+    }
+
+    // Burn DoT (10 dmg every 0.6s)
     if (b.burnTimer > 0) {
-      b.burnTimer -= dt;
+      b.burnTimer = Math.max(0, b.burnTimer - dt);
       b.burnTick -= dt;
       if (b.burnTick <= 0) {
         b.burnTick = 0.6;
-        b.takeDamage(8, game);
-        game.spawnFloatingText(b.x, 2.8, b.z, '8', 'dmg');
+        b.takeDamage(10, game);
+        game.spawnFloatingText(b.x, 2.9, b.z, '🔥 10', 'dmg');
         if (!b.alive) return;
       }
+    }
+
+    // Poison DoT (9 dmg every 0.65s + boss shots gain hitsEnemies friendly fire against own minions!)
+    if (b.poisonTimer > 0) {
+      b.poisonTimer = Math.max(0, b.poisonTimer - dt);
+      b.poisonTick -= dt;
+      if (b.poisonTick <= 0) {
+        b.poisonTick = 0.65;
+        b.takeDamage(9, game);
+        game.spawnFloatingText(b.x, 3.05, b.z, '☠️ 9', 'heal');
+        if (!b.alive) return;
+      }
+    }
+
+    // Animate 3D status overlays
+    updateStatusVfxRig(b.statusRig, b, dt, b.animTime);
+
+    // FROZEN: completely immobilized & cannot fire, but STILL takes full damage!
+    if (b.freezeTimer > 0) {
+      b.freezeTimer = Math.max(0, b.freezeTimer - dt);
+      b.model.root.position.set(b.x, 0, b.z);
+      return;
     }
 
     // Orbiters & hover animation
@@ -183,7 +310,10 @@ export class BossController {
       return;
     }
 
-    const slowMult = b.slowTimer > 0 ? 0.68 : 1.0;
+    const isRooted = b.rootTimer > 0;
+    if (isRooted) b.rootTimer = Math.max(0, b.rootTimer - dt);
+
+    const slowMult = b.slowTimer > 0 || b.frostStacks > 0 ? (b.frostStacks >= 2 ? 0.56 : 0.68) : 1.0;
     if (b.slowTimer > 0) b.slowTimer -= dt;
 
     const phaseSpeed = 1 + (b.phase - 1) * 0.22;
@@ -202,8 +332,8 @@ export class BossController {
       }
     }
 
-    // Readable Dash Windup Telegraph (0.42s red-gold floor lane before rocket dash!)
-    if (b.dashWindup > 0 && b.dashVec) {
+    // Readable Dash Windup Telegraph (blocked while Rooted!)
+    if (!isRooted && b.dashWindup > 0 && b.dashVec) {
       b.dashWindup -= dt;
       if (b.dashTelegraph) {
         b.dashTelegraph.visible = true;
@@ -224,8 +354,8 @@ export class BossController {
       return;
     }
 
-    // Active Dash Movement
-    if (b.dashRemaining > 0 && b.dashVec) {
+    // Active Dash Movement (cancelled if Rooted!)
+    if (!isRooted && b.dashRemaining > 0 && b.dashVec) {
       b.dashRemaining -= dt;
       b.x += b.dashVec.x * dt * slowMult;
       b.z += b.dashVec.z * dt * slowMult;
@@ -245,6 +375,8 @@ export class BossController {
             radius: 0.26,
             life: 2.0,
             fromPlayer: false,
+            hitsEnemies: b.poisonTimer > 0,
+            shooterRef: b,
             color: b.def.bulletColor,
             trailColor: b.def.accentHex,
           });
@@ -254,16 +386,16 @@ export class BossController {
       return;
     }
 
-    // Standard boss drift toward comfortable arena distance
+    // Standard boss drift toward comfortable arena distance (blocked while Rooted, but boss still fires!)
     const dist = dist2D(b.x, b.z, player.x, player.z);
-    if (dist > 6.5) {
+    if (!isRooted && dist > 6.5) {
       const spd = b.def.speed * slowMult * phaseSpeed * 0.72;
       b.x += Math.cos(angleToPlayer) * spd * dt;
       b.z += Math.sin(angleToPlayer) * spd * dt;
       dungeon.resolveEntityCollision(b, b.radius);
     }
 
-    // Pattern Execution & Scheduling
+    // Pattern Execution & Scheduling (still fires while Rooted!)
     if (b.subTicksLeft > 0) {
       b.attackSubTimer -= dt;
       if (b.attackSubTimer <= 0) {
@@ -415,6 +547,8 @@ export class BossController {
         flightTime: 0.78,
         color: pat === 'plasma_barrage' ? 0xff4fd8 : 0xff3b00,
         isEnemy: true,
+        leavesEmbers: pat === 'meteor_barrage',
+        shockStacks: pat === 'plasma_barrage' ? 1 : 0,
       });
       game.sound.playBombLaunch();
     }
@@ -428,6 +562,10 @@ export class BossController {
   }
 
   _spawnBossBullet(b, angle, speed, game, overrideColor = null) {
+    const pat = b.activePattern;
+    const frostStacks = pat === 'frost_spiral' || pat === 'blizzard_ring' ? 1 : 0;
+    const poisonDuration = pat === 'toxic_ring' ? 4.5 : 0;
+    const shockStacks = pat === 'nova_spiral' || pat === 'crossfire_curtain' ? 1 : 0;
     game.combat.spawnProjectile({
       x: b.x + Math.cos(angle) * 1.1,
       z: b.z + Math.sin(angle) * 1.1,
@@ -436,6 +574,11 @@ export class BossController {
       radius: 0.28,
       life: 3.0,
       fromPlayer: false,
+      hitsEnemies: b.poisonTimer > 0,
+      shooterRef: b,
+      frostStacks,
+      poisonDuration,
+      shockStacks,
       color: overrideColor || b.def.bulletColor,
       trailColor: b.def.accentHex,
     });

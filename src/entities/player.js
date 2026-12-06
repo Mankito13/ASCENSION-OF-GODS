@@ -6,6 +6,7 @@ import { PLAYER_CONFIG } from '../core/constants.js';
 import { getGodStatsAtLevel } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
+import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { clamp, angleBetween, angleDiff } from '../core/math.js';
 
 export class Player {
@@ -62,6 +63,21 @@ export class Player {
     this.staticChargeHits = 0;
     this.staticHasteTimer = 0;
     this.hasActiveClones = false;
+
+    // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
+    this.burnTimer = 0;
+    this.burnTick = 0;
+    this.frostStacks = 0;
+    this.frostDecayTimer = 0;
+    this.freezeTimer = 0;
+    this.freezeImmuneTimer = 0;
+    this.poisonTimer = 0;
+    this.poisonTick = 0;
+    this.shockStacks = 0;
+    this.shockDecayTimer = 0;
+    this.rootTimer = 0;
+    this.rootImmuneTimer = 0;
+    this.statusRig = null;
 
     // Run-Only Divine Blessings
     this.blessings = [];
@@ -205,6 +221,7 @@ export class Player {
     this.staticChargeHits = 0;
     this.staticHasteTimer = 0;
     this.hasActiveClones = false;
+    this.clearStatuses();
 
     this.alive = true;
     this.defeatAnimTimer = 0;
@@ -215,15 +232,39 @@ export class Player {
     this.weapons = [getStarterWeapon(godId, weaponUpgraded), null];
     this.activeSlot = 0;
 
+    // Dispose prior status rig if reinitializing a run
+    if (this.statusRig) {
+      disposeStatusVfxRig(this.statusRig);
+      this.statusRig = null;
+    }
+
     // Build 3D model (Base or Supreme Ascended Form!)
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
     this.model = createGodModel(godId, this.ascended);
     this.group.add(this.model.root);
+    this.statusRig = createStatusVfxRig(1.08);
+    this.group.add(this.statusRig.root);
     this._refreshWeaponVisual();
     this.group.position.set(this.x, 0, this.z);
     this.group.visible = true;
+  }
+
+  clearStatuses() {
+    this.burnTimer = 0;
+    this.burnTick = 0;
+    this.frostStacks = 0;
+    this.frostDecayTimer = 0;
+    this.freezeTimer = 0;
+    this.freezeImmuneTimer = 0;
+    this.poisonTimer = 0;
+    this.poisonTick = 0;
+    this.shockStacks = 0;
+    this.shockDecayTimer = 0;
+    this.rootTimer = 0;
+    this.rootImmuneTimer = 0;
+    this.slowTimer = 0;
   }
 
   get fireCooldown() {
@@ -363,7 +404,163 @@ export class Player {
     this.slowTimer = Math.max(this.slowTimer, duration);
   }
 
+  applyBurn(duration = 3.5, game = null) {
+    if (!this.alive || this.leapState || this.dashState) return;
+    const wasBurning = this.burnTimer > 0;
+    this.burnTimer = Math.max(this.burnTimer, duration);
+    if (!wasBurning) {
+      this.burnTick = 1.5;
+      if (game) {
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0xff6b2b, 6, 4.0, 0.85);
+        game.spawnFloatingText(this.x, 2.15, this.z, '🔥 ¡QUEMADO!', 'player-dmg');
+      }
+    }
+  }
+
+  applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.6, freezeDuration = 1.35 } = {}, game = null) {
+    if (!this.alive || this.leapState || this.dashState) return false;
+    this.slowTimer = Math.max(this.slowTimer, slowDuration);
+    if (this.freezeTimer > 0) return false;
+
+    const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3);
+    if (shouldFreeze && (forceFreeze || this.freezeImmuneTimer <= 0)) {
+      this.frostStacks = 0;
+      this.frostDecayTimer = 0;
+      this.freezeTimer = Math.max(this.freezeTimer, freezeDuration);
+      this.freezeImmuneTimer = freezeDuration + 2.4;
+      if (game) {
+        game.sound.playFreeze();
+        game.addShake(0.28);
+        game.combat.spawnShockwave(this.x, this.z, 1.9, 0x7ef5ff, 0.30);
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0xb8f8ff, 12, 5.4, 0.95);
+        game.spawnFloatingText(this.x, 2.2, this.z, '🧊 ¡CONGELADO!', 'shield');
+      }
+      return true;
+    }
+
+    this.frostStacks = Math.min(2, this.frostStacks + stacks);
+    this.frostDecayTimer = 5.0;
+    if (game) {
+      game.combat.spawnParticles(this.x, 0.95, this.z, 0x7ef5ff, 5, 3.2, 0.78);
+      game.spawnFloatingText(this.x, 2.1, this.z, `❄️ ESCARCHA ${this.frostStacks}/3`, 'shield');
+    }
+    return false;
+  }
+
+  applyPoison(duration = 6.0, game = null) {
+    if (!this.alive || this.leapState || this.dashState) return;
+    const wasPoisoned = this.poisonTimer > 0;
+    this.poisonTimer = Math.max(this.poisonTimer, duration);
+    if (!wasPoisoned) {
+      this.poisonTick = 1.8;
+      if (game) {
+        game.sound.playPoison();
+        game.combat.spawnParticles(this.x, 1.1, this.z, 0x56f07a, 8, 4.2, 0.9);
+        game.spawnFloatingText(this.x, 2.2, this.z, '☠️ ¡ENVENENADO!', 'heal');
+      }
+    }
+  }
+
+  applyShock(stacks = 1, { forceRoot = false, rootDuration = 1.15 } = {}, game = null) {
+    if (!this.alive || this.leapState || this.dashState) return false;
+    if (this.rootTimer > 0) return false;
+
+    const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
+    if (shouldRoot && (forceRoot || this.rootImmuneTimer <= 0)) {
+      this.shockStacks = 0;
+      this.shockDecayTimer = 0;
+      this.rootTimer = Math.max(this.rootTimer, rootDuration);
+      this.rootImmuneTimer = rootDuration + 2.2;
+      if (game) {
+        game.sound.playRoot();
+        game.addShake(0.24);
+        game.combat.spawnShockwave(this.x, this.z, 1.95, 0x4ceeff, 0.30);
+        game.combat.spawnParticles(this.x, 0.7, this.z, 0xffe57f, 12, 5.4, 0.9);
+        game.spawnFloatingText(this.x, 2.2, this.z, '⚡ ¡ROOTEADO!', 'info');
+      }
+      return true;
+    }
+
+    this.shockStacks = Math.min(3, this.shockStacks + stacks);
+    this.shockDecayTimer = 5.5;
+    if (game) {
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0x4ceeff, 5, 3.6, 0.75);
+      game.spawnFloatingText(this.x, 2.1, this.z, `⚡ CARGA ${this.shockStacks}/4`, 'info');
+    }
+    return false;
+  }
+
+  /**
+   * Moderate Status DoT ticks for Player:
+   * - 'burn': -1 discrete hit every 1.5s (Shield absorbs first, then HP; bypasses projectile invulnTimer).
+   * - 'poison': -1 Shield ONLY every 1.8s when shield > 0 (never kills HP directly; enables Friendly Fire vs allies!).
+   */
+  takeStatusHit(game, kind = 'burn') {
+    if (!this.alive) return { type: 'ignored' };
+
+    if (kind === 'poison') {
+      if (this.shield > 0) {
+        this.shield -= 1;
+        this.timeSinceDamage = 0;
+        this.shieldRegenAccum = 0;
+        this.hitFlashTimer = 0.1;
+        setHitFlash(this.model.bodyGroup, true);
+        if (this.shield === 0) {
+          game.sound.playShieldBreak();
+          game.addShake(0.32);
+          if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
+          game.spawnFloatingText(this.x, 2.05, this.z, '☠️ ¡ESCUDO ROTO!', 'heal');
+        } else {
+          game.sound.playShieldDamage();
+          game.spawnFloatingText(this.x, 1.95, this.z, '☠️ -1 ESCUDO', 'heal');
+        }
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x56f07a, 8, 4.2, 0.85);
+        return { type: 'shield' };
+      }
+      // Shield is already 0: Poison never kills HP directly, just keeps toxic pressure & friendly fire active
+      game.combat.spawnParticles(this.x, 1.05, this.z, 0x70ff7a, 5, 3.0, 0.75);
+      return { type: 'ignored' };
+    }
+
+    // Burn DoT tick: Shield first, then HP
+    this.timeSinceDamage = 0;
+    this.shieldRegenAccum = 0;
+    this.hitFlashTimer = 0.12;
+    setHitFlash(this.model.bodyGroup, true);
+
+    if (this.shield > 0) {
+      this.shield -= 1;
+      if (this.shield === 0) {
+        game.sound.playShieldBreak();
+        game.addShake(0.38);
+        if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
+        game.spawnFloatingText(this.x, 2.05, this.z, '🔥 ¡ESCUDO ROTO!', 'player-dmg');
+      } else {
+        game.sound.playShieldDamage();
+        game.spawnFloatingText(this.x, 1.95, this.z, '🔥 -1 ESCUDO', 'player-dmg');
+      }
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0xff7b29, 9, 4.8, 0.9);
+      return { type: 'shield' };
+    }
+
+    this.hp = Math.max(0, this.hp - 1);
+    game.sound.playLifeDamage();
+    game.addShake(0.45);
+    game.triggerDamageVignette();
+    game.spawnFloatingText(this.x, 2.0, this.z, '🔥 -1 VIDA', 'player-dmg');
+    game.combat.spawnParticles(this.x, 1.0, this.z, 0xff5400, 12, 5.5, 0.95);
+
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.defeatAnimTimer = 0.01;
+      this.hidePreviews();
+      return { type: 'dead' };
+    }
+    return { type: 'hp' };
+  }
+
   getMoveSpeed(inBush = false) {
+    if (this.freezeTimer > 0 || this.rootTimer > 0) return 0;
     let spd = this.godConfig.stats.speed;
     if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
       spd *= 1.28;
@@ -374,7 +571,9 @@ export class Player {
     if (this.hasBlessing('wind_strider')) {
       spd *= 1.18;
     }
-    if (this.slowTimer > 0) {
+    if (this.frostStacks > 0) {
+      spd *= this.frostStacks >= 2 ? 0.56 : 0.72;
+    } else if (this.slowTimer > 0) {
       spd *= 0.54;
     }
     return spd;
@@ -481,6 +680,7 @@ export class Player {
 
     if (!this.alive) {
       this.defeatAnimTimer += dt;
+      if (this.statusRig) this.statusRig.root.visible = false;
       if (this.model) {
         const t = Math.min(1, this.defeatAnimTimer / 0.65);
         this.model.bodyGroup.rotation.x = -t * (Math.PI / 2);
@@ -489,6 +689,7 @@ export class Player {
       }
       return;
     }
+    if (this.statusRig) this.statusRig.root.visible = true;
 
     // Cooldowns & timers (both weapon slots tick independently so quick-swapping never bypasses cooldown!)
     for (let s = 0; s < 2; s++) {
@@ -504,6 +705,37 @@ export class Player {
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
+
+    // Unified 4 Elemental Status Timers & DoT Ticks
+    if (this.freezeImmuneTimer > 0) this.freezeImmuneTimer = Math.max(0, this.freezeImmuneTimer - dt);
+    if (this.rootImmuneTimer > 0) this.rootImmuneTimer = Math.max(0, this.rootImmuneTimer - dt);
+    if (this.frostDecayTimer > 0) {
+      this.frostDecayTimer -= dt;
+      if (this.frostDecayTimer <= 0) this.frostStacks = 0;
+    }
+    if (this.shockDecayTimer > 0) {
+      this.shockDecayTimer -= dt;
+      if (this.shockDecayTimer <= 0) this.shockStacks = 0;
+    }
+    if (this.burnTimer > 0) {
+      this.burnTimer = Math.max(0, this.burnTimer - dt);
+      this.burnTick -= dt;
+      if (this.burnTick <= 0) {
+        this.burnTick = 1.5;
+        this.takeStatusHit(game, 'burn');
+        if (!this.alive) return;
+      }
+    }
+    if (this.poisonTimer > 0) {
+      this.poisonTimer = Math.max(0, this.poisonTimer - dt);
+      this.poisonTick -= dt;
+      if (this.poisonTick <= 0) {
+        this.poisonTick = 1.8;
+        this.takeStatusHit(game, 'poison');
+      }
+    }
+    if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
 
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
@@ -532,7 +764,12 @@ export class Player {
     const regenDelay = (baseDelay + tormentBonus) * aegisFactor;
     const regenInterval = PLAYER_CONFIG.SHIELD_REGEN_INTERVAL * aegisFactor;
 
-    if (this.shield < this.maxShield && this.timeSinceDamage >= regenDelay) {
+    if (
+      this.shield < this.maxShield &&
+      this.timeSinceDamage >= regenDelay &&
+      this.burnTimer <= 0 &&
+      this.poisonTimer <= 0
+    ) {
       this.shieldRegenAccum += dt;
       if (this.shieldRegenAccum >= regenInterval) {
         this.shieldRegenAccum = 0;
@@ -568,11 +805,17 @@ export class Player {
     // Nyxario Passive ("Eco del Velo"): track whether any shadow clone is alive for +12% speed & +10% fire rate
     this.hasActiveClones = this.godId === 'nyxario' && game.combat.getActiveCloneCount() > 0;
 
+    const isFrozen = this.freezeTimer > 0;
+    const isRooted = this.rootTimer > 0;
+
     // Handle active special movement abilities (Kronar Leap or Zephyrion Dash)
     if (this.leapState) {
       this._updateKronarLeap(dt, dungeon, game);
     } else if (this.dashState) {
       this._updateZephyrDash(dt, dungeon, enemies, boss, game);
+    } else if (isFrozen || isRooted) {
+      // Both Freeze and Root block movement completely!
+      this.walkCycle = 0;
     } else {
       // Standard free sliding movement
       const moveVec = { x: 0, z: 0 };
@@ -626,30 +869,34 @@ export class Player {
       this.lockReticle.visible = false;
     }
 
-    this._updateGroundPreview(input.manualAimActive, activeWeapon);
+    this._updateGroundPreview(input.manualAimActive && !isFrozen, activeWeapon);
 
-    // Smoothly turn character toward aimAngle
-    const diff = angleDiff(this.facingAngle, this.aimAngle);
-    this.facingAngle += diff * Math.min(1, dt * 18);
-
-    // Weapon Swap
-    if (input.requestSlot !== null && input.requestSlot !== undefined) {
-      if (this.swapWeapon(input.requestSlot)) game.sound.playWeaponSwap();
-    } else if (input.swapPressed) {
-      if (this.swapWeapon()) game.sound.playWeaponSwap();
+    // Smoothly turn character toward aimAngle (still allowed while Rooted; locked while Frozen!)
+    if (!isFrozen) {
+      const diff = angleDiff(this.facingAngle, this.aimAngle);
+      this.facingAngle += diff * Math.min(1, dt * 18);
     }
 
-    // Attack Trigger (per-slot independent cooldown + tactile weapon recoil + 0-mana emergency melee)
+    // Weapon Swap (blocked while Frozen, allowed while Rooted!)
+    if (!isFrozen) {
+      if (input.requestSlot !== null && input.requestSlot !== undefined) {
+        if (this.swapWeapon(input.requestSlot)) game.sound.playWeaponSwap();
+      } else if (input.swapPressed) {
+        if (this.swapWeapon()) game.sound.playWeaponSwap();
+      }
+    }
+
+    // Attack Trigger: BLOCKED while Frozen; ALLOWED while Rooted!
     const fireWeapon = this.getActiveWeapon();
-    if (!this.leapState && !this.dashState && input.isFiring() && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
+    if (!isFrozen && !this.leapState && !this.dashState && input.isFiring() && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
       const fireResult = game.combat.firePlayerWeapon(this, fireWeapon, this.aimAngle, this.aimTargetPos);
       if (fireResult === 'weapon') {
         const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
         this.slotCooldowns[this.activeSlot] = cd;
         this.slotMaxCooldowns[this.activeSlot] = cd;
         this.attackAnimTimer = Math.min(0.2, cd * 0.55);
-        // Subtle tactile recoil pushback on heavy/high-impact weapons
-        if (fireWeapon.recoil && fireWeapon.recoil > 0) {
+        // Subtle tactile recoil pushback on heavy/high-impact weapons (suppressed while Rooted!)
+        if (!isRooted && fireWeapon.recoil && fireWeapon.recoil > 0) {
           this.x -= Math.cos(this.aimAngle) * fireWeapon.recoil;
           this.z -= Math.sin(this.aimAngle) * fireWeapon.recoil;
           dungeon.resolveEntityCollision(this, this.radius);
@@ -662,12 +909,12 @@ export class Player {
       }
     }
 
-    // Divine Ability Trigger
-    if (!this.leapState && !this.dashState && input.abilityPressed) {
+    // Divine Ability Trigger (blocked while Frozen; movement abilities blocked while Rooted inside _tryCastAbility!)
+    if (!isFrozen && !this.leapState && !this.dashState && input.abilityPressed) {
       this._tryCastAbility(input, dungeon, game);
     }
 
-    // Procedural Character Animation
+    // Procedural Character Animation + 3D Status VFX Rig
     this._updateVisuals(dt);
   }
 
@@ -749,6 +996,10 @@ export class Player {
 
   _tryCastAbility(input, dungeon, game) {
     const ab = this.godConfig.ability;
+    if (this.rootTimer > 0 && (this.godId === 'kronar' || this.godId === 'zephyrion')) {
+      game.spawnFloatingText(this.x, 2.1, this.z, '⚡ ¡ROOTEADO!', 'info');
+      return;
+    }
     if (this.abilityCooldown > 0) {
       game.spawnFloatingText(this.x, 2.0, this.z, `Recarga: ${this.abilityCooldown.toFixed(1)}s`, 'info');
       return;
@@ -984,15 +1235,22 @@ export class Player {
       this.model.bodyGroup.visible = true;
     }
 
-    // Idle & Walk bounce procedural animation
+    // Idle & Walk bounce procedural animation (frozen solid when freezeTimer > 0)
     if (!this.leapState) {
-      const bounce = this.walkCycle > 0
-        ? Math.abs(Math.sin(this.walkCycle)) * 0.18
-        : Math.sin(this.animTime * 3.2) * 0.04;
-      this.model.bodyGroup.position.y = bounce;
-      this.model.bodyGroup.rotation.z = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.08 : 0;
-      this.model.leftLeg.rotation.x = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.55 : 0;
-      this.model.rightLeg.rotation.x = this.walkCycle > 0 ? -Math.sin(this.walkCycle) * 0.55 : 0;
+      if (this.freezeTimer > 0) {
+        this.model.bodyGroup.position.y = 0;
+        this.model.bodyGroup.rotation.z = 0;
+        this.model.leftLeg.rotation.x = 0;
+        this.model.rightLeg.rotation.x = 0;
+      } else {
+        const bounce = this.walkCycle > 0
+          ? Math.abs(Math.sin(this.walkCycle)) * 0.18
+          : Math.sin(this.animTime * 3.2) * 0.04;
+        this.model.bodyGroup.position.y = bounce;
+        this.model.bodyGroup.rotation.z = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.08 : 0;
+        this.model.leftLeg.rotation.x = this.walkCycle > 0 ? Math.sin(this.walkCycle) * 0.55 : 0;
+        this.model.rightLeg.rotation.x = this.walkCycle > 0 ? -Math.sin(this.walkCycle) * 0.55 : 0;
+      }
     }
 
     // Smooth rotation of Ascended Divine Halo on back
@@ -1024,5 +1282,8 @@ export class Player {
       const pulse = 0.95 + Math.sin(this.animTime * 5.0) * 0.1;
       this.model.auraRing.scale.setScalar(pulse);
     }
+
+    // Unified 3D elemental status overlays
+    updateStatusVfxRig(this.statusRig, this, dt, this.animTime);
   }
 }

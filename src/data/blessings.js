@@ -44,8 +44,8 @@ export const BLESSINGS_DATA = {
     icon: '⚡',
     rarity: 'epic',
     accentColor: '#ffe066',
-    shortDesc: '+8% Crít. y rayo encadenado',
-    desc: 'Otorga +8% de probabilidad crítica y cada golpe crítico dispara un rayo a un enemigo cercano (60% daño).',
+    shortDesc: '+8% Crít., rayo encadenado y Carga ⚡',
+    desc: 'Otorga +8% prob. crítica y cada crítico dispara un rayo encadenado (60% daño) que aplica Carga Eléctrica (4 cargas = Rootea).',
   },
   pyro_demise: {
     id: 'pyro_demise',
@@ -53,8 +53,8 @@ export const BLESSINGS_DATA = {
     icon: '💥',
     rarity: 'epic',
     accentColor: '#ff7b3b',
-    shortDesc: 'Enemigos explotan al morir',
-    desc: 'Los enemigos derrotados detonan en una explosión de fuego (radio 2.6m, 38 daño) que daña a cercanos.',
+    shortDesc: 'Explosión ígnea y Quemadura 🔥 al morir',
+    desc: 'Los enemigos derrotados detonan en fuego (radio 2.6m, 38 daño) y aplican Quemadura durante 3.5s a los cercanos.',
   },
   ricochet_bless: {
     id: 'ricochet_bless',

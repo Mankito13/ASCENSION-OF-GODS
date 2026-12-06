@@ -33,25 +33,31 @@
   - **Sala del Desafío de Sangre (`CHALLENGE`, 54% por piso)**: arena especial independiente que sella las puertas al entrar para enfrentar **`2–4` oleadas élite progresivas**; superarla premia con monedas extra y rueda Arma Épica/Legendaria (`42%`), Altar de Bendiciones Rara+ (`36%`) o **nada (`22%`)**.
   - **Cámara de Élites (`ELITE_TRAP`, 44% por piso)**: sala especial de alto riesgo con **100% enemigos Élite (`1–2` oleadas)** y **mayor densidad de trampas (`6–7` base)**; al superarla recompensa con **Vida (`20%`), Arma (`24%`), Monedas (`20%`), Maná (`20%`) o Nada (`16%`)**.
   - **Cámara de Maná (`MANA_ROOM`, 42% por piso)** y **Cámara de Oro (`GOLD_ROOM`, 42% por piso)**: salas seguras sin enemigos ni trampas que albergan monumentos destructibles — un **Cristal de Maná** (`110 HP`, suelta **`80–180 ✦`**) y una **Estatua de Oro** (`120 HP`, suelta **`20–50 🪙`**).
-- **15 Trampas interactivas (3 generales + 2 exclusivas por cada uno de los 6 biomas)**:
-  - **Generales**: *Baldosas de Pinchos*, *Tótem Lanzadardos* (con paleta por bioma) y *Runa Explosiva*.
-  - **Exclusivas por bioma**: *Obelisco Solar* y *Sello de Rayo Celestial* (Olimpo), *Cristal de Ventisca* y *Sello de Estalagmita* (Cumbres Glaciares), *Vaina de Esporas* y *Raíces Espinosas* (Bosque), *Lápida Maldita* y *Manos de la Tumba* (Necrópolis), *Géiser de Magma* y *Sierra de Obsidiana* (Forja), *Emisor Láser Dual* y *Mina de Pulso EMP* con aturdimiento (Nexo Cibernético).
-  - Dañan tanto al jugador como a enemigos; 8 tipos son destructibles, aparecen en **mayor densidad en las Cámaras de Élites**, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas permanecen activas tras limpiar la sala.
+- **4 Estados Elementales Unificados con VFX 3D animados y fichas en HUD**:
+  - **🔥 Quemadura**: daño periódico por ticks (enemigos `9/0.6s`, jefes `10/0.6s`, jugador `-1` impacto cada `1.5s` Escudo→Vida) con llamas orbitando al personaje.
+  - **❄️ Escarcha → 🧊 Congelación**: 1–2 cargas ralentizan; la **3ª carga** (o detonación cercana de Runa de Hielo) congela al objetivo en un bloque translúcido impidiendo moverse y atacar, **mientras sigue recibiendo todo el daño**.
+  - **☠️ Envenenamiento + Fuego Amigo (`6.0s`)**: ticks tóxicos (solo Escudo en el jugador, sin matar HP directo) + **confusión de aliados**: enemigos envenenados atacan a sus propios aliados/jefe, y el dios envenenado puede dañar a sus propios clones/invocaciones.
+  - **⚡ Electrocución → Rooteo**: 1–3 cargas electrifican; la **4ª carga** rootea al objetivo en una jaula de rayos impidiendo moverse o usar dash/salto, **pero permitiéndole seguir apuntando y disparando**.
+- **19 Trampas interactivas (7 generales + 2 exclusivas por cada uno de los 6 biomas)**:
+  - **Generales clásicas**: *Baldosas de Pinchos*, *Tótem Lanzadardos* (con paleta por bioma) y *Runa Explosiva*.
+  - **4 Runas Inestables elementales (aparecen en todos los biomas y se activan EXCLUSIVAMENTE al recibir daño)**: *Runa de Fuego* (empuje + quemadura + charco de fuego `6s`), *Runa de Hielo* (congela cerca + 6 pinchos de hielo en `60°`), *Runa de Veneno* (nube tóxica `5.5s` con veneno `6s` y fuego amigo) y *Runa de Trueno* (tormenta de rayos desde el cielo `4.2s` que acumula cargas hasta rootear).
+  - **Exclusivas por bioma**: *Obelisco Solar* y *Sello de Rayo Celestial* (Olimpo), *Cristal de Ventisca* y *Sello de Estalagmita* (Cumbres Glaciares), *Vaina de Esporas* y *Raíces Espinosas* (Bosque), *Lápida Maldita* y *Manos de la Tumba* (Necrópolis), *Géiser de Magma* y *Sierra de Obsidiana* (Forja), *Emisor Láser Dual* y *Mina de Pulso EMP* (Nexo Cibernético).
+  - Dañan y aplican estados tanto al jugador como a enemigos y clones; 12 tipos son destructibles, aparecen en **mayor densidad en las Cámaras de Élites**, pueden **aparecer de forma aleatoria (`65%`) al comenzar nuevas oleadas** (Oleadas 2–4), y las trampas ambientales/mecánicas y Runas Inestables permanecen activas tras limpiar la sala.
 - **Game Feel, legibilidad en combate y 60 FPS**:
   - Halos hostiles en proyectiles enemigos, telegraph de suelo en embestidas de jefes, marcas de fase `30%/60%` en barra de jefe, micro *hit-stop*, destellos de disparo, rotura de escudo cristalina, pulso de vida crítica y racha de bajas rápidas (`🔥 ×N RACHA`), todo sobre Web Audio procedural y *object pooling*.
 
 ## Documentación técnica, diseño y lore
 
-Toda la especificación detallada del juego (lore oficial, dioses, 6 biomas, 24 enemigos, 6 jefes, economía de doble moneda, 64 armas, bendiciones, salas especiales, endgame, game feel, 15 trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
+Toda la especificación detallada del juego (lore oficial, dioses, 6 biomas, 24 enemigos, 6 jefes, economía de doble moneda, 64 armas, 4 estados elementales, bendiciones, salas especiales, endgame, game feel, 19 trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
 
 - [Índice de documentación (`docs/README.md`)](./docs/README.md)
 - [Crónicas del Panteón — Lore Oficial (`docs/lore.md`)](./docs/lore.md)
 - [Dioses, progresión y Ascensión Suprema (`docs/dioses.md`)](./docs/dioses.md)
 - [Biomas, generación de pisos, enemigos y jefes (`docs/biomas-y-enemigos.md`)](./docs/biomas-y-enemigos.md)
-- [Armas, economía de doble moneda, cofres y botín (`docs/armas-y-botin.md`)](./docs/armas-y-botin.md)
+- [Armas, estados elementales, economía de doble moneda, cofres y botín (`docs/armas-y-botin.md`)](./docs/armas-y-botin.md)
 - [Bendiciones por incursión y Salas Especiales (`docs/bendiciones-y-salas-especiales.md`)](./docs/bendiciones-y-salas-especiales.md)
 - [Modo Endgame (Torre Infinita + Tormento I–V) y Game Feel (`docs/endgame-y-game-feel.md`)](./docs/endgame-y-game-feel.md)
-- [Sistema de trampas generales y por bioma (`docs/trampas.md`)](./docs/trampas.md)
+- [Sistema de trampas generales, Runas Inestables y por bioma (`docs/trampas.md`)](./docs/trampas.md)
 - [Arquitectura, arte procedural, audio y persistencia (`docs/arquitectura-y-estilo.md`)](./docs/arquitectura-y-estilo.md)
 
 ## Estructura del proyecto
@@ -95,7 +101,8 @@ ASCENSION-OF-GODS/
     │   ├── combat.js
     │   ├── enemiesAI.js
     │   ├── models.js
-    │   └── player.js
+    │   ├── player.js
+    │   └── statusEffects.js
     ├── ui/
     │   ├── hud.js
     │   ├── screens.js

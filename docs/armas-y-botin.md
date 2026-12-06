@@ -62,7 +62,7 @@ Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`** (gratis). Al forjarlas en Niv
 | **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.05/s` · `0.95s`, `0 ✦`) | *Lanzabrasas en Parábola +★* (`46` dmg, `0.90/s` · `1.11s`, **`4 ✦`**) | `parabolic_bomb` | Explosión ampliada (`radio 3.3m`) + fragmentación en 3 minibombas ardientes. |
 | **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.10/s` · `0.32s`, `0 ✦`) | *Dagas de Viento +★* (`25` dmg, `2.85/s` · `0.35s`, **`2 ✦`**) | `melee_fan` | Alto crítico (`34%`) + abanico de 3 cuchillas ciclónicas a distancia. |
 | **Sylvana** | *Vara de Esporas* (`21` dmg, `1.95/s` · `0.51s`, `0 ✦`) | *Vara de Esporas +★* (`29` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
-| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s` · `0.77s`, `0 ✦`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s` · `0.91s`, **`3 ✦`**) | `lightning_strike` | Rayo vertical desde el cielo (`radio 3.15m`) que dispersa arcos hacia hasta 2 enemigos cercanos (`6.4m`). |
+| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s` · `0.77s`, `0 ✦`, `+1 ⚡`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s` · `0.91s`, **`3 ✦`**, `+1 ⚡`) | `lightning_strike` | Rayo vertical desde el cielo (`radio 3.15m`) que aplica **+1 carga ⚡** y dispersa arcos hacia hasta 2 enemigos cercanos (`6.4m`). |
 | **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `1.90/s` · `0.53s`, `0 ✦`) | *Grimorio del Eclipse +★* (`15×5` dmg, `1.65/s` · `0.61s`, **`3 ✦`**) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
 
 ---
@@ -75,7 +75,7 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Maza de Bronce** | Común | 42 | 1.15/s (`0.87s`) | 3 ✦ | 16% | 3.9m | Golpe pesado en arco amplio con fuerte empuje frontal. |
-| **Alabarda de Tormenta** | Rara | 54 | 1.05/s (`0.95s`) | 5 ✦ | 24% | 4.5m | Gran barrido eléctrico con onda frontal perforante. |
+| **Alabarda de Tormenta** | Rara | 54 | 1.05/s (`0.95s`) | 5 ✦ | 24% | 4.5m | Gran barrido eléctrico con onda frontal perforante que aplica **`+1 ⚡` Carga**. |
 | **Hacha del Titán** | Épica | 68 | 0.90/s (`1.11s`) | 7 ✦ | 28% | 4.8m | Corte colosal con onda sísmica que aturde `0.65s`. |
 | **Quebrantador del Olimpo** | Legendaria | 88 | 0.80/s (`1.25s`) | 10 ✦ | 34% | 5.2m | Martillo divino de arco `155°` con onda sísmica y aturdimiento `0.95s`. |
 
@@ -91,49 +91,49 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Lanza del Sol Naciente** | Común | 34 | 1.85/s (`0.54s`) | 3 ✦ | 18% | 16.5m | Jabalina solar veloz que perfora 1 objetivo. |
-| **Arco del Glaciar** | Rara | 46 | 1.65/s (`0.61s`) | 4 ✦ | 24% | 18.0m | Flecha glacial perforante (`pierce: 1`) que ralentiza `1.6s`. |
-| **Jabalina Carmesí** | Épica | 62 | 1.45/s (`0.69s`) | 6 ✦ | 30% | 19.0m | Lanza ardiente que perfora hasta 3 enemigos y deja llamas. |
+| **Arco del Glaciar** | Rara | 46 | 1.65/s (`0.61s`) | 4 ✦ | 24% | 18.0m | Flecha glacial perforante (`pierce: 1`) que aplica **`+1 ❄️` Escarcha** (3 = Congela). |
+| **Jabalina Carmesí** | Épica | 62 | 1.45/s (`0.69s`) | 6 ✦ | 30% | 19.0m | Lanza ardiente que perfora hasta 3 enemigos y aplica **🔥 Quemadura**. |
 | **Arco Solar de Apolo** | Legendaria | 78 | 1.35/s (`0.74s`) | 8 ✦ | 36% | 21.0m | Saeta solar perforante (`pierce: 3`) + 2 esquirlas estelares laterales. |
 
 ### 4.4 ✦ Abanico (`spread`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Abanico de Escarcha** | Común | 14×4 | 1.45/s (`0.69s`) | 4 ✦ | 16% | 11.5m | 4 fragmentos glaciales que ralentizan `1.3s`. |
+| **Abanico de Escarcha** | Común | 14×4 | 1.45/s (`0.69s`) | 4 ✦ | 16% | 11.5m | 4 fragmentos glaciales que aplican **`+1 ❄️` Escarcha** por impacto (3 = Congela). |
 | **Ballesta Constelación** | Rara | 19×3 | 2.05/s (`0.49s`) | 4 ✦ | 26% | 16.0m | Ráfaga veloz de 3 saetas estelares de alta precisión. |
-| **Cetro del Fénix Solar** | Épica | 25×5 | 1.35/s (`0.74s`) | 6 ✦ | 22% | 14.0m | Abanico de 5 llamas fénix que incendian a los enemigos. |
-| **Báculo de la Hidra Astral** | Legendaria | 28×6 | 1.15/s (`0.87s`) | 9 ✦ | 30% | 15.5m | Lluvia de 6 cometas astrales perforantes (`pierce: 1`) que ralentizan `1.0s`. |
+| **Cetro del Fénix Solar** | Épica | 25×5 | 1.35/s (`0.74s`) | 6 ✦ | 22% | 14.0m | Abanico de 5 llamas fénix que aplican **🔥 Quemadura**. |
+| **Báculo de la Hidra Astral** | Legendaria | 28×6 | 1.15/s (`0.87s`) | 9 ✦ | 30% | 15.5m | Lluvia de 6 cometas astrales perforantes (`pierce: 1`) que aplican **`+1 ❄️` Escarcha**. |
 
 ### 4.5 ◎ Rebote (`spore_bounce`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Orbe de Ámbar** | Común | 26 | 1.80/s (`0.56s`) | 3 ✦ | 16% | 13.5m | Esfera cristalina que rebota hasta 2 veces. |
 | **Chakram de Jade** | Rara | 34 | 1.65/s (`0.61s`) | 4 ✦ | 25% | 15.0m | Disco afilado que rebota entre hasta 3 enemigos cercanos. |
-| **Disco de Esporas Abisales** | Épica | 48 | 1.45/s (`0.69s`) | 6 ✦ | 28% | 16.5m | Disco tóxico de 4 rebotes que ralentiza `1.4s` a cada objetivo. |
+| **Disco de Esporas Abisales** | Épica | 48 | 1.45/s (`0.69s`) | 6 ✦ | 28% | 16.5m | Disco tóxico de 4 rebotes que aplica **☠️ Envenenamiento (`6.0s` + Fuego Amigo)** a cada objetivo. |
 | **Anillo del Panteón** | Legendaria | 62 | 1.30/s (`0.77s`) | 8 ✦ | 34% | 18.0m | Aro celestial de 5 rebotes acompañado por 2 discos satélites. |
 
 ### 4.6 💣 Mortero (`parabolic_bomb`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Mortero de Pedernal** | Común | 44 | 0.95/s (`1.05s`) | 4 ✦ | 14% | 12.5m | Proyectil parabólico (`radio 2.6m`) que supera muros y explota. |
-| **Cañón de Escoria** | Rara | 58 | 0.82/s (`1.22s`) | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`) que deja brasas ardientes. |
+| **Cañón de Escoria** | Rara | 58 | 0.82/s (`1.22s`) | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`) que deja brasas ardientes (**🔥 Quemadura**). |
 | **Catapulta del Abismo** | Épica | 72 | 0.72/s (`1.39s`) | 8 ✦ | 24% | 14.5m | Bomba abisal (`radio 3.5m`) que libera 2 explosiones secundarias. |
-| **Orbe de la Supernova** | Legendaria | 86 | 0.62/s (`1.61s`) | 11 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`) que estalla en 4 supernovas + brasas. |
+| **Orbe de la Supernova** | Legendaria | 86 | 0.62/s (`1.61s`) | 11 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`) que estalla en 4 supernovas + brasas (**🔥 Quemadura**). |
 
 ### 4.7 🔦 Haz Láser (`beam`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Prisma de Cuarzo** | Común | 42 | 1.05/s (`0.95s`) | 5 ✦ | 18% | 15.5m | Haz de luz concentrada (`ancho 0.65m`) que atraviesa enemigos en línea. |
-| **Lanza de Cobalto** | Rara | 58 | 0.90/s (`1.11s`) | 7 ✦ | 25% | 17.5m | Rayo arcano instantáneo (`ancho 0.80m`) que ralentiza `1.2s`. |
+| **Lanza de Cobalto** | Rara | 58 | 0.90/s (`1.11s`) | 7 ✦ | 25% | 17.5m | Rayo arcano instantáneo (`ancho 0.80m`) que aplica **`+1 ❄️` Escarcha**. |
 | **Arco Sísmico del Titán** | Épica | 78 | 0.75/s (`1.33s`) | 9 ✦ | 32% | 19.0m | Rayo instantáneo perforante (`ancho 0.90m`) a través de toda la sala. |
 | **Cañón Solar de Helios** | Legendaria | 102 | 0.65/s (`1.54s`) | 12 ✦ | 38% | 21.5m | Superhaz solar colosal (`ancho 1.25m`) que perfora la sala y aturde `0.45s`. |
 
 ### 4.8 ⚡ Rayo Celestial (`lightning_strike`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Incensario de Chispas** | Común | 36 | 1.15/s (`0.87s`) | 4 ✦ | 16% | 14.0m | Rayo vertical desde el cielo (`radio 2.15m`) en el punto elegido ignorando muros. |
-| **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
-| **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`) que encadena hasta 2 enemigos (`6.4m`). |
-| **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
+| **Incensario de Chispas** | Común | 36 | 1.15/s (`0.87s`) | 4 ✦ | 16% | 14.0m | Rayo vertical desde el cielo (`radio 2.15m`) ignorando muros con **`+1 ⚡` Carga**. |
+| **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`, **`+1 ⚡` Carga**) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
+| **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`, **`+1 ⚡` Carga**) que encadena hasta 2 enemigos (`6.4m`). |
+| **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`, **`+1 ⚡` Carga**) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
 
 ### 4.9 🔫 Pistola (`pistol` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -149,7 +149,7 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | **Subfusil Compacto UZI** | Común | 13 | 5.20/s (`0.19s`) | 1 ✦ | 12% | 13.5m | Fuego automático veloz con ligera dispersión (`±9°`) y consumo mínimo. |
 | **Subfusil Táctico MP5** | Rara | 18 | 4.80/s (`0.21s`) | 1 ✦ | 18% | 15.0m | Ráfagas automáticas estabilizadas (`±6.5°`) y gran movilidad. |
 | **Subfusil P90 Perforante** | Épica | 23 | 5.00/s (`0.20s`) | 2 ✦ | 24% | 16.0m | Munición rápida (`±5.5°`) que atraviesa 1 enemigo en cada ráfaga. |
-| **Ametralladora Rotativa Vulcan** | Legendaria | 26 | 6.00/s (`0.17s`) | 2 ✦ | 26% | 17.5m | Cañón rotativo de fuego continuo (`±8.5°`) con proyectiles trazadores perforantes e incendiarios. |
+| **Ametralladora Rotativa Vulcan** | Legendaria | 26 | 6.00/s (`0.17s`) | 2 ✦ | 26% | 17.5m | Cañón rotativo de fuego continuo (`±8.5°`) con proyectiles trazadores perforantes e incendiarios (**🔥 Quemadura**). |
 
 ### 4.11 🔫 Rifle (`rifle` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -157,15 +157,15 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | **Carabina Táctica M4** | Común | 28 | 2.35/s (`0.43s`) | 2 ✦ | 18% | 17.5m | Rifle de asalto equilibrado con excelente alcance y control de retroceso. |
 | **Rifle de Asalto AK-47** | Rara | 40 | 1.90/s (`0.53s`) | 3 ✦ | 22% | 18.0m | Alto poder de parada calibre 7.62mm que perfora 1 objetivo y empuja. |
 | **Rifle de Combate SCAR-H** | Épica | 30×2 | 1.75/s (`0.57s`) | 4 ✦ | 28% | 19.5m | Disparo doble de precisión táctica que atraviesa hasta 2 enemigos. |
-| **Rifle Táctico MK-V Supremo** | Legendaria | 34×3 | 1.65/s (`0.61s`) | 6 ✦ | 34% | 20.5m | Ráfaga cerrada de 3 balas perforantes (`pierce: 2`) incendiarias con gran precisión. |
+| **Rifle Táctico MK-V Supremo** | Legendaria | 34×3 | 1.65/s (`0.61s`) | 6 ✦ | 34% | 20.5m | Ráfaga cerrada de 3 balas perforantes (`pierce: 2`) incendiarias (**🔥 Quemadura**) con gran precisión. |
 
 ### 4.12 🎯 Rifle de Francotirador (`sniper` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Rifle de Cerrojo M24** | Común | 62 | 0.85/s (`1.18s`) | 4 ✦ | 32% | 22.0m | Disparo hipersónico de largo alcance que perfora 2 enemigos (`×2.25` crít). |
-| **Francotirador AWP Glacial** | Rara | 84 | 0.78/s (`1.28s`) | 6 ✦ | 38% | 23.5m | Munición criogénica que perfora 3 enemigos y ralentiza `2.0s`. |
+| **Francotirador AWP Glacial** | Rara | 84 | 0.78/s (`1.28s`) | 6 ✦ | 38% | 23.5m | Munición criogénica que perfora 3 enemigos y aplica **`+1 ❄️` Escarcha** (3 = Congela). |
 | **Francotirador Calibre .50** | Épica | 112 | 0.70/s (`1.43s`) | 8 ✦ | 42% | 25.0m | Rifle antimaterial .50 que atraviesa 4 enemigos y aturde `0.55s`. |
-| **Francotirador Élite .50 Oro** | Legendaria | 142 | 0.62/s (`1.61s`) | 11 ✦ | 50% | 27.0m | `50%` prob. crítica (`×2.6`), perfora 5 objetivos, incendia y aturde `0.8s`. |
+| **Francotirador Élite .50 Oro** | Legendaria | 142 | 0.62/s (`1.61s`) | 11 ✦ | 50% | 27.0m | `50%` prob. crítica (`×2.6`), perfora 5 objetivos, incendia (**🔥**) y aturde `0.8s`. |
 
 ### 4.13 💥 Escopeta (`shotgun` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -173,39 +173,52 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 | **Escopeta de Corredera M870** | Común | 13×5 | 1.05/s (`0.95s`) | 3 ✦ | 16% | 9.5m | Cartucho de 5 perdigones letal a corta distancia con fuerte empuje frontal. |
 | **Escopeta de Combate SPAS-12** | Rara | 16×6 | 1.00/s (`1.00s`) | 5 ✦ | 22% | 10.5m | Dispara 6 perdigones tácticos de alto impacto que rechazan a los enemigos. |
 | **Escopeta Automática AA-12** | Épica | 19×7 | 1.10/s (`0.91s`) | 7 ✦ | 26% | 11.0m | 7 perdigones perforantes (`pierce: 1`) en abanico con cadencia contundente. |
-| **Escopeta Aliento de Dragón** | Legendaria | 22×8 | 0.90/s (`1.11s`) | 9 ✦ | 30% | 12.0m | Descarga masiva de 8 perdigones incendiarios perforantes con gran retroceso. |
+| **Escopeta Aliento de Dragón** | Legendaria | 22×8 | 0.90/s (`1.11s`) | 9 ✦ | 30% | 12.0m | Descarga masiva de 8 perdigones incendiarios (**🔥**) perforantes con gran retroceso. |
 
 ### 4.14 🚀 Lanzacohetes / Explosivos (`rocket_launcher` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Lanzacohetes RPG-7** | Común | 54 | 0.82/s (`1.22s`) | 5 ✦ | 14% | 16.5m | Cohete de vuelo recto que detona en área (`2.75m`) al chocar con enemigos, cajas o muros. |
-| **Bazuca Antitanque M20** | Rara | 72 | 0.75/s (`1.33s`) | 7 ✦ | 18% | 18.0m | Cohete veloz de impacto directo (`radio 3.25m`) que deja brasas ardientes. |
+| **Bazuca Antitanque M20** | Rara | 72 | 0.75/s (`1.33s`) | 7 ✦ | 18% | 18.0m | Cohete veloz de impacto directo (`radio 3.25m`) que deja brasas ardientes (**🔥**). |
 | **Lanzacohetes Doble Salva** | Épica | 48×2 | 0.68/s (`1.47s`) | 9 ✦ | 24% | 18.5m | Lanza 2 cohetes simultáneos (`radio 2.95m`) que estallan en área y aturden `0.45s`. |
-| **Lanzamisiles Táctico Hellfire** | Legendaria | 108 | 0.58/s (`1.72s`) | 12 ✦ | 30% | 20.5m | Misil pesado (`radio 4.1m`) que libera 3 submuniciones explosivas, fuego y aturde `0.65s`. |
+| **Lanzamisiles Táctico Hellfire** | Legendaria | 108 | 0.58/s (`1.72s`) | 12 ✦ | 30% | 20.5m | Misil pesado (`radio 4.1m`) que libera 3 submuniciones explosivas, fuego (**🔥**) y aturde `0.65s`. |
 
 ### 4.15 🔴 Rifle Láser (`laser_gun` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Carabina Láser Táctica** | Común | 32 | 1.50/s (`0.67s`) | 3 ✦ | 18% | 16.0m | Haz láser fino instantáneo que **rebota 1 vez en muros** perforando enemigos. |
-| **Rifle Láser de Pulso** | Rara | 44 | 1.35/s (`0.74s`) | 5 ✦ | 24% | 18.0m | Rayo láser cian con **2 rebotes en paredes** que ralentiza `1.0s`. |
-| **Rifle Láser Prismático** | Épica | 58 | 1.20/s (`0.83s`) | 6 ✦ | 30% | 20.0m | Haz de alta energía con **3 rebotes en muros** que quema a todos los impactados. |
-| **Rifle Láser Hiperión MK-IV** | Legendaria | 74 | 1.15/s (`0.87s`) | 8 ✦ | 36% | 22.0m | Haz láser táctico de **3 rebotes en muros** que incendia y aturde `0.35s`. |
+| **Rifle Láser de Pulso** | Rara | 44 | 1.35/s (`0.74s`) | 5 ✦ | 24% | 18.0m | Rayo láser cian con **2 rebotes en paredes** que aplica **`+1 ❄️` Escarcha**. |
+| **Rifle Láser Prismático** | Épica | 58 | 1.20/s (`0.83s`) | 6 ✦ | 30% | 20.0m | Haz de alta energía con **3 rebotes en muros** que aplica **🔥 Quemadura**. |
+| **Rifle Láser Hiperión MK-IV** | Legendaria | 74 | 1.15/s (`0.87s`) | 8 ✦ | 36% | 22.0m | Haz láser táctico de **3 rebotes en muros** que incendia (**🔥**) y aturde `0.35s`. |
 
 ### 4.16 ⚡ Cañón de Riel (`railgun` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Cañón de Riel MK-I** | Común | 66 | 0.78/s (`1.28s`) | 6 ✦ | 24% | 20.0m | Disparo electromagnético instantáneo con arco eléctrico que perfora toda la fila. |
-| **Cañón de Riel MK-II Volt** | Rara | 88 | 0.70/s (`1.43s`) | 8 ✦ | 30% | 22.0m | Descarga de riel de alto voltaje que atraviesa enemigos y aturde `0.55s`. |
-| **Cañón de Riel MK-III Gauss** | Épica | 114 | 0.62/s (`1.61s`) | 10 ✦ | 36% | 24.0m | Proyectil Gauss hiperpenetrante con detonación eléctrica (`2.4m`) al impactar muro. |
-| **Cañón de Riel MK-IV Égida** | Legendaria | 146 | 0.55/s (`1.82s`) | 13 ✦ | 42% | 26.0m | Artillería de riel definitiva: atraviesa toda la sala, aturde `1.0s` y explota en `3.2m`. |
+| **Cañón de Riel MK-I** | Común | 66 | 0.78/s (`1.28s`) | 6 ✦ | 24% | 20.0m | Disparo electromagnético instantáneo que perfora toda la fila y aplica **`+1 ⚡` Carga**. |
+| **Cañón de Riel MK-II Volt** | Rara | 88 | 0.70/s (`1.43s`) | 8 ✦ | 30% | 22.0m | Descarga de riel de alto voltaje que atraviesa enemigos, aplica **`+1 ⚡` Carga** y aturde `0.55s`. |
+| **Cañón de Riel MK-III Gauss** | Épica | 114 | 0.62/s (`1.61s`) | 10 ✦ | 36% | 24.0m | Proyectil Gauss hiperpenetrante (**`+1 ⚡` Carga**) con detonación eléctrica (`2.4m`) al impactar muro. |
+| **Cañón de Riel MK-IV Égida** | Legendaria | 146 | 0.55/s (`1.82s`) | 13 ✦ | 42% | 26.0m | Artillería de riel definitiva: atraviesa toda la sala, aplica **`+1 ⚡` Carga**, aturde `1.0s` y explota en `3.2m`. |
 
 ---
 
-## 5. Sistema de Críticos Extensible (`applyCritEffectHook`)
+## 5. Sistema de Críticos Extensible y 4 Estados Elementales Unificados
+
+### 5.1 Críticos (`applyCritEffectHook`)
 
 Cada arma posee metadatos `critEffect` evaluados en `CombatSystem.damageTarget()` (`src/entities/combat.js`):
 - La probabilidad crítica total es `weapon.critChance + godConfig.stats.critBonus + player.getCritBonus()`.
 - Al impactar un crítico, se multiplica el daño por `weapon.critMult`, se dispara micro *hit-stop* (en críticos fuertes o jefes) + *zoom punch* de cámara y, si el tipo de enemigo coincide con `critEffect.targetType` (`melee`, `archer`, `elite`, `boss`), aplica bonificaciones extra (`bonusMult`, `bonusStun`, `bonusBurn` o `slowDuration`).
+
+### 5.2 Sistema Unificado de 4 Estados Elementales (`src/entities/statusEffects.js`)
+
+Armas elementales, bendiciones (*Trueno en Críticos*, *Muerte Ígnea*), trampas de bioma, ataques de enemigos/jefes y las **4 Runas Inestables** comparten el mismo sistema de 4 estados con **efectos 3D animados sobre cada entidad** (Jugador, Enemigos, Jefes y Clones de Nyxario) y **fichas activas en el HUD (`#hud-status-strip`)**:
+
+| Estado | Efecto sobre Enemigos y Jefes | Efecto sobre el Jugador y Clones | Visual 3D y HUD |
+|---|---|---|---|
+| **🔥 Quemadura (`burn`)** | Ticks de daño periódicos: **`9` daño / `0.60s`** a enemigos (`10` / `0.60s` a jefes). | **Moderado**: **`-1` impacto cada `1.5s`** (consume Escudo primero y luego Vida). En charcos de fuego los ticks se renuevan mientras estás dentro y continúan al salir. | Llamas facetadas orbitando al personaje + chip `🔥 Quemado` en HUD. |
+| **❄️ Escarcha → 🧊 Congelación (`frost` → `freeze`)** | 1–2 cargas ralentizan. A la **3ª carga** (o detonación cercana de Runa de Hielo) queda **CONGELADO** (`2.2s` enemigos, `0.95s` jefes): inmóvil y sin atacar, **siguiendo vulnerable a todo daño**. | 1–2 cargas ralentizan. A la **3ª carga** queda **CONGELADO `1.35s`** (inmóvil y sin disparar, **sigue recibiendo daño**), con breve inmunidad tras descongelarse. | Esquirlas giratorias (1–2 cargas) y **prisma de hielo translúcido** que envuelve al objetivo + chip `❄️ Escarcha N/3` / `🧊 CONGELADO`. |
+| **☠️ Envenenamiento (`poison`)** | Ticks de daño (`8` / `0.65s` enemigos, `9` / `0.65s` jefes durante `6.0s`) + **Confusión de Aliados**: ven a sus propios aliados/jefe como enemigos y pueden dispararles y dañarlos (`hitsEnemies: true`). | **Moderado (`6.0s`)**: **`-1` Escudo cada `1.8s`** (*nunca vacía directamente tu Vida*) + **Fuego Amigo**: todos tus disparos, melee, haces, explosiones y rayos dañan también a tus propios aliados (**clones de Nyxario**). | Burbujas tóxicas ascendentes + halo giratorio de confusión sobre la cabeza + chip `☠️ Veneno · Fuego Amigo`. |
+| **⚡ Electrocución → Rooteo (`shock` → `root`)** | 1–3 cargas electrifican. A la **4ª carga** queda **ROOTEADO** (`1.65s` enemigos, `0.85s` jefes): inmovilizado en el sitio, pero enemigos a distancia y jefes **pueden seguir disparando**. | 1–3 cargas electrifican. A la **4ª carga** queda **ROOTEADO `1.15s`**: **bloquea movimiento, Salto de Kronar y Dash de Zephyrion**, pero **puedes seguir apuntando y disparando** desde tu sitio. | Chispas eléctricas orbitales (1–3 cargas) y **jaula de rayos anclada al suelo** al rootear + chip `⚡ Carga N/4` / `⚡ ROOTEADO`. |
 
 ---
 

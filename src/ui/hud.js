@@ -26,6 +26,7 @@ export class HUDManager {
     this.elShText = document.getElementById('hud-shield-text');
     this.elManaFill = document.getElementById('hud-mana-fill');
     this.elManaText = document.getElementById('hud-mana-text');
+    this.elStatusStrip = document.getElementById('hud-status-strip');
     this.elBlessingsStrip = document.getElementById('hud-blessings-strip');
 
     this.elBiomeName = document.getElementById('hud-biome-name');
@@ -68,6 +69,7 @@ export class HUDManager {
 
     this._lastMaxHp = -1;
     this._lastMaxShield = -1;
+    this._lastStatusSig = '__init__';
     this._lastBlessingSig = '__init__';
     this._lastWeaponPreviewSig = '';
     this._announcementTimer = 0;
@@ -112,6 +114,8 @@ export class HUDManager {
       this.elAnnouncement.classList.add('hidden');
       this.elAnnouncement.classList.remove('shifted');
       if (this.elWeaponPreview) this.elWeaponPreview.classList.add('hidden');
+      if (this.elStatusStrip) this.elStatusStrip.classList.add('hidden');
+      this._lastStatusSig = '__init__';
       this._lastWeaponPreviewSig = '';
       this.elComboBadge.classList.add('hidden');
       this.elLowHp.classList.remove('active');
@@ -265,7 +269,8 @@ export class HUDManager {
     this.elManaFill.style.width = `${manaPct}%`;
     this.elManaText.textContent = `${Math.floor(player.mana)}`;
 
-    // Active Run Blessings strip (renders only when blessings change)
+    // Active Elemental Status Chips & Run Blessings strip
+    this._syncStatuses(player);
     this._syncBlessings(player.blessings || []);
 
     // Biome & Level / Tower Floor + Torment Pill
@@ -565,6 +570,67 @@ export class HUDManager {
     for (let i = 0; i < children.length; i++) {
       children[i].classList.toggle('filled', i < current);
     }
+  }
+
+  _syncStatuses(player) {
+    if (!this.elStatusStrip) return;
+    const chips = [];
+
+    if ((player.burnTimer || 0) > 0) {
+      chips.push({
+        cls: 'status-burn',
+        label: `🔥 Quemado ${player.burnTimer.toFixed(1)}s`,
+        title: 'Quemadura: -1 golpe cada 1.5s (Escudo → Vida)',
+      });
+    }
+    if ((player.freezeTimer || 0) > 0) {
+      chips.push({
+        cls: 'status-freeze',
+        label: `🧊 CONGELADO ${player.freezeTimer.toFixed(1)}s`,
+        title: 'Congelado: no puedes moverte ni atacar, pero sigues recibiendo daño',
+      });
+    } else if ((player.frostStacks || 0) > 0) {
+      chips.push({
+        cls: 'status-frost',
+        label: `❄️ Escarcha ${player.frostStacks}/3`,
+        title: 'Escarcha: ralentizado (3 impactos te congelan)',
+      });
+    }
+    if ((player.poisonTimer || 0) > 0) {
+      chips.push({
+        cls: 'status-poison',
+        label: `☠️ Veneno ${player.poisonTimer.toFixed(1)}s · Fuego Amigo`,
+        title: 'Envenenamiento: drena Escudo cada 1.8s y tus ataques pueden dañar aliados/clones',
+      });
+    }
+    if ((player.rootTimer || 0) > 0) {
+      chips.push({
+        cls: 'status-root',
+        label: `⚡ ROOTEADO ${player.rootTimer.toFixed(1)}s`,
+        title: 'Rooteado: movimiento bloqueado, pero aún puedes apuntar y disparar',
+      });
+    } else if ((player.shockStacks || 0) > 0) {
+      chips.push({
+        cls: 'status-shock',
+        label: `⚡ Carga ${player.shockStacks}/4`,
+        title: 'Carga Eléctrica: 4 impactos te rootean en el sitio',
+      });
+    }
+
+    const sig = chips.map((c) => `${c.cls}:${c.label}`).join('|');
+    if (sig === this._lastStatusSig) return;
+    this._lastStatusSig = sig;
+
+    if (chips.length === 0) {
+      this.elStatusStrip.classList.add('hidden');
+      this.elStatusStrip.innerHTML = '';
+      return;
+    }
+
+    this.elStatusStrip.classList.remove('hidden');
+    this.elStatusStrip.innerHTML = chips
+      .map((c) => `<span class="hud-status-chip ${c.cls}" title="${c.title}">${c.label}</span>`)
+      .join('');
   }
 
   _syncBlessings(blessings) {

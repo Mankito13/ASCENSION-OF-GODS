@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createEnemyModel, setHitFlash } from './models.js';
+import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { dist2D, angleBetween, randRange, randInt, pickRandom } from '../core/math.js';
 
 export class Enemy {
@@ -30,6 +31,16 @@ export class Enemy {
     this.slowTimer = 0;
     this.burnTimer = 0;
     this.burnTick = 0;
+    this.frostStacks = 0;
+    this.frostDecayTimer = 0;
+    this.freezeTimer = 0;
+    this.freezeImmuneTimer = 0;
+    this.poisonTimer = 0;
+    this.poisonTick = 0;
+    this.shockStacks = 0;
+    this.shockDecayTimer = 0;
+    this.rootTimer = 0;
+    this.rootImmuneTimer = 0;
     this.shadowMarkTimer = 0;
     this.hitFlashTimer = 0;
     this.hitPopTimer = 0;
@@ -41,6 +52,8 @@ export class Enemy {
     this.model = createEnemyModel(def);
     this.model.root.position.set(x, 0, z);
     this.model.body.scale.setScalar(this.baseScale * 0.2);
+    this.statusRig = createStatusVfxRig(this.baseScale);
+    this.model.root.add(this.statusRig.root);
     this.scene.add(this.model.root);
 
     // Visible laser sight telegraph line for archers
@@ -76,8 +89,87 @@ export class Enemy {
     this.slowTimer = Math.max(this.slowTimer, duration);
   }
 
-  applyBurn(duration) {
+  applyBurn(duration = 3.5, game = null) {
+    if (!this.alive) return;
+    const wasBurning = this.burnTimer > 0;
     this.burnTimer = Math.max(this.burnTimer, duration);
+    if (!wasBurning) {
+      this.burnTick = 0.55;
+      if (game) game.combat.spawnParticles(this.x, 1.0, this.z, 0xff6b2b, 5, 3.8, 0.8);
+    }
+  }
+
+  applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.6, freezeDuration = 2.2 } = {}, game = null) {
+    if (!this.alive) return false;
+    this.slowTimer = Math.max(this.slowTimer, slowDuration);
+    if (this.freezeTimer > 0) return false;
+
+    const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3);
+    if (shouldFreeze && (forceFreeze || this.freezeImmuneTimer <= 0)) {
+      this.frostStacks = 0;
+      this.frostDecayTimer = 0;
+      this.freezeTimer = Math.max(this.freezeTimer, freezeDuration);
+      this.freezeImmuneTimer = freezeDuration + 2.2;
+      if (this.state === 'windup' || this.state === 'lunge') {
+        this.state = 'chase';
+        this.stateTimer = 0.5;
+      }
+      if (game) {
+        game.sound.playFreeze();
+        game.combat.spawnShockwave(this.x, this.z, 1.65, 0x7ef5ff, 0.28);
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0xb8f8ff, 10, 5.2, 0.95);
+        game.spawnFloatingText(this.x, 2.05, this.z, '🧊 ¡CONGELADO!', 'shield');
+      }
+      return true;
+    }
+
+    this.frostStacks = Math.min(2, this.frostStacks + stacks);
+    this.frostDecayTimer = 4.8;
+    if (game) {
+      game.combat.spawnParticles(this.x, 0.95, this.z, 0x7ef5ff, 4, 3.0, 0.75);
+    }
+    return false;
+  }
+
+  applyPoison(duration = 6.0, game = null) {
+    if (!this.alive) return;
+    const wasPoisoned = this.poisonTimer > 0;
+    this.poisonTimer = Math.max(this.poisonTimer, duration);
+    if (!wasPoisoned) {
+      this.poisonTick = 0.65;
+      if (game) {
+        game.sound.playPoison();
+        game.combat.spawnParticles(this.x, 1.1, this.z, 0x56f07a, 7, 4.0, 0.85);
+        game.spawnFloatingText(this.x, 2.05, this.z, '☠️ ¡ENVENENADO!', 'heal');
+      }
+    }
+  }
+
+  applyShock(stacks = 1, { forceRoot = false, rootDuration = 1.65 } = {}, game = null) {
+    if (!this.alive) return false;
+    if (this.rootTimer > 0) return false;
+
+    const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
+    if (shouldRoot && (forceRoot || this.rootImmuneTimer <= 0)) {
+      this.shockStacks = 0;
+      this.shockDecayTimer = 0;
+      this.rootTimer = Math.max(this.rootTimer, rootDuration);
+      this.rootImmuneTimer = rootDuration + 2.0;
+      if (game) {
+        game.sound.playRoot();
+        game.combat.spawnShockwave(this.x, this.z, 1.75, 0x4ceeff, 0.28);
+        game.combat.spawnParticles(this.x, 0.7, this.z, 0xffe57f, 10, 5.4, 0.9);
+        game.spawnFloatingText(this.x, 2.05, this.z, '⚡ ¡ROOTEADO!', 'info');
+      }
+      return true;
+    }
+
+    this.shockStacks = Math.min(3, this.shockStacks + stacks);
+    this.shockDecayTimer = 5.5;
+    if (game) {
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0x4ceeff, 4, 3.6, 0.7);
+    }
+    return false;
   }
 
   applyShadowMark(duration) {
@@ -105,6 +197,10 @@ export class Enemy {
   }
 
   dispose() {
+    if (this.statusRig) {
+      disposeStatusVfxRig(this.statusRig);
+      this.statusRig = null;
+    }
     this.scene.remove(this.model.root);
     if (this.aimLine) {
       this.scene.remove(this.aimLine);
@@ -148,18 +244,47 @@ export class Enemy {
       this.shadowMarkTimer = Math.max(0, this.shadowMarkTimer - dt);
     }
 
-    // Burn DoT
+    // Status decay & immunity timers
+    if (this.freezeImmuneTimer > 0) this.freezeImmuneTimer = Math.max(0, this.freezeImmuneTimer - dt);
+    if (this.rootImmuneTimer > 0) this.rootImmuneTimer = Math.max(0, this.rootImmuneTimer - dt);
+    if (this.frostDecayTimer > 0) {
+      this.frostDecayTimer -= dt;
+      if (this.frostDecayTimer <= 0) this.frostStacks = 0;
+    }
+    if (this.shockDecayTimer > 0) {
+      this.shockDecayTimer -= dt;
+      if (this.shockDecayTimer <= 0) this.shockStacks = 0;
+    }
+
+    // 1) Burn DoT 🔥
     if (this.burnTimer > 0) {
-      this.burnTimer -= dt;
+      this.burnTimer = Math.max(0, this.burnTimer - dt);
       this.burnTick -= dt;
       if (this.burnTick <= 0) {
         this.burnTick = 0.6;
-        this.takeDamage(7, game);
-        game.spawnFloatingText(this.x, 1.9, this.z, '7', 'dmg');
-        game.combat.spawnParticles(this.x, 0.9, this.z, 0xff6b2b, 3, 2.5, 0.7);
+        this.takeDamage(9, game);
+        game.spawnFloatingText(this.x, 1.9, this.z, '🔥 9', 'dmg');
+        game.combat.spawnParticles(this.x, 0.9, this.z, 0xff6b2b, 4, 2.8, 0.75);
         if (!this.alive) return;
       }
     }
+
+    // 2) Poison DoT ☠️ (plus ally friendly-fire confusion!)
+    if (this.poisonTimer > 0) {
+      this.poisonTimer = Math.max(0, this.poisonTimer - dt);
+      this.poisonTick -= dt;
+      if (this.poisonTick <= 0) {
+        this.poisonTick = 0.65;
+        this.takeDamage(8, game);
+        game.spawnFloatingText(this.x, 2.05, this.z, '☠ 8', 'heal');
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x56f07a, 4, 2.6, 0.72);
+        if (!this.alive) return;
+      }
+    }
+
+    // Update 3D Status Animation Rig & HP bar billboarding even when Frozen/Stunned!
+    updateStatusVfxRig(this.statusRig, this, dt, this.animTime);
+    this.model.hpBg.lookAt(game.camera.position);
 
     // Seleneira passive cover detection ring / Nyxario Lv.5 Marca Umbría spectral turquoise ring
     const inCover = dungeon.isInsideBush(this.x, this.z) || !dungeon.hasLineOfSight(player.x, player.z, this.x, this.z);
@@ -175,6 +300,18 @@ export class Enemy {
       this.model.detectRing.material.opacity = 0;
     }
 
+    // 3) Frozen check ❄️ (completely immobilized & cannot attack, STILL takes damage!)
+    if (this.freezeTimer > 0) {
+      this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+      this.model.telegraphRing.material.opacity = 0;
+      if (this.aimLine) this.aimLine.material.opacity = 0;
+      this.model.body.position.x = 0;
+      if (this.freezeTimer <= 0) {
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0xb8f8ff, 8, 5.0, 0.85);
+      }
+      return;
+    }
+
     // Stun check
     if (this.stunTimer > 0) {
       this.stunTimer -= dt;
@@ -186,13 +323,45 @@ export class Enemy {
       this.model.body.position.x = 0;
     }
 
-    const slowMult = this.slowTimer > 0 ? 0.55 : 1.0;
-    if (this.slowTimer > 0) this.slowTimer -= dt;
+    // 4) Rooted check ⚡ (pinned to the floor, movement = 0, but archers can STILL shoot!)
+    const rooted = this.rootTimer > 0;
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
 
-    // Decoy aggro: if a Shadow Clone is closer than the player and within 6.5m, aggro onto the clone!
+    let slowMult = this.slowTimer > 0 ? 0.55 : 1.0;
+    if (this.frostStacks === 2) slowMult = Math.min(slowMult, 0.48);
+    else if (this.frostStacks === 1) slowMult = Math.min(slowMult, 0.65);
+    if (this.slowTimer > 0) this.slowTimer -= dt;
+    if (rooted) slowMult = 0;
+
+    // Target selection:
+    // - If POISONED (☠️): sees allied enemies & boss as hostile targets and attacks them!
+    // - Otherwise: Player or closer Shadow Clone decoy (<= 6.5m).
     let combatTarget = player;
     let dist = dist2D(this.x, this.z, player.x, player.z);
-    if (game.combat && game.combat.clones.length > 0) {
+    if (this.poisonTimer > 0) {
+      let bestAlly = null;
+      let bestAllyDist = 14.0;
+      for (const other of game.enemyManager.enemies) {
+        if (!other.alive || other === this) continue;
+        const da = dist2D(this.x, this.z, other.x, other.z);
+        if (da < bestAllyDist) {
+          bestAllyDist = da;
+          bestAlly = other;
+        }
+      }
+      const boss = game.bossController?.boss;
+      if (boss && boss.alive) {
+        const db = dist2D(this.x, this.z, boss.x, boss.z);
+        if (db < bestAllyDist) {
+          bestAllyDist = db;
+          bestAlly = boss;
+        }
+      }
+      if (bestAlly) {
+        combatTarget = bestAlly;
+        dist = bestAllyDist;
+      }
+    } else if (game.combat && game.combat.clones.length > 0) {
       for (const c of game.combat.getLivingClones()) {
         const dc = dist2D(this.x, this.z, c.x, c.z);
         if (dc < dist && dc <= 6.5) {
@@ -201,30 +370,29 @@ export class Enemy {
         }
       }
     }
+
     const angleToTarget = angleBetween(this.x, this.z, combatTarget.x, combatTarget.z);
     const isArcher = this.def.category === 'archer' || this.def.behavior === 'archer';
 
     if (isArcher) {
-      this._updateArcherAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game);
+      this._updateArcherAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
     } else {
-      this._updateMeleeAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game);
+      this._updateMeleeAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
     }
 
     // Apply visuals
     this.model.root.position.set(this.x, 0, this.z);
     this.model.body.rotation.y = Math.PI / 2 - this.facingAngle;
-    this.model.body.position.y = Math.abs(Math.sin(this.animTime * 6.0)) * 0.09;
-    // Billboard HP bar toward camera
-    this.model.hpBg.lookAt(game.camera.position);
+    this.model.body.position.y = rooted ? 0 : Math.abs(Math.sin(this.animTime * 6.0)) * 0.09;
   }
 
-  _updateMeleeAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game) {
+  _updateMeleeAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted = false) {
     this.stateTimer -= dt;
     this.model.telegraphRing.material.opacity = 0;
 
     if (this.state === 'chase') {
       this.facingAngle = angleToTarget;
-      if (dist > this.def.attackRange * 0.85) {
+      if (!rooted && dist > this.def.attackRange * 0.85) {
         const spd = this.def.speed * slowMult;
         this.x += Math.cos(angleToTarget) * spd * dt;
         this.z += Math.sin(angleToTarget) * spd * dt;
@@ -246,19 +414,33 @@ export class Enemy {
         this.lungeHitDone = false;
       }
     } else if (this.state === 'lunge') {
-      const spd = this.def.lungeSpeed * slowMult;
-      this.x += this.lungeDirX * spd * dt;
-      this.z += this.lungeDirZ * spd * dt;
-      dungeon.resolveEntityCollision(this, this.radius);
+      if (!rooted) {
+        const spd = this.def.lungeSpeed * slowMult;
+        this.x += this.lungeDirX * spd * dt;
+        this.z += this.lungeDirZ * spd * dt;
+        dungeon.resolveEntityCollision(this, this.radius);
+      }
 
       if (!this.lungeHitDone) {
         const player = game.player;
-        if (target.isClone && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.35) {
+        const isAllyEnemy = target && target !== player && !target.isClone;
+        if (isAllyEnemy && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.45) {
+          // Poisoned enemy mauls its own ally!
+          this.lungeHitDone = true;
+          const ffDmg = Math.max(16, Math.round(this.maxHp * 0.24));
+          target.takeDamage(ffDmg, game);
+          game.sound.playHit();
+          game.combat.spawnParticles(target.x, 1.0, target.z, 0x56f07a, 7, 4.5, 0.9);
+          game.spawnFloatingText(target.x, 2.0, target.z, `☠ ${ffDmg}`, 'dmg');
+        } else if (target.isClone && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.35) {
           this.lungeHitDone = true;
           game.combat.damageClone(target, 1);
         } else if (player.alive && dist2D(this.x, this.z, player.x, player.z) <= this.radius + player.radius + 0.35) {
           this.lungeHitDone = true;
           player.takeHit(game);
+          if (this.def.id?.startsWith('boreas_')) player.applyFrost(1, {}, game);
+          else if (this.def.id?.startsWith('forest_')) player.applyPoison(5.0, game);
+          else if (this.def.id?.startsWith('forge_')) player.applyBurn(3.2, game);
         } else if (game.combat && game.combat.clones.length > 0) {
           for (const c of game.combat.getLivingClones()) {
             if (dist2D(this.x, this.z, c.x, c.z) <= this.radius + c.radius + 0.35) {
@@ -275,6 +457,7 @@ export class Enemy {
         if (this.def.shockwaveRing) {
           const ringCol = this.def.projectileColor || this.def.accent || 0xffbe0b;
           const trailCol = this.def.accent || 0xff5a1f;
+          const poisonedShot = this.poisonTimer > 0;
           game.combat.spawnShockwave(this.x, this.z, 2.3, ringCol, 0.3);
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
@@ -286,7 +469,10 @@ export class Enemy {
               radius: 0.22,
               life: 1.4,
               fromPlayer: false,
-              color: ringCol,
+              hitsEnemies: poisonedShot,
+              shooterRef: this,
+              damage: Math.max(15, Math.round(this.maxHp * 0.18)),
+              color: poisonedShot ? 0x56f07a : ringCol,
               trailColor: trailCol,
             });
           }
@@ -297,42 +483,44 @@ export class Enemy {
     }
   }
 
-  _updateArcherAI(dt, player, dungeon, dist, angleToPlayer, slowMult, diffSettings, game) {
+  _updateArcherAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted = false) {
     this.stateTimer -= dt;
     this.model.telegraphRing.material.opacity = 0;
     if (this.aimLine) this.aimLine.material.opacity = 0;
 
     if (this.state === 'chase') {
-      this.facingAngle = angleToPlayer;
-      const spd = this.def.speed * slowMult;
-
-      // Maintain tactical range: retreat if too close, advance if too far, strafe smoothly
-      if (dist < this.def.minDist) {
-        this.x -= Math.cos(angleToPlayer) * spd * dt;
-        this.z -= Math.sin(angleToPlayer) * spd * dt;
-      } else if (dist > this.def.preferredDist + 1.5) {
-        this.x += Math.cos(angleToPlayer) * spd * dt;
-        this.z += Math.sin(angleToPlayer) * spd * dt;
-      } else {
-        const strafe = angleToPlayer + Math.PI / 2;
-        this.x += Math.cos(strafe) * spd * 0.55 * dt;
-        this.z += Math.sin(strafe) * spd * 0.55 * dt;
+      this.facingAngle = angleToTarget;
+      if (!rooted) {
+        const spd = this.def.speed * slowMult;
+        // Maintain tactical range: retreat if too close, advance if too far, strafe smoothly
+        if (dist < this.def.minDist) {
+          this.x -= Math.cos(angleToTarget) * spd * dt;
+          this.z -= Math.sin(angleToTarget) * spd * dt;
+        } else if (dist > this.def.preferredDist + 1.5) {
+          this.x += Math.cos(angleToTarget) * spd * dt;
+          this.z += Math.sin(angleToTarget) * spd * dt;
+        } else {
+          const strafe = angleToTarget + Math.PI / 2;
+          this.x += Math.cos(strafe) * spd * 0.55 * dt;
+          this.z += Math.sin(strafe) * spd * 0.55 * dt;
+        }
+        dungeon.resolveEntityCollision(this, this.radius);
       }
-      dungeon.resolveEntityCollision(this, this.radius);
 
-      if (this.stateTimer <= 0 && dungeon.hasLineOfSight(this.x, this.z, player.x, player.z)) {
+      if (this.stateTimer <= 0 && dungeon.hasLineOfSight(this.x, this.z, target.x, target.z)) {
         this.state = 'windup';
         this.stateTimer = this.def.windupTime / diffSettings.enemyFireRateMult;
-        this.facingAngle = angleToPlayer;
+        this.facingAngle = angleToTarget;
       }
     } else if (this.state === 'windup') {
       // Lock aim slightly early so player can skillfully dodge the telegraphed laser sight!
-      if (this.stateTimer > 0.2) this.facingAngle = angleToPlayer;
+      if (this.stateTimer > 0.2) this.facingAngle = angleToTarget;
       this.model.telegraphRing.material.opacity = 0.72;
       if (this.aimLine) {
         this.aimLine.position.set(this.x, 0.14, this.z);
         this.aimLine.rotation.y = -this.facingAngle;
         this.aimLine.scale.set(Math.min(13, dist + 2), 1, 1);
+        this.aimLine.material.color.setHex(this.poisonTimer > 0 ? 0x56f07a : 0xff3b5c);
         this.aimLine.material.opacity = 0.65;
       }
 
@@ -346,21 +534,36 @@ export class Enemy {
 
   _fireArcherShot(diffSettings, game) {
     const spd = this.def.projectileSpeed * diffSettings.bulletSpeedMult;
-    const col = this.def.projectileColor || 0xff7b29;
+    const poisonedShot = this.poisonTimer > 0;
+    const col = poisonedShot ? 0x56f07a : this.def.projectileColor || 0xff7b29;
+    const ffDmg = Math.max(15, Math.round(this.maxHp * 0.20));
+    const isFrostShot = this.def.id?.startsWith('boreas_');
+    const isBurnShot = this.def.id?.startsWith('forge_');
+    const isShockShot = this.def.id?.startsWith('cyber_');
+
+    const baseCfg = {
+      fromPlayer: false,
+      hitsEnemies: poisonedShot,
+      shooterRef: this,
+      damage: ffDmg,
+      frostStacks: isFrostShot ? 1 : 0,
+      leavesEmbers: isBurnShot,
+      shockStacks: isShockShot ? 1 : 0,
+      color: col,
+    };
 
     if (this.def.ringBurstCount) {
       // Ember Caster radial ring + aimed shot
       for (let i = 0; i < this.def.ringBurstCount; i++) {
         const a = this.facingAngle + (i / this.def.ringBurstCount) * Math.PI * 2;
         game.combat.spawnProjectile({
+          ...baseCfg,
           x: this.x,
           z: this.z,
           vx: Math.cos(a) * spd * 0.85,
           vz: Math.sin(a) * spd * 0.85,
           radius: 0.25,
           life: 2.0,
-          fromPlayer: false,
-          color: col,
           trailColor: 0xffd15c,
         });
       }
@@ -370,28 +573,26 @@ export class Enemy {
         const off = (i / (this.def.fanCount - 1) - 0.5) * spreadRad;
         const a = this.facingAngle + off;
         game.combat.spawnProjectile({
+          ...baseCfg,
           x: this.x + Math.cos(a) * 0.6,
           z: this.z + Math.sin(a) * 0.6,
           vx: Math.cos(a) * spd,
           vz: Math.sin(a) * spd,
           radius: 0.24,
           life: 2.2,
-          fromPlayer: false,
-          color: col,
           trailColor: 0xffffff,
         });
       }
     } else {
       // Crisp basic archer arrow
       game.combat.spawnProjectile({
+        ...baseCfg,
         x: this.x + Math.cos(this.facingAngle) * 0.6,
         z: this.z + Math.sin(this.facingAngle) * 0.6,
         vx: Math.cos(this.facingAngle) * spd,
         vz: Math.sin(this.facingAngle) * spd,
         radius: 0.24,
         life: 2.3,
-        fromPlayer: false,
-        color: col,
         trailColor: 0xffe08a,
       });
     }

@@ -1297,6 +1297,78 @@ kbd {
   line-height: 1;
 }
 
+.hud-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.12);
+}
+
+.hud-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f6fbff;
+  background: #102429;
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  white-space: nowrap;
+}
+
+.hud-status-chip.status-burn {
+  background: linear-gradient(180deg, #b83312, #7a1d0a);
+  border-color: #ff9f1c;
+  color: #fff3d6;
+  animation: statusPulse 0.75s ease-in-out infinite alternate;
+}
+
+.hud-status-chip.status-frost {
+  background: linear-gradient(180deg, #1b5c80, #123b54);
+  border-color: #7ef5ff;
+  color: #e4fbff;
+}
+
+.hud-status-chip.status-freeze {
+  background: linear-gradient(180deg, #39a7d6, #1b6b96);
+  border-color: #ffffff;
+  color: #ffffff;
+  box-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(126, 245, 255, 0.75);
+  animation: statusPulse 0.5s ease-in-out infinite alternate;
+}
+
+.hud-status-chip.status-poison {
+  background: linear-gradient(180deg, #276e3f, #392054);
+  border-color: #56f07a;
+  color: #e6ffec;
+  animation: statusPulse 0.9s ease-in-out infinite alternate;
+}
+
+.hud-status-chip.status-shock {
+  background: linear-gradient(180deg, #1d4e7a, #122d4d);
+  border-color: #4ceeff;
+  color: #e0f9ff;
+}
+
+.hud-status-chip.status-root {
+  background: linear-gradient(180deg, #2478a6, #4a3f12);
+  border-color: #ffe57f;
+  color: #fffbe0;
+  box-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(255, 229, 127, 0.65);
+  animation: statusPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes statusPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
 /* Top-Center Scoreboard Pill & Boss Bar */
 .hud-top-center {
   position: absolute;

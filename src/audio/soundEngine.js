@@ -188,6 +188,24 @@ export class SoundEngine {
     }
   }
 
+  playFreeze() {
+    this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
+    this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);
+    this._playNoise(0.14, 3400, 'highpass', 0.18);
+  }
+
+  playPoison() {
+    this._playTone(280, 460, 0.16, 'sine', 0.18);
+    this._playTone(410, 240, 0.20, 'triangle', 0.14, 0.05);
+    this._playNoise(0.18, 900, 'bandpass', 0.16);
+  }
+
+  playRoot() {
+    this._playTone(720, 220, 0.16, 'sawtooth', 0.22);
+    this._playTone(1180, 420, 0.14, 'square', 0.15, 0.02);
+    this._playNoise(0.14, 2400, 'bandpass', 0.20);
+  }
+
   playHit() {
     this._playTone(240, 95, 0.07, 'square', 0.14);
   }

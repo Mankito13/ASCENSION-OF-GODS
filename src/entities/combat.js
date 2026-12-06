@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG, TILE_SIZE } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, addOutline, setHitFlash, INK_HEX } from './models.js';
+import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource } from '../core/geometry.js';
 import {
   isPointInCone,
@@ -24,6 +25,7 @@ export class CombatSystem {
     this.bombs = [];
     this.lightningStrikes = [];
     this.embers = [];
+    this.hazardZones = []; // Persistent elemental zones from Unstable Runes (fire pool, poison cloud, thunder storm)
     this.trees = [];
     this.clones = [];
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
@@ -111,6 +113,9 @@ export class CombatSystem {
           fromPlayer: true,
           fromClone: false,
           hitsEnemies: false,
+          hitsAll: false,
+          friendlyFire: false,
+          shooterRef: null,
           damage: 20,
           critChance: 0.1,
           critMult: 1.8,
@@ -124,6 +129,9 @@ export class CombatSystem {
           isRocket: false,
           isTracer: false,
           leavesEmbers: false,
+          frostStacks: 0,
+          poisonDuration: 0,
+          shockStacks: 0,
           weaponRef: null,
           hitIds: new Set(),
         };
@@ -140,6 +148,9 @@ export class CombatSystem {
         p.fromPlayer = cfg.fromPlayer;
         p.fromClone = Boolean(cfg.fromClone);
         p.hitsEnemies = Boolean(cfg.hitsEnemies);
+        p.hitsAll = Boolean(cfg.hitsAll);
+        p.friendlyFire = Boolean(cfg.friendlyFire);
+        p.shooterRef = cfg.shooterRef || null;
         p.damage = cfg.damage ?? 20;
         p.critChance = cfg.critChance ?? 0.1;
         p.critMult = cfg.critMult ?? 1.8;
@@ -153,14 +164,17 @@ export class CombatSystem {
         p.isRocket = Boolean(cfg.isRocket);
         p.isTracer = Boolean(cfg.isTracer);
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
+        p.frostStacks = cfg.frostStacks ?? 0;
+        p.poisonDuration = cfg.poisonDuration ?? 0;
+        p.shockStacks = cfg.shockStacks ?? 0;
         p.ascendedFx = Boolean(cfg.ascendedFx);
         p.weaponRef = cfg.weaponRef || null;
         p.hitIds.clear();
 
         const sc = p.radius / 0.28;
         p.mesh.scale.setScalar(sc);
-        p.core.material.color.setHex(p.fromPlayer ? (cfg.color ?? 0xffd15c) : 0xfff0f3);
-        p.trail.material.color.setHex(p.fromPlayer ? (cfg.trailColor ?? cfg.color ?? 0xffffff) : (cfg.color ?? 0xff3b54));
+        p.core.material.color.setHex(p.fromPlayer || p.hitsAll ? (cfg.color ?? 0xffd15c) : 0xfff0f3);
+        p.trail.material.color.setHex(p.fromPlayer || p.hitsAll ? (cfg.trailColor ?? cfg.color ?? 0xffffff) : (cfg.color ?? 0xff3b54));
         const trailLen = p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
         const trailRad = p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
         p.trail.scale.set(trailRad, trailRad, trailLen);
@@ -184,12 +198,19 @@ export class CombatSystem {
         p.ascendedFx = false;
         p.fromClone = false;
         p.hitsEnemies = false;
+        p.hitsAll = false;
+        p.friendlyFire = false;
+        p.shooterRef = null;
         p.stunDuration = 0;
         p.knockback = 0;
         p.explosiveRadius = 0;
         p.clusterBombs = 0;
         p.isRocket = false;
         p.isTracer = false;
+        p.leavesEmbers = false;
+        p.frostStacks = 0;
+        p.poisonDuration = 0;
+        p.shockStacks = 0;
         p.hitIds.clear();
         p.weaponRef = null;
       },
@@ -334,6 +355,12 @@ export class CombatSystem {
     }
     this.embers.length = 0;
 
+    for (const hz of this.hazardZones) {
+      this.scene.remove(hz.mesh);
+      this._disposeObject(hz.mesh);
+    }
+    this.hazardZones.length = 0;
+
     for (const tr of this.trees) {
       this.scene.remove(tr.mesh);
       this._disposeObject(tr.mesh);
@@ -354,6 +381,10 @@ export class CombatSystem {
   clearClones() {
     for (const c of this.clones) {
       c.alive = false;
+      if (c.statusRig) {
+        disposeStatusVfxRig(c.statusRig);
+        c.statusRig = null;
+      }
       this.scene.remove(c.model.root);
       this._disposeObject(c.model.root);
     }
@@ -441,6 +472,7 @@ export class CombatSystem {
     const scaledDmg = Math.round(weapon.damage * dmgMult);
     const bonusBounces = player.hasBlessing('ricochet_bless') ? 1 : 0;
     const ascFx = Boolean(player.ascended && weapon.isStarter);
+    const playerPoisoned = (player.poisonTimer || 0) > 0;
     const muzzleX = player.x + Math.cos(aimAngle) * 0.85;
     const muzzleZ = player.z + Math.sin(aimAngle) * 0.85;
 
@@ -460,6 +492,7 @@ export class CombatSystem {
         chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
         chainRadius: weapon.chainRadius || 6.4,
         chainDmgRatio: weapon.chainDmgRatio || 0.65,
+        shockStacks: weapon.shockStacks || 1,
         color: ascFx ? 0xffe57f : weapon.color,
         ascendedFx: ascFx,
         critChance: totalCrit,
@@ -507,6 +540,7 @@ export class CombatSystem {
           radius: weapon.projectileSize || 0.22,
           life: weapon.range / weapon.speed,
           fromPlayer: true,
+          friendlyFire: playerPoisoned,
           damage: scaledDmg,
           critChance: totalCrit,
           critMult: weapon.critMult,
@@ -514,6 +548,9 @@ export class CombatSystem {
           bounces: bonusBounces,
           slowDuration: weapon.slowDuration || 0,
           leavesEmbers: weapon.leavesEmbers || false,
+          frostStacks: weapon.frostStacks || 0,
+          poisonDuration: weapon.poisonDuration || 0,
+          shockStacks: weapon.shockStacks || 0,
           color: weapon.color,
           trailColor: weapon.trailColor,
           ascendedFx: ascFx,
@@ -538,6 +575,7 @@ export class CombatSystem {
         radius: primarySize,
         life: weapon.range / weapon.speed,
         fromPlayer: true,
+        friendlyFire: playerPoisoned,
         damage: scaledDmg,
         critChance: totalCrit,
         critMult: weapon.critMult,
@@ -545,6 +583,9 @@ export class CombatSystem {
         bounces: (weapon.bounces || 0) + bonusBounces,
         slowDuration: weapon.slowDuration || 0,
         leavesEmbers: weapon.leavesEmbers || false,
+        frostStacks: weapon.frostStacks || 0,
+        poisonDuration: weapon.poisonDuration || 0,
+        shockStacks: weapon.shockStacks || 0,
         color: primaryColor,
         trailColor: primaryTrail,
         ascendedFx: ascFx,
@@ -566,10 +607,14 @@ export class CombatSystem {
             radius: ascFx ? 0.22 : 0.18,
             life: (weapon.range * 0.75) / weapon.speed,
             fromPlayer: true,
+            friendlyFire: playerPoisoned,
             damage: Math.round(scaledDmg * 0.55),
             critChance: totalCrit,
             critMult: weapon.critMult,
             bounces: shardBounces,
+            frostStacks: weapon.frostStacks || 0,
+            poisonDuration: weapon.poisonDuration || 0,
+            shockStacks: weapon.shockStacks || 0,
             color: ascFx ? 0xffe57f : weapon.trailColor,
             trailColor: ascFx ? 0xc59bff : weapon.color,
             ascendedFx: ascFx,
@@ -642,6 +687,17 @@ export class CombatSystem {
           t.x += Math.cos(ang) * knockback * 0.16;
           t.z += Math.sin(ang) * knockback * 0.16;
           this.game.dungeon.resolveEntityCollision(t, t.radius);
+        }
+      }
+    }
+
+    // Poisoned Player Friendly Fire: emergency melee can hit own Shadow Clones!
+    if ((player.poisonTimer || 0) > 0) {
+      for (const c of this.getLivingClones()) {
+        if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, c.x, c.z, c.radius)) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
         }
       }
     }
@@ -742,6 +798,7 @@ export class CombatSystem {
     }
 
     const baseMeleeDmg = Math.max(1, Math.round(weapon.damage * dmgMult));
+    const playerPoisoned = !fromClone && (this.game.player?.poisonTimer || 0) > 0;
 
     // Hit enemies & boss inside cone
     const targets = this._getAllLivingTargets();
@@ -751,11 +808,30 @@ export class CombatSystem {
         this.damageTarget(t, dmg, totalCrit, weapon.critMult, weapon, 1.0, fromClone);
         if (weapon.stunDuration && t.applyStun) t.applyStun(weapon.stunDuration);
         if (weapon.slowDuration && t.applySlow) t.applySlow(weapon.slowDuration);
+        if (weapon.leavesEmbers && t.applyBurn) t.applyBurn(3.5, this.game);
+        if (weapon.frostStacks && t.applyFrost) t.applyFrost(weapon.frostStacks, {}, this.game);
+        if (weapon.poisonDuration && t.applyPoison) t.applyPoison(weapon.poisonDuration, this.game);
+        if (weapon.shockStacks && t.applyShock) t.applyShock(weapon.shockStacks, {}, this.game);
         if (weapon.knockback && !t.isBoss) {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
           t.x += Math.cos(ang) * weapon.knockback * 0.18;
           t.z += Math.sin(ang) * weapon.knockback * 0.18;
           this.game.dungeon.resolveEntityCollision(t, t.radius);
+        }
+      }
+    }
+
+    // Poisoned Player Friendly Fire against own Shadow Clones inside melee arc!
+    if (playerPoisoned) {
+      for (const c of this.getLivingClones()) {
+        if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, c.x, c.z, c.radius)) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
+          if (weapon.leavesEmbers && c.applyBurn) c.applyBurn(3.5, this.game);
+          if (weapon.frostStacks && c.applyFrost) c.applyFrost(weapon.frostStacks, {}, this.game);
+          if (weapon.poisonDuration && c.applyPoison) c.applyPoison(weapon.poisonDuration, this.game);
+          if (weapon.shockStacks && c.applyShock) c.applyShock(weapon.shockStacks, {}, this.game);
         }
       }
     }
@@ -795,11 +871,13 @@ export class CombatSystem {
         life: ascendedFx ? 0.50 : 0.45,
         fromPlayer: true,
         fromClone,
+        friendlyFire: playerPoisoned,
         damage: Math.max(1, Math.round(baseMeleeDmg * 0.72)),
         critChance: totalCrit,
         critMult: weapon.critMult,
         pierce: 4,
         bounces: bonusBounces,
+        shockStacks: weapon.shockStacks || 0,
         color: ascendedFx ? 0xffe27a : weapon.color,
         trailColor: ascendedFx ? 0xff9f1c : 0xffffff,
         ascendedFx,
@@ -827,12 +905,15 @@ export class CombatSystem {
           life: ascendedFx ? 0.54 : 0.48,
           fromPlayer: true,
           fromClone,
+          friendlyFire: playerPoisoned,
           damage: Math.max(1, Math.round(baseMeleeDmg * 0.75)),
           critChance: totalCrit,
           critMult: weapon.critMult,
           pierce: 1,
           bounces: bonusBounces,
           slowDuration: weapon.slowDuration || 0,
+          frostStacks: weapon.frostStacks || 0,
+          shockStacks: weapon.shockStacks || 0,
           color: ascendedFx ? 0xffe57f : weapon.color,
           trailColor: ascendedFx ? 0x72ffd0 : weapon.trailColor,
           ascendedFx,
@@ -922,9 +1003,27 @@ export class CombatSystem {
         this.damageTarget(t, damage, effCrit, 2.05, weaponRef, 1.0, fromClone);
         if (weaponRef?.slowDuration && t.applySlow) t.applySlow(weaponRef.slowDuration);
         if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
+        if (weaponRef?.leavesEmbers && t.applyBurn) t.applyBurn(3.5, this.game);
+        if (weaponRef?.frostStacks && t.applyFrost) t.applyFrost(weaponRef.frostStacks, {}, this.game);
+        if (weaponRef?.poisonDuration && t.applyPoison) t.applyPoison(weaponRef.poisonDuration, this.game);
+        if (weaponRef?.shockStacks && t.applyShock) t.applyShock(weaponRef.shockStacks, {}, this.game);
         this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
         if (ascendedFx) {
           this.spawnShockwave(t.x, t.z, 1.7, 0x9cfcff, 0.22);
+        }
+      }
+    }
+
+    // Poisoned Player Friendly Fire against own Shadow Clones along beam!
+    if (!fromClone && (this.game.player?.poisonTimer || 0) > 0) {
+      for (const c of this.getLivingClones()) {
+        const d2 = pointToSegmentDistSq(c.x, c.z, ox, oz, endX, endZ);
+        if (d2 <= (width * 0.55 + c.radius) ** 2) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
+          if (weaponRef?.frostStacks && c.applyFrost) c.applyFrost(weaponRef.frostStacks, {}, this.game);
+          if (weaponRef?.shockStacks && c.applyShock) c.applyShock(weaponRef.shockStacks, {}, this.game);
         }
       }
     }
@@ -970,6 +1069,7 @@ export class CombatSystem {
     const muzzleX = shooter.x + Math.cos(aimAngle) * 0.85;
     const muzzleZ = shooter.z + Math.sin(aimAngle) * 0.85;
     const t = weapon.type;
+    const playerPoisoned = !fromClone && (this.game.player?.poisonTimer || 0) > 0;
 
     if (t === 'laser_gun') {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.color || 0x00d9ff);
@@ -1024,6 +1124,7 @@ export class CombatSystem {
           life: (weapon.range || 17) / (weapon.speed || 20),
           fromPlayer: true,
           fromClone,
+          friendlyFire: playerPoisoned,
           damage: scaledDmg,
           critChance: totalCrit,
           critMult: weapon.critMult || 1.9,
@@ -1062,6 +1163,7 @@ export class CombatSystem {
           life: (weapon.range || 10.5) / spd,
           fromPlayer: true,
           fromClone,
+          friendlyFire: playerPoisoned,
           damage: scaledDmg,
           critChance: totalCrit,
           critMult: weapon.critMult || 1.9,
@@ -1069,6 +1171,9 @@ export class CombatSystem {
           bounces: bonusBounces,
           knockback: weapon.knockback || 4.5,
           leavesEmbers: Boolean(weapon.leavesEmbers),
+          frostStacks: weapon.frostStacks || 0,
+          poisonDuration: weapon.poisonDuration || 0,
+          shockStacks: weapon.shockStacks || 0,
           color: weapon.color,
           trailColor: weapon.trailColor || 0xffe599,
           ascendedFx: ascFx,
@@ -1101,6 +1206,7 @@ export class CombatSystem {
         life: (weapon.range || 16) / spd,
         fromPlayer: true,
         fromClone,
+        friendlyFire: playerPoisoned,
         damage: scaledDmg,
         critChance: totalCrit,
         critMult: weapon.critMult || 2.0,
@@ -1110,6 +1216,9 @@ export class CombatSystem {
         stunDuration: weapon.stunDuration || 0,
         knockback: weapon.knockback || 0,
         leavesEmbers: Boolean(weapon.leavesEmbers),
+        frostStacks: weapon.frostStacks || 0,
+        poisonDuration: weapon.poisonDuration || 0,
+        shockStacks: weapon.shockStacks || 0,
         isTracer,
         color: weapon.color,
         trailColor: weapon.trailColor || 0xffe599,
@@ -1202,8 +1311,22 @@ export class CombatSystem {
           this.damageTarget(t, segDmg, critChance, critMult, weaponRef, 1.0, fromClone);
           if (weaponRef?.slowDuration && t.applySlow) t.applySlow(weaponRef.slowDuration);
           if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
-          if (weaponRef?.leavesEmbers && t.applyBurn) t.applyBurn(2.2);
+          if (weaponRef?.leavesEmbers && t.applyBurn) t.applyBurn(3.5, this.game);
+          if (weaponRef?.frostStacks && t.applyFrost) t.applyFrost(weaponRef.frostStacks, {}, this.game);
+          if (weaponRef?.shockStacks && t.applyShock) t.applyShock(weaponRef.shockStacks, {}, this.game);
           this.spawnParticles(t.x, 1.0, t.z, beamHex, 7, 4.8, 0.85);
+        }
+      }
+      // Poisoned Player Friendly Fire against own Shadow Clones along bouncing laser!
+      if (!fromClone && (this.game.player?.poisonTimer || 0) > 0) {
+        for (const c of this.getLivingClones()) {
+          if (pointToSegmentDistSq(c.x, c.z, curX, curZ, endX, endZ) <= (width * 0.55 + c.radius) ** 2) {
+            if (this.damageClone(c, 1)) {
+              this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+            }
+            if (weaponRef?.leavesEmbers && c.applyBurn) c.applyBurn(3.5, this.game);
+            if (weaponRef?.frostStacks && c.applyFrost) c.applyFrost(weaponRef.frostStacks, {}, this.game);
+          }
         }
       }
       for (const cr of dungeon.crates) {
@@ -1251,7 +1374,7 @@ export class CombatSystem {
 
   /**
    * Electromagnetic Railgun (`railgun`): massive room-piercing hypervelocity shot with tri-layer energy beam,
-   * crackling lightning filament, stun, knockback, and optional terminal electromagnetic blast on MK-III/MK-IV!
+   * crackling lightning filament, stun, shock stacks, knockback, and optional terminal electromagnetic blast!
    */
   fireRailgunShot(ox, oz, angle, length, width, damage, weaponRef = null, critChance = 0.30, fromClone = false) {
     const dungeon = this.game.dungeon;
@@ -1324,6 +1447,7 @@ export class CombatSystem {
       if (d2 <= hitRad * hitRad) {
         this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
         if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
+        if (t.applyShock) t.applyShock(weaponRef?.shockStacks || 1, {}, this.game);
         if (!t.isBoss) {
           t.x += Math.cos(angle) * 0.65;
           t.z += Math.sin(angle) * 0.65;
@@ -1331,6 +1455,17 @@ export class CombatSystem {
         }
         this.spawnParticles(t.x, 1.05, t.z, railHex, 12, 6.2, 1.05);
         this.spawnShockwave(t.x, t.z, 1.5, trailHex, 0.20);
+      }
+    }
+    // Poisoned Player Friendly Fire against own Shadow Clones along railgun shot!
+    if (!fromClone && (this.game.player?.poisonTimer || 0) > 0) {
+      for (const c of this.getLivingClones()) {
+        if (pointToSegmentDistSq(c.x, c.z, ox, oz, endX, endZ) <= (width * 0.6 + c.radius) ** 2) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
+          if (c.applyShock) c.applyShock(weaponRef?.shockStacks || 1, {}, this.game);
+        }
       }
     }
     for (const cr of dungeon.crates) {
@@ -1360,6 +1495,7 @@ export class CombatSystem {
         radius: weaponRef.blastRadius,
         damage: Math.max(10, Math.round(damage * 0.55)),
         stunDuration: 0.45,
+        applyShockStacks: weaponRef.shockStacks || 1,
         color: railHex,
         destroyCrates: true,
         critChance: critChance * 0.75,
@@ -1385,6 +1521,7 @@ export class CombatSystem {
       color,
       destroyCrates: true,
       leavesEmbers: Boolean(p.leavesEmbers),
+      applyBurnDuration: p.leavesEmbers ? 3.5 : 0,
       emberDuration: 3.4,
       critChance: p.critChance,
       critMult: p.critMult,
@@ -1476,7 +1613,30 @@ export class CombatSystem {
     });
   }
 
-  explodeArea({ x, z, radius, damage, stunDuration = 0, color = 0xff6b2b, destroyCrates = true, leavesEmbers = false, emberDuration = 3.5, critChance = 0.15, critMult = 1.8, isEnemy = false, hitsAll = false, weaponRef = null, ascendedFx = false, fromClone = false }) {
+  explodeArea({
+    x,
+    z,
+    radius,
+    damage,
+    stunDuration = 0,
+    color = 0xff6b2b,
+    destroyCrates = true,
+    leavesEmbers = false,
+    emberDuration = 3.5,
+    applyBurnDuration = 0,
+    applyFrostStacks = 0,
+    forceFreeze = false,
+    applyPoisonDuration = 0,
+    applyShockStacks = 0,
+    knockback = 0,
+    critChance = 0.15,
+    critMult = 1.8,
+    isEnemy = false,
+    hitsAll = false,
+    weaponRef = null,
+    ascendedFx = false,
+    fromClone = false,
+  }) {
     this.spawnShockwave(x, z, radius, color, 0.38);
     this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
     if (ascendedFx) {
@@ -1485,40 +1645,97 @@ export class CombatSystem {
     }
     this.game.addShake(fromClone ? 0.14 : radius > 3.5 ? 0.52 : 0.28);
 
+    const effBurn = applyBurnDuration > 0 ? applyBurnDuration : leavesEmbers ? 3.5 : 0;
+    const dungeon = this.game.dungeon;
+    const player = this.game.player;
+    const playerPoisoned = !isEnemy && !hitsAll && !fromClone && (player?.poisonTimer || 0) > 0;
+
     if (isEnemy || hitsAll) {
-      const p = this.game.player;
-      if (p.alive && dist2D(x, z, p.x, p.z) <= radius + p.radius * 0.75) {
-        p.takeHit(this.game, hitsAll);
+      if (player.alive && dist2D(x, z, player.x, player.z) <= radius + player.radius * 0.75) {
+        if (damage > 0) player.takeHit(this.game, hitsAll);
+        if (knockback > 0 && !player.leapState && !player.dashState) {
+          const ang = dist2D(x, z, player.x, player.z) > 0.05 ? angleBetween(x, z, player.x, player.z) : 0;
+          player.x += Math.cos(ang) * knockback;
+          player.z += Math.sin(ang) * knockback;
+          dungeon.resolveEntityCollision(player, player.radius);
+        }
+        if (effBurn > 0) player.applyBurn(effBurn, this.game);
+        if (forceFreeze || applyFrostStacks > 0) {
+          player.applyFrost(applyFrostStacks || 1, { forceFreeze }, this.game);
+        }
+        if (applyPoisonDuration > 0) player.applyPoison(applyPoisonDuration, this.game);
+        if (applyShockStacks > 0) player.applyShock(applyShockStacks, {}, this.game);
       }
       for (const c of this.getLivingClones()) {
         if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.8) {
-          this.damageClone(c, 1);
+          if (damage > 0) this.damageClone(c, 1);
+          if (knockback > 0 && c.alive) {
+            const ang = dist2D(x, z, c.x, c.z) > 0.05 ? angleBetween(x, z, c.x, c.z) : 0;
+            c.x += Math.cos(ang) * knockback;
+            c.z += Math.sin(ang) * knockback;
+            dungeon.resolveEntityCollision(c, c.radius);
+          }
+          if (c.alive) {
+            if (effBurn > 0 && c.applyBurn) c.applyBurn(effBurn, this.game);
+            if ((forceFreeze || applyFrostStacks > 0) && c.applyFrost) {
+              c.applyFrost(applyFrostStacks || 1, { forceFreeze }, this.game);
+            }
+            if (applyPoisonDuration > 0 && c.applyPoison) c.applyPoison(applyPoisonDuration, this.game);
+            if (applyShockStacks > 0 && c.applyShock) c.applyShock(applyShockStacks, {}, this.game);
+          }
         }
       }
       if (isEnemy && !hitsAll) return;
+    } else if (playerPoisoned) {
+      // Poisoned Player Friendly Fire: player explosions hurt own Shadow Clones!
+      for (const c of this.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.8) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
+          if (c.alive && effBurn > 0 && c.applyBurn) c.applyBurn(effBurn, this.game);
+          if (c.alive && applyShockStacks > 0 && c.applyShock) c.applyShock(applyShockStacks, {}, this.game);
+        }
+      }
     }
 
     for (const t of this._getAllLivingTargets()) {
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
-        this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
-        if (stunDuration > 0 && t.applyStun) t.applyStun(stunDuration);
+        if (damage > 0) {
+          this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
+        }
+        if (t.alive) {
+          if (stunDuration > 0 && t.applyStun) t.applyStun(stunDuration);
+          if (effBurn > 0 && t.applyBurn) t.applyBurn(effBurn, this.game);
+          if ((forceFreeze || applyFrostStacks > 0) && t.applyFrost) {
+            t.applyFrost(applyFrostStacks || 1, { forceFreeze }, this.game);
+          }
+          if (applyPoisonDuration > 0 && t.applyPoison) t.applyPoison(applyPoisonDuration, this.game);
+          if (applyShockStacks > 0 && t.applyShock) t.applyShock(applyShockStacks, {}, this.game);
+          if (knockback > 0 && !t.isBoss) {
+            const ang = dist2D(x, z, t.x, t.z) > 0.05 ? angleBetween(x, z, t.x, t.z) : 0;
+            t.x += Math.cos(ang) * knockback;
+            t.z += Math.sin(ang) * knockback;
+            dungeon.resolveEntityCollision(t, t.radius);
+          }
+        }
       }
     }
 
     if (destroyCrates) {
-      for (const cr of this.game.dungeon.crates) {
+      for (const cr of dungeon.crates) {
         if (cr.alive && dist2D(x, z, cr.x, cr.z) <= radius + cr.radius) {
-          this.damageCrate(cr, damage);
+          this.damageCrate(cr, Math.max(20, damage));
         }
       }
-      for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      for (const tr of dungeon.trapManager.getDestructibleTraps()) {
         if (tr.alive && dist2D(x, z, tr.x, tr.z) <= radius + tr.radius) {
-          this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+          dungeon.trapManager.damageTrap(tr, Math.max(20, damage), this.game);
         }
       }
-      const expSt = this.game.dungeon.destructibleStructure;
+      const expSt = dungeon.destructibleStructure;
       if (expSt && expSt.alive && dist2D(x, z, expSt.x, expSt.z) <= radius + expSt.radius) {
-        this.damageStructure(expSt, damage);
+        this.damageStructure(expSt, Math.max(20, damage));
       }
     }
 
@@ -1572,6 +1789,235 @@ export class CombatSystem {
     }
     this.scene.add(mesh);
     this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx });
+  }
+
+  /**
+   * Spawns a persistent elemental ground zone created by destroying an Unstable Rune:
+   * - 'fire': 6.0s burning floor pool (refreshes Burn continuously while standing inside; ticks linger after stepping out)
+   * - 'poison': 5.5s toxic cloud (applies 6.0s Poison + Friendly Fire to everyone around/entering)
+   * - 'thunder': 4.2s storm field calling repeated sky-lightning bolts (+1 Shock stack per hit, 4 = Rooted!)
+   */
+  spawnHazardZone(kind, x, z, radius, duration) {
+    const g = new THREE.Group();
+    const fillHex = kind === 'fire' ? 0xff5400 : kind === 'poison' ? 0x3bd66a : 0x38c9ff;
+    const rimHex = kind === 'fire' ? 0xffe066 : kind === 'poison' ? 0xc77dff : 0xffe57f;
+    const baseFillOp = kind === 'fire' ? 0.48 : kind === 'poison' ? 0.36 : 0.24;
+    const baseRimOp = kind === 'fire' ? 0.85 : kind === 'poison' ? 0.78 : 0.82;
+
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: fillHex,
+      transparent: true,
+      opacity: baseFillOp,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    fillMat.userData.baseOpacity = baseFillOp;
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 28), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+
+    const rimMat = new THREE.MeshBasicMaterial({
+      color: rimHex,
+      transparent: true,
+      opacity: baseRimOp,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    rimMat.userData.baseOpacity = baseRimOp;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius, 28), rimMat);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.025;
+
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: rimHex,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    innerRingMat.userData.baseOpacity = 0.45;
+    const innerRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.42, radius * 0.50, 12), innerRingMat);
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.03;
+
+    g.add(fill, rim, innerRing);
+
+    // Extra visual cloud puffs for Poison Cloud so it reads unmistakably as a swirling toxic fog!
+    const puffs = [];
+    if (kind === 'poison') {
+      const puffGeo = new THREE.IcosahedronGeometry(0.46, 0);
+      for (let i = 0; i < 6; i++) {
+        const pMat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0x56f07a : 0xb75cff,
+          transparent: true,
+          opacity: 0.56,
+          depthWrite: false,
+        });
+        pMat.userData.baseOpacity = 0.56;
+        const puff = new THREE.Mesh(puffGeo, pMat);
+        const ang = (i / 6) * Math.PI * 2;
+        const r = radius * 0.52;
+        puff.position.set(Math.cos(ang) * r, 0.55 + (i % 2) * 0.35, Math.sin(ang) * r);
+        g.add(puff);
+        puffs.push({ mesh: puff, ang, r, phase: i * 1.1 });
+      }
+    }
+
+    g.position.set(x, 0.085, z);
+    this.scene.add(g);
+
+    const zone = {
+      kind,
+      x,
+      z,
+      radius,
+      life: duration,
+      maxLife: duration,
+      tickTimer: 0.05,
+      boltTimer: kind === 'thunder' ? 0.14 : 99,
+      animTime: 0,
+      mesh: g,
+      rim,
+      innerRing,
+      puffs,
+    };
+    this.hazardZones.push(zone);
+    return zone;
+  }
+
+  _updateHazardZones(dt) {
+    if (this.hazardZones.length === 0) return;
+    const player = this.game.player;
+    const targets = this._getAllLivingTargets();
+    const clones = this.getLivingClones();
+
+    for (let i = this.hazardZones.length - 1; i >= 0; i--) {
+      const hz = this.hazardZones[i];
+      hz.life -= dt;
+      hz.animTime += dt;
+      hz.tickTimer -= dt;
+      hz.rim.rotation.z += dt * (hz.kind === 'thunder' ? 2.4 : 1.1);
+      hz.innerRing.rotation.z -= dt * 1.8;
+
+      const fade = Math.min(1, Math.max(0, hz.life * 0.85));
+      hz.mesh.traverse((child) => {
+        if (child.isMesh && child.material && child.material.transparent) {
+          const baseOp = child.material.userData?.baseOpacity ?? 0.45;
+          child.material.opacity = baseOp * fade;
+        }
+      });
+
+      if (hz.kind === 'poison' && hz.puffs.length > 0) {
+        for (const pf of hz.puffs) {
+          const a = pf.ang + hz.animTime * 0.9;
+          pf.mesh.position.x = Math.cos(a) * pf.r;
+          pf.mesh.position.z = Math.sin(a) * pf.r;
+          pf.mesh.position.y = 0.52 + Math.sin(hz.animTime * 3.2 + pf.phase) * 0.25;
+          pf.mesh.rotation.y += dt * 1.4;
+        }
+      }
+
+      // Ambient elemental particles
+      if (Math.random() < dt * (hz.kind === 'fire' ? 14 : 11)) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * hz.radius * 0.88;
+        const pCol =
+          hz.kind === 'fire'
+            ? Math.random() < 0.5 ? 0xff5400 : 0xffe066
+            : hz.kind === 'poison'
+            ? Math.random() < 0.5 ? 0x56f07a : 0xc77dff
+            : Math.random() < 0.5 ? 0x38d9ff : 0xffe57f;
+        this.particlePool.acquire(
+          hz.x + Math.cos(a) * r,
+          0.25,
+          hz.z + Math.sin(a) * r,
+          randRange(-0.5, 0.5),
+          randRange(1.4, 3.4),
+          randRange(-0.5, 0.5),
+          pCol,
+          0.38,
+          0.85,
+          0
+        );
+      }
+
+      if (hz.kind === 'fire' && hz.tickTimer <= 0) {
+        hz.tickTimer = 0.32;
+        // Continuously refresh Burn while standing inside fire pool (keeps remaining burn ticks after stepping out!)
+        if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
+          player.applyBurn(3.5, this.game);
+        }
+        for (const c of clones) {
+          if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
+            if (c.applyBurn) c.applyBurn(3.5, this.game);
+          }
+        }
+        for (const t of targets) {
+          if (t.alive && dist2D(hz.x, hz.z, t.x, t.z) <= hz.radius + t.radius * 0.6) {
+            if (t.applyBurn) t.applyBurn(3.5, this.game);
+          }
+        }
+      } else if (hz.kind === 'poison' && hz.tickTimer <= 0) {
+        hz.tickTimer = 0.30;
+        // Apply 6.0s Poison (DoT + Friendly Fire!) to everyone inside/entering the toxic cloud
+        if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
+          player.applyPoison(6.0, this.game);
+        }
+        for (const c of clones) {
+          if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
+            if (c.applyPoison) c.applyPoison(6.0, this.game);
+          }
+        }
+        for (const t of targets) {
+          if (t.alive && dist2D(hz.x, hz.z, t.x, t.z) <= hz.radius + t.radius * 0.6) {
+            if (t.applyPoison) t.applyPoison(6.0, this.game);
+          }
+        }
+      } else if (hz.kind === 'thunder') {
+        hz.boltTimer -= dt;
+        if (hz.boltTimer <= 0 && hz.life > 0.25) {
+          hz.boltTimer = 0.38;
+          // Call down sky-lightning bolts across the ground inside the storm field!
+          let bx;
+          let bz;
+          const insideVictims = [];
+          if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius) {
+            insideVictims.push(player);
+          }
+          for (const t of targets) {
+            if (t.alive && dist2D(hz.x, hz.z, t.x, t.z) <= hz.radius) insideVictims.push(t);
+          }
+          if (insideVictims.length > 0 && Math.random() < 0.55) {
+            const pick = insideVictims[Math.floor(Math.random() * insideVictims.length)];
+            bx = pick.x + randRange(-1.1, 1.1);
+            bz = pick.z + randRange(-1.1, 1.1);
+          } else {
+            const a = Math.random() * Math.PI * 2;
+            const r = Math.sqrt(Math.random()) * (hz.radius - 0.55);
+            bx = hz.x + Math.cos(a) * r;
+            bz = hz.z + Math.sin(a) * r;
+          }
+          const biomeIdx = this.game.biomeIndex || 0;
+          this.launchLightningStrike({
+            targetX: bx,
+            targetZ: bz,
+            damage: 28 + biomeIdx * 10,
+            radius: 1.55,
+            delay: 0.42,
+            hitsAll: true,
+            shockStacks: 1,
+            color: 0x38d9ff,
+            critChance: 0.1,
+            critMult: 1.5,
+          });
+        }
+      }
+
+      if (hz.life <= 0) {
+        this.scene.remove(hz.mesh);
+        this._disposeObject(hz.mesh);
+        this.hazardZones.splice(i, 1);
+      }
+    }
   }
 
   spawnSacredTree(x, z, radius, duration, pulseInterval, upgraded, ascended = false) {
@@ -1629,7 +2075,7 @@ export class CombatSystem {
       this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${finalDmg}!`, 'crit');
       this.spawnParticles(target.x, 1.2, target.z, 0xffd15c, 9, 5.5, 1.15);
 
-      // Blessing: Críticos Fulminantes (chains a lightning bolt to nearest enemy for 60% damage!)
+      // Blessing: Críticos Fulminantes (chains a lightning bolt + applies +1 Shock stack!)
       if (this.game.player.hasBlessing('thunder_crits')) {
         this._triggerChainLightning(target, Math.max(4, Math.round(finalDmg * 0.6)));
       }
@@ -1686,6 +2132,7 @@ export class CombatSystem {
     this.vfxTransient.push({ mesh, life: 0.18, maxLife: 0.18, type: 'beam' });
 
     best.takeDamage(chainDmg, this.game);
+    if (best.alive && best.applyShock) best.applyShock(1, {}, this.game);
     this.game.sound.playZap();
     this.game.spawnFloatingText(best.x, 2.1, best.z, `⚡${chainDmg}`, 'crit');
     this.spawnParticles(best.x, 1.1, best.z, 0xffe57f, 8, 5.2, 0.95);
@@ -1702,7 +2149,7 @@ export class CombatSystem {
     if (ce.targetType === targetType) {
       if (ce.bonusMult) dmg *= ce.bonusMult;
       if (ce.bonusStun && target.applyStun) target.applyStun(ce.bonusStun);
-      if (ce.bonusBurn && target.applyBurn) target.applyBurn(ce.bonusBurn);
+      if (ce.bonusBurn && target.applyBurn) target.applyBurn(ce.bonusBurn, this.game);
       if (ce.slowDuration && target.applySlow) target.applySlow(ce.slowDuration);
     }
     return dmg;
@@ -2029,9 +2476,25 @@ export class CombatSystem {
   }
 
   _detonateLightningStrike(ls) {
-    const { targetX: x, targetZ: z, radius, damage, critChance, critMult, weaponRef, ascendedFx, chainTargets, chainRadius, chainDmgRatio, fromClone = false } = ls;
+    const {
+      targetX: x,
+      targetZ: z,
+      radius,
+      damage,
+      critChance,
+      critMult,
+      weaponRef,
+      ascendedFx,
+      chainTargets,
+      chainRadius,
+      chainDmgRatio,
+      fromClone = false,
+      hitsAll = false,
+      shockStacks = 0,
+    } = ls;
     const isEvolved = chainTargets > 0;
     const fxHex = ascendedFx ? 0xffe57f : 0x38c9ff;
+    const effShock = shockStacks || weaponRef?.shockStacks || 0;
 
     this._spawnSkyBolt3D(x, z, radius, ascendedFx);
     this.spawnShockwave(x, z, radius, fxHex, 0.34);
@@ -2043,6 +2506,32 @@ export class CombatSystem {
     this.game.sound.playThunderStrike(ascendedFx || isEvolved);
     if (!fromClone) this.game.addShake(isEvolved ? 0.34 : 0.22);
 
+    const player = this.game.player;
+    const playerPoisoned = !hitsAll && !fromClone && (player?.poisonTimer || 0) > 0;
+
+    // Unstable Thunder Rune sky-bolts (`hitsAll: true`) can hit Player & Clones too!
+    if (hitsAll) {
+      if (player && player.alive && dist2D(x, z, player.x, player.z) <= radius + player.radius * 0.65) {
+        player.takeHit(this.game, true);
+        if (effShock > 0) player.applyShock(effShock, {}, this.game);
+      }
+      for (const c of this.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.7) {
+          this.damageClone(c, 1);
+          if (c.alive && effShock > 0 && c.applyShock) c.applyShock(effShock, {}, this.game);
+        }
+      }
+    } else if (playerPoisoned) {
+      for (const c of this.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.7) {
+          if (this.damageClone(c, 1)) {
+            this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+          }
+          if (c.alive && effShock > 0 && c.applyShock) c.applyShock(effShock, {}, this.game);
+        }
+      }
+    }
+
     const targets = this._getAllLivingTargets();
     const struckTargets = new Set();
 
@@ -2052,7 +2541,8 @@ export class CombatSystem {
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
         struckTargets.add(t);
         this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, Boolean(fromClone));
-        if (!fromClone) this.triggerStaticChargeHit(t);
+        if (t.alive && effShock > 0 && t.applyShock) t.applyShock(effShock, {}, this.game);
+        if (!fromClone && !hitsAll) this.triggerStaticChargeHit(t);
       }
     }
 
@@ -2128,8 +2618,9 @@ export class CombatSystem {
         );
         this.damageTarget(next, arcDmg, critChance * 0.85, critMult, weaponRef, 1.0, Boolean(fromClone));
         if (next.applyStun) next.applyStun(0.25);
+        if (next.alive && effShock > 0 && next.applyShock) next.applyShock(effShock, {}, this.game);
         this.spawnParticles(next.x, 1.05, next.z, fxHex, 7, 5.2, 0.95);
-        if (!fromClone) this.triggerStaticChargeHit(next);
+        if (!fromClone && !hitsAll) this.triggerStaticChargeHit(next);
         anchor = { x: next.x, y: 1.15, z: next.z };
       }
     }
@@ -2260,6 +2751,7 @@ export class CombatSystem {
 
       this.damageTarget(t, stepDmg, critChance, critMult, null);
       if (t.applyStun) t.applyStun(stunDuration);
+      if (t.alive && t.applyShock) t.applyShock(1, {}, this.game);
       this.spawnShockwave(t.x, t.z, ascendedFx ? 2.1 : 1.65, fxHex, 0.28);
       this.spawnParticles(t.x, 1.15, t.z, fxHex, ascendedFx ? 12 : 8, 6.2, 1.1);
       this.triggerStaticChargeHit(t);
@@ -2280,7 +2772,7 @@ export class CombatSystem {
 
   /**
    * Aetherion Passive ("Carga Estática"):
-   * Every 4th electrical hit triggers an AoE Static Overload (2.9m, 0.6s stun) and grants +15% fire rate for 3.5s.
+   * Every 4th electrical hit triggers an AoE Static Overload (2.9m, 0.6s stun + Shock) and grants +15% fire rate for 3.5s.
    */
   triggerStaticChargeHit(target) {
     const player = this.game.player;
@@ -2307,6 +2799,7 @@ export class CombatSystem {
         if (dist2D(target.x, target.z, other.x, other.z) <= radius + other.radius) {
           this.damageTarget(other, dmg, 0.14 + player.getCritBonus(), 1.7, null);
           if (other.applyStun) other.applyStun(0.6);
+          if (other.alive && other.applyShock) other.applyShock(1, {}, this.game);
         }
       }
     } finally {
@@ -2362,6 +2855,8 @@ export class CombatSystem {
       if (dungeon) dungeon.resolveEntityCollision(pos, 0.46);
 
       const model = createShadowCloneModel(copiedWeapon, ascended);
+      const statusRig = createStatusVfxRig(0.95);
+      model.root.add(statusRig.root);
       model.root.position.set(pos.x, 0, pos.z);
       model.root.rotation.y = Math.PI / 2 - player.facingAngle;
       this.scene.add(model.root);
@@ -2389,7 +2884,85 @@ export class CombatSystem {
         attackAnimTimer: 0,
         walkCycle: 0,
         animTime: Math.random() * 5,
+        // Unified 4 elemental statuses on Shadow Clones
+        slowTimer: 0,
+        burnTimer: 0,
+        burnTick: 0,
+        frostStacks: 0,
+        frostDecayTimer: 0,
+        freezeTimer: 0,
+        freezeImmuneTimer: 0,
+        poisonTimer: 0,
+        poisonTick: 0,
+        shockStacks: 0,
+        shockDecayTimer: 0,
+        rootTimer: 0,
+        rootImmuneTimer: 0,
+        statusRig,
         model,
+
+        applySlow(dur) {
+          this.slowTimer = Math.max(this.slowTimer, dur);
+        },
+        applyBurn(dur = 3.5, g = null) {
+          if (!this.alive) return;
+          const was = this.burnTimer > 0;
+          this.burnTimer = Math.max(this.burnTimer, dur);
+          if (!was) {
+            this.burnTick = 1.6;
+            if (g) g.combat.spawnParticles(this.x, 0.9, this.z, 0xff6b2b, 5, 3.6, 0.8);
+          }
+        },
+        applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.4, freezeDuration = 1.5 } = {}, g = null) {
+          if (!this.alive) return false;
+          this.slowTimer = Math.max(this.slowTimer, slowDuration);
+          if (this.freezeTimer > 0) return false;
+          const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3);
+          if (shouldFreeze && (forceFreeze || this.freezeImmuneTimer <= 0)) {
+            this.frostStacks = 0;
+            this.frostDecayTimer = 0;
+            this.freezeTimer = Math.max(this.freezeTimer, freezeDuration);
+            this.freezeImmuneTimer = freezeDuration + 2.2;
+            if (g) {
+              g.sound.playFreeze();
+              g.combat.spawnShockwave(this.x, this.z, 1.5, 0x7ef5ff, 0.26);
+              g.spawnFloatingText(this.x, 1.95, this.z, '🧊 ¡CONGELADO!', 'shield');
+            }
+            return true;
+          }
+          this.frostStacks = Math.min(2, this.frostStacks + stacks);
+          this.frostDecayTimer = 4.8;
+          return false;
+        },
+        applyPoison(dur = 6.0, g = null) {
+          if (!this.alive) return;
+          const was = this.poisonTimer > 0;
+          this.poisonTimer = Math.max(this.poisonTimer, dur);
+          if (!was) {
+            this.poisonTick = 2.0;
+            if (g) g.combat.spawnParticles(this.x, 0.95, this.z, 0x56f07a, 6, 3.6, 0.8);
+          }
+        },
+        applyShock(stacks = 1, { forceRoot = false, rootDuration = 1.25 } = {}, g = null) {
+          if (!this.alive) return false;
+          if (this.rootTimer > 0) return false;
+          const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
+          if (shouldRoot && (forceRoot || this.rootImmuneTimer <= 0)) {
+            this.shockStacks = 0;
+            this.shockDecayTimer = 0;
+            this.rootTimer = Math.max(this.rootTimer, rootDuration);
+            this.rootImmuneTimer = rootDuration + 2.0;
+            if (g) {
+              g.sound.playRoot();
+              g.combat.spawnShockwave(this.x, this.z, 1.55, 0x4ceeff, 0.26);
+              g.spawnFloatingText(this.x, 1.95, this.z, '⚡ ¡ROOTEADO!', 'info');
+            }
+            return true;
+          }
+          this.shockStacks = Math.min(3, this.shockStacks + stacks);
+          this.shockDecayTimer = 5.5;
+          return false;
+        },
       };
 
       this.clones.push(clone);
@@ -2444,11 +3017,11 @@ export class CombatSystem {
    * Deals discrete hit damage to a Shadow Clone (respecting brief invulnerability frames).
    * Returns true if the hit landed.
    */
-  damageClone(clone, hits = 1) {
-    if (!clone || !clone.alive || clone.invulnTimer > 0) return false;
+  damageClone(clone, hits = 1, bypassInvuln = false) {
+    if (!clone || !clone.alive || (!bypassInvuln && clone.invulnTimer > 0)) return false;
 
     clone.hp = Math.max(0, clone.hp - hits);
-    clone.invulnTimer = 0.45;
+    if (!bypassInvuln) clone.invulnTimer = 0.45;
     clone.hitFlashTimer = 0.12;
     setHitFlash(clone.model.bodyGroup, true);
 
@@ -2478,6 +3051,10 @@ export class CombatSystem {
     const cz = clone.z;
     const ascended = clone.ascended;
 
+    if (clone.statusRig) {
+      disposeStatusVfxRig(clone.statusRig);
+      clone.statusRig = null;
+    }
     this.scene.remove(clone.model.root);
     this._disposeObject(clone.model.root);
     const idx = this.clones.indexOf(clone);
@@ -2608,6 +3185,9 @@ export class CombatSystem {
           bounces: bonusBounces,
           slowDuration: weapon.slowDuration || 0,
           leavesEmbers: weapon.leavesEmbers || false,
+          frostStacks: weapon.frostStacks || 0,
+          poisonDuration: weapon.poisonDuration || 0,
+          shockStacks: weapon.shockStacks || 0,
           color: weapon.color,
           trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
           ascendedFx: ascFx,
@@ -2634,6 +3214,9 @@ export class CombatSystem {
         bounces: (weapon.bounces || 0) + bonusBounces,
         slowDuration: weapon.slowDuration || 0,
         leavesEmbers: weapon.leavesEmbers || false,
+        frostStacks: weapon.frostStacks || 0,
+        poisonDuration: weapon.poisonDuration || 0,
+        shockStacks: weapon.shockStacks || 0,
         color: weapon.color,
         trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
         ascendedFx: ascFx,
@@ -2658,6 +3241,9 @@ export class CombatSystem {
             critChance: totalCrit,
             critMult: weapon.critMult,
             bounces: shardBounces,
+            frostStacks: weapon.frostStacks || 0,
+            poisonDuration: weapon.poisonDuration || 0,
+            shockStacks: weapon.shockStacks || 0,
             color: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
             trailColor: weapon.color,
             ascendedFx: ascFx,
@@ -2694,10 +3280,45 @@ export class CombatSystem {
       if (c.fireCooldown > 0) c.fireCooldown -= dt;
       if (c.invulnTimer > 0) c.invulnTimer -= dt;
       if (c.attackAnimTimer > 0) c.attackAnimTimer -= dt;
+      if (c.slowTimer > 0) c.slowTimer = Math.max(0, c.slowTimer - dt);
       if (c.hitFlashTimer > 0) {
         c.hitFlashTimer -= dt;
         if (c.hitFlashTimer <= 0) setHitFlash(c.model.bodyGroup, false);
       }
+
+      // Unified 4 elemental status timers & DoTs on Shadow Clones
+      if (c.freezeImmuneTimer > 0) c.freezeImmuneTimer = Math.max(0, c.freezeImmuneTimer - dt);
+      if (c.rootImmuneTimer > 0) c.rootImmuneTimer = Math.max(0, c.rootImmuneTimer - dt);
+      if (c.frostDecayTimer > 0) {
+        c.frostDecayTimer -= dt;
+        if (c.frostDecayTimer <= 0) c.frostStacks = 0;
+      }
+      if (c.shockDecayTimer > 0) {
+        c.shockDecayTimer -= dt;
+        if (c.shockDecayTimer <= 0) c.shockStacks = 0;
+      }
+      if (c.burnTimer > 0) {
+        c.burnTimer = Math.max(0, c.burnTimer - dt);
+        c.burnTick -= dt;
+        if (c.burnTick <= 0) {
+          c.burnTick = 1.6;
+          this.damageClone(c, 1, true);
+          if (!c.alive) continue;
+        }
+      }
+      if (c.poisonTimer > 0) {
+        c.poisonTimer = Math.max(0, c.poisonTimer - dt);
+        c.poisonTick -= dt;
+        if (c.poisonTick <= 0) {
+          c.poisonTick = 2.0;
+          this.damageClone(c, 1, true);
+          if (!c.alive) continue;
+        }
+      }
+      if (c.freezeTimer > 0) c.freezeTimer = Math.max(0, c.freezeTimer - dt);
+      if (c.rootTimer > 0) c.rootTimer = Math.max(0, c.rootTimer - dt);
+
+      updateStatusVfxRig(c.statusRig, c, dt, c.animTime);
 
       // Update slim Duration bar & camera billboarding
       const lifeRatio = Math.max(0.001, c.life / c.maxLife);
@@ -2705,7 +3326,17 @@ export class CombatSystem {
       c.model.durFill.position.x = -(1 - lifeRatio) * 0.44;
       c.model.hpBg.lookAt(this.game.camera.position);
 
-      const moveSpeed = Math.max(6.2, (player.godConfig?.stats?.speed || 7.4) * 0.96);
+      const isFrozen = c.freezeTimer > 0;
+      const isRooted = c.rootTimer > 0;
+
+      if (isFrozen) {
+        c.walkCycle = 0;
+        c.model.root.position.set(c.x, 0, c.z);
+        continue;
+      }
+
+      const slowFactor = c.frostStacks > 0 ? (c.frostStacks >= 2 ? 0.56 : 0.72) : c.slowTimer > 0 ? 0.6 : 1.0;
+      const moveSpeed = Math.max(6.2, (player.godConfig?.stats?.speed || 7.4) * 0.96) * slowFactor;
       let moved = false;
 
       // Pick nearest living enemy / boss in the room
@@ -2735,28 +3366,30 @@ export class CombatSystem {
         const angToTarget = angleBetween(c.x, c.z, target.x, target.z);
         c.aimAngle = angToTarget;
 
-        // Movement: close in to optimal weapon range or clear LOS; ranged clones gently kite if cornered
-        if (bestDist > preferredDist || !hasLOS) {
-          const strafeSign = c.slotIndex % 2 === 0 ? 1 : -1;
-          const steerAng = hasLOS ? angToTarget : angToTarget + strafeSign * 0.55;
-          c.x += Math.cos(steerAng) * moveSpeed * dt;
-          c.z += Math.sin(steerAng) * moveSpeed * dt;
-          moved = true;
-        } else if (!isMelee && bestDist < 2.65) {
-          c.x -= Math.cos(angToTarget) * moveSpeed * 0.65 * dt;
-          c.z -= Math.sin(angToTarget) * moveSpeed * 0.65 * dt;
-          moved = true;
-        }
-
-        // Gentle clone-to-clone separation so twin clones spread cleanly on flanks
-        for (const other of this.clones) {
-          if (other === c || !other.alive) continue;
-          const sepD = dist2D(c.x, c.z, other.x, other.z);
-          if (sepD > 0.01 && sepD < 1.35) {
-            const pushA = angleBetween(other.x, other.z, c.x, c.z);
-            c.x += Math.cos(pushA) * 3.2 * dt;
-            c.z += Math.sin(pushA) * 3.2 * dt;
+        // Movement (blocked while Rooted, but clone can still aim & shoot!)
+        if (!isRooted) {
+          if (bestDist > preferredDist || !hasLOS) {
+            const strafeSign = c.slotIndex % 2 === 0 ? 1 : -1;
+            const steerAng = hasLOS ? angToTarget : angToTarget + strafeSign * 0.55;
+            c.x += Math.cos(steerAng) * moveSpeed * dt;
+            c.z += Math.sin(steerAng) * moveSpeed * dt;
             moved = true;
+          } else if (!isMelee && bestDist < 2.65) {
+            c.x -= Math.cos(angToTarget) * moveSpeed * 0.65 * dt;
+            c.z -= Math.sin(angToTarget) * moveSpeed * 0.65 * dt;
+            moved = true;
+          }
+
+          // Gentle clone-to-clone separation so twin clones spread cleanly on flanks
+          for (const other of this.clones) {
+            if (other === c || !other.alive) continue;
+            const sepD = dist2D(c.x, c.z, other.x, other.z);
+            if (sepD > 0.01 && sepD < 1.35) {
+              const pushA = angleBetween(other.x, other.z, c.x, c.z);
+              c.x += Math.cos(pushA) * 3.2 * dt;
+              c.z += Math.sin(pushA) * 3.2 * dt;
+              moved = true;
+            }
           }
         }
 
@@ -2775,7 +3408,7 @@ export class CombatSystem {
           c.fireCooldown = 1 / (w.fireRate * 0.95);
           c.attackAnimTimer = Math.min(0.18, c.fireCooldown * 0.55);
         }
-      } else if (player && player.alive) {
+      } else if (player && player.alive && !isRooted) {
         // No enemies in room -> Regroup behind/flanking Nyxario and follow him smoothly!
         const livingCount = this.clones.length;
         const flankOff = livingCount <= 1 ? Math.PI * 0.85 : c.slotIndex === 0 ? Math.PI * 0.72 : -Math.PI * 0.72;
@@ -2875,6 +3508,7 @@ export class CombatSystem {
     this._updateBombs(dt);
     this._updateLightningStrikes(dt);
     this._updateEmbers(dt);
+    this._updateHazardZones(dt);
     this._updateSacredTrees(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
@@ -2975,7 +3609,7 @@ export class CombatSystem {
           }
         }
 
-        // Player shots vs Destructible Traps (Totems, Obelisks, Spore Pods, Explosive Runes)
+        // Player shots vs Destructible Traps (Totems, Obelisks, Spore Pods, Explosive & Unstable Runes)
         for (const tr of dungeon.trapManager.getDestructibleTraps()) {
           if (p.hitIds.has(tr)) continue;
           if (dist2D(p.x, p.z, tr.x, tr.z) <= p.radius + tr.radius) {
@@ -3000,6 +3634,40 @@ export class CombatSystem {
           continue;
         }
 
+        // Poisoned Player Friendly Fire: player bullets can hit & damage own Shadow Clones!
+        if (p.friendlyFire && !p.fromClone && this.clones.length > 0) {
+          for (const c of this.getLivingClones()) {
+            if (p.hitIds.has(c)) continue;
+            if (dist2D(p.x, p.z, c.x, c.z) <= p.radius + c.radius * 0.85) {
+              p.hitIds.add(c);
+              if (p.explosiveRadius > 0) {
+                this._detonateRocket(p);
+                consume = true;
+                break;
+              }
+              if (this.damageClone(c, 1)) {
+                this.game.spawnFloatingText(c.x, 2.0, c.z, '☠️ ¡FUEGO AMIGO!', 'heal');
+              }
+              if (c.alive) {
+                if (p.leavesEmbers && c.applyBurn) c.applyBurn(3.5, this.game);
+                if (p.frostStacks > 0 && c.applyFrost) c.applyFrost(p.frostStacks, {}, this.game);
+                if (p.poisonDuration > 0 && c.applyPoison) c.applyPoison(p.poisonDuration, this.game);
+                if (p.shockStacks > 0 && c.applyShock) c.applyShock(p.shockStacks, {}, this.game);
+              }
+              if (p.pierce > 0) {
+                p.pierce -= 1;
+              } else {
+                consume = true;
+                break;
+              }
+            }
+          }
+          if (consume) {
+            this.projectilePool.releaseAt(i);
+            continue;
+          }
+        }
+
         for (const t of targets) {
           if (!t.alive || p.hitIds.has(t)) continue;
           if (dist2D(p.x, p.z, t.x, t.z) <= p.radius + t.radius) {
@@ -3020,14 +3688,19 @@ export class CombatSystem {
             }
 
             this.damageTarget(t, p.damage, p.critChance, p.critMult, p.weaponRef, distMult, Boolean(p.fromClone));
-            if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
-            if (p.stunDuration > 0 && t.applyStun) t.applyStun(p.stunDuration);
-            if (p.leavesEmbers && t.applyBurn) t.applyBurn(2.5);
-            if (p.knockback > 0 && !t.isBoss) {
-              const ang = Math.atan2(p.vz, p.vx);
-              t.x += Math.cos(ang) * p.knockback * 0.12;
-              t.z += Math.sin(ang) * p.knockback * 0.12;
-              dungeon.resolveEntityCollision(t, t.radius);
+            if (t.alive) {
+              if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
+              if (p.stunDuration > 0 && t.applyStun) t.applyStun(p.stunDuration);
+              if (p.leavesEmbers && t.applyBurn) t.applyBurn(3.5, this.game);
+              if (p.frostStacks > 0 && t.applyFrost) t.applyFrost(p.frostStacks, {}, this.game);
+              if (p.poisonDuration > 0 && t.applyPoison) t.applyPoison(p.poisonDuration, this.game);
+              if (p.shockStacks > 0 && t.applyShock) t.applyShock(p.shockStacks, {}, this.game);
+              if (p.knockback > 0 && !t.isBoss) {
+                const ang = Math.atan2(p.vz, p.vx);
+                t.x += Math.cos(ang) * p.knockback * 0.12;
+                t.z += Math.sin(ang) * p.knockback * 0.12;
+                dungeon.resolveEntityCollision(t, t.radius);
+              }
             }
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
             if (p.ascendedFx) {
@@ -3062,11 +3735,15 @@ export class CombatSystem {
         }
         if (consume) this.projectilePool.releaseAt(i);
       } else {
-        // Enemy/Boss/Trap bullet vs Player
+        // Enemy / Boss / Trap / Unstable Ice Shard bullet vs Player
         let consumed = false;
         if (player.alive && dist2D(p.x, p.z, player.x, player.z) <= p.radius + player.radius * 0.72) {
-          const res = player.takeHit(this.game, Boolean(p.hitsEnemies));
+          const res = player.takeHit(this.game, Boolean(p.hitsEnemies || p.hitsAll));
           if (res.type !== 'ignored') {
+            if (p.leavesEmbers) player.applyBurn(3.5, this.game);
+            if (p.frostStacks > 0) player.applyFrost(p.frostStacks, {}, this.game);
+            if (p.poisonDuration > 0) player.applyPoison(p.poisonDuration, this.game);
+            if (p.shockStacks > 0) player.applyShock(p.shockStacks, {}, this.game);
             consumed = true;
           }
         }
@@ -3075,20 +3752,33 @@ export class CombatSystem {
           for (const c of this.getLivingClones()) {
             if (dist2D(p.x, p.z, c.x, c.z) <= p.radius + c.radius * 0.85) {
               if (this.damageClone(c, 1)) {
+                if (c.alive) {
+                  if (p.leavesEmbers && c.applyBurn) c.applyBurn(3.5, this.game);
+                  if (p.frostStacks > 0 && c.applyFrost) c.applyFrost(p.frostStacks, {}, this.game);
+                  if (p.poisonDuration > 0 && c.applyPoison) c.applyPoison(p.poisonDuration, this.game);
+                  if (p.shockStacks > 0 && c.applyShock) c.applyShock(p.shockStacks, {}, this.game);
+                }
                 consumed = true;
                 break;
               }
             }
           }
         }
-        // Trap darts (hitsEnemies) also damage enemies caught in their line of fire!
-        if (!consumed && p.hitsEnemies) {
+        // Trap darts, 6-way Ice Shards (hitsAll), and Poisoned Enemy Friendly-Fire shots (hitsEnemies)
+        if (!consumed && (p.hitsEnemies || p.hitsAll)) {
           for (const t of targets) {
-            if (!t.alive) continue;
+            if (!t.alive || t === p.shooterRef) continue;
             if (dist2D(p.x, p.z, t.x, t.z) <= p.radius + t.radius) {
               const effDmg = Math.max(1, Math.round(t.isBoss ? p.damage * 0.5 : p.damage));
               t.takeDamage(effDmg, this.game);
-              this.game.spawnFloatingText(t.x, 1.9, t.z, `${effDmg}`, 'dmg');
+              if (t.alive) {
+                if (p.slowDuration > 0 && t.applySlow) t.applySlow(p.slowDuration);
+                if (p.leavesEmbers && t.applyBurn) t.applyBurn(3.5, this.game);
+                if (p.frostStacks > 0 && t.applyFrost) t.applyFrost(p.frostStacks, {}, this.game);
+                if (p.poisonDuration > 0 && t.applyPoison) t.applyPoison(p.poisonDuration, this.game);
+                if (p.shockStacks > 0 && t.applyShock) t.applyShock(p.shockStacks, {}, this.game);
+              }
+              this.game.spawnFloatingText(t.x, 1.9, t.z, p.shooterRef ? `☠️ ${effDmg}` : `${effDmg}`, 'dmg');
               this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
               consumed = true;
               break;
@@ -3154,6 +3844,8 @@ export class CombatSystem {
           ascendedFx: Boolean(b.ascendedFx),
           destroyCrates: true,
           leavesEmbers: b.leavesEmbers,
+          applyBurnDuration: b.leavesEmbers ? 3.5 : 0,
+          applyShockStacks: b.shockStacks || 0,
           emberDuration: b.emberDuration || 3.5,
           critChance: b.critChance,
           critMult: b.critMult,
@@ -3230,6 +3922,7 @@ export class CombatSystem {
         for (const t of targets) {
           if (dist2D(em.x, em.z, t.x, t.z) <= em.radius + t.radius) {
             this.damageTarget(t, burnDmg, 0.08, 1.6, null);
+            if (t.alive && t.applyBurn) t.applyBurn(2.8, this.game);
           }
         }
       }
