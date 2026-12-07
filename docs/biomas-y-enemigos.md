@@ -72,7 +72,7 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ## 3. Definición de los 6 Biomas (`ALL_BIOMES` / `BIOME_TIERS`)
 
-> **Arquetipos por bioma (`6` por bioma — `36` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **2 Élites**. Además, los Saltadores de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan con todo el efecto de su runa (`hitsAll`, dañando tanto al jugador como a enemigos cercanos).
+> **Arquetipos por bioma (`8` por bioma — `48` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **4 Élites** (*Élite Melee*, *Élite Arquero/Caster*, **Élite Thrower** con **salva simultánea de 3 bombas parabólicas**, y **Élite Saltador** que libera un **anillo radial de 6–8 proyectiles elementales al aterrizar**). Además, los Saltadores (normales y Élites) de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan (`hitsAll`); los **4 Saltadores Élites Portarrunas** portan una **Runa Inestable Sobrecargada** (doble anillo dorado giratorio) cuya detonación suprema dispara **8 pinchos de hielo (`45°`)**, o genera zonas más amplias y duraderas (`3.6m / 7.0s` fuego, `4.2m / 6.5s` nube tóxica, `5.4m / 5.0s` tormenta de rayos más rápida).
 >
 > **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los 6 Jefes Titanes garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
 
@@ -91,6 +91,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Sátiro Acróbata del Olimpo** | Saltador | 72 | 4.5 | Saltos largos sobre obstáculos (`8.2m`) + onda de impacto con empuje *(sin runa)* | `0–4` / `0–4` |
 | **Guardián de Mármol** | Élite Melee | 148 | 3.7 | Embestida pesada con onda de choque | `0–7` / `0–7` |
 | **Tirador Helios** | Élite Arquero | 112 | 3.85 | Abanico de 3 proyectiles solares (`26°`) | `0–7` / `0–7` |
+| **Catapulta Solar Suprema** | Élite Thrower | 122 | 3.45 | **Salva de 3 ánforas parabólicas** (`2.05m`, deja brasas ardientes + 🔥 `3.4s`) | `0–7` / `0–7` |
+| **Campeón Sátiro Alado** | Élite Saltador | 150 | 4.55 | Salto largo (`9.0m`) + fuerte empuje (`2.4`) + **anillo radial de 6 lanzas solares** *(sin runa)* | `0–7` / `0–7` |
 
 - **Jefe — HELIOS-REX, Coloso del Sol** (`boss_helios`): `940 HP` base, drops garantizados `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre de run)*. Patrones: `solar_spiral`, `sunburst_ring`, `solar_dash`, `sweeping_fan`; invoca Hoplitas Solares.
 
@@ -109,6 +111,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Yeti Cristalino Portarruna** | Saltador *(❄️ Runa)* | 78 | 4.1 | Saltos largos (`8.0m`, `+1 ❄️` al caer) + **detona ❄️ Runa de Hielo tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Coloso de Hielo** | Élite Melee *(Frost)* | 152 | 3.65 | Embestida pesada con onda de choque glacial cian | `0–7` / `0–7` |
 | **Criomante Boreal** | Élite Arquero *(Frost)* | 114 | 3.8 | Abanico de 3 agujas de escarcha (`26°`) | `0–7` / `0–7` |
+| **Bombardero de Alud Boreal** | Élite Thrower *(Frost)* | 126 | 3.4 | **Salva de 3 bloques de granizo** (`2.1m`, **`+1 ❄️`** cada impacto) | `0–7` / `0–7` |
+| **Titán Yeti Portarruna** | Élite Saltador *(❄️ Sobrecargada)* | 158 | 4.15 | Salto (`8.8m`, **`+2 ❄️`** + **anillo de 6 agujas**) + **❄️ Runa Suprema (`3.4m` + 8 pinchos en `45°`)** | `0–7` / `0–7` |
 
 - **Jefe — BÓREAS-KRON, Titán del Invierno** (`boss_boreas`): `960 HP` base, corona glaciar de 5 agujas y 4 prismas de hielo orbitantes; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `frost_spiral`, `blizzard_ring`, `glacial_dash` *(con telegraph en suelo)* y `summon_minions` (Guerreros Glaciales).
 
@@ -127,6 +131,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Sapo de Esporas Inestable** | Saltador *(☠️ Runa)* | 84 | 4.35 | Enormes saltos largos (`9.0m`, salpica veneno) + **detona ☠️ Runa de Veneno tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Coloso Fúngico** | Élite Melee | 170 | 3.9 | Embestida pesada con onda de choque | `0–7` / `0–7` |
 | **Tejedor de Esporas** | Élite Arquero | 132 | 4.0 | Abanico de 3 esporas arcanas (`28°`) | `0–7` / `0–7` |
+| **Cañón Micelial Supremo** | Élite Thrower | 142 | 3.6 | **Salva de 3 bulbos tóxicos** (`2.15m`, **☠️ Veneno `6.0s`** + Fuego Amigo) | `0–7` / `0–7` |
+| **Rey Sapo Micelial** | Élite Saltador *(☠️ Sobrecargada)* | 174 | 4.4 | Salto altísimo (`9.6m`, ☠️ `6.0s` + **anillo de 6 esporas**) + **☠️ Runa Suprema (nube `4.2m / 6.5s`)** | `0–7` / `0–7` |
 
 - **Jefe — MYCELIA, Reina de las Esporas** (`boss_mycelia`): `1220 HP` base, drops garantizados `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre de run)*. Patrones: `petal_waves`, `double_spiral`, `toxic_ring`, `summon_sprouts`; invoca Acechadores de Esporas.
 
@@ -145,6 +151,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Sabueso Espectral de Cripta** | Saltador *(Undead)* | 76 | 4.95 | Bestia cuadrúpeda de saltos rápidos (`8.8m`) + zarpazo ralentizador *(sin runa)* | `0–4` / `0–4` |
 | **Caballero de Cripta** | Élite Melee *(Undead)* | 174 | 3.85 | Paladín sepulcral con embestida y onda turquesa | `0–7` / `0–7` |
 | **Nigromante de Hueso** | Élite Arquero *(Undead)* | 134 | 3.95 | Abanico triple de maldiciones espectrales (`28°`) | `0–7` / `0–7` |
+| **Osario Viviente de la Cripta** | Élite Thrower *(Undead)* | 140 | 3.65 | **Salva de 3 cráneos malditos** (`2.0m`, cada uno dispara **4 chispas `+` = 12 proyectiles**) | `0–7` / `0–7` |
+| **Alfa Espectral de la Cripta** | Élite Saltador *(Undead)* | 168 | 5.05 | Saltos feroces (`9.4m`) + ralentización `2.0s` + **anillo radial de 8 chispas espectrales** *(sin runa)* | `0–7` / `0–7` |
 
 - **Jefe — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`): `1240 HP` base, soberano flotante de manto fúnebre, costillar de marfil, cuernos óseos y 5 linternas de almas orbitantes; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `double_spiral`, `spectral_ring`, `shadow_dash` *(con telegraph)* y `summon_minions` (Esqueletos Segadores).
 
@@ -163,6 +171,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Diablillo Volcánico Portarruna** | Saltador *(🔥 Runa)* | 94 | 4.55 | Saltos largos ígneos (`8.6m`, 🔥 al caer) + **detona 🔥 Runa de Fuego tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Verdugo de Basalto** | Élite Melee | 205 | 4.05 | Embestida masiva con onda de choque | `0–7` / `0–7` |
 | **Acólito de Brasas** | Élite Caster | 158 | 3.6 | Explosión circular de 8 proyectiles (`ringBurstCount: 8`) | `0–7` / `0–7` |
+| **Forjador de Cataclismos** | Élite Thrower | 168 | 3.65 | **Salva de 3 bombas de magma** (`2.2m`) dejando 3 charcos de brasas ardientes (🔥 `3.6s`) | `0–7` / `0–7` |
+| **Señor Diablillo Abisal** | Élite Saltador *(🔥 Sobrecargada)* | 198 | 4.6 | Salto ígneo (`9.2m`, 🔥 `3.6s` + **anillo de 6 llamas**) + **🔥 Runa Suprema (`3.7m` + charco `3.6m / 7.0s`)** | `0–7` / `0–7` |
 
 - **Jefe — IGNIS-VORTEX, Señor de la Forja** (`boss_ignis`): `1580 HP` base, drops garantizados `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre de run)*. Patrones: `crossfire_curtain`, `meteor_barrage`, `infernal_dash` *(con telegraph en el suelo)*, `nova_spiral`; invoca Forjados de Obsidiana.
 
@@ -181,6 +191,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Androide Saltador Volt** | Saltador *(⚡ Runa)* | 96 | 4.65 | Propulsores de salto largo (`9.2m`, `+1 ⚡` al caer) + **detona ⚡ Runa de Trueno tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Mecha Ejecutor** | Élite Melee *(Cyber)* | 208 | 4.0 | Exoesqueleto acorazado con onda de choque neón | `0–7` / `0–7` |
 | **Núcleo Cibernético** | Élite Caster *(Cyber)* | 162 | 3.65 | Ráfaga radial de 8 proyectiles de plasma (`ringBurstCount: 8`) | `0–7` / `0–7` |
+| **Artillería Orbital EMP** | Élite Thrower *(Cyber)* | 166 | 3.8 | **Salva de 3 granadas EMP parabólicas** (`2.2m`, **`+1 ⚡`** cada impacto) | `0–7` / `0–7` |
+| **Exoesqueleto Saltador Volt-X** | Élite Saltador *(⚡ Sobrecargada)* | 202 | 4.7 | Salto propulsado (`9.8m`, **`+2 ⚡`** + **anillo de 6 arcos**) + **⚡ Runa Suprema (tormenta `5.4m / 5.0s`)** | `0–7` / `0–7` |
 
 - **Jefe — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`): `1620 HP` base, titán cibernético flotante con exo-alas de titanio, núcleo de plasma magenta y 4 drones holográficos orbitantes; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `crossfire_curtain`, `plasma_barrage`, `plasma_dash` *(con telegraph)*, `nova_spiral` y `summon_minions` (Drones Cuchilla).
 

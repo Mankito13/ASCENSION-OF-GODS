@@ -1782,39 +1782,39 @@ export class CombatSystem {
   }
 
   /**
-   * Unified detonation effect for ALL 4 Unstable Runes (both floor Traps & Rune-Bearer Leapers!):
-   * - 'fire':    knockback + Burn blast (3.1m) + 6.0s Fire Pool (3.0m)
-   * - 'ice':     instant close Freeze blast (2.85m) + 6 Ice Shards in 60° star (hitsAll, +1 Frost stack each)
-   * - 'poison':  instant 3.6m Poison (6.0s) + 5.5s Poison Cloud (3.5m) applying 6.0s Poison + Friendly Fire
-   * - 'thunder': 4.2s Thunder Storm (4.6m) calling sky-lightning bolts (+1 Shock stack, 4 = Rooted!)
+   * Unified detonation effect for ALL 4 Unstable Runes (floor Traps, Rune-Bearer Leapers, & Overcharged Elite Rune-Bearers!):
+   * - 'fire':    knockback + Burn blast (3.1m / 3.7m OC) + Fire Pool (3.0m 6.0s / 3.6m 7.0s OC)
+   * - 'ice':     instant close Freeze blast (2.85m / 3.4m OC) + 6 Ice Shards (60°) or 8 Ice Shards (45° OC)
+   * - 'poison':  instant Poison (3.6m / 4.2m OC, 6.0s) + Poison Cloud (3.5m 5.5s / 4.2m 6.5s OC)
+   * - 'thunder': Thunder Storm (4.6m 4.2s @ 0.38s / 5.4m 5.0s @ 0.28s OC) calling sky-lightning bolts (+1 Shock, 4 = Rooted!)
    */
-  detonateUnstableRuneEffect(element, x, z, biomeIdx = 0) {
+  detonateUnstableRuneEffect(element, x, z, biomeIdx = 0, overcharged = false) {
     const g = this.game;
     if (element === 'fire') {
       g.sound.playExplosion(true);
-      g.spawnFloatingText(x, 2.2, z, '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
+      g.spawnFloatingText(x, 2.2, z, overcharged ? '🔥 ¡RUNA SUPREMA DE FUEGO!' : '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
       this.explodeArea({
         x,
         z,
-        radius: 3.1,
-        damage: 46 + biomeIdx * 14,
+        radius: overcharged ? 3.7 : 3.1,
+        damage: (overcharged ? 56 : 46) + biomeIdx * (overcharged ? 16 : 14),
         color: 0xff5400,
         destroyCrates: true,
         hitsAll: true,
-        applyBurnDuration: 3.5,
-        knockback: 2.15,
+        applyBurnDuration: overcharged ? 4.2 : 3.5,
+        knockback: overcharged ? 2.55 : 2.15,
         critChance: 0.12,
         critMult: 1.5,
       });
-      this.spawnHazardZone('fire', x, z, 3.0, 6.0);
+      this.spawnHazardZone('fire', x, z, overcharged ? 3.6 : 3.0, overcharged ? 7.0 : 6.0);
     } else if (element === 'ice') {
       g.sound.playFreeze();
-      g.spawnFloatingText(x, 2.2, z, '❄️ ¡RUNA DE HIELO!', 'shield');
+      g.spawnFloatingText(x, 2.2, z, overcharged ? '❄️ ¡RUNA SUPREMA DE HIELO!' : '❄️ ¡RUNA DE HIELO!', 'shield');
       this.explodeArea({
         x,
         z,
-        radius: 2.85,
-        damage: 28 + biomeIdx * 10,
+        radius: overcharged ? 3.4 : 2.85,
+        damage: (overcharged ? 36 : 28) + biomeIdx * (overcharged ? 12 : 10),
         color: 0x7ef5ff,
         destroyCrates: true,
         hitsAll: true,
@@ -1822,17 +1822,18 @@ export class CombatSystem {
         critChance: 0.12,
         critMult: 1.5,
       });
-      const shardSpeed = 12.6;
-      const shardDmg = 26 + biomeIdx * 8;
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
+      const shardCount = overcharged ? 8 : 6;
+      const shardSpeed = overcharged ? 13.4 : 12.6;
+      const shardDmg = (overcharged ? 32 : 26) + biomeIdx * 8;
+      for (let i = 0; i < shardCount; i++) {
+        const ang = (i / shardCount) * Math.PI * 2;
         this.spawnProjectile({
           x: x + Math.cos(ang) * 0.72,
           z: z + Math.sin(ang) * 0.72,
           vx: Math.cos(ang) * shardSpeed,
           vz: Math.sin(ang) * shardSpeed,
-          radius: 0.27,
-          life: 1.9,
+          radius: overcharged ? 0.29 : 0.27,
+          life: overcharged ? 2.1 : 1.9,
           fromPlayer: false,
           hitsAll: true,
           hitsEnemies: true,
@@ -1845,37 +1846,41 @@ export class CombatSystem {
       }
     } else if (element === 'poison') {
       g.sound.playPoison();
-      g.spawnFloatingText(x, 2.2, z, '☠️ ¡RUNA DE VENENO!', 'heal');
-      this.spawnShockwave(x, z, 3.6, 0x56f07a, 0.42);
-      this.spawnParticles(x, 0.9, z, 0x56f07a, 18, 6.2, 1.15);
-      this.spawnParticles(x, 1.1, z, 0xb75cff, 12, 5.4, 1.0);
+      g.spawnFloatingText(x, 2.2, z, overcharged ? '☠️ ¡RUNA SUPREMA DE VENENO!' : '☠️ ¡RUNA DE VENENO!', 'heal');
+      const blastR = overcharged ? 4.2 : 3.6;
+      this.spawnShockwave(x, z, blastR, 0x56f07a, 0.44);
+      this.spawnParticles(x, 0.9, z, 0x56f07a, overcharged ? 22 : 18, 6.6, 1.2);
+      this.spawnParticles(x, 1.1, z, 0xb75cff, overcharged ? 16 : 12, 5.8, 1.05);
       const player = g.player;
-      if (player && player.alive && dist2D(x, z, player.x, player.z) <= 3.6) {
+      if (player && player.alive && dist2D(x, z, player.x, player.z) <= blastR) {
         player.applyPoison(6.0, g);
       }
       for (const c of this.getLivingClones()) {
-        if (dist2D(x, z, c.x, c.z) <= 3.6 && c.applyPoison) {
+        if (dist2D(x, z, c.x, c.z) <= blastR && c.applyPoison) {
           c.applyPoison(6.0, g);
         }
       }
       for (const e of g.enemyManager.enemies) {
-        if (e.alive && dist2D(x, z, e.x, e.z) <= 3.6 + e.radius && e.applyPoison) {
+        if (e.alive && dist2D(x, z, e.x, e.z) <= blastR + e.radius && e.applyPoison) {
           e.applyPoison(6.0, g);
         }
       }
       if (g.bossController.boss && g.bossController.boss.alive) {
         const b = g.bossController.boss;
-        if (dist2D(x, z, b.x, b.z) <= 3.6 + b.radius && b.applyPoison) {
+        if (dist2D(x, z, b.x, b.z) <= blastR + b.radius && b.applyPoison) {
           b.applyPoison(6.0, g);
         }
       }
-      this.spawnHazardZone('poison', x, z, 3.5, 5.5);
+      this.spawnHazardZone('poison', x, z, overcharged ? 4.2 : 3.5, overcharged ? 6.5 : 5.5);
     } else if (element === 'thunder') {
       g.sound.playThunderStrike(true);
-      g.spawnFloatingText(x, 2.2, z, '⚡ ¡RUNA DE TRUENO!', 'info');
-      this.spawnShockwave(x, z, 4.6, 0x38d9ff, 0.44);
-      this.spawnParticles(x, 1.0, z, 0xffe57f, 18, 6.8, 1.15);
-      this.spawnHazardZone('thunder', x, z, 4.6, 4.2);
+      g.spawnFloatingText(x, 2.2, z, overcharged ? '⚡ ¡RUNA SUPREMA DE TRUENO!' : '⚡ ¡RUNA DE TRUENO!', 'info');
+      const stormR = overcharged ? 5.4 : 4.6;
+      this.spawnShockwave(x, z, stormR, 0x38d9ff, 0.46);
+      this.spawnParticles(x, 1.0, z, 0xffe57f, overcharged ? 22 : 18, 7.2, 1.2);
+      this.spawnHazardZone('thunder', x, z, stormR, overcharged ? 5.0 : 4.2, {
+        strikeInterval: overcharged ? 0.28 : 0.38,
+      });
     }
   }
 
@@ -1883,26 +1888,66 @@ export class CombatSystem {
    * Spawns a 0.55s blinking warning core + expanding danger ring dropped when a Rune-Bearer Leaper dies,
    * then triggers `detonateUnstableRuneEffect` (hitsAll: hurts both Player and nearby Enemies!).
    */
-  spawnPendingRuneDetonation(element, x, z, biomeIdx = 0, delay = 0.55) {
+  spawnPendingRuneDetonation(element, x, z, biomeIdx = 0, delay = 0.55, overcharged = false) {
     const pal =
       element === 'ice'
-        ? { core: 0x7ef5ff, ring: 0xd9fbff, r: 2.85, label: '❄️ ¡RUNA INESTABLE!', style: 'shield' }
+        ? {
+            core: 0x7ef5ff,
+            ring: 0xd9fbff,
+            r: overcharged ? 3.4 : 2.85,
+            label: overcharged ? '❄️ ¡RUNA SUPREMA!' : '❄️ ¡RUNA INESTABLE!',
+            style: 'shield',
+          }
         : element === 'poison'
-        ? { core: 0x56f07a, ring: 0xc77dff, r: 3.5, label: '☠️ ¡RUNA INESTABLE!', style: 'heal' }
+        ? {
+            core: 0x56f07a,
+            ring: 0xc77dff,
+            r: overcharged ? 4.2 : 3.5,
+            label: overcharged ? '☠️ ¡RUNA SUPREMA!' : '☠️ ¡RUNA INESTABLE!',
+            style: 'heal',
+          }
         : element === 'thunder'
-        ? { core: 0x38d9ff, ring: 0xffe57f, r: 4.2, label: '⚡ ¡RUNA INESTABLE!', style: 'info' }
-        : { core: 0xff5400, ring: 0xffe066, r: 3.1, label: '🔥 ¡RUNA INESTABLE!', style: 'player-dmg' };
+        ? {
+            core: 0x38d9ff,
+            ring: 0xffe57f,
+            r: overcharged ? 5.4 : 4.2,
+            label: overcharged ? '⚡ ¡RUNA SUPREMA!' : '⚡ ¡RUNA INESTABLE!',
+            style: 'info',
+          }
+        : {
+            core: 0xff5400,
+            ring: 0xffe066,
+            r: overcharged ? 3.7 : 3.1,
+            label: overcharged ? '🔥 ¡RUNA SUPREMA!' : '🔥 ¡RUNA INESTABLE!',
+            style: 'player-dmg',
+          };
 
     const grp = new THREE.Group();
     const core = addOutline(
-      new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: pal.core })),
+      new THREE.Mesh(
+        new THREE.OctahedronGeometry(overcharged ? 0.52 : 0.42, 0),
+        new THREE.MeshBasicMaterial({ color: pal.core })
+      ),
       0.04,
       INK_HEX
     );
-    core.position.y = 0.62;
+    core.position.y = 0.66;
+
+    if (overcharged) {
+      const goldBand = addOutline(
+        new THREE.Mesh(
+          new THREE.TorusGeometry(0.62, 0.055, 5, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffd15c })
+        ),
+        0.024,
+        INK_HEX
+      );
+      goldBand.rotation.x = Math.PI / 3;
+      core.add(goldBand);
+    }
 
     const ringMat = new THREE.MeshBasicMaterial({
-      color: pal.ring,
+      color: overcharged ? 0xffd15c : pal.ring,
       transparent: true,
       opacity: 0.9,
       side: THREE.DoubleSide,
@@ -1936,6 +1981,7 @@ export class CombatSystem {
       x,
       z,
       biomeIdx,
+      overcharged,
       timer: delay,
       maxDelay: delay,
       mesh: grp,
@@ -1996,11 +2042,11 @@ export class CombatSystem {
 
   /**
    * Spawns a persistent elemental ground zone created by destroying an Unstable Rune:
-   * - 'fire': 6.0s burning floor pool (refreshes Burn continuously while standing inside; ticks linger after stepping out)
-   * - 'poison': 5.5s toxic cloud (applies 6.0s Poison + Friendly Fire to everyone around/entering)
-   * - 'thunder': 4.2s storm field calling repeated sky-lightning bolts (+1 Shock stack per hit, 4 = Rooted!)
+   * - 'fire': 6.0s (7.0s OC) burning floor pool (refreshes Burn continuously while standing inside; ticks linger after stepping out)
+   * - 'poison': 5.5s (6.5s OC) toxic cloud (applies 6.0s Poison + Friendly Fire to everyone around/entering)
+   * - 'thunder': 4.2s (5.0s OC) storm field calling repeated sky-lightning bolts (+1 Shock stack per hit, 4 = Rooted!)
    */
-  spawnHazardZone(kind, x, z, radius, duration) {
+  spawnHazardZone(kind, x, z, radius, duration, opts = {}) {
     const g = new THREE.Group();
     const fillHex = kind === 'fire' ? 0xff5400 : kind === 'poison' ? 0x3bd66a : 0x38c9ff;
     const rimHex = kind === 'fire' ? 0xffe066 : kind === 'poison' ? 0xc77dff : 0xffe57f;
@@ -2077,6 +2123,7 @@ export class CombatSystem {
       maxLife: duration,
       tickTimer: 0.05,
       boltTimer: kind === 'thunder' ? 0.14 : 99,
+      strikeInterval: opts.strikeInterval || 0.38,
       animTime: 0,
       mesh: g,
       rim,
@@ -2178,7 +2225,7 @@ export class CombatSystem {
       } else if (hz.kind === 'thunder') {
         hz.boltTimer -= dt;
         if (hz.boltTimer <= 0 && hz.life > 0.25) {
-          hz.boltTimer = 0.38;
+          hz.boltTimer = hz.strikeInterval || 0.38;
           // Call down sky-lightning bolts across the ground inside the storm field!
           let bx;
           let bz;
@@ -3734,11 +3781,11 @@ export class CombatSystem {
       pr.ringMat.opacity = 0.55 + blink * 0.45;
 
       if (pr.timer <= 0) {
-        const { element, x, z, biomeIdx } = pr;
+        const { element, x, z, biomeIdx, overcharged } = pr;
         this.scene.remove(pr.mesh);
         this._disposeObject(pr.mesh);
         this.pendingRuneBlasts.splice(i, 1);
-        this.detonateUnstableRuneEffect(element, x, z, biomeIdx);
+        this.detonateUnstableRuneEffect(element, x, z, biomeIdx, Boolean(overcharged));
       }
     }
   }
@@ -3971,6 +4018,7 @@ export class CombatSystem {
             if (p.frostStacks > 0) player.applyFrost(p.frostStacks, {}, this.game);
             if (p.poisonDuration > 0) player.applyPoison(p.poisonDuration, this.game);
             if (p.shockStacks > 0) player.applyShock(p.shockStacks, {}, this.game);
+            if (p.slowDuration > 0 && player.applySlow) player.applySlow(p.slowDuration);
             consumed = true;
           }
         }

@@ -18,7 +18,7 @@
     - **Piso 1**: *Ruinas del Olimpo Solar* (**HELIOS-REX**) o *Cumbres Glaciares de Bóreas* (**BÓREAS-KRON**).
     - **Piso 2**: *Bosque de Esporas Élficas* (**MYCELIA**) o *Necrópolis de las Almas* (**THANATOS-REX**).
     - **Piso 3**: *Forja de Obsidiana Abisal* (**IGNIS-VORTEX**) o *Nexo Cibernético* (**OMEGA-PRIME**).
-  - **36 enemigos temáticos** (`6` por bioma: Melee, Arquero, **Thrower parabólico** que bombardea sobre muros, **Saltador de saltos largos** que brinca sobre obstáculos — con **Runa Inestable incrustada** en Glaciar ❄️, Bosque ☠️, Forja 🔥 y Nexo ⚡ que parpadea `0.55s` y detona al morir — y 2 Élites, todos con siluetas 3D diferenciadas), **6 Jefes Titanes multifase** y densidad elevada por oleada (`5–7`, `6–8` y `7–10` base).
+  - **48 enemigos temáticos** (`8` por bioma: 4 normales — Melee, Arquero, **Thrower parabólico** que bombardea sobre muros y **Saltador de saltos largos** que brinca sobre obstáculos — + **4 Élites**, incluyendo **Élites Thrower** con salvas triples de bombas y **Élites Saltadores** con anillo radial al aterrizar; los Saltadores de Glaciar ❄️, Bosque ☠️, Forja 🔥 y Nexo ⚡ llevan una **Runa Inestable incrustada** — **Sobrecargada** en los Élites — que parpadea `0.55s` y detona al morir), **6 Jefes Titanes multifase** y densidad elevada por oleada (`5–7`, `6–8` y `7–10` base).
   - Las salas de **Combate (`COMBAT`)** y **Portal (`PORTAL`)** generan progresivamente **`1–2` oleadas** (Piso 1), **`1–3`** (Piso 2) y **`2–4`** (Piso 3 / Torre Ciclo 2+) en puntos y cantidades distintas con anillos de aviso en el suelo antes de cada ronda.
   - Generación aleatoria de grafos conectados de `7–10` salas con minimapa con niebla de guerra, cierre de puertas en combate hasta limpiar todas las oleadas y persistencia del estado de cada sala visitada.
 - **Economía exigente de Doble Moneda y Esencia Divina por Desempeño**:
@@ -48,7 +48,7 @@
 
 ## Documentación técnica, diseño y lore
 
-Toda la especificación detallada del juego (lore oficial, dioses, 6 biomas, 36 enemigos, 6 jefes, economía de doble moneda, 64 armas, 4 estados elementales, bendiciones, salas especiales, endgame, game feel, 19 trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
+Toda la especificación detallada del juego (lore oficial, dioses, 6 biomas, 48 enemigos, 6 jefes, economía de doble moneda, 64 armas, 4 estados elementales, bendiciones, salas especiales, endgame, game feel, 19 trampas y arquitectura técnica) está registrada en la carpeta [`docs/`](./docs/README.md):
 
 - [Índice de documentación (`docs/README.md`)](./docs/README.md)
 - [Crónicas del Panteón — Lore Oficial (`docs/lore.md`)](./docs/lore.md)

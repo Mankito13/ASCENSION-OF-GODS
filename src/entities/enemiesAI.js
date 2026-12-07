@@ -86,8 +86,8 @@ export class Enemy {
       this.aimLine = null;
     }
 
-    // Ground landing telegraph circle for Long-Jump Leapers
-    if (def.category === 'leaper') {
+    // Ground landing telegraph circle for Long-Jump Leapers (normal & elite)
+    if (def.category === 'leaper' || def.behavior === 'leaper') {
       const r = def.slamRadius || 1.65;
       const col = def.projectileColor || def.accent || 0xff3b54;
       const grp = new THREE.Group();
@@ -205,7 +205,7 @@ export class Enemy {
       this.shockDecayTimer = 0;
       this.rootTimer = Math.max(this.rootTimer, rootDuration);
       this.rootImmuneTimer = rootDuration + 2.0;
-      if (this.def.category === 'leaper' && this.state === 'windup') {
+      if ((this.def.category === 'leaper' || this.def.behavior === 'leaper') && this.state === 'windup') {
         this.state = 'chase';
         this.stateTimer = 0.45;
         this._hideLandingMarker();
@@ -244,9 +244,16 @@ export class Enemy {
 
     if (this.hp <= 0) {
       this.alive = false;
-      // Rune-Bearer Leapers drop a 0.55s blinking Unstable Rune core that detonates with full elemental effect!
+      // Rune-Bearer Leapers (and Overcharged Elite Rune-Bearers!) drop a 0.55s blinking Unstable Rune core that detonates!
       if (this.def.unstableRune && game?.combat) {
-        game.combat.spawnPendingRuneDetonation(this.def.unstableRune, this.x, this.z, this.biomeIndex, 0.55);
+        game.combat.spawnPendingRuneDetonation(
+          this.def.unstableRune,
+          this.x,
+          this.z,
+          this.biomeIndex,
+          0.55,
+          Boolean(this.def.unstableRuneOvercharged)
+        );
       }
       game.onEnemyKilled(this);
       this.dispose();
@@ -440,15 +447,16 @@ export class Enemy {
 
     const angleToTarget = angleBetween(this.x, this.z, combatTarget.x, combatTarget.z);
     const isArcher = this.def.category === 'archer' || this.def.behavior === 'archer';
-    const isThrower = this.def.category === 'thrower';
-    const isLeaper = this.def.category === 'leaper';
+    const isThrower = this.def.category === 'thrower' || this.def.behavior === 'thrower';
+    const isLeaper = this.def.category === 'leaper' || this.def.behavior === 'leaper';
 
-    // Spin & pulse embedded Unstable Rune core on Rune-Bearer Leapers!
+    // Spin & pulse embedded Unstable Rune core on Rune-Bearer Leapers (and dual-ring Overcharged Elite cores!)
     if (this.model.runeCoreGroup) {
       const rc = this.model.runeCoreGroup;
-      rc.rotation.y += dt * 3.4;
+      rc.rotation.y += dt * (rc.userData.overcharged ? 4.4 : 3.4);
       if (rc.userData.ring) rc.userData.ring.rotation.z += dt * 4.8;
-      const pulse = 1.0 + Math.sin(this.animTime * 8.0) * 0.08;
+      if (rc.userData.ring2) rc.userData.ring2.rotation.x -= dt * 5.6;
+      const pulse = 1.0 + Math.sin(this.animTime * (rc.userData.overcharged ? 10.0 : 8.0)) * 0.09;
       rc.scale.setScalar(pulse);
     }
 
@@ -747,34 +755,59 @@ export class Enemy {
     const poisoned = this.poisonTimer > 0;
     const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.8;
     const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.8;
-    const spread = 0.45;
-    const tx = Math.max(-halfW, Math.min(halfW, target.x + randRange(-spread, spread)));
-    const tz = Math.max(-halfH, Math.min(halfH, target.z + randRange(-spread, spread)));
-    const dmg = Math.max(16, Math.round(this.maxHp * 0.24));
+    const bombCount = Math.max(1, this.def.bombCount || 1);
+    const dmg = Math.max(16, Math.round(this.maxHp * (bombCount > 1 ? 0.19 : 0.24)));
+    const baseFlight = Math.max(0.62, (this.def.flightTime || 0.86) / Math.sqrt(diffSettings.bulletSpeedMult || 1));
+    const aimAng = angleBetween(this.x, this.z, target.x, target.z);
+    const perpX = -Math.sin(aimAng);
+    const perpZ = Math.cos(aimAng);
+    const fwdX = Math.cos(aimAng);
+    const fwdZ = Math.sin(aimAng);
+    const sideSpread = this.def.bombSpread || 2.4;
 
-    game.combat.launchParabolicBomb({
-      startX: this.x,
-      startZ: this.z,
-      targetX: tx,
-      targetZ: tz,
-      damage: dmg,
-      radius: this.def.blastRadius || 1.9,
-      flightTime: Math.max(0.62, (this.def.flightTime || 0.86) / Math.sqrt(diffSettings.bulletSpeedMult || 1)),
-      arcHeight: 4.1,
-      color: poisoned ? 0x56f07a : (this.def.projectileColor || this.def.accent || 0xff6b2b),
-      telegraphColor: poisoned ? 0x56f07a : 0xff2244,
-      isEnemy: true,
-      hitsAll: poisoned,
-      shooterRef: this,
-      destroyCrates: false,
-      leavesEmbers: Boolean(this.def.leavesEmbers),
-      emberDuration: 2.6,
-      applyBurnDuration: this.def.applyBurnDuration || 0,
-      applyFrostStacks: this.def.applyFrostStacks || 0,
-      applyPoisonDuration: this.def.applyPoisonDuration || 0,
-      applyShockStacks: this.def.applyShockStacks || 0,
-      crossSparks: this.def.crossSparks || 0,
-    });
+    for (let i = 0; i < bombCount; i++) {
+      const offsetIdx = i - (bombCount - 1) / 2; // e.g. -1, 0, +1 for 3-bomb Elite barrage
+      let rawX;
+      let rawZ;
+      if (bombCount === 1) {
+        const spread = 0.45;
+        rawX = target.x + randRange(-spread, spread);
+        rawZ = target.z + randRange(-spread, spread);
+      } else if (offsetIdx === 0) {
+        rawX = target.x + randRange(-0.35, 0.35);
+        rawZ = target.z + randRange(-0.35, 0.35);
+      } else {
+        const fwdJitter = randRange(-0.65, 0.65);
+        rawX = target.x + perpX * offsetIdx * sideSpread + fwdX * fwdJitter;
+        rawZ = target.z + perpZ * offsetIdx * sideSpread + fwdZ * fwdJitter;
+      }
+      const tx = Math.max(-halfW, Math.min(halfW, rawX));
+      const tz = Math.max(-halfH, Math.min(halfH, rawZ));
+
+      game.combat.launchParabolicBomb({
+        startX: this.x,
+        startZ: this.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: dmg,
+        radius: this.def.blastRadius || 1.9,
+        flightTime: baseFlight + Math.abs(offsetIdx) * 0.08,
+        arcHeight: bombCount > 1 ? 4.4 : 4.1,
+        color: poisoned ? 0x56f07a : (this.def.projectileColor || this.def.accent || 0xff6b2b),
+        telegraphColor: poisoned ? 0x56f07a : 0xff2244,
+        isEnemy: true,
+        hitsAll: poisoned,
+        shooterRef: this,
+        destroyCrates: false,
+        leavesEmbers: Boolean(this.def.leavesEmbers),
+        emberDuration: this.def.isElite ? 3.2 : 2.6,
+        applyBurnDuration: this.def.applyBurnDuration || 0,
+        applyFrostStacks: this.def.applyFrostStacks || 0,
+        applyPoisonDuration: this.def.applyPoisonDuration || 0,
+        applyShockStacks: this.def.applyShockStacks || 0,
+        crossSparks: this.def.crossSparks || 0,
+      });
+    }
     game.sound.playMortarLaunch ? game.sound.playMortarLaunch() : game.sound.playBow();
   }
 
@@ -904,22 +937,22 @@ export class Enemy {
         this.leapHeight = 0;
         dungeon.resolveEntityCollision(this, this.radius);
         this._hideLandingMarker();
-        this._performLeapSlam(dungeon, game);
+        this._performLeapSlam(dungeon, diffSettings, game);
         this.state = 'chase';
         this.stateTimer = (this.def.attackCooldown || 1.9) / diffSettings.enemyFireRateMult;
       }
     }
   }
 
-  _performLeapSlam(dungeon, game) {
+  _performLeapSlam(dungeon, diffSettings, game) {
     const r = this.def.slamRadius || 1.65;
     const col = this.def.projectileColor || this.def.accent || 0xffbe0b;
     const poisoned = this.poisonTimer > 0;
 
     game.combat.spawnShockwave(this.x, this.z, r, poisoned ? 0x56f07a : col, 0.34);
-    game.combat.spawnParticles(this.x, 0.35, this.z, poisoned ? 0x56f07a : col, 12, 5.6, 1.05);
+    game.combat.spawnParticles(this.x, 0.35, this.z, poisoned ? 0x56f07a : col, this.def.isElite ? 16 : 12, 5.6, 1.05);
     game.sound.playHit();
-    game.addShake(0.22);
+    game.addShake(this.def.isElite ? 0.30 : 0.22);
 
     const player = game.player;
     if (player && player.alive && dist2D(this.x, this.z, player.x, player.z) <= r + player.radius * 0.65) {
@@ -967,6 +1000,35 @@ export class Enemy {
       const boss = game.bossController?.boss;
       if (boss && boss.alive && dist2D(this.x, this.z, boss.x, boss.z) <= r + boss.radius) {
         boss.takeDamage(Math.round(ffDmg * 0.5), game);
+      }
+    }
+
+    // Elite Leapers unleash a radial elemental projectile ring upon landing!
+    const ringCount = this.def.slamRingCount || 0;
+    if (ringCount > 0) {
+      const bulletSpd = 9.0 * (diffSettings?.bulletSpeedMult || 1.0);
+      const ringDmg = Math.max(16, Math.round(this.maxHp * 0.16));
+      for (let k = 0; k < ringCount; k++) {
+        const a = this.facingAngle + (k / ringCount) * Math.PI * 2;
+        game.combat.spawnProjectile({
+          x: this.x + Math.cos(a) * 0.55,
+          z: this.z + Math.sin(a) * 0.55,
+          vx: Math.cos(a) * bulletSpd,
+          vz: Math.sin(a) * bulletSpd,
+          radius: 0.23,
+          life: 1.45,
+          fromPlayer: false,
+          hitsEnemies: poisoned,
+          shooterRef: this,
+          damage: ringDmg,
+          frostStacks: this.def.slamFrostStacks ? 1 : 0,
+          poisonDuration: this.def.slamPoisonDuration ? 5.0 : 0,
+          leavesEmbers: Boolean(this.def.slamBurnDuration),
+          shockStacks: this.def.slamShockStacks ? 1 : 0,
+          slowDuration: this.def.slamSlowDuration ? 1.8 : 0,
+          color: poisoned ? 0x56f07a : col,
+          trailColor: this.def.accent || 0xffe066,
+        });
       }
     }
   }

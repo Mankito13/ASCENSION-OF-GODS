@@ -1465,7 +1465,7 @@ export function createShadowCloneModel(weapon, ascended = false) {
  * Builds chunky stylized low-poly enemies (melee, archer, elite) with crisp silhouette,
  * dark navy visor + bright eyes, tinted ground ring, telegraph ring, and slim outlined HP bar.
  */
-function buildEmbeddedRuneCore(element) {
+function buildEmbeddedRuneCore(element, overcharged = false) {
   const pal =
     element === 'ice'
       ? { core: 0x7ef5ff, ring: 0xd9fbff }
@@ -1476,33 +1476,49 @@ function buildEmbeddedRuneCore(element) {
       : { core: 0xff5400, ring: 0xffe066 };
 
   const grp = new THREE.Group();
+  const sMult = overcharged ? 1.18 : 1.0;
   const crystalParts =
     element === 'ice'
       ? [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.34, 0.50, 0.34] },
-          { g: PRIM.cone(4), c: pal.ring, p: [0, 0.24, 0], s: [0.18, 0.28, 0.18] },
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.34 * sMult, 0.50 * sMult, 0.34 * sMult] },
+          { g: PRIM.cone(4), c: pal.ring, p: [0, 0.24 * sMult, 0], s: [0.18 * sMult, 0.28 * sMult, 0.18 * sMult] },
         ]
       : element === 'poison'
       ? [
-          { g: PRIM.dodeca(), c: pal.core, p: [0, 0, 0], s: [0.36, 0.36, 0.36] },
-          { g: PRIM.ico1(), c: pal.ring, p: [0.16, 0.14, 0], s: [0.16, 0.16, 0.16] },
+          { g: PRIM.dodeca(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.36 * sMult, 0.36 * sMult] },
+          { g: PRIM.ico1(), c: pal.ring, p: [0.16 * sMult, 0.14 * sMult, 0], s: [0.16 * sMult, 0.16 * sMult, 0.16 * sMult] },
         ]
       : element === 'thunder'
       ? [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.30, 0.54, 0.30] },
-          { g: PRIM.box(), c: pal.ring, p: [0, 0, 0], r: [0, 0, Math.PI / 4], s: [0.14, 0.48, 0.14] },
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.30 * sMult, 0.54 * sMult, 0.30 * sMult] },
+          { g: PRIM.box(), c: pal.ring, p: [0, 0, 0], r: [0, 0, Math.PI / 4], s: [0.14 * sMult, 0.48 * sMult, 0.14 * sMult] },
         ]
       : [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.36, 0.48, 0.36] },
-          { g: PRIM.cone(5), c: pal.ring, p: [0, 0.22, 0], s: [0.22, 0.32, 0.22] },
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.48 * sMult, 0.36 * sMult] },
+          { g: PRIM.cone(5), c: pal.ring, p: [0, 0.22 * sMult, 0], s: [0.22 * sMult, 0.32 * sMult, 0.22 * sMult] },
         ];
 
-  const crystal = buildPartMesh(crystalParts, 0.032, true, pal.core, 0.45);
+  const crystal = buildPartMesh(crystalParts, 0.032, true, pal.core, overcharged ? 0.62 : 0.45);
   const ringMat = new THREE.MeshBasicMaterial({ color: pal.ring });
-  const ring = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.048, 5, 10), ringMat), 0.022, INK_HEX);
+  const ring = addOutline(
+    new THREE.Mesh(new THREE.TorusGeometry(overcharged ? 0.40 : 0.36, 0.048, 5, 10), ringMat),
+    0.022,
+    INK_HEX
+  );
   ring.rotation.x = Math.PI / 3;
   grp.add(crystal, ring);
   grp.userData.ring = ring;
+
+  // Overcharged Elite Rune-Bearers feature a second perpendicular golden halo ring!
+  if (overcharged) {
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xffd15c });
+    const ring2 = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.044, 5, 12), ring2Mat), 0.022, INK_HEX);
+    ring2.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+    grp.add(ring2);
+    grp.userData.ring2 = ring2;
+    grp.userData.overcharged = true;
+  }
+
   return grp;
 }
 
@@ -1535,8 +1551,8 @@ export function createEnemyModel(enemyDef) {
   const acc = enemyDef.accent;
   const theme = enemyDef.theme || 'classic';
   const isArcher = enemyDef.category === 'archer' || enemyDef.behavior === 'archer';
-  const isThrower = enemyDef.category === 'thrower';
-  const isLeaper = enemyDef.category === 'leaper';
+  const isThrower = enemyDef.category === 'thrower' || enemyDef.behavior === 'thrower';
+  const isLeaper = enemyDef.category === 'leaper' || enemyDef.behavior === 'leaper';
   let runeCoreGroup = null;
   let heldOrb = null;
 
@@ -1556,7 +1572,7 @@ export function createEnemyModel(enemyDef) {
     );
     body.add(feet);
 
-    if (enemyDef.id === 'olympus_thrower') {
+    if (enemyDef.id.startsWith('olympus_')) {
       const torso = buildPartMesh(
         [
           { g: PRIM.cyl(7, 0.42, 0.50), c: pri, p: [0, 0.56, 0], s: [0.84, 0.58, 0.72] },
@@ -1589,7 +1605,7 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(jar);
       body.add(torso, head, visor, heldOrb);
-    } else if (enemyDef.id === 'boreas_thrower') {
+    } else if (enemyDef.id.startsWith('boreas_')) {
       const torso = buildPartMesh(
         [
           { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.88, 0.60, 0.70] },
@@ -1623,7 +1639,7 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(hail);
       body.add(torso, head, visor, heldOrb);
-    } else if (enemyDef.id === 'spore_thrower') {
+    } else if (enemyDef.id.startsWith('spore_')) {
       // Wide Mushroom Mortar Cap with glowing toxic mortar crater!
       const torso = buildPartMesh(
         [
@@ -1643,7 +1659,7 @@ export function createEnemyModel(enemyDef) {
       );
       const visor = buildVisorGroup(0.84, 0.38, 0.54, 0.24, 0.85);
       heldOrb = new THREE.Group();
-      heldOrb.position.set(0.0, 1.72, 0.12);
+      heldOrb.position.set(0.0, enemyDef.isElite ? 1.92 : 1.72, 0.12);
       const bulb = buildPartMesh(
         [
           { g: PRIM.dodeca(), c: 0x56f07a, p: [0, 0, 0], s: [0.44, 0.44, 0.44] },
@@ -1656,7 +1672,7 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(bulb);
       body.add(torso, cap, visor, heldOrb);
-    } else if (enemyDef.id === 'necro_thrower') {
+    } else if (enemyDef.id.startsWith('necro_')) {
       const bone = 0xe8e1cf;
       const torso = buildPartMesh(
         [
@@ -1692,7 +1708,7 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(skull);
       body.add(torso, head, visor, heldOrb);
-    } else if (enemyDef.id === 'forge_thrower') {
+    } else if (enemyDef.id.startsWith('forge_')) {
       const torso = buildPartMesh(
         [
           { g: PRIM.box(), c: pri, p: [0, 0.60, 0], s: [0.92, 0.64, 0.74] },
@@ -1727,7 +1743,7 @@ export function createEnemyModel(enemyDef) {
       heldOrb.add(magma);
       body.add(torso, head, visor, heldOrb);
     } else {
-      // cyber_thrower: Dron Bombardero de Plasma — hovering armored mortar drone + twin plasma tubes
+      // cyber_thrower / cyber_elite_thrower: hovering armored mortar drone + twin plasma tubes
       const titanium = 0x525e85;
       const torso = buildPartMesh(
         [
@@ -1747,7 +1763,7 @@ export function createEnemyModel(enemyDef) {
       );
       const visor = buildVisorGroup(1.16, 0.40, 0.62, 0.24, 0.84);
       heldOrb = new THREE.Group();
-      heldOrb.position.set(0, 1.66, 0.10);
+      heldOrb.position.set(0, enemyDef.isElite ? 1.94 : 1.66, 0.10);
       const plasma = buildPartMesh(
         [
           { g: PRIM.octa(), c: 0x38d9ff, p: [0, 0, 0], s: [0.42, 0.42, 0.42] },
@@ -1761,10 +1777,34 @@ export function createEnemyModel(enemyDef) {
       heldOrb.add(plasma);
       body.add(torso, head, visor, heldOrb);
     }
+
+    // Elite Siege Captain shoulder pauldrons / spore-rim crest for all 6 Elite Throwers
+    if (enemyDef.isElite) {
+      const eliteArmor = enemyDef.id.startsWith('spore_')
+        ? buildPartMesh(
+            [
+              { g: PRIM.cone(4), c: 0xffd15c, p: [-0.54, 1.46, 0.18], r: [0.25, 0, 0.55], s: [0.20, 0.34, 0.20] },
+              { g: PRIM.cone(4), c: 0xffd15c, p: [0.54, 1.46, 0.18], r: [0.25, 0, -0.55], s: [0.20, 0.34, 0.20] },
+              { g: PRIM.cone(4), c: 0xc77dff, p: [0, 1.48, -0.52], r: [-0.45, 0, 0], s: [0.22, 0.34, 0.22] },
+            ],
+            0.036
+          )
+        : buildPartMesh(
+            [
+              { g: PRIM.box(), c: 0xffd15c, p: [-0.56, 0.84, 0], r: [0, 0, 0.28], s: [0.30, 0.22, 0.52] },
+              { g: PRIM.box(), c: 0xffd15c, p: [0.56, 0.84, 0], r: [0, 0, -0.28], s: [0.30, 0.22, 0.52] },
+              { g: PRIM.cone(4), c: acc, p: [-0.66, 1.00, 0], r: [0, 0, 0.42], s: [0.16, 0.28, 0.16] },
+              { g: PRIM.cone(4), c: acc, p: [0.66, 1.00, 0], r: [0, 0, -0.42], s: [0.16, 0.28, 0.16] },
+            ],
+            0.036
+          );
+      body.add(eliteArmor);
+    }
   } else if (isLeaper) {
-    // Distinct long-jump leaper silhouettes per biome (+ embedded spinning Unstable Rune Core on the 4 Rune-Bearers!)
-    if (enemyDef.id === 'olympus_leaper') {
-      // Sátiro Acróbata del Olimpo: springy hooved legs, golden winged greaves, curved horns & short spear
+    // Distinct long-jump leaper silhouettes per biome (+ Overcharged dual-ring Unstable Rune Core on the 4 Elite Rune-Bearers!)
+    const overcharged = Boolean(enemyDef.unstableRuneOvercharged);
+    if (enemyDef.id.startsWith('olympus_')) {
+      // Sátiro Acróbata / Campeón Sátiro Alado: springy hooved legs, golden winged greaves, curved horns & short spear
       const legs = buildPartMesh(
         [
           { g: PRIM.box(), c: 0x6b3e26, p: [-0.22, 0.22, -0.06], r: [0.25, 0, 0], s: [0.22, 0.40, 0.26] },
@@ -1800,8 +1840,21 @@ export function createEnemyModel(enemyDef) {
         0.034
       );
       body.add(legs, torso, head, visor, spear);
-    } else if (enemyDef.id === 'boreas_leaper') {
-      // Yeti Cristalino Portarruna: hulking pale-ice ape/yeti beast + glowing ❄️ Ice Unstable Rune on back!
+      if (enemyDef.isElite) {
+        // Golden solar wings for Campeón Sátiro Alado!
+        const wings = buildPartMesh(
+          [
+            { g: PRIM.cone(4), c: 0xffd15c, p: [-0.48, 0.96, -0.32], r: [-0.65, 0, 0.62], s: [0.26, 0.86, 0.14] },
+            { g: PRIM.cone(4), c: 0xffd15c, p: [0.48, 0.96, -0.32], r: [-0.65, 0, -0.62], s: [0.26, 0.86, 0.14] },
+            { g: PRIM.cone(4), c: 0xfff3b0, p: [-0.34, 0.78, -0.36], r: [-0.45, 0, 0.42], s: [0.20, 0.60, 0.12] },
+            { g: PRIM.cone(4), c: 0xfff3b0, p: [0.34, 0.78, -0.36], r: [-0.45, 0, -0.42], s: [0.20, 0.60, 0.12] },
+          ],
+          0.036
+        );
+        body.add(wings);
+      }
+    } else if (enemyDef.id.startsWith('boreas_')) {
+      // Yeti Cristalino / Titán Yeti Portarruna: hulking pale-ice beast + glowing ❄️ Ice Unstable Rune on back!
       const yetiBody = buildPartMesh(
         [
           { g: PRIM.box(), c: 0x4b87bd, p: [-0.28, 0.18, 0.04], s: [0.30, 0.32, 0.38] },
@@ -1821,11 +1874,11 @@ export function createEnemyModel(enemyDef) {
         0.042
       );
       const visor = buildVisorGroup(1.16, 0.54, 0.54, 0.26, 0.82);
-      runeCoreGroup = buildEmbeddedRuneCore('ice');
+      runeCoreGroup = buildEmbeddedRuneCore('ice', overcharged);
       runeCoreGroup.position.set(0, 1.24, -0.34);
       body.add(yetiBody, head, visor, runeCoreGroup);
-    } else if (enemyDef.id === 'spore_leaper') {
-      // Sapo de Esporas Inestable: unmistakable wide low-poly frog/toad with springy hind legs + ☠️ Poison Rune on back!
+    } else if (enemyDef.id.startsWith('spore_')) {
+      // Sapo de Esporas / Rey Sapo Micelial: unmistakable wide low-poly frog/toad + ☠️ Poison Rune on back!
       const toad = buildPartMesh(
         [
           // Squat wide amphibian body
@@ -1847,11 +1900,11 @@ export function createEnemyModel(enemyDef) {
         ],
         0.044
       );
-      runeCoreGroup = buildEmbeddedRuneCore('poison');
-      runeCoreGroup.position.set(0, 1.06, -0.14);
+      runeCoreGroup = buildEmbeddedRuneCore('poison', overcharged);
+      runeCoreGroup.position.set(0, 1.08, -0.18);
       body.add(toad, runeCoreGroup);
-    } else if (enemyDef.id === 'necro_leaper') {
-      // Sabueso Espectral de Cripta: sleek 4-legged skeletal crypt hound with glowing cyan jaws & spine!
+    } else if (enemyDef.id.startsWith('necro_')) {
+      // Sabueso Espectral / Alfa Espectral de la Cripta: sleek 4-legged skeletal crypt hound with glowing cyan jaws & spine!
       const bone = 0xe8e1cf;
       const hound = buildPartMesh(
         [
@@ -1879,8 +1932,20 @@ export function createEnemyModel(enemyDef) {
       );
       const visor = buildVisorGroup(0.88, 0.94, 0.44, 0.18, 0.78);
       body.add(hound, visor);
-    } else if (enemyDef.id === 'forge_leaper') {
-      // Diablillo Volcánico Portarruna: horned obsidian imp with magma claws + glowing 🔥 Fire Unstable Rune!
+      if (enemyDef.isElite) {
+        // Alpha spectral bone pauldrons & glowing dorsal mane!
+        const alphaCrest = buildPartMesh(
+          [
+            { g: PRIM.cone(4), c: 0xffd15c, p: [-0.38, 0.84, 0.26], r: [0.2, 0, 0.55], s: [0.18, 0.36, 0.18] },
+            { g: PRIM.cone(4), c: 0xffd15c, p: [0.38, 0.84, 0.26], r: [0.2, 0, -0.55], s: [0.18, 0.36, 0.18] },
+            { g: PRIM.cone(4), c: acc, p: [0, 1.06, -0.02], s: [0.20, 0.42, 0.24] },
+          ],
+          0.036
+        );
+        body.add(alphaCrest);
+      }
+    } else if (enemyDef.id.startsWith('forge_')) {
+      // Diablillo Volcánico / Señor Diablillo Abisal: horned obsidian imp with magma claws + glowing 🔥 Fire Unstable Rune!
       const imp = buildPartMesh(
         [
           { g: PRIM.box(), c: 0x241624, p: [-0.24, 0.20, -0.04], r: [0.25, 0, 0], s: [0.24, 0.38, 0.28] },
@@ -1897,11 +1962,11 @@ export function createEnemyModel(enemyDef) {
         0.042
       );
       const visor = buildVisorGroup(1.12, 0.48, 0.56, 0.26, 0.86);
-      runeCoreGroup = buildEmbeddedRuneCore('fire');
+      runeCoreGroup = buildEmbeddedRuneCore('fire', overcharged);
       runeCoreGroup.position.set(0, 1.18, -0.34);
       body.add(imp, visor, runeCoreGroup);
     } else {
-      // cyber_leaper: Androide Saltador Volt — sleek cyber-jumper with twin jump-jet thrusters + ⚡ Thunder Rune!
+      // cyber_leaper / cyber_elite_leaper: sleek cyber-jumper with twin jump-jet thrusters + ⚡ Thunder Rune!
       const titanium = 0x525e85;
       const bot = buildPartMesh(
         [
@@ -1922,8 +1987,8 @@ export function createEnemyModel(enemyDef) {
         0.042
       );
       const visor = buildVisorGroup(1.16, 0.48, 0.60, 0.24, 0.84);
-      runeCoreGroup = buildEmbeddedRuneCore('thunder');
-      runeCoreGroup.position.set(0, 1.52, -0.32);
+      runeCoreGroup = buildEmbeddedRuneCore('thunder', overcharged);
+      runeCoreGroup.position.set(0, 1.54, -0.34);
       body.add(bot, visor, runeCoreGroup);
     }
   } else {
@@ -2199,16 +2264,38 @@ export function createEnemyModel(enemyDef) {
     }
   }
 
-  // Elite golden faceted crown horns
+  // Elite golden faceted crown horns (fitted cleanly to frog, quadruped hound, & overhead-orb silhouettes)
   if (enemyDef.isElite) {
-    const crown = buildPartMesh(
-      [
+    let crownParts;
+    if (enemyDef.id === 'spore_elite_leaper') {
+      // Rey Sapo Micelial: royal frog crown perched right between its bulging eyes!
+      crownParts = [
+        { g: PRIM.cone(4), c: 0xffd15c, p: [-0.22, 1.12, 0.30], r: [0.15, 0, 0.32], s: [0.18, 0.34, 0.18] },
+        { g: PRIM.cone(4), c: 0xffd15c, p: [0.22, 1.12, 0.30], r: [0.15, 0, -0.32], s: [0.18, 0.34, 0.18] },
+        { g: PRIM.octa(), c: 0xfff3c8, p: [0, 1.24, 0.34], s: [0.22, 0.24, 0.22] },
+      ];
+    } else if (enemyDef.id === 'necro_elite_leaper') {
+      // Alfa Espectral de la Cripta: crown mounted atop the forward hound skull!
+      crownParts = [
+        { g: PRIM.cone(4), c: 0xffd15c, p: [-0.22, 1.26, 0.62], r: [0.18, 0, 0.32], s: [0.18, 0.36, 0.18] },
+        { g: PRIM.cone(4), c: 0xffd15c, p: [0.22, 1.26, 0.62], r: [0.18, 0, -0.32], s: [0.18, 0.36, 0.18] },
+        { g: PRIM.octa(), c: 0xfff3c8, p: [0, 1.38, 0.68], s: [0.22, 0.24, 0.22] },
+      ];
+    } else if (enemyDef.id === 'spore_elite_thrower' || enemyDef.id === 'cyber_elite_thrower') {
+      // Wide crown framing the overhead floating mortar orb cleanly without clipping
+      crownParts = [
+        { g: PRIM.cone(4), c: 0xffd15c, p: [-0.42, 1.64, 0.08], r: [0, 0, 0.42], s: [0.20, 0.38, 0.20] },
+        { g: PRIM.cone(4), c: 0xffd15c, p: [0.42, 1.64, 0.08], r: [0, 0, -0.42], s: [0.20, 0.38, 0.20] },
+        { g: PRIM.octa(), c: 0xfff3c8, p: [0, 1.64, 0.34], s: [0.22, 0.24, 0.22] },
+      ];
+    } else {
+      crownParts = [
         { g: PRIM.cone(4), c: 0xffd15c, p: [-0.30, 1.72, 0.04], r: [0, 0, 0.35], s: [0.22, 0.40, 0.22] },
         { g: PRIM.cone(4), c: 0xffd15c, p: [0.30, 1.72, 0.04], r: [0, 0, -0.35], s: [0.22, 0.40, 0.22] },
         { g: PRIM.octa(), c: 0xfff3c8, p: [0, 1.84, 0.08], s: [0.24, 0.26, 0.24] },
-      ],
-      0.036
-    );
+      ];
+    }
+    const crown = buildPartMesh(crownParts, 0.036);
     body.add(crown);
   }
 

@@ -83,6 +83,8 @@ Antiguas terrazas de arenisca dorada, canales de **Agua Sagrada** turquesa y pat
   - **Sátiro Acróbata del Olimpo** *(Saltador)*: atletas rebeldes calzados con grebas aladas que saltan de un extremo a otro del patio aplastando el terreno al caer.
   - **Guardián de Mármol** *(Élite)*: estatua viviente animada por fuego astral cuya embestida libera ondas concéntricas.
   - **Tirador Helios** *(Élite)*: maestro arquero capaz de disparar abanicos triples de lanzas de luz.
+  - **Catapulta Solar Suprema** *(Élite Thrower)*: capitán de asedio coronado que desata salvas triples de ánforas incendiarias cubriendo la arena de brasas.
+  - **Campeón Sátiro Alado** *(Élite Saltador)*: campeón olímpico provisto de alas doradas que cae desde las alturas con un anillo radial de seis lanzas de sol.
 - **Jefe Titán — HELIOS-REX, Coloso del Sol** (`boss_helios`):
   Construido originalmente como guardián ceremonial de los templos altos, Helios-Rex absorbió el fragmento solar del Pilar al estallar la Fractura. Convencido de que solo una estrella eterna merece gobernar, incinera a cualquiera que ose reclamar el Olimpo con espirales solares, anillos incandescentes y embestidas meteóricas.
 
@@ -96,6 +98,8 @@ Picos de mármol helado, acantilados de zafiro y fosas de **Lago Glacial** que r
   - **Yeti Cristalino Portarruna** *(Saltador · ❄️ Runa)*: bestia de las nieves en cuyo lomo creció una **Runa Inestable de Hielo**; al caer derrotado su núcleo estalla congelando el perímetro en una estrella de seis pinchos glaciales.
   - **Coloso de Hielo** *(Élite)*: mole glaciar cubierta de púas zafiro que golpea el suelo desatando anillos congelantes.
   - **Criomante Boreal** *(Élite)*: hechicero de las cumbres que canaliza ráfagas triples de agujas de escarcha.
+  - **Bombardero de Alud Boreal** *(Élite Thrower)*: artillero coronado que desata triples avalanchas parabólicas de granizo glacial.
+  - **Titán Yeti Portarruna** *(Élite Saltador · ❄️ Runa Sobrecargada)*: patriarca de los glaciares en cuyo lomo gira una **Runa Suprema de Hielo** de doble halo dorado; al caer libera ocho pinchos criogénicos en `45°`.
 - **Jefe Titán — BÓREAS-KRON, Titán del Invierno** (`boss_boreas`):
   Hermano mayor de los vientos del norte y antiguo rival de Helios-Rex. Mientras Helios pretende quemar el cosmos, Bóreas-Kron desea congelarlo en una perfección inmóvil y silenciosa. Su corona de cinco agujas glaciares y sus prismas orbitantes desatan espirales de ventisca, anillos helados, cargas glaciares y refuerzos de su guardia boreal.
 
@@ -113,6 +117,8 @@ Ruinas de jade invadidas por vegetación luminiscente, pozos de **Abismo de Espo
   - **Sapo de Esporas Inestable** *(Saltador · ☠️ Runa)*: anfibio gigante que tragó una **Runa Inestable de Veneno** aún palpitante; da saltos descomunales y al reventar envuelve a amigos y enemigos en una nube alucinógena de fuego amigo.
   - **Coloso Fúngico** *(Élite)*: guardián simbiótico de gran masa que aplasta la tierra con ondas tóxicas.
   - **Tejedor de Esporas** *(Élite)*: emisario místico que dispara abanicos triples de esporas arcanas.
+  - **Cañón Micelial Supremo** *(Élite Thrower)*: gran seta de asedio coronada que escupe salvas triples de bulbos venenosos capaces de desatar el caos de fuego amigo.
+  - **Rey Sapo Micelial** *(Élite Saltador · ☠️ Runa Sobrecargada)*: monarca anfibio de corona dorada con una **Runa Suprema de Veneno** sobre su espalda; sus saltos descomunales dispersan esporas en anillo y su muerte cubre la sala con una nube tóxica gigantesca.
 - **Jefe Titán — MYCELIA, Reina de las Esporas** (`boss_mycelia`):
   Soberana nacida de la convergencia entre la savia divina caída y los hongos ancestrales del subsuelo. Mycelia no odia a los dioses: desea absorber su divinidad para convertir todos los estratos en un único jardín eterno bajo su corona violácea, tejiendo oleadas de pétalos, dobles espirales y brotes vivientes.
 
@@ -126,6 +132,8 @@ Camposanto monumental de pizarra lunar, murallas de cripta forjadas en hierro ve
   - **Sabueso Espectral de Cripta** *(Saltador)*: mastines óseos de fauces turquesa que saltan por encima de fosas y mausoleos para desgarrar y frenar a sus presas.
   - **Caballero de Cripta** *(Élite)*: paladín caído de armadura oscura cuya embestida libera ondas de energía sepulcral.
   - **Nigromante de Hueso** *(Élite)*: sacerdote de la necrópolis que teje triples descargas violetas de maldición.
+  - **Osario Viviente de la Cripta** *(Élite Thrower)*: relicario funerario ambulante que arroja tres cráneos malditos a la vez, inundando la sala con doce chispas en cruz.
+  - **Alfa Espectral de la Cripta** *(Élite Saltador)*: líder coronado de la jauría ósea que salta sin tregua y desata un anillo de ocho fuegos fatuos al caer.
 - **Jefe Titán — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`):
   Antiguo psicopompo encargado de escoltar las almas hacia el descanso eterno. Al quedar atrapado entre estratos rotos, Thanatos-Rex concluyó que el mayor favor que puede hacerse a un dios es darle reposo definitivo. Flotando sin tocar el suelo bajo su manto fúnebre y rodeado por cinco linternas de almas, combina dobles espirales espectrales, anillos turquesa, embestidas sombrías y legiones de segadores.
 
@@ -143,6 +151,8 @@ Fortaleza volcánica de basalto, bronce incandescente y canales de **Río de Mag
   - **Diablillo Volcánico Portarruna** *(Saltador · 🔥 Runa)*: criatura de obsidiana forjada alrededor de una **Runa Inestable de Fuego**; salta sin miedo sobre los ríos de magma y, al caer vencida, estalla dejando un charco ardiente que arrasa todo a su alrededor.
   - **Verdugo de Basalto** *(Élite)*: gigante de piedra fundida cuyos impactos generan ondas ígneas.
   - **Acólito de Brasas** *(Élite)*: sacerdote pirómano capaz de liberar anillos completos de 8 proyectiles abrasadores.
+  - **Forjador de Cataclismos** *(Élite Thrower)*: maestro fundidor acorazado que bombardea con tres meteoros de magma simultáneos sembrando brasas por la forja.
+  - **Señor Diablillo Abisal** *(Élite Saltador · 🔥 Runa Sobrecargada)*: demonio volcánico coronado con una **Runa Suprema de Fuego** incrustada; su aterrizaje lanza un anillo de llamas y su detonación final incinera un enorme perímetro de magma vivo.
 - **Jefe Titán — IGNIS-VORTEX, Señor de la Forja** (`boss_ignis`):
   El fuego viviente del corazón volcánico que derrocó a Vulkanox y reclamó la Forja Abisal como su trono. Con cuernos de magma y un reactor ardiente en el pecho, somete a los aspirantes divinos a cortinas de fuego cruzado, bombardeos meteóricos, embestidas infernales y espirales de supernova.
 
@@ -156,6 +166,8 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
   - **Androide Saltador Volt** *(Saltador · ⚡ Runa)*: unidad táctica equipada con propulsores de salto largo y un reactor alimentado por una **Runa Inestable de Trueno**; al ser destruida sobrecarga la atmósfera desatando una tormenta de rayos que rootea cuanto quede debajo.
   - **Mecha Ejecutor** *(Élite)*: exoesqueleto pesado de combate cercano que descarga ondas de plasma al embestir.
   - **Núcleo Cibernético** *(Élite)*: unidad procesadora flotante que dispara anillos radiales de 8 pulsos de energía.
+  - **Artillería Orbital EMP** *(Élite Thrower)*: dron de bombardeo táctico con hombreras doradas que satura el terreno con salvas triples de granadas electromagnéticas.
+  - **Exoesqueleto Saltador Volt-X** *(Élite Saltador · ⚡ Runa Sobrecargada)*: prototipo experimental coronado con una **Runa Suprema de Trueno** de doble núcleo; cada salto descarga seis arcos eléctricos y al destruirse desata una tormenta de rayos de alta frecuencia.
 - **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
   Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los siete dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
 
