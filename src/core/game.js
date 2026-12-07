@@ -62,6 +62,7 @@ export class GameEngine {
     this.lobbyPhase = 'overview'; // 'overview' | 'roaming' | 'cinematic'
     this.lobbyInspectedGodId = null;
     this.lobbyPrayerUsed = false; // Resets strictly upon launching a run (1 free prayer per run!)
+    this.runDiscoveredWeapons = new Set(); // Ensures each weapon counts at most +1 per run in the Codex
     this.forgeCinematic = null;
     this._lobbyRaycaster = new THREE.Raycaster();
     this._lobbyPointer = new THREE.Vector2();
@@ -259,6 +260,7 @@ export class GameEngine {
     this.lobby.focusedGodId = null;
     this.lobby.hoveredGodId = null;
     this.lobby.syncWithSave(this.save, null);
+    this.lobby.refreshMerchantWares(this.save);
     if (!this.lobbyPrayerUsed) {
       this.lobby.clearGroundWeapons();
     }
@@ -307,6 +309,30 @@ export class GameEngine {
     return Boolean(w && (w.isStarter || w.rarity === 'starter' || String(w.id || '').startsWith('starter_')));
   }
 
+  /**
+   * Records a weapon pickup in the persistent Weapon Codex at most ONCE per run (dropping & re-picking in the
+   * same run never increments again). Loot weapons unlock progressively up to 10/10!
+   */
+  recordWeaponInRun(weapon, { showFeedback = true, force = false } = {}) {
+    if (!weapon || !weapon.id) return null;
+    if (!force && this.state !== GAME_STATES.PLAYING) return null;
+    if (this.runDiscoveredWeapons.has(weapon.id)) return null;
+    this.runDiscoveredWeapons.add(weapon.id);
+
+    const res = this.save.recordWeaponDiscovery(weapon.id);
+    if (!res) return null;
+
+    if (!weapon.isStarter && showFeedback) {
+      if (res.justMastered) {
+        this.spawnFloatingText(this.player.x, 2.75, this.player.z, `📖 ¡CÓDICE 10/10!`, 'crit');
+        this.showAnnouncement(`📖 ¡ARMA DOMINADA EN EL CÓDICE (10/10): ${weapon.name.toUpperCase()}!`, 2.8);
+      } else if (res.count <= res.max) {
+        this.spawnFloatingText(this.player.x, 2.7, this.player.z, `📖 Códice ${res.count}/${res.max}`, 'info');
+      }
+    }
+    return res;
+  }
+
   syncActivePetCompanion(x = 0, z = 0) {
     const petId = this.save.getSelectedPet();
     if (!petId) {
@@ -329,7 +355,7 @@ export class GameEngine {
       return false;
     }
 
-    // Preserve any Prayer Statue weapon equipped in the Lobby before cleaning up!
+    // Preserve any Prayer Statue or Shooting Gallery Merchant weapon equipped in the Lobby before cleaning up!
     const fromLobbyRoaming =
       (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) &&
       this.lobbyPhase === 'roaming' &&
@@ -340,6 +366,7 @@ export class GameEngine {
     const carriedActiveSlot = fromLobbyRoaming ? this.player.activeSlot : 0;
 
     this._cleanupActiveRunWorld();
+    this.runDiscoveredWeapons.clear();
     this.sanctuary.group.visible = false;
     this.lobby.group.visible = false;
     this.lobby.clearGroundWeapons();
@@ -385,11 +412,20 @@ export class GameEngine {
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
 
-    // Restore carried Lobby Prayer Statue weapon(s) into the new run!
-    if (carriedWeapons && carriedWeapons.some((w) => w && !this._isStarterWeapon(w))) {
+    // Restore carried Lobby Prayer Statue / Shooting Gallery Merchant weapon(s) into the new run!
+    const ownStarterId = getStarterWeapon(godId, prog.weaponUpgraded).id;
+    const hasCarriedExtra =
+      carriedWeapons &&
+      (carriedWeapons[1] != null || (carriedWeapons[0] && carriedWeapons[0].id !== ownStarterId));
+    if (hasCarriedExtra) {
       this.player.weapons = carriedWeapons;
       this.player.activeSlot = this.player.weapons[carriedActiveSlot] ? carriedActiveSlot : 0;
       this.player._refreshWeaponVisual();
+    }
+
+    // Register starting / carried Lobby weapons for this run's Codex count (1x per weapon per run)
+    for (const w of this.player.weapons) {
+      if (w) this.recordWeaponInRun(w, { showFeedback: false, force: true });
     }
 
     this.setState(GAME_STATES.PLAYING);
@@ -504,7 +540,8 @@ export class GameEngine {
       enteredFromDir,
       combatCfg.extraTraps,
       this.getFloorDepth(),
-      ownedBlessings
+      ownedBlessings,
+      this.save
     );
 
     if (isRunStart) {
@@ -824,6 +861,7 @@ export class GameEngine {
     }
     if (this.state !== GAME_STATES.LOBBY) {
       this.setState(GAME_STATES.PLAYING);
+      this.recordWeaponInRun(weapon, { showFeedback: true });
     }
     return res;
   }
@@ -1182,7 +1220,7 @@ export class GameEngine {
 
     // Boss Chest: 100% GUARANTEES a higher-tier weapon, dropped right toward the player so the summary card opens immediately!
     if (chest.isBossChest) {
-      const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
+      const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds, this.save);
       this.dropWeaponOnFloor(weapon, chest.x, chest.z, true);
       this.showAnnouncement(`✦ ¡ARMA DE JEFE EN EL SUELO: ${weapon.name.toUpperCase()}!`, 2.0);
       return;
@@ -1192,7 +1230,7 @@ export class GameEngine {
     const roll = Math.random();
     if (roll < 0.30) {
       // 30% Weapon — always drops right toward the player first so the player can inspect & decide with [E]!
-      const weapon = rollChestWeapon(this.biomeIndex, equippedIds);
+      const weapon = rollChestWeapon(this.biomeIndex, equippedIds, this.save);
       this.dropWeaponOnFloor(weapon, chest.x, chest.z, true);
     } else if (roll < 0.56) {
       // 26% Health Potion dropped on floor
@@ -1539,7 +1577,7 @@ export class GameEngine {
       const roll = Math.random();
       if (roll < 0.36) {
         const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
-        const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
+        const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds, this.save);
         this.dropWeaponOnFloor(weapon, pedestal.x, pedestal.z, true);
       } else if (roll < 0.68) {
         this.dungeon.spawnGroundPotion('hp', pedestal.x - 0.85, pedestal.z + 1.25);
@@ -1614,7 +1652,7 @@ export class GameEngine {
     }
     if (r < 0.60) {
       const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
-      const weapon = rollChestWeapon(2, equippedIds);
+      const weapon = rollChestWeapon(2, equippedIds, this.save);
       this.combat.spawnShockwave(altar.x, altar.z, 3.4, 0xff9f1c, 0.45);
       this.sound.playChestOpen();
       this.dropWeaponOnFloor(weapon, altar.x, altar.z, true);
@@ -1667,7 +1705,7 @@ export class GameEngine {
     const r = forcedRoll !== null ? forcedRoll : Math.random();
     if (r < 0.42) {
       const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
-      const weapon = rollChestWeapon(2, equippedIds);
+      const weapon = rollChestWeapon(2, equippedIds, this.save);
       this.sound.playChestOpen();
       this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
       this.dropWeaponOnFloor(weapon, 0, 0, false);
@@ -1725,7 +1763,7 @@ export class GameEngine {
     if (r < 0.44) {
       // 24% Arma: high-tier weapon dropped onto floor so player inspects before equipping!
       const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
-      const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds);
+      const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds, this.save);
       this.sound.playChestOpen();
       this.combat.spawnShockwave(0, 0, 4.2, 0xff9f1c, 0.5);
       this.dropWeaponOnFloor(weapon, 0, 0, false);
@@ -1931,7 +1969,12 @@ export class GameEngine {
       } else if (this.state === GAME_STATES.ALTAR_MODAL) {
         this.screens.closeAltarModal();
       } else if (this.state === GAME_STATES.LOBBY_MODAL) {
-        this.screens.closeLobbyModal();
+        const detailEl = document.getElementById('codex-detail-overlay');
+        if (this.screens.activeLobbyModal === 'weapon_codex' && detailEl && !detailEl.classList.contains('hidden')) {
+          this.screens.closeWeaponCodexDetail();
+        } else {
+          this.screens.closeLobbyModal();
+        }
       } else if (this.state === GAME_STATES.LOBBY && this.lobbyInspectedGodId) {
         this.closeLobbyGodPanel();
       }
@@ -2240,12 +2283,12 @@ export class GameEngine {
     const alreadyControllingSame = this.lobbyPhase === 'roaming' && this.player.godId === godId;
 
     // When switching to a different God, ALWAYS discard the previous God's starter weapon (both base & Lv.5 forged!).
-    // Only preserve a genuine non-starter Prayer Statue loot weapon obtained during this Lobby visit.
-    let carryPrayerWeapon = null;
-    if (!alreadyControllingSame && this.lobbyPrayerUsed && this.player.weapons) {
+    // Only preserve a genuine weapon obtained from the Prayer Statue or Shooting Gallery Merchant during this Lobby visit.
+    let carryExtraWeapon = null;
+    if (!alreadyControllingSame && this.player.weapons) {
       for (const w of this.player.weapons) {
-        if (w && !this._isStarterWeapon(w)) {
-          carryPrayerWeapon = { ...w };
+        if (w && (w._lobbyAcquired || (this.lobbyPrayerUsed && !this._isStarterWeapon(w)))) {
+          carryExtraWeapon = { ...w };
           break;
         }
       }
@@ -2261,8 +2304,8 @@ export class GameEngine {
       const prog = this.save.getGodProgress(godId);
       const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
       this.player.initForRun(godId, prog.level, prog.weaponUpgraded, { x: spot.x, z: spot.z }, prog.ascended);
-      if (carryPrayerWeapon) {
-        this.player.weapons[1] = carryPrayerWeapon;
+      if (carryExtraWeapon) {
+        this.player.weapons[1] = carryExtraWeapon;
       }
       this.player.activeSlot = 0;
       this.player._refreshWeaponVisual();
@@ -2475,7 +2518,8 @@ export class GameEngine {
     this.screens.closeLobbyModal();
 
     const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
-    const weapon = rollPrayerWeapon(st.level, equippedIds);
+    const weapon = rollPrayerWeapon(st.level, equippedIds, this.save);
+    weapon._lobbyAcquired = true;
     const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
     const drop = this.lobby.prayerDropSpot;
 
@@ -2492,12 +2536,50 @@ export class GameEngine {
     return weapon;
   }
 
+  // ==================== SHOOTING GALLERY: MERCHANT ESSENCE WEAPON PURCHASE ====================
+  buyLobbyMerchantWare(index) {
+    const ware = this.lobby.merchantWares?.[index];
+    if (!ware || ware.sold || !ware.weapon) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    if (!this.save.spendEssence(ware.cost)) {
+      this.sound.playTrapWarning();
+      this.spawnFloatingText(ware.x, 2.35, ware.z, `Falta ◈ ${ware.cost}`, 'player-dmg');
+      this.showAnnouncement(`◈ ESENCIA INSUFICIENTE (NECESITAS ◈ ${ware.cost})`, 1.8);
+      return false;
+    }
+
+    const boughtWeapon = { ...ware.weapon, _lobbyAcquired: true };
+    const rInfo = RARITY_INFO[boughtWeapon.rarity] || RARITY_INFO.common;
+    this.lobby.markMerchantWareSold(index);
+    this.sound.playUpgrade();
+    this.combat.spawnShockwave(ware.x, ware.z, 2.8, rInfo.hex, 0.38);
+    this.combat.spawnParticles(ware.x, 1.2, ware.z, rInfo.hex, 20, 6.2, 1.15);
+
+    const hasEmptyHand = !this.player.weapons[0] || !this.player.weapons[1];
+    if (hasEmptyHand) {
+      // Free hand -> equip immediately!
+      this.acquireWeaponDirect(boughtWeapon);
+      this.showAnnouncement(`🏪 ¡COMPRADA Y EQUIPADA: ${boughtWeapon.name.toUpperCase()} (◈ ${ware.cost})!`, 2.4);
+    } else {
+      // Both hands full -> drop cleanly in front of the Merchant pedestals for pickup/swap!
+      const drop = this.lobby.merchantDropSpot;
+      const offsetX = index === 0 ? -0.85 : 0.85;
+      this.lobby.spawnGroundWeapon(boughtWeapon, drop.x + offsetX, drop.z);
+      this.spawnFloatingText(drop.x + offsetX, 2.3, drop.z, `🏪 ${boughtWeapon.name} (En suelo)`, 'gold');
+      this.showAnnouncement(`🏪 ¡COMPRADA: ${boughtWeapon.name.toUpperCase()}! (Manos llenas · dejada en el suelo)`, 2.5);
+    }
+    this.screens.renderLobby();
+    return true;
+  }
+
   // ==================== LOBBY INTERACTABLES & PORTALS ====================
   _findNearestLobbyInteractable() {
     const p = this.player;
     const rad = PLAYER_CONFIG.INTERACT_RADIUS + 0.55;
 
-    // 1) Prayer Statue dropped Ground Weapons (shows full compact comparison card ▲/▼!)
+    // 1) Dropped Ground Weapons in Lobby (Prayer Statue or Merchant overflow — shows compact comparison card!)
     let bestGround = null;
     let bestGroundDist = rad;
     for (const gw of this.lobby.groundWeapons) {
@@ -2516,7 +2598,7 @@ export class GameEngine {
         target: bestGround,
         label:
           emptySlot !== -1
-            ? `Tomar Arma de Plegaria: ${w.name} (Mano ${emptySlot + 1})`
+            ? `Tomar ${w.name} (Mano ${emptySlot + 1})`
             : `Cambiar: ${w.name} (⇄ ${held ? held.name : 'En mano'})`,
         previewWeapon: { weapon: w, source: 'ground' },
       };
@@ -2576,10 +2658,24 @@ export class GameEngine {
       },
       {
         type: 'lobby_merchant',
-        x: this.lobby.merchantPos.x - 0.5,
-        z: this.lobby.merchantPos.z,
-        r: 2.85,
-        label: '🏪 Hablar con el Mercader del Olimpo',
+        x: this.lobby.merchantPos.x,
+        z: this.lobby.merchantPos.z + 0.75,
+        r: 2.35,
+        label: '🏪 Hablar con el Mercader del Olimpo (Consejos)',
+      },
+      {
+        type: 'lobby_weapon_codex',
+        x: this.lobby.weaponCodexPos.x,
+        z: this.lobby.weaponCodexPos.z,
+        r: 2.55,
+        label: '📖 Abrir Códice de Armas (Catálogo y Estadísticas)',
+      },
+      {
+        type: 'lobby_forge_bench',
+        x: this.lobby.forgeBenchPos.x,
+        z: this.lobby.forgeBenchPos.z + 0.65,
+        r: 2.75,
+        label: '🔨 Mesa de Forja de Armas (Próximamente)',
       },
       {
         type: 'lobby_pet_tree',
@@ -2595,14 +2691,30 @@ export class GameEngine {
         r: 2.35,
         label: '🐾 Santuario de Mascotas (Ver Mascota Activa y Mejoras)',
       },
-      {
-        type: 'lobby_arch_gallery',
-        x: this.lobby.galleryArchPos.x - 1.0,
-        z: this.lobby.galleryArchPos.z,
-        r: 2.35,
-        label: '⚗ Arco de la Galería y Armería (Próximamente)',
-      },
     ];
+
+    // Add the 2 Rotating Shooting Gallery Merchant Weapon Pedestals!
+    for (const ware of this.lobby.merchantWares || []) {
+      if (!ware || ware.sold || !ware.weapon) continue;
+      const canBuy = this.save.data.essence >= ware.cost;
+      const freeHand = !p.weapons[0] || !p.weapons[1];
+      candidates.push({
+        type: 'lobby_merchant_ware',
+        target: ware,
+        x: ware.x,
+        z: ware.z,
+        r: 2.05,
+        label: canBuy
+          ? `◈ ${ware.cost} · Comprar ${ware.weapon.name}${freeHand ? ' (Equipar)' : ' (Al suelo)'}`
+          : `◈ ${ware.cost} · ${ware.weapon.name} (Esencia insuficiente)`,
+        previewWeapon: {
+          weapon: ware.weapon,
+          source: 'lobby_shop',
+          cost: ware.cost,
+          canBuy,
+        },
+      });
+    }
 
     // Add all 4 dispersed Pet Statues / Living Pets inside the West Pet Garden!
     for (const petId of PET_IDS) {
@@ -2773,6 +2885,14 @@ export class GameEngine {
     } else if (inter.type === 'lobby_merchant') {
       this.sound.playUiClick();
       this.screens.openLobbyModal('merchant');
+    } else if (inter.type === 'lobby_merchant_ware') {
+      this.buyLobbyMerchantWare(inter.target.index);
+    } else if (inter.type === 'lobby_weapon_codex') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('weapon_codex');
+    } else if (inter.type === 'lobby_forge_bench') {
+      this.sound.playUiClick();
+      this.showAnnouncement('🔨 MESA DE FORJA DE ARMAS · ¡PRÓXIMAMENTE! Domina armas al 10/10 en el Códice.', 2.8);
     } else if (inter.type === 'lobby_pet_board') {
       this.sound.playUiClick();
       this.screens.openLobbyModal('pet_garden', this.save.getSelectedPet() || PET_IDS[0]);
@@ -2793,9 +2913,6 @@ export class GameEngine {
       }
       this.sound.playAbilityCast();
       this.startNewRun(RUN_MODES.TOWER);
-    } else if (inter.type === 'lobby_arch_gallery') {
-      this.sound.playUiClick();
-      this.showAnnouncement('⚗ GALERÍA Y ARMERÍA DEL PANTEÓN · ¡MUY PRONTO!', 2.2);
     } else if (inter.type === 'lobby_god') {
       this.sound.playUiClick();
       this.inspectLobbyGod(inter.target);
@@ -2870,7 +2987,7 @@ export class GameEngine {
       near = this._findNearestLobbyInteractable();
     }
 
-    // Reuse HUD bottom bar (weapons, cooldowns, divine ability, Prayer Statue comparison card, [E] prompt)
+    // Reuse HUD bottom bar (weapons, cooldowns, divine ability, comparison card, [E] prompt)
     this.hud.update(
       dt,
       this.player,
@@ -2928,8 +3045,8 @@ export class GameEngine {
         targetPosZ = narrow ? 23.0 : 19.6;
       }
     } else {
-      // Roaming camera smoothly tracks the player across BOTH the Great Hall & West Pet Garden Island!
-      targetLookX = clamp(this.player.x, -30.8, 9.2);
+      // Roaming camera smoothly tracks the player across ALL 3 Floating Islands (Pet Garden <-> Great Hall <-> Shooting Gallery)!
+      targetLookX = clamp(this.player.x, -30.8, 30.8);
       targetLookY = 0.45;
       targetLookZ = clamp(this.player.z, -4.5, 4.5);
       targetPosX = targetLookX;

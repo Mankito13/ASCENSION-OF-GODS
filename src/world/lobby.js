@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
 import { PETS_DATA, PET_IDS } from '../data/pets.js';
-import { getStarterWeapon } from '../data/weapons.js';
-import { RARITY_INFO } from '../core/constants.js';
+import { getStarterWeapon, rollLobbyMerchantWeapons } from '../data/weapons.js';
+import { RARITY_INFO, LOBBY_MERCHANT_PRICES } from '../core/constants.js';
 import { PRIM, mergeParts } from '../core/geometry.js';
 import { clamp, dist2D, damp } from '../core/math.js';
 import { getRuneRingTexture } from '../core/textures.js';
@@ -41,6 +41,11 @@ import {
   createPetGardenPondMesh,
   createGardenFloraClusterMesh,
   createPetSanctuaryPedestalMesh,
+  createWeaponCodexLecternMesh,
+  createWeaponForgeBenchMesh,
+  createMerchantWeaponPedestalMesh,
+  createShootingTargetMesh,
+  createWeaponRackMesh,
   createToonMat,
   createVertexToonMat,
   addOutline,
@@ -121,6 +126,8 @@ export const MERCHANT_LOBBY_QUOTES = [
   '«¡Ahorra tus monedas 🪙 en la mazmorra, los precios suben en cada piso!»',
   '«Si encuentras Favor de Midas, te haré un 20% de descuento en mi tienda.»',
   '«¿Viste la Estatua de la Plegaria? A Nivel 5 puede invocar armas Legendarias.»',
+  '«Cada vez que regreses al Salón traigo 2 armas nuevas en mis pedestales… ¡aprovéchalas!»',
+  '«Recoge un arma en 10 incursiones distintas para revelar todos sus secretos en el Códice.»',
   '«El Forjador Supremo convierte tu arma inicial en una reliquia en Nivel 5.»',
   '«Vence Normal y Difícil para abrir el Crisol Tier 4… dicen que Alchemion aguarda allí.»',
 ];
@@ -177,6 +184,37 @@ function createGardenFloorTexture() {
         ctx.fillStyle = 'rgba(244, 143, 177, 0.42)';
         ctx.fillRect(x + 42, y + 36, 5, 5);
       }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.4, 3.0);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGalleryFloorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  // Sunlit Olympus armory limestone & warm tactical slate flagstones
+  ctx.fillStyle = '#c8c0ae';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const step = 64;
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const alt = ((x / step + y / step) & 1) === 0;
+      ctx.fillStyle = alt ? 'rgba(248, 241, 224, 0.26)' : 'rgba(72, 92, 114, 0.14)';
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      ctx.strokeStyle = 'rgba(78, 86, 98, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, step - 2, step - 2);
+      // Subtle brass corner rivets on armory flagstones
+      ctx.fillStyle = 'rgba(242, 193, 78, 0.35)';
+      ctx.fillRect(x + 6, y + 6, 4, 4);
     }
   }
   const tex = new THREE.CanvasTexture(c);
@@ -510,9 +548,11 @@ export class PantheonLobby {
     this.hoveredGodId = null;
     this.focusedGodId = null;
 
-    // Connected walkable zones: Main Great Hall + Open West Marble Bridge + Floating Pet Garden Island!
+    // Connected walkable zones: West Pet Garden <-> West Bridge <-> Central Great Hall <-> East Bridge <-> East Shooting Gallery!
     this.bridgeBounds = { minX: -20.0, maxX: -13.9, minZ: -1.35, maxZ: 1.95 };
     this.gardenBounds = { minX: -35.2, maxX: -19.6, minZ: -8.2, maxZ: 8.2 };
+    this.eastBridgeBounds = { minX: 13.9, maxX: 20.0, minZ: -1.15, maxZ: 2.15 };
+    this.galleryBounds = { minX: 19.6, maxX: 35.4, minZ: -8.2, maxZ: 8.2 };
 
     // Animated props & dynamic visual refs
     this.braziers = [];
@@ -523,6 +563,9 @@ export class PantheonLobby {
     this.gardenTree = null;
     this.gardenPond = null;
     this.petSanctuaryPedestal = null;
+    this.weaponCodexLectern = null;
+    this.weaponForgeBench = null;
+    this.merchantWares = []; // [{ index, x, z, weapon, cost, sold, pedestal, wMesh, sign, phase }]
     this.nyxClone = null;
     this.alchemionPropOrb = null;
 
@@ -549,16 +592,27 @@ export class PantheonLobby {
     this.towerObeliskPos = { x: 4.3, z: -7.2 };
     this.forgerPos = { x: -10.6, z: -5.3 };
     this.prayerStatuePos = { x: -11.0, z: 4.8 };
-    this.merchantPos = { x: 11.4, z: -2.2 };
     this.boardPos = { x: 9.6, z: -7.1 };
     this.gardenArchPos = { x: -14.6, z: 0.3 };
     this.galleryArchPos = { x: 14.6, z: 0.5 };
     this.gardenTreePos = { x: -27.6, z: 0.2 };
     this.petBoardPos = { x: -20.6, z: -1.9 };
 
+    // Shooting Gallery Island stations (East Wing: Merchant + 2 Essence Weapon Pedestals, Codex Book, Forge Bench & Golem!)
+    this.merchantPos = { x: 22.8, z: -5.6 };
+    this.merchantPedestalSpots = [
+      { x: 21.0, z: -3.0 },
+      { x: 24.6, z: -3.0 },
+    ];
+    this.merchantDropSpot = { x: 22.8, z: -1.1 };
+    this.weaponCodexPos = { x: 22.4, z: 4.9 };
+    this.forgeBenchPos = { x: 31.4, z: -5.4 };
+    this.trainingDummyPos = { x: 31.4, z: 3.1 };
+
     this._buildArchitecture();
     this._buildStations();
     this._buildPetGarden();
+    this._buildShootingGallery();
     this._buildTrainingDummy();
   }
 
@@ -911,31 +965,30 @@ export class PantheonLobby {
     this.pantheonBoard = { mesh: board, sign: bSign, x: this.boardPos.x, z: this.boardPos.z };
     this.colliders.push({ x: this.boardPos.x, z: this.boardPos.z, r: 1.25 });
 
-    // 7) Merchant of Olympus Counter (East-North, homage to reception counter)
-    const counter = createMerchantCounterMesh();
-    counter.position.set(this.merchantPos.x, 0.03, this.merchantPos.z);
-    counter.rotation.y = -1.35;
-    this.group.add(counter);
+    // 7) Clean Olympic Decor in the East Wing of the Great Hall (leading directly into the open Shooting Gallery!)
+    const eastPathTrim = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.025, 2.7), createToonMat(0xf2c14e));
+    eastPathTrim.position.set(10.1, 0.024, 0.5);
+    const eastPath = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.035, 2.3), createToonMat(0xf5efe0));
+    eastPath.position.set(10.1, 0.03, 0.5);
+    this.group.add(eastPathTrim, eastPath);
 
-    const merchant = createMerchantNpcMesh();
-    merchant.position.set(this.merchantPos.x + 0.95, 0.03, this.merchantPos.z - 0.18);
-    merchant.rotation.y = -1.35;
-    this.group.add(merchant);
+    const eastUrn = createLaurelUrnMesh(1.0);
+    eastUrn.position.set(12.2, 0.03, -2.5);
+    this.group.add(eastUrn);
+    this.colliders.push({ x: 12.2, z: -2.5, r: 0.56 });
 
-    const mSign = createLobbySignSprite('🏪 MERCADER', '#ffd15c');
-    mSign.position.set(this.merchantPos.x + 0.35, 3.35, this.merchantPos.z);
-    this.group.add(mSign);
-    this.merchantNpc = {
-      counter,
-      mesh: merchant,
-      sign: mSign,
-      x: this.merchantPos.x,
-      z: this.merchantPos.z,
-      quoteIdx: 0,
-    };
-    this.colliders.push({ x: this.merchantPos.x + 0.3, z: this.merchantPos.z, r: 1.55 });
+    const eastBrazier = createTempleBrazierMesh(0.86);
+    eastBrazier.position.set(11.6, 0.03, 5.2);
+    this.group.add(eastBrazier);
+    this.braziers.push({ flame: eastBrazier.userData.flame, phase: 4.6 });
+    this.colliders.push({ x: 11.6, z: 5.2, r: 0.56 });
 
-    // 8) Side Archways: Open West Archway -> Walkable "Jardín de Mascotas" / East -> "Galería · Pronto"
+    const eastCrystal = createCrystalClusterMesh(0.76);
+    eastCrystal.position.set(12.6, 0.03, -4.6);
+    this.group.add(eastCrystal);
+    this.floatingCrystals.push({ mesh: eastCrystal, baseY: 0.03, phase: 5.2 });
+
+    // 8) Side Archways: BOTH Open! West -> "Jardín de Mascotas" / East -> "Galería de Tiro"
     const archW = createLobbyArchwayMesh('garden');
     archW.position.set(this.gardenArchPos.x, 0.03, this.gardenArchPos.z);
     archW.rotation.y = Math.PI / 2;
@@ -949,8 +1002,9 @@ export class PantheonLobby {
     const archE = createLobbyArchwayMesh('gallery');
     archE.position.set(this.galleryArchPos.x, 0.03, this.galleryArchPos.z);
     archE.rotation.y = -Math.PI / 2;
+    if (archE.userData?.veil) archE.userData.veil.visible = false; // Open passage into the Shooting Gallery!
     this.group.add(archE);
-    const eSign = createLobbySignSprite('⚗ GALERÍA · PRONTO', '#4cc9f0');
+    const eSign = createLobbySignSprite('🎯 GALERÍA DE TIRO', '#4cc9f0');
     eSign.position.set(this.galleryArchPos.x - 0.4, 4.45, this.galleryArchPos.z);
     this.group.add(eSign);
     this.archGallery = { mesh: archE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
@@ -1160,10 +1214,314 @@ export class PantheonLobby {
     }
   }
 
+  // ==================== WALKABLE 3D SHOOTING GALLERY ISLAND ("GALERÍA DE TIRO Y ARMERÍA") ====================
+  _buildShootingGallery() {
+    // 1) Sunlit Marble & Gold East Bridge spanning from East Archway (14.6) to Shooting Gallery Island (19.6)
+    const bridgeDeck = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.48, 3.85), createToonMat(0xf1e6cc)),
+      0.08,
+      INK_HEX
+    );
+    bridgeDeck.position.set(17.1, -0.22, 0.5);
+    bridgeDeck.receiveShadow = true;
+    const bridgeCarpet = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 2.55), createToonMat(0xe5bd72));
+    bridgeCarpet.position.set(17.1, 0.035, 0.5);
+    const bridgeRailN = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.36, 0.28), createToonMat(0xf2c14e)),
+      0.05,
+      INK_HEX
+    );
+    bridgeRailN.position.set(17.1, 0.20, -1.32);
+    const bridgeRailS = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.36, 0.28), createToonMat(0xf2c14e)),
+      0.05,
+      INK_HEX
+    );
+    bridgeRailS.position.set(17.1, 0.20, 2.32);
+    this.group.add(bridgeDeck, bridgeCarpet, bridgeRailN, bridgeRailS);
+
+    // 2) Floating Chamfered Ivory-Marble & Armory Slate Shooting Gallery Island (centered at x = 27.5)
+    const cx = 27.5;
+    const rx = 9.4;
+    const rz = 10.2;
+    const ch = 2.2;
+    const sShape = new THREE.Shape();
+    sShape.moveTo(-rx + ch, -rz);
+    sShape.lineTo(rx - ch, -rz);
+    sShape.lineTo(rx, -rz + ch);
+    sShape.lineTo(rx, rz - ch);
+    sShape.lineTo(rx - ch, rz);
+    sShape.lineTo(-rx + ch, rz);
+    sShape.lineTo(-rx, rz - ch);
+    sShape.lineTo(-rx, -rz + ch);
+    sShape.closePath();
+
+    const sDeckGeo = new THREE.ExtrudeGeometry(sShape, {
+      depth: 0.48,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.12,
+      bevelSegments: 1,
+    });
+    sDeckGeo.rotateX(Math.PI / 2);
+    const sDeck = addOutline(new THREE.Mesh(sDeckGeo, createToonMat(0xf1e6cc)), 0.11, INK_HEX);
+    sDeck.position.set(cx, -0.10, 0);
+    sDeck.receiveShadow = true;
+    this.group.add(sDeck);
+
+    // Sunlit limestone & tactical armory floor inlay
+    const fShape = new THREE.Shape();
+    const frx = 8.45;
+    const frz = 9.05;
+    const fch = 1.65;
+    fShape.moveTo(-frx + fch, -frz);
+    fShape.lineTo(frx - fch, -frz);
+    fShape.lineTo(frx, -frz + fch);
+    fShape.lineTo(frx, frz - fch);
+    fShape.lineTo(frx - fch, frz);
+    fShape.lineTo(-frx + fch, frz);
+    fShape.lineTo(-frx, frz - fch);
+    fShape.lineTo(-frx, -frz + fch);
+    fShape.closePath();
+    const fGeo = new THREE.ShapeGeometry(fShape);
+    fGeo.rotateX(-Math.PI / 2);
+    const fUv = fGeo.attributes.uv;
+    for (let i = 0; i < fUv.count; i++) {
+      fUv.setXY(i, (fUv.getX(i) + frx) / (frx * 2), (fUv.getY(i) + frz) / (frz * 2));
+    }
+    const galleryFloor = new THREE.Mesh(fGeo, new THREE.MeshToonMaterial({ map: createGalleryFloorTexture() }));
+    galleryFloor.position.set(cx, 0.028, 0);
+    galleryFloor.receiveShadow = true;
+    this.group.add(galleryFloor);
+
+    // Golden cornice & rocky Acropolis underside
+    const sCornGeo = new THREE.ExtrudeGeometry(sShape, { depth: 0.34, bevelEnabled: false });
+    sCornGeo.rotateX(Math.PI / 2);
+    sCornGeo.scale(0.985, 1.0, 0.985);
+    const sCorn = addOutline(new THREE.Mesh(sCornGeo, createToonMat(0xe6b95c)), 0.10, INK_HEX);
+    sCorn.position.set(cx, -0.58, 0);
+    this.group.add(sCorn);
+
+    const sCliffGeo = new THREE.ExtrudeGeometry(sShape, {
+      depth: 1.5,
+      bevelEnabled: true,
+      bevelThickness: 0.18,
+      bevelSize: 0.1,
+      bevelSegments: 1,
+    });
+    sCliffGeo.rotateX(Math.PI / 2);
+    sCliffGeo.scale(0.93, 1.0, 0.92);
+    const sCliff = addOutline(new THREE.Mesh(sCliffGeo, createToonMat(0x8a725d)), 0.11, INK_HEX);
+    sCliff.position.set(cx, -0.94, 0);
+    this.group.add(sCliff);
+
+    // Golden-sand firing-range floor lane accent framing the Training Golem zone
+    const rangeLane = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.028, 5.4), createToonMat(0xdfd3b8));
+    rangeLane.position.set(30.8, 0.032, 3.1);
+    const rangeLine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.036, 5.2), createToonMat(0xff6b6b));
+    rangeLine.position.set(27.2, 0.036, 3.1);
+    const rangeBorderN = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.032, 0.12), createToonMat(0xf2c14e));
+    rangeBorderN.position.set(30.8, 0.035, 0.45);
+    const rangeBorderS = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.032, 0.12), createToonMat(0xf2c14e));
+    rangeBorderS.position.set(30.8, 0.035, 5.75);
+    this.group.add(rangeLane, rangeLine, rangeBorderN, rangeBorderS);
+
+    // 3) Relocated Merchant of Olympus Counter & NPC (North-West of Gallery, facing South!)
+    const counter = createMerchantCounterMesh();
+    counter.position.set(this.merchantPos.x, 0.03, this.merchantPos.z);
+    counter.rotation.y = 0;
+    this.group.add(counter);
+
+    const merchant = createMerchantNpcMesh();
+    merchant.position.set(this.merchantPos.x, 0.03, this.merchantPos.z - 0.95);
+    merchant.rotation.y = 0;
+    this.group.add(merchant);
+
+    const mSign = createLobbySignSprite('🏪 MERCADER', '#ffd15c');
+    mSign.position.set(this.merchantPos.x, 3.45, this.merchantPos.z - 0.4);
+    this.group.add(mSign);
+    this.merchantNpc = {
+      counter,
+      mesh: merchant,
+      sign: mSign,
+      x: this.merchantPos.x,
+      z: this.merchantPos.z,
+      quoteIdx: 0,
+    };
+    this.colliders.push({ x: this.merchantPos.x, z: this.merchantPos.z - 0.3, r: 1.55 });
+
+    // 4) 2 Merchant Weapon Display Pedestals right in front of the Merchant Counter
+    this.merchantWareAnchors = [];
+    this.merchantPedestalSpots.forEach((spot, idx) => {
+      const anchor = new THREE.Group();
+      anchor.position.set(spot.x, 0.03, spot.z);
+      this.group.add(anchor);
+      this.merchantWareAnchors.push({ index: idx, x: spot.x, z: spot.z, anchor });
+      this.colliders.push({ x: spot.x, z: spot.z, r: 0.78 });
+    });
+
+    // 5) Weapon Codex Lectern ("Libro / Códice de Armas" — South-West of Gallery)
+    const codex = createWeaponCodexLecternMesh();
+    codex.position.set(this.weaponCodexPos.x, 0.03, this.weaponCodexPos.z);
+    codex.rotation.y = 0.48;
+    this.group.add(codex);
+    this.weaponCodexLectern = codex;
+    this.colliders.push({ x: this.weaponCodexPos.x, z: this.weaponCodexPos.z, r: 1.05 });
+
+    const cSign = createLobbySignSprite('📖 CÓDICE DE ARMAS', '#ffd15c');
+    cSign.position.set(this.weaponCodexPos.x, 3.25, this.weaponCodexPos.z);
+    this.group.add(cSign);
+
+    // 6) Weapon Forge Workbench ("Mesa de Forja · Próximamente" — North-East of Gallery)
+    const forgeBench = createWeaponForgeBenchMesh();
+    forgeBench.position.set(this.forgeBenchPos.x, 0.03, this.forgeBenchPos.z);
+    forgeBench.rotation.y = 0;
+    this.group.add(forgeBench);
+    this.weaponForgeBench = forgeBench;
+    this.colliders.push({ x: this.forgeBenchPos.x, z: this.forgeBenchPos.z, r: 1.65 });
+
+    const fbSign = createLobbySignSprite('🔨 FORJA · PRÓXIMAMENTE', '#ffb703');
+    fbSign.position.set(this.forgeBenchPos.x, 3.65, this.forgeBenchPos.z);
+    this.group.add(fbSign);
+
+    // 7) Shooting Range Bullseye Targets, Armory Weapon Racks, Braziers & Framing Clouds
+    const targetSpots = [
+      [34.6, 1.3, -Math.PI / 2 - 0.16],
+      [34.6, 4.9, -Math.PI / 2 + 0.16],
+    ];
+    for (const [tx, tz, ry] of targetSpots) {
+      const tgt = createShootingTargetMesh();
+      tgt.position.set(tx, 0.03, tz);
+      tgt.rotation.y = ry;
+      this.group.add(tgt);
+      this.colliders.push({ x: tx, z: tz, r: 0.62 });
+    }
+
+    const rack1 = createWeaponRackMesh();
+    rack1.position.set(27.1, 0.03, -7.8);
+    this.group.add(rack1);
+    this.colliders.push({ x: 27.1, z: -7.8, r: 0.85 });
+
+    const rack2 = createWeaponRackMesh();
+    rack2.position.set(27.2, 0.03, 7.8);
+    rack2.rotation.y = Math.PI;
+    this.group.add(rack2);
+    this.colliders.push({ x: 27.2, z: 7.8, r: 0.85 });
+
+    const galleryBraziers = [
+      [20.2, -7.2],
+      [34.6, -7.2],
+      [20.2, 7.2],
+      [34.6, 7.2],
+    ];
+    galleryBraziers.forEach(([bx, bz], idx) => {
+      const br = createTempleBrazierMesh(0.8);
+      br.position.set(bx, 0.03, bz);
+      this.group.add(br);
+      this.braziers.push({ flame: br.userData.flame, phase: 2.1 + idx * 1.15 });
+      this.colliders.push({ x: bx, z: bz, r: 0.54 });
+    });
+
+    const sClouds = [
+      [39.4, -1.4, -5.6, 1.35],
+      [39.0, -1.3, 6.4, 1.3],
+      [27.5, -2.0, -13.0, 1.4],
+      [27.8, -1.8, 13.2, 1.3],
+    ];
+    for (const [x, y, z, s] of sClouds) {
+      const cl = createCloudClusterMesh(s);
+      cl.position.set(x, y, z);
+      this.group.add(cl);
+      this.clouds.push({ mesh: cl, baseY: y, baseX: x, phase: Math.random() * 6.28 });
+    }
+  }
+
+  /**
+   * Refreshes the Merchant's 2 random rotating Essence weapons inside the Shooting Gallery.
+   * Called each time the player enters the Pantheon Lobby!
+   */
+  refreshMerchantWares(save, forcedWeapons = null) {
+    // Dispose any previous pedestal models cleanly
+    for (const anchorEntry of this.merchantWareAnchors || []) {
+      while (anchorEntry.anchor.children.length > 0) {
+        const ch = anchorEntry.anchor.children[0];
+        anchorEntry.anchor.remove(ch);
+        this._disposeGroup(ch);
+      }
+    }
+    this.merchantWares = [];
+
+    const rolled =
+      Array.isArray(forcedWeapons) && forcedWeapons.length > 0
+        ? forcedWeapons.slice(0, 2).map((w) => ({ ...w }))
+        : rollLobbyMerchantWeapons(save, 2);
+
+    rolled.forEach((weapon, idx) => {
+      const anchorEntry = this.merchantWareAnchors?.[idx];
+      if (!anchorEntry || !weapon) return;
+      const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+      const cost = LOBBY_MERCHANT_PRICES[weapon.rarity] ?? LOBBY_MERCHANT_PRICES.common;
+
+      const pedestal = createMerchantWeaponPedestalMesh(rInfo.color);
+      anchorEntry.anchor.add(pedestal);
+
+      const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
+      wMesh.position.y = 1.42;
+      wMesh.rotation.x = -0.22;
+      wMesh.scale.setScalar(1.08);
+      anchorEntry.anchor.add(wMesh);
+
+      const sign = createLobbySignSprite(`◈ ${cost} · ${rInfo.label}`, rInfo.color);
+      sign.position.set(0, 2.45, 0);
+      sign.scale.set(2.95, 0.54, 1);
+      anchorEntry.anchor.add(sign);
+
+      this.merchantWares.push({
+        index: idx,
+        x: anchorEntry.x,
+        z: anchorEntry.z,
+        anchor: anchorEntry.anchor,
+        pedestal,
+        wMesh,
+        sign,
+        weapon,
+        cost,
+        sold: false,
+        phase: idx * 2.4,
+      });
+    });
+    return this.merchantWares;
+  }
+
+  markMerchantWareSold(index) {
+    const ware = this.merchantWares[index];
+    if (!ware || ware.sold) return false;
+    ware.sold = true;
+    if (ware.wMesh) {
+      ware.anchor.remove(ware.wMesh);
+      this._disposeGroup(ware.wMesh);
+      ware.wMesh = null;
+    }
+    if (ware.sign) {
+      ware.anchor.remove(ware.sign);
+      this._disposeGroup(ware.sign);
+      const soldSign = createLobbySignSprite('✓ VENDIDO', '#9aa4b2');
+      soldSign.position.set(0, 2.25, 0);
+      soldSign.scale.set(2.5, 0.46, 1);
+      ware.anchor.add(soldSign);
+      ware.sign = soldSign;
+    }
+    if (ware.pedestal?.userData?.ring?.material) {
+      ware.pedestal.userData.ring.material.opacity = 0.18;
+    }
+    return true;
+  }
+
   _buildTrainingDummy() {
-    this.trainingDummy = new LobbyTrainingDummy(10.6, 5.0, this.group);
+    const pos = this.trainingDummyPos;
+    this.trainingDummy = new LobbyTrainingDummy(pos.x, pos.z, this.group);
     const tSign = createLobbySignSprite('🎯 GÓLEM PRUEBAS', '#ff6b6b');
-    tSign.position.set(10.6, 3.35, 5.0);
+    tSign.position.set(pos.x, 3.35, pos.z);
     this.group.add(tSign);
     this.trainingSign = tSign;
   }
@@ -1519,8 +1877,10 @@ export class PantheonLobby {
   // ==================== ARENA COLLISION & LOS INTERFACE ====================
   resolveEntityCollision(entity, radius = 0.6) {
     const hb = this.bounds;
-    const bb = this.bridgeBounds;
+    const wbb = this.bridgeBounds;
     const gb = this.gardenBounds;
+    const ebb = this.eastBridgeBounds;
+    const sb = this.galleryBounds;
     const r = Math.min(radius, 0.72);
 
     const hallMinX = hb.minX + r;
@@ -1533,30 +1893,57 @@ export class PantheonLobby {
     const gardenMinZ = gb.minZ + r;
     const gardenMaxZ = gb.maxZ - r;
 
-    const bridgeMinZ = bb.minZ + r * 0.65;
-    const bridgeMaxZ = bb.maxZ - r * 0.65;
-    const inDoorZ = entity.z >= bridgeMinZ && entity.z <= bridgeMaxZ;
+    const galleryMinX = sb.minX + r;
+    const galleryMaxX = sb.maxX - r;
+    const galleryMinZ = sb.minZ + r;
+    const galleryMaxZ = sb.maxZ - r;
 
-    if (entity.x >= hallMinX) {
+    const wBridgeMinZ = wbb.minZ + r * 0.65;
+    const wBridgeMaxZ = wbb.maxZ - r * 0.65;
+    const inWestDoorZ = entity.z >= wBridgeMinZ && entity.z <= wBridgeMaxZ;
+
+    const eBridgeMinZ = ebb.minZ + r * 0.65;
+    const eBridgeMaxZ = ebb.maxZ - r * 0.65;
+    const inEastDoorZ = entity.z >= eBridgeMinZ && entity.z <= eBridgeMaxZ;
+
+    if (entity.x >= hallMinX && entity.x <= hallMaxX) {
       // Main Great Hall
-      entity.x = Math.min(entity.x, hallMaxX);
       entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
     } else if (entity.x <= gardenMaxX) {
       // West Floating Pet Garden Island
       entity.x = Math.max(entity.x, gardenMinX);
       entity.z = clamp(entity.z, gardenMinZ, gardenMaxZ);
-    } else if (inDoorZ) {
-      // Seamless Open West Marble Bridge Passage (Hall <-> Pet Garden!)
-      entity.z = clamp(entity.z, bridgeMinZ, bridgeMaxZ);
-    } else {
-      // Outside doorway Z corridor: keep firmly on whichever island the entity came from
-      const midBridgeX = (hallMinX + gardenMaxX) * 0.5;
-      if (entity.x >= midBridgeX) {
-        entity.x = hallMinX;
-        entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+    } else if (entity.x < hallMinX) {
+      // West Bridge corridor (Great Hall <-> Pet Garden)
+      if (inWestDoorZ) {
+        entity.z = clamp(entity.z, wBridgeMinZ, wBridgeMaxZ);
       } else {
-        entity.x = gardenMaxX;
-        entity.z = clamp(entity.z, gardenMinZ, gardenMaxZ);
+        const midW = (hallMinX + gardenMaxX) * 0.5;
+        if (entity.x >= midW) {
+          entity.x = hallMinX;
+          entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+        } else {
+          entity.x = gardenMaxX;
+          entity.z = clamp(entity.z, gardenMinZ, gardenMaxZ);
+        }
+      }
+    } else if (entity.x >= galleryMinX) {
+      // East Floating Shooting Gallery Island
+      entity.x = Math.min(entity.x, galleryMaxX);
+      entity.z = clamp(entity.z, galleryMinZ, galleryMaxZ);
+    } else {
+      // East Bridge corridor (Great Hall <-> Shooting Gallery)
+      if (inEastDoorZ) {
+        entity.z = clamp(entity.z, eBridgeMinZ, eBridgeMaxZ);
+      } else {
+        const midE = (hallMaxX + galleryMinX) * 0.5;
+        if (entity.x <= midE) {
+          entity.x = hallMaxX;
+          entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+        } else {
+          entity.x = galleryMinX;
+          entity.z = clamp(entity.z, galleryMinZ, galleryMaxZ);
+        }
       }
     }
 
@@ -1575,15 +1962,21 @@ export class PantheonLobby {
 
   checkProjectileWallHit(x, z, radius = 0.16) {
     const hb = this.bounds;
-    const bb = this.bridgeBounds;
+    const wbb = this.bridgeBounds;
     const gb = this.gardenBounds;
+    const ebb = this.eastBridgeBounds;
+    const sb = this.galleryBounds;
     const inHall =
       x > hb.minX + radius && x < hb.maxX - radius && z > hb.minZ + radius && z < hb.maxZ - radius;
-    const inBridge =
-      x >= bb.minX && x <= bb.maxX && z > bb.minZ + radius && z < bb.maxZ - radius;
+    const inWBridge =
+      x >= wbb.minX && x <= wbb.maxX && z > wbb.minZ + radius && z < wbb.maxZ - radius;
     const inGarden =
       x > gb.minX + radius && x < gb.maxX - radius && z > gb.minZ + radius && z < gb.maxZ - radius;
-    return !(inHall || inBridge || inGarden);
+    const inEBridge =
+      x >= ebb.minX && x <= ebb.maxX && z > ebb.minZ + radius && z < ebb.maxZ - radius;
+    const inGallery =
+      x > sb.minX + radius && x < sb.maxX - radius && z > sb.minZ + radius && z < sb.maxZ - radius;
+    return !(inHall || inWBridge || inGarden || inEBridge || inGallery);
   }
 
   projectileHitsWall(x, z, radius = 0.16) {
@@ -1709,12 +2102,35 @@ export class PantheonLobby {
       if (this.forgerStation.mesh.userData.glow) this.forgerStation.mesh.userData.glow.rotation.z = -t * 0.3;
     }
 
-    // 5) Merchant gentle bob + East expansion arch veil shimmer
+    // 5) Merchant gentle bob + Shooting Gallery Codex, Forge Bench & Rotating Merchant Pedestal Wares!
     if (this.merchantNpc?.mesh) {
       this.merchantNpc.mesh.position.y = 0.03 + Math.sin(t * 2.2) * 0.03;
     }
-    if (this.archGallery?.mesh?.userData?.veil) {
-      this.archGallery.mesh.userData.veil.material.opacity = 0.18 + Math.cos(t * 2.2) * 0.06;
+    if (this.weaponCodexLectern?.userData) {
+      const cu = this.weaponCodexLectern.userData;
+      if (cu.emblem) {
+        cu.emblem.position.y = 2.02 + Math.sin(t * 2.8) * 0.09;
+        cu.emblem.rotation.y = t * 1.9;
+      }
+      if (cu.ring) cu.ring.rotation.z = t * 0.55;
+    }
+    if (this.weaponForgeBench?.userData) {
+      const fu = this.weaponForgeBench.userData;
+      if (fu.holo) {
+        fu.holo.position.y = 1.92 + Math.sin(t * 2.4 + 0.8) * 0.08;
+        fu.holo.rotation.y = -t * 1.6;
+        fu.holo.rotation.x = t * 0.7;
+      }
+      if (fu.ring) fu.ring.rotation.z = -t * 0.4;
+    }
+    for (const ware of this.merchantWares) {
+      if (ware.pedestal?.userData?.ring) {
+        ware.pedestal.userData.ring.rotation.z = t * (ware.sold ? 0.25 : 0.85) + ware.phase;
+      }
+      if (!ware.sold && ware.wMesh) {
+        ware.wMesh.rotation.y = t * 1.65 + ware.phase;
+        ware.wMesh.position.y = 1.42 + Math.sin(t * 2.9 + ware.phase) * 0.10;
+      }
     }
 
     // 6) Animate all visible God NPCs in their Pantheon spots

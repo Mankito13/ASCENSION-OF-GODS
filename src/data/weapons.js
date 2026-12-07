@@ -23,6 +23,9 @@ export const WEAPON_TYPE_INFO = {
   railgun: { label: 'Cañón de Riel', icon: '⚡', category: 'firearm' },
 };
 
+export const WEAPON_TYPE_ORDER = Object.keys(WEAPON_TYPE_INFO);
+
+
 export const STARTER_WEAPONS = {
   kronar: {
     base: {
@@ -1949,13 +1952,75 @@ export const CHEST_WEAPONS = [
   },
 ];
 
+// Tag each God's base & Lv.5 forged starter weapon with its owning godId for Codex & unlock gating
+export const ALL_STARTER_WEAPONS = [];
+for (const [godId, pair] of Object.entries(STARTER_WEAPONS)) {
+  if (pair.base) {
+    pair.base.godId = godId;
+    ALL_STARTER_WEAPONS.push(pair.base);
+  }
+  if (pair.upgraded) {
+    pair.upgraded.godId = godId;
+    ALL_STARTER_WEAPONS.push(pair.upgraded);
+  }
+}
+
+// Complete Weapon Codex Catalog: 64 Lootable Weapons + 16 God Weapons (8 base + 8 Lv.5 Legendary) = 80 total
+export const ALL_CODEX_WEAPONS = [...CHEST_WEAPONS, ...ALL_STARTER_WEAPONS];
+
+const WEAPON_BY_ID = new Map();
+for (const w of ALL_CODEX_WEAPONS) {
+  WEAPON_BY_ID.set(w.id, w);
+}
+
+export function getWeaponById(id) {
+  const w = WEAPON_BY_ID.get(id);
+  return w ? { ...w } : null;
+}
+
+const RARITY_SORT_RANK = {
+  starter: 0,
+  common: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+};
+
+export function sortWeaponsForCodex(list) {
+  return [...list].sort((a, b) => {
+    const ra = RARITY_SORT_RANK[a.rarity] ?? 99;
+    const rb = RARITY_SORT_RANK[b.rarity] ?? 99;
+    if (ra !== rb) return ra - rb;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' });
+  });
+}
+
+/**
+ * Returns unlocked God starter weapons eligible to appear in runs, chests, Prayer Statue & Lobby Merchant:
+ * - Base starter weapon is eligible as soon as its God is unlocked.
+ * - Legendary Lv.5 upgraded starter is ONLY eligible once that God's weapon has been forged at Lv.5!
+ */
+export function getUnlockedStarterWeapons(save = null) {
+  if (!save || typeof save.isGodUnlocked !== 'function') return [];
+  const list = [];
+  for (const [godId, pair] of Object.entries(STARTER_WEAPONS)) {
+    if (!save.isGodUnlocked(godId)) continue;
+    if (pair.base) list.push(pair.base);
+    const prog = typeof save.getGodProgress === 'function' ? save.getGodProgress(godId) : null;
+    if (prog?.weaponUpgraded && pair.upgraded) {
+      list.push(pair.upgraded);
+    }
+  }
+  return list;
+}
+
 export function getStarterWeapon(godId, isUpgraded = false) {
   const entry = STARTER_WEAPONS[godId];
   return { ...(isUpgraded ? entry.upgraded : entry.base) };
 }
 
-export function rollChestWeapon(biomeIndex = 0, excludeIds = []) {
-  // Higher biomes increase odds of Epic & Legendary weapons; each rarity has 16 distinct types (64 total: 32 mythic + 32 firearms)
+export function rollChestWeapon(biomeIndex = 0, excludeIds = [], save = null) {
+  // Higher biomes increase odds of Epic & Legendary weapons; includes unlocked God starters (and Lv.5 forged legends!)
   const weights = {
     common: Math.max(10, 45 - biomeIndex * 14),
     rare: 38,
@@ -1963,25 +2028,30 @@ export function rollChestWeapon(biomeIndex = 0, excludeIds = []) {
     legendary: 3 + biomeIndex * 6,
   };
 
-  const candidates = CHEST_WEAPONS.filter((w) => !excludeIds.includes(w.id));
-  const pool = candidates.length > 0 ? candidates : CHEST_WEAPONS;
+  const fullPool = save ? [...CHEST_WEAPONS, ...getUnlockedStarterWeapons(save)] : CHEST_WEAPONS;
+  const candidates = fullPool.filter((w) => !excludeIds.includes(w.id));
+  const pool = candidates.length > 0 ? candidates : fullPool;
 
   let totalWeight = 0;
-  for (const w of pool) totalWeight += weights[w.rarity] || 10;
+  for (const w of pool) {
+    const tier = w.rarity === 'starter' ? 'common' : w.rarity;
+    totalWeight += weights[tier] || 10;
+  }
 
   let roll = Math.random() * totalWeight;
   for (const w of pool) {
-    roll -= weights[w.rarity] || 10;
+    const tier = w.rarity === 'starter' ? 'common' : w.rarity;
+    roll -= weights[tier] || 10;
     if (roll <= 0) return { ...w };
   }
   return { ...pool[pool.length - 1] };
 }
 
 /**
- * Rolls 1 random weapon from ALL 64 existing chest/firearm weapons using the exact
+ * Rolls 1 random weapon from ALL lootable weapons + unlocked God starter weapons using the exact
  * Prayer Statue tier drop table (Base Lv.0 through Lv.5, with exact 2% Legendary at Lv.5).
  */
-export function rollPrayerWeapon(statueLevel = 0, excludeIds = []) {
+export function rollPrayerWeapon(statueLevel = 0, excludeIds = [], save = null) {
   const tierTables = [
     { common: 100, rare: 0, epic: 0, legendary: 0 },   // Lv.0 Base (Unlocked)
     { common: 80, rare: 20, epic: 0, legendary: 0 },   // Lv.1
@@ -1994,11 +2064,13 @@ export function rollPrayerWeapon(statueLevel = 0, excludeIds = []) {
   const rates = tierTables[lvl];
   const order = ['common', 'rare', 'epic', 'legendary'];
 
-  const candidates = CHEST_WEAPONS.filter((w) => !excludeIds.includes(w.id));
-  const pool = candidates.length > 0 ? candidates : CHEST_WEAPONS;
+  const fullPool = save ? [...CHEST_WEAPONS, ...getUnlockedStarterWeapons(save)] : CHEST_WEAPONS;
+  const candidates = fullPool.filter((w) => !excludeIds.includes(w.id));
+  const pool = candidates.length > 0 ? candidates : fullPool;
   const buckets = { common: [], rare: [], epic: [], legendary: [] };
   for (const w of pool) {
-    if (buckets[w.rarity]) buckets[w.rarity].push(w);
+    const tier = w.rarity === 'starter' ? 'common' : w.rarity;
+    if (buckets[tier]) buckets[tier].push(w);
   }
 
   let totalWeight = 0;
@@ -2022,3 +2094,45 @@ export function rollPrayerWeapon(statueLevel = 0, excludeIds = []) {
   const bucket = buckets[chosenRarity].length > 0 ? buckets[chosenRarity] : pool;
   return { ...bucket[Math.floor(Math.random() * bucket.length)] };
 }
+
+/**
+ * Rolls N distinct random weapons (default 2) for the Shooting Gallery Merchant each time the player enters the Lobby.
+ * Draws from all 64 loot weapons + unlocked God starters (base if God unlocked, Lv.5 legendary if forged).
+ */
+export function rollLobbyMerchantWeapons(save = null, count = 2, excludeIds = []) {
+  const rates = { common: 38, rare: 34, epic: 20, legendary: 8 };
+  const order = ['common', 'rare', 'epic', 'legendary'];
+  const fullPool = save ? [...CHEST_WEAPONS, ...getUnlockedStarterWeapons(save)] : CHEST_WEAPONS;
+  const used = new Set(excludeIds);
+  const picked = [];
+
+  for (let i = 0; i < count; i++) {
+    const avail = fullPool.filter((w) => !used.has(w.id));
+    if (avail.length === 0) break;
+    const buckets = { common: [], rare: [], epic: [], legendary: [] };
+    for (const w of avail) {
+      const tier = w.rarity === 'starter' ? 'common' : w.rarity;
+      if (buckets[tier]) buckets[tier].push(w);
+    }
+    let totalW = 0;
+    for (const r of order) {
+      if (buckets[r].length > 0) totalW += rates[r];
+    }
+    let roll = Math.random() * totalW;
+    let chosenR = 'common';
+    for (const r of order) {
+      if (buckets[r].length === 0) continue;
+      roll -= rates[r];
+      if (roll <= 0) {
+        chosenR = r;
+        break;
+      }
+    }
+    const bucket = buckets[chosenR].length > 0 ? buckets[chosenR] : avail;
+    const chosen = bucket[Math.floor(Math.random() * bucket.length)];
+    used.add(chosen.id);
+    picked.push({ ...chosen });
+  }
+  return picked;
+}
+

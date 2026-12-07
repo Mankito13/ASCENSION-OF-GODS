@@ -222,3 +222,16 @@ export const PRAYER_STATUE_CONFIG = {
   ],
 };
 
+// Shooting Gallery Merchant prices in Divine Essence (◈) scaled by Weapon Rarity
+export const LOBBY_MERCHANT_PRICES = {
+  starter: 45,
+  common: 45,
+  rare: 90,
+  epic: 160,
+  legendary: 280,
+};
+
+// Number of distinct runs in which a loot weapon must be picked up to reach 100% Codex Mastery
+export const WEAPON_CODEX_MAX_DISCOVERIES = 10;
+
+

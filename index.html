@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261207g" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261207h" />
   <script type="importmap">
     {
       "imports": {
@@ -788,6 +788,80 @@
       </div>
     </div>
 
+    <!-- LOBBY MODAL 8: SHOOTING GALLERY WEAPON CODEX ("CÓDICE DE ARMAS") -->
+    <div id="modal-weapon-codex" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal codex-modal">
+        <div class="codex-header">
+          <div class="codex-title-ribbon">
+            <span class="codex-title-icon">📖</span>
+            <h2>CÓDICE DE ARMAS</h2>
+          </div>
+          <div class="codex-header-meta">
+            <span id="codex-summary-pill" class="codex-summary-pill">Desbloqueadas: 0 / 80</span>
+            <span class="codex-help-tip" title="Recoge un arma en partida (+1 máx. por run): 1/10 Aspecto y Nombre · 3/10 Daño/Cadencia/Maná · 6/10 Crítico/Alcance/Empuje · 10/10 Desbloqueada al 100% con borde de rareza. Las armas iniciales de dioses desbloqueados se muestran completas al instante.">?</span>
+            <button id="btn-codex-close" class="codex-close-btn" aria-label="Cerrar Códice">✕</button>
+          </div>
+        </div>
+
+        <div class="codex-body">
+          <aside id="codex-categories" class="codex-sidebar" aria-label="Categorías de armas"></aside>
+          <section class="codex-main">
+            <div class="codex-cat-banner">
+              <strong id="codex-cat-title">🪓 Pesadas</strong>
+              <span id="codex-cat-subtitle">Ordenadas por rareza y orden alfabético · Haz clic en un arma para inspeccionarla</span>
+            </div>
+
+            <div id="codex-unlocked-section" class="codex-section">
+              <div class="codex-section-head">
+                <h3>Armas desbloqueadas</h3>
+                <span id="codex-unlocked-count" class="codex-sec-count">0</span>
+              </div>
+              <div id="codex-unlocked-grid" class="codex-grid"></div>
+            </div>
+
+            <div id="codex-locked-section" class="codex-section">
+              <div class="codex-section-head">
+                <h3>Armas bloqueadas</h3>
+                <span id="codex-locked-count" class="codex-sec-count">0</span>
+              </div>
+              <div id="codex-locked-grid" class="codex-grid"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Clickable Weapon Detail Inspector Drawer -->
+        <div id="codex-detail-overlay" class="codex-detail-overlay hidden">
+          <div id="codex-detail-card" class="codex-detail-card">
+            <div class="codex-detail-top">
+              <div class="codex-detail-art-wrap">
+                <img id="codex-detail-img" class="codex-detail-img" alt="Vista previa de arma" />
+              </div>
+              <div class="codex-detail-head-info">
+                <div class="codex-detail-badges">
+                  <span id="codex-detail-rarity" class="rarity-pill rarity-common">BLOQUEADA</span>
+                  <span id="codex-detail-type" class="wp-type-pill">⚔ Arma</span>
+                  <span id="codex-detail-god-tag" class="codex-god-tag hidden">🏛 Arma Divina</span>
+                </div>
+                <h3 id="codex-detail-name">????</h3>
+                <div id="codex-detail-progress-wrap" class="codex-detail-prog-wrap">
+                  <div class="codex-prog-track large"><div id="codex-detail-prog-fill" class="codex-prog-fill"></div></div>
+                  <span id="codex-detail-prog-text" class="codex-detail-prog-text">0 / 10 hallazgos en incursión</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="codex-detail-stats" class="codex-detail-stats"></div>
+            <div id="codex-detail-special" class="codex-detail-special"></div>
+            <div id="codex-detail-milestones" class="codex-detail-milestones"></div>
+
+            <div class="codex-detail-actions">
+              <button id="btn-codex-detail-back" class="btn btn-secondary">← Volver al Catálogo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ADAPTIVE TOUCH CONTROLS (shown only on touch devices) -->
     <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
       <div id="touch-move-zone" class="touch-stick-zone left">
@@ -804,6 +878,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261207g"></script>
+  <script type="module" src="./src/main.js?v=20261207h"></script>
 </body>
 </html>

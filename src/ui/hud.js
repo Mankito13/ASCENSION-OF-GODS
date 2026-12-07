@@ -552,6 +552,9 @@ export class HUDManager {
     if (source === 'shop') {
       this.elWpContext.textContent = canBuy ? `🪙 ${cost} · Mercader` : `Falta 🪙 ${cost}`;
       this.elWpContext.className = `wp-context-chip ${canBuy ? 'swap' : 'shop-no'}`;
+    } else if (source === 'lobby_shop') {
+      this.elWpContext.textContent = canBuy ? `◈ ${cost} · Mercader` : `Falta ◈ ${cost}`;
+      this.elWpContext.className = `wp-context-chip ${canBuy ? 'swap' : 'shop-no'}`;
     } else if (emptySlot !== -1) {
       this.elWpContext.textContent = `+ Mano ${emptySlot + 1} libre`;
       this.elWpContext.className = 'wp-context-chip free';

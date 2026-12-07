@@ -1,7 +1,8 @@
 // Persistent save system (localStorage) for Sanctuary progression & settings
 
-import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS, PRAYER_STATUE_CONFIG } from './constants.js';
+import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS, PRAYER_STATUE_CONFIG, WEAPON_CODEX_MAX_DISCOVERIES } from './constants.js';
 import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
+import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
@@ -37,6 +38,7 @@ const DEFAULT_SAVE = {
     unlocked: false, // Unlocked with Essence (100 ◈) -> Base (Lv.0)
     level: 0,        // 0 = Base, 1..5 = 5 upgrade levels (Lv.5 unlocks 2% Legendary weapons!)
   },
+  weaponCodex: {}, // weaponId -> count of distinct runs in which weapon was picked up (10 = full unlock)
   stats: {
     runsPlayed: 0,
     victories: 0,
@@ -127,6 +129,12 @@ export class SaveManager {
       }
       if (parsed.stats) {
         Object.assign(merged.stats, parsed.stats);
+      }
+      if (parsed.weaponCodex && typeof parsed.weaponCodex === 'object') {
+        for (const [wId, val] of Object.entries(parsed.weaponCodex)) {
+          const n = Math.floor(Number(val) || 0);
+          if (n > 0) merged.weaponCodex[wId] = n;
+        }
       }
       return merged;
     } catch {
@@ -427,4 +435,97 @@ export class SaveManager {
   getTreeAwakenedPetCount() {
     return PET_IDS.filter((id) => this.getPetProgress(id).treeAwakened).length;
   }
+
+  spendEssence(amount) {
+    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (cost <= 0) return true;
+    if (this.data.essence < cost) return false;
+    this.data.essence -= cost;
+    this.save();
+    return true;
+  }
+
+  // ==================== WEAPON CODEX (ARMORY BOOK: 0/10 -> 10/10 + INSTANT GOD STARTERS) ====================
+  getWeaponDiscoveryCount(weaponId) {
+    if (!weaponId || !this.data.weaponCodex) return 0;
+    return Math.max(0, Math.floor(Number(this.data.weaponCodex[weaponId]) || 0));
+  }
+
+  recordWeaponDiscovery(weaponId) {
+    if (!weaponId) return null;
+    if (!this.data.weaponCodex) this.data.weaponCodex = {};
+    const prevCount = this.getWeaponDiscoveryCount(weaponId);
+    const count = prevCount + 1;
+    this.data.weaponCodex[weaponId] = count;
+    this.save();
+    const max = WEAPON_CODEX_MAX_DISCOVERIES;
+    return {
+      weaponId,
+      prevCount,
+      count,
+      max,
+      justDiscovered: prevCount === 0,
+      justMastered: prevCount < max && count >= max,
+    };
+  }
+
+  isStarterWeaponCodexUnlocked(weapon) {
+    if (!weapon || !weapon.isStarter || !weapon.godId) return false;
+    if (!this.isGodUnlocked(weapon.godId)) return false;
+    if (weapon.isUpgraded) {
+      return Boolean(this.getGodProgress(weapon.godId)?.weaponUpgraded);
+    }
+    return true;
+  }
+
+  getWeaponCodexStatus(weapon) {
+    const max = WEAPON_CODEX_MAX_DISCOVERIES;
+    const count = this.getWeaponDiscoveryCount(weapon?.id);
+    if (weapon?.isStarter) {
+      const unlocked = this.isStarterWeaponCodexUnlocked(weapon);
+      return {
+        isGodWeapon: true,
+        count,
+        max,
+        progress: unlocked ? max : 0,
+        unlocked,
+        mastered: unlocked,
+        showArtwork: unlocked,
+        showCoreStats: unlocked,
+        showAdvStats: unlocked,
+        showSpecial: unlocked,
+        stage: unlocked ? 4 : 0,
+      };
+    }
+    const mastered = count >= max;
+    return {
+      isGodWeapon: false,
+      count,
+      max,
+      progress: Math.min(max, count),
+      unlocked: mastered,
+      mastered,
+      showArtwork: count >= 1,
+      showCoreStats: count >= 3,
+      showAdvStats: count >= 6,
+      showSpecial: count >= max,
+      stage: count >= max ? 4 : count >= 6 ? 3 : count >= 3 ? 2 : count >= 1 ? 1 : 0,
+    };
+  }
+
+  getWeaponCodexSummary() {
+    let unlocked = 0;
+    let discovered = 0;
+    for (const w of ALL_CODEX_WEAPONS) {
+      const st = this.getWeaponCodexStatus(w);
+      if (st.unlocked) unlocked++;
+      if (st.showArtwork) discovered++;
+    }
+    return {
+      total: ALL_CODEX_WEAPONS.length,
+      unlocked,
+      discovered,
+    };
+  }
 }
+

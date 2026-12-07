@@ -383,7 +383,7 @@ export class DungeonRoom {
     return this.gridToWorld(midC, midR);
   }
 
-  buildFromNode(biomeIndex, roomNode, enteredFromDir = null, extraTraps = 0, floorDepth = 0, ownedBlessingIds = new Set()) {
+  buildFromNode(biomeIndex, roomNode, enteredFromDir = null, extraTraps = 0, floorDepth = 0, ownedBlessingIds = new Set(), save = null) {
     this.clearScene();
     this.biomeIndex = biomeIndex;
     this.roomNode = roomNode;
@@ -706,7 +706,7 @@ export class DungeonRoom {
 
     // 8b) Special Rooms: Shop, Risk Altar, Blood Challenge, Elite Chamber, Mana Chamber & Gold Chamber
     if (roomNode.type === ROOM_TYPES.SHOP) {
-      this._buildShopRoom(biomeIndex, roomNode, floorDepth, ownedBlessingIds);
+      this._buildShopRoom(biomeIndex, roomNode, floorDepth, ownedBlessingIds, save);
     } else if (roomNode.type === ROOM_TYPES.ALTAR) {
       this._buildRiskAltarRoom(roomNode);
     } else if (roomNode.type === ROOM_TYPES.CHALLENGE) {
@@ -789,7 +789,7 @@ export class DungeonRoom {
     return pts;
   }
 
-  _buildShopRoom(biomeIndex, roomNode, floorDepth = 0, ownedBlessingIds = new Set()) {
+  _buildShopRoom(biomeIndex, roomNode, floorDepth = 0, ownedBlessingIds = new Set(), save = null) {
     // Merchant NPC standing behind a crimson rug at (0, -3.2) facing South (+Z)
     const npcMesh = createMerchantNpcMesh();
     npcMesh.position.set(0, 0, -3.2);
@@ -799,8 +799,8 @@ export class DungeonRoom {
     // Initialize 3 persistent shop wares on first visit (priced in Run Coins 🪙 with dynamic floor inflation!)
     if (!roomNode.shopItems) {
       const priceScale = 1 + Math.max(0, floorDepth) * 0.22;
-      const weapon = rollChestWeapon(Math.min(2, biomeIndex + (Math.random() < 0.45 ? 1 : 0)));
-      const rarityBase = { common: 24, rare: 32, epic: 40, legendary: 48 };
+      const weapon = rollChestWeapon(Math.min(2, biomeIndex + (Math.random() < 0.45 ? 1 : 0)), [], save);
+      const rarityBase = { starter: 24, common: 24, rare: 32, epic: 40, legendary: 48 };
       const wCost = Math.round((rarityBase[weapon.rarity] || 32) * priceScale);
       const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.rare;
 

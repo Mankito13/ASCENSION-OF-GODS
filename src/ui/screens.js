@@ -10,7 +10,13 @@ import {
   PET_TREE_AWAKEN_COST,
   getPetStatsAtLevel,
 } from '../data/pets.js';
-import { getStarterWeapon } from '../data/weapons.js';
+import {
+  getStarterWeapon,
+  WEAPON_TYPE_INFO,
+  WEAPON_TYPE_ORDER,
+  ALL_CODEX_WEAPONS,
+  sortWeaponsForCodex,
+} from '../data/weapons.js';
 import {
   GAME_STATES,
   RARITY_INFO,
@@ -20,6 +26,7 @@ import {
   PRAYER_STATUE_CONFIG,
 } from '../core/constants.js';
 import { LOBBY_GOD_SPOTS, MERCHANT_LOBBY_QUOTES } from '../world/lobby.js';
+import { WeaponThumbnailCache } from './weaponThumbnails.js';
 
 export class ScreenManager {
   constructor(game) {
@@ -42,8 +49,11 @@ export class ScreenManager {
     this.modalMerchantLobby = document.getElementById('modal-merchant-lobby');
     this.modalPetGarden = document.getElementById('modal-pet-garden');
     this.modalPetTree = document.getElementById('modal-pet-tree');
+    this.modalWeaponCodex = document.getElementById('modal-weapon-codex');
     this.activeLobbyModal = null;
     this.selectedPetTabId = PET_IDS[0];
+    this.selectedCodexCategory = WEAPON_TYPE_ORDER[0] || 'melee_cone';
+    this.weaponThumbs = null;
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
     this.activeBlessingChoices = [];
@@ -367,6 +377,23 @@ export class ScreenManager {
       this.game.sound.playUiClick();
       this.closeLobbyModal();
     });
+
+    // Weapon Codex Modal (Shooting Gallery Armory Book)
+    document.getElementById('btn-codex-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeWeaponCodexDetail();
+      this.closeLobbyModal();
+    });
+    document.getElementById('btn-codex-detail-back')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeWeaponCodexDetail();
+    });
+    document.getElementById('codex-detail-overlay')?.addEventListener('click', (e) => {
+      if (e.target.id === 'codex-detail-overlay') {
+        this.game.sound.playUiClick();
+        this.closeWeaponCodexDetail();
+      }
+    });
   }
 
   syncState(state) {
@@ -393,6 +420,7 @@ export class ScreenManager {
     if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'merchant');
     if (this.modalPetGarden) this.modalPetGarden.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'pet_garden');
     if (this.modalPetTree) this.modalPetTree.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'pet_tree');
+    if (this.modalWeaponCodex) this.modalWeaponCodex.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'weapon_codex');
 
     const isLobbyHud =
       (state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL) &&
@@ -859,6 +887,7 @@ export class ScreenManager {
     this.game.sound.playWeaponSwap();
     this.activeWeaponSource = null;
     this.game.setState(GAME_STATES.PLAYING);
+    this.game.recordWeaponInRun?.(weapon, { showFeedback: true });
   }
 
   closeChestModal() {
@@ -1343,6 +1372,7 @@ export class ScreenManager {
     else if (kind === 'merchant') this.renderMerchantModal();
     else if (kind === 'pet_garden') this.renderPetGardenModal();
     else if (kind === 'pet_tree') this.renderPetTreeModal();
+    else if (kind === 'weapon_codex') this.renderWeaponCodexModal();
     this.game.setState(GAME_STATES.LOBBY_MODAL);
     // Sync modal visibility explicitly after setting activeLobbyModal
     if (this.modalForger) this.modalForger.classList.toggle('hidden', kind !== 'forger');
@@ -1352,9 +1382,11 @@ export class ScreenManager {
     if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', kind !== 'merchant');
     if (this.modalPetGarden) this.modalPetGarden.classList.toggle('hidden', kind !== 'pet_garden');
     if (this.modalPetTree) this.modalPetTree.classList.toggle('hidden', kind !== 'pet_tree');
+    if (this.modalWeaponCodex) this.modalWeaponCodex.classList.toggle('hidden', kind !== 'weapon_codex');
   }
 
   closeLobbyModal() {
+    this.closeWeaponCodexDetail();
     this.activeLobbyModal = null;
     this.game.setState(GAME_STATES.LOBBY);
   }
@@ -1554,6 +1586,10 @@ export class ScreenManager {
       `${pr.alchemionUnlocked ? '✅' : '⬜'} Dios Secreto ALCHEMION liberado (Vencer 4-3)`,
       `👑 Dioses Ascendidos: ${ascendedCount} / ${GOD_IDS.length} · 🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'}`,
       `🐾 Mascotas Despertadas: ${save.getUnlockedPetCount()} / ${PET_IDS.length} · 🌳 Despertar del Árbol: ${save.getTreeAwakenedPetCount()} / ${PET_IDS.length}`,
+      (() => {
+        const cs = save.getWeaponCodexSummary();
+        return `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} desbloqueadas (${cs.discovered} descubiertas)`;
+      })(),
     ];
     document.getElementById('chronicles-unlocks').innerHTML = checks.map((c) => `<div>${c}</div>`).join('');
   }
@@ -1754,4 +1790,309 @@ export class ScreenManager {
       container.appendChild(card);
     }
   }
+
+  // ==================== SHOOTING GALLERY: WEAPON CODEX ("CÓDICE DE ARMAS") ====================
+  _getWeaponThumb(weapon) {
+    if (!this.weaponThumbs && this.game?.renderer) {
+      this.weaponThumbs = new WeaponThumbnailCache(this.game.renderer);
+    }
+    return this.weaponThumbs ? this.weaponThumbs.get(weapon) : '';
+  }
+
+  _getWeaponKnockbackMeters(w) {
+    if (!w) return 0;
+    if (w.blastKnockback > 0) return w.blastKnockback;
+    if (w.type === 'railgun' && w.knockback > 0) return w.knockback;
+    if ((w.type === 'melee_cone' || w.type === 'melee_fan') && w.knockback > 0) return +(w.knockback * 0.18).toFixed(1);
+    if (w.knockback > 0) return +(w.knockback * 0.12).toFixed(1);
+    return 0;
+  }
+
+  closeWeaponCodexDetail() {
+    document.getElementById('codex-detail-overlay')?.classList.add('hidden');
+  }
+
+  renderWeaponCodexModal() {
+    const save = this.game.save;
+    const summary = save.getWeaponCodexSummary();
+    const sumPill = document.getElementById('codex-summary-pill');
+    if (sumPill) {
+      sumPill.textContent = `Desbloqueadas: ${summary.unlocked} / ${summary.total}`;
+    }
+
+    // 1) Left Category Sidebar ("Todas" + all 16 weapon categories with icons & unlocked counts)
+    const sidebar = document.getElementById('codex-categories');
+    if (sidebar) {
+      sidebar.innerHTML = '';
+      const catEntries = [
+        { key: 'all', icon: '⭐', label: 'Todas' },
+        ...WEAPON_TYPE_ORDER.map((k) => ({
+          key: k,
+          icon: WEAPON_TYPE_INFO[k]?.icon || '⚔',
+          label: WEAPON_TYPE_INFO[k]?.label || k,
+        })),
+      ];
+
+      for (const cat of catEntries) {
+        const inCat = cat.key === 'all'
+          ? ALL_CODEX_WEAPONS
+          : ALL_CODEX_WEAPONS.filter((w) => w.type === cat.key);
+        const unlockedInCat = inCat.filter((w) => save.getWeaponCodexStatus(w).unlocked).length;
+
+        const btn = document.createElement('button');
+        btn.className = `codex-cat-btn ${this.selectedCodexCategory === cat.key ? 'active' : ''}`;
+        btn.dataset.cat = cat.key;
+        btn.innerHTML = `
+          <span class="codex-cat-ico">${cat.icon}</span>
+          <span class="codex-cat-lbl">${cat.label}</span>
+          <span class="codex-cat-cnt">${unlockedInCat}/${inCat.length}</span>
+        `;
+        btn.addEventListener('click', () => {
+          this.game.sound.playUiClick();
+          this.selectedCodexCategory = cat.key;
+          this.closeWeaponCodexDetail();
+          this.renderWeaponCodexModal();
+        });
+        sidebar.appendChild(btn);
+      }
+    }
+
+    // 2) Filter & Sort strictly by Rarity -> Alphabetical (es)
+    const activeCat = this.selectedCodexCategory;
+    const catInfo = activeCat === 'all'
+      ? { icon: '⭐', label: 'Todas las Armas' }
+      : WEAPON_TYPE_INFO[activeCat] || { icon: '⚔', label: activeCat };
+
+    const catTitleEl = document.getElementById('codex-cat-title');
+    if (catTitleEl) catTitleEl.textContent = `${catInfo.icon} ${catInfo.label}`;
+
+    const filtered = activeCat === 'all'
+      ? ALL_CODEX_WEAPONS
+      : ALL_CODEX_WEAPONS.filter((w) => w.type === activeCat);
+    const sorted = sortWeaponsForCodex(filtered);
+
+    const unlockedList = [];
+    const lockedList = [];
+    for (const w of sorted) {
+      const st = save.getWeaponCodexStatus(w);
+      if (st.unlocked) unlockedList.push({ weapon: w, status: st });
+      else lockedList.push({ weapon: w, status: st });
+    }
+
+    // 3) Render "Armas desbloqueadas" section (with rarity-colored border!)
+    const unSec = document.getElementById('codex-unlocked-section');
+    const unGrid = document.getElementById('codex-unlocked-grid');
+    const unCnt = document.getElementById('codex-unlocked-count');
+    if (unCnt) unCnt.textContent = `${unlockedList.length}`;
+    if (unSec) unSec.classList.toggle('hidden', unlockedList.length === 0);
+    if (unGrid) {
+      unGrid.innerHTML = '';
+      for (const { weapon, status } of unlockedList) {
+        unGrid.appendChild(this._createCodexCard(weapon, status));
+      }
+    }
+
+    // 4) Render "Armas bloqueadas" section (pure-black silhouette 0/10, revealed progress 1..9/10)
+    const lkSec = document.getElementById('codex-locked-section');
+    const lkGrid = document.getElementById('codex-locked-grid');
+    const lkCnt = document.getElementById('codex-locked-count');
+    if (lkCnt) lkCnt.textContent = `${lockedList.length}`;
+    if (lkSec) lkSec.classList.toggle('hidden', lockedList.length === 0);
+    if (lkGrid) {
+      lkGrid.innerHTML = '';
+      for (const { weapon, status } of lockedList) {
+        lkGrid.appendChild(this._createCodexCard(weapon, status));
+      }
+    }
+  }
+
+  _createCodexCard(weapon, status) {
+    const thumb = this._getWeaponThumb(weapon);
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.dataset.weaponId = weapon.id;
+
+    if (status.unlocked) {
+      card.className = `codex-weapon-card unlocked codex-rarity-${weapon.rarity}`;
+      const badge = status.isGodWeapon
+        ? `<span class="codex-corner-badge god" title="Arma de Dios desbloqueada">🏛</span>`
+        : `<span class="codex-corner-badge mastered" title="Dominada 10/10">★</span>`;
+      card.innerHTML = `
+        ${badge}
+        <div class="codex-card-art">
+          <img src="${thumb}" alt="${weapon.name}" />
+        </div>
+        <div class="codex-card-name">${weapon.name}</div>
+        <div class="codex-card-sub rarity-text-${weapon.rarity}">${rInfo.label}</div>
+      `;
+    } else {
+      const isSilhouette = !status.showArtwork;
+      card.className = `codex-weapon-card locked ${isSilhouette ? 'silhouette' : 'discovered'}`;
+      const displayName = isSilhouette ? '????' : weapon.name;
+      const pct = status.isGodWeapon ? 0 : Math.min(100, Math.round((status.progress / status.max) * 100));
+      let barLabel = `${status.progress}/${status.max}`;
+      if (status.isGodWeapon) {
+        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
+        barLabel = weapon.isUpgraded ? `🔨 Forja Nv.5 (${gName})` : `🔒 Desbloquea a ${gName}`;
+      }
+      card.innerHTML = `
+        <div class="codex-card-art">
+          <img src="${thumb}" alt="${displayName}" />
+        </div>
+        <div class="codex-card-name">${displayName}</div>
+        <div class="codex-card-prog">
+          <div class="codex-prog-track"><div class="codex-prog-fill" style="width:${pct}%"></div></div>
+          <span class="codex-prog-label">${barLabel}</span>
+        </div>
+      `;
+    }
+
+    card.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.openWeaponCodexDetail(weapon);
+    });
+    return card;
+  }
+
+  openWeaponCodexDetail(weapon) {
+    if (!weapon) return;
+    const save = this.game.save;
+    const st = save.getWeaponCodexStatus(weapon);
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const tInfo = WEAPON_TYPE_INFO[weapon.type] || { icon: '⚔', label: 'Arma' };
+    const thumb = this._getWeaponThumb(weapon);
+
+    const overlay = document.getElementById('codex-detail-overlay');
+    const detailCard = document.getElementById('codex-detail-card');
+    if (!overlay || !detailCard) return;
+
+    detailCard.className = `codex-detail-card ${st.unlocked ? `unlocked codex-rarity-${weapon.rarity}` : 'locked'}`;
+
+    const imgEl = document.getElementById('codex-detail-img');
+    if (imgEl) {
+      imgEl.src = thumb;
+      imgEl.classList.toggle('silhouette', !st.showArtwork);
+    }
+
+    const nameEl = document.getElementById('codex-detail-name');
+    if (nameEl) nameEl.textContent = st.showArtwork ? weapon.name : '????';
+
+    const rarEl = document.getElementById('codex-detail-rarity');
+    if (rarEl) {
+      if (st.showArtwork) {
+        rarEl.textContent = rInfo.label;
+        rarEl.className = `rarity-pill rarity-${weapon.rarity}`;
+      } else {
+        rarEl.textContent = 'BLOQUEADA';
+        rarEl.className = 'rarity-pill rarity-common';
+      }
+    }
+
+    const typeEl = document.getElementById('codex-detail-type');
+    if (typeEl) {
+      typeEl.textContent = `${tInfo.icon} ${tInfo.label}`;
+      typeEl.classList.toggle('firearm', tInfo.category === 'firearm');
+    }
+
+    const godTag = document.getElementById('codex-detail-god-tag');
+    if (godTag) {
+      if (st.isGodWeapon) {
+        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
+        godTag.textContent = weapon.isUpgraded ? `🏛 Reliquia Nv.5 · ${gName}` : `🏛 Arma Divina · ${gName}`;
+        godTag.classList.remove('hidden');
+      } else {
+        godTag.classList.add('hidden');
+      }
+    }
+
+    const fillEl = document.getElementById('codex-detail-prog-fill');
+    const progTxt = document.getElementById('codex-detail-prog-text');
+    const pct = st.unlocked ? 100 : st.isGodWeapon ? 0 : Math.min(100, Math.round((st.progress / st.max) * 100));
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (progTxt) {
+      if (st.isGodWeapon) {
+        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
+        progTxt.textContent = st.unlocked
+          ? `★ Desbloqueada al instante (${st.count > 0 ? `${st.count} incursiones registradas` : 'Arma de Dios'})`
+          : weapon.isUpgraded
+          ? `🔒 Forja el arma de ${gName} en Nivel 5 con el Forjador Supremo`
+          : `🔒 Desbloquea a ${gName} (vence el Crisol Tier 4) para revelarla`;
+      } else if (st.mastered) {
+        progTxt.textContent = `★ ¡DOMINADA! (${st.count} incursiones · 10/10 completo)`;
+      } else {
+        progTxt.textContent = `${st.progress} / ${st.max} incursiones distintas (1ª recogida por run)`;
+      }
+    }
+
+    // Progressive Stats Grid
+    const pellets = weapon.pellets && weapon.pellets > 1 ? weapon.pellets : 1;
+    const dmgVal = pellets > 1 ? `${weapon.damage}×${pellets}` : `${weapon.damage}`;
+    const delaySec = (1 / Math.max(0.1, weapon.fireRate)).toFixed(2);
+    const critPct = Math.round((weapon.critChance || 0) * 100);
+    const critMult = (weapon.critMult || 1.75).toFixed(2);
+    const kbMeters = this._getWeaponKnockbackMeters(weapon);
+
+    const rows = [
+      { k: '⚔ Daño', v: st.showCoreStats ? dmgVal : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: '⚡ Cadencia', v: st.showCoreStats ? `${weapon.fireRate.toFixed(2)}/s (${delaySec}s)` : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: '✦ Coste Maná', v: st.showCoreStats ? (weapon.manaCost === 0 ? '0 (Gratis)' : `${weapon.manaCost} ✦`) : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: '🎯 Crítico', v: st.showAdvStats ? `${critPct}% (×${critMult})` : '🔒 (6/10)', locked: !st.showAdvStats },
+      { k: '📏 Alcance', v: st.showAdvStats ? `${(weapon.range || 0).toFixed(1)}m` : '🔒 (6/10)', locked: !st.showAdvStats },
+      { k: '💨 Empuje', v: st.showAdvStats ? (kbMeters > 0 ? `${kbMeters.toFixed(1)}m` : 'Sin empuje') : '🔒 (6/10)', locked: !st.showAdvStats },
+    ];
+
+    const statsEl = document.getElementById('codex-detail-stats');
+    if (statsEl) {
+      statsEl.innerHTML = rows
+        .map(
+          (r) => `
+        <div class="codex-stat-box ${r.locked ? 'locked' : ''}">
+          <span class="codex-stat-k">${r.k}</span>
+          <strong class="codex-stat-v">${r.v}</strong>
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    const specEl = document.getElementById('codex-detail-special');
+    if (specEl) {
+      if (st.showSpecial) {
+        specEl.className = 'codex-detail-special unlocked';
+        specEl.innerHTML = `<strong>✨ Efecto Especial:</strong> ${weapon.specialEffect || 'Arma de combate del Panteón.'}`;
+      } else if (st.isGodWeapon) {
+        const gName = GODS_DATA[weapon.godId]?.name || 'este Dios';
+        specEl.className = 'codex-detail-special locked';
+        specEl.innerHTML = weapon.isUpgraded
+          ? `🔒 <strong>Bloqueada:</strong> Forja el arma de ${gName} a Nivel 5 en el Forjador Supremo para revelar su ficha completa y habilitarla en cofres e incursiones.`
+          : `🔒 <strong>Bloqueada:</strong> Libera a ${gName} venciendo el Crisol Tier 4 para revelar su ficha completa y habilitarla en cofres.`;
+      } else {
+        specEl.className = 'codex-detail-special locked';
+        specEl.innerHTML = `🔒 <strong>Efecto Especial bloqueado:</strong> Recoge esta arma en <strong>${Math.max(0, st.max - st.progress)}</strong> incursiones distintas más para completar el registro 10/10 y desbloquearla con su borde de rareza.`;
+      }
+    }
+
+    const msEl = document.getElementById('codex-detail-milestones');
+    if (msEl) {
+      if (st.isGodWeapon) {
+        msEl.innerHTML = `
+          <span class="milestone-pip special ${st.unlocked ? 'reached' : ''}">🏛 ${st.unlocked ? 'Arma de Dios · 100% Revelada' : 'Bloqueada hasta desbloquear'}</span>
+        `;
+      } else {
+        const pips = [
+          { lbl: '1/10 Aspecto', done: st.showArtwork },
+          { lbl: '3/10 Daño/Maná', done: st.showCoreStats },
+          { lbl: '6/10 Crít/Empuje', done: st.showAdvStats },
+          { lbl: '10/10 Dominada ★', done: st.showSpecial, gold: true },
+        ];
+        msEl.innerHTML = pips
+          .map((p) => `<span class="milestone-pip ${p.gold ? 'special' : ''} ${p.done ? 'reached' : ''}">${p.lbl}</span>`)
+          .join('');
+      }
+    }
+
+    overlay.classList.remove('hidden');
+  }
 }
+

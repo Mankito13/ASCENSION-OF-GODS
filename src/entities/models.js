@@ -5374,6 +5374,200 @@ export function createPetSanctuaryPedestalMesh() {
   return g;
 }
 
+// =================================================================================================
+// SHOOTING GALLERY ISLAND ("GALERÍA DE TIRO Y ARMERÍA"): CODEX LECTERN, FORGE BENCH, PEDESTALS & RANGE PROPS
+// =================================================================================================
+
+/**
+ * Grand Illuminated Weapon Codex Lectern ("Libro / Códice de Armas") in the Shooting Gallery.
+ */
+export function createWeaponCodexLecternMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Stepped Olympus marble pedestal base
+    { g: PRIM.cyl(8, 0.78, 0.92), c: 0xf1e6cc, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.62, 0.68), c: 0xf2c14e, p: [0, 0.30, 0], s: [1, 0.08, 1] },
+    // Fluted column shaft
+    { g: PRIM.cyl(8, 0.32, 0.42), c: 0xe6d7b8, p: [0, 0.78, 0], s: [1, 0.92, 1] },
+    // Tilted ornate bronze-gold lectern tray
+    { g: PRIM.box(), c: 0x3b4d63, p: [0, 1.32, 0], r: [0.36, 0, 0], s: [1.26, 0.12, 0.92] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.30, 0], r: [0.36, 0, 0], s: [1.34, 0.08, 0.98] },
+    // Open thick crimson-leather Book cover
+    { g: PRIM.box(), c: 0x9e2a3b, p: [0, 1.41, 0.02], r: [0.36, 0, 0], s: [1.14, 0.07, 0.76] },
+    // Left & Right open parchment pages angled gently open
+    { g: PRIM.box(), c: 0xfff8e7, p: [-0.26, 1.48, 0.04], r: [0.36, 0, 0.14], s: [0.52, 0.07, 0.68] },
+    { g: PRIM.box(), c: 0xfff8e7, p: [0.26, 1.48, 0.04], r: [0.36, 0, -0.14], s: [0.52, 0.07, 0.68] },
+    // Golden ribbon bookmark
+    { g: PRIM.box(), c: 0xffd15c, p: [0.02, 1.46, 0.36], r: [0.65, 0, 0], s: [0.09, 0.03, 0.32] },
+  ];
+  g.add(buildPartMesh(parts, 0.044));
+
+  // Floating glowing Codex emblem crystal hovering gently above the open pages
+  const emblem = addOutline(
+    new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), createToonMat(0x4cc9f0, 0x164e63, 0.45)),
+    0.035,
+    INK_HEX
+  );
+  emblem.position.set(0, 2.02, 0.04);
+  g.add(emblem);
+
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 2.6),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ffd15c'),
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+
+  g.userData.emblem = emblem;
+  g.userData.ring = ring;
+  return g;
+}
+
+/**
+ * Olympus Armory Crafting Workbench ("Mesa de Forja de Armas · Próximamente")
+ * Inspired by Soul Knight's industrial-arcane Forge Table fused with Olympus gold & marble!
+ */
+export function createWeaponForgeBenchMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Heavy marble & slate workshop plinth
+    { g: PRIM.box(), c: 0x3b4859, p: [0, 0.56, 0], s: [3.2, 1.12, 1.56] },
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 1.18, 0], s: [3.38, 0.18, 1.70] },
+    // Caution-striped gold & charcoal front apron (homage to Soul Knight Forge Bench!)
+    { g: PRIM.box(), c: 0x252d3a, p: [0, 0.24, 0.80], s: [3.16, 0.34, 0.08] },
+    { g: PRIM.box(), c: 0xffc83d, p: [-1.1, 0.24, 0.85], r: [0, 0, -0.35], s: [0.24, 0.32, 0.06] },
+    { g: PRIM.box(), c: 0xffc83d, p: [-0.4, 0.24, 0.85], r: [0, 0, -0.35], s: [0.24, 0.32, 0.06] },
+    { g: PRIM.box(), c: 0xffc83d, p: [0.3, 0.24, 0.85], r: [0, 0, -0.35], s: [0.24, 0.32, 0.06] },
+    { g: PRIM.box(), c: 0xffc83d, p: [1.0, 0.24, 0.85], r: [0, 0, -0.35], s: [0.24, 0.32, 0.06] },
+    // Rear steel-gold framing gantry posts & crossbeam
+    { g: PRIM.box(), c: 0x516075, p: [-1.38, 1.98, -0.64], s: [0.28, 1.65, 0.28] },
+    { g: PRIM.box(), c: 0x516075, p: [1.38, 1.98, -0.64], s: [0.28, 1.65, 0.28] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 2.74, -0.64], s: [3.22, 0.22, 0.34] },
+    // Forging clamp vices & glowing cyan blueprint holo-tablet on workbench
+    { g: PRIM.box(), c: 0x2a3342, p: [-0.88, 1.40, 0.06], s: [0.76, 0.26, 0.56] },
+    { g: PRIM.box(), c: 0x4cc9f0, p: [0.92, 1.38, 0.10], r: [0.18, -0.22, 0], s: [0.88, 0.08, 0.62] },
+    // Miniature forge hammer & gear props resting on bench
+    { g: PRIM.cyl(6, 0.05, 0.05), c: 0x8f5b34, p: [0.05, 1.33, 0.22], r: [0, 0.45, Math.PI / 2], s: [1, 0.68, 1] },
+    { g: PRIM.box(), c: 0xd6dfe8, p: [0.34, 1.38, 0.08], r: [0, 0.45, 0], s: [0.22, 0.18, 0.36] },
+    // Golden padlock seal centerpiece indicating "Coming Soon"
+    { g: PRIM.box(), c: 0xffb703, p: [0, 1.88, -0.58], s: [0.46, 0.40, 0.14] },
+    { g: PRIM.torus(8, 0.06), c: 0xffd15c, p: [0, 2.16, -0.58], s: [0.18, 0.18, 0.14] },
+  ];
+  g.add(buildPartMesh(parts, 0.048));
+
+  // Soft cyan holographic blueprint prism floating over the bench
+  const holo = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 0),
+    new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.72, wireframe: true })
+  );
+  holo.position.set(0.92, 1.92, 0.10);
+  g.add(holo);
+
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4, 2.6),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ffb703'),
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+
+  g.userData.holo = holo;
+  g.userData.ring = ring;
+  return g;
+}
+
+/**
+ * Merchant Display Pedestal for each of the 2 rotating Essence weapons in the Shooting Gallery.
+ */
+export function createMerchantWeaponPedestalMesh(rarityColor = '#4cc9f0') {
+  const g = new THREE.Group();
+  const parts = [
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 0.12, 0], s: [1.46, 0.24, 1.18] },
+    { g: PRIM.box(), c: 0xe6d7b8, p: [0, 0.48, 0], s: [1.20, 0.50, 0.96] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.78, 0], s: [1.34, 0.10, 1.08] },
+    // Crimson royal velvet cloth draped across the display table
+    { g: PRIM.box(), c: 0x9e2a3b, p: [0, 0.85, 0], s: [1.14, 0.06, 0.90] },
+    { g: PRIM.box(), c: 0x9e2a3b, p: [0, 0.56, 0.49], s: [0.84, 0.54, 0.05] },
+    { g: PRIM.box(), c: 0xffd15c, p: [0, 0.30, 0.51], s: [0.88, 0.07, 0.05] },
+  ];
+  g.add(buildPartMesh(parts, 0.042));
+
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.15, 2.15),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(rarityColor),
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+
+  g.userData.ring = ring;
+  return g;
+}
+
+/**
+ * Decorative Olympic Shooting Range Bullseye Target Stand framing the Training Golem lane.
+ */
+export function createShootingTargetMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Wooden-bronze A-frame legs
+    { g: PRIM.box(), c: 0x8a5a36, p: [-0.46, 0.68, 0], r: [0, 0, -0.18], s: [0.12, 1.48, 0.12] },
+    { g: PRIM.box(), c: 0x8a5a36, p: [0.46, 0.68, 0], r: [0, 0, 0.18], s: [0.12, 1.48, 0.12] },
+    { g: PRIM.box(), c: 0x704628, p: [0, 0.65, -0.42], r: [0.42, 0, 0], s: [0.12, 1.42, 0.12] },
+    // Concentric bullseye straw & painted rings facing forward (+Z)
+    { g: PRIM.cyl(14, 0.72, 0.72), c: 0xf5efe0, p: [0, 1.18, 0.06], r: [Math.PI / 2, 0, 0], s: [1, 0.16, 1] },
+    { g: PRIM.cyl(14, 0.52, 0.52), c: 0xd9383a, p: [0, 1.18, 0.11], r: [Math.PI / 2, 0, 0], s: [1, 0.10, 1] },
+    { g: PRIM.cyl(12, 0.32, 0.32), c: 0xf5efe0, p: [0, 1.18, 0.14], r: [Math.PI / 2, 0, 0], s: [1, 0.08, 1] },
+    { g: PRIM.cyl(10, 0.15, 0.15), c: 0xffc83d, p: [0, 1.18, 0.17], r: [Math.PI / 2, 0, 0], s: [1, 0.06, 1] },
+  ];
+  g.add(buildPartMesh(parts, 0.036));
+  return g;
+}
+
+/**
+ * Decorative Olympic Armory Weapon Rack holding displayed blades & rifles along the Gallery perimeter.
+ */
+export function createWeaponRackMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Marble & bronze frame
+    { g: PRIM.box(), c: 0x7a4b2c, p: [0, 0.12, 0], s: [2.1, 0.24, 0.64] },
+    { g: PRIM.box(), c: 0x7a4b2c, p: [-0.92, 0.92, 0], s: [0.18, 1.56, 0.22] },
+    { g: PRIM.box(), c: 0x7a4b2c, p: [0.92, 0.92, 0], s: [0.18, 1.56, 0.22] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.56, 0], s: [2.16, 0.14, 0.28] },
+    { g: PRIM.box(), c: 0x5c3720, p: [0, 0.78, 0], s: [1.86, 0.10, 0.18] },
+    // Stylized displayed blades, spear & tactical barrel
+    { g: PRIM.box(), c: 0xd6e0eb, p: [-0.55, 1.10, 0.04], r: [0, 0, 0.06], s: [0.12, 1.32, 0.06] },
+    { g: PRIM.box(), c: 0xffd15c, p: [-0.55, 0.56, 0.04], s: [0.34, 0.08, 0.08] },
+    { g: PRIM.cyl(6, 0.05, 0.05), c: 0x4cc9f0, p: [0.0, 1.12, 0.04], s: [1, 1.48, 1] },
+    { g: PRIM.cone(4), c: 0xffe066, p: [0.0, 1.92, 0.04], s: [0.16, 0.28, 0.08] },
+    { g: PRIM.box(), c: 0x3b4859, p: [0.55, 1.04, 0.05], r: [0, 0, -0.08], s: [0.16, 1.18, 0.12] },
+    { g: PRIM.box(), c: 0xff7b29, p: [0.55, 1.35, 0.05], r: [0, 0, -0.08], s: [0.20, 0.26, 0.14] },
+  ];
+  g.add(buildPartMesh(parts, 0.036));
+  return g;
+}
+
+
 
 
 

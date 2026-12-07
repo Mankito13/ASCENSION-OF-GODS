@@ -623,12 +623,16 @@ export class CombatSystem {
       const isDualAlch =
         isAlchVial &&
         Boolean(weapon.dualStraight) &&
-        (player.godConfig?.stats?.runeCount || 1) >= 2;
+        (player.godId !== 'alchemion' || (player.godConfig?.stats?.runeCount || 1) >= 2);
       const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
+      const ALCH_ELEMS = ['fire', 'ice', 'poison', 'thunder'];
 
       if (isDualAlch) {
         // Crisol Filosofal +★: straight parallel twin flasks — left flask carries Shoulder Rune #1, right carries Shoulder Rune #2!
-        const elemPair = [player.alchemionNextRune || 'fire', player.alchemionNextRune2 || 'ice'];
+        const elemPair =
+          player.godId === 'alchemion'
+            ? [player.alchemionNextRune || 'fire', player.alchemionNextRune2 || 'ice']
+            : [ALCH_ELEMS[Math.floor(Math.random() * 4)], ALCH_ELEMS[Math.floor(Math.random() * 4)]];
         const perpX = -Math.sin(aimAngle);
         const perpZ = Math.cos(aimAngle);
         const latOffsets = [-0.34, 0.34];
@@ -669,7 +673,11 @@ export class CombatSystem {
           });
         }
       } else {
-        const alchElem = isAlchVial ? (player.alchemionNextRune || 'fire') : null;
+        const alchElem = isAlchVial
+          ? player.godId === 'alchemion'
+            ? player.alchemionNextRune || 'fire'
+            : ALCH_ELEMS[Math.floor(Math.random() * 4)]
+          : null;
         const alchPal = getAlchPal(alchElem);
         const primaryColor = isAlchVial ? alchPal.core : isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
         const primaryTrail = isAlchVial ? (ascFx ? 0xffe57f : alchPal.trail) : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;

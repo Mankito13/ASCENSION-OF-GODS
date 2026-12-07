@@ -3538,4 +3538,536 @@ kbd {
   flex: 1;
 }
 
+/* ==================== SHOOTING GALLERY: WEAPON CODEX ("CÓDICE DE ARMAS") ==================== */
+.codex-modal {
+  position: relative;
+  width: min(980px, 95vw);
+  max-width: 980px !important;
+  height: min(650px, 88vh);
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #161d2b 0%, #101622 100%);
+  border: 3px solid #f2c14e;
+  box-shadow: 0 18px 48px rgba(4, 10, 18, 0.78), 0 0 0 2px var(--ink);
+}
+
+.codex-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(90deg, rgba(16, 23, 36, 0.98), rgba(22, 33, 52, 0.96));
+  border-bottom: 2px solid rgba(242, 193, 78, 0.34);
+  flex-shrink: 0;
+}
+
+.codex-title-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px 6px 14px;
+  background: linear-gradient(135deg, #9e2a3b 0%, #6f1a29 100%);
+  border: 2px solid #f2c14e;
+  border-radius: 10px 20px 20px 10px;
+  box-shadow: 0 3px 0 #0c121c;
+}
+.codex-title-icon {
+  font-size: 1.15rem;
+}
+.codex-title-ribbon h2 {
+  margin: 0;
+  font-size: 1.02rem;
+  letter-spacing: 0.08em;
+  color: #fff6e0;
+}
+
+.codex-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.codex-summary-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(242, 193, 78, 0.14);
+  border: 1.5px solid rgba(242, 193, 78, 0.55);
+  color: #ffe28a;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.codex-help-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f2b738;
+  color: #161d2b;
+  font-weight: 900;
+  font-size: 0.92rem;
+  border: 2px solid var(--ink);
+  cursor: help;
+}
+
+.codex-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #e04650, #b32732);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1.02rem;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.codex-close-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.codex-body {
+  display: grid;
+  grid-template-columns: 204px 1fr;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.codex-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  background: rgba(11, 16, 26, 0.84);
+  border-right: 2px solid rgba(255, 255, 255, 0.08);
+  overflow-y: auto;
+}
+
+.codex-cat-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #c5d1e2;
+  font-size: 0.80rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.codex-cat-btn:hover {
+  background: rgba(76, 201, 240, 0.10);
+  color: #ffffff;
+}
+.codex-cat-btn.active {
+  background: linear-gradient(90deg, rgba(242, 193, 78, 0.34), rgba(242, 193, 78, 0.08));
+  border-color: rgba(242, 193, 78, 0.65);
+  color: #fff6dc;
+}
+.codex-cat-ico {
+  width: 22px;
+  text-align: center;
+  font-size: 0.96rem;
+  flex-shrink: 0;
+}
+.codex-cat-lbl {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.codex-cat-cnt {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #93a7c4;
+}
+.codex-cat-btn.active .codex-cat-cnt {
+  background: rgba(242, 193, 78, 0.25);
+  color: #ffe28a;
+}
+
+.codex-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 18px 20px;
+  overflow-y: auto;
+}
+
+.codex-cat-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.codex-cat-banner strong {
+  font-size: 1.05rem;
+  color: #fff5dd;
+}
+.codex-cat-banner span {
+  font-size: 0.75rem;
+  color: #8fa3bd;
+}
+
+.codex-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.codex-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+.codex-section-head h3 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #eaf2ff;
+  letter-spacing: 0.03em;
+}
+.codex-sec-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #b7c8e0;
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 11px;
+}
+
+.codex-weapon-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 9px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 42%, rgba(58, 76, 102, 0.42), rgba(14, 20, 31, 0.94) 76%);
+  border: 2.5px solid rgba(132, 150, 176, 0.34);
+  box-shadow: 0 4px 0 #0a0f18;
+  color: #eef5ff;
+  cursor: pointer;
+  transition: transform 0.13s ease, box-shadow 0.13s ease, border-color 0.13s ease;
+}
+.codex-weapon-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 14px rgba(0, 0, 0, 0.45), 0 4px 0 #0a0f18;
+}
+
+/* Unlocked 10/10 & God Starter Weapon Cards -> Glowing Border Colored Strictly by Rarity! */
+.codex-weapon-card.unlocked.codex-rarity-starter,
+.codex-detail-card.unlocked.codex-rarity-starter {
+  border-color: #ffd15c;
+  box-shadow: 0 0 14px rgba(255, 209, 92, 0.28), 0 4px 0 #0a0f18;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 209, 92, 0.20), rgba(16, 22, 34, 0.95) 75%);
+}
+.codex-weapon-card.unlocked.codex-rarity-common,
+.codex-detail-card.unlocked.codex-rarity-common {
+  border-color: #b8c4d9;
+  box-shadow: 0 0 12px rgba(184, 196, 217, 0.22), 0 4px 0 #0a0f18;
+  background: radial-gradient(circle at 50% 42%, rgba(184, 196, 217, 0.16), rgba(16, 22, 34, 0.95) 75%);
+}
+.codex-weapon-card.unlocked.codex-rarity-rare,
+.codex-detail-card.unlocked.codex-rarity-rare {
+  border-color: #4cc9f0;
+  box-shadow: 0 0 15px rgba(76, 201, 240, 0.30), 0 4px 0 #0a0f18;
+  background: radial-gradient(circle at 50% 42%, rgba(76, 201, 240, 0.20), rgba(16, 22, 34, 0.95) 75%);
+}
+.codex-weapon-card.unlocked.codex-rarity-epic,
+.codex-detail-card.unlocked.codex-rarity-epic {
+  border-color: #c77dff;
+  box-shadow: 0 0 16px rgba(199, 125, 255, 0.34), 0 4px 0 #0a0f18;
+  background: radial-gradient(circle at 50% 42%, rgba(199, 125, 255, 0.22), rgba(16, 22, 34, 0.95) 75%);
+}
+.codex-weapon-card.unlocked.codex-rarity-legendary,
+.codex-detail-card.unlocked.codex-rarity-legendary {
+  border-color: #ff9f1c;
+  box-shadow: 0 0 18px rgba(255, 159, 28, 0.42), 0 4px 0 #0a0f18;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 159, 28, 0.24), rgba(18, 22, 34, 0.95) 75%);
+}
+
+.codex-corner-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(14, 21, 33, 0.85);
+  border: 1px solid rgba(255, 209, 92, 0.55);
+  color: #ffd15c;
+}
+
+.codex-card-art {
+  width: 100%;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.codex-card-art img {
+  max-width: 94%;
+  max-height: 66px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Pure Black Silhouette for Undiscovered (0/10) or Locked God Weapons */
+.codex-weapon-card.silhouette .codex-card-art img,
+.codex-detail-img.silhouette {
+  filter: brightness(0) contrast(1.5) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+  opacity: 0.92;
+}
+
+.codex-card-name {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: center;
+  color: #f3f7ff;
+  line-height: 1.22;
+  min-height: 1.9em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.codex-weapon-card.silhouette .codex-card-name {
+  color: #7d8da6;
+  letter-spacing: 0.14em;
+}
+
+.codex-card-sub {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.rarity-text-starter { color: #ffd15c; }
+.rarity-text-common { color: #b8c4d9; }
+.rarity-text-rare { color: #4cc9f0; }
+.rarity-text-epic { color: #c77dff; }
+.rarity-text-legendary { color: #ff9f1c; }
+
+.codex-card-prog {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+}
+
+.codex-prog-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(8, 12, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.codex-prog-track.large {
+  height: 10px;
+}
+.codex-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2cb8eb, #5ce6ff);
+  transition: width 0.25s ease;
+}
+.codex-prog-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #9bb1ce;
+  text-align: center;
+}
+
+/* Weapon Detail Inspector Overlay inside Codex Modal */
+.codex-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 10, 18, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 12;
+}
+.codex-detail-overlay.hidden {
+  display: none !important;
+}
+
+.codex-detail-card {
+  width: min(560px, 94%);
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #192436, #111927);
+  border: 3px solid rgba(154, 174, 204, 0.52);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.codex-detail-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.codex-detail-art-wrap {
+  width: 158px;
+  height: 106px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 50%, rgba(72, 98, 134, 0.35), rgba(10, 15, 24, 0.94));
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.codex-detail-img {
+  max-width: 92%;
+  max-height: 92px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+
+.codex-detail-head-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.codex-detail-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.codex-god-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 209, 92, 0.16);
+  border: 1px solid rgba(255, 209, 92, 0.55);
+  color: #ffd15c;
+}
+.codex-detail-head-info h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: #fff6e0;
+}
+.codex-detail-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.codex-detail-prog-text {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #9ec5e6;
+}
+
+.codex-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.codex-stat-box {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(11, 18, 29, 0.86);
+  border: 1.5px solid rgba(255, 255, 255, 0.10);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.codex-stat-box.locked {
+  opacity: 0.64;
+  border-style: dashed;
+}
+.codex-stat-k {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #8ea4c2;
+}
+.codex-stat-v {
+  font-size: 0.86rem;
+  color: #f4f8ff;
+}
+
+.codex-detail-special {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.80rem;
+  line-height: 1.45;
+}
+.codex-detail-special.unlocked {
+  background: rgba(76, 201, 240, 0.11);
+  border: 1.5px solid rgba(76, 201, 240, 0.42);
+  color: #e6f7ff;
+}
+.codex-detail-special.locked {
+  background: rgba(14, 20, 31, 0.86);
+  border: 1.5px dashed rgba(154, 174, 204, 0.35);
+  color: #9eb0c8;
+}
+
+.codex-detail-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.codex-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .codex-body {
+    grid-template-columns: 146px 1fr;
+  }
+  .codex-detail-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .codex-detail-art-wrap {
+    width: 100%;
+  }
+  .codex-detail-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+
 
