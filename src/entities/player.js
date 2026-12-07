@@ -244,6 +244,7 @@ export class Player {
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
     this.shockWardHasteTimer = 0;
+    this.petHasteTimer = 0;
     this.phoenixUsed = false;
     this.wardNoticeCd = 0;
     this.clearStatuses();
@@ -469,6 +470,7 @@ export class Player {
     let m = this.hasBlessing('wind_strider') ? 1.2 : 1.0;
     if (this.staticHasteTimer > 0) m *= 1.15;
     if (this.hasActiveClones) m *= 1.10;
+    if (this.petHasteTimer > 0) m *= 1.22;
     return m;
   }
 
@@ -825,6 +827,9 @@ export class Player {
     if (this.shockWardHasteTimer > 0) {
       spd *= 1.2;
     }
+    if (this.petHasteTimer > 0) {
+      spd *= 1.22;
+    }
     if (this.hasBlessing('wind_strider')) {
       spd *= 1.18;
     }
@@ -968,6 +973,7 @@ export class Player {
     if (this.alchemionPassiveNoticeCd > 0) this.alchemionPassiveNoticeCd = Math.max(0, this.alchemionPassiveNoticeCd - dt);
     if (this.alchemionTransmuteCd > 0) this.alchemionTransmuteCd = Math.max(0, this.alchemionTransmuteCd - dt);
     if (this.shockWardHasteTimer > 0) this.shockWardHasteTimer = Math.max(0, this.shockWardHasteTimer - dt);
+    if (this.petHasteTimer > 0) this.petHasteTimer = Math.max(0, this.petHasteTimer - dt);
     if (this.wardNoticeCd > 0) this.wardNoticeCd = Math.max(0, this.wardNoticeCd - dt);
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;

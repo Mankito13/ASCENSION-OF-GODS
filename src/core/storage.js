@@ -1,12 +1,14 @@
 // Persistent save system (localStorage) for Sanctuary progression & settings
 
 import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS, PRAYER_STATUE_CONFIG } from './constants.js';
+import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
 const DEFAULT_SAVE = {
   essence: 160, // Starter essence so players can test upgrades in Sanctuary immediately
   selectedGod: 'kronar',
+  selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito'
   difficulty: 'normal',
   runMode: RUN_MODES.CAMPAIGN,
   tormentLevel: 0,
@@ -24,6 +26,12 @@ const DEFAULT_SAVE = {
     aetherion: { level: 1, weaponUpgraded: false, ascended: false },
     nyxario: { level: 1, weaponUpgraded: false, ascended: false },
     alchemion: { level: 1, weaponUpgraded: false, ascended: false },
+  },
+  pets: {
+    pyrophoenix: { unlocked: false, level: 1, treeAwakened: false },
+    aureowl: { unlocked: false, level: 1, treeAwakened: false },
+    chelonio: { unlocked: false, level: 1, treeAwakened: false },
+    cerberito: { unlocked: false, level: 1, treeAwakened: false },
   },
   prayerStatue: {
     unlocked: false, // Unlocked with Essence (100 ◈) -> Base (Lv.0)
@@ -74,6 +82,23 @@ export class SaveManager {
             merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
           }
         }
+      }
+      if (parsed.pets) {
+        for (const id of PET_IDS) {
+          if (parsed.pets[id]) {
+            const unlocked = Boolean(parsed.pets[id].unlocked);
+            const lvl = unlocked
+              ? Math.min(PET_MAX_LEVEL, Math.max(1, Math.floor(parsed.pets[id].level || 1)))
+              : 1;
+            const treeAwakened = Boolean(unlocked && lvl >= PET_MAX_LEVEL && parsed.pets[id].treeAwakened);
+            merged.pets[id] = { unlocked, level: lvl, treeAwakened };
+          }
+        }
+      }
+      if (parsed.selectedPet && merged.pets[parsed.selectedPet]?.unlocked) {
+        merged.selectedPet = parsed.selectedPet;
+      } else {
+        merged.selectedPet = null;
       }
       if (parsed.prayerStatue) {
         merged.prayerStatue.unlocked = Boolean(parsed.prayerStatue.unlocked);
@@ -313,5 +338,93 @@ export class SaveManager {
     this.data.prayerStatue.level = Math.min(PRAYER_STATUE_CONFIG.MAX_LEVEL, this.data.prayerStatue.level + 1);
     this.save();
     return true;
+  }
+
+  // ==================== MYTHIC PETS (1000 ◈ UNLOCK + 5 LEVELS + LV.5 MYSTICAL TREE AWAKENING) ====================
+  getPetProgress(petId) {
+    if (!this.data.pets) this.data.pets = {};
+    if (!this.data.pets[petId]) {
+      this.data.pets[petId] = { unlocked: false, level: 1, treeAwakened: false };
+    }
+    return this.data.pets[petId];
+  }
+
+  isPetUnlocked(petId) {
+    return Boolean(PET_IDS.includes(petId) && this.getPetProgress(petId).unlocked);
+  }
+
+  getSelectedPet() {
+    const id = this.data.selectedPet;
+    return id && this.isPetUnlocked(id) ? id : null;
+  }
+
+  setSelectedPet(petId) {
+    if (petId === null) {
+      this.data.selectedPet = null;
+      this.save();
+      return true;
+    }
+    if (!this.isPetUnlocked(petId)) return false;
+    this.data.selectedPet = petId;
+    this.save();
+    return true;
+  }
+
+  canUnlockPet(petId) {
+    if (!PET_IDS.includes(petId)) return false;
+    const p = this.getPetProgress(petId);
+    return !p.unlocked && this.data.essence >= PET_UNLOCK_COST;
+  }
+
+  unlockPet(petId) {
+    if (!this.canUnlockPet(petId)) return false;
+    this.data.essence -= PET_UNLOCK_COST;
+    this.data.pets[petId] = { unlocked: true, level: 1, treeAwakened: false };
+    this.save();
+    return true;
+  }
+
+  getNextPetUpgradeCost(petId) {
+    const p = this.getPetProgress(petId);
+    if (!p.unlocked || p.level >= PET_MAX_LEVEL) return null;
+    return PET_UPGRADE_COSTS[p.level + 1] || null;
+  }
+
+  canUpgradePet(petId) {
+    const p = this.getPetProgress(petId);
+    if (!p.unlocked || p.level >= PET_MAX_LEVEL) return false;
+    const cost = this.getNextPetUpgradeCost(petId);
+    return cost !== null && this.data.essence >= cost;
+  }
+
+  upgradePet(petId) {
+    if (!this.canUpgradePet(petId)) return false;
+    const cost = this.getNextPetUpgradeCost(petId);
+    this.data.essence -= cost;
+    this.data.pets[petId].level = Math.min(PET_MAX_LEVEL, this.data.pets[petId].level + 1);
+    this.save();
+    return true;
+  }
+
+  canTreeAwakenPet(petId) {
+    if (!PET_IDS.includes(petId)) return false;
+    const p = this.getPetProgress(petId);
+    return p.unlocked && p.level >= PET_MAX_LEVEL && !p.treeAwakened && this.data.essence >= PET_TREE_AWAKEN_COST;
+  }
+
+  treeAwakenPet(petId) {
+    if (!this.canTreeAwakenPet(petId)) return false;
+    this.data.essence -= PET_TREE_AWAKEN_COST;
+    this.data.pets[petId].treeAwakened = true;
+    this.save();
+    return true;
+  }
+
+  getUnlockedPetCount() {
+    return PET_IDS.filter((id) => this.isPetUnlocked(id)).length;
+  }
+
+  getTreeAwakenedPetCount() {
+    return PET_IDS.filter((id) => this.getPetProgress(id).treeAwakened).length;
   }
 }

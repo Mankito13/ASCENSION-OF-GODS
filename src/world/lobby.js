@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
+import { PETS_DATA, PET_IDS } from '../data/pets.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { RARITY_INFO } from '../core/constants.js';
 import { PRIM, mergeParts } from '../core/geometry.js';
@@ -34,6 +35,12 @@ import {
   createLobbyBanquetTableMesh,
   createMerchantCounterMesh,
   createLockedAlchemionStatueMesh,
+  createPetModel,
+  createLockedPetStatueMesh,
+  createMysticalGardenTreeMesh,
+  createPetGardenPondMesh,
+  createGardenFloraClusterMesh,
+  createPetSanctuaryPedestalMesh,
   createToonMat,
   createVertexToonMat,
   addOutline,
@@ -41,6 +48,14 @@ import {
   INK_HEX,
 } from '../entities/models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from '../entities/statusEffects.js';
+
+// Thematic dispersed spots for the 4 Mythic Companion Pets inside the West Pet Garden Island
+export const LOBBY_PET_SPOTS = {
+  pyrophoenix: { x: -23.0, z: -5.4, facing: 0.45, color: '#ff7b29', hex: 0xff7b29 },
+  aureowl: { x: -23.0, z: 5.5, facing: 2.55, color: '#4cc9f0', hex: 0x4cc9f0 },
+  chelonio: { x: -32.2, z: 5.2, facing: -2.45, color: '#63e6be', hex: 0x63e6be },
+  cerberito: { x: -32.2, z: -5.2, facing: -0.55, color: '#c77dff', hex: 0xc77dff },
+};
 
 // Thematic resting spots & dialogue lines for all 8 Gods in the Great Hall
 export const LOBBY_GOD_SPOTS = {
@@ -135,6 +150,39 @@ function createLobbyFloorTexture() {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4.5, 3.0);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGardenFloorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4fb873';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const step = 64;
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const alt = ((x / step + y / step) & 1) === 0;
+      ctx.fillStyle = alt ? 'rgba(130, 238, 158, 0.22)' : 'rgba(34, 122, 68, 0.14)';
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      // Tiny sunlit clover & golden petal dots
+      if (((x * 7 + y * 13) % 5) === 0) {
+        ctx.fillStyle = 'rgba(255, 224, 120, 0.45)';
+        ctx.fillRect(x + 18, y + 22, 5, 5);
+      }
+      if (((x * 11 + y * 3) % 7) === 0) {
+        ctx.fillStyle = 'rgba(244, 143, 177, 0.42)';
+        ctx.fillRect(x + 42, y + 36, 5, 5);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.4, 3.0);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -457,15 +505,24 @@ export class PantheonLobby {
     // Static collision obstacles (circles/boxes) & interactive stations
     this.colliders = [];
     this.godNpcs = new Map(); // godId -> { id, group, model, spot, hoverRing, hitMesh, key }
+    this.petNpcs = new Map(); // petId -> { id, group, model, spot, stateKey, locked, equipped, phase }
     this.raycastMeshes = [];
     this.hoveredGodId = null;
     this.focusedGodId = null;
+
+    // Connected walkable zones: Main Great Hall + Open West Marble Bridge + Floating Pet Garden Island!
+    this.bridgeBounds = { minX: -20.0, maxX: -13.9, minZ: -1.35, maxZ: 1.95 };
+    this.gardenBounds = { minX: -35.2, maxX: -19.6, minZ: -8.2, maxZ: 8.2 };
 
     // Animated props & dynamic visual refs
     this.braziers = [];
     this.floatingCrystals = [];
     this.clouds = [];
     this.skyBolts = [];
+    this.gardenFireflies = [];
+    this.gardenTree = null;
+    this.gardenPond = null;
+    this.petSanctuaryPedestal = null;
     this.nyxClone = null;
     this.alchemionPropOrb = null;
 
@@ -496,9 +553,12 @@ export class PantheonLobby {
     this.boardPos = { x: 9.6, z: -7.1 };
     this.gardenArchPos = { x: -14.6, z: 0.3 };
     this.galleryArchPos = { x: 14.6, z: 0.5 };
+    this.gardenTreePos = { x: -27.6, z: 0.2 };
+    this.petBoardPos = { x: -20.6, z: -1.9 };
 
     this._buildArchitecture();
     this._buildStations();
+    this._buildPetGarden();
     this._buildTrainingDummy();
   }
 
@@ -875,12 +935,13 @@ export class PantheonLobby {
     };
     this.colliders.push({ x: this.merchantPos.x + 0.3, z: this.merchantPos.z, r: 1.55 });
 
-    // 8) Side Expansion Archways ("Jardín Sagrado" West / "Galería y Armería" East — "Próximamente")
+    // 8) Side Archways: Open West Archway -> Walkable "Jardín de Mascotas" / East -> "Galería · Pronto"
     const archW = createLobbyArchwayMesh('garden');
     archW.position.set(this.gardenArchPos.x, 0.03, this.gardenArchPos.z);
     archW.rotation.y = Math.PI / 2;
+    if (archW.userData?.veil) archW.userData.veil.visible = false; // Open passage into the Pet Garden!
     this.group.add(archW);
-    const wSign = createLobbySignSprite('🌿 JARDÍN · PRONTO', '#4fd18b');
+    const wSign = createLobbySignSprite('🌿 JARDÍN MASCOTAS', '#52f29b');
     wSign.position.set(this.gardenArchPos.x + 0.4, 4.45, this.gardenArchPos.z);
     this.group.add(wSign);
     this.archGarden = { mesh: archW, x: this.gardenArchPos.x, z: this.gardenArchPos.z };
@@ -895,6 +956,210 @@ export class PantheonLobby {
     this.archGallery = { mesh: archE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
   }
 
+  // ==================== WALKABLE 3D PET GARDEN ISLAND ("JARDÍN DE MASCOTAS") ====================
+  _buildPetGarden() {
+    // 1) Sunlit Marble & Gold Garden Bridge spanning from West Archway (-14.6) to Pet Garden Island (-19.6)
+    const bridgeDeck = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.48, 3.85), createToonMat(0xf1e6cc)),
+      0.08,
+      INK_HEX
+    );
+    bridgeDeck.position.set(-17.1, -0.22, 0.3);
+    bridgeDeck.receiveShadow = true;
+    const bridgeCarpet = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 2.55), createToonMat(0xe5bd72));
+    bridgeCarpet.position.set(-17.1, 0.035, 0.3);
+    const bridgeRailN = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.36, 0.28), createToonMat(0xf2c14e)),
+      0.05,
+      INK_HEX
+    );
+    bridgeRailN.position.set(-17.1, 0.20, -1.52);
+    const bridgeRailS = addOutline(
+      new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.36, 0.28), createToonMat(0xf2c14e)),
+      0.05,
+      INK_HEX
+    );
+    bridgeRailS.position.set(-17.1, 0.20, 2.12);
+    this.group.add(bridgeDeck, bridgeCarpet, bridgeRailN, bridgeRailS);
+
+    // 2) Floating Chamfered Emerald & Ivory-Marble Pet Garden Island (centered at x = -27.4)
+    const cx = -27.4;
+    const rx = 9.4;
+    const rz = 10.2;
+    const ch = 2.2;
+    const gShape = new THREE.Shape();
+    gShape.moveTo(-rx + ch, -rz);
+    gShape.lineTo(rx - ch, -rz);
+    gShape.lineTo(rx, -rz + ch);
+    gShape.lineTo(rx, rz - ch);
+    gShape.lineTo(rx - ch, rz);
+    gShape.lineTo(-rx + ch, rz);
+    gShape.lineTo(-rx, rz - ch);
+    gShape.lineTo(-rx, -rz + ch);
+    gShape.closePath();
+
+    const gDeckGeo = new THREE.ExtrudeGeometry(gShape, {
+      depth: 0.48,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.12,
+      bevelSegments: 1,
+    });
+    gDeckGeo.rotateX(Math.PI / 2);
+    const gDeck = addOutline(new THREE.Mesh(gDeckGeo, createToonMat(0xf1e6cc)), 0.11, INK_HEX);
+    gDeck.position.set(cx, -0.10, 0);
+    gDeck.receiveShadow = true;
+    this.group.add(gDeck);
+
+    // Lush sunlit emerald meadow inlay
+    const mShape = new THREE.Shape();
+    const mrx = 8.45;
+    const mrz = 9.05;
+    const mch = 1.65;
+    mShape.moveTo(-mrx + mch, -mrz);
+    mShape.lineTo(mrx - mch, -mrz);
+    mShape.lineTo(mrx, -mrz + mch);
+    mShape.lineTo(mrx, mrz - mch);
+    mShape.lineTo(mrx - mch, mrz);
+    mShape.lineTo(-mrx + mch, mrz);
+    mShape.lineTo(-mrx, mrz - mch);
+    mShape.lineTo(-mrx, -mrz + mch);
+    mShape.closePath();
+    const mGeo = new THREE.ShapeGeometry(mShape);
+    mGeo.rotateX(-Math.PI / 2);
+    const mUv = mGeo.attributes.uv;
+    for (let i = 0; i < mUv.count; i++) {
+      mUv.setXY(i, (mUv.getX(i) + mrx) / (mrx * 2), (mUv.getY(i) + mrz) / (mrz * 2));
+    }
+    const meadow = new THREE.Mesh(mGeo, new THREE.MeshToonMaterial({ map: createGardenFloorTexture() }));
+    meadow.position.set(cx, 0.028, 0);
+    meadow.receiveShadow = true;
+    this.group.add(meadow);
+
+    // Matching golden cornice + Acropolis rocky underside
+    const gCornGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.34, bevelEnabled: false });
+    gCornGeo.rotateX(Math.PI / 2);
+    gCornGeo.scale(0.985, 1.0, 0.985);
+    const gCorn = addOutline(new THREE.Mesh(gCornGeo, createToonMat(0xe6b95c)), 0.10, INK_HEX);
+    gCorn.position.set(cx, -0.58, 0);
+    this.group.add(gCorn);
+
+    const gCliffGeo = new THREE.ExtrudeGeometry(gShape, {
+      depth: 1.5,
+      bevelEnabled: true,
+      bevelThickness: 0.18,
+      bevelSize: 0.1,
+      bevelSegments: 1,
+    });
+    gCliffGeo.rotateX(Math.PI / 2);
+    gCliffGeo.scale(0.93, 1.0, 0.92);
+    const gCliff = addOutline(new THREE.Mesh(gCliffGeo, createToonMat(0x8e745c)), 0.11, INK_HEX);
+    gCliff.position.set(cx, -0.94, 0);
+    this.group.add(gCliff);
+
+    // Stepping-stone marble paths connecting Bridge -> Mystical Tree -> 4 Dispersed Pet Spots
+    const stones = [
+      [-19.8, 0.3, 1.4],
+      [-21.4, 0.3, 1.2],
+      [-23.1, 0.3, 1.2],
+      [-22.2, -2.2, 0.95],
+      [-22.6, -3.7, 0.95],
+      [-22.2, 2.8, 0.95],
+      [-22.6, 4.1, 0.95],
+      [-30.2, -2.8, 0.95],
+      [-31.2, -4.0, 0.95],
+      [-30.2, 2.8, 0.95],
+      [-31.2, 4.0, 0.95],
+    ];
+    for (const [sx, sz, sr] of stones) {
+      const st = new THREE.Mesh(
+        new THREE.CylinderGeometry(sr * 0.72, sr * 0.78, 0.04, 8),
+        createToonMat(0xf4ecd6)
+      );
+      st.position.set(sx, 0.038, sz);
+      this.group.add(st);
+    }
+
+    // 3) Colossal Mystical Sacred Tree at the heart of the Pet Garden!
+    const tree = createMysticalGardenTreeMesh();
+    tree.position.set(this.gardenTreePos.x, 0.03, this.gardenTreePos.z);
+    this.group.add(tree);
+    this.gardenTree = tree;
+    this.colliders.push({ x: this.gardenTreePos.x, z: this.gardenTreePos.z, r: 2.05 });
+
+    const treeSign = createLobbySignSprite('🌳 ÁRBOL DEL DESPERTAR', '#63f0c8');
+    treeSign.position.set(this.gardenTreePos.x, 7.1, this.gardenTreePos.z);
+    this.group.add(treeSign);
+
+    // 4) Pet Sanctuary Roster Pedestal at the Garden Entrance
+    const ped = createPetSanctuaryPedestalMesh();
+    ped.position.set(this.petBoardPos.x, 0.03, this.petBoardPos.z);
+    ped.rotation.y = 0.55;
+    this.group.add(ped);
+    this.petSanctuaryPedestal = ped;
+    this.colliders.push({ x: this.petBoardPos.x, z: this.petBoardPos.z, r: 0.85 });
+
+    const pedSign = createLobbySignSprite('🐾 MASCOTAS', '#ffd15c');
+    pedSign.position.set(this.petBoardPos.x, 2.85, this.petBoardPos.z);
+    this.group.add(pedSign);
+
+    // 5) Sparkling Turquoise Lotus Pond (beside Quelonio's garden spot)
+    const pond = createPetGardenPondMesh();
+    pond.position.set(-29.2, 0.04, 6.4);
+    pond.scale.setScalar(0.86);
+    this.group.add(pond);
+    this.gardenPond = pond;
+
+    // 6) Lush Flora Clusters, Flowerbeds, Mystical Lanterns & Floating Fireflies!
+    const floraSpots = [
+      [-19.8, -6.8, 1],
+      [-27.5, -7.8, 0],
+      [-34.6, -7.4, 3],
+      [-35.0, -0.8, 1],
+      [-35.0, 2.4, 2],
+      [-27.4, 7.9, 1],
+      [-19.8, 7.1, 0],
+      [-20.2, 3.3, 3],
+    ];
+    floraSpots.forEach(([fx, fz, v]) => {
+      const fl = createGardenFloraClusterMesh(v);
+      fl.position.set(fx, 0.03, fz);
+      fl.rotation.y = v * 1.1;
+      this.group.add(fl);
+    });
+
+    // Floating mystical garden fireflies/magic motes
+    const ffCols = [0x63f0c8, 0xffd15c, 0xf48fb1, 0x7ef5ff];
+    for (let i = 0; i < 16; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: ffCols[i % ffCols.length],
+        transparent: true,
+        opacity: 0.85,
+      });
+      const ff = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mat);
+      const bx = -20.5 - ((i * 3.7) % 14.0);
+      const bz = -6.8 + ((i * 5.3) % 13.6);
+      const by = 1.2 + (i % 4) * 0.75;
+      ff.position.set(bx, by, bz);
+      this.group.add(ff);
+      this.gardenFireflies.push({ mesh: ff, bx, by, bz, phase: i * 0.9 });
+    }
+
+    // Soft floating clouds framing the Garden Island
+    const gClouds = [
+      [-39.2, -1.6, -5.5, 1.35],
+      [-38.8, -1.2, 6.8, 1.25],
+      [-27.0, -2.0, -13.0, 1.4],
+      [-26.5, -1.8, 13.2, 1.3],
+    ];
+    for (const [x, y, z, s] of gClouds) {
+      const cl = createCloudClusterMesh(s);
+      cl.position.set(x, y, z);
+      this.group.add(cl);
+      this.clouds.push({ mesh: cl, baseY: y, baseX: x, phase: Math.random() * 6.28 });
+    }
+  }
+
   _buildTrainingDummy() {
     this.trainingDummy = new LobbyTrainingDummy(10.6, 5.0, this.group);
     const tSign = createLobbySignSprite('🎯 GÓLEM PRUEBAS', '#ff6b6b');
@@ -903,12 +1168,100 @@ export class PantheonLobby {
     this.trainingSign = tSign;
   }
 
-  // ==================== SYNC PERSISTENT STATE (8 GODS, STATUE, TOWER, DIFFICULTY) ====================
+  // ==================== SYNC PERSISTENT STATE (8 GODS, 4 PETS, STATUE, TOWER, DIFFICULTY) ====================
   syncWithSave(save, activeRoamingGodId = null) {
     this.syncAllGods(save, activeRoamingGodId);
+    this.syncAllPets(save);
     this.syncPrayerStatue(save);
     this.syncDifficultyVisuals(save);
     this.syncTowerObelisk(save);
+  }
+
+  syncAllPets(save) {
+    const selectedPetId = save.getSelectedPet ? save.getSelectedPet() : null;
+
+    for (const petId of PET_IDS) {
+      const spot = LOBBY_PET_SPOTS[petId];
+      const def = PETS_DATA[petId];
+      if (!spot || !def) continue;
+
+      const prog = save.getPetProgress(petId);
+      const equipped = prog.unlocked && selectedPetId === petId;
+      const stateKey = `${prog.unlocked ? 'U' : 'L'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
+
+      let entry = this.petNpcs.get(petId);
+      if (!entry || entry.stateKey !== stateKey) {
+        if (entry) {
+          this.group.remove(entry.group);
+          this._disposeGroup(entry.group);
+        }
+
+        const wrap = new THREE.Group();
+        wrap.position.set(spot.x, 0.03, spot.z);
+
+        let model = null;
+        if (!prog.unlocked) {
+          // Dispersed stone statue awaiting lightning bolt awakening (1000 ◈)!
+          model = { lockedStatue: true, group: createLockedPetStatueMesh(petId) };
+          model.group.rotation.y = spot.facing;
+          wrap.add(model.group);
+        } else {
+          // Awakened Garden marble terrace base
+          const ped = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.82, 0.92, 0.16, 10),
+            createToonMat(0xf1e6cc)
+          );
+          ped.position.y = 0.08;
+          const ring = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.3, 2.3),
+            new THREE.MeshBasicMaterial({
+              map: getRuneRingTexture(equipped ? '#52f29b' : def.color),
+              transparent: true,
+              opacity: equipped ? 0.52 : 0.42,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+            })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.05;
+          wrap.add(ped, ring);
+
+          if (!equipped) {
+            model = createPetModel(petId, prog.level, prog.treeAwakened);
+            model.root.position.y = 0.18;
+            model.root.scale.setScalar(1.12);
+            model.root.rotation.y = spot.facing;
+            wrap.add(model.root);
+          } else {
+            model = { companionFollowing: true, ring };
+          }
+          model.ring = ring;
+        }
+
+        const labelText = !prog.unlocked
+          ? `🔒 ${def.name} · 1000◈`
+          : equipped
+          ? `🐾 ${def.name} (ACTIVA)`
+          : `${def.icon} ${def.name} Nv.${prog.level}${prog.treeAwakened ? ' 🌳' : ''}`;
+        const sign = createLobbySignSprite(labelText, prog.unlocked ? def.color : '#a6b1c2');
+        sign.position.set(0, 2.35, 0);
+        sign.scale.set(3.25, 0.59, 1);
+        wrap.add(sign);
+
+        this.group.add(wrap);
+        entry = {
+          id: petId,
+          group: wrap,
+          model,
+          spot,
+          stateKey,
+          unlocked: prog.unlocked,
+          equipped,
+          phase: Math.random() * 6.28,
+        };
+        this.petNpcs.set(petId, entry);
+      }
+    }
   }
 
   syncAllGods(save, activeRoamingGodId = null) {
@@ -1165,8 +1518,47 @@ export class PantheonLobby {
 
   // ==================== ARENA COLLISION & LOS INTERFACE ====================
   resolveEntityCollision(entity, radius = 0.6) {
-    entity.x = clamp(entity.x, this.bounds.minX + radius, this.bounds.maxX - radius);
-    entity.z = clamp(entity.z, this.bounds.minZ + radius, this.bounds.maxZ - radius);
+    const hb = this.bounds;
+    const bb = this.bridgeBounds;
+    const gb = this.gardenBounds;
+    const r = Math.min(radius, 0.72);
+
+    const hallMinX = hb.minX + r;
+    const hallMaxX = hb.maxX - r;
+    const hallMinZ = hb.minZ + r;
+    const hallMaxZ = hb.maxZ - r;
+
+    const gardenMinX = gb.minX + r;
+    const gardenMaxX = gb.maxX - r;
+    const gardenMinZ = gb.minZ + r;
+    const gardenMaxZ = gb.maxZ - r;
+
+    const bridgeMinZ = bb.minZ + r * 0.65;
+    const bridgeMaxZ = bb.maxZ - r * 0.65;
+    const inDoorZ = entity.z >= bridgeMinZ && entity.z <= bridgeMaxZ;
+
+    if (entity.x >= hallMinX) {
+      // Main Great Hall
+      entity.x = Math.min(entity.x, hallMaxX);
+      entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+    } else if (entity.x <= gardenMaxX) {
+      // West Floating Pet Garden Island
+      entity.x = Math.max(entity.x, gardenMinX);
+      entity.z = clamp(entity.z, gardenMinZ, gardenMaxZ);
+    } else if (inDoorZ) {
+      // Seamless Open West Marble Bridge Passage (Hall <-> Pet Garden!)
+      entity.z = clamp(entity.z, bridgeMinZ, bridgeMaxZ);
+    } else {
+      // Outside doorway Z corridor: keep firmly on whichever island the entity came from
+      const midBridgeX = (hallMinX + gardenMaxX) * 0.5;
+      if (entity.x >= midBridgeX) {
+        entity.x = hallMinX;
+        entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+      } else {
+        entity.x = gardenMaxX;
+        entity.z = clamp(entity.z, gardenMinZ, gardenMaxZ);
+      }
+    }
 
     for (const c of this.colliders) {
       const dx = entity.x - c.x;
@@ -1182,15 +1574,16 @@ export class PantheonLobby {
   }
 
   checkProjectileWallHit(x, z, radius = 0.16) {
-    if (
-      x <= this.bounds.minX + radius ||
-      x >= this.bounds.maxX - radius ||
-      z <= this.bounds.minZ + radius ||
-      z >= this.bounds.maxZ - radius
-    ) {
-      return true;
-    }
-    return false;
+    const hb = this.bounds;
+    const bb = this.bridgeBounds;
+    const gb = this.gardenBounds;
+    const inHall =
+      x > hb.minX + radius && x < hb.maxX - radius && z > hb.minZ + radius && z < hb.maxZ - radius;
+    const inBridge =
+      x >= bb.minX && x <= bb.maxX && z > bb.minZ + radius && z < bb.maxZ - radius;
+    const inGarden =
+      x > gb.minX + radius && x < gb.maxX - radius && z > gb.minZ + radius && z < gb.maxZ - radius;
+    return !(inHall || inBridge || inGarden);
   }
 
   projectileHitsWall(x, z, radius = 0.16) {
@@ -1229,6 +1622,51 @@ export class PantheonLobby {
     }
     for (const cr of this.floatingCrystals) {
       cr.mesh.position.y = cr.baseY + Math.sin(t * 1.9 + cr.phase) * 0.06;
+    }
+
+    // 2B) Animate Pet Garden Mystical Sacred Tree, Fireflies, Pedestal & 4 Dispersed Pets/Statues!
+    if (this.gardenTree?.userData) {
+      const tu = this.gardenTree.userData;
+      if (tu.auraRing) tu.auraRing.rotation.z = t * 0.42;
+      if (tu.orbitGroup) tu.orbitGroup.rotation.y = t * 0.55;
+      if (tu.crownHalo) tu.crownHalo.rotation.z = -t * 0.75;
+      if (tu.orbs) {
+        for (const o of tu.orbs) {
+          o.position.y = o.userData.baseY + Math.sin(t * 2.2 + o.userData.phase) * 0.28;
+          o.rotation.y = t * 2.4;
+        }
+      }
+    }
+    if (this.petSanctuaryPedestal?.userData?.ring) {
+      this.petSanctuaryPedestal.userData.ring.rotation.z = -t * 0.65;
+    }
+    for (const ff of this.gardenFireflies) {
+      ff.mesh.position.x = ff.bx + Math.sin(t * 0.9 + ff.phase) * 0.65;
+      ff.mesh.position.y = ff.by + Math.sin(t * 1.8 + ff.phase * 1.3) * 0.35;
+      ff.mesh.position.z = ff.bz + Math.cos(t * 0.8 + ff.phase) * 0.65;
+      ff.mesh.rotation.y = t * 2.5;
+    }
+    for (const pEntry of this.petNpcs.values()) {
+      const pm = pEntry.model;
+      if (!pm) continue;
+      if (pm.lockedStatue) {
+        if (pm.group?.userData?.sealRing) pm.group.userData.sealRing.rotation.z = -t * 0.55;
+      } else {
+        if (pm.ring) pm.ring.rotation.z = t * 0.55;
+        if (pm.bodyGroup) {
+          const fly = PETS_DATA[pEntry.id]?.flying;
+          pm.bodyGroup.position.y = fly
+            ? 0.24 + Math.sin(t * 3.8 + pEntry.phase) * 0.11
+            : Math.sin(t * 2.6 + pEntry.phase) * 0.04;
+        }
+        if (pm.wingL && pm.wingR) {
+          const fl = Math.sin(t * 9.5 + pEntry.phase) * 0.48;
+          pm.wingL.rotation.z = fl;
+          pm.wingR.rotation.z = -fl;
+        }
+        if (pm.tailPivot) pm.tailPivot.rotation.y = Math.sin(t * 6.5 + pEntry.phase) * 0.5;
+        if (pm.treeHalo) pm.treeHalo.rotation.z = t * 1.8;
+      }
     }
 
     // 3) Animate Portals, Difficulty Pedestal, Tower Obelisk & Prayer Statue
@@ -1271,12 +1709,9 @@ export class PantheonLobby {
       if (this.forgerStation.mesh.userData.glow) this.forgerStation.mesh.userData.glow.rotation.z = -t * 0.3;
     }
 
-    // 5) Merchant gentle bob + side arch veil shimmer
+    // 5) Merchant gentle bob + East expansion arch veil shimmer
     if (this.merchantNpc?.mesh) {
       this.merchantNpc.mesh.position.y = 0.03 + Math.sin(t * 2.2) * 0.03;
-    }
-    if (this.archGarden?.mesh?.userData?.veil) {
-      this.archGarden.mesh.userData.veil.material.opacity = 0.18 + Math.sin(t * 2.2) * 0.06;
     }
     if (this.archGallery?.mesh?.userData?.veil) {
       this.archGallery.mesh.userData.veil.material.opacity = 0.18 + Math.cos(t * 2.2) * 0.06;

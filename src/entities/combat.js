@@ -134,6 +134,7 @@ export class CombatSystem {
           isRocket: false,
           isTracer: false,
           leavesEmbers: false,
+          burnDuration: 0,
           frostStacks: 0,
           poisonDuration: 0,
           shockStacks: 0,
@@ -174,6 +175,7 @@ export class CombatSystem {
         p.isRocket = Boolean(cfg.isRocket);
         p.isTracer = Boolean(cfg.isTracer);
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
+        p.burnDuration = cfg.burnDuration ?? 0;
         p.frostStacks = cfg.frostStacks ?? 0;
         p.poisonDuration = cfg.poisonDuration ?? 0;
         p.shockStacks = cfg.shockStacks ?? 0;
@@ -223,6 +225,7 @@ export class CombatSystem {
         p.isRocket = false;
         p.isTracer = false;
         p.leavesEmbers = false;
+        p.burnDuration = 0;
         p.frostStacks = 0;
         p.poisonDuration = 0;
         p.shockStacks = 0;
@@ -1661,7 +1664,7 @@ export class CombatSystem {
       color,
       destroyCrates: true,
       leavesEmbers: Boolean(p.leavesEmbers),
-      applyBurnDuration: p.leavesEmbers ? 3.5 : 0,
+      applyBurnDuration: p.burnDuration > 0 ? p.burnDuration : p.leavesEmbers ? 3.5 : 0,
       emberDuration: 3.4,
       critChance: p.critChance,
       critMult: p.critMult,
@@ -1866,6 +1869,10 @@ export class CombatSystem {
             if (applyShockStacks > 0 && c.applyShock) c.applyShock(applyShockStacks, {}, this.game);
           }
         }
+      }
+      const pet = this.game.pet;
+      if (pet && pet.isTargetable() && damage > 0 && dist2D(x, z, pet.x, pet.z) <= radius + pet.radius * 0.85) {
+        pet.takeHit(this.game, 1);
       }
       if (isEnemy && !hitsAll) {
         if (leavesEmbers) {
@@ -5008,6 +5015,13 @@ export class CombatSystem {
                 break;
               }
             }
+          }
+        }
+        // Enemy/Boss/Trap bullet vs Companion Pet (Option B tactical HP -> enters unique Rest Form at 0 HP!)
+        const pet = this.game.pet;
+        if (!consumed && pet && pet.isTargetable() && dist2D(p.x, p.z, pet.x, pet.z) <= p.radius + pet.radius * 0.85) {
+          if (pet.takeHit(this.game, 1)) {
+            consumed = true;
           }
         }
         // Trap darts, 6-way Ice Shards (hitsAll), and Poisoned Enemy Friendly-Fire shots (hitsEnemies)

@@ -26,6 +26,7 @@ export class HUDManager {
     this.elShText = document.getElementById('hud-shield-text');
     this.elManaFill = document.getElementById('hud-mana-fill');
     this.elManaText = document.getElementById('hud-mana-text');
+    this.elPetChip = document.getElementById('hud-pet-chip');
     this.elStatusStrip = document.getElementById('hud-status-strip');
     this.elBlessingsStrip = document.getElementById('hud-blessings-strip');
 
@@ -69,6 +70,7 @@ export class HUDManager {
 
     this._lastMaxHp = -1;
     this._lastMaxShield = -1;
+    this._lastPetSig = '__init__';
     this._lastStatusSig = '__init__';
     this._lastBlessingSig = '__init__';
     this._lastWeaponPreviewSig = '';
@@ -269,7 +271,8 @@ export class HUDManager {
     this.elManaFill.style.width = `${manaPct}%`;
     this.elManaText.textContent = `${Math.floor(player.mana)}`;
 
-    // Active Elemental Status Chips & Run Blessings strip
+    // Companion Pet Status Chip, Elemental Status Chips & Run Blessings strip
+    this._syncPetChip();
     this._syncStatuses(player);
     this._syncBlessings(player.blessings || []);
 
@@ -844,6 +847,38 @@ export class HUDManager {
         ctx.fillStyle = iconCol;
         ctx.fillText(icon, pt.x, pt.y + 0.5);
       }
+    }
+  }
+
+  _syncPetChip() {
+    if (!this.elPetChip) return;
+    const pet = this.game.pet;
+    const inRun = this.game.state !== 'LOBBY' && this.game.state !== 'LOBBY_MODAL';
+    if (!pet || !pet.isActive() || !inRun) {
+      if (this._lastPetSig !== 'hidden') {
+        this._lastPetSig = 'hidden';
+        this.elPetChip.classList.add('hidden');
+      }
+      return;
+    }
+
+    const sig = `${pet.petId}_${pet.hp}_${pet.maxHp}_${pet.resting ? 1 : 0}_${pet.treeAwakened ? 1 : 0}`;
+    if (sig === this._lastPetSig) return;
+    this._lastPetSig = sig;
+
+    this.elPetChip.classList.remove('hidden');
+    this.elPetChip.classList.toggle('resting', pet.resting);
+    if (pet.resting) {
+      this.elPetChip.innerHTML = `
+        <span>${pet.def.restIcon} ${pet.def.name}</span>
+        <span class="hud-pet-rest-tag">Descansando · Próx. sala</span>
+      `;
+    } else {
+      const hearts = '♥'.repeat(Math.max(0, pet.hp)) + '♡'.repeat(Math.max(0, pet.maxHp - pet.hp));
+      this.elPetChip.innerHTML = `
+        <span>${pet.def.icon} ${pet.def.name}${pet.treeAwakened ? ' 🌳' : ''}</span>
+        <span class="hud-pet-hp">${hearts}</span>
+      `;
     }
   }
 }

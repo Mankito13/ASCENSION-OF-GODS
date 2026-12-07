@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261207f" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261207g" />
   <script type="importmap">
     {
       "imports": {
@@ -195,6 +195,7 @@
           <button id="btn-lobby-overview" class="btn btn-ghost btn-lobby-mini hidden" title="Volver a vista panorámica para elegir otro Dios">
             👥 Cambiar Dios
           </button>
+          <span id="lobby-active-pet-pill" class="lobby-pet-pill hidden" title="Mascota acompañándote actualmente">🐾 Sin Mascota</span>
         </div>
 
         <div class="lobby-top-right">
@@ -320,6 +321,7 @@
           <span class="hud-gold-chip" title="Monedas de Incursión — Solo para el Mercader (se reinician al finalizar)">🪙 <strong id="hud-run-gold">0</strong> <small class="hud-curr-tag">ORO DE INCURSIÓN</small></span>
         </div>
 
+        <div id="hud-pet-chip" class="hud-pet-chip hidden" aria-label="Estado de la mascota compañera"></div>
         <div id="hud-status-strip" class="hud-status-strip hidden" aria-label="Estados elementales activos"></div>
         <div id="hud-blessings-strip" class="hud-blessings-strip hidden" aria-label="Bendiciones activas"></div>
       </div>
@@ -722,6 +724,70 @@
       </div>
     </div>
 
+    <!-- LOBBY MODAL 6: PET GARDEN SANCTUARY (INSPECT, AWAKEN STATUES 1000 ◈, LV.1-5 UPGRADES & EQUIP) -->
+    <div id="modal-pet-garden" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal pet-garden-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow pet-eyebrow">🌿 JARDÍN DE MASCOTAS DEL PANTEÓN 🐾</span>
+          <h2>SANTUARIO DE MASCOTAS</h2>
+          <p id="pet-garden-active-banner" class="chest-drop-note">Mascota acompañándote: Ninguna equipada</p>
+        </div>
+
+        <div id="pet-garden-tabs" class="pet-garden-tabs"></div>
+
+        <div id="pet-garden-detail" class="pet-garden-detail">
+          <div class="pet-detail-head">
+            <div>
+              <h3 id="pet-detail-name">🔥 PIROFÉNIX</h3>
+              <span id="pet-detail-role" class="pet-detail-role">Ofensiva Ligera · Fuego</span>
+            </div>
+            <span id="pet-detail-badge" class="forger-status-pill">🔒 Estatua Sellada</span>
+          </div>
+          <p id="pet-detail-quote" class="lobby-god-quote"></p>
+
+          <div id="pet-detail-stats" class="pet-stats-grid"></div>
+
+          <div class="pet-detail-kits">
+            <p class="kit-line"><strong class="kit-lead">Ataque.</strong> <span id="pet-detail-attack"></span></p>
+            <p class="kit-line"><strong class="kit-lead">Apoyo.</strong> <span id="pet-detail-passive"></span></p>
+            <p class="kit-line"><strong class="kit-lead">Modo Descanso.</strong> <span id="pet-detail-rest"></span></p>
+            <p class="kit-line pet-tree-preview"><strong class="kit-lead">🌳 Despertar del Árbol (Nv.5).</strong> <span id="pet-detail-tree"></span></p>
+          </div>
+
+          <div id="pet-detail-milestones" class="prog-milestones pet-milestones"></div>
+          <div id="pet-tree-hint" class="lobby-forger-hint pet-tree-hint hidden"></div>
+        </div>
+
+        <div class="pet-garden-actions">
+          <button id="btn-pet-awaken" class="btn btn-ascend hidden">
+            <span>⚡ Despertar Estatua</span>
+            <span class="cost-chip">◈ 1000</span>
+          </button>
+          <button id="btn-pet-upgrade" class="btn btn-upgrade hidden">
+            <span id="btn-pet-upgrade-text">⬆ Mejorar a Nv.2</span>
+            <span id="btn-pet-upgrade-cost" class="cost-chip">◈ 120</span>
+          </button>
+          <button id="btn-pet-equip" class="btn btn-primary hidden">🐾 Equipar Mascota</button>
+          <button id="btn-pet-garden-close" class="btn btn-ghost">Salir [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 7: COLOSSAL MYSTICAL SACRED TREE (LV.5 ULTIMATE REST ABILITY AWAKENING) -->
+    <div id="modal-pet-tree" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal pet-tree-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow pet-tree-eyebrow">🌳 ÁRBOL SAGRADO DEL DESPERTAR ✨</span>
+          <h2>MAGIA ANCESTRAL DEL JARDÍN</h2>
+          <p class="chest-drop-note">Cuando una mascota alcanza el Nivel 5, el Árbol Sagrado puede despertar una habilidad única al entrar en Modo Descanso.</p>
+        </div>
+        <div id="pet-tree-cards" class="pet-tree-cards"></div>
+        <div class="altar-modal-actions">
+          <button id="btn-pet-tree-close" class="btn btn-ghost">Regresar al Jardín [Esc]</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ADAPTIVE TOUCH CONTROLS (shown only on touch devices) -->
     <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
       <div id="touch-move-zone" class="touch-stick-zone left">
@@ -738,6 +804,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261207f"></script>
+  <script type="module" src="./src/main.js?v=20261207g"></script>
 </body>
 </html>

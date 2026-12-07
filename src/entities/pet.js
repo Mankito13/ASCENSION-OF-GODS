@@ -1,0 +1,593 @@
+// Mythic Companion Pet entity: follows the God in the Lobby & dungeon runs, performs slow balanced
+// support attacks, uses Option B tactical HP (3-5 hits) -> unique resting form until next room,
+// and triggers its Lv.5 Mystical Sacred Tree Awakening ability upon entering Rest Mode!
+
+import * as THREE from 'three';
+import { PETS_DATA, getPetStatsAtLevel } from '../data/pets.js';
+import { GAME_STATES } from '../core/constants.js';
+import { createPetModel, setHitFlash } from './models.js';
+import { dist2D, angleBetween, angleDiff } from '../core/math.js';
+import { isSharedResource } from '../core/geometry.js';
+
+export class PetCompanion {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    this.scene.add(this.group);
+
+    this.active = false;
+    this.petId = null;
+    this.level = 1;
+    this.treeAwakened = false;
+    this.def = null;
+    this.stats = null;
+    this.model = null;
+
+    this.x = 0;
+    this.z = 0;
+    this.radius = 0.44;
+    this.facingAngle = 0;
+    this.animTime = 0;
+
+    // Option B Tactical HP & Rest Mode
+    this.maxHp = 3;
+    this.hp = 3;
+    this.resting = false;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+
+    // Slow tactical attack & passive cooldowns
+    this.attackCooldown = 1.6;
+    this.blockCooldown = 0;
+    this.lungeState = null; // For Cerberito's melee lunge
+    this.attackAnimTimer = 0;
+  }
+
+  isActive() {
+    return this.active && Boolean(this.petId);
+  }
+
+  isTargetable() {
+    return this.active && !this.resting && this.hp > 0;
+  }
+
+  clear() {
+    this.active = false;
+    this.petId = null;
+    this.def = null;
+    this.stats = null;
+    this.resting = false;
+    this.lungeState = null;
+    this.group.visible = false;
+    this._disposeModel();
+  }
+
+  _disposeModel() {
+    if (!this.model) return;
+    const root = this.model.root;
+    this.group.remove(root);
+    root.traverse((obj) => {
+      if (obj.isMesh && !obj.userData?.isOutline) {
+        if (obj.geometry && !isSharedResource(obj.geometry)) obj.geometry.dispose?.();
+        if (obj.material && !Array.isArray(obj.material) && !isSharedResource(obj.material)) {
+          obj.material.dispose?.();
+        }
+      }
+    });
+    this.model = null;
+  }
+
+  initForCompanion(petId, level = 1, treeAwakened = false, startX = 0, startZ = 0) {
+    if (!petId || !PETS_DATA[petId]) {
+      this.clear();
+      return;
+    }
+
+    this._disposeModel();
+    this.active = true;
+    this.petId = petId;
+    this.level = level;
+    this.treeAwakened = Boolean(treeAwakened);
+    this.def = PETS_DATA[petId];
+    this.stats = getPetStatsAtLevel(petId, level, this.treeAwakened);
+
+    this.maxHp = this.stats.hp;
+    this.hp = this.maxHp;
+    this.resting = false;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+    this.attackCooldown = Math.min(2.0, this.stats.cooldown * 0.45);
+    this.blockCooldown = 0;
+    this.lungeState = null;
+    this.attackAnimTimer = 0;
+    this.animTime = 0;
+
+    this.x = startX - 1.35;
+    this.z = startZ + 0.85;
+    this.facingAngle = 0;
+
+    this.model = createPetModel(petId, level, this.treeAwakened);
+    this.group.add(this.model.root);
+    this.group.position.set(this.x, 0, this.z);
+    this.group.visible = true;
+    this._syncHpBar();
+  }
+
+  /**
+   * Called on entering any new dungeon room, floor, or returning to Lobby:
+   * wakes up a resting pet at full HP beside the God!
+   */
+  onRoomEnter(playerX, playerZ, arena = null, game = null) {
+    if (!this.active || !this.model) return;
+    const wasResting = this.resting;
+    this.resting = false;
+    this.hp = this.maxHp;
+    this.invulnTimer = 0.5;
+    this.lungeState = null;
+    this.attackCooldown = Math.min(this.stats.cooldown * 0.5, 2.2);
+
+    this.model.activeGroup.visible = true;
+    this.model.restGroup.visible = false;
+    this._syncHpBar();
+
+    this.x = playerX - 1.35;
+    this.z = playerZ + 0.85;
+    if (arena && arena.resolveEntityCollision) {
+      arena.resolveEntityCollision(this, this.radius);
+    }
+    this.group.position.set(this.x, 0, this.z);
+    this.group.visible = true;
+
+    if (wasResting && game) {
+      game.combat.spawnShockwave(this.x, this.z, 2.0, this.stats.hex, 0.34);
+      game.combat.spawnParticles(this.x, 0.8, this.z, this.stats.hex, 12, 4.6, 0.9);
+      game.spawnFloatingText(this.x, 1.9, this.z, `${this.def.icon} ¡DESPIERTO!`, 'heal');
+    }
+  }
+
+  _syncHpBar() {
+    if (!this.model?.hpFill) return;
+    const ratio = Math.max(0.001, this.hp / Math.max(1, this.maxHp));
+    this.model.hpFill.scale.x = ratio;
+    this.model.hpFill.position.x = -(1 - ratio) * 0.39;
+    this.model.hpFill.material.color.setHex(
+      ratio > 0.55 ? 0x52f29b : ratio > 0.25 ? 0xffd15c : 0xff5a5f
+    );
+  }
+
+  /**
+   * Option B Tactical Damage: takes 1 discrete hit (invulnerable in Lobby!).
+   * Dropping to 0 HP transforms the pet into its unique Resting Form until the next room,
+   * and triggers its Lv.5 Mystical Sacred Tree Awakening ability if unlocked!
+   */
+  takeHit(game, hits = 1) {
+    if (!this.isTargetable() || this.invulnTimer > 0) return false;
+    if (game && game.state === GAME_STATES.LOBBY) return false; // Safe inside Pantheon Lobby
+
+    this.hp = Math.max(0, this.hp - hits);
+    this.invulnTimer = 0.72;
+    this.hitFlashTimer = 0.14;
+    if (this.model?.bodyGroup) setHitFlash(this.model.bodyGroup, true);
+    this._syncHpBar();
+
+    if (game) {
+      game.sound.playHit();
+      game.combat.spawnParticles(this.x, 0.7, this.z, this.stats.hex, 8, 4.2, 0.8);
+    }
+
+    if (this.hp <= 0) {
+      this._enterRestMode(game);
+    }
+    return true;
+  }
+
+  _enterRestMode(game) {
+    this.resting = true;
+    this.lungeState = null;
+    if (this.model) {
+      this.model.activeGroup.visible = false;
+      this.model.restGroup.visible = true;
+      this.model.hpBg.visible = false;
+      setHitFlash(this.model.bodyGroup, false);
+    }
+
+    if (game) {
+      game.combat.spawnShockwave(this.x, this.z, 2.2, this.stats.hex, 0.36);
+      game.combat.spawnParticles(this.x, 0.6, this.z, this.stats.hex, 14, 5.2, 0.95);
+      game.spawnFloatingText(
+        this.x,
+        1.95,
+        this.z,
+        `${this.def.restIcon} ${this.def.restFormName.toUpperCase()}`,
+        'info'
+      );
+      if (this.treeAwakened) {
+        this._triggerTreeRestAbility(game);
+      }
+    }
+  }
+
+  /**
+   * Lv.5 Mystical Sacred Tree Awakening — triggers an impactful signature ability the instant the pet rests!
+   */
+  _triggerTreeRestAbility(game) {
+    const player = game.player;
+    const arena = game.getActiveArena ? game.getActiveArena() : game.dungeon;
+    const targets = game.combat._getAllLivingTargets();
+
+    if (this.petId === 'pyrophoenix') {
+      // 🔥 Eclosión Fénix: giant fiery explosion around the Phoenix Egg!
+      game.sound.playExplosion(true);
+      game.addShake(0.42);
+      game.combat.explodeArea({
+        x: this.x,
+        z: this.z,
+        radius: 4.2,
+        damage: 58,
+        stunDuration: 0.45,
+        knockback: 3.5,
+        color: 0xff7b29,
+        destroyCrates: true,
+        ascendedFx: true,
+        applyBurnDuration: 3.5,
+        critChance: 0.25,
+        critMult: 1.75,
+      });
+      game.spawnFloatingText(this.x, 2.55, this.z, '🥚🔥 ¡ECLOSIÓN FÉNIX!', 'crit');
+    } else if (this.petId === 'aureowl') {
+      // 🦉 Lluvia de Sabiduría: +35 Mana, +2 Shock pulse, vacuum ALL Gold & Mana pickups in the room!
+      game.sound.playDivineForgeBolt(false);
+      game.combat.spawnShockwave(this.x, this.z, 4.8, 0x4cc9f0, 0.48);
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0x63e6be, 24, 6.8, 1.15);
+      if (player && player.alive) {
+        player.addMana(35);
+      }
+      for (const t of targets) {
+        if (!t.alive) continue;
+        if (dist2D(this.x, this.z, t.x, t.z) <= 4.8 + t.radius) {
+          game.combat.damageTarget(t, 26, 0.15, 1.6, null, 1.0, false);
+          if (t.alive && t.applyShock) t.applyShock(2, {}, game);
+        }
+      }
+      // Pull every Gold & Mana pickup in the room straight to the God!
+      const pickups = game.combat.pickupPool.active;
+      for (let i = 0; i < pickups.length; i++) {
+        const pk = pickups[i];
+        if (pk.kind === 'gold' || pk.kind === 'mana') {
+          pk.x = player.x + (Math.random() - 0.5) * 0.4;
+          pk.z = player.z + (Math.random() - 0.5) * 0.4;
+        }
+      }
+      game.spawnFloatingText(this.x, 2.55, this.z, '🦉✨ ¡LLUVIA DE SABIDURÍA! +35✦', 'mana');
+    } else if (this.petId === 'chelonio') {
+      // 🐢 Égida Glacial: frost nova + strong knockback + +2 Frost + restores +1 Shield to the God!
+      game.sound.playFreeze();
+      game.addShake(0.32);
+      game.combat.spawnShockwave(this.x, this.z, 4.5, 0x7ef5ff, 0.46);
+      game.combat.spawnParticles(this.x, 0.9, this.z, 0xb8f8ff, 24, 6.6, 1.15);
+      if (player && player.alive) {
+        player.healShield(1);
+      }
+      for (const t of targets) {
+        if (!t.alive) continue;
+        const d = dist2D(this.x, this.z, t.x, t.z);
+        if (d <= 4.5 + t.radius) {
+          game.combat.damageTarget(t, 36, 0.15, 1.6, null, 1.0, false);
+          if (t.alive && t.applyFrost) t.applyFrost(2, {}, game);
+          if (t.alive && !t.isBoss && t.applyKnockback) {
+            t.applyKnockback(t.x - this.x, t.z - this.z, 4.2, arena, game);
+          }
+        }
+      }
+      game.spawnFloatingText(this.x, 2.55, this.z, '🛡️❄️ ¡ÉGIDA GLACIAL! +1 ESCUDO', 'shield');
+    } else {
+      // 🐺 Aullido del Inframundo: AoE stun + knockback + +22% speed & fire rate buff to God!
+      game.sound.playAbilityCast();
+      game.addShake(0.38);
+      game.combat.spawnShockwave(this.x, this.z, 4.5, 0xc77dff, 0.46);
+      game.combat.spawnParticles(this.x, 0.9, this.z, 0xff5a7a, 24, 7.0, 1.15);
+      if (player && player.alive) {
+        player.petHasteTimer = Math.max(player.petHasteTimer || 0, 3.5);
+      }
+      for (const t of targets) {
+        if (!t.alive) continue;
+        const d = dist2D(this.x, this.z, t.x, t.z);
+        if (d <= 4.5 + t.radius) {
+          game.combat.damageTarget(t, 46, 0.2, 1.7, null, 1.0, false);
+          if (t.alive) {
+            t.stunTimer = Math.max(t.stunTimer || 0, 1.5);
+            if (!t.isBoss && t.applyKnockback) {
+              t.applyKnockback(t.x - this.x, t.z - this.z, 3.8, arena, game);
+            }
+          }
+        }
+      }
+      game.spawnFloatingText(this.x, 2.55, this.z, '🐺⚡ ¡AULLIDO DEL INFRAMUNDO!', 'crit');
+    }
+  }
+
+  update(dt, player, arena, targets, game) {
+    if (!this.active || !this.model || !player) return;
+
+    this.animTime += dt;
+    const t = this.animTime;
+
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.blockCooldown > 0) this.blockCooldown = Math.max(0, this.blockCooldown - dt);
+    if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      if (this.hitFlashTimer <= 0 && this.model.bodyGroup) {
+        setHitFlash(this.model.bodyGroup, false);
+      }
+    }
+
+    // Resting state: stays safely in its unique Resting Form until next room!
+    if (this.resting) {
+      this.model.activeGroup.visible = false;
+      this.model.restGroup.visible = true;
+      this.model.hpBg.visible = false;
+      const pulse = 1.0 + Math.sin(t * 3.4) * 0.055;
+      this.model.restGroup.scale.set(pulse, 1.0 + Math.cos(t * 3.4) * 0.04, pulse);
+      if (this.model.restGroup.userData.restRing) {
+        this.model.restGroup.userData.restRing.rotation.z = t * 0.7;
+      }
+      this.group.position.set(this.x, 0, this.z);
+      return;
+    }
+
+    const inLobby = game.state === GAME_STATES.LOBBY;
+
+    // Show compact HP bar only during dungeon runs (and billboard it to camera)
+    this.model.hpBg.visible = !inLobby && player.alive;
+    if (this.model.hpBg.visible && game.camera) {
+      this.model.hpBg.lookAt(game.camera.position);
+    }
+
+    // Passive 1: Aureobúho auto-collects nearby Gold & Mana pickups!
+    if (this.petId === 'aureowl' && !inLobby && player.alive && this.stats.pickupRadius > 0) {
+      const pickups = game.combat.pickupPool.active;
+      const pullR = this.stats.pickupRadius;
+      for (let i = 0; i < pickups.length; i++) {
+        const pk = pickups[i];
+        if (pk.kind !== 'gold' && pk.kind !== 'mana') continue;
+        const dPet = dist2D(this.x, this.z, pk.x, pk.z);
+        const dPlayer = dist2D(player.x, player.z, pk.x, pk.z);
+        if (dPet <= pullR || dPlayer <= pullR) {
+          const ang = angleBetween(pk.x, pk.z, player.x, player.z);
+          pk.x += Math.cos(ang) * 14.5 * dt;
+          pk.z += Math.sin(ang) * 14.5 * dt;
+        }
+      }
+    }
+
+    // Passive 2: Quelonio periodically intercepts & destroys 1 incoming enemy projectile!
+    if (this.petId === 'chelonio' && !inLobby && this.blockCooldown <= 0) {
+      const projs = game.combat.projectilePool.active;
+      for (let i = projs.length - 1; i >= 0; i--) {
+        const pr = projs[i];
+        if (pr.fromPlayer) continue;
+        if (dist2D(this.x, this.z, pr.x, pr.z) <= 1.55 + (pr.radius || 0.2)) {
+          this.blockCooldown = this.stats.blockCooldown;
+          game.sound.playShieldRegen();
+          game.combat.spawnShockwave(this.x, this.z, 1.6, 0x7ef5ff, 0.26);
+          game.combat.spawnParticles(pr.x, 0.7, pr.z, 0xb8f8ff, 8, 4.5, 0.8);
+          game.spawnFloatingText(this.x, 1.85, this.z, '🛡️ ¡BLOQUEO!', 'shield');
+          game.combat.projectilePool.releaseAt(i);
+          break;
+        }
+      }
+    }
+
+    // Check enemy contact hit in dungeon (so melee enemies can challenge Option B HP cleanly)
+    if (!inLobby && this.invulnTimer <= 0 && targets && targets.length > 0) {
+      for (const e of targets) {
+        if (!e.alive || e.isTrainingDummy) continue;
+        if (dist2D(this.x, this.z, e.x, e.z) <= this.radius + (e.radius || 0.55) * 0.85) {
+          if (this.takeHit(game, 1)) break;
+        }
+      }
+      if (this.resting) return;
+    }
+
+    // Pick valid nearest target (strictly respecting Lobby Training Dummy proximity!)
+    let bestTarget = null;
+    let bestDist = this.stats.range;
+    if (targets && targets.length > 0) {
+      for (const trg of targets) {
+        if (!trg || !trg.alive) continue;
+        if (trg.isTrainingDummy) {
+          const eng = trg.engageRadius || 5.6;
+          if (dist2D(player.x, player.z, trg.x, trg.z) > eng) continue;
+        }
+        const d = dist2D(this.x, this.z, trg.x, trg.z);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestTarget = trg;
+        }
+      }
+    }
+
+    // Movement: either executing Cerberito's quick lunge OR smoothly following beside the God!
+    let moved = false;
+    if (this.lungeState) {
+      const ls = this.lungeState;
+      ls.timer += dt;
+      const dx = ls.tx - this.x;
+      const dz = ls.tz - this.z;
+      const d = Math.hypot(dx, dz);
+      const lungeSpd = 15.5;
+      if (d > 0.75 && ls.timer < 0.45) {
+        this.x += (dx / d) * lungeSpd * dt;
+        this.z += (dz / d) * lungeSpd * dt;
+        this.facingAngle = Math.atan2(dz, dx);
+        moved = true;
+      } else {
+        // Strike target on arrival!
+        const trg = ls.target;
+        if (trg && trg.alive && dist2D(this.x, this.z, trg.x, trg.z) <= 1.85 + (trg.radius || 0.5)) {
+          game.sound.playMelee();
+          game.combat.damageTarget(trg, this.stats.damage, 0.14, 1.65, null, 1.0, false);
+          game.combat.spawnShockwave(trg.x, trg.z, 1.5, this.stats.hex, 0.24);
+          game.combat.spawnParticles(trg.x, 0.8, trg.z, this.stats.hex, 8, 4.6, 0.85);
+          if (trg.alive) {
+            if (!trg.isBoss && trg.applyKnockback) {
+              trg.applyKnockback(trg.x - this.x, trg.z - this.z, this.stats.knockback, arena, game);
+            }
+            if (this.stats.appliesElement) {
+              trg.stunTimer = Math.max(trg.stunTimer || 0, 0.65);
+              if (trg.applyPoison) trg.applyPoison(3.0, game);
+            }
+          }
+        }
+        this.lungeState = null;
+        this.attackAnimTimer = 0.24;
+      }
+    } else {
+      // Smooth companion orbit offset behind/beside the God
+      const sideAng = (player.facingAngle || 0) + Math.PI * 0.76;
+      const desiredX = player.x + Math.cos(sideAng) * 1.68;
+      const desiredZ = player.z + Math.sin(sideAng) * 1.68;
+      const dFollow = dist2D(this.x, this.z, desiredX, desiredZ);
+
+      if (dFollow > 0.35) {
+        const followSpd = Math.min(13.5, Math.max(5.2, dFollow * 4.4));
+        const ang = angleBetween(this.x, this.z, desiredX, desiredZ);
+        this.x += Math.cos(ang) * Math.min(dFollow, followSpd * dt);
+        this.z += Math.sin(ang) * Math.min(dFollow, followSpd * dt);
+        const diff = angleDiff(this.facingAngle, bestTarget ? angleBetween(this.x, this.z, bestTarget.x, bestTarget.z) : ang);
+        this.facingAngle += diff * Math.min(1, dt * 10);
+        moved = true;
+      } else if (bestTarget) {
+        const ang = angleBetween(this.x, this.z, bestTarget.x, bestTarget.z);
+        this.facingAngle += angleDiff(this.facingAngle, ang) * Math.min(1, dt * 10);
+      }
+
+      // Snap closer if somehow separated across a teleport/bridge
+      if (dist2D(this.x, this.z, player.x, player.z) > 10.5) {
+        this.x = desiredX;
+        this.z = desiredZ;
+      }
+    }
+
+    if (arena && arena.resolveEntityCollision) {
+      arena.resolveEntityCollision(this, this.radius);
+    }
+
+    // Slow Balanced Support Attack trigger!
+    if (this.attackCooldown <= 0 && bestTarget && !this.lungeState) {
+      this._performAttack(bestTarget, player, arena, game);
+    }
+
+    // Procedural Animations (bobbing, wing flaps, tail wag, Lv.5 shimmer & Tree Halo spin)
+    this.group.position.set(this.x, 0, this.z);
+    this.model.activeGroup.rotation.y = Math.atan2(Math.cos(this.facingAngle), Math.sin(this.facingAngle));
+
+    const bob = this.stats.flying
+      ? 0.28 + Math.sin(t * 4.2) * 0.11
+      : moved
+      ? Math.abs(Math.sin(t * 11.5)) * 0.14
+      : Math.sin(t * 2.8) * 0.03;
+    const attackKick = this.attackAnimTimer > 0 ? Math.sin((this.attackAnimTimer / 0.24) * Math.PI) * 0.22 : 0;
+    this.model.bodyGroup.position.set(0, bob, attackKick);
+
+    if (this.model.wingL && this.model.wingR) {
+      const flap = Math.sin(t * (this.petId === 'pyrophoenix' ? 12.5 : 8.5)) * 0.52;
+      this.model.wingL.rotation.z = flap;
+      this.model.wingR.rotation.z = -flap;
+    }
+    if (this.model.tailPivot) {
+      this.model.tailPivot.rotation.y = Math.sin(t * (moved ? 14 : 6.5)) * 0.55;
+    }
+    if (this.model.treeHalo) {
+      this.model.treeHalo.rotation.z = t * 1.9;
+    }
+  }
+
+  _performAttack(target, player, arena, game) {
+    this.attackCooldown = this.stats.cooldown;
+    this.attackAnimTimer = 0.24;
+    const ang = angleBetween(this.x, this.z, target.x, target.z);
+    this.facingAngle = ang;
+
+    if (this.petId === 'pyrophoenix') {
+      // 🔥 Pirofénix: glowing ember fireball that explodes in a small area (+ Burn 2.0s at Lv.4+)
+      game.sound.playBombLaunch();
+      const spd = 15.5;
+      game.combat.spawnProjectile({
+        x: this.x + Math.cos(ang) * 0.45,
+        z: this.z + Math.sin(ang) * 0.45,
+        vx: Math.cos(ang) * spd,
+        vz: Math.sin(ang) * spd,
+        radius: 0.26,
+        life: this.stats.range / spd,
+        fromPlayer: true,
+        damage: this.stats.damage,
+        critChance: 0.12,
+        critMult: 1.65,
+        explosiveRadius: this.stats.blastRadius,
+        blastKnockback: 0.9,
+        leavesEmbers: false,
+        burnDuration: this.stats.appliesElement ? 2.0 : 0,
+        color: 0xff7b29,
+        trailColor: 0xffe066,
+        ascendedFx: this.level >= 5,
+      });
+    } else if (this.petId === 'aureowl') {
+      // 🦉 Aureobúho: swift runic feather (+ Mana to player on cast/hit + Shock at Lv.4+)
+      game.sound.playBow();
+      const spd = 21.0;
+      game.combat.spawnProjectile({
+        x: this.x + Math.cos(ang) * 0.45,
+        z: this.z + Math.sin(ang) * 0.45,
+        vx: Math.cos(ang) * spd,
+        vz: Math.sin(ang) * spd,
+        radius: 0.22,
+        life: this.stats.range / spd,
+        fromPlayer: true,
+        damage: this.stats.damage,
+        critChance: 0.16,
+        critMult: 1.75,
+        shockStacks: this.stats.appliesElement ? 1 : 0,
+        color: 0x4cc9f0,
+        trailColor: 0xf2c14e,
+        ascendedFx: this.level >= 5,
+      });
+      if (player && player.alive && game.state !== GAME_STATES.LOBBY) {
+        player.addMana(this.stats.manaOnHit);
+        game.spawnFloatingText(this.x, 1.65, this.z, `+${this.stats.manaOnHit} ✦`, 'mana');
+      }
+    } else if (this.petId === 'chelonio') {
+      // 🐢 Quelonio: short defensive glacial shockwave pushing nearby foes (+ Frost at Lv.4+)
+      game.sound.playFreeze();
+      const rad = this.stats.range;
+      game.combat.spawnShockwave(this.x, this.z, rad, 0x63e6be, 0.34);
+      game.combat.spawnParticles(this.x, 0.55, this.z, 0x7ef5ff, 12, 4.8, 0.85);
+      const living = game.combat._getAllLivingTargets();
+      for (const t of living) {
+        if (!t.alive) continue;
+        if (dist2D(this.x, this.z, t.x, t.z) <= rad + t.radius) {
+          game.combat.damageTarget(t, this.stats.damage, 0.12, 1.6, null, 1.0, false);
+          if (t.alive) {
+            if (!t.isBoss && t.applyKnockback) {
+              t.applyKnockback(t.x - this.x, t.z - this.z, this.stats.knockback, arena, game);
+            }
+            if (this.stats.appliesElement && t.applyFrost) {
+              t.applyFrost(1, {}, game);
+            }
+          }
+        }
+      }
+    } else {
+      // 🐺 Cerberito: swift melee lunge toward nearest foe!
+      this.lungeState = {
+        target,
+        tx: target.x,
+        tz: target.z,
+        timer: 0,
+      };
+    }
+  }
+}

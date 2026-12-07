@@ -4797,5 +4797,583 @@ export function createLockedAlchemionStatueMesh() {
   return g;
 }
 
+// =================================================================================================
+// MYTHIC COMPANION PETS (4 LIVING 3D FORMS + 4 UNIQUE RESTING FORMS + STONE STATUES + GARDEN TREE)
+// =================================================================================================
+
+function _buildPetParts(petId, stoneMode = false) {
+  const S1 = 0x7a8492;
+  const S2 = 0x616b78;
+  const S3 = 0x939da8;
+  const S4 = 0x4b5461;
+
+  if (petId === 'pyrophoenix') {
+    const body = stoneMode ? S1 : 0xff7b29;
+    const belly = stoneMode ? S3 : 0xffcf56;
+    const dark = stoneMode ? S4 : 0xd9381e;
+    const eye = stoneMode ? 0x3b434f : 0xfff7cc;
+    const visor = stoneMode ? 0x4b5461 : 0x1e1824;
+    const coreParts = [
+      // Plump glowing phoenix torso & chest
+      { g: PRIM.ico0(), c: body, p: [0, 0.44, 0], s: [0.34, 0.30, 0.38] },
+      { g: PRIM.ico0(), c: belly, p: [0, 0.40, 0.16], s: [0.22, 0.21, 0.22] },
+      // Cute sculpted head + visor eyes + golden beak
+      { g: PRIM.box(), c: body, p: [0, 0.78, 0.12], s: [0.34, 0.28, 0.32] },
+      { g: PRIM.box(), c: visor, p: [0, 0.78, 0.26], s: [0.26, 0.12, 0.08] },
+      { g: PRIM.box(), c: eye, p: [-0.07, 0.79, 0.30], s: [0.06, 0.07, 0.03] },
+      { g: PRIM.box(), c: eye, p: [0.07, 0.79, 0.30], s: [0.06, 0.07, 0.03] },
+      { g: PRIM.cone(4), c: stoneMode ? S3 : 0xffd15c, p: [0, 0.73, 0.36], r: [Math.PI / 2, 0, 0], s: [0.08, 0.16, 0.08] },
+      // Fiery triple plume crest
+      { g: PRIM.cone(5), c: stoneMode ? S3 : 0xffe066, p: [0, 1.03, 0.10], r: [-0.25, 0, 0], s: [0.11, 0.28, 0.11] },
+      { g: PRIM.cone(5), c: dark, p: [-0.11, 0.98, 0.06], r: [-0.2, 0, 0.35], s: [0.08, 0.22, 0.08] },
+      { g: PRIM.cone(5), c: dark, p: [0.11, 0.98, 0.06], r: [-0.2, 0, -0.35], s: [0.08, 0.22, 0.08] },
+      // Swept flame tail feathers
+      { g: PRIM.cone(5), c: dark, p: [0, 0.46, -0.44], r: [-1.15, 0, 0], s: [0.13, 0.42, 0.10] },
+      { g: PRIM.cone(5), c: belly, p: [-0.13, 0.48, -0.38], r: [-1.05, 0.25, 0], s: [0.09, 0.34, 0.08] },
+      { g: PRIM.cone(5), c: belly, p: [0.13, 0.48, -0.38], r: [-1.05, -0.25, 0], s: [0.09, 0.34, 0.08] },
+    ];
+    const wingL = [
+      { g: PRIM.box(), c: dark, p: [-0.22, 0, -0.02], r: [0, 0.18, 0.15], s: [0.36, 0.08, 0.28] },
+      { g: PRIM.cone(4), c: belly, p: [-0.42, 0.03, -0.04], r: [0, 0, Math.PI / 2], s: [0.12, 0.22, 0.07] },
+    ];
+    const wingR = [
+      { g: PRIM.box(), c: dark, p: [0.22, 0, -0.02], r: [0, -0.18, -0.15], s: [0.36, 0.08, 0.28] },
+      { g: PRIM.cone(4), c: belly, p: [0.42, 0.03, -0.04], r: [0, 0, -Math.PI / 2], s: [0.12, 0.22, 0.07] },
+    ];
+    return { coreParts, wingL, wingR, wingY: 0.54, wingX: 0.22 };
+  }
+
+  if (petId === 'aureowl') {
+    const body = stoneMode ? S1 : 0xf2ead7;
+    const gold = stoneMode ? S3 : 0xf2c14e;
+    const wing = stoneMode ? S2 : 0xd6c7a9;
+    const eye = stoneMode ? 0x3b434f : 0x56f5e6;
+    const visor = stoneMode ? 0x4b5461 : 0x1b2638;
+    const coreParts = [
+      // Round marble Athena owl body
+      { g: PRIM.cyl(8, 0.26, 0.32), c: body, p: [0, 0.44, 0], s: [1.05, 0.54, 0.96] },
+      { g: PRIM.box(), c: gold, p: [0, 0.44, 0.22], s: [0.24, 0.28, 0.10] },
+      // Broad wise head + ear tufts
+      { g: PRIM.box(), c: body, p: [0, 0.80, 0.04], s: [0.44, 0.34, 0.36] },
+      { g: PRIM.box(), c: visor, p: [0, 0.80, 0.21], s: [0.34, 0.14, 0.06] },
+      { g: PRIM.box(), c: eye, p: [-0.09, 0.81, 0.25], s: [0.09, 0.09, 0.03] },
+      { g: PRIM.box(), c: eye, p: [0.09, 0.81, 0.25], s: [0.09, 0.09, 0.03] },
+      { g: PRIM.cone(4), c: gold, p: [0, 0.72, 0.28], r: [Math.PI / 2 + 0.2, 0, 0], s: [0.07, 0.13, 0.07] },
+      // Ear tufts
+      { g: PRIM.cone(4), c: gold, p: [-0.20, 1.02, 0.05], r: [0, 0, 0.32], s: [0.09, 0.20, 0.09] },
+      { g: PRIM.cone(4), c: gold, p: [0.20, 1.02, 0.05], r: [0, 0, -0.32], s: [0.09, 0.20, 0.09] },
+      // Tail feathers
+      { g: PRIM.box(), c: wing, p: [0, 0.24, -0.26], r: [0.45, 0, 0], s: [0.24, 0.08, 0.24] },
+    ];
+    const wingL = [
+      { g: PRIM.box(), c: wing, p: [-0.18, 0, -0.02], r: [0, 0.1, 0.22], s: [0.32, 0.08, 0.30] },
+      { g: PRIM.box(), c: gold, p: [-0.30, 0.01, -0.02], s: [0.10, 0.06, 0.24] },
+    ];
+    const wingR = [
+      { g: PRIM.box(), c: wing, p: [0.18, 0, -0.02], r: [0, -0.1, -0.22], s: [0.32, 0.08, 0.30] },
+      { g: PRIM.box(), c: gold, p: [0.30, 0.01, -0.02], s: [0.10, 0.06, 0.24] },
+    ];
+    return { coreParts, wingL, wingR, wingY: 0.56, wingX: 0.24 };
+  }
+
+  if (petId === 'chelonio') {
+    const shell = stoneMode ? S1 : 0xf2e8cf;
+    const gold = stoneMode ? S3 : 0xe8b648;
+    const skin = stoneMode ? S2 : 0x52c49c;
+    const crystal = stoneMode ? S3 : 0x5ef5e8;
+    const eye = stoneMode ? 0x3b434f : 0xfff4cc;
+    const visor = stoneMode ? 0x4b5461 : 0x1b2633;
+    const coreParts = [
+      // Sculpted octagonal marble-and-gold tortoise shell
+      { g: PRIM.cyl(8, 0.36, 0.46), c: shell, p: [0, 0.36, -0.02], s: [1.05, 0.34, 1.16] },
+      { g: PRIM.cyl(8, 0.48, 0.48), c: gold, p: [0, 0.22, -0.02], s: [1.06, 0.10, 1.18] },
+      // Glowing mint crystal ridge on top of shell
+      { g: PRIM.octa(), c: crystal, p: [0, 0.62, -0.04], s: [0.18, 0.26, 0.22] },
+      { g: PRIM.octa(), c: gold, p: [0, 0.54, 0.20], s: [0.09, 0.12, 0.09] },
+      // Cute jade turtle head sticking forward
+      { g: PRIM.box(), c: skin, p: [0, 0.34, 0.52], s: [0.28, 0.24, 0.30] },
+      { g: PRIM.box(), c: visor, p: [0, 0.36, 0.65], s: [0.22, 0.09, 0.06] },
+      { g: PRIM.box(), c: eye, p: [-0.06, 0.37, 0.69], s: [0.05, 0.06, 0.03] },
+      { g: PRIM.box(), c: eye, p: [0.06, 0.37, 0.69], s: [0.05, 0.06, 0.03] },
+      // 4 sturdy little legs + stubby tail
+      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [-0.32, 0.11, 0.28], s: [1, 0.22, 1] },
+      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [0.32, 0.11, 0.28], s: [1, 0.22, 1] },
+      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [-0.32, 0.11, -0.30], s: [1, 0.22, 1] },
+      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [0.32, 0.11, -0.30], s: [1, 0.22, 1] },
+      { g: PRIM.cone(4), c: skin, p: [0, 0.18, -0.58], r: [-Math.PI / 2, 0, 0], s: [0.08, 0.16, 0.08] },
+    ];
+    return { coreParts };
+  }
+
+  // 'cerberito' — Adorable 3-headed Mythic Underworld Pup!
+  const fur = stoneMode ? S1 : 0x45355e;
+  const furLight = stoneMode ? S3 : 0x674e8c;
+  const gold = stoneMode ? S3 : 0xf2c14e;
+  const eye = stoneMode ? 0x3b434f : 0xff6b8b;
+  const visor = stoneMode ? 0x4b5461 : 0x1a1524;
+  const addPupHead = (ox, oy, oz, ry) => [
+    { g: PRIM.box(), c: fur, p: [ox, oy, oz], r: [0, ry, 0], s: [0.24, 0.22, 0.24] },
+    { g: PRIM.box(), c: furLight, p: [ox, oy - 0.04, oz + 0.12], r: [0, ry, 0], s: [0.14, 0.11, 0.12] },
+    { g: PRIM.box(), c: visor, p: [ox, oy + 0.02, oz + 0.11], r: [0, ry, 0], s: [0.18, 0.08, 0.05] },
+    { g: PRIM.box(), c: eye, p: [ox - 0.05, oy + 0.02, oz + 0.14], r: [0, ry, 0], s: [0.045, 0.05, 0.02] },
+    { g: PRIM.box(), c: eye, p: [ox + 0.05, oy + 0.02, oz + 0.14], r: [0, ry, 0], s: [0.045, 0.05, 0.02] },
+    // Pointy pup ears
+    { g: PRIM.cone(4), c: furLight, p: [ox - 0.08, oy + 0.16, oz], r: [0, ry, 0.2], s: [0.06, 0.14, 0.06] },
+    { g: PRIM.cone(4), c: furLight, p: [ox + 0.08, oy + 0.16, oz], r: [0, ry, -0.2], s: [0.06, 0.14, 0.06] },
+  ];
+  const coreParts = [
+    // Sturdy pup torso + golden collar
+    { g: PRIM.box(), c: fur, p: [0, 0.34, -0.06], s: [0.44, 0.30, 0.56] },
+    { g: PRIM.box(), c: gold, p: [0, 0.42, 0.20], s: [0.48, 0.09, 0.12] },
+    // Center head + Left & Right adorable side heads!
+    ...addPupHead(0, 0.66, 0.28, 0),
+    ...addPupHead(-0.26, 0.56, 0.20, 0.28),
+    ...addPupHead(0.26, 0.56, 0.20, -0.28),
+    // 4 paws
+    { g: PRIM.box(), c: furLight, p: [-0.16, 0.11, 0.14], s: [0.12, 0.22, 0.12] },
+    { g: PRIM.box(), c: furLight, p: [0.16, 0.11, 0.14], s: [0.12, 0.22, 0.12] },
+    { g: PRIM.box(), c: furLight, p: [-0.16, 0.11, -0.24], s: [0.12, 0.22, 0.12] },
+    { g: PRIM.box(), c: furLight, p: [0.16, 0.11, -0.24], s: [0.12, 0.22, 0.12] },
+  ];
+  const tailParts = [
+    { g: PRIM.cone(4), c: stoneMode ? S3 : 0xc77dff, p: [0, 0.12, -0.14], r: [-0.9, 0, 0], s: [0.08, 0.28, 0.08] },
+  ];
+  return { coreParts, tailParts, tailPos: [0, 0.40, -0.34] };
+}
+
+function _buildPetRestGroup(petId) {
+  const g = new THREE.Group();
+  let ringHex = '#ff9f1c';
+
+  if (petId === 'pyrophoenix') {
+    // 🥚 Glowing Phoenix Egg resting on an ember bed!
+    ringHex = '#ff7b29';
+    const parts = [
+      { g: PRIM.ico1(), c: 0xffa73b, p: [0, 0.36, 0], s: [0.32, 0.44, 0.32] },
+      { g: PRIM.octa(), c: 0xffe478, p: [0, 0.40, 0.24], s: [0.11, 0.18, 0.08] },
+      { g: PRIM.octa(), c: 0xd9381e, p: [-0.18, 0.32, 0.15], s: [0.10, 0.16, 0.09] },
+      { g: PRIM.octa(), c: 0xffe478, p: [0.18, 0.34, -0.14], s: [0.10, 0.16, 0.09] },
+      { g: PRIM.cyl(8, 0.40, 0.46), c: 0x5c362c, p: [0, 0.07, 0], s: [1, 0.14, 1] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
+  } else if (petId === 'aureowl') {
+    // 🪶 Woven Rune-Feather Nest with tucked snoozing owl!
+    ringHex = '#4cc9f0';
+    const parts = [
+      { g: PRIM.cyl(10, 0.46, 0.54), c: 0xd1b072, p: [0, 0.12, 0], s: [1, 0.24, 1] },
+      { g: PRIM.cyl(8, 0.36, 0.38), c: 0xf2ead7, p: [0, 0.26, 0], s: [0.9, 0.28, 0.9] },
+      { g: PRIM.box(), c: 0x56f5e6, p: [-0.28, 0.22, 0.22], r: [0.2, 0.5, 0.3], s: [0.20, 0.05, 0.08] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0.28, 0.22, -0.18], r: [-0.2, -0.6, -0.3], s: [0.20, 0.05, 0.08] },
+      { g: PRIM.cone(4), c: 0xf2c14e, p: [0, 0.30, 0.30], r: [Math.PI / 2, 0, 0], s: [0.06, 0.10, 0.06] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
+  } else if (petId === 'chelonio') {
+    // 🛡️ Sealed Armored Marble-Gold Tortoise Shell Dome!
+    ringHex = '#63e6be';
+    const parts = [
+      { g: PRIM.cyl(8, 0.38, 0.52), c: 0xf2e8cf, p: [0, 0.24, 0], s: [1.08, 0.38, 1.18] },
+      { g: PRIM.cyl(8, 0.54, 0.54), c: 0xe8b648, p: [0, 0.08, 0], s: [1.08, 0.12, 1.18] },
+      { g: PRIM.octa(), c: 0x5ef5e8, p: [0, 0.52, 0], s: [0.20, 0.28, 0.24] },
+    ];
+    g.add(buildPartMesh(parts, 0.044));
+  } else {
+    // 💤 Curled-up 3-Headed Sleeping Cerberito Cushion!
+    ringHex = '#c77dff';
+    const parts = [
+      { g: PRIM.cyl(10, 0.46, 0.50), c: 0x45355e, p: [0, 0.16, 0], s: [1.1, 0.28, 0.96] },
+      { g: PRIM.box(), c: 0x674e8c, p: [0, 0.26, 0.26], s: [0.22, 0.16, 0.20] },
+      { g: PRIM.box(), c: 0x674e8c, p: [-0.24, 0.24, 0.14], r: [0, 0.4, 0], s: [0.20, 0.15, 0.18] },
+      { g: PRIM.box(), c: 0x674e8c, p: [0.24, 0.24, 0.14], r: [0, -0.4, 0], s: [0.20, 0.15, 0.18] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.24, 0.12], s: [0.46, 0.06, 0.08] },
+    ];
+    g.add(buildPartMesh(parts, 0.042));
+  }
+
+  const restRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.55, 1.55),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(ringHex),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  restRing.rotation.x = -Math.PI / 2;
+  restRing.position.y = 0.05;
+  g.add(restRing);
+  g.userData.restRing = restRing;
+  return g;
+}
+
+/**
+ * Living + Resting 3D Companion Pet Model with Lv.5 Golden Crown, Tree-Awakened Halo & compact HP Bar!
+ */
+export function createPetModel(petId, level = 1, treeAwakened = false) {
+  const root = new THREE.Group();
+
+  // Soft ground shadow oval
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.52, 14),
+    new THREE.MeshBasicMaterial({ color: 0x0c131d, transparent: true, opacity: 0.34, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  root.add(shadow);
+
+  const activeGroup = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  const built = _buildPetParts(petId, false);
+  bodyGroup.add(buildPartMesh(built.coreParts, 0.038));
+
+  let wingL = null;
+  let wingR = null;
+  if (built.wingL && built.wingR) {
+    wingL = new THREE.Group();
+    wingL.position.set(-built.wingX, built.wingY, 0);
+    wingL.add(buildPartMesh(built.wingL, 0.034));
+    bodyGroup.add(wingL);
+
+    wingR = new THREE.Group();
+    wingR.position.set(built.wingX, built.wingY, 0);
+    wingR.add(buildPartMesh(built.wingR, 0.034));
+    bodyGroup.add(wingR);
+  }
+
+  let tailPivot = null;
+  if (built.tailParts) {
+    tailPivot = new THREE.Group();
+    tailPivot.position.set(...built.tailPos);
+    tailPivot.add(buildPartMesh(built.tailParts, 0.032));
+    bodyGroup.add(tailPivot);
+  }
+
+  // Lv. 5 Golden Miniature Crown!
+  let crownMesh = null;
+  if (level >= 5) {
+    const cy = petId === 'chelonio' ? 0.80 : petId === 'cerberito' ? 0.86 : 1.12;
+    const cz = petId === 'chelonio' ? -0.04 : petId === 'cerberito' ? 0.28 : 0.08;
+    const crownParts = [
+      { g: PRIM.cyl(6, 0.14, 0.12), c: 0xffd15c, p: [0, 0, 0], s: [1, 0.08, 1] },
+      { g: PRIM.cone(4), c: 0xfff099, p: [0, 0.08, 0.09], s: [0.05, 0.11, 0.05] },
+      { g: PRIM.cone(4), c: 0xffe066, p: [-0.08, 0.07, -0.04], s: [0.04, 0.09, 0.04] },
+      { g: PRIM.cone(4), c: 0xffe066, p: [0.08, 0.07, -0.04], s: [0.04, 0.09, 0.04] },
+    ];
+    crownMesh = buildPartMesh(crownParts, 0.026);
+    crownMesh.position.set(0, cy, cz);
+    bodyGroup.add(crownMesh);
+  }
+
+  // Tree-Awakened Spinning Mystical Emerald-Gold Halo!
+  let treeHalo = null;
+  if (treeAwakened) {
+    treeHalo = new THREE.Group();
+    treeHalo.position.set(0, petId === 'chelonio' ? 0.62 : 0.72, -0.18);
+    const haloRing = addOutline(
+      new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 14), createToonMat(0x63e6be)),
+      0.02,
+      INK_HEX
+    );
+    treeHalo.add(haloRing);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), createToonMat(0xffd15c));
+      gem.position.set(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0);
+      treeHalo.add(gem);
+    }
+    bodyGroup.add(treeHalo);
+  }
+
+  activeGroup.add(bodyGroup);
+  root.add(activeGroup);
+
+  // Unique Resting Form (visible only when HP drops to 0 until next room!)
+  const restGroup = _buildPetRestGroup(petId);
+  restGroup.visible = false;
+  root.add(restGroup);
+
+  // Compact Floating HP Bar (for Option B tactical HP in dungeon runs)
+  const hpBg = new THREE.Group();
+  hpBg.position.set(0, 1.48, 0);
+  const bgPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 0.13),
+    new THREE.MeshBasicMaterial({ color: 0x101824, transparent: true, opacity: 0.85, depthTest: false })
+  );
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.78, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x52f29b, depthTest: false })
+  );
+  hpFill.position.z = 0.01;
+  bgPlane.renderOrder = 14;
+  hpFill.renderOrder = 15;
+  hpBg.add(bgPlane, hpFill);
+  hpBg.visible = false;
+  root.add(hpBg);
+
+  return {
+    root,
+    activeGroup,
+    bodyGroup,
+    restGroup,
+    wingL,
+    wingR,
+    tailPivot,
+    crownMesh,
+    treeHalo,
+    hpBg,
+    hpFill,
+  };
+}
+
+/**
+ * Weathered Stone Statue of a Locked Pet dispersed in the Pet Garden (transforms via sky lightning bolt upon 1000 ◈ Awakening!).
+ */
+export function createLockedPetStatueMesh(petId) {
+  const g = new THREE.Group();
+
+  // Carved mossy garden pedestal
+  const pedParts = [
+    { g: PRIM.cyl(8, 0.78, 0.88), c: 0x737d8a, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.62, 0.68), c: 0x5d6673, p: [0, 0.34, 0], s: [1, 0.12, 1] },
+    // Golden seal padlock emblem on pedestal front
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.20, 0.76], s: [0.22, 0.20, 0.08] },
+    { g: PRIM.torus(8, 0.03), c: 0xf2c14e, p: [0, 0.32, 0.76], s: [0.09, 0.09, 0.09] },
+  ];
+  g.add(buildPartMesh(pedParts, 0.042));
+
+  // Stone-petrified silhouette of the specific pet on top of pedestal
+  const petWrap = new THREE.Group();
+  petWrap.position.y = 0.42;
+  petWrap.scale.setScalar(1.08);
+  const built = _buildPetParts(petId, true);
+  petWrap.add(buildPartMesh(built.coreParts, 0.040));
+  if (built.wingL && built.wingR) {
+    const wl = new THREE.Group();
+    wl.position.set(-built.wingX, built.wingY, 0);
+    wl.add(buildPartMesh(built.wingL, 0.034));
+    const wr = new THREE.Group();
+    wr.position.set(built.wingX, built.wingY, 0);
+    wr.add(buildPartMesh(built.wingR, 0.034));
+    petWrap.add(wl, wr);
+  }
+  if (built.tailParts) {
+    const tp = new THREE.Group();
+    tp.position.set(...built.tailPos);
+    tp.add(buildPartMesh(built.tailParts, 0.032));
+    petWrap.add(tp);
+  }
+  g.add(petWrap);
+
+  // Mystical sealed ring on the garden grass
+  const sealRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.35, 2.35),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#f2c14e'),
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  sealRing.rotation.x = -Math.PI / 2;
+  sealRing.position.y = 0.05;
+  g.add(sealRing);
+
+  g.userData.sealRing = sealRing;
+  return g;
+}
+
+/**
+ * Colossal Mystical Sacred Tree ("Árbol Sagrado del Despertar") at the heart of the Pet Garden!
+ * Surrounded by lush flora, glowing sap veins, sakura/emerald/gold foliage tiers, crystal lanterns & orbiting magic orbs.
+ */
+export function createMysticalGardenTreeMesh() {
+  const g = new THREE.Group();
+
+  // Stepped mossy marble root terrace
+  const terraceParts = [
+    { g: PRIM.cyl(12, 2.45, 2.65), c: 0xe9dfc5, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(12, 2.15, 2.25), c: 0x56b868, p: [0, 0.30, 0], s: [1, 0.12, 1] },
+    // Sweeping gnarled trunk & buttress roots
+    { g: PRIM.cyl(8, 0.72, 1.32), c: 0x7b5239, p: [0, 1.55, 0], s: [1, 2.55, 1] },
+    { g: PRIM.cyl(7, 0.54, 0.78), c: 0x8c5e42, p: [0, 3.05, 0], s: [1, 1.35, 1] },
+    // 5 sprawling roots clutching the mossy terrace
+    ...[0, 1, 2, 3, 4].map((i) => {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      return {
+        g: PRIM.cone(5),
+        c: 0x6b4530,
+        p: [Math.cos(a) * 1.15, 0.56, Math.sin(a) * 1.15],
+        r: [Math.sin(a) * 0.72, -a, -Math.cos(a) * 0.72],
+        s: [0.46, 1.45, 0.46],
+      };
+    }),
+    // Glowing mystical turquoise-gold sap veins inlaid in trunk
+    { g: PRIM.box(), c: 0x4ff0c2, p: [0, 1.55, 0.94], s: [0.16, 1.65, 0.12] },
+    { g: PRIM.box(), c: 0xffd15c, p: [0.85, 1.75, 0.42], r: [0, 1.1, 0.12], s: [0.14, 1.45, 0.10] },
+    { g: PRIM.box(), c: 0x4ff0c2, p: [-0.85, 1.75, 0.42], r: [0, -1.1, -0.12], s: [0.14, 1.45, 0.10] },
+    // Spreading boughs
+    { g: PRIM.cyl(6, 0.24, 0.38), c: 0x7b5239, p: [-1.15, 3.25, 0.4], r: [0.2, 0, 0.85], s: [1, 1.6, 1] },
+    { g: PRIM.cyl(6, 0.24, 0.38), c: 0x7b5239, p: [1.18, 3.30, -0.35], r: [-0.2, 0, -0.82], s: [1, 1.6, 1] },
+    { g: PRIM.cyl(6, 0.22, 0.36), c: 0x7b5239, p: [0.1, 3.35, 1.15], r: [0.75, 0, 0.08], s: [1, 1.5, 1] },
+    // Lush multi-tiered magical canopy (emerald, mint, sakura blossoms & sunlit gold!)
+    { g: PRIM.ico1(), c: 0x2ea663, p: [0, 4.45, 0], s: [2.55, 1.65, 2.45] },
+    { g: PRIM.ico1(), c: 0x46c97a, p: [-1.85, 3.95, 0.65], s: [1.55, 1.15, 1.48] },
+    { g: PRIM.ico1(), c: 0x46c97a, p: [1.92, 4.02, -0.55], s: [1.62, 1.18, 1.52] },
+    { g: PRIM.ico1(), c: 0x38b873, p: [0.35, 3.92, 1.75], s: [1.48, 1.12, 1.42] },
+    { g: PRIM.ico1(), c: 0x38b873, p: [-0.45, 4.10, -1.68], s: [1.52, 1.15, 1.48] },
+    // Sakura pink & golden mystical blossom clusters crowning the canopy
+    { g: PRIM.ico0(), c: 0xf48fb1, p: [-1.25, 5.10, 0.85], s: [1.05, 0.78, 1.02] },
+    { g: PRIM.ico0(), c: 0xffd15c, p: [1.15, 5.25, 0.65], s: [0.98, 0.76, 0.95] },
+    { g: PRIM.ico0(), c: 0x63f0c8, p: [0.05, 5.65, -0.25], s: [1.18, 0.92, 1.15] },
+    { g: PRIM.ico0(), c: 0xf48fb1, p: [0.95, 4.78, -1.25], s: [0.92, 0.72, 0.90] },
+    // Lush garden bushes, glowing mushrooms & flowers hugging the roots
+    { g: PRIM.ico0(), c: 0x38a85e, p: [-1.75, 0.55, 1.25], s: [0.68, 0.48, 0.64] },
+    { g: PRIM.ico0(), c: 0x38a85e, p: [1.80, 0.55, 1.10], s: [0.64, 0.46, 0.66] },
+    { g: PRIM.ico0(), c: 0xf48fb1, p: [-1.45, 0.72, 1.42], s: [0.22, 0.22, 0.22] },
+    { g: PRIM.ico0(), c: 0xffd15c, p: [1.55, 0.72, 1.30], s: [0.22, 0.22, 0.22] },
+    { g: PRIM.cyl(6, 0.14, 0.16), c: 0xf5efe0, p: [-1.62, 0.44, -1.25], s: [1, 0.26, 1] },
+    { g: PRIM.cone(6), c: 0x4ff0c2, p: [-1.62, 0.64, -1.25], s: [0.30, 0.22, 0.30] },
+    { g: PRIM.cyl(6, 0.11, 0.12), c: 0xf5efe0, p: [1.68, 0.42, -1.18], s: [1, 0.22, 1] },
+    { g: PRIM.cone(6), c: 0xf48fb1, p: [1.68, 0.58, -1.18], s: [0.24, 0.18, 0.24] },
+  ];
+  g.add(buildPartMesh(terraceParts, 0.062));
+
+  // Glowing mystical terrace aura ring
+  const auraRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 6.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#63e6be'),
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.06;
+  g.add(auraRing);
+
+  // Orbiting mystical glowing crystal orbs + hanging spirit lanterns
+  const orbitGroup = new THREE.Group();
+  orbitGroup.position.y = 3.2;
+  const orbColors = [0x63f0c8, 0xffd15c, 0xf48fb1, 0x4cc9f0, 0xff9f1c, 0xc77dff];
+  const orbs = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const orb = addOutline(
+      new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), new THREE.MeshBasicMaterial({ color: orbColors[i] })),
+      0.026,
+      INK_HEX
+    );
+    const rad = 2.65 + (i % 2) * 0.42;
+    orb.position.set(Math.cos(a) * rad, (i % 3 - 1) * 0.55, Math.sin(a) * rad);
+    orb.userData.baseY = orb.position.y;
+    orb.userData.phase = i * 1.1;
+    orbitGroup.add(orb);
+    orbs.push(orb);
+  }
+  g.add(orbitGroup);
+
+  // Crown halo atop the tree
+  const crownHalo = addOutline(
+    new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.07, 6, 18), createToonMat(0xffd15c)),
+    0.03,
+    INK_HEX
+  );
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.position.y = 6.25;
+  g.add(crownHalo);
+
+  g.userData.auraRing = auraRing;
+  g.userData.orbitGroup = orbitGroup;
+  g.userData.orbs = orbs;
+  g.userData.crownHalo = crownHalo;
+  return g;
+}
+
+/**
+ * Sparkling Turquoise Lotus Pond for the Pet Garden (Quelonio's corner).
+ */
+export function createPetGardenPondMesh() {
+  const g = new THREE.Group();
+  const rimParts = [
+    { g: PRIM.cyl(12, 1.95, 2.08), c: 0xe6dcc2, p: [0, 0.08, 0], s: [1.15, 0.16, 0.92] },
+    // Lily pads & sakura lotus flowers floating cleanly on top of turquoise water
+    { g: PRIM.cyl(8, 0.36, 0.36), c: 0x38b86a, p: [-0.65, 0.21, 0.32], s: [1, 0.04, 1] },
+    { g: PRIM.cyl(8, 0.30, 0.30), c: 0x46c97a, p: [0.72, 0.21, -0.25], s: [1, 0.04, 1] },
+    { g: PRIM.octa(), c: 0xf48fb1, p: [-0.65, 0.31, 0.32], s: [0.16, 0.16, 0.16] },
+    { g: PRIM.octa(), c: 0xffe066, p: [0.72, 0.29, -0.25], s: [0.13, 0.13, 0.13] },
+  ];
+  g.add(buildPartMesh(rimParts, 0.042));
+
+  const water = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.78, 1.78, 0.05, 14),
+    new THREE.MeshBasicMaterial({ color: 0x42e8ec, transparent: true, opacity: 0.92 })
+  );
+  water.scale.set(1.13, 1, 0.89);
+  water.position.y = 0.175;
+  g.add(water);
+  g.userData.water = water;
+  return g;
+}
+
+/**
+ * Lush Low-Poly Garden Flora / Flowerbed / Glowing Lantern Cluster for the Pet Garden.
+ */
+export function createGardenFloraClusterMesh(variant = 0) {
+  const g = new THREE.Group();
+  const flowerCols = [0xf48fb1, 0xffd15c, 0x63f0c8, 0xc77dff];
+  const fc = flowerCols[variant % flowerCols.length];
+  const parts = [
+    { g: PRIM.ico0(), c: 0x38a85e, p: [0, 0.34, 0], s: [0.62, 0.44, 0.58] },
+    { g: PRIM.ico0(), c: 0x4cc978, p: [0.42, 0.26, 0.24], s: [0.44, 0.32, 0.42] },
+    { g: PRIM.ico0(), c: fc, p: [-0.14, 0.62, 0.14], s: [0.18, 0.18, 0.18] },
+    { g: PRIM.ico0(), c: 0xffe066, p: [0.36, 0.48, 0.28], s: [0.14, 0.14, 0.14] },
+  ];
+  if (variant % 2 === 1) {
+    // Mystical glowing garden crystal lantern post
+    parts.push(
+      { g: PRIM.cyl(6, 0.08, 0.10), c: 0xe6dcc2, p: [-0.46, 0.68, -0.22], s: [1, 1.36, 1] },
+      { g: PRIM.octa(), c: 0x63f0c8, p: [-0.46, 1.48, -0.22], s: [0.22, 0.30, 0.22] }
+    );
+  }
+  g.add(buildPartMesh(parts, 0.036));
+  return g;
+}
+
+/**
+ * Pet Sanctuary Roster Pedestal ("Atril del Jardín de Mascotas") at the entrance of the Garden.
+ */
+export function createPetSanctuaryPedestalMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    { g: PRIM.cyl(8, 0.62, 0.74), c: 0xf1e6cc, p: [0, 0.12, 0], s: [1, 0.24, 1] },
+    { g: PRIM.cyl(6, 0.28, 0.36), c: 0xe6d7b8, p: [0, 0.62, 0], s: [1, 0.88, 1] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.12, 0], r: [0.32, 0, 0], s: [0.98, 0.12, 0.72] },
+    { g: PRIM.box(), c: 0xfaf2dd, p: [0, 1.18, 0.02], r: [0.32, 0, 0], s: [0.84, 0.06, 0.58] },
+    // Floating emerald paw gem above lectern
+    { g: PRIM.octa(), c: 0x52f29b, p: [0, 1.62, 0], s: [0.20, 0.28, 0.20] },
+  ];
+  g.add(buildPartMesh(parts, 0.042));
+
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 2.1),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#52f29b'),
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+  g.userData.ring = ring;
+  return g;
+}
+
+
 
 

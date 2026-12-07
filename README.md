@@ -9,7 +9,8 @@
   - **Flujo en 2 fases (Opción A)**: al entrar observas una **vista panorámica** con los **8 Dioses** distribuidos en sus estaciones temáticas (*Alchemion* aguarda sellado como estatua de piedra `🔒` hasta conquistar Tier 4). Al hacer clic en un dios (en 3D o en la barra inferior) la cámara se acerca a su ficha (estadísticas, kits y mejoras **Nv. 1 → 5**); al confirmarlo pasas a **modo libre (`WASD`)** para caminar, probar armas/habilidades con recarga rápida e interactuar (`[E]`) con todas las estaciones del Salón.
   - **Estación de Forja — El Forjador Supremo de los Dioses (`🔨`)**: las evoluciones de **Arma Nv. 5 (`360 ◈`)** y **Armadura / Ascensión Suprema (`520 ◈`)** requieren caminar hasta el Forjador (`"🔨 Visita al Forjador Supremo en el Salón"`). Al mejorar, se desata una **cinemática 3D en vivo**: el Forjador golpea su Yunque Rúnico con un gran estruendo y **cae un rayo celestial del color del arma/dios sobre tu personaje**, mostrando su evolución instantánea en tiempo real.
   - **Estatua de la Plegaria (`🗿`, Desbloqueo + 5 Niveles)**: estatua comprable (`100 ◈` → Base Nv. 0) y mejorable 5 veces con Esencia Divina (`140 / 200 / 280 / 380 / 500 ◈`) cuyo modelo 3D evoluciona hasta coronarse con un halo solar dorado. Ofrece **1 plegaria gratuita antes de cada incursión** (sin re-tirar hasta entrar a una run): invoca un rayo del cielo y genera **1 arma aleatoria de entre las 64 existentes** con ficha comparativa inferior (`▲`/`▼`) que llevas equipada al cruzar el Portal. Sus probabilidades escalan desde `100% Común` (Base) hasta **`28% Común · 44% Rara · 26% Épica · 2% Legendaria` en Nv. 5**.
-  - **Estaciones completas del Salón**: **Portal de Campaña Norte (`⛩`)**, **Pedestal de Dificultad y Tormento I–V (`🔥`)** (tiñe en vivo el fuego de los braseros del Salón), **Obelisco de la Torre Infinita (`🗼`)**, **Gólem de Pruebas de Mármol (`🎯`)** indestructible (soporta todas las armas, críticos, empuje y los 4 Estados Elementales), **Tablón de Crónicas del Panteón (`📜`)**, **Puesto del Mercader del Olimpo (`🏪`)** y **Arcos laterales de expansión** (*Jardín* y *Galería*).
+  - **🌿 Jardín de Mascotas y 4 Mascotas Míticas Compañeras (`src/data/pets.js`, `src/entities/pet.js`)**: cruzando el **Arco Oeste abierto** del Salón accedes a una **isla flotante de jardín místico** con flora mágica, estanque de loto, luciérnagas y el **🌳 Árbol Sagrado del Despertar**. Las **4 mascotas** (*🔥 Pirofénix*, *🦉 Aureobúho*, *🐢 Quelonio* y *🐺 Cerberito*) descansan dispersas como **estatuas de piedra selladas (`1000 ◈` c/u)**; al despertarlas **cae un rayo celestial** revelando su verdadera forma 3D viva. Cada mascota cuenta con **5 niveles (`120 / 220 / 360 / 520 ◈`)**, corona dorada en Nv. 5, **ataques tácticos espaciados (`3.5–6.2 s`)** y **vida táctica (`3–5 ♥`, Opción B)**: al quedarse sin vida adopta su **forma única de descanso** (*🥚 Huevo de Brasas*, *🪶 Nido de Plumas Rúnicas*, *🛡️ Caparazón Sellado*, *💤 Siesta Tricéfala*) hasta la siguiente sala. Al alcanzar **Nv. 5**, el **🌳 Árbol Sagrado** permite despertar su **Habilidad de Descanso (`600 ◈`)** (*Eclosión Fénix*, *Lluvia de Sabiduría*, *Égida Glacial* y *Aullido del Inframundo*).
+  - **Estaciones completas del Salón**: **Portal de Campaña Norte (`⛩`)**, **Pedestal de Dificultad y Tormento I–V (`🔥`)** (tiñe en vivo el fuego de los braseros del Salón), **Obelisco de la Torre Infinita (`🗼`)**, **Gólem de Pruebas de Mármol (`🎯`)** indestructible (soporta todas las armas, críticos, empuje y los 4 Estados Elementales, con autoapuntado solo de cerca), **Tablón de Crónicas del Panteón (`📜`)**, **Puesto del Mercader del Olimpo (`🏪`)**, **Arco Oeste abierto al 🌿 Jardín de Mascotas** y **Arco Este (`⚗ Galería · Pronto`)**.
 - **8 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion*, *Sylvana*, *Aetherion* (*Señor del Trueno*), *Nyxario* (*Tejedor de Sombras*, invocador de clones autónomos) y **Alchemion** (*Alquimista Rúnico*, **dios secreto bloqueado `🔒` hasta conquistar el Bioma Tier 4**; estratega elemental que arroja por los aires en arco parabólico **Runas Inestables Forjadas** aleatorias 🔥/❄️/☠️/⚡ inmunes para sí mismo, exhibiendo 2 runas en sus hombros desde Nv. 4 y disparando doble frasco elemental recto con su arma forjada), cada uno con arma inicial gratuita en Nv. 1–4 (`0 ✦`), habilidad divina y pasiva propia.
 - **Progresión completa: Niveles 1–5 + Forja de Arma Nv. 5 + Ascensión Suprema**:
   - Sube de nivel (**Nv. 1 → 5**) con **Esencia Divina (`◈`)** desde la ficha del Dios en el Salón (el Nivel 4 potencia la Habilidad Divina).
@@ -102,12 +103,14 @@ ASCENSION-OF-GODS/
     │   ├── blessings.js
     │   ├── enemies.js
     │   ├── gods.js
+    │   ├── pets.js
     │   └── weapons.js
     ├── entities/
     │   ├── bossAI.js
     │   ├── combat.js
     │   ├── enemiesAI.js
     │   ├── models.js
+    │   ├── pet.js
     │   ├── player.js
     │   └── statusEffects.js
     ├── ui/

@@ -2,6 +2,14 @@
 // Chest Weapon Comparison Modal, Pause Menu, and Victory/Defeat Run Summary.
 
 import { GODS_DATA, GOD_IDS, getGodStatsAtLevel } from '../data/gods.js';
+import {
+  PETS_DATA,
+  PET_IDS,
+  PET_UNLOCK_COST,
+  PET_MAX_LEVEL,
+  PET_TREE_AWAKEN_COST,
+  getPetStatsAtLevel,
+} from '../data/pets.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import {
   GAME_STATES,
@@ -32,7 +40,10 @@ export class ScreenManager {
     this.modalDifficulty = document.getElementById('modal-difficulty');
     this.modalChronicles = document.getElementById('modal-chronicles');
     this.modalMerchantLobby = document.getElementById('modal-merchant-lobby');
+    this.modalPetGarden = document.getElementById('modal-pet-garden');
+    this.modalPetTree = document.getElementById('modal-pet-tree');
     this.activeLobbyModal = null;
+    this.selectedPetTabId = PET_IDS[0];
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
     this.activeBlessingChoices = [];
@@ -335,6 +346,27 @@ export class ScreenManager {
       this.game.sound.playUiClick();
       this.game.enterLobby();
     });
+
+    // Pet Garden & Mystical Sacred Tree Modals
+    document.getElementById('btn-pet-awaken')?.addEventListener('click', () => {
+      this.game.awakenPetInLobby(this.selectedPetTabId);
+    });
+    document.getElementById('btn-pet-upgrade')?.addEventListener('click', () => {
+      this.game.upgradePetInLobby(this.selectedPetTabId);
+    });
+    document.getElementById('btn-pet-equip')?.addEventListener('click', () => {
+      const curr = this.game.save.getSelectedPet();
+      const target = curr === this.selectedPetTabId ? null : this.selectedPetTabId;
+      this.game.equipPetInLobby(target);
+    });
+    document.getElementById('btn-pet-garden-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
+    document.getElementById('btn-pet-tree-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
   }
 
   syncState(state) {
@@ -359,6 +391,8 @@ export class ScreenManager {
     if (this.modalDifficulty) this.modalDifficulty.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'difficulty');
     if (this.modalChronicles) this.modalChronicles.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'chronicles');
     if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'merchant');
+    if (this.modalPetGarden) this.modalPetGarden.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'pet_garden');
+    if (this.modalPetTree) this.modalPetTree.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'pet_tree');
 
     const isLobbyHud =
       (state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL) &&
@@ -1069,9 +1103,21 @@ export class ScreenManager {
     // Toggle Roaming vs Overview UI chrome
     const btnMyGod = document.getElementById('btn-lobby-my-god');
     const btnOver = document.getElementById('btn-lobby-overview');
+    const petPill = document.getElementById('lobby-active-pet-pill');
     const footer = document.getElementById('lobby-overview-footer');
     if (btnMyGod) btnMyGod.classList.toggle('hidden', !isRoaming);
     if (btnOver) btnOver.classList.toggle('hidden', !isRoaming);
+    if (petPill) {
+      const activePetId = save.getSelectedPet();
+      if (isRoaming && activePetId && PETS_DATA[activePetId]) {
+        const pDef = PETS_DATA[activePetId];
+        const pProg = save.getPetProgress(activePetId);
+        petPill.textContent = `${pDef.icon} ${pDef.name} · Nv.${pProg.level}${pProg.treeAwakened ? ' 🌳' : ''}`;
+        petPill.classList.remove('hidden');
+      } else {
+        petPill.classList.add('hidden');
+      }
+    }
     if (footer) footer.classList.toggle('hidden', isRoaming || isCinematic);
 
     // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Forger cinematic banners
@@ -1283,13 +1329,20 @@ export class ScreenManager {
   }
 
   // ==================== LOBBY STATION MODALS ====================
-  openLobbyModal(kind) {
+  openLobbyModal(kind, focusPetId = null) {
     this.activeLobbyModal = kind;
+    this.game.lobbyInspectedGodId = null;
+    if (this.game.lobby) this.game.lobby.focusedGodId = null;
+    if (kind === 'pet_garden' && focusPetId && PETS_DATA[focusPetId]) {
+      this.selectedPetTabId = focusPetId;
+    }
     if (kind === 'forger') this.renderForgerModal();
     else if (kind === 'prayer') this.renderPrayerModal();
     else if (kind === 'difficulty') this.renderDifficultyModal();
     else if (kind === 'chronicles') this.renderChroniclesModal();
     else if (kind === 'merchant') this.renderMerchantModal();
+    else if (kind === 'pet_garden') this.renderPetGardenModal();
+    else if (kind === 'pet_tree') this.renderPetTreeModal();
     this.game.setState(GAME_STATES.LOBBY_MODAL);
     // Sync modal visibility explicitly after setting activeLobbyModal
     if (this.modalForger) this.modalForger.classList.toggle('hidden', kind !== 'forger');
@@ -1297,6 +1350,8 @@ export class ScreenManager {
     if (this.modalDifficulty) this.modalDifficulty.classList.toggle('hidden', kind !== 'difficulty');
     if (this.modalChronicles) this.modalChronicles.classList.toggle('hidden', kind !== 'chronicles');
     if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', kind !== 'merchant');
+    if (this.modalPetGarden) this.modalPetGarden.classList.toggle('hidden', kind !== 'pet_garden');
+    if (this.modalPetTree) this.modalPetTree.classList.toggle('hidden', kind !== 'pet_tree');
   }
 
   closeLobbyModal() {
@@ -1498,6 +1553,7 @@ export class ScreenManager {
       `${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Secreto Tier 4 (El Crisol Fracturado) desbloqueado`,
       `${pr.alchemionUnlocked ? '✅' : '⬜'} Dios Secreto ALCHEMION liberado (Vencer 4-3)`,
       `👑 Dioses Ascendidos: ${ascendedCount} / ${GOD_IDS.length} · 🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'}`,
+      `🐾 Mascotas Despertadas: ${save.getUnlockedPetCount()} / ${PET_IDS.length} · 🌳 Despertar del Árbol: ${save.getTreeAwakenedPetCount()} / ${PET_IDS.length}`,
     ];
     document.getElementById('chronicles-unlocks').innerHTML = checks.map((c) => `<div>${c}</div>`).join('');
   }
@@ -1506,5 +1562,196 @@ export class ScreenManager {
     const idx = this.game.lobby?.merchantNpc?.quoteIdx || 0;
     document.getElementById('merchant-lobby-quote').textContent =
       MERCHANT_LOBBY_QUOTES[idx % MERCHANT_LOBBY_QUOTES.length];
+  }
+
+  // ==================== PET GARDEN SANCTUARY MODAL & MYSTICAL SACRED TREE MODAL ====================
+  renderPetGardenModal() {
+    const save = this.game.save;
+    const equippedId = save.getSelectedPet();
+    const activePet = equippedId ? PETS_DATA[equippedId] : null;
+    const bannerEl = document.getElementById('pet-garden-active-banner');
+    if (bannerEl) {
+      if (activePet) {
+        const ep = save.getPetProgress(equippedId);
+        bannerEl.innerHTML = `Mascota activa: <strong>${activePet.icon} ${activePet.name}</strong> (Nv.${ep.level}/5${ep.treeAwakened ? ' · 🌳 Despertar Activo' : ''}) · Esencia: <strong>◈ ${save.data.essence}</strong>`;
+      } else {
+        bannerEl.innerHTML = `Mascota activa: <strong>Ninguna equipada</strong> · Despierta estatuas en el Jardín por <strong>◈ ${PET_UNLOCK_COST}</strong> · Esencia: <strong>◈ ${save.data.essence}</strong>`;
+      }
+    }
+
+    // 4 Pet Selector Tabs
+    const tabsEl = document.getElementById('pet-garden-tabs');
+    if (tabsEl) {
+      tabsEl.innerHTML = '';
+      for (const pid of PET_IDS) {
+        const def = PETS_DATA[pid];
+        const prog = save.getPetProgress(pid);
+        const isEq = equippedId === pid;
+        const btn = document.createElement('button');
+        btn.className = `pet-tab-btn ${pid === this.selectedPetTabId ? 'active' : ''} ${isEq ? 'equipped' : ''}`;
+        const sub = !prog.unlocked
+          ? `🔒 ◈${PET_UNLOCK_COST}`
+          : isEq
+          ? `✓ Activa · Nv.${prog.level}`
+          : `Nv.${prog.level}/5${prog.treeAwakened ? ' 🌳' : ''}`;
+        btn.innerHTML = `
+          <span class="pet-tab-icon">${def.icon}</span>
+          <span>${def.name}</span>
+          <span class="pet-tab-sub">${sub}</span>
+        `;
+        btn.addEventListener('click', () => {
+          this.game.sound.playUiClick();
+          this.selectedPetTabId = pid;
+          this.renderPetGardenModal();
+        });
+        tabsEl.appendChild(btn);
+      }
+    }
+
+    const petId = this.selectedPetTabId;
+    const def = PETS_DATA[petId];
+    const prog = save.getPetProgress(petId);
+    const st = getPetStatsAtLevel(petId, prog.level, prog.treeAwakened);
+    const isEquipped = equippedId === petId;
+
+    document.getElementById('pet-detail-name').textContent = `${def.icon} ${def.name} — ${def.title}`;
+    document.getElementById('pet-detail-role').textContent = def.role;
+    document.getElementById('pet-detail-quote').textContent = def.quote;
+
+    const badge = document.getElementById('pet-detail-badge');
+    if (!prog.unlocked) {
+      badge.textContent = '🔒 Estatua de Piedra';
+      badge.className = 'forger-status-pill';
+    } else if (prog.treeAwakened) {
+      badge.textContent = '🌳★ Nv.5 · Árbol Despertado';
+      badge.className = 'forger-status-pill done';
+    } else if (isEquipped) {
+      badge.textContent = `🐾 Activa · Nv.${prog.level}/5`;
+      badge.className = 'forger-status-pill done';
+    } else {
+      badge.textContent = `Nivel ${prog.level} / ${PET_MAX_LEVEL}`;
+      badge.className = 'forger-status-pill';
+    }
+
+    const extraStat =
+      petId === 'pyrophoenix'
+        ? { lbl: 'Radio Expl.', val: `${st.blastRadius.toFixed(1)}m` }
+        : petId === 'aureowl'
+        ? { lbl: 'Imán / Maná', val: `${st.pickupRadius.toFixed(1)}m · +${st.manaOnHit}✦` }
+        : petId === 'chelonio'
+        ? { lbl: 'Bloqueo Bala', val: `${st.blockCooldown.toFixed(1)}s` }
+        : { lbl: 'Empuje', val: `${st.knockback.toFixed(1)}m` };
+
+    document.getElementById('pet-detail-stats').innerHTML = `
+      <div class="pet-stat-box"><span class="pet-stat-lbl">Vida (Golpes)</span><strong class="pet-stat-val">♥ ${st.hp}</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">Daño</span><strong class="pet-stat-val">⚔ ${st.damage}</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">Enfriamiento</span><strong class="pet-stat-val">⏳ ${st.cooldown.toFixed(1)}s</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">${extraStat.lbl}</span><strong class="pet-stat-val">${extraStat.val}</strong></div>
+    `;
+
+    document.getElementById('pet-detail-attack').textContent = `${def.attackName} — ${def.attackDesc}`;
+    document.getElementById('pet-detail-passive').textContent = `${def.passiveSummary} ${def.lv4Desc}`;
+    document.getElementById('pet-detail-rest').textContent = `${def.restIcon} ${def.restFormName}: ${def.restFormDesc}`;
+    document.getElementById('pet-detail-tree').textContent = `${def.treeAbilityName} — ${def.treeAbilityDesc}`;
+
+    const msEl = document.getElementById('pet-detail-milestones');
+    if (msEl) {
+      const pips = [
+        { lbl: 'Nv.1', done: prog.unlocked && prog.level >= 1 },
+        { lbl: 'Nv.2', done: prog.unlocked && prog.level >= 2 },
+        { lbl: 'Nv.3', done: prog.unlocked && prog.level >= 3 },
+        { lbl: 'Nv.4+', done: prog.unlocked && prog.level >= 4, gold: true },
+        { lbl: 'Nv.5', done: prog.unlocked && prog.level >= 5, gold: true },
+        { lbl: '🌳 Árbol', done: prog.treeAwakened, gold: true },
+      ];
+      msEl.innerHTML = pips
+        .map((p) => `<span class="milestone-pip ${p.gold ? 'special' : ''} ${p.done ? 'reached' : ''}">${p.lbl}</span>`)
+        .join('');
+    }
+
+    const treeHint = document.getElementById('pet-tree-hint');
+    if (prog.unlocked && prog.level >= PET_MAX_LEVEL && !prog.treeAwakened) {
+      treeHint.textContent = `🌳 Visita el Árbol Sagrado en el centro del Jardín para despertar «${def.treeAbilityName}» (◈ ${PET_TREE_AWAKEN_COST}).`;
+      treeHint.classList.remove('hidden');
+    } else if (prog.treeAwakened) {
+      treeHint.textContent = `🌳✨ ¡Despertar del Árbol activo! Al entrar en descanso activará «${def.treeAbilityName}».`;
+      treeHint.classList.remove('hidden');
+    } else {
+      treeHint.classList.add('hidden');
+    }
+
+    const btnAwaken = document.getElementById('btn-pet-awaken');
+    const btnUp = document.getElementById('btn-pet-upgrade');
+    const btnEquip = document.getElementById('btn-pet-equip');
+
+    if (!prog.unlocked) {
+      btnAwaken.classList.remove('hidden');
+      btnAwaken.disabled = !save.canUnlockPet(petId);
+      btnUp.classList.add('hidden');
+      btnEquip.classList.add('hidden');
+    } else {
+      btnAwaken.classList.add('hidden');
+      btnEquip.classList.remove('hidden');
+      btnEquip.textContent = isEquipped ? '🐾 Desequipar Mascota' : `🐾 Equipar a ${def.name}`;
+
+      const nextCost = save.getNextPetUpgradeCost(petId);
+      if (nextCost !== null) {
+        btnUp.classList.remove('hidden');
+        document.getElementById('btn-pet-upgrade-text').textContent = `⬆ Mejorar a Nv.${prog.level + 1}`;
+        document.getElementById('btn-pet-upgrade-cost').textContent = `◈ ${nextCost}`;
+        btnUp.disabled = !save.canUpgradePet(petId);
+      } else {
+        btnUp.classList.add('hidden');
+      }
+    }
+  }
+
+  renderPetTreeModal() {
+    const save = this.game.save;
+    const container = document.getElementById('pet-tree-cards');
+    if (!container) return;
+    container.innerHTML = '';
+
+    for (const petId of PET_IDS) {
+      const def = PETS_DATA[petId];
+      const prog = save.getPetProgress(petId);
+      const card = document.createElement('div');
+      card.className = `pet-tree-card ${prog.treeAwakened ? 'done' : prog.unlocked && prog.level >= PET_MAX_LEVEL ? 'ready' : ''}`;
+
+      const statusText = !prog.unlocked
+        ? '🔒 Estatua Sellada'
+        : prog.treeAwakened
+        ? '🌳★ DESPERTADA'
+        : prog.level < PET_MAX_LEVEL
+        ? `Requiere Nv.5 (Nv.${prog.level})`
+        : '✨ ¡Lista para el Árbol!';
+
+      const canWake = save.canTreeAwakenPet(petId);
+      const btnText = !prog.unlocked
+        ? '🔒 Despierta la estatua primero'
+        : prog.treeAwakened
+        ? '✓ Habilidad Despertada'
+        : prog.level < PET_MAX_LEVEL
+        ? `🔒 Sube a Nv.5 (${prog.level}/5)`
+        : `🌳 Despertar · ◈ ${PET_TREE_AWAKEN_COST}`;
+
+      card.innerHTML = `
+        <div class="pet-tree-card-head">
+          <h3>${def.icon} ${def.name}</h3>
+          <span class="forger-status-pill ${prog.treeAwakened ? 'done' : ''}">${statusText}</span>
+        </div>
+        <div class="pet-tree-card-ab">${def.restIcon} ${def.treeAbilityName}</div>
+        <p class="pet-tree-card-desc">${def.treeAbilityDesc}</p>
+        <button class="btn ${prog.treeAwakened ? 'btn-secondary' : 'btn-ascend'} lobby-full-btn" ${!canWake ? 'disabled' : ''}>${btnText}</button>
+      `;
+
+      const btn = card.querySelector('button');
+      if (canWake) {
+        btn.addEventListener('click', () => {
+          this.game.awakenPetTreeAbilityInLobby(petId);
+        });
+      }
+      container.appendChild(card);
+    }
   }
 }

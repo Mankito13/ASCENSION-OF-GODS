@@ -26,13 +26,15 @@ import { SoundEngine } from '../audio/soundEngine.js';
 import { getSanctuaryBackdropTexture } from './textures.js';
 import { getBiome, rollRunBiomes, setRunBiomes } from '../world/biomes.js';
 import { SanctuaryScene } from '../world/sanctuary.js';
-import { PantheonLobby, LOBBY_GOD_SPOTS } from '../world/lobby.js';
+import { PantheonLobby, LOBBY_GOD_SPOTS, LOBBY_PET_SPOTS } from '../world/lobby.js';
 import { FloorMap } from '../world/floorMap.js';
 import { DungeonRoom } from '../world/dungeon.js';
 import { GOD_IDS, GODS_DATA } from '../data/gods.js';
+import { PET_IDS, PETS_DATA } from '../data/pets.js';
 import { rollChestWeapon, rollPrayerWeapon, getStarterWeapon } from '../data/weapons.js';
 import { rollBlessingChoices } from '../data/blessings.js';
 import { Player } from '../entities/player.js';
+import { PetCompanion } from '../entities/pet.js';
 import { CombatSystem } from '../entities/combat.js';
 import { EnemyManager } from '../entities/enemiesAI.js';
 import { BossController } from '../entities/bossAI.js';
@@ -111,6 +113,7 @@ export class GameEngine {
     this.scene.add(this.dungeon.group);
 
     this.player = new Player(this.scene);
+    this.pet = new PetCompanion(this.scene);
     this.combat = new CombatSystem(this.scene, this);
     this.enemyManager = new EnemyManager(this.scene);
     this.bossController = new BossController(this.scene);
@@ -281,6 +284,7 @@ export class GameEngine {
     this.player.hidePreviews();
     this.player.weapons = [null, null];
     this.player.activeSlot = 0;
+    this.pet.clear();
     this.hud.clearFloatingTexts();
     this.runGold = 0;
     this.roomWave = 0;
@@ -301,6 +305,21 @@ export class GameEngine {
 
   _isStarterWeapon(w) {
     return Boolean(w && (w.isStarter || w.rarity === 'starter' || String(w.id || '').startsWith('starter_')));
+  }
+
+  syncActivePetCompanion(x = 0, z = 0) {
+    const petId = this.save.getSelectedPet();
+    if (!petId) {
+      this.pet.clear();
+      return;
+    }
+    const prog = this.save.getPetProgress(petId);
+    this.pet.initForCompanion(petId, prog.level, prog.treeAwakened, x, z);
+    const arena = this.getActiveArena();
+    if (arena && arena.resolveEntityCollision) {
+      arena.resolveEntityCollision(this.pet, this.pet.radius);
+      this.pet.group.position.set(this.pet.x, 0, this.pet.z);
+    }
   }
 
   startNewRun(modeOverride = null) {
@@ -490,12 +509,16 @@ export class GameEngine {
 
     if (isRunStart) {
       this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn, ascended);
+      this.syncActivePetCompanion(this.player.x, this.player.z);
     } else {
       this.player.x = this.dungeon.playerSpawn.x;
       this.player.z = this.dungeon.playerSpawn.z;
       this.player.group.position.set(this.player.x, 0, this.player.z);
       if (keepClones) {
         this.combat.repositionClonesNear(this.player, this.dungeon);
+      }
+      if (this.pet.isActive()) {
+        this.pet.onRoomEnter(this.player.x, this.player.z, this.dungeon, this);
       }
     }
 
@@ -1988,6 +2011,10 @@ export class GameEngine {
     const boss = this.bossController.boss;
 
     this.player.update(dt, this.input, this.dungeon, enemies, boss, this);
+    if (this.pet.isActive()) {
+      const petTargets = boss && boss.alive ? [...enemies, boss] : enemies;
+      this.pet.update(dt, this.player, this.dungeon, petTargets, this);
+    }
     this.enemyManager.update(dt, this.player, this.dungeon, combatCfg, this);
     this.bossController.update(dt, this.player, this.dungeon, combatCfg, this);
     this.dungeon.trapManager.update(dt, this.elapsedTime, this.player, enemies, boss, this.dungeon, this);
@@ -2198,10 +2225,12 @@ export class GameEngine {
     this.combat.clearAll();
     this.player.group.visible = false;
     this.player.hidePreviews();
+    this.pet.clear();
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
     this.lobby.focusedGodId = null;
     this.lobby.syncAllGods(this.save, null);
+    this.lobby.syncAllPets(this.save);
     this.screens.renderLobby();
   }
 
@@ -2238,6 +2267,8 @@ export class GameEngine {
       this.player.activeSlot = 0;
       this.player._refreshWeaponVisual();
       this.lobby.syncAllGods(this.save, godId);
+      this.lobby.syncAllPets(this.save);
+      this.syncActivePetCompanion(spot.x, spot.z);
       this.combat.spawnShockwave(spot.x, spot.z, 2.4, 0x63e6be, 0.35);
       this.combat.spawnParticles(spot.x, 1.0, spot.z, 0xffe066, 14, 5.4, 1.0);
       this.showAnnouncement(`⚔ ¡${GODS_DATA[godId].name} LISTO! · EXPLORA EL SALÓN O CRUZA EL PORTAL NORTE`, 2.4);
@@ -2551,11 +2582,18 @@ export class GameEngine {
         label: '🏪 Hablar con el Mercader del Olimpo',
       },
       {
-        type: 'lobby_arch_garden',
-        x: this.lobby.gardenArchPos.x + 1.0,
-        z: this.lobby.gardenArchPos.z,
+        type: 'lobby_pet_tree',
+        x: this.lobby.gardenTreePos.x,
+        z: this.lobby.gardenTreePos.z,
+        r: 3.45,
+        label: '🌳 Árbol Sagrado del Despertar (Mejora Final de Mascotas Nv.5)',
+      },
+      {
+        type: 'lobby_pet_board',
+        x: this.lobby.petBoardPos.x,
+        z: this.lobby.petBoardPos.z,
         r: 2.35,
-        label: '🌿 Arco del Jardín Sagrado (Próximamente)',
+        label: '🐾 Santuario de Mascotas (Ver Mascota Activa y Mejoras)',
       },
       {
         type: 'lobby_arch_gallery',
@@ -2565,6 +2603,27 @@ export class GameEngine {
         label: '⚗ Arco de la Galería y Armería (Próximamente)',
       },
     ];
+
+    // Add all 4 dispersed Pet Statues / Living Pets inside the West Pet Garden!
+    for (const petId of PET_IDS) {
+      const spot = LOBBY_PET_SPOTS[petId];
+      const def = PETS_DATA[petId];
+      if (!spot || !def) continue;
+      const prog = this.save.getPetProgress(petId);
+      const isEq = this.save.getSelectedPet() === petId;
+      candidates.push({
+        type: 'lobby_pet',
+        target: petId,
+        x: spot.x,
+        z: spot.z,
+        r: 2.45,
+        label: !prog.unlocked
+          ? `⚡ Despertar Estatua de ${def.name} (◈ 1000)`
+          : isEq
+          ? `🐾 ${def.name} (Activa · Nv.${prog.level}/5 · Ver / Mejorar)`
+          : `${def.icon} ${def.name} (Nv.${prog.level}/5 · Ver / Mejorar / Equipar)`,
+      });
+    }
 
     // Add all other visible God NPCs in the Hall so you can talk/upgrade/switch with [E]!
     for (const entry of this.lobby.godNpcs.values()) {
@@ -2594,6 +2653,106 @@ export class GameEngine {
     return best;
   }
 
+  // ==================== PET GARDEN: LIGHTNING AWAKENING (1000 ◈), LV.1-5 UPGRADES, EQUIP & MYSTICAL TREE ====================
+  awakenPetInLobby(petId) {
+    const def = PETS_DATA[petId];
+    const spot = LOBBY_PET_SPOTS[petId];
+    if (!def || !spot || !this.save.unlockPet(petId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+
+    // Close modal so the player witnesses the live sky lightning bolt shatter the stone statue into the true pet!
+    this.screens.closeLobbyModal();
+    this.lobby.syncAllPets(this.save);
+    this.lobby.spawnSkyBolt(spot.x, spot.z, def.boltHex || def.hex, 1.42);
+    this.sound.playDivineForgeBolt(true);
+    this.addShake(0.68);
+    this.triggerAbilityFlash();
+    this.combat.spawnShockwave(spot.x, spot.z, 4.4, def.boltHex || def.hex, 0.5);
+    this.combat.spawnParticles(spot.x, 1.1, spot.z, 0x9aa4b2, 22, 7.6, 1.2); // Shattered stone shards
+    this.combat.spawnParticles(spot.x, 1.2, spot.z, def.hex, 26, 7.8, 1.25);
+    this.spawnFloatingText(spot.x, 2.55, spot.z, `⚡ ¡${def.name} DESPERTADO!`, 'crit');
+    this.showAnnouncement(`⚡ ¡${def.icon} ${def.name} HA DESPERTADO DE LA PIEDRA! · [E] PARA EQUIPAR`, 3.0);
+    this.screens.renderLobby();
+    return true;
+  }
+
+  upgradePetInLobby(petId) {
+    const def = PETS_DATA[petId];
+    const spot = LOBBY_PET_SPOTS[petId];
+    if (!def || !this.save.upgradePet(petId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    const prog = this.save.getPetProgress(petId);
+    this.sound.playUpgrade();
+    this.lobby.syncAllPets(this.save);
+
+    const isEquipped = this.save.getSelectedPet() === petId;
+    if (isEquipped && this.lobbyPhase === 'roaming') {
+      this.syncActivePetCompanion(this.player.x, this.player.z);
+    }
+    const fxX = isEquipped && this.pet.isActive() ? this.pet.x : spot.x;
+    const fxZ = isEquipped && this.pet.isActive() ? this.pet.z : spot.z;
+    this.combat.spawnShockwave(fxX, fxZ, 2.6, def.hex, 0.38);
+    this.combat.spawnParticles(fxX, 1.0, fxZ, 0xffe066, 16, 5.8, 1.05);
+    this.spawnFloatingText(fxX, 2.2, fxZ, `${def.icon} ¡NV. ${prog.level}/5!`, 'crit');
+    this.screens.renderLobby();
+    this.screens.renderPetGardenModal();
+    return true;
+  }
+
+  equipPetInLobby(petId) {
+    if (petId !== null && !this.save.isPetUnlocked(petId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    this.save.setSelectedPet(petId);
+    this.sound.playUiClick();
+    this.lobby.syncAllPets(this.save);
+    if (this.lobbyPhase === 'roaming') {
+      this.syncActivePetCompanion(this.player.x, this.player.z);
+      if (petId && this.pet.isActive()) {
+        const def = PETS_DATA[petId];
+        this.combat.spawnShockwave(this.pet.x, this.pet.z, 2.2, def.hex, 0.35);
+        this.combat.spawnParticles(this.pet.x, 0.9, this.pet.z, def.hex, 14, 5.2, 1.0);
+        this.showAnnouncement(`🐾 ¡${def.icon} ${def.name} TE ACOMPAÑA AHORA!`, 2.2);
+      } else {
+        this.showAnnouncement('🐾 MASCOTA DESEQUIPADA · DESCANSA EN EL JARDÍN', 1.8);
+      }
+    }
+    this.screens.renderLobby();
+    this.screens.renderPetGardenModal();
+    return true;
+  }
+
+  awakenPetTreeAbilityInLobby(petId) {
+    const def = PETS_DATA[petId];
+    if (!def || !this.save.treeAwakenPet(petId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    this.screens.closeLobbyModal();
+    this.lobby.syncAllPets(this.save);
+    if (this.save.getSelectedPet() === petId && this.lobbyPhase === 'roaming') {
+      this.syncActivePetCompanion(this.player.x, this.player.z);
+    }
+
+    const tp = this.lobby.gardenTreePos;
+    this.lobby.spawnSkyBolt(tp.x, tp.z, 0x63f0c8, 1.55);
+    this.sound.playDivineForgeBolt(true);
+    this.addShake(0.72);
+    this.triggerAbilityFlash();
+    this.combat.spawnShockwave(tp.x, tp.z, 5.6, 0x63f0c8, 0.54);
+    this.combat.spawnParticles(tp.x, 2.4, tp.z, 0x63f0c8, 30, 8.2, 1.35);
+    this.combat.spawnParticles(tp.x, 2.8, tp.z, 0xffd15c, 22, 7.2, 1.25);
+    this.spawnFloatingText(tp.x, 3.8, tp.z, `🌳✨ ¡${def.treeAbilityName.toUpperCase()}!`, 'crit');
+    this.showAnnouncement(`🌳✨ ¡DESPERTAR DEL ÁRBOL: ${def.name} — ${def.treeAbilityName.toUpperCase()}!`, 3.2);
+    this.screens.renderLobby();
+    return true;
+  }
+
   _handleLobbyInteract(inter) {
     if (!inter) return;
     if (inter.type === 'lobby_ground_weapon') {
@@ -2614,6 +2773,15 @@ export class GameEngine {
     } else if (inter.type === 'lobby_merchant') {
       this.sound.playUiClick();
       this.screens.openLobbyModal('merchant');
+    } else if (inter.type === 'lobby_pet_board') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('pet_garden', this.save.getSelectedPet() || PET_IDS[0]);
+    } else if (inter.type === 'lobby_pet') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('pet_garden', inter.target);
+    } else if (inter.type === 'lobby_pet_tree') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('pet_tree');
     } else if (inter.type === 'lobby_campaign_portal') {
       this.sound.playAbilityCast();
       this.startNewRun(RUN_MODES.CAMPAIGN);
@@ -2625,9 +2793,6 @@ export class GameEngine {
       }
       this.sound.playAbilityCast();
       this.startNewRun(RUN_MODES.TOWER);
-    } else if (inter.type === 'lobby_arch_garden') {
-      this.sound.playUiClick();
-      this.showAnnouncement('🌿 JARDÍN SAGRADO · ¡MUY PRONTO EN UNA FUTURA EXPANSIÓN!', 2.2);
     } else if (inter.type === 'lobby_arch_gallery') {
       this.sound.playUiClick();
       this.showAnnouncement('⚗ GALERÍA Y ARMERÍA DEL PANTEÓN · ¡MUY PRONTO!', 2.2);
@@ -2672,6 +2837,9 @@ export class GameEngine {
       dist2D(this.player.x, this.player.z, dummy.x, dummy.z) <= (dummy.engageRadius || 5.6);
     const dummyTargets = dummyNear ? [dummy] : [];
     this.player.update(dt, this.input, this.lobby, dummyTargets, null, this);
+    if (this.pet.isActive()) {
+      this.pet.update(dt, this.player, this.lobby, dummyTargets, this);
+    }
 
     // Generous training room mana regeneration & quick ability refresh in the Lobby!
     if (this.player.mana < this.player.maxMana) {
@@ -2760,8 +2928,8 @@ export class GameEngine {
         targetPosZ = narrow ? 23.0 : 19.6;
       }
     } else {
-      // Roaming camera smoothly tracks the player across the Great Hall
-      targetLookX = clamp(this.player.x, -9.2, 9.2);
+      // Roaming camera smoothly tracks the player across BOTH the Great Hall & West Pet Garden Island!
+      targetLookX = clamp(this.player.x, -30.8, 9.2);
       targetLookY = 0.45;
       targetLookZ = clamp(this.player.z, -4.5, 4.5);
       targetPosX = targetLookX;

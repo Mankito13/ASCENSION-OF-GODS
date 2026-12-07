@@ -3299,11 +3299,243 @@ kbd {
 
 @media (max-width: 720px) {
   .forger-tracks,
-  .prayer-actions-row {
+  .prayer-actions-row,
+  .pet-tree-cards,
+  .pet-stats-grid {
     grid-template-columns: 1fr;
   }
-  .prayer-odds-bars {
+  .prayer-odds-bars,
+  .pet-garden-tabs {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ==================== MYTHIC PET GARDEN & MYSTICAL TREE UI ==================== */
+
+.lobby-pet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(16, 36, 34, 0.90);
+  border: 2.5px solid #52f29b;
+  box-shadow: 0 3px 0 var(--ink);
+  color: #eafff3;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  pointer-events: auto;
+}
+
+.hud-pet-chip {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(15, 29, 36, 0.86);
+  border: 2px solid rgba(99, 230, 190, 0.65);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--cream);
+  font-size: 0.76rem;
+  font-weight: 800;
+  max-width: 270px;
+}
+.hud-pet-chip.resting {
+  border-color: rgba(242, 193, 78, 0.78);
+  background: rgba(34, 24, 22, 0.88);
+  color: #ffe299;
+}
+.hud-pet-hp {
+  color: #ff6b8b;
+  letter-spacing: 1px;
+  font-size: 0.8rem;
+}
+.hud-pet-rest-tag {
+  color: #ffd15c;
+  font-size: 0.72rem;
+}
+
+.pet-garden-modal,
+.pet-tree-modal {
+  width: min(690px, calc(100vw - 26px));
+}
+
+.pet-eyebrow {
+  color: #52f29b !important;
+}
+.pet-tree-eyebrow {
+  color: #63f0c8 !important;
+}
+
+.pet-garden-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.pet-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 11px;
+  background: rgba(14, 29, 36, 0.88);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--cream-soft);
+  font-weight: 800;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.pet-tab-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 224, 102, 0.65);
+}
+.pet-tab-btn.active {
+  background: rgba(24, 52, 58, 0.96);
+  border-color: #ffd15c;
+  color: #fff9e6;
+}
+.pet-tab-btn.equipped {
+  border-color: #52f29b;
+}
+.pet-tab-icon {
+  font-size: 1.25rem;
+}
+.pet-tab-sub {
+  font-size: 0.66rem;
+  opacity: 0.88;
+}
+
+.pet-garden-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: rgba(13, 28, 34, 0.88);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.pet-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pet-detail-head h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--cream);
+}
+.pet-detail-role {
+  font-size: 0.76rem;
+  color: #63e6be;
+  font-weight: 700;
+}
+
+.pet-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.pet-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: rgba(8, 19, 25, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+}
+.pet-stat-lbl {
+  font-size: 0.66rem;
+  color: var(--cream-soft);
+  text-transform: uppercase;
+}
+.pet-stat-val {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #fff6da;
+}
+
+.pet-detail-kits {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.80rem;
+}
+.pet-tree-preview {
+  color: #9bf5d7 !important;
+}
+
+.pet-milestones {
+  margin-top: 2px;
+}
+
+.pet-tree-hint {
+  border-color: #63f0c8 !important;
+  color: #b4ffea !important;
+}
+
+.pet-garden-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.pet-tree-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 11px;
+}
+
+.pet-tree-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: rgba(12, 31, 32, 0.90);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.pet-tree-card.ready {
+  border-color: #63f0c8;
+}
+.pet-tree-card.done {
+  border-color: #ffd15c;
+  background: rgba(20, 42, 38, 0.92);
+}
+.pet-tree-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pet-tree-card-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--cream);
+}
+.pet-tree-card-ab {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #63f0c8;
+}
+.pet-tree-card-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--cream-soft);
+  flex: 1;
+}
+
 
