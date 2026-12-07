@@ -3812,6 +3812,10 @@ export class CombatSystem {
       const distPlayer = dist2D(player.x, player.z, t.x, t.z);
       if (distPlayer > 18.5) continue;
       const distAim = dist2D(targetPos.x, targetPos.z, t.x, t.z);
+      if (t.isTrainingDummy) {
+        const engageR = t.engageRadius || 5.6;
+        if (distPlayer > engageR && distAim > 2.4) continue;
+      }
       const dx = t.x - player.x;
       const dz = t.z - player.z;
       const dot = (dx * dirX + dz * dirZ) / Math.max(0.01, distPlayer);
@@ -4497,12 +4501,16 @@ export class CombatSystem {
       const moveSpeed = Math.max(6.2, (player.godConfig?.stats?.speed || 7.4) * 0.96) * slowFactor;
       let moved = false;
 
-      // Pick nearest living enemy / boss in the room
+      // Pick nearest living enemy / boss in the room (ignore Lobby Training Golem when far from training zone)
       let target = null;
       let bestDist = Infinity;
       for (const t of targets) {
         if (!t.alive) continue;
         const d = dist2D(c.x, c.z, t.x, t.z);
+        if (t.isTrainingDummy) {
+          const engageR = t.engageRadius || 5.6;
+          if (dist2D(player.x, player.z, t.x, t.z) > engageR && d > engageR) continue;
+        }
         if (d < bestDist) {
           bestDist = d;
           target = t;

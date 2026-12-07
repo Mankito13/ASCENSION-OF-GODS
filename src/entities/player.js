@@ -305,7 +305,13 @@ export class Player {
     const newStarter = getStarterWeapon(this.godId, this.weaponUpgraded);
     let replacedStarter = false;
     for (let i = 0; i < this.weapons.length; i++) {
-      if (this.weapons[i] && (this.weapons[i].id === oldStarterId || this.weapons[i].id === oldBaseId || this.weapons[i].rarity === 'starter')) {
+      if (
+        this.weapons[i] &&
+        (this.weapons[i].isStarter ||
+          this.weapons[i].id === oldStarterId ||
+          this.weapons[i].id === oldBaseId ||
+          this.weapons[i].rarity === 'starter')
+      ) {
         this.weapons[i] = newStarter;
         replacedStarter = true;
         break;

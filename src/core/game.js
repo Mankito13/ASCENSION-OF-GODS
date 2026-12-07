@@ -279,6 +279,8 @@ export class GameEngine {
     this.dungeon.roomNode = null;
     this.player.group.visible = false;
     this.player.hidePreviews();
+    this.player.weapons = [null, null];
+    this.player.activeSlot = 0;
     this.hud.clearFloatingTexts();
     this.runGold = 0;
     this.roomWave = 0;
@@ -295,6 +297,10 @@ export class GameEngine {
     this.pendingEndgameTimer = 0;
     this.shakeIntensity = 0;
     this.zoomOffset = 0;
+  }
+
+  _isStarterWeapon(w) {
+    return Boolean(w && (w.isStarter || w.rarity === 'starter' || String(w.id || '').startsWith('starter_')));
   }
 
   startNewRun(modeOverride = null) {
@@ -361,7 +367,7 @@ export class GameEngine {
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
 
     // Restore carried Lobby Prayer Statue weapon(s) into the new run!
-    if (carriedWeapons && carriedWeapons.some((w) => w && w.rarity !== 'starter')) {
+    if (carriedWeapons && carriedWeapons.some((w) => w && !this._isStarterWeapon(w))) {
       this.player.weapons = carriedWeapons;
       this.player.activeSlot = this.player.weapons[carriedActiveSlot] ? carriedActiveSlot : 0;
       this.player._refreshWeaponVisual();
@@ -2202,30 +2208,35 @@ export class GameEngine {
   confirmLobbyGodSelection(godId) {
     if (!this.save.isGodUnlocked(godId)) return false;
 
-    // If switching Gods while already roaming, preserve any Prayer Statue weapon held in slot 1 or 0!
-    let carryExtraWeapon = null;
-    if (this.lobbyPhase === 'roaming' && this.player.godId && this.player.godId !== godId) {
+    const alreadyControllingSame = this.lobbyPhase === 'roaming' && this.player.godId === godId;
+
+    // When switching to a different God, ALWAYS discard the previous God's starter weapon (both base & Lv.5 forged!).
+    // Only preserve a genuine non-starter Prayer Statue loot weapon obtained during this Lobby visit.
+    let carryPrayerWeapon = null;
+    if (!alreadyControllingSame && this.lobbyPrayerUsed && this.player.weapons) {
       for (const w of this.player.weapons) {
-        if (w && w.rarity !== 'starter') {
-          carryExtraWeapon = { ...w };
+        if (w && !this._isStarterWeapon(w)) {
+          carryPrayerWeapon = { ...w };
           break;
         }
       }
     }
 
-    const alreadyControllingSame = this.lobbyPhase === 'roaming' && this.player.godId === godId;
     this.save.setSelectedGod(godId);
     this.lobbyInspectedGodId = null;
     this.lobby.focusedGodId = null;
 
     if (!alreadyControllingSame) {
       this.combat.clearAll();
+      this.lobby.clearStarterGroundWeapons();
       const prog = this.save.getGodProgress(godId);
       const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
       this.player.initForRun(godId, prog.level, prog.weaponUpgraded, { x: spot.x, z: spot.z }, prog.ascended);
-      if (carryExtraWeapon) {
-        this.player.weapons[1] = carryExtraWeapon;
+      if (carryPrayerWeapon) {
+        this.player.weapons[1] = carryPrayerWeapon;
       }
+      this.player.activeSlot = 0;
+      this.player._refreshWeaponVisual();
       this.lobby.syncAllGods(this.save, godId);
       this.combat.spawnShockwave(spot.x, spot.z, 2.4, 0x63e6be, 0.35);
       this.combat.spawnParticles(spot.x, 1.0, spot.z, 0xffe066, 14, 5.4, 1.0);
@@ -2655,7 +2666,11 @@ export class GameEngine {
     }
 
     this.input.update(dt);
-    const dummyTargets = this.lobby.trainingDummy ? [this.lobby.trainingDummy] : [];
+    const dummy = this.lobby.trainingDummy;
+    const dummyNear =
+      Boolean(dummy && dummy.alive) &&
+      dist2D(this.player.x, this.player.z, dummy.x, dummy.z) <= (dummy.engageRadius || 5.6);
+    const dummyTargets = dummyNear ? [dummy] : [];
     this.player.update(dt, this.input, this.lobby, dummyTargets, null, this);
 
     // Generous training room mana regeneration & quick ability refresh in the Lobby!

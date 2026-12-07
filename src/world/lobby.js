@@ -180,6 +180,7 @@ class LobbyTrainingDummy {
     this.x = x;
     this.z = z;
     this.radius = 0.84;
+    this.engageRadius = 5.6;
     this.alive = true;
     this.isTrainingDummy = true;
     this.maxHp = 99999;
@@ -1086,6 +1087,16 @@ export class PantheonLobby {
       this._disposeGroup(gw.mesh);
     }
     this.groundWeapons.length = 0;
+  }
+
+  clearStarterGroundWeapons() {
+    for (let i = this.groundWeapons.length - 1; i >= 0; i--) {
+      const gw = this.groundWeapons[i];
+      const w = gw?.weapon;
+      if (w && (w.isStarter || w.rarity === 'starter' || String(w.id || '').startsWith('starter_'))) {
+        this.removeGroundWeapon(gw);
+      }
+    }
   }
 
   // ==================== SKY LIGHTNING BOLT VFX (FORGER EVOLUTION & PRAYER STATUE) ====================
