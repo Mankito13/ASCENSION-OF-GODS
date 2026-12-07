@@ -300,6 +300,7 @@ export class DungeonRoom {
         z: this.blessingAltar.z,
         minRarity: this.blessingAltar.minRarity || null,
         used: Boolean(this.blessingAltar.used),
+        preferImmunity: Boolean(this.blessingAltar.preferImmunity),
       };
     }
     if (this.destructibleStructure) {
@@ -721,7 +722,7 @@ export class DungeonRoom {
     // 8c) Restore persisted Divine Blessing Altar (spawned on cleared Portal / Boss / Blood Challenge rooms)
     if (roomNode.blessingAltarData) {
       const ba = roomNode.blessingAltarData;
-      this.spawnBlessingAltar(ba.x, ba.z, ba.minRarity || null, Boolean(ba.used));
+      this.spawnBlessingAltar(ba.x, ba.z, ba.minRarity || null, Boolean(ba.used), Boolean(ba.preferImmunity));
     }
 
     // 9) Level Advance Portal (activates once room is cleared!)
@@ -1033,7 +1034,7 @@ export class DungeonRoom {
     }
   }
 
-  spawnBlessingAltar(x, z, minRarity = null, used = false) {
+  spawnBlessingAltar(x, z, minRarity = null, used = false, preferImmunity = false) {
     if (this.blessingAltar) {
       this._disposeGroup(this.blessingAltar.mesh);
       this.blessingAltar = null;
@@ -1051,6 +1052,7 @@ export class DungeonRoom {
       z,
       minRarity,
       used: Boolean(used),
+      preferImmunity: Boolean(preferImmunity),
       mesh: altarMesh,
     };
     if (this.roomNode) {
@@ -1059,6 +1061,7 @@ export class DungeonRoom {
         z,
         minRarity,
         used: Boolean(used),
+        preferImmunity: Boolean(preferImmunity),
       };
     }
     return this.blessingAltar;

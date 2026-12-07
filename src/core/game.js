@@ -644,11 +644,18 @@ export class GameEngine {
   }
 
   addRunGold(amount) {
-    this.runGold += Math.max(0, Math.round(amount));
+    const mult = this.player?.hasBlessing('midas_favor') ? 1.45 : 1.0;
+    const gained = Math.max(0, Math.round(amount * mult));
+    this.runGold += gained;
+    return gained;
+  }
+
+  getEffectiveShopCost(baseCost) {
+    return this.player?.hasBlessing('midas_favor') ? Math.max(1, Math.round(baseCost * 0.8)) : baseCost;
   }
 
   /**
-   * End-of-level Blessing Altars appear on 1-2, 1-3, 2-2, 2-3, 3-2, AND on Tier 4 miniboss levels 4-1 & 4-2!
+   * End-of-level Blessing Altars appear on 1-2, 1-3, 2-2, 2-3, 3-2, AND upon finishing Tier 4 miniboss levels 4-1 & 4-2!
    */
   shouldSpawnEndOfLevelBlessingAltar() {
     if (this.biomeIndex === TIER4_BIOME_INDEX) {
@@ -909,14 +916,16 @@ export class GameEngine {
     this.enemyManager.clearAll();
     this.dungeon.unlockClearRewards();
 
-    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon; spawn Blessing Altar ONLY on scheduled levels (1-3, 2-3)!
+    // ALWAYS spawn an Ornate Boss Chest guaranteeing a Weapon; spawn Blessing Altar ONLY on scheduled levels (1-3, 2-3, and Tier 4 4-1 & 4-2)!
     const bx = Math.max(-7, Math.min(7, boss.x));
     const bz = Math.max(-4, Math.min(4, boss.z));
     const blessRarity = this.getCombatSettings().bossBlessingMinRarity;
     const spawnAltar = this.shouldSpawnEndOfLevelBlessingAltar();
+    const isTier4Miniboss =
+      this.biomeIndex === TIER4_BIOME_INDEX && this.levelIndex < LEVELS_PER_BIOME - 1;
     this.dungeon.spawnChest(bx, bz + 1.8, true);
     if (spawnAltar && !this.dungeon.blessingAltar) {
-      this.dungeon.spawnBlessingAltar(-3.8, -2.2, blessRarity, false);
+      this.dungeon.spawnBlessingAltar(-3.8, -2.2, blessRarity, false, isTier4Miniboss);
     }
 
     if (this.runMode === RUN_MODES.TOWER) {
@@ -933,10 +942,12 @@ export class GameEngine {
       this.sound.setMusicMode('sanctuary');
     } else if (this.biomeIndex === TIER4_BIOME_INDEX) {
       if (this.levelIndex < LEVELS_PER_BIOME - 1) {
-        // Tier 4 Miniboss (4-1 Ignis-Glacies or 4-2 Veno-Volt) defeated -> unlock portal to next Tier 4 floor!
+        // Tier 4 Miniboss (4-1 Ignis-Glacies or 4-2 Veno-Volt) defeated -> unlock portal + Crucible Blessing Altar!
         this.showAnnouncement(
-          `⚗️ ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
-          2.8
+          spawnAltar
+            ? `⚗️ ¡${boss.def.name} DERROTADO! · ALTAR DE BENDICIÓN Y PORTAL A 4-${this.levelIndex + 2}`
+            : `⚗️ ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
+          3.0
         );
         this.sound.setMusicMode('sanctuary');
       } else {
@@ -1103,13 +1114,16 @@ export class GameEngine {
       }
     }
     if (bestShop) {
-      const canBuy = this.runGold >= bestShop.item.cost;
+      const effCost = this.getEffectiveShopCost(bestShop.item.cost);
+      const hasDiscount = effCost < bestShop.item.cost;
+      const canBuy = this.runGold >= effCost;
+      const discountTag = hasDiscount ? ' -20%' : '';
       const previewWeapon =
         bestShop.item.kind === 'weapon' && bestShop.item.weapon
           ? {
               weapon: bestShop.item.weapon,
               source: 'shop',
-              cost: bestShop.item.cost,
+              cost: effCost,
               canBuy,
             }
           : null;
@@ -1117,8 +1131,8 @@ export class GameEngine {
         type: 'shop_item',
         target: bestShop,
         label: canBuy
-          ? `Comprar: ${bestShop.item.name} (🪙 ${bestShop.item.cost})`
-          : `${bestShop.item.name} (Falta 🪙 ${bestShop.item.cost})`,
+          ? `Comprar: ${bestShop.item.name} (🪙 ${effCost}${discountTag})`
+          : `${bestShop.item.name} (Falta 🪙 ${effCost}${discountTag})`,
         previewWeapon,
       };
     }
@@ -1127,10 +1141,16 @@ export class GameEngine {
     if (this.dungeon.blessingAltar && !this.dungeon.blessingAltar.used) {
       const ba = this.dungeon.blessingAltar;
       if (dist2D(p.x, p.z, ba.x, ba.z) <= rad + 0.3) {
+        const tierLabel = ba.minRarity === 'epic' ? 'Épica+' : ba.minRarity ? 'Rara+' : '';
+        const altarLabel = ba.preferImmunity
+          ? `Altar del Crisol (${tierLabel ? `${tierLabel} · ` : ''}Inmunidad)`
+          : tierLabel
+          ? `Altar de Bendiciones (${tierLabel})`
+          : 'Altar de Bendiciones (Elegir 1 de 3)';
         return {
           type: 'blessing_altar',
           target: ba,
-          label: ba.minRarity ? 'Altar de Bendiciones (Rara+)' : 'Altar de Bendiciones (Elegir 1 de 3)',
+          label: altarLabel,
         };
       }
     }
@@ -1257,10 +1277,16 @@ export class GameEngine {
       const ba = interactable.target;
       this.sound.playUpgrade();
       const tierTag = ba.minRarity === 'epic' ? 'ÉPICA+' : ba.minRarity ? 'RARA+' : '';
+      const title = ba.preferImmunity
+        ? `ALTAR DEL CRISOL · ${tierTag ? `${tierTag} · ` : ''}INMUNIDAD GARANTIZADA`
+        : tierTag
+        ? `ALTAR DE BENDICIONES · ${tierTag}`
+        : 'ALTAR DE BENDICIONES';
       this.openBlessingSelection(
-        tierTag ? `ALTAR DE BENDICIONES · ${tierTag}` : 'ALTAR DE BENDICIONES',
+        title,
         ba.minRarity || null,
-        () => this.dungeon.markBlessingAltarUsed()
+        () => this.dungeon.markBlessingAltarUsed(),
+        { preferImmunity: Boolean(ba.preferImmunity) }
       );
     } else if (interactable.type === 'risk_altar') {
       this.sound.playUiClick();
@@ -1349,13 +1375,14 @@ export class GameEngine {
   _purchaseShopItem(pedestal) {
     if (!pedestal || pedestal.item.sold) return false;
     const item = pedestal.item;
-    if (this.runGold < item.cost) {
+    const effCost = this.getEffectiveShopCost(item.cost);
+    if (this.runGold < effCost) {
       this.sound.playUiClick();
-      this.spawnFloatingText(pedestal.x, 2.1, pedestal.z, `Necesitas 🪙 ${item.cost}`, 'dmg');
+      this.spawnFloatingText(pedestal.x, 2.1, pedestal.z, `Necesitas 🪙 ${effCost}`, 'dmg');
       return false;
     }
 
-    this.runGold = Math.max(0, this.runGold - item.cost);
+    this.runGold = Math.max(0, this.runGold - effCost);
     this.dungeon.markShopPedestalSold(pedestal);
     this.sound.playChestOpen();
     this.combat.spawnShockwave(pedestal.x, pedestal.z, 2.2, 0xf4c85a, 0.35);
@@ -1407,10 +1434,10 @@ export class GameEngine {
     return true;
   }
 
-  openBlessingSelection(title = 'ALTAR DE BENDICIONES', minRarity = null, onClaimed = null) {
-    const choices = rollBlessingChoices(this.player.blessingIds, 3, minRarity);
+  openBlessingSelection(title = 'ALTAR DE BENDICIONES', minRarity = null, onClaimed = null, opts = {}) {
+    const choices = rollBlessingChoices(this.player.blessingIds, 3, minRarity, opts);
     if (choices.length === 0) {
-      // Safety fallback if the player somehow owns all 12 blessings in a single run
+      // Safety fallback if the player somehow owns all 22 blessings in a single run
       this.player.healHp(1);
       this.player.shield = this.player.maxShield;
       this.addRunGold(25);

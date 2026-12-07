@@ -683,9 +683,10 @@ export class HUDManager {
       .join('');
   }
 
-  _syncBlessings(blessings) {
-    const sig = blessings.map((b) => b.id).join(',');
-    if (sig === this._lastBlessingSig) return;
+  _syncBlessings(blessings, force = false) {
+    const phoenixUsed = Boolean(this.game.player?.phoenixUsed);
+    const sig = blessings.map((b) => `${b.id}:${b.id === 'phoenix_aegis' && phoenixUsed ? 'u' : 'a'}`).join(',');
+    if (!force && sig === this._lastBlessingSig) return;
     this._lastBlessingSig = sig;
 
     if (blessings.length === 0) {
@@ -696,14 +697,16 @@ export class HUDManager {
 
     this.elBlessingsStrip.classList.remove('hidden');
     this.elBlessingsStrip.innerHTML = blessings
-      .map(
-        (b) => `
-      <div class="hud-blessing-chip rarity-chip-${b.rarity}" title="${b.name} — ${b.desc}">
+      .map((b) => {
+        const isUsed = b.id === 'phoenix_aegis' && phoenixUsed;
+        const tip = isUsed ? `${b.name} (Usado) — ${b.desc}` : `${b.name} — ${b.desc}`;
+        return `
+      <div class="hud-blessing-chip rarity-chip-${b.rarity}${isUsed ? ' used' : ''}" title="${tip}">
         <span class="hud-blessing-dot" style="background:${b.accentColor}"></span>
         <span class="hud-blessing-icon">${b.icon}</span>
       </div>
-    `
-      )
+    `;
+      })
       .join('');
   }
 

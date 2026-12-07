@@ -1746,7 +1746,9 @@ export class CombatSystem {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const outerRing = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.84, cfg.radius, 28), shadowMat);
+    const bmPreviewMult = !cfg.isEnemy && this.game.player?.hasBlessing('blast_mastery') ? 1.25 : 1.0;
+    const visualRad = cfg.radius * bmPreviewMult;
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(visualRad * 0.84, visualRad, 28), shadowMat);
     outerRing.rotation.x = -Math.PI / 2;
     shadow.add(outerRing);
 
@@ -1810,6 +1812,14 @@ export class CombatSystem {
     fromClone = false,
     triggerAlchemionRunes = true,
   }) {
+    const player = this.game.player;
+    // Blessing: Pólvora Divina (blast_mastery) — +25% radius & damage, +20% explosive knockback on player/clone blasts!
+    if (!isEnemy && !hitsAll && player?.hasBlessing('blast_mastery')) {
+      radius *= 1.25;
+      damage = Math.max(1, Math.round(damage * 1.25));
+      if (knockback > 0) knockback *= 1.2;
+    }
+
     this.spawnShockwave(x, z, radius, color, 0.38);
     this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
     if (ascendedFx) {
@@ -1820,7 +1830,6 @@ export class CombatSystem {
 
     const effBurn = applyBurnDuration > 0 ? applyBurnDuration : leavesEmbers ? 3.5 : 0;
     const dungeon = this.game.dungeon;
-    const player = this.game.player;
     const playerPoisoned = !isEnemy && !hitsAll && !fromClone && (player?.poisonTimer || 0) > 0;
 
     if (isEnemy || hitsAll) {
@@ -3149,6 +3158,7 @@ export class CombatSystem {
       target.applyShadowMark(4.5);
     }
 
+    const pl = this.game.player;
     const isCrit = Math.random() < critChance;
     let finalDmg = baseDamage * distanceBonusMult;
 
@@ -3156,9 +3166,21 @@ export class CombatSystem {
       finalDmg *= 1.2;
     }
 
+    const activeStatusCount = this._countActiveStatuses(target);
+
     // Alchemion Passive ("Sobrecarga Alquímica"): enemies with 2+ active elemental statuses take +25% bonus damage!
-    if (this.game.player?.godId === 'alchemion' && this._countActiveStatuses(target) >= 2) {
+    if (pl?.godId === 'alchemion' && activeStatusCount >= 2) {
       finalDmg *= 1.25;
+    }
+
+    // Blessing: Resonancia Elemental (elemental_resonance) — +18% dmg with 1 status, +32% with 2+ statuses!
+    if (pl?.hasBlessing('elemental_resonance') && activeStatusCount > 0) {
+      finalDmg *= activeStatusCount >= 2 ? 1.32 : 1.18;
+    }
+
+    // Blessing: Ojo del Verdugo (executioner_mark) — +35% dmg against targets below 35% HP!
+    if (pl?.hasBlessing('executioner_mark') && target.maxHp > 0 && target.hp / target.maxHp <= 0.35) {
+      finalDmg *= 1.35;
     }
 
     if (isCrit) {
@@ -3180,12 +3202,21 @@ export class CombatSystem {
       this.spawnParticles(target.x, 1.2, target.z, 0xffd15c, 9, 5.5, 1.15);
 
       // Blessing: Críticos Fulminantes (chains a lightning bolt + applies +1 Shock stack!)
-      if (this.game.player.hasBlessing('thunder_crits')) {
+      if (pl?.hasBlessing('thunder_crits')) {
         this._triggerChainLightning(target, Math.max(4, Math.round(finalDmg * 0.6)));
+      }
+      // Blessing: Corazón de Salamandra (fire_ward) — critical hits ignite Burn (3.5s)!
+      if (!died && target.alive && pl?.hasBlessing('fire_ward') && target.applyBurn) {
+        target.applyBurn(3.5, this.game);
       }
     } else {
       this.game.sound.playHit();
       this.game.spawnFloatingText(target.x, 1.85, target.z, `${finalDmg}`, 'dmg');
+    }
+
+    // Blessing: Antídoto del Bosque (poison_ward) — 25% chance on weapon hits to apply Poison (4.5s)!
+    if (!died && target.alive && weaponRef && pl?.hasBlessing('poison_ward') && target.applyPoison && Math.random() < 0.25) {
+      target.applyPoison(4.5, this.game);
     }
 
     // Sylvana Lv5 starter weapon: regenerate 1 Shield every 5 hits
@@ -5348,9 +5379,9 @@ export class CombatSystem {
           this.game.sound.playHeal();
           this.game.spawnFloatingText(player.x, 2.0, player.z, gained > 0 ? `+${gained} VIDA` : 'VIDA LLENA', 'heal');
         } else if (pk.kind === 'gold') {
-          this.game.addRunGold(pk.value);
+          const gained = this.game.addRunGold(pk.value);
           this.game.sound.playManaPickup();
-          this.game.spawnFloatingText(player.x, 2.0, player.z, `+${pk.value} 🪙`, 'gold');
+          this.game.spawnFloatingText(player.x, 2.0, player.z, `+${gained} 🪙`, 'gold');
         }
         this.pickupPool.releaseAt(i);
       }

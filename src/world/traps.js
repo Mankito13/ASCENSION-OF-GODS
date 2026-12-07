@@ -2797,7 +2797,9 @@ export class TrapManager {
       p.warnMat.opacity = 0.7;
 
       if (player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= 1.22) {
-        player.takeHit(game, true);
+        if (!player.hasBlessing('fire_ward')) {
+          player.takeHit(game, true);
+        }
         player.applyBurn(3.2, game);
       }
       this._hurtClonesInRadius(tr.x, tr.z, 1.22, game, (c) => {

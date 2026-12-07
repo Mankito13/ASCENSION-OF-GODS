@@ -11,35 +11,54 @@ Este sistema combina las **Bendiciones Divinas por Incursión** con seis **Salas
 Las bendiciones se almacenan únicamente en el estado temporal del jugador (`player.blessings` y `player.blessingIds`), sin modificar el guardado permanente en `localStorage`.
 
 ### Cómo se obtienen
-- **Altares de Bendiciones de fin de nivel (exactamente 5 por incursión / por ciclo de 9 pisos)**: controlados por `shouldSpawnEndOfLevelBlessingAltar()` en `src/core/game.js`, aparecen **únicamente** en los niveles **`1-2`**, **`1-3`**, **`2-2`**, **`2-3`** y **`3-2`** (los pisos **`1-1`**, **`2-1`**, **`3-1`** y **`3-3`** no generan altar al final del nivel):
-  - **Sala del Portal (`1-2`, `2-2`, `3-2`)**: aparece junto al portal al despejar todas las oleadas (selector 1 de 3 de cualquier rareza).
+- **Altares de Bendiciones de fin de nivel**: controlados por `shouldSpawnEndOfLevelBlessingAltar()` en `src/core/game.js`, aparecen **únicamente al completar** los niveles **`1-2`**, **`1-3`**, **`2-2`**, **`2-3`**, **`3-2`** y los pisos de Minijefe de Tier 4 **`4-1`** y **`4-2`** (los pisos `1-1`, `2-1`, `3-1`, `3-3` y la entrada de `4-1` **no** generan altar):
+  - **Sala del Portal (`1-2`, `2-2`, `3-2`)**: aparece junto al portal al despejar todas las oleadas (selector 1 de 3 con las tasas exactas de rareza).
   - **Arena de Jefe (`1-3`, `2-3`)**: aparece junto al Cofre de Jefe al derrotar al titán del bioma (**Rara+**, o **Épica+** en Tormento V / Ciclo 2+ de Torre Infinita).
-- **Mercader del Olimpo (`SHOP`)**: con un **52% de probabilidad** aparece **una única bendición al azar** exhibida directamente por su icono en el pedestal derecho (se compra con Monedas de Incursión `🪙` sin abrir lista de elección).
+  - **Altar del Crisol tras Minijefes Tier 4 (`4-1` y `4-2`)**: aparece **únicamente al derrotar** a *Ignis-Glacies* (`4-1`, **Rara+**) y a *Veno-Volt* (`4-2`, **Épica+**) — nunca al entrar al nivel — con **`preferImmunity = true`**, garantizando que **1 de las 3 opciones** sea una **Bendición de Inmunidad Elemental** que aún no poseas (respetando los pesos exactos de rareza entre inmunidades disponibles).
+- **Mercader del Olimpo (`SHOP`)**: con un **52% de probabilidad** aparece **una única bendición al azar** (de las 22 disponibles, usando las mismas tasas exactas `57% / 30% / 10% / 3%`) exhibida directamente por su icono en el pedestal derecho (se compra con Monedas de Incursión `🪙` sin abrir lista de elección; *Favor de Midas* aplica `-20%` de descuento).
 - **Altar de Riesgo (`ALTAR`)**: posible recompensa en *Pacto de Sangre* (`32%`, selector 1 de 3 Rara+).
 - **Sala del Desafío de Sangre (`CHALLENGE`)**: posible recompensa tras superar las `2–4` oleadas élite (`36%`, invoca un Altar de Bendiciones Rara+ en el centro).
 
-### Reglas de selección e interfaz
-- `rollBlessingChoices(ownedSet, count = 3, minRarity = null)` selecciona bendiciones distintas que el jugador aún no posee, ponderadas por rareza (`common: 34`, `rare: 34`, `epic: 22`, `legendary: 10`).
-- Cuando se abre el modal `#modal-blessing` (1 de 3), permite elegir haciendo clic o pulsando las teclas **`[1]`**, **`[2]`** o **`[3]`**.
-- Si el jugador llegara a reunir las 12 bendiciones en una misma incursión, el altar entrega una recompensa de respaldo (`+1 ♥`, escudo al máximo y `+25 🪙`).
-- Las bendiciones activas se muestran en tiempo real en la tira compacta `#hud-blessings-strip` bajo el contador de `🪙 ORO DE INCURSIÓN` del HUD.
+### Reglas de selección, tasas exactas de rareza e interfaz
+- `rollBlessingChoices(ownedSet, count = 3, minRarity = null, opts = {})` utiliza una **selección en dos pasos por nivel de rareza (`pickTierWeightedBlessing`)**: primero sortea la rareza con las tasas exactas de `BLESSING_RARITY_RATES` y después elige uniformemente entre las bendiciones no repetidas de ese nivel. Todas las **22 bendiciones** están disponibles en **cualquier modo de juego** (Campaña, Bioma Tier 4 y Torre Infinita) y en **cualquier bioma**:
 
-### Catálogo completo de las 12 Bendiciones (`BLESSINGS_DATA`)
+| Rareza | Tasa exacta (pool completo) | Cantidad de bendiciones | Notas cuando hay `minRarity` (`Rara+` / `Épica+`) |
+|---|---:|---:|---|
+| **Común (`common`)** | **`57%`** | `5` | Excluida en altares `Rara+` y `Épica+`. |
+| **Rara (`rare`)** | **`30%`** | `7` | En `Rara+` se normaliza proporcionalmente (`30 : 10 : 3` ≈ `69.8% / 23.3% / 7.0%`). |
+| **Épica (`epic`)** | **`10%`** | `6` | En `Épica+` se normaliza proporcionalmente (`10 : 3` ≈ `76.9% / 23.1%`). |
+| **Legendaria (`legendary`)** | **`3%`** | `4` | Mantiene su peso relativo exacto (`3`) en todos los filtros. |
+
+- Cuando se abre el modal `#modal-blessing` (1 de 3), permite elegir haciendo clic o pulsando las teclas **`[1]`**, **`[2]`** o **`[3]`**.
+- Si el jugador llegara a reunir las **22 bendiciones** en una misma incursión, el altar entrega una recompensa de respaldo (`+1 ♥`, escudo al máximo y `+25 🪙`).
+- Las bendiciones activas se muestran en tiempo real en la tira compacta `#hud-blessings-strip` bajo el contador de `🪙 ORO DE INCURSIÓN` del HUD (si *Velo del Fénix* ya consumió su resurrección, su ficha queda atenuada con estado `(Usado)`).
+
+### Catálogo completo de las 22 Bendiciones (`BLESSINGS_DATA`)
 
 | ID | Nombre | Icono | Rareza | Efecto exacto | Aplicación en código |
 |---|---|---:|---|---|---|
+| `astral_conduit` | **Conducto Astral** | ✦ | Común | `+45` Maná máximo y `+35%` de energía en todos los orbes de maná recogidos. | `player.js` (`addBlessing`), `combat.js` (`_updatePickups`) |
+| `wind_strider` | **Zancada de Céfiro** | 🌪 | Común | `+18%` velocidad de movimiento y `+20%` cadencia de ataque en todas las armas. | `player.js` (`getMoveSpeed`, `getFireRateMult`) |
+| `mana_surge` | **Marea Arcana** | 🌊 | Común | Cada enemigo eliminado otorga `+14 ✦` de maná al instante y reduce `0.5 s` la recarga restante de la Habilidad Divina. | `game.js` (`onEnemyKilled`) |
+| `executioner_mark` | **Ojo del Verdugo** | 🎯 | Común | `+6%` prob. crítica y **`+35%` de daño adicional** contra enemigos y jefes por debajo del `35%` de vida. | `player.js` (`getCritBonus`), `combat.js` (`damageTarget`) |
+| `midas_favor` | **Favor de Midas** | 🪙 | Común | **`+45%` de Monedas de Incursión (`🪙`)** de todas las fuentes y **`20%` de descuento** en el Mercader del Olimpo. | `game.js` (`addRunGold`, `getEffectiveShopCost`, `_purchaseShopItem`) |
 | `aegis_plate` | **Égida del Panteón** | 🛡 | Rara | `+2` Escudo máximo, lo rellena al instante y acelera un `+25%` la regeneración de escudo. | `player.js` (`addBlessing`, `update`) |
 | `titan_heart` | **Corazón de Titán** | ♥ | Rara | `+2` Vida máxima y restaura `+2 ♥` inmediatamente. | `player.js` (`addBlessing`) |
-| `astral_conduit` | **Conducto Astral** | ✦ | Común | `+45` Maná máximo y `+35%` de energía en todos los orbes de maná recogidos. | `player.js` (`addBlessing`), `combat.js` (`_updatePickups`) |
 | `quick_prayer` | **Plegaria Veloz** | ⌛ | Rara | `-22%` de enfriamiento de la Habilidad Divina durante toda la incursión. | `player.js` (`addBlessing`, `initForRun`) |
+| `trap_walker` | **Paso Imperturbable** | 🥾 | Rara | Inmunidad total a ralentizaciones (esporas y raíces) y `50%` de probabilidad de anular cualquier daño proveniente de trampas (incluidos dardos de tótem y runas). | `player.js` (`applySlow`, `takeHit`), `traps.js`, `combat.js` |
+| `fire_ward` | **Corazón de Salamandra** *(Inmunidad)* | 🔥 | Rara | **Inmune a Quemadura (`🔥`)** y al daño de charcos de fuego y géiseres de magma (`magma_geyser`); tus golpes críticos aplican Quemadura (`3.5 s`). | `player.js` (`hasFireImmunity`, `applyBurn`), `traps.js`, `combat.js` (`damageTarget`) |
+| `frost_ward` | **Sangre de Bóreas** *(Inmunidad)* | 🧊 | Rara | **Inmune a Escarcha (`❄️`) y Congelación (`🧊`)**; al romperse tu escudo liberas una nova glacial (`4.2 m`) que aplica `+2 ❄️` Escarcha a enemigos cercanos. | `player.js` (`hasFrostImmunity`, `applyFrost`, `_triggerFrostWardNova`) |
+| `poison_ward` | **Antídoto del Bosque** *(Inmunidad)* | ☠️ | Rara | **Inmune a Envenenamiento (`☠️`) y Fuego Amigo**; tus impactos de arma tienen `25%` de probabilidad de aplicar Veneno (`4.5 s`). | `player.js` (`hasPoisonImmunity`, `applyPoison`), `combat.js` (`damageTarget`) |
 | `thunder_crits` | **Críticos Fulminantes** | ⚡ | Épica | `+8%` probabilidad crítica; cada golpe crítico dispara un rayo encadenado al enemigo más cercano (`≤ 7.2 m`) por el `60%` del daño crítico. | `player.js` (`getCritBonus`), `combat.js` (`damageTarget`, `_triggerChainLightning`) |
 | `pyro_demise` | **Eco de Brasas** | 💥 | Épica | Los enemigos derrotados detonan en una explosión de fuego (`2.6 m` de radio, `38` daño base escalado) que daña a enemigos cercanos. | `game.js` (`onEnemyKilled`) |
 | `ricochet_bless` | **Rebote Celestial** | ❖ | Épica | `+1` rebote adicional en todos los proyectiles del jugador y `+15%` de daño global. | `player.js` (`getDamageMult`), `combat.js` (`firePlayerWeapon`, `_performMeleeSwing`) |
-| `wind_strider` | **Zancada de Céfiro** | 🌪 | Común | `+18%` velocidad de movimiento y `+20%` cadencia de ataque en todas las armas. | `player.js` (`update`, `getFireRateMult`) |
-| `trap_walker` | **Paso Imperturbable** | 🥾 | Rara | Inmunidad total a ralentizaciones (esporas y raíces) y `50%` de probabilidad de anular cualquier daño proveniente de trampas (incluidos dardos de tótem y runas). | `player.js` (`applySlow`, `takeHit`), `traps.js`, `combat.js` |
+| `shock_ward` | **Pararrayos del Olimpo** *(Inmunidad)* | 🌩 | Épica | **Inmune a Electrocución (`⚡`) y Rooteo**; cada carga eléctrica bloqueada te otorga **`+18 ✦` Maná** y **`+20%` velocidad de movimiento** por `2.5 s`. | `player.js` (`hasShockImmunity`, `applyShock`, `getMoveSpeed`) |
+| `blast_mastery` | **Pólvora Divina** | 💣 | Épica | **`+25%` de radio y daño** en todas tus explosiones y ataques de área (cohetes, morteros, habilidades) y **`+20%` de empuje explosivo**. | `combat.js` (`launchParabolicBomb`, `explodeArea`) |
+| `elemental_resonance` | **Resonancia Elemental** | 🔮 | Épica | Infliges **`+18%` de daño** a enemigos con 1 estado elemental activo (`🔥/❄️/☠️/⚡`), y **`+32%`** si tienen `2` o más simultáneamente. | `combat.js` (`damageTarget`) |
 | `soul_siphon` | **Sifón de Almas** | 💎 | Legendaria | Cada `6` enemigos eliminados restaura `+1 ♥` (o `+1 🛡` si la vida está al máximo) y aplica **`×1.25` (+25%)** al cálculo final de Esencia Divina de la incursión. | `game.js` (`onEnemyKilled`, `calculateEssenceBreakdown`) |
 | `solar_fury` | **Furia del Sol** | ☀ | Legendaria | `+28%` de daño global en armas, proyectiles y Habilidad Divina. | `player.js` (`getDamageMult`), `combat.js` |
-| `mana_surge` | **Marea Arcana** | 🌊 | Común | Cada enemigo eliminado otorga `+14 ✦` de maná al instante y reduce `0.5 s` la recarga restante de la Habilidad Divina. | `game.js` (`onEnemyKilled`) |
+| `phoenix_aegis` | **Velo del Fénix** | 🩸 | Legendaria | **Segunda Oportunidad (`1×/incursión`)**: ante un golpe letal sobrevives con **`3 ♥`**, Escudo lleno, **`2.0 s` invulnerable** y una onda solar (`5.5 m`) que empuja y aturde `1.4 s`. | `player.js` (`_tryPhoenixRevive`, `takeHit`, `takeStatusHit`), `hud.js` |
+| `prismatic_bastion` | **Égida Prismática** *(Inmunidad)* | 👑 | Legendaria | **Inmunidad total simultánea a los 4 Estados Elementales** (`🔥/🧊/☠️/⚡`), además de **`+1 ♥` Vida máxima** y **`+1` Escudo máximo**. | `player.js` (`addBlessing`, `has*Immunity`) |
 
 ---
 
@@ -51,7 +70,7 @@ Sala lateral segura dedicada al intercambio táctico durante la incursión.
 - **Aparición probabilística**: el Mercader **no aparece en todos los pisos** — tiene un **58% de probabilidad** por piso (`floorMap.js`), garantizando siempre al menos `≥ 2` salas puras de combate.
 - **Seguridad**: nunca contiene enemigos ni trampas; usa distribución abierta con 4 arbustos y 4 cajas en las esquinas.
 - **Moneda exclusiva de partida (`🪙 ORO`)**: todos los artículos se compran con **Monedas de Incursión (`runGold`)**, completamente separadas de la **Esencia Divina (`◈`)** calculada al final de la partida. Al morir o terminar la incursión, las monedas `🪙` se reinician a `0`.
-- **Inflación dinámica por profundidad de piso**: todos los precios escalan mediante `priceScale = 1 + floorDepth × 0.22` (donde `floorDepth = biomeIndex × 3 + levelIndex` en Incursión o `towerFloor - 1` en Torre Infinita).
+- **Inflación dinámica por profundidad de piso y descuento**: todos los precios escalan mediante `priceScale = 1 + floorDepth × 0.22` (donde `floorDepth = biomeIndex × 3 + levelIndex` en Incursión o `towerFloor - 1` en Torre Infinita), y se reducen un **`20%`** si el jugador posee la bendición *Favor de Midas* (`getEffectiveShopCost`).
 - **Identificación visual**: icono `$` dorado sobre fondo turquesa en el minimapa y etiqueta `★ Mercader` en el encabezado del HUD.
 
 ### Mercancías en los 3 pedestales (`roomNode.shopItems`)

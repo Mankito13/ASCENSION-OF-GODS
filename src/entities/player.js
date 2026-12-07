@@ -7,7 +7,7 @@ import { getGodStatsAtLevel } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
-import { clamp, angleBetween, angleDiff } from '../core/math.js';
+import { clamp, angleBetween, angleDiff, dist2D } from '../core/math.js';
 
 export const ALCHEMION_ELEMENTS = ['fire', 'ice', 'poison', 'thunder'];
 export const ALCHEMION_ELEMENT_META = {
@@ -97,6 +97,9 @@ export class Player {
     this.blessings = [];
     this.blessingIds = new Set();
     this.blessingKillCounter = 0;
+    this.shockWardHasteTimer = 0;
+    this.phoenixUsed = false;
+    this.wardNoticeCd = 0;
 
     // Animation timers
     this.animTime = 0;
@@ -240,6 +243,9 @@ export class Player {
     this.alchemionShieldKillCd = 0;
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
+    this.shockWardHasteTimer = 0;
+    this.phoenixUsed = false;
+    this.wardNoticeCd = 0;
     this.clearStatuses();
 
     this.alive = true;
@@ -346,6 +352,26 @@ export class Player {
     } else if (blessingDef.id === 'quick_prayer') {
       this.abilityMaxCooldown = Number((this.abilityMaxCooldown * 0.78).toFixed(2));
       this.abilityCooldown = Math.min(this.abilityCooldown, this.abilityMaxCooldown);
+    } else if (blessingDef.id === 'fire_ward') {
+      this.burnTimer = 0;
+      this.burnTick = 0;
+    } else if (blessingDef.id === 'frost_ward') {
+      this.frostStacks = 0;
+      this.frostDecayTimer = 0;
+      this.freezeTimer = 0;
+    } else if (blessingDef.id === 'poison_ward') {
+      this.poisonTimer = 0;
+      this.poisonTick = 0;
+    } else if (blessingDef.id === 'shock_ward') {
+      this.shockStacks = 0;
+      this.shockDecayTimer = 0;
+      this.rootTimer = 0;
+    } else if (blessingDef.id === 'prismatic_bastion') {
+      this.clearStatuses();
+      this.maxHp += 1;
+      this.healHp(1);
+      this.maxShield += 1;
+      this.healShield(1);
     }
 
     if (game) {
@@ -355,6 +381,22 @@ export class Player {
       game.spawnFloatingText(this.x, 2.4, this.z, `${blessingDef.icon} ${blessingDef.name}`, 'crit');
     }
     return true;
+  }
+
+  hasFireImmunity() {
+    return this.hasBlessing('fire_ward') || this.hasBlessing('prismatic_bastion');
+  }
+
+  hasFrostImmunity() {
+    return this.hasBlessing('frost_ward') || this.hasBlessing('prismatic_bastion');
+  }
+
+  hasPoisonImmunity() {
+    return this.hasBlessing('poison_ward') || this.hasBlessing('prismatic_bastion');
+  }
+
+  hasShockImmunity() {
+    return this.hasBlessing('shock_ward') || this.hasBlessing('prismatic_bastion');
   }
 
   getDamageMult() {
@@ -372,7 +414,10 @@ export class Player {
   }
 
   getCritBonus() {
-    return this.hasBlessing('thunder_crits') ? 0.08 : 0;
+    let c = 0;
+    if (this.hasBlessing('thunder_crits')) c += 0.08;
+    if (this.hasBlessing('executioner_mark')) c += 0.06;
+    return c;
   }
 
   _refreshWeaponVisual() {
@@ -449,6 +494,14 @@ export class Player {
 
   applyBurn(duration = 3.5, game = null) {
     if (!this.alive || this.leapState || this.dashState) return;
+    if (this.hasFireImmunity()) {
+      if (game && this.wardNoticeCd <= 0) {
+        this.wardNoticeCd = 0.85;
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0xff9f1c, 5, 3.6, 0.78);
+        game.spawnFloatingText(this.x, 2.15, this.z, '🔥 INMUNE', 'shield');
+      }
+      return;
+    }
     const wasBurning = this.burnTimer > 0;
     this.burnTimer = Math.max(this.burnTimer, duration);
     if (!wasBurning) {
@@ -462,6 +515,14 @@ export class Player {
 
   applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.6, freezeDuration = 1.35 } = {}, game = null) {
     if (!this.alive || this.leapState || this.dashState) return false;
+    if (this.hasFrostImmunity()) {
+      if (game && this.wardNoticeCd <= 0) {
+        this.wardNoticeCd = 0.85;
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x7ef5ff, 5, 3.6, 0.78);
+        game.spawnFloatingText(this.x, 2.15, this.z, '🧊 INMUNE', 'shield');
+      }
+      return false;
+    }
     this.slowTimer = Math.max(this.slowTimer, slowDuration);
     if (this.freezeTimer > 0) return false;
 
@@ -492,6 +553,14 @@ export class Player {
 
   applyPoison(duration = 6.0, game = null) {
     if (!this.alive || this.leapState || this.dashState) return;
+    if (this.hasPoisonImmunity()) {
+      if (game && this.wardNoticeCd <= 0) {
+        this.wardNoticeCd = 0.85;
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x56f07a, 5, 3.6, 0.78);
+        game.spawnFloatingText(this.x, 2.15, this.z, '☠️ INMUNE', 'heal');
+      }
+      return;
+    }
     const wasPoisoned = this.poisonTimer > 0;
     this.poisonTimer = Math.max(this.poisonTimer, duration);
     if (!wasPoisoned) {
@@ -506,6 +575,24 @@ export class Player {
 
   applyShock(stacks = 1, { forceRoot = false, rootDuration = 1.15 } = {}, game = null) {
     if (!this.alive || this.leapState || this.dashState) return false;
+    if (this.hasShockImmunity()) {
+      if (this.hasBlessing('shock_ward') && this.wardNoticeCd <= 0) {
+        this.wardNoticeCd = 0.45;
+        this.addMana(18);
+        this.shockWardHasteTimer = Math.max(this.shockWardHasteTimer, 2.5);
+        if (game) {
+          game.sound.playShieldRegen();
+          game.combat.spawnShockwave(this.x, this.z, 1.7, 0x38d9ff, 0.24);
+          game.combat.spawnParticles(this.x, 1.1, this.z, 0xffe57f, 8, 4.6, 0.85);
+          game.spawnFloatingText(this.x, 2.2, this.z, '⚡ +18✦ · +VEL', 'mana');
+        }
+      } else if (game && this.wardNoticeCd <= 0) {
+        this.wardNoticeCd = 0.85;
+        game.combat.spawnParticles(this.x, 1.0, this.z, 0x4ceeff, 5, 3.6, 0.78);
+        game.spawnFloatingText(this.x, 2.15, this.z, '⚡ INMUNE', 'info');
+      }
+      return false;
+    }
     if (this.rootTimer > 0) return false;
 
     const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
@@ -553,6 +640,7 @@ export class Player {
           game.addShake(0.32);
           if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
           game.spawnFloatingText(this.x, 2.05, this.z, '☠️ ¡ESCUDO ROTO!', 'heal');
+          this._triggerFrostWardNova(game);
         } else {
           game.sound.playShieldDamage();
           game.spawnFloatingText(this.x, 1.95, this.z, '☠️ -1 ESCUDO', 'heal');
@@ -578,6 +666,7 @@ export class Player {
         game.addShake(0.38);
         if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
         game.spawnFloatingText(this.x, 2.05, this.z, '🔥 ¡ESCUDO ROTO!', 'player-dmg');
+        this._triggerFrostWardNova(game);
       } else {
         game.sound.playShieldDamage();
         game.spawnFloatingText(this.x, 1.95, this.z, '🔥 -1 ESCUDO', 'player-dmg');
@@ -594,12 +683,72 @@ export class Player {
     game.combat.spawnParticles(this.x, 1.0, this.z, 0xff5400, 12, 5.5, 0.95);
 
     if (this.hp <= 0) {
+      if (this._tryPhoenixRevive(game)) {
+        return { type: 'phoenix' };
+      }
       this.alive = false;
       this.defeatAnimTimer = 0.01;
       this.hidePreviews();
       return { type: 'dead' };
     }
     return { type: 'hp' };
+  }
+
+  /**
+   * Blessing: Sangre de Bóreas (frost_ward) — breaking Shield releases a 4.2m glacial nova applying +2 Frost!
+   */
+  _triggerFrostWardNova(game) {
+    if (!game || !this.hasBlessing('frost_ward')) return;
+    const novaR = 4.2;
+    game.sound.playFreeze();
+    game.combat.spawnShockwave(this.x, this.z, novaR, 0x7ef5ff, 0.36);
+    game.combat.spawnParticles(this.x, 1.0, this.z, 0xb8f8ff, 18, 6.8, 1.15);
+    game.spawnFloatingText(this.x, 2.3, this.z, '🧊 ¡NOVA GLACIAL!', 'shield');
+    const dmg = Math.max(8, Math.round(16 * this.getDamageMult()));
+    const targets = game.combat._getAllLivingTargets();
+    for (const t of targets) {
+      if (!t.alive) continue;
+      if (dist2D(this.x, this.z, t.x, t.z) <= novaR + t.radius) {
+        game.combat.damageTarget(t, dmg, 0.12 + this.getCritBonus(), 1.6, null);
+        if (t.alive && t.applyFrost) t.applyFrost(2, {}, game);
+      }
+    }
+  }
+
+  /**
+   * Blessing: Velo del Fénix (phoenix_aegis) — once per run, lethal hit revives with 3 HP, full Shield,
+   * 2.0s invulnerability, and a 5.5m solar blast that knocks back & stuns enemies for 1.4s!
+   */
+  _tryPhoenixRevive(game) {
+    if (!game || !this.hasBlessing('phoenix_aegis') || this.phoenixUsed) return false;
+    this.phoenixUsed = true;
+    this.alive = true;
+    this.hp = Math.min(this.maxHp, 3);
+    this.shield = this.maxShield;
+    this.invulnTimer = 2.0;
+    this.clearStatuses();
+
+    game.sound.playExplosion(true);
+    game.addShake(0.68);
+    game.triggerHitStop(0.055);
+    game.combat.explodeArea({
+      x: this.x,
+      z: this.z,
+      radius: 5.5,
+      damage: Math.round(45 * this.getDamageMult()),
+      stunDuration: 1.4,
+      knockback: 4.5,
+      color: 0xff5a36,
+      destroyCrates: false,
+      ascendedFx: true,
+      applyBurnDuration: 3.5,
+      critChance: 0.25 + this.getCritBonus(),
+      critMult: 1.8,
+    });
+    game.spawnFloatingText(this.x, 2.45, this.z, '🩸 ¡VELO DEL FÉNIX!', 'crit');
+    game.showAnnouncement('🩸 ¡VELO DEL FÉNIX ACTIVADO! · SEGUNDA OPORTUNIDAD', 2.4);
+    if (game.hud) game.hud._syncBlessings(this.blessings, true);
+    return true;
   }
 
   getMoveSpeed(inBush = false) {
@@ -613,6 +762,9 @@ export class Player {
     }
     if (this.alchemionHasteTimer > 0) {
       spd *= 1.18;
+    }
+    if (this.shockWardHasteTimer > 0) {
+      spd *= 1.2;
     }
     if (this.hasBlessing('wind_strider')) {
       spd *= 1.18;
@@ -647,7 +799,7 @@ export class Player {
 
   /**
    * Takes 1 discrete hit of damage. Shield absorbs first, then HP.
-   * Returns { mitigated, type: 'shield'|'hp'|'dead'|'ignored' }
+   * Returns { mitigated, type: 'shield'|'hp'|'dead'|'ignored'|'phoenix' }
    */
   takeHit(game, fromTrap = false) {
     if (!this.alive || this.invulnTimer > 0 || this.dashState || this.leapState) {
@@ -689,6 +841,7 @@ export class Player {
         game.spawnFloatingText(this.x, 2.05, this.z, '¡ESCUDO ROTO!', 'shield');
         game.combat.spawnShockwave(this.x, this.z, 2.8, 0x4cc9f0, 0.34);
         game.combat.spawnParticles(this.x, 1.0, this.z, 0x72efdd, 16, 6.8, 1.15);
+        this._triggerFrostWardNova(game);
       } else {
         game.sound.playShieldDamage();
         game.addShake(0.32);
@@ -707,6 +860,9 @@ export class Player {
     game.combat.spawnParticles(this.x, 1.0, this.z, 0xff4d6d, 14, 6);
 
     if (this.hp <= 0) {
+      if (this._tryPhoenixRevive(game)) {
+        return { mitigated: true, type: 'phoenix' };
+      }
       this.alive = false;
       this.defeatAnimTimer = 0.01;
       this.hidePreviews();
@@ -752,6 +908,8 @@ export class Player {
     if (this.alchemionShieldKillCd > 0) this.alchemionShieldKillCd = Math.max(0, this.alchemionShieldKillCd - dt);
     if (this.alchemionPassiveNoticeCd > 0) this.alchemionPassiveNoticeCd = Math.max(0, this.alchemionPassiveNoticeCd - dt);
     if (this.alchemionTransmuteCd > 0) this.alchemionTransmuteCd = Math.max(0, this.alchemionTransmuteCd - dt);
+    if (this.shockWardHasteTimer > 0) this.shockWardHasteTimer = Math.max(0, this.shockWardHasteTimer - dt);
+    if (this.wardNoticeCd > 0) this.wardNoticeCd = Math.max(0, this.wardNoticeCd - dt);
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
