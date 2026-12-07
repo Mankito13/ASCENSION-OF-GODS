@@ -530,7 +530,7 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius || 2.15,
-        knockback: weapon.blastKnockback || 1.4,
+        knockback: weapon.blastKnockback || 0.35,
         delay: weapon.strikeDelay || 0.22,
         chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
         chainRadius: weapon.chainRadius || 6.4,
@@ -1573,7 +1573,7 @@ export class CombatSystem {
         if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
         if (t.applyShock) t.applyShock(weaponRef?.shockStacks || 1, {}, this.game);
         if (!t.isBoss) {
-          const linearKb = (weaponRef?.knockback || 1.2) * (fromClone ? 0.65 : 1.0);
+          const linearKb = (weaponRef?.knockback || 0.45) * (fromClone ? 0.65 : 1.0);
           if (t.applyKnockback) {
             t.applyKnockback(Math.cos(angle), Math.sin(angle), linearKb, dungeon, this.game);
           } else {
@@ -1626,7 +1626,7 @@ export class CombatSystem {
         damage: Math.max(10, Math.round(damage * 0.55)),
         stunDuration: 0.45,
         applyShockStacks: weaponRef.shockStacks || 1,
-        knockback: weaponRef.blastKnockback || 3.4,
+        knockback: weaponRef.blastKnockback || 0.65,
         impactDirX: Math.cos(angle),
         impactDirZ: Math.sin(angle),
         color: railHex,
@@ -3086,7 +3086,7 @@ export class CombatSystem {
 
     const player = this.game.player;
     const dungeon = this.game.dungeon;
-    const splashKb = (p.weaponRef?.blastKnockback || 0.85) * (p.fromClone ? 0.65 : 1.0);
+    const splashKb = (p.weaponRef?.blastKnockback || 0.3) * (p.fromClone ? 0.65 : 1.0);
     const vSpd = Math.hypot(p.vx || 0, p.vz || 0);
     const shotDirX = vSpd > 0.01 ? p.vx / vSpd : 1;
     const shotDirZ = vSpd > 0.01 ? p.vz / vSpd : 0;
@@ -4229,7 +4229,7 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius || 2.15,
-        knockback: weapon.blastKnockback || 1.4,
+        knockback: weapon.blastKnockback || 0.35,
         delay: weapon.strikeDelay || 0.22,
         chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
         chainRadius: weapon.chainRadius || 6.4,
