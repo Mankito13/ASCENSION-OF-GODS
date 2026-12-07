@@ -72,9 +72,11 @@ export class Player {
     this.staticHasteTimer = 0;
     this.hasActiveClones = false;
     this.alchemionNextRune = ALCHEMION_ELEMENTS[Math.floor(Math.random() * ALCHEMION_ELEMENTS.length)];
+    this.alchemionNextRune2 = ALCHEMION_ELEMENTS[Math.floor(Math.random() * ALCHEMION_ELEMENTS.length)];
     this.alchemionHasteTimer = 0;
     this.alchemionShieldKillCd = 0;
     this.alchemionPassiveNoticeCd = 0;
+    this.alchemionTransmuteCd = 0;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
     this.burnTimer = 0;
@@ -237,6 +239,7 @@ export class Player {
     this.alchemionHasteTimer = 0;
     this.alchemionShieldKillCd = 0;
     this.alchemionPassiveNoticeCd = 0;
+    this.alchemionTransmuteCd = 0;
     this.clearStatuses();
 
     this.alive = true;
@@ -259,6 +262,9 @@ export class Player {
       this.group.remove(this.group.children[0]);
     }
     this.model = createGodModel(godId, this.ascended);
+    if (this.model.runeOrbGroup2) {
+      this.model.runeOrbGroup2.visible = (st.runeCount || 1) >= 2;
+    }
     this.group.add(this.model.root);
     this.statusRig = createStatusVfxRig(1.08);
     this.group.add(this.statusRig.root);
@@ -269,6 +275,7 @@ export class Player {
 
   rollNextAlchemionRune() {
     this.alchemionNextRune = ALCHEMION_ELEMENTS[Math.floor(Math.random() * ALCHEMION_ELEMENTS.length)];
+    this.alchemionNextRune2 = ALCHEMION_ELEMENTS[Math.floor(Math.random() * ALCHEMION_ELEMENTS.length)];
     return this.alchemionNextRune;
   }
 
@@ -744,6 +751,7 @@ export class Player {
     if (this.alchemionHasteTimer > 0) this.alchemionHasteTimer = Math.max(0, this.alchemionHasteTimer - dt);
     if (this.alchemionShieldKillCd > 0) this.alchemionShieldKillCd = Math.max(0, this.alchemionShieldKillCd - dt);
     if (this.alchemionPassiveNoticeCd > 0) this.alchemionPassiveNoticeCd = Math.max(0, this.alchemionPassiveNoticeCd - dt);
+    if (this.alchemionTransmuteCd > 0) this.alchemionTransmuteCd = Math.max(0, this.alchemionTransmuteCd - dt);
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
@@ -1176,27 +1184,34 @@ export class Player {
       });
       this.hasActiveClones = true;
     } else if (this.godId === 'alchemion') {
-      // Runa Forjada (Opción A): plants 1 (Lv.1-3) or 2 (Lv.4+/Ascended) Forged Unstable Runes of random element (safe for player!)
+      // Runa Forjada (Opción A — Parabolic Thrower Throw!):
+      // Lobs 1 (Lv.1-3) or 2 (Lv.4+/Ascended) Forged Unstable Runes through the air over obstacles; they plant cleanly on landing!
       const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
       const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
       const dx = rawTx - this.x;
       const dz = rawTz - this.z;
-      const dist = clamp(Math.hypot(dx, dz), 2.1, 7.2);
+      const dist = clamp(Math.hypot(dx, dz), 2.1, 9.8);
       const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
       const centerX = this.x + Math.cos(ang) * dist;
       const centerZ = this.z + Math.sin(ang) * dist;
       const count = st.runeCount || 1;
-      const firstElem = this.alchemionNextRune || ALCHEMION_ELEMENTS[0];
+      const elem1 = this.alchemionNextRune || ALCHEMION_ELEMENTS[0];
+      const elem2 = this.alchemionNextRune2 || ALCHEMION_ELEMENTS[1];
 
       const perpX = -Math.sin(ang);
       const perpZ = Math.cos(ang);
       for (let i = 0; i < count; i++) {
-        const offset = count === 1 ? 0 : (i === 0 ? -1.45 : 1.45);
-        const elem = i === 0 ? firstElem : ALCHEMION_ELEMENTS[Math.floor(Math.random() * ALCHEMION_ELEMENTS.length)];
-        game.combat.spawnAlchemionRune({
+        const offset = count === 1 ? 0 : (i === 0 ? -1.55 : 1.55);
+        const startOffset = count === 1 ? 0 : (i === 0 ? -0.45 : 0.45);
+        const elem = i === 0 ? elem1 : elem2;
+        game.combat.launchAlchemionRune({
           element: elem,
-          x: centerX + perpX * offset,
-          z: centerZ + perpZ * offset,
+          startX: this.x + perpX * startOffset,
+          startZ: this.z + perpZ * startOffset,
+          targetX: centerX + perpX * offset,
+          targetZ: centerZ + perpZ * offset,
+          flightTime: 0.44 + i * 0.05,
+          arcHeight: 3.3 + clamp(dist * 0.14, 0, 1.3),
           life: st.runeLife || 5.5,
           dmgMult: (st.runeDmgMult || 1.0) * dmgMult,
           catalystBoost: st.catalystBoost || 1.0,
@@ -1205,7 +1220,8 @@ export class Player {
           critChance: 0.14 + st.critBonus + extraCrit,
         });
       }
-      // Roll the NEXT random elemental rune immediately so Alchemion's shoulder crystal & HUD show what's loaded!
+      game.sound.playBombLaunch();
+      // Roll the NEXT independent random shoulder rune(s) immediately so Alchemion's shoulders & HUD show the next combo!
       this.rollNextAlchemionRune();
     }
   }
@@ -1332,7 +1348,7 @@ export class Player {
       this.model.ascendedHalo.rotation.z += dt * 1.15;
     }
 
-    // Alchemion live floating shoulder rune crystal showing the currently loaded random element (🔥/❄️/☠️/⚡)
+    // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)
     if (this.model.runeOrbGroup) {
       const ro = this.model.runeOrbGroup;
       const meta = ALCHEMION_ELEMENT_META[this.alchemionNextRune] || ALCHEMION_ELEMENT_META.fire;
@@ -1340,9 +1356,24 @@ export class Player {
       if (ro.userData.ringMat) ro.userData.ringMat.color.setHex(meta.ring);
       ro.rotation.y += dt * 3.4;
       if (ro.userData.ring) ro.userData.ring.rotation.z += dt * 4.2;
-      ro.position.y = (ro.userData.baseY ?? 1.56) + Math.sin(this.animTime * 4.5) * 0.08;
+      ro.position.y = (ro.userData.baseY ?? 1.48) + Math.sin(this.animTime * 4.5) * 0.08;
       const pulse = 1.0 + Math.sin(this.animTime * 7.0) * 0.08;
       ro.scale.setScalar(pulse);
+    }
+    if (this.model.runeOrbGroup2) {
+      const hasSecondRune = (this.godConfig?.stats?.runeCount || 1) >= 2;
+      const ro2 = this.model.runeOrbGroup2;
+      ro2.visible = hasSecondRune;
+      if (hasSecondRune) {
+        const meta2 = ALCHEMION_ELEMENT_META[this.alchemionNextRune2] || ALCHEMION_ELEMENT_META.ice;
+        if (ro2.userData.crystalMat) ro2.userData.crystalMat.color.setHex(meta2.core);
+        if (ro2.userData.ringMat) ro2.userData.ringMat.color.setHex(meta2.ring);
+        ro2.rotation.y -= dt * 3.4;
+        if (ro2.userData.ring) ro2.userData.ring.rotation.z -= dt * 4.2;
+        ro2.position.y = (ro2.userData.baseY ?? 1.48) + Math.sin(this.animTime * 4.5 + Math.PI * 0.85) * 0.08;
+        const pulse2 = 1.0 + Math.sin(this.animTime * 7.0 + Math.PI * 0.5) * 0.08;
+        ro2.scale.setScalar(pulse2);
+      }
     }
 
     // Attack recoil / swing animation

@@ -748,6 +748,7 @@ export function createGodModel(godId, ascended = false) {
 
   let ascendedHalo = null;
   let runeOrbGroup = null;
+  let runeOrbGroup2 = null;
 
   // Chunky compact torso + left armored arm + distinct faceted mythic head (Base vs Supreme Ascended!)
   if (godId === 'kronar') {
@@ -1460,6 +1461,22 @@ export function createGodModel(godId, ascended = false) {
     runeOrbGroup.userData.ringMat = orbRingMat;
     runeOrbGroup.userData.ring = orbRing;
     bodyGroup.add(runeOrbGroup);
+
+    // Second floating Elemental Rune Indicator hovering over Alchemion's right shoulder (unlocked at Lv.4+ ability upgrade!)
+    runeOrbGroup2 = new THREE.Group();
+    const crystalMat2 = new THREE.MeshBasicMaterial({ color: 0x7ef5ff });
+    const crystal2 = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), crystalMat2), 0.028, INK_HEX);
+    const orbRingMat2 = new THREE.MeshBasicMaterial({ color: 0xd9fbff });
+    const orbRing2 = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 5, 10), orbRingMat2), 0.018, INK_HEX);
+    orbRing2.rotation.x = Math.PI / 3;
+    runeOrbGroup2.add(crystal2, orbRing2);
+    runeOrbGroup2.position.set(0.98, 1.48, 0.28);
+    runeOrbGroup2.userData.baseY = 1.48;
+    runeOrbGroup2.userData.crystalMat = crystalMat2;
+    runeOrbGroup2.userData.ringMat = orbRingMat2;
+    runeOrbGroup2.userData.ring = orbRing2;
+    runeOrbGroup2.visible = false;
+    bodyGroup.add(runeOrbGroup2);
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -1553,6 +1570,7 @@ export function createGodModel(godId, ascended = false) {
     shadowBlob,
     ascendedHalo,
     runeOrbGroup,
+    runeOrbGroup2,
   };
 }
 

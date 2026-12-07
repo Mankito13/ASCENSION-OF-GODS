@@ -112,7 +112,11 @@ export class ScreenManager {
     document.getElementById('btn-upgrade-god').addEventListener('click', () => {
       const godId = this.game.save.data.selectedGod;
       if (this.game.save.upgradeGod(godId)) {
+        const prog = this.game.save.getGodProgress(godId);
         this.game.sound.playUpgrade();
+        if (godId === 'alchemion' && prog.level === 4) {
+          this.game.sanctuary.setGod(godId, prog.weaponUpgraded, prog.ascended, prog.level);
+        }
         this.renderSanctuary();
       }
     });
@@ -123,7 +127,7 @@ export class ScreenManager {
       if (this.game.save.forgeWeapon(godId)) {
         const prog = this.game.save.getGodProgress(godId);
         this.game.sound.playChestOpen();
-        this.game.sanctuary.setGod(godId, true, prog.ascended);
+        this.game.sanctuary.setGod(godId, true, prog.ascended, prog.level);
         this.renderSanctuary();
       }
     });
@@ -132,8 +136,9 @@ export class ScreenManager {
     document.getElementById('btn-ascend-god').addEventListener('click', () => {
       const godId = this.game.save.data.selectedGod;
       if (this.game.save.ascendGod(godId)) {
+        const prog = this.game.save.getGodProgress(godId);
         this.game.sound.playVictory();
-        this.game.sanctuary.setGod(godId, true, true);
+        this.game.sanctuary.setGod(godId, true, true, prog.level);
         this.renderSanctuary();
       }
     });
@@ -328,7 +333,7 @@ export class ScreenManager {
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
         save.setSelectedGod(id);
-        this.game.sanctuary.setGod(id, prog.weaponUpgraded, prog.ascended);
+        this.game.sanctuary.setGod(id, prog.weaponUpgraded, prog.ascended, prog.level);
         this.renderSanctuary();
       });
       rosterEl.appendChild(btn);

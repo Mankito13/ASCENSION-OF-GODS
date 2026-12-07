@@ -285,7 +285,7 @@ export class SanctuaryScene {
     }
   }
 
-  setGod(godId, weaponUpgraded = false, ascended = false) {
+  setGod(godId, weaponUpgraded = false, ascended = false, godLevel = 1) {
     this._disposeShowcase();
 
     this.currentGodId = godId;
@@ -298,6 +298,9 @@ export class SanctuaryScene {
     this.heroLight.intensity = ascended ? 1.55 : 1.35;
 
     this.currentGodModel = createGodModel(godId, ascended);
+    if (this.currentGodModel.runeOrbGroup2) {
+      this.currentGodModel.runeOrbGroup2.visible = godLevel >= 4 || Boolean(weaponUpgraded) || Boolean(ascended);
+    }
     const weapon = getStarterWeapon(godId, weaponUpgraded);
     const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity);
     this.currentGodModel.weaponPivot.add(wMesh);
@@ -364,7 +367,13 @@ export class SanctuaryScene {
         const ro = this.currentGodModel.runeOrbGroup;
         ro.rotation.y += dt * 2.8;
         if (ro.userData.ring) ro.userData.ring.rotation.z += dt * 3.6;
-        ro.position.y = (ro.userData.baseY ?? 1.56) + Math.sin(this.time * 4.2) * 0.08;
+        ro.position.y = (ro.userData.baseY ?? 1.48) + Math.sin(this.time * 4.2) * 0.08;
+      }
+      if (this.currentGodModel.runeOrbGroup2 && this.currentGodModel.runeOrbGroup2.visible) {
+        const ro2 = this.currentGodModel.runeOrbGroup2;
+        ro2.rotation.y -= dt * 2.8;
+        if (ro2.userData.ring) ro2.userData.ring.rotation.z -= dt * 3.6;
+        ro2.position.y = (ro2.userData.baseY ?? 1.48) + Math.sin(this.time * 4.2 + Math.PI * 0.85) * 0.08;
       }
     }
   }

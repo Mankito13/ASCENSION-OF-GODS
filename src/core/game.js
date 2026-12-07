@@ -191,7 +191,7 @@ export class GameEngine {
     this._cleanupActiveRunWorld();
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended);
+    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
@@ -202,7 +202,7 @@ export class GameEngine {
     this._cleanupActiveRunWorld();
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended);
+    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');

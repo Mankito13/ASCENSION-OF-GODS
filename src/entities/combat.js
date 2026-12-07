@@ -27,6 +27,7 @@ export class CombatSystem {
     this.embers = [];
     this.hazardZones = []; // Persistent elemental zones from Unstable Runes (fire pool, poison cloud, thunder storm)
     this.pendingRuneBlasts = []; // 0.55s blinking warning blasts dropped by dying Rune-Bearer Leapers
+    this.flyingAlchemionRunes = []; // Parabolic airborne Forged Runes thrown by Alchemion (land & plant cleanly!)
     this.alchemionRunes = []; // Allied Forged Unstable Runes planted by Alchemion (safe for player!)
     this.trees = [];
     this.clones = [];
@@ -375,6 +376,14 @@ export class CombatSystem {
     }
     this.pendingRuneBlasts.length = 0;
 
+    for (const fr of this.flyingAlchemionRunes) {
+      this.scene.remove(fr.mesh);
+      this._disposeObject(fr.mesh);
+      this.scene.remove(fr.marker);
+      this._disposeObject(fr.marker);
+    }
+    this.flyingAlchemionRunes.length = 0;
+
     for (const ar of this.alchemionRunes) {
       ar.alive = false;
       this.scene.remove(ar.mesh);
@@ -400,7 +409,7 @@ export class CombatSystem {
   }
 
   getActiveAlchemionRuneCount() {
-    let n = 0;
+    let n = this.flyingAlchemionRunes.length;
     for (const ar of this.alchemionRunes) if (ar.alive) n++;
     return n;
   }
@@ -590,48 +599,99 @@ export class CombatSystem {
       const isSeleneiraAsc = ascFx && player.godId === 'seleneira';
       const isSylvanaAsc = ascFx && player.godId === 'sylvana';
       const isAlchVial = Boolean(weapon.alchemionElemental);
-      const alchElem = isAlchVial ? (player.alchemionNextRune || 'fire') : null;
-      const alchPal =
-        alchElem === 'ice'
+      const getAlchPal = (el) =>
+        el === 'ice'
           ? { core: 0x7ef5ff, trail: 0xd9fbff }
-          : alchElem === 'poison'
+          : el === 'poison'
           ? { core: 0x56f07a, trail: 0xc77dff }
-          : alchElem === 'thunder'
+          : el === 'thunder'
           ? { core: 0x38d9ff, trail: 0xffe57f }
           : { core: 0xff5400, trail: 0xffe066 };
-      const primaryColor = isAlchVial ? alchPal.core : isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
-      const primaryTrail = isAlchVial ? (ascFx ? 0xffe57f : alchPal.trail) : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
-      const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : primaryColor);
 
-      this.spawnProjectile({
-        x: player.x + Math.cos(aimAngle) * 0.7,
-        z: player.z + Math.sin(aimAngle) * 0.7,
-        vx: Math.cos(aimAngle) * weapon.speed,
-        vz: Math.sin(aimAngle) * weapon.speed,
-        radius: primarySize,
-        life: weapon.range / weapon.speed,
-        fromPlayer: true,
-        friendlyFire: playerPoisoned,
-        damage: scaledDmg,
-        critChance: totalCrit,
-        critMult: weapon.critMult,
-        pierce: weapon.pierce || 0,
-        bounces: (weapon.bounces || 0) + bonusBounces,
-        slowDuration: weapon.slowDuration || 0,
-        leavesEmbers: weapon.leavesEmbers || false,
-        frostStacks: weapon.frostStacks || 0,
-        poisonDuration: weapon.poisonDuration || 0,
-        shockStacks: weapon.shockStacks || 0,
-        alchemionElem: alchElem,
-        splashRadius: isAlchVial ? (weapon.splashRadius || 1.25) : 0,
-        transmuteReaction: Boolean(weapon.transmuteReaction),
-        color: primaryColor,
-        trailColor: primaryTrail,
-        ascendedFx: ascFx,
-        ascendedRingColor: isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
-        weaponRef: weapon,
-      });
+      const isDualAlch =
+        isAlchVial &&
+        Boolean(weapon.dualStraight) &&
+        (player.godConfig?.stats?.runeCount || 1) >= 2;
+      const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
+
+      if (isDualAlch) {
+        // Crisol Filosofal +★: straight parallel twin flasks — left flask carries Shoulder Rune #1, right carries Shoulder Rune #2!
+        const elemPair = [player.alchemionNextRune || 'fire', player.alchemionNextRune2 || 'ice'];
+        const perpX = -Math.sin(aimAngle);
+        const perpZ = Math.cos(aimAngle);
+        const latOffsets = [-0.34, 0.34];
+        const pal0 = getAlchPal(elemPair[0]);
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : pal0.core);
+
+        for (let i = 0; i < 2; i++) {
+          const el = elemPair[i];
+          const pal = getAlchPal(el);
+          const off = latOffsets[i];
+          this.spawnProjectile({
+            x: player.x + Math.cos(aimAngle) * 0.72 + perpX * off,
+            z: player.z + Math.sin(aimAngle) * 0.72 + perpZ * off,
+            vx: Math.cos(aimAngle) * weapon.speed,
+            vz: Math.sin(aimAngle) * weapon.speed,
+            radius: primarySize,
+            life: weapon.range / weapon.speed,
+            fromPlayer: true,
+            friendlyFire: playerPoisoned,
+            damage: scaledDmg,
+            critChance: totalCrit,
+            critMult: weapon.critMult,
+            pierce: weapon.pierce || 0,
+            bounces: (weapon.bounces || 0) + bonusBounces,
+            slowDuration: weapon.slowDuration || 0,
+            leavesEmbers: weapon.leavesEmbers || false,
+            frostStacks: weapon.frostStacks || 0,
+            poisonDuration: weapon.poisonDuration || 0,
+            shockStacks: weapon.shockStacks || 0,
+            alchemionElem: el,
+            splashRadius: weapon.splashRadius || 1.55,
+            transmuteReaction: Boolean(weapon.transmuteReaction),
+            color: pal.core,
+            trailColor: ascFx ? 0xffe57f : pal.trail,
+            ascendedFx: ascFx,
+            ascendedRingColor: 0xffe57f,
+            weaponRef: weapon,
+          });
+        }
+      } else {
+        const alchElem = isAlchVial ? (player.alchemionNextRune || 'fire') : null;
+        const alchPal = getAlchPal(alchElem);
+        const primaryColor = isAlchVial ? alchPal.core : isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
+        const primaryTrail = isAlchVial ? (ascFx ? 0xffe57f : alchPal.trail) : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : primaryColor);
+
+        this.spawnProjectile({
+          x: player.x + Math.cos(aimAngle) * 0.7,
+          z: player.z + Math.sin(aimAngle) * 0.7,
+          vx: Math.cos(aimAngle) * weapon.speed,
+          vz: Math.sin(aimAngle) * weapon.speed,
+          radius: primarySize,
+          life: weapon.range / weapon.speed,
+          fromPlayer: true,
+          friendlyFire: playerPoisoned,
+          damage: scaledDmg,
+          critChance: totalCrit,
+          critMult: weapon.critMult,
+          pierce: weapon.pierce || 0,
+          bounces: (weapon.bounces || 0) + bonusBounces,
+          slowDuration: weapon.slowDuration || 0,
+          leavesEmbers: weapon.leavesEmbers || false,
+          frostStacks: weapon.frostStacks || 0,
+          poisonDuration: weapon.poisonDuration || 0,
+          shockStacks: weapon.shockStacks || 0,
+          alchemionElem: alchElem,
+          splashRadius: isAlchVial ? (weapon.splashRadius || 1.25) : 0,
+          transmuteReaction: Boolean(weapon.transmuteReaction),
+          color: primaryColor,
+          trailColor: primaryTrail,
+          ascendedFx: ascFx,
+          ascendedRingColor: isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
+          weaponRef: weapon,
+        });
+      }
 
       // Seleneira Lv5 / Apollon Starbow / Celestial Ring extra side shards
       if (weapon.extraShards) {
@@ -2157,6 +2217,184 @@ export class CombatSystem {
   // ==================== ALCHEMION FORGED UNSTABLE RUNES (ALLIED, SAFE FOR PLAYER!) ====================
 
   /**
+   * Lobs an allied Forged Unstable Rune through the air in a parabolic Thrower-style arc (crossing walls/pits)
+   * with an allied emerald/gold landing marker ring on the floor. On touchdown it plants cleanly via spawnAlchemionRune!
+   */
+  launchAlchemionRune({
+    element = 'fire',
+    startX,
+    startZ,
+    targetX,
+    targetZ,
+    flightTime = 0.45,
+    arcHeight = 3.6,
+    life = 5.5,
+    dmgMult = 1.0,
+    catalystBoost = 1.0,
+    overcharged = false,
+    ascended = false,
+    critChance = 0.14,
+  }) {
+    const dungeon = this.game.dungeon;
+    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+    const pos = {
+      x: Math.max(-halfW, Math.min(halfW, targetX)),
+      z: Math.max(-halfH, Math.min(halfH, targetZ)),
+    };
+    dungeon.resolveEntityCollision(pos, 0.72);
+    dungeon.resolveEntityCollision(pos, 0.72);
+
+    const pal =
+      element === 'ice'
+        ? { core: 0x7ef5ff, ring: 0xd9fbff }
+        : element === 'poison'
+        ? { core: 0x56f07a, ring: 0xc77dff }
+        : element === 'thunder'
+        ? { core: 0x38d9ff, ring: 0xffe57f }
+        : { core: 0xff5400, ring: 0xffe066 };
+
+    // Airborne spinning Rune Crystal + orbital ring(s)
+    const mesh = new THREE.Group();
+    const crystalGeo =
+      element === 'poison'
+        ? new THREE.DodecahedronGeometry(overcharged ? 0.42 : 0.35, 0)
+        : new THREE.OctahedronGeometry(overcharged ? 0.44 : 0.36, 0);
+    const crystal = addOutline(
+      new THREE.Mesh(crystalGeo, new THREE.MeshBasicMaterial({ color: pal.core })),
+      0.036,
+      INK_HEX
+    );
+    const orbRing = addOutline(
+      new THREE.Mesh(
+        new THREE.TorusGeometry(overcharged ? 0.50 : 0.44, 0.044, 5, 12),
+        new THREE.MeshBasicMaterial({ color: pal.ring })
+      ),
+      0.02,
+      INK_HEX
+    );
+    orbRing.rotation.x = Math.PI / 3;
+    mesh.add(crystal, orbRing);
+
+    if (overcharged || ascended) {
+      const goldRing = addOutline(
+        new THREE.Mesh(
+          new THREE.TorusGeometry(0.58, 0.04, 5, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffd15c })
+        ),
+        0.02,
+        INK_HEX
+      );
+      goldRing.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+      mesh.add(goldRing);
+    }
+
+    mesh.position.set(startX, 1.25, startZ);
+    this.scene.add(mesh);
+
+    // Allied landing target marker ring on the floor (emerald-gold safety rim + filling core!)
+    const marker = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: ascended ? 0xffe57f : 0x3ef0be,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.02, 24), ringMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.07;
+
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: pal.core,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.84, 20), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 0.06;
+    fill.scale.setScalar(0.15);
+
+    marker.add(outerRing, fill);
+    marker.position.set(pos.x, 0, pos.z);
+    this.scene.add(marker);
+
+    this.spawnParticles(startX, 1.2, startZ, pal.core, 6, 3.8, 0.75);
+
+    const flying = {
+      element,
+      startX,
+      startZ,
+      targetX: pos.x,
+      targetZ: pos.z,
+      t: 0,
+      flightTime: Math.max(0.18, flightTime),
+      arcHeight,
+      life,
+      dmgMult,
+      catalystBoost,
+      overcharged: Boolean(overcharged),
+      ascended: Boolean(ascended),
+      critChance,
+      trailTimer: 0,
+      color: pal.core,
+      mesh,
+      marker,
+      fill,
+    };
+    this.flyingAlchemionRunes.push(flying);
+    return flying;
+  }
+
+  _updateFlyingAlchemionRunes(dt) {
+    if (this.flyingAlchemionRunes.length === 0) return;
+    for (let i = this.flyingAlchemionRunes.length - 1; i >= 0; i--) {
+      const fr = this.flyingAlchemionRunes[i];
+      fr.t += dt;
+      const p = Math.min(1, fr.t / fr.flightTime);
+
+      const x = fr.startX + (fr.targetX - fr.startX) * p;
+      const z = fr.startZ + (fr.targetZ - fr.startZ) * p;
+      const y = 1.25 * (1 - p) + 0.65 * p + Math.sin(p * Math.PI) * fr.arcHeight;
+
+      fr.mesh.position.set(x, y, z);
+      fr.mesh.rotation.x += dt * 7.5;
+      fr.mesh.rotation.y += dt * 9.0;
+      fr.fill.scale.setScalar(0.18 + p * 0.82);
+
+      fr.trailTimer -= dt;
+      if (fr.trailTimer <= 0) {
+        fr.trailTimer = 0.045;
+        this.spawnParticles(x, y, z, fr.color, 1, 1.4, 0.55);
+      }
+
+      if (p >= 1) {
+        this.scene.remove(fr.mesh);
+        this._disposeObject(fr.mesh);
+        this.scene.remove(fr.marker);
+        this._disposeObject(fr.marker);
+        this.flyingAlchemionRunes.splice(i, 1);
+
+        // Clean touchdown planting (no landing damage — ready to shoot/Catalyze or auto-detonate!)
+        this.game.sound.playManaPickup?.();
+        this.spawnAlchemionRune({
+          element: fr.element,
+          x: fr.targetX,
+          z: fr.targetZ,
+          life: fr.life,
+          dmgMult: fr.dmgMult,
+          catalystBoost: fr.catalystBoost,
+          overcharged: fr.overcharged,
+          ascended: fr.ascended,
+          critChance: fr.critChance,
+        });
+      }
+    }
+  }
+
+  /**
    * Plants an allied Forged Unstable Rune created by ALCHEMION's Runa Forjada ability.
    * Detonates immediately when hit by ANY player or enemy attack, or auto-detonates after `life` seconds.
    * Always safe for the player & allied clones (wild dungeon runes still affect Alchemion normally!).
@@ -2795,7 +3033,8 @@ export class CombatSystem {
         else if (elem === 'thunder' && t.applyShock) t.applyShock(1, {}, this.game);
 
         // Crisol Filosofal +★: combining 2 different elemental statuses triggers Chispa de Transmutación!
-        if (hadOtherStatus && !transmuted) {
+        const transmuteReady = !player || p.fromClone || (player.alchemionTransmuteCd || 0) <= 0;
+        if (hadOtherStatus && !transmuted && transmuteReady) {
           transmuted = true;
           const bonusDmg = Math.max(8, Math.round(p.damage * 0.45));
           this.damageTarget(t, bonusDmg, 1.0, 1.35, p.weaponRef, 1.0, Boolean(p.fromClone));
@@ -2804,6 +3043,7 @@ export class CombatSystem {
           this.game.spawnFloatingText(t.x, 2.35, t.z, '⚗️ ¡TRANSMUTACIÓN!', 'crit');
           if (player && player.alive && !p.fromClone) {
             player.abilityCooldown = Math.max(0, player.abilityCooldown - 0.4);
+            player.alchemionTransmuteCd = 0.22;
           }
         }
       }
@@ -4289,6 +4529,7 @@ export class CombatSystem {
     this._updateEmbers(dt);
     this._updateHazardZones(dt);
     this._updatePendingRuneBlasts(dt);
+    this._updateFlyingAlchemionRunes(dt);
     this._updateAlchemionRunes(dt);
     this._updateSacredTrees(dt);
     this._updateParticles(dt);

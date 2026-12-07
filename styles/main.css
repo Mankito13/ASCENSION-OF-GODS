@@ -1945,6 +1945,13 @@ kbd {
   flex-shrink: 0;
 }
 
+.ability-icon.dual-icon {
+  width: 44px;
+  font-size: 0.80rem;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+
 .ability-dock.cooldown .ability-icon,
 .ability-dock.nomana .ability-icon {
   background: var(--panel-deep);

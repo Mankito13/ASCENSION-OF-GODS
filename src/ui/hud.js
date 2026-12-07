@@ -399,6 +399,7 @@ export class HUDManager {
     let abIcon = ab.icon;
     let abName = ab.name;
     let extraSuffix = '';
+    let isDualIcon = false;
     if (player.godId === 'nyxario') {
       const cloneCount = this.game.combat.getActiveCloneCount();
       if (cloneCount > 0) extraSuffix = ` · 👥×${cloneCount}`;
@@ -409,13 +410,21 @@ export class HUDManager {
         poison: { icon: '☠️', label: 'Veneno' },
         thunder: { icon: '⚡', label: 'Trueno' },
       };
-      const meta = elMap[player.alchemionNextRune] || elMap.fire;
-      abIcon = meta.icon;
-      abName = `Runa: ${meta.label}`;
+      const m1 = elMap[player.alchemionNextRune] || elMap.fire;
+      if ((player.godConfig?.stats?.runeCount || 1) >= 2) {
+        const m2 = elMap[player.alchemionNextRune2] || elMap.ice;
+        abIcon = `${m1.icon}${m2.icon}`;
+        abName = `${m1.label} + ${m2.label}`;
+        isDualIcon = true;
+      } else {
+        abIcon = m1.icon;
+        abName = `Runa: ${m1.label}`;
+      }
       const runeCount = this.game.combat.getActiveAlchemionRuneCount ? this.game.combat.getActiveAlchemionRuneCount() : 0;
       if (runeCount > 0) extraSuffix = ` · ⚗️×${runeCount}`;
     }
 
+    this.elAbilityIcon.classList.toggle('dual-icon', isDualIcon);
     this.elAbilityIcon.textContent = abIcon;
     this.elAbilityName.textContent = abName;
     const onCd = player.abilityCooldown > 0;
