@@ -1865,96 +1865,15 @@ export class TrapManager {
     if (p.scorch) p.scorch.visible = true;
 
     const biomeIdx = this.biomeIndex || 0;
-
-    if (trap.type === 'unstable_fire_rune') {
-      game.sound.playExplosion(true);
-      game.spawnFloatingText(trap.x, 2.2, trap.z, '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
-      game.combat.explodeArea({
-        x: trap.x,
-        z: trap.z,
-        radius: 3.1,
-        damage: 46 + biomeIdx * 14,
-        color: 0xff5400,
-        destroyCrates: true,
-        hitsAll: true,
-        applyBurnDuration: 3.5,
-        knockback: 2.15,
-        critChance: 0.12,
-        critMult: 1.5,
-      });
-      game.combat.spawnHazardZone('fire', trap.x, trap.z, 3.0, 6.0);
-    } else if (trap.type === 'unstable_ice_rune') {
-      game.sound.playFreeze();
-      game.spawnFloatingText(trap.x, 2.2, trap.z, '❄️ ¡RUNA DE HIELO!', 'shield');
-      game.combat.explodeArea({
-        x: trap.x,
-        z: trap.z,
-        radius: 2.85,
-        damage: 28 + biomeIdx * 10,
-        color: 0x7ef5ff,
-        destroyCrates: true,
-        hitsAll: true,
-        forceFreeze: true,
-        critChance: 0.12,
-        critMult: 1.5,
-      });
-      // Fire 6 glacier ice spikes evenly in 6 directions (60° each) applying +1 Frost stack to anyone hit!
-      const shardSpeed = 12.6;
-      const shardDmg = 26 + biomeIdx * 8;
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        game.combat.spawnProjectile({
-          x: trap.x + Math.cos(ang) * 0.72,
-          z: trap.z + Math.sin(ang) * 0.72,
-          vx: Math.cos(ang) * shardSpeed,
-          vz: Math.sin(ang) * shardSpeed,
-          radius: 0.27,
-          life: 1.9,
-          fromPlayer: false,
-          hitsAll: true,
-          hitsEnemies: true,
-          damage: shardDmg,
-          slowDuration: 2.6,
-          frostStacks: 1,
-          color: 0x7ef5ff,
-          trailColor: 0xd9fbff,
-        });
-      }
-    } else if (trap.type === 'unstable_poison_rune') {
-      game.sound.playPoison();
-      game.spawnFloatingText(trap.x, 2.2, trap.z, '☠️ ¡RUNA DE VENENO!', 'heal');
-      game.combat.spawnShockwave(trap.x, trap.z, 3.6, 0x56f07a, 0.42);
-      game.combat.spawnParticles(trap.x, 0.9, trap.z, 0x56f07a, 18, 6.2, 1.15);
-      game.combat.spawnParticles(trap.x, 1.1, trap.z, 0xb75cff, 12, 5.4, 1.0);
-      // Immediately poison everyone in 3.6m and leave a lingering 5.5s Poison Cloud (6.0s Poison duration)
-      const player = game.player;
-      if (player && player.alive && dist2D(trap.x, trap.z, player.x, player.z) <= 3.6) {
-        player.applyPoison(6.0, game);
-      }
-      for (const c of game.combat.getLivingClones()) {
-        if (dist2D(trap.x, trap.z, c.x, c.z) <= 3.6) {
-          if (c.applyPoison) c.applyPoison(6.0, game);
-        }
-      }
-      for (const e of game.enemyManager.enemies) {
-        if (e.alive && dist2D(trap.x, trap.z, e.x, e.z) <= 3.6 + e.radius) {
-          if (e.applyPoison) e.applyPoison(6.0, game);
-        }
-      }
-      if (game.bossController.boss && game.bossController.boss.alive) {
-        const b = game.bossController.boss;
-        if (dist2D(trap.x, trap.z, b.x, b.z) <= 3.6 + b.radius) {
-          if (b.applyPoison) b.applyPoison(6.0, game);
-        }
-      }
-      game.combat.spawnHazardZone('poison', trap.x, trap.z, 3.5, 5.5);
-    } else if (trap.type === 'unstable_thunder_rune') {
-      game.sound.playThunderStrike(true);
-      game.spawnFloatingText(trap.x, 2.2, trap.z, '⚡ ¡RUNA DE TRUENO!', 'info');
-      game.combat.spawnShockwave(trap.x, trap.z, 4.6, 0x38d9ff, 0.44);
-      game.combat.spawnParticles(trap.x, 1.0, trap.z, 0xffe57f, 18, 6.8, 1.15);
-      game.combat.spawnHazardZone('thunder', trap.x, trap.z, 4.6, 4.2);
-    }
+    const element =
+      trap.type === 'unstable_fire_rune'
+        ? 'fire'
+        : trap.type === 'unstable_ice_rune'
+        ? 'ice'
+        : trap.type === 'unstable_poison_rune'
+        ? 'poison'
+        : 'thunder';
+    game.combat.detonateUnstableRuneEffect(element, trap.x, trap.z, biomeIdx);
   }
 
   _detonateRune(trap, game) {

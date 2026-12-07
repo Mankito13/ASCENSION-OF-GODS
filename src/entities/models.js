@@ -1465,6 +1465,47 @@ export function createShadowCloneModel(weapon, ascended = false) {
  * Builds chunky stylized low-poly enemies (melee, archer, elite) with crisp silhouette,
  * dark navy visor + bright eyes, tinted ground ring, telegraph ring, and slim outlined HP bar.
  */
+function buildEmbeddedRuneCore(element) {
+  const pal =
+    element === 'ice'
+      ? { core: 0x7ef5ff, ring: 0xd9fbff }
+      : element === 'poison'
+      ? { core: 0x56f07a, ring: 0xc77dff }
+      : element === 'thunder'
+      ? { core: 0x38d9ff, ring: 0xffe57f }
+      : { core: 0xff5400, ring: 0xffe066 };
+
+  const grp = new THREE.Group();
+  const crystalParts =
+    element === 'ice'
+      ? [
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.34, 0.50, 0.34] },
+          { g: PRIM.cone(4), c: pal.ring, p: [0, 0.24, 0], s: [0.18, 0.28, 0.18] },
+        ]
+      : element === 'poison'
+      ? [
+          { g: PRIM.dodeca(), c: pal.core, p: [0, 0, 0], s: [0.36, 0.36, 0.36] },
+          { g: PRIM.ico1(), c: pal.ring, p: [0.16, 0.14, 0], s: [0.16, 0.16, 0.16] },
+        ]
+      : element === 'thunder'
+      ? [
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.30, 0.54, 0.30] },
+          { g: PRIM.box(), c: pal.ring, p: [0, 0, 0], r: [0, 0, Math.PI / 4], s: [0.14, 0.48, 0.14] },
+        ]
+      : [
+          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.36, 0.48, 0.36] },
+          { g: PRIM.cone(5), c: pal.ring, p: [0, 0.22, 0], s: [0.22, 0.32, 0.22] },
+        ];
+
+  const crystal = buildPartMesh(crystalParts, 0.032, true, pal.core, 0.45);
+  const ringMat = new THREE.MeshBasicMaterial({ color: pal.ring });
+  const ring = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.048, 5, 10), ringMat), 0.022, INK_HEX);
+  ring.rotation.x = Math.PI / 3;
+  grp.add(crystal, ring);
+  grp.userData.ring = ring;
+  return grp;
+}
+
 export function createEnemyModel(enemyDef) {
   const root = new THREE.Group();
   const scale = enemyDef.scale || 1.0;
@@ -1494,276 +1535,668 @@ export function createEnemyModel(enemyDef) {
   const acc = enemyDef.accent;
   const theme = enemyDef.theme || 'classic';
   const isArcher = enemyDef.category === 'archer' || enemyDef.behavior === 'archer';
+  const isThrower = enemyDef.category === 'thrower';
+  const isLeaper = enemyDef.category === 'leaper';
+  let runeCoreGroup = null;
+  let heldOrb = null;
 
-  // Stubby chunky feet (hover thruster/wisps feel for cyber & undead casters)
-  const feet = buildPartMesh(
-    theme === 'cyber'
-      ? [
-          { g: PRIM.box(), c: 0x222940, p: [-0.22, 0.14, 0.02], s: [0.24, 0.22, 0.36] },
-          { g: PRIM.box(), c: 0x222940, p: [0.22, 0.14, 0.02], s: [0.24, 0.22, 0.36] },
-          { g: PRIM.box(), c: acc, p: [-0.22, 0.06, -0.14], s: [0.16, 0.08, 0.10] },
-          { g: PRIM.box(), c: acc, p: [0.22, 0.06, -0.14], s: [0.16, 0.08, 0.10] },
-        ]
-      : [
-          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
-          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
-        ],
-    0.038
-  );
-  body.add(feet);
+  if (isThrower) {
+    // Stocky mortar / grenadier silhouette + raised glowing thrown projectile (`heldOrb`)
+    const feet = buildPartMesh(
+      theme === 'cyber'
+        ? [
+            { g: PRIM.cyl(6), c: 0x222940, p: [0, 0.16, 0], s: [0.68, 0.18, 0.68] },
+            { g: PRIM.cyl(6), c: acc, p: [0, 0.06, 0], s: [0.46, 0.10, 0.46] },
+          ]
+        : [
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.22, 0.14, 0.02], s: [0.28, 0.24, 0.36] },
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.22, 0.14, 0.02], s: [0.28, 0.24, 0.36] },
+          ],
+      0.038
+    );
+    body.add(feet);
 
-  if (theme === 'frost') {
-    if (isArcher) {
-      // Cazador de Escarcha / Criomante Boreal: fur-trimmed icy cloak + crystal frost spikes + ice-shard bow/staff
+    if (enemyDef.id === 'olympus_thrower') {
       const torso = buildPartMesh(
         [
-          { g: PRIM.cyl(7, 0.42, 0.50), c: pri, p: [0, 0.56, 0], s: [0.80, 0.58, 0.66] },
-          { g: PRIM.box(), c: 0xe6f7ff, p: [0, 0.80, 0], s: [0.88, 0.16, 0.72] },
-          { g: PRIM.cone(4), c: acc, p: [-0.22, 0.96, -0.34], r: [-0.3, 0, 0.25], s: [0.22, 0.44, 0.22] },
-          { g: PRIM.cone(4), c: acc, p: [0.22, 0.96, -0.34], r: [-0.3, 0, -0.25], s: [0.22, 0.44, 0.22] },
+          { g: PRIM.cyl(7, 0.42, 0.50), c: pri, p: [0, 0.56, 0], s: [0.84, 0.58, 0.72] },
+          { g: PRIM.box(), c: acc, p: [0, 0.40, 0], s: [0.86, 0.14, 0.72] },
+          // Amphora pack on back
+          { g: PRIM.cyl(7, 0.24, 0.34), c: 0xc4602d, p: [0, 0.72, -0.40], s: [0.56, 0.54, 0.56] },
+          { g: PRIM.cyl(6), c: acc, p: [0, 1.02, -0.40], s: [0.26, 0.16, 0.26] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0], s: [0.90, 0.84, 0.86] },
+          { g: PRIM.torus(8, 0.14), c: acc, p: [0, 1.46, 0], r: [Math.PI / 2, 0, 0], s: [0.68, 0.68, 0.68] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.13, 0.38, 0.54, 0.26, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.52, 1.06, 0.28);
+      const jar = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.22, 0.32), c: 0xff6b2b, p: [0, 0, 0], s: [0.46, 0.48, 0.46] },
+          { g: PRIM.octa(), c: 0xffe066, p: [0, 0.28, 0], s: [0.24, 0.26, 0.24] },
+        ],
+        0.032,
+        true,
+        0xff7b29,
+        0.38
+      );
+      heldOrb.add(jar);
+      body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id === 'boreas_thrower') {
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.88, 0.60, 0.70] },
+          { g: PRIM.box(), c: 0xeaf8ff, p: [0, 0.84, 0], s: [0.94, 0.16, 0.74] },
+          // Ice hail mortar crate on back
+          { g: PRIM.box(), c: 0x1d4f8a, p: [0, 0.74, -0.44], s: [0.62, 0.56, 0.44] },
+          { g: PRIM.octa(), c: acc, p: [-0.14, 1.08, -0.44], s: [0.24, 0.28, 0.24] },
+          { g: PRIM.octa(), c: 0xd9fbff, p: [0.16, 1.06, -0.42], s: [0.22, 0.26, 0.22] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.92, 0.84, 0.88] },
+          { g: PRIM.box(), c: 0xeaf8ff, p: [0, 1.54, 0], s: [0.74, 0.18, 0.68] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.14, 0.39, 0.56, 0.26, 0.86);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.54, 1.06, 0.30);
+      const hail = buildPartMesh(
+        [
+          { g: PRIM.octa(), c: 0x7ef5ff, p: [0, 0, 0], s: [0.48, 0.50, 0.48] },
+          { g: PRIM.cone(4), c: 0xe6fbff, p: [0, 0.26, 0], s: [0.24, 0.26, 0.24] },
+        ],
+        0.032,
+        true,
+        0x7ef5ff,
+        0.35
+      );
+      heldOrb.add(hail);
+      body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id === 'spore_thrower') {
+      // Wide Mushroom Mortar Cap with glowing toxic mortar crater!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.38, 0.48), c: 0xd9d2b8, p: [0, 0.56, 0], s: [0.76, 0.64, 0.72] },
+          { g: PRIM.dodeca(), c: pri, p: [0, 0.74, -0.36], s: [0.54, 0.46, 0.46] },
+        ],
+        0.042
+      );
+      const cap = buildPartMesh(
+        [
+          { g: PRIM.cyl(8, 0.62, 0.78), c: pri, p: [0, 1.24, 0], s: [1.18, 0.46, 1.18] },
+          { g: PRIM.cyl(7, 0.42, 0.36), c: acc, p: [0, 1.50, 0], s: [0.68, 0.16, 0.68] },
+          { g: PRIM.ico1(), c: acc, p: [-0.46, 1.30, 0.34], s: [0.20, 0.16, 0.20] },
+          { g: PRIM.ico1(), c: 0xc77dff, p: [0.46, 1.28, -0.26], s: [0.22, 0.16, 0.22] },
+        ],
+        0.044
+      );
+      const visor = buildVisorGroup(0.84, 0.38, 0.54, 0.24, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.0, 1.72, 0.12);
+      const bulb = buildPartMesh(
+        [
+          { g: PRIM.dodeca(), c: 0x56f07a, p: [0, 0, 0], s: [0.44, 0.44, 0.44] },
+          { g: PRIM.ico1(), c: 0xc77dff, p: [0.16, 0.14, 0.10], s: [0.18, 0.18, 0.18] },
+        ],
+        0.032,
+        true,
+        0x56f07a,
+        0.42
+      );
+      heldOrb.add(bulb);
+      body.add(torso, cap, visor, heldOrb);
+    } else if (enemyDef.id === 'necro_thrower') {
+      const bone = 0xe8e1cf;
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.38, 0.56), c: pri, p: [0, 0.56, 0], s: [0.84, 0.64, 0.72] },
+          { g: PRIM.box(), c: bone, p: [-0.48, 0.82, 0], r: [0, 0, 0.25], s: [0.28, 0.22, 0.42] },
+          { g: PRIM.box(), c: bone, p: [0.48, 0.82, 0], r: [0, 0, -0.25], s: [0.28, 0.22, 0.42] },
+          // Cage of skulls on back
+          { g: PRIM.box(), c: 0x262938, p: [0, 0.78, -0.44], s: [0.56, 0.52, 0.40] },
+          { g: PRIM.ico1(), c: bone, p: [0, 1.06, -0.44], s: [0.34, 0.30, 0.32] },
         ],
         0.042
       );
       const head = buildPartMesh(
         [
           { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.92, 0.86, 0.88] },
-          { g: PRIM.cone(5), c: acc, p: [0, 1.66, -0.04], r: [-0.15, 0, 0], s: [0.58, 0.54, 0.58] },
+          { g: PRIM.cone(5), c: pri, p: [0, 1.66, -0.08], r: [-0.30, 0, 0], s: [0.76, 0.58, 0.76] },
         ],
         0.044
       );
-      const visor = buildVisorGroup(1.13, 0.38, 0.54, 0.28, 0.85);
-      const frostWeapon = buildPartMesh(
+      const visor = buildVisorGroup(1.14, 0.38, 0.54, 0.26, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.54, 1.08, 0.30);
+      const skull = buildPartMesh(
         [
-          { g: PRIM.cyl(5), c: DARK_NAVY_HEX, p: [0.46, 0.68, 0.28], r: [Math.PI / 2, 0, 0], s: [0.14, 0.74, 0.14] },
-          { g: PRIM.octa(), c: acc, p: [0.46, 0.70, 0.72], s: [0.34, 0.38, 0.34] },
+          { g: PRIM.ico1(), c: bone, p: [0, 0.04, 0], s: [0.42, 0.40, 0.42] },
+          { g: PRIM.box(), c: bone, p: [0, -0.14, 0.12], s: [0.24, 0.14, 0.20] },
+          { g: PRIM.cone(4), c: acc, p: [0, 0.30, 0], s: [0.24, 0.28, 0.24] },
         ],
-        0.036,
+        0.032,
         true,
         acc,
-        0.22
+        0.38
       );
-      body.add(torso, head, visor, frostWeapon);
-    } else {
-      // Guerrero Glacial / Coloso de Hielo: angular frost-plated armor + spiky glacier shoulder & ice-axe
+      heldOrb.add(skull);
+      body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id === 'forge_thrower') {
       const torso = buildPartMesh(
         [
-          { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.84, 0.58, 0.64] },
-          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.40, 0], s: [0.86, 0.16, 0.66] },
-          { g: PRIM.octa(), c: acc, p: [0, 0.66, 0.33], s: [0.32, 0.32, 0.16] },
-          { g: PRIM.cone(4), c: acc, p: [-0.52, 0.88, 0], r: [0, 0, 0.52], s: [0.28, 0.48, 0.28] },
-          { g: PRIM.cone(4), c: acc, p: [0.52, 0.88, 0], r: [0, 0, -0.52], s: [0.28, 0.48, 0.28] },
+          { g: PRIM.box(), c: pri, p: [0, 0.60, 0], s: [0.92, 0.64, 0.74] },
+          { g: PRIM.box(), c: 0x2b2d42, p: [0, 0.42, 0], s: [0.94, 0.18, 0.76] },
+          // Molten furnace cauldron on back
+          { g: PRIM.cyl(7, 0.34, 0.42), c: 0x2b2d42, p: [0, 0.86, -0.44], s: [0.68, 0.62, 0.62] },
+          { g: PRIM.cyl(7, 0.26, 0.26), c: 0xff5400, p: [0, 1.18, -0.44], s: [0.54, 0.14, 0.54] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x2b2d42, p: [0, 1.20, 0], s: [0.88, 0.76, 0.84] },
+          { g: PRIM.cyl(5), c: 0x2b2d42, p: [-0.30, 1.66, -0.04], s: [0.16, 0.34, 0.16] },
+          { g: PRIM.cyl(5), c: 0x2b2d42, p: [0.30, 1.66, -0.04], s: [0.16, 0.34, 0.16] },
+        ],
+        0.044
+      );
+      const visor = buildVisorGroup(1.18, 0.41, 0.62, 0.26, 0.86);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.56, 1.10, 0.32);
+      const magma = buildPartMesh(
+        [
+          { g: PRIM.dodeca(), c: 0xff5400, p: [0, 0, 0], s: [0.48, 0.48, 0.48] },
+          { g: PRIM.octa(), c: 0xffe066, p: [0, 0.14, 0.12], s: [0.24, 0.24, 0.24] },
+        ],
+        0.032,
+        true,
+        0xff5400,
+        0.45
+      );
+      heldOrb.add(magma);
+      body.add(torso, head, visor, heldOrb);
+    } else {
+      // cyber_thrower: Dron Bombardero de Plasma — hovering armored mortar drone + twin plasma tubes
+      const titanium = 0x525e85;
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(8, 0.48, 0.56), c: pri, p: [0, 0.62, 0], s: [0.96, 0.58, 0.90] },
+          { g: PRIM.cyl(6), c: titanium, p: [-0.52, 0.86, -0.08], r: [0.35, 0, 0], s: [0.26, 0.56, 0.26] },
+          { g: PRIM.cyl(6), c: titanium, p: [0.52, 0.86, -0.08], r: [0.35, 0, 0], s: [0.26, 0.56, 0.26] },
+          { g: PRIM.box(), c: acc, p: [0, 0.62, 0.42], s: [0.48, 0.16, 0.10] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: titanium, p: [0, 1.18, 0], s: [0.84, 0.68, 0.82] },
+          { g: PRIM.torus(8, 0.12), c: acc, p: [0, 1.48, 0], r: [Math.PI / 2, 0, 0], s: [0.54, 0.54, 0.54] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.40, 0.62, 0.24, 0.84);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0, 1.66, 0.10);
+      const plasma = buildPartMesh(
+        [
+          { g: PRIM.octa(), c: 0x38d9ff, p: [0, 0, 0], s: [0.42, 0.42, 0.42] },
+          { g: PRIM.torus(8, 0.12), c: 0xff4fd8, p: [0, 0, 0], r: [Math.PI / 3, 0, 0], s: [0.46, 0.46, 0.46] },
+        ],
+        0.032,
+        true,
+        0x38d9ff,
+        0.42
+      );
+      heldOrb.add(plasma);
+      body.add(torso, head, visor, heldOrb);
+    }
+  } else if (isLeaper) {
+    // Distinct long-jump leaper silhouettes per biome (+ embedded spinning Unstable Rune Core on the 4 Rune-Bearers!)
+    if (enemyDef.id === 'olympus_leaper') {
+      // Sátiro Acróbata del Olimpo: springy hooved legs, golden winged greaves, curved horns & short spear
+      const legs = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x6b3e26, p: [-0.22, 0.22, -0.06], r: [0.25, 0, 0], s: [0.22, 0.40, 0.26] },
+          { g: PRIM.box(), c: 0x6b3e26, p: [0.22, 0.22, -0.06], r: [0.25, 0, 0], s: [0.22, 0.40, 0.26] },
+          // Golden winged greaves
+          { g: PRIM.cone(4), c: acc, p: [-0.36, 0.28, -0.14], r: [-0.5, 0, 0.45], s: [0.16, 0.36, 0.16] },
+          { g: PRIM.cone(4), c: acc, p: [0.36, 0.28, -0.14], r: [-0.5, 0, -0.45], s: [0.16, 0.36, 0.16] },
+        ],
+        0.038
+      );
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.22, 0, 0], s: [0.76, 0.54, 0.56] },
+          { g: PRIM.box(), c: acc, p: [0, 0.72, 0.34], s: [0.42, 0.16, 0.10] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0.10], s: [0.86, 0.80, 0.84] },
+          // Curved satyr horns
+          { g: PRIM.cone(5), c: acc, p: [-0.34, 1.58, -0.04], r: [-0.45, 0, 0.52], s: [0.20, 0.48, 0.20] },
+          { g: PRIM.cone(5), c: acc, p: [0.34, 1.58, -0.04], r: [-0.45, 0, -0.52], s: [0.20, 0.48, 0.20] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.46, 0.54, 0.26, 0.84);
+      const spear = buildPartMesh(
+        [
+          { g: PRIM.cyl(5), c: 0x7a4f2b, p: [0.48, 0.66, 0.34], r: [Math.PI / 2, 0, 0], s: [0.10, 0.96, 0.10] },
+          { g: PRIM.cone(4), c: acc, p: [0.48, 0.66, 0.90], r: [Math.PI / 2, 0, 0], s: [0.24, 0.40, 0.24] },
+        ],
+        0.034
+      );
+      body.add(legs, torso, head, visor, spear);
+    } else if (enemyDef.id === 'boreas_leaper') {
+      // Yeti Cristalino Portarruna: hulking pale-ice ape/yeti beast + glowing ❄️ Ice Unstable Rune on back!
+      const yetiBody = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x4b87bd, p: [-0.28, 0.18, 0.04], s: [0.30, 0.32, 0.38] },
+          { g: PRIM.box(), c: 0x4b87bd, p: [0.28, 0.18, 0.04], s: [0.30, 0.32, 0.38] },
+          { g: PRIM.dodeca(), c: pri, p: [0, 0.72, 0.04], s: [1.02, 0.78, 0.86] },
+          // Broad leaping fists
+          { g: PRIM.box(), c: 0x8cc9f0, p: [-0.62, 0.48, 0.26], s: [0.34, 0.42, 0.36] },
+          { g: PRIM.box(), c: 0x8cc9f0, p: [0.62, 0.48, 0.26], s: [0.34, 0.42, 0.36] },
+          // Horns
+          { g: PRIM.cone(4), c: acc, p: [-0.36, 1.44, 0.06], r: [0, 0, 0.48], s: [0.22, 0.42, 0.22] },
+          { g: PRIM.cone(4), c: acc, p: [0.36, 1.44, 0.06], r: [0, 0, -0.48], s: [0.22, 0.42, 0.22] },
+        ],
+        0.044
+      );
+      const head = buildPartMesh(
+        [{ g: PRIM.ico1(), c: pri, p: [0, 1.18, 0.18], s: [0.84, 0.76, 0.78] }],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.54, 0.54, 0.26, 0.82);
+      runeCoreGroup = buildEmbeddedRuneCore('ice');
+      runeCoreGroup.position.set(0, 1.24, -0.34);
+      body.add(yetiBody, head, visor, runeCoreGroup);
+    } else if (enemyDef.id === 'spore_leaper') {
+      // Sapo de Esporas Inestable: unmistakable wide low-poly frog/toad with springy hind legs + ☠️ Poison Rune on back!
+      const toad = buildPartMesh(
+        [
+          // Squat wide amphibian body
+          { g: PRIM.dodeca(), c: pri, p: [0, 0.52, 0.04], s: [1.04, 0.62, 0.96] },
+          { g: PRIM.box(), c: 0xb7f279, p: [0, 0.34, 0.24], s: [0.76, 0.22, 0.64] },
+          // Huge folded springy frog hind legs!
+          { g: PRIM.box(), c: 0x1d6342, p: [-0.58, 0.34, -0.22], r: [0.42, 0, 0.22], s: [0.34, 0.52, 0.52] },
+          { g: PRIM.box(), c: 0x1d6342, p: [0.58, 0.34, -0.22], r: [0.42, 0, -0.22], s: [0.34, 0.52, 0.52] },
+          { g: PRIM.box(), c: acc, p: [-0.62, 0.10, -0.06], s: [0.34, 0.12, 0.42] },
+          { g: PRIM.box(), c: acc, p: [0.62, 0.10, -0.06], s: [0.34, 0.12, 0.42] },
+          // Front stubby forelegs
+          { g: PRIM.box(), c: 0x1d6342, p: [-0.36, 0.20, 0.46], s: [0.22, 0.32, 0.24] },
+          { g: PRIM.box(), c: 0x1d6342, p: [0.36, 0.20, 0.46], s: [0.22, 0.32, 0.24] },
+          // Bulging frog eye bumps on top!
+          { g: PRIM.ico1(), c: 0xfff066, p: [-0.30, 0.94, 0.38], s: [0.30, 0.28, 0.30] },
+          { g: PRIM.ico1(), c: 0xfff066, p: [0.30, 0.94, 0.38], s: [0.30, 0.28, 0.30] },
+          { g: PRIM.box(), c: INK_HEX, p: [-0.30, 0.96, 0.52], s: [0.12, 0.12, 0.08] },
+          { g: PRIM.box(), c: INK_HEX, p: [0.30, 0.96, 0.52], s: [0.12, 0.12, 0.08] },
+        ],
+        0.044
+      );
+      runeCoreGroup = buildEmbeddedRuneCore('poison');
+      runeCoreGroup.position.set(0, 1.06, -0.14);
+      body.add(toad, runeCoreGroup);
+    } else if (enemyDef.id === 'necro_leaper') {
+      // Sabueso Espectral de Cripta: sleek 4-legged skeletal crypt hound with glowing cyan jaws & spine!
+      const bone = 0xe8e1cf;
+      const hound = buildPartMesh(
+        [
+          // 4 bony sprint legs
+          { g: PRIM.box(), c: bone, p: [-0.28, 0.26, 0.40], s: [0.16, 0.48, 0.18] },
+          { g: PRIM.box(), c: bone, p: [0.28, 0.26, 0.40], s: [0.16, 0.48, 0.18] },
+          { g: PRIM.box(), c: bone, p: [-0.30, 0.28, -0.44], r: [0.28, 0, 0], s: [0.18, 0.52, 0.22] },
+          { g: PRIM.box(), c: bone, p: [0.30, 0.28, -0.44], r: [0.28, 0, 0], s: [0.18, 0.52, 0.22] },
+          // Elongated ribcage torso + dark spectral core
+          { g: PRIM.box(), c: 0x2a2d40, p: [0, 0.62, 0], s: [0.58, 0.42, 1.08] },
+          { g: PRIM.box(), c: bone, p: [0, 0.68, 0.24], s: [0.64, 0.12, 0.12] },
+          { g: PRIM.box(), c: bone, p: [0, 0.68, 0.00], s: [0.62, 0.12, 0.12] },
+          { g: PRIM.box(), c: bone, p: [0, 0.68, -0.24], s: [0.58, 0.12, 0.12] },
+          // Spectral spine spikes + tail flame
+          { g: PRIM.cone(4), c: acc, p: [0, 0.96, 0.12], s: [0.18, 0.34, 0.22] },
+          { g: PRIM.cone(4), c: acc, p: [0, 0.92, -0.18], s: [0.16, 0.30, 0.20] },
+          { g: PRIM.cone(4), c: acc, p: [0, 0.84, -0.66], r: [-0.8, 0, 0], s: [0.22, 0.48, 0.22] },
+          // Hound skull + glowing jaws
+          { g: PRIM.box(), c: bone, p: [0, 0.84, 0.66], s: [0.52, 0.42, 0.60] },
+          { g: PRIM.box(), c: acc, p: [0, 0.72, 0.84], s: [0.36, 0.12, 0.30] },
+          { g: PRIM.cone(4), c: bone, p: [-0.22, 1.12, 0.50], r: [-0.3, 0, 0.25], s: [0.14, 0.28, 0.14] },
+          { g: PRIM.cone(4), c: bone, p: [0.22, 1.12, 0.50], r: [-0.3, 0, -0.25], s: [0.14, 0.28, 0.14] },
+        ],
+        0.04
+      );
+      const visor = buildVisorGroup(0.88, 0.94, 0.44, 0.18, 0.78);
+      body.add(hound, visor);
+    } else if (enemyDef.id === 'forge_leaper') {
+      // Diablillo Volcánico Portarruna: horned obsidian imp with magma claws + glowing 🔥 Fire Unstable Rune!
+      const imp = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x241624, p: [-0.24, 0.20, -0.04], r: [0.25, 0, 0], s: [0.24, 0.38, 0.28] },
+          { g: PRIM.box(), c: 0x241624, p: [0.24, 0.20, -0.04], r: [0.25, 0, 0], s: [0.24, 0.38, 0.28] },
+          { g: PRIM.box(), c: pri, p: [0, 0.64, 0.06], r: [0.24, 0, 0], s: [0.84, 0.56, 0.62] },
+          // Glowing magma claws
+          { g: PRIM.cone(4), c: acc, p: [-0.54, 0.52, 0.36], r: [Math.PI / 2, 0, 0.2], s: [0.22, 0.48, 0.22] },
+          { g: PRIM.cone(4), c: acc, p: [0.54, 0.52, 0.36], r: [Math.PI / 2, 0, -0.2], s: [0.22, 0.48, 0.22] },
+          // Imp horns + jagged obsidian ears
+          { g: PRIM.ico1(), c: pri, p: [0, 1.12, 0.12], s: [0.88, 0.80, 0.84] },
+          { g: PRIM.cone(4), c: 0xff5400, p: [-0.34, 1.56, 0.08], r: [0.25, 0, 0.42], s: [0.22, 0.52, 0.22] },
+          { g: PRIM.cone(4), c: 0xff5400, p: [0.34, 1.56, 0.08], r: [0.25, 0, -0.42], s: [0.22, 0.52, 0.22] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.12, 0.48, 0.56, 0.26, 0.86);
+      runeCoreGroup = buildEmbeddedRuneCore('fire');
+      runeCoreGroup.position.set(0, 1.18, -0.34);
+      body.add(imp, visor, runeCoreGroup);
+    } else {
+      // cyber_leaper: Androide Saltador Volt — sleek cyber-jumper with twin jump-jet thrusters + ⚡ Thunder Rune!
+      const titanium = 0x525e85;
+      const bot = buildPartMesh(
+        [
+          // Articulated cyber jump-legs + thruster nozzles
+          { g: PRIM.box(), c: 0x222940, p: [-0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.30] },
+          { g: PRIM.box(), c: 0x222940, p: [0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.30] },
+          { g: PRIM.cone(6), c: 0x38d9ff, p: [-0.46, 0.54, -0.34], r: [Math.PI + 0.35, 0, 0], s: [0.20, 0.44, 0.20] },
+          { g: PRIM.cone(6), c: 0x38d9ff, p: [0.46, 0.54, -0.34], r: [Math.PI + 0.35, 0, 0], s: [0.20, 0.44, 0.20] },
+          // Sleek crouched chest chassis
+          { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.22, 0, 0], s: [0.84, 0.54, 0.62] },
+          { g: PRIM.box(), c: titanium, p: [-0.50, 0.82, 0.04], r: [0, 0, 0.35], s: [0.28, 0.24, 0.48] },
+          { g: PRIM.box(), c: titanium, p: [0.50, 0.82, 0.04], r: [0, 0, -0.35], s: [0.28, 0.24, 0.48] },
+          // Angular visor head + twin volt fins
+          { g: PRIM.box(), c: pri, p: [0, 1.16, 0.10], s: [0.84, 0.70, 0.78] },
+          { g: PRIM.cone(4), c: acc, p: [-0.36, 1.56, 0.02], r: [-0.35, 0, 0.32], s: [0.16, 0.44, 0.16] },
+          { g: PRIM.cone(4), c: acc, p: [0.36, 1.56, 0.02], r: [-0.35, 0, -0.32], s: [0.16, 0.44, 0.16] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.48, 0.60, 0.24, 0.84);
+      runeCoreGroup = buildEmbeddedRuneCore('thunder');
+      runeCoreGroup.position.set(0, 1.52, -0.32);
+      body.add(bot, visor, runeCoreGroup);
+    }
+  } else {
+    // Stubby chunky feet (hover thruster/wisps feel for cyber & undead casters)
+    const feet = buildPartMesh(
+      theme === 'cyber'
+        ? [
+            { g: PRIM.box(), c: 0x222940, p: [-0.22, 0.14, 0.02], s: [0.24, 0.22, 0.36] },
+            { g: PRIM.box(), c: 0x222940, p: [0.22, 0.14, 0.02], s: [0.24, 0.22, 0.36] },
+            { g: PRIM.box(), c: acc, p: [-0.22, 0.06, -0.14], s: [0.16, 0.08, 0.10] },
+            { g: PRIM.box(), c: acc, p: [0.22, 0.06, -0.14], s: [0.16, 0.08, 0.10] },
+          ]
+        : [
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.20, 0.14, 0.02], s: [0.26, 0.24, 0.34] },
+          ],
+      0.038
+    );
+    body.add(feet);
+
+    if (theme === 'frost') {
+      if (isArcher) {
+        // Cazador de Escarcha / Criomante Boreal: fur-trimmed icy cloak + crystal frost spikes + ice-shard bow/staff
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.42, 0.50), c: pri, p: [0, 0.56, 0], s: [0.80, 0.58, 0.66] },
+            { g: PRIM.box(), c: 0xe6f7ff, p: [0, 0.80, 0], s: [0.88, 0.16, 0.72] },
+            { g: PRIM.cone(4), c: acc, p: [-0.22, 0.96, -0.34], r: [-0.3, 0, 0.25], s: [0.22, 0.44, 0.22] },
+            { g: PRIM.cone(4), c: acc, p: [0.22, 0.96, -0.34], r: [-0.3, 0, -0.25], s: [0.22, 0.44, 0.22] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.92, 0.86, 0.88] },
+            { g: PRIM.cone(5), c: acc, p: [0, 1.66, -0.04], r: [-0.15, 0, 0], s: [0.58, 0.54, 0.58] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.13, 0.38, 0.54, 0.28, 0.85);
+        const frostWeapon = buildPartMesh(
+          [
+            { g: PRIM.cyl(5), c: DARK_NAVY_HEX, p: [0.46, 0.68, 0.28], r: [Math.PI / 2, 0, 0], s: [0.14, 0.74, 0.14] },
+            { g: PRIM.octa(), c: acc, p: [0.46, 0.70, 0.72], s: [0.34, 0.38, 0.34] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.22
+        );
+        body.add(torso, head, visor, frostWeapon);
+      } else {
+        // Guerrero Glacial / Coloso de Hielo: angular frost-plated armor + spiky glacier shoulder & ice-axe
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.84, 0.58, 0.64] },
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.40, 0], s: [0.86, 0.16, 0.66] },
+            { g: PRIM.octa(), c: acc, p: [0, 0.66, 0.33], s: [0.32, 0.32, 0.16] },
+            { g: PRIM.cone(4), c: acc, p: [-0.52, 0.88, 0], r: [0, 0, 0.52], s: [0.28, 0.48, 0.28] },
+            { g: PRIM.cone(4), c: acc, p: [0.52, 0.88, 0], r: [0, 0, -0.52], s: [0.28, 0.48, 0.28] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.96, 0.88, 0.92] },
+            { g: PRIM.cone(4), c: acc, p: [0, 1.68, 0], s: [0.32, 0.44, 0.48] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.14, 0.39, 0.58, 0.28, 0.88);
+        const iceBlade = buildPartMesh(
+          [
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.16], s: [0.14, 0.16, 0.38] },
+            { g: PRIM.cone(4), c: acc, p: [0.52, 0.66, 0.72], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.34, 0.86, 0.22] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.18
+        );
+        body.add(torso, head, visor, iceBlade);
+      }
+    } else if (theme === 'undead') {
+      const bone = 0xe8e1cf;
+      if (isArcher) {
+        // Espectro de Linterna / Nigromante de Hueso: tattered crypt robe + pointed hood + floating ghost lantern
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.36, 0.56), c: pri, p: [0, 0.56, 0], s: [0.80, 0.64, 0.70] },
+            { g: PRIM.box(), c: bone, p: [0, 0.66, 0.30], s: [0.36, 0.10, 0.08] },
+            { g: PRIM.box(), c: bone, p: [0, 0.52, 0.30], s: [0.28, 0.09, 0.08] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.88, 0.90] },
+            { g: PRIM.cone(5), c: pri, p: [0, 1.66, -0.10], r: [-0.36, 0, 0], s: [0.76, 0.62, 0.76] },
+            { g: PRIM.octa(), c: acc, p: [0, 1.48, 0.38], s: [0.20, 0.22, 0.14] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.13, 0.38, 0.54, 0.28, 0.85);
+        const lanternStaff = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: 0x3b3248, p: [0.48, 0.68, 0.30], r: [Math.PI / 2, 0, 0], s: [0.12, 0.82, 0.12] },
+            { g: PRIM.octa(), c: acc, p: [0.48, 0.72, 0.74], s: [0.34, 0.42, 0.34] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.32
+        );
+        body.add(torso, head, visor, lanternStaff);
+      } else {
+        // Esqueleto Segador / Caballero de Cripta: bone ribcage + skull helm + spectral scythe!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: 0x2c3042, p: [0, 0.58, 0], s: [0.74, 0.56, 0.56] },
+            { g: PRIM.box(), c: bone, p: [0, 0.70, 0.28], s: [0.56, 0.10, 0.10] },
+            { g: PRIM.box(), c: bone, p: [0, 0.54, 0.28], s: [0.48, 0.10, 0.10] },
+            { g: PRIM.box(), c: bone, p: [0, 0.62, 0.26], s: [0.14, 0.40, 0.10] },
+            { g: PRIM.dodeca(), c: pri, p: [-0.46, 0.80, 0], s: [0.34, 0.32, 0.34] },
+            { g: PRIM.dodeca(), c: pri, p: [0.46, 0.80, 0], s: [0.34, 0.32, 0.34] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.88, 0.90] },
+            { g: PRIM.box(), c: bone, p: [0, 0.94, 0.26], s: [0.52, 0.16, 0.32] },
+            { g: PRIM.cone(4), c: acc, p: [0, 1.64, -0.02], s: [0.24, 0.36, 0.42] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.15, 0.39, 0.58, 0.28, 0.88);
+        const scythe = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: 0x3b3248, p: [0.52, 0.62, 0.38], r: [Math.PI / 2, 0, 0], s: [0.12, 0.96, 0.12] },
+            { g: PRIM.cone(4), c: acc, p: [0.28, 0.66, 0.86], r: [0, 0, Math.PI / 2 + 0.22], s: [0.26, 0.68, 0.16] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.24
+        );
+        body.add(torso, head, visor, scythe);
+      }
+    } else if (theme === 'cyber') {
+      const titanium = 0x525e85;
+      if (isArcher) {
+        // Centinela Láser / Núcleo Cibernético: sleek cyber-chassis + neon floating ring + twin-rail laser blaster
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.80, 0.56, 0.62] },
+            { g: PRIM.box(), c: titanium, p: [0, 0.72, 0.02], s: [0.86, 0.22, 0.66] },
+            { g: PRIM.octa(), c: acc, p: [0, 0.60, 0.34], s: [0.28, 0.28, 0.14] },
+            { g: PRIM.torus(8, 0.10), c: acc, p: [0, 0.82, -0.44], s: [0.64, 0.64, 0.64] },
+          ],
+          0.042,
+          true,
+          acc,
+          0.16
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 1.18, 0], s: [0.86, 0.74, 0.82] },
+            { g: PRIM.box(), c: acc, p: [-0.46, 1.38, 0], s: [0.09, 0.44, 0.14] },
+            { g: PRIM.box(), c: acc, p: [0.46, 1.38, 0], s: [0.09, 0.44, 0.14] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.16, 0.40, 0.64, 0.26, 0.82);
+        const railGun = buildPartMesh(
+          [
+            { g: PRIM.box(), c: titanium, p: [0.48, 0.66, 0.34], s: [0.22, 0.22, 0.74] },
+            { g: PRIM.box(), c: acc, p: [0.48, 0.68, 0.68], s: [0.14, 0.12, 0.42] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.26
+        );
+        body.add(torso, head, visor, railGun);
+      } else {
+        // Dron Cuchilla / Mecha Ejecutor: angular exo-armor + neon energy blade + cyber shoulder fins
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.60, 0], s: [0.86, 0.58, 0.64] },
+            { g: PRIM.box(), c: titanium, p: [-0.52, 0.82, 0], r: [0, 0, 0.28], s: [0.34, 0.28, 0.56] },
+            { g: PRIM.box(), c: titanium, p: [0.52, 0.82, 0], r: [0, 0, -0.28], s: [0.34, 0.28, 0.56] },
+            { g: PRIM.box(), c: acc, p: [0, 0.64, 0.34], s: [0.44, 0.16, 0.10] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 1.20, 0], s: [0.90, 0.76, 0.84] },
+            { g: PRIM.cone(4), c: acc, p: [0, 1.66, -0.06], r: [-0.35, 0, 0], s: [0.22, 0.46, 0.52] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.18, 0.41, 0.66, 0.26, 0.86);
+        const plasmaBlade = buildPartMesh(
+          [
+            { g: PRIM.box(), c: titanium, p: [0.54, 0.64, 0.16], s: [0.18, 0.20, 0.38] },
+            { g: PRIM.cone(4), c: acc, p: [0.54, 0.64, 0.76], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.26, 0.94, 0.16] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.3
+        );
+        body.add(torso, head, visor, plasmaBlade);
+      }
+    } else if (isArcher) {
+      // Chunky Hooded Ranger + Oversized Crossbow/Bow
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.40, 0.48), c: pri, p: [0, 0.56, 0], s: [0.76, 0.58, 0.64] },
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.42, 0], s: [0.74, 0.16, 0.58] },
+          // Quiver on back
+          { g: PRIM.cyl(6), c: 0x7e5336, p: [-0.14, 0.72, -0.36], r: [0.2, 0, 0.3], s: [0.22, 0.52, 0.22] },
+          { g: PRIM.cone(4), c: acc, p: [-0.20, 1.00, -0.40], s: [0.22, 0.18, 0.22] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0], s: [0.92, 0.86, 0.88] },
+          { g: PRIM.cone(6), c: acc, p: [0, 1.62, -0.06], r: [-0.22, 0, 0], s: [0.68, 0.48, 0.68] },
+        ],
+        0.044
+      );
+      const visor = buildVisorGroup(1.12, 0.38, 0.54, 0.28, 0.85);
+      const bow = buildPartMesh(
+        [
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.46, 0.66, 0.30], s: [0.16, 0.18, 0.66] },
+          { g: PRIM.box(), c: acc, p: [0.46, 0.66, 0.54], s: [0.62, 0.12, 0.14] },
+        ],
+        0.036
+      );
+      body.add(torso, head, visor, bow);
+    } else {
+      // Chunky Armored Melee Sentinel + Heavy Axe/Blade
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.80, 0.56, 0.60] },
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.40, 0], s: [0.82, 0.18, 0.62] },
+          { g: PRIM.box(), c: acc, p: [0, 0.66, 0.30], s: [0.40, 0.22, 0.10] },
+          // Small buckler on left arm
+          { g: PRIM.cyl(6), c: acc, p: [-0.48, 0.62, 0.16], r: [0, 0, Math.PI / 2], s: [0.44, 0.14, 0.44] },
         ],
         0.042
       );
       const head = buildPartMesh(
         [
           { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.96, 0.88, 0.92] },
-          { g: PRIM.cone(4), c: acc, p: [0, 1.68, 0], s: [0.32, 0.44, 0.48] },
+          { g: PRIM.box(), c: acc, p: [0, 1.62, 0], s: [0.18, 0.28, 0.64] },
         ],
         0.044
       );
       const visor = buildVisorGroup(1.14, 0.39, 0.58, 0.28, 0.88);
-      const iceBlade = buildPartMesh(
+      const blade = buildPartMesh(
         [
-          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.16], s: [0.14, 0.16, 0.38] },
-          { g: PRIM.cone(4), c: acc, p: [0.52, 0.66, 0.72], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.34, 0.86, 0.22] },
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.18], s: [0.14, 0.16, 0.34] },
+          { g: PRIM.box(), c: acc, p: [0.52, 0.66, 0.64], s: [0.18, 0.28, 0.72] },
         ],
-        0.036,
-        true,
-        acc,
-        0.18
+        0.036
       );
-      body.add(torso, head, visor, iceBlade);
+      body.add(torso, head, visor, blade);
     }
-  } else if (theme === 'undead') {
-    const bone = 0xe8e1cf;
-    if (isArcher) {
-      // Espectro de Linterna / Nigromante de Hueso: tattered crypt robe + pointed hood + floating ghost lantern
-      const torso = buildPartMesh(
-        [
-          { g: PRIM.cyl(7, 0.36, 0.56), c: pri, p: [0, 0.56, 0], s: [0.80, 0.64, 0.70] },
-          { g: PRIM.box(), c: bone, p: [0, 0.66, 0.30], s: [0.36, 0.10, 0.08] },
-          { g: PRIM.box(), c: bone, p: [0, 0.52, 0.30], s: [0.28, 0.09, 0.08] },
-        ],
-        0.042
-      );
-      const head = buildPartMesh(
-        [
-          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.88, 0.90] },
-          { g: PRIM.cone(5), c: pri, p: [0, 1.66, -0.10], r: [-0.36, 0, 0], s: [0.76, 0.62, 0.76] },
-          { g: PRIM.octa(), c: acc, p: [0, 1.48, 0.38], s: [0.20, 0.22, 0.14] },
-        ],
-        0.044
-      );
-      const visor = buildVisorGroup(1.13, 0.38, 0.54, 0.28, 0.85);
-      const lanternStaff = buildPartMesh(
-        [
-          { g: PRIM.cyl(6), c: 0x3b3248, p: [0.48, 0.68, 0.30], r: [Math.PI / 2, 0, 0], s: [0.12, 0.82, 0.12] },
-          { g: PRIM.octa(), c: acc, p: [0.48, 0.72, 0.74], s: [0.34, 0.42, 0.34] },
-        ],
-        0.036,
-        true,
-        acc,
-        0.32
-      );
-      body.add(torso, head, visor, lanternStaff);
-    } else {
-      // Esqueleto Segador / Caballero de Cripta: bone ribcage + skull helm + spectral scythe!
-      const torso = buildPartMesh(
-        [
-          { g: PRIM.box(), c: 0x2c3042, p: [0, 0.58, 0], s: [0.74, 0.56, 0.56] },
-          { g: PRIM.box(), c: bone, p: [0, 0.70, 0.28], s: [0.56, 0.10, 0.10] },
-          { g: PRIM.box(), c: bone, p: [0, 0.54, 0.28], s: [0.48, 0.10, 0.10] },
-          { g: PRIM.box(), c: bone, p: [0, 0.62, 0.26], s: [0.14, 0.40, 0.10] },
-          { g: PRIM.dodeca(), c: pri, p: [-0.46, 0.80, 0], s: [0.34, 0.32, 0.34] },
-          { g: PRIM.dodeca(), c: pri, p: [0.46, 0.80, 0], s: [0.34, 0.32, 0.34] },
-        ],
-        0.042
-      );
-      const head = buildPartMesh(
-        [
-          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.88, 0.90] },
-          { g: PRIM.box(), c: bone, p: [0, 0.94, 0.26], s: [0.52, 0.16, 0.32] },
-          { g: PRIM.cone(4), c: acc, p: [0, 1.64, -0.02], s: [0.24, 0.36, 0.42] },
-        ],
-        0.044
-      );
-      const visor = buildVisorGroup(1.15, 0.39, 0.58, 0.28, 0.88);
-      const scythe = buildPartMesh(
-        [
-          { g: PRIM.cyl(6), c: 0x3b3248, p: [0.52, 0.62, 0.38], r: [Math.PI / 2, 0, 0], s: [0.12, 0.96, 0.12] },
-          { g: PRIM.cone(4), c: acc, p: [0.28, 0.66, 0.86], r: [0, 0, Math.PI / 2 + 0.22], s: [0.26, 0.68, 0.16] },
-        ],
-        0.036,
-        true,
-        acc,
-        0.24
-      );
-      body.add(torso, head, visor, scythe);
-    }
-  } else if (theme === 'cyber') {
-    const titanium = 0x525e85;
-    if (isArcher) {
-      // Centinela Láser / Núcleo Cibernético: sleek cyber-chassis + neon floating ring + twin-rail laser blaster
-      const torso = buildPartMesh(
-        [
-          { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.80, 0.56, 0.62] },
-          { g: PRIM.box(), c: titanium, p: [0, 0.72, 0.02], s: [0.86, 0.22, 0.66] },
-          { g: PRIM.octa(), c: acc, p: [0, 0.60, 0.34], s: [0.28, 0.28, 0.14] },
-          { g: PRIM.torus(8, 0.10), c: acc, p: [0, 0.82, -0.44], s: [0.64, 0.64, 0.64] },
-        ],
-        0.042,
-        true,
-        acc,
-        0.16
-      );
-      const head = buildPartMesh(
-        [
-          { g: PRIM.box(), c: pri, p: [0, 1.18, 0], s: [0.86, 0.74, 0.82] },
-          { g: PRIM.box(), c: acc, p: [-0.46, 1.38, 0], s: [0.09, 0.44, 0.14] },
-          { g: PRIM.box(), c: acc, p: [0.46, 1.38, 0], s: [0.09, 0.44, 0.14] },
-        ],
-        0.044
-      );
-      const visor = buildVisorGroup(1.16, 0.40, 0.64, 0.26, 0.82);
-      const railGun = buildPartMesh(
-        [
-          { g: PRIM.box(), c: titanium, p: [0.48, 0.66, 0.34], s: [0.22, 0.22, 0.74] },
-          { g: PRIM.box(), c: acc, p: [0.48, 0.68, 0.68], s: [0.14, 0.12, 0.42] },
-        ],
-        0.036,
-        true,
-        acc,
-        0.26
-      );
-      body.add(torso, head, visor, railGun);
-    } else {
-      // Dron Cuchilla / Mecha Ejecutor: angular exo-armor + neon energy blade + cyber shoulder fins
-      const torso = buildPartMesh(
-        [
-          { g: PRIM.box(), c: pri, p: [0, 0.60, 0], s: [0.86, 0.58, 0.64] },
-          { g: PRIM.box(), c: titanium, p: [-0.52, 0.82, 0], r: [0, 0, 0.28], s: [0.34, 0.28, 0.56] },
-          { g: PRIM.box(), c: titanium, p: [0.52, 0.82, 0], r: [0, 0, -0.28], s: [0.34, 0.28, 0.56] },
-          { g: PRIM.box(), c: acc, p: [0, 0.64, 0.34], s: [0.44, 0.16, 0.10] },
-        ],
-        0.042
-      );
-      const head = buildPartMesh(
-        [
-          { g: PRIM.box(), c: pri, p: [0, 1.20, 0], s: [0.90, 0.76, 0.84] },
-          { g: PRIM.cone(4), c: acc, p: [0, 1.66, -0.06], r: [-0.35, 0, 0], s: [0.22, 0.46, 0.52] },
-        ],
-        0.044
-      );
-      const visor = buildVisorGroup(1.18, 0.41, 0.66, 0.26, 0.86);
-      const plasmaBlade = buildPartMesh(
-        [
-          { g: PRIM.box(), c: titanium, p: [0.54, 0.64, 0.16], s: [0.18, 0.20, 0.38] },
-          { g: PRIM.cone(4), c: acc, p: [0.54, 0.64, 0.76], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.26, 0.94, 0.16] },
-        ],
-        0.036,
-        true,
-        acc,
-        0.3
-      );
-      body.add(torso, head, visor, plasmaBlade);
-    }
-  } else if (isArcher) {
-    // Chunky Hooded Ranger + Oversized Crossbow/Bow
-    const torso = buildPartMesh(
-      [
-        { g: PRIM.cyl(7, 0.40, 0.48), c: pri, p: [0, 0.56, 0], s: [0.76, 0.58, 0.64] },
-        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.42, 0], s: [0.74, 0.16, 0.58] },
-        // Quiver on back
-        { g: PRIM.cyl(6), c: 0x7e5336, p: [-0.14, 0.72, -0.36], r: [0.2, 0, 0.3], s: [0.22, 0.52, 0.22] },
-        { g: PRIM.cone(4), c: acc, p: [-0.20, 1.00, -0.40], s: [0.22, 0.18, 0.22] },
-      ],
-      0.042
-    );
-    const head = buildPartMesh(
-      [
-        { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0], s: [0.92, 0.86, 0.88] },
-        { g: PRIM.cone(6), c: acc, p: [0, 1.62, -0.06], r: [-0.22, 0, 0], s: [0.68, 0.48, 0.68] },
-      ],
-      0.044
-    );
-    const visor = buildVisorGroup(1.12, 0.38, 0.54, 0.28, 0.85);
-    const bow = buildPartMesh(
-      [
-        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.46, 0.66, 0.30], s: [0.16, 0.18, 0.66] },
-        { g: PRIM.box(), c: acc, p: [0.46, 0.66, 0.54], s: [0.62, 0.12, 0.14] },
-      ],
-      0.036
-    );
-    body.add(torso, head, visor, bow);
-  } else {
-    // Chunky Armored Melee Sentinel + Heavy Axe/Blade
-    const torso = buildPartMesh(
-      [
-        { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.80, 0.56, 0.60] },
-        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, 0.40, 0], s: [0.82, 0.18, 0.62] },
-        { g: PRIM.box(), c: acc, p: [0, 0.66, 0.30], s: [0.40, 0.22, 0.10] },
-        // Small buckler on left arm
-        { g: PRIM.cyl(6), c: acc, p: [-0.48, 0.62, 0.16], r: [0, 0, Math.PI / 2], s: [0.44, 0.14, 0.44] },
-      ],
-      0.042
-    );
-    const head = buildPartMesh(
-      [
-        { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.96, 0.88, 0.92] },
-        { g: PRIM.box(), c: acc, p: [0, 1.62, 0], s: [0.18, 0.28, 0.64] },
-      ],
-      0.044
-    );
-    const visor = buildVisorGroup(1.14, 0.39, 0.58, 0.28, 0.88);
-    const blade = buildPartMesh(
-      [
-        { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.18], s: [0.14, 0.16, 0.34] },
-        { g: PRIM.box(), c: acc, p: [0.52, 0.66, 0.64], s: [0.18, 0.28, 0.72] },
-      ],
-      0.036
-    );
-    body.add(torso, head, visor, blade);
   }
 
   // Elite golden faceted crown horns
@@ -1838,7 +2271,7 @@ export function createEnemyModel(enemyDef) {
   hpBg.add(hpFill);
   root.add(hpBg);
 
-  return { root, body, telegraphRing, detectRing, hpBg, hpFill };
+  return { root, body, shadow, telegraphRing, detectRing, hpBg, hpFill, runeCoreGroup, heldOrb };
 }
 
 // ==================== 6 TOWERING CHUNKY LOW-POLY BOSSES ====================

@@ -26,6 +26,7 @@ export class CombatSystem {
     this.lightningStrikes = [];
     this.embers = [];
     this.hazardZones = []; // Persistent elemental zones from Unstable Runes (fire pool, poison cloud, thunder storm)
+    this.pendingRuneBlasts = []; // 0.55s blinking warning blasts dropped by dying Rune-Bearer Leapers
     this.trees = [];
     this.clones = [];
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
@@ -360,6 +361,12 @@ export class CombatSystem {
       this._disposeObject(hz.mesh);
     }
     this.hazardZones.length = 0;
+
+    for (const pr of this.pendingRuneBlasts) {
+      this.scene.remove(pr.mesh);
+      this._disposeObject(pr.mesh);
+    }
+    this.pendingRuneBlasts.length = 0;
 
     for (const tr of this.trees) {
       this.scene.remove(tr.mesh);
@@ -1591,15 +1598,35 @@ export class CombatSystem {
     this.scene.add(mesh);
 
     // Telegraph landing circle shadow on the ground!
+    const shadow = new THREE.Group();
+    const teleCol = cfg.isEnemy ? (cfg.telegraphColor || 0xff2244) : ascFx ? 0xffc83b : 0xff7b1c;
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: cfg.isEnemy ? 0xff2244 : ascFx ? 0xffc83b : 0xff7b1c,
+      color: teleCol,
       transparent: true,
-      opacity: ascFx ? 0.48 : 0.38,
+      opacity: cfg.isEnemy ? 0.82 : ascFx ? 0.48 : 0.38,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const shadow = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.84, cfg.radius, 28), shadowMat);
-    shadow.rotation.x = -Math.PI / 2;
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(cfg.radius * 0.84, cfg.radius, 28), shadowMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    shadow.add(outerRing);
+
+    let innerFill = null;
+    if (cfg.isEnemy) {
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: cfg.color || 0xff3b54,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      innerFill = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 24), fillMat);
+      innerFill.rotation.x = -Math.PI / 2;
+      innerFill.position.y = -0.01;
+      innerFill.scale.setScalar(0.12);
+      shadow.add(innerFill);
+    }
+
     shadow.position.set(cfg.targetX, 0.09, cfg.targetZ);
     this.scene.add(shadow);
 
@@ -1608,8 +1635,10 @@ export class CombatSystem {
       ascendedFx: ascFx,
       mesh,
       shadow,
+      shadowMat,
+      innerFill,
       t: 0,
-      arcHeight: cfg.isMega ? 5.6 : 3.8,
+      arcHeight: cfg.arcHeight ?? (cfg.isMega ? 5.6 : 3.8),
     });
   }
 
@@ -1633,6 +1662,7 @@ export class CombatSystem {
     critMult = 1.8,
     isEnemy = false,
     hitsAll = false,
+    shooterRef = null,
     weaponRef = null,
     ascendedFx = false,
     fromClone = false,
@@ -1685,7 +1715,12 @@ export class CombatSystem {
           }
         }
       }
-      if (isEnemy && !hitsAll) return;
+      if (isEnemy && !hitsAll) {
+        if (leavesEmbers) {
+          this._spawnEmberPatch(x, z, Math.max(1.65, radius * 0.75), emberDuration, ascendedFx, true, false);
+        }
+        return;
+      }
     } else if (playerPoisoned) {
       // Poisoned Player Friendly Fire: player explosions hurt own Shadow Clones!
       for (const c of this.getLivingClones()) {
@@ -1700,9 +1735,11 @@ export class CombatSystem {
     }
 
     for (const t of this._getAllLivingTargets()) {
+      if (shooterRef && t === shooterRef) continue;
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
         if (damage > 0) {
-          this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, fromClone);
+          const effDmg = isEnemy && t.isBoss ? Math.max(1, Math.round(damage * 0.5)) : damage;
+          this.damageTarget(t, effDmg, isEnemy ? 0 : critChance, critMult, weaponRef, 1.0, fromClone);
         }
         if (t.alive) {
           if (stunDuration > 0 && t.applyStun) t.applyStun(stunDuration);
@@ -1740,11 +1777,177 @@ export class CombatSystem {
     }
 
     if (leavesEmbers) {
-      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx);
+      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx, Boolean(isEnemy), Boolean(hitsAll));
     }
   }
 
-  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false) {
+  /**
+   * Unified detonation effect for ALL 4 Unstable Runes (both floor Traps & Rune-Bearer Leapers!):
+   * - 'fire':    knockback + Burn blast (3.1m) + 6.0s Fire Pool (3.0m)
+   * - 'ice':     instant close Freeze blast (2.85m) + 6 Ice Shards in 60° star (hitsAll, +1 Frost stack each)
+   * - 'poison':  instant 3.6m Poison (6.0s) + 5.5s Poison Cloud (3.5m) applying 6.0s Poison + Friendly Fire
+   * - 'thunder': 4.2s Thunder Storm (4.6m) calling sky-lightning bolts (+1 Shock stack, 4 = Rooted!)
+   */
+  detonateUnstableRuneEffect(element, x, z, biomeIdx = 0) {
+    const g = this.game;
+    if (element === 'fire') {
+      g.sound.playExplosion(true);
+      g.spawnFloatingText(x, 2.2, z, '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
+      this.explodeArea({
+        x,
+        z,
+        radius: 3.1,
+        damage: 46 + biomeIdx * 14,
+        color: 0xff5400,
+        destroyCrates: true,
+        hitsAll: true,
+        applyBurnDuration: 3.5,
+        knockback: 2.15,
+        critChance: 0.12,
+        critMult: 1.5,
+      });
+      this.spawnHazardZone('fire', x, z, 3.0, 6.0);
+    } else if (element === 'ice') {
+      g.sound.playFreeze();
+      g.spawnFloatingText(x, 2.2, z, '❄️ ¡RUNA DE HIELO!', 'shield');
+      this.explodeArea({
+        x,
+        z,
+        radius: 2.85,
+        damage: 28 + biomeIdx * 10,
+        color: 0x7ef5ff,
+        destroyCrates: true,
+        hitsAll: true,
+        forceFreeze: true,
+        critChance: 0.12,
+        critMult: 1.5,
+      });
+      const shardSpeed = 12.6;
+      const shardDmg = 26 + biomeIdx * 8;
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        this.spawnProjectile({
+          x: x + Math.cos(ang) * 0.72,
+          z: z + Math.sin(ang) * 0.72,
+          vx: Math.cos(ang) * shardSpeed,
+          vz: Math.sin(ang) * shardSpeed,
+          radius: 0.27,
+          life: 1.9,
+          fromPlayer: false,
+          hitsAll: true,
+          hitsEnemies: true,
+          damage: shardDmg,
+          slowDuration: 2.6,
+          frostStacks: 1,
+          color: 0x7ef5ff,
+          trailColor: 0xd9fbff,
+        });
+      }
+    } else if (element === 'poison') {
+      g.sound.playPoison();
+      g.spawnFloatingText(x, 2.2, z, '☠️ ¡RUNA DE VENENO!', 'heal');
+      this.spawnShockwave(x, z, 3.6, 0x56f07a, 0.42);
+      this.spawnParticles(x, 0.9, z, 0x56f07a, 18, 6.2, 1.15);
+      this.spawnParticles(x, 1.1, z, 0xb75cff, 12, 5.4, 1.0);
+      const player = g.player;
+      if (player && player.alive && dist2D(x, z, player.x, player.z) <= 3.6) {
+        player.applyPoison(6.0, g);
+      }
+      for (const c of this.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= 3.6 && c.applyPoison) {
+          c.applyPoison(6.0, g);
+        }
+      }
+      for (const e of g.enemyManager.enemies) {
+        if (e.alive && dist2D(x, z, e.x, e.z) <= 3.6 + e.radius && e.applyPoison) {
+          e.applyPoison(6.0, g);
+        }
+      }
+      if (g.bossController.boss && g.bossController.boss.alive) {
+        const b = g.bossController.boss;
+        if (dist2D(x, z, b.x, b.z) <= 3.6 + b.radius && b.applyPoison) {
+          b.applyPoison(6.0, g);
+        }
+      }
+      this.spawnHazardZone('poison', x, z, 3.5, 5.5);
+    } else if (element === 'thunder') {
+      g.sound.playThunderStrike(true);
+      g.spawnFloatingText(x, 2.2, z, '⚡ ¡RUNA DE TRUENO!', 'info');
+      this.spawnShockwave(x, z, 4.6, 0x38d9ff, 0.44);
+      this.spawnParticles(x, 1.0, z, 0xffe57f, 18, 6.8, 1.15);
+      this.spawnHazardZone('thunder', x, z, 4.6, 4.2);
+    }
+  }
+
+  /**
+   * Spawns a 0.55s blinking warning core + expanding danger ring dropped when a Rune-Bearer Leaper dies,
+   * then triggers `detonateUnstableRuneEffect` (hitsAll: hurts both Player and nearby Enemies!).
+   */
+  spawnPendingRuneDetonation(element, x, z, biomeIdx = 0, delay = 0.55) {
+    const pal =
+      element === 'ice'
+        ? { core: 0x7ef5ff, ring: 0xd9fbff, r: 2.85, label: '❄️ ¡RUNA INESTABLE!', style: 'shield' }
+        : element === 'poison'
+        ? { core: 0x56f07a, ring: 0xc77dff, r: 3.5, label: '☠️ ¡RUNA INESTABLE!', style: 'heal' }
+        : element === 'thunder'
+        ? { core: 0x38d9ff, ring: 0xffe57f, r: 4.2, label: '⚡ ¡RUNA INESTABLE!', style: 'info' }
+        : { core: 0xff5400, ring: 0xffe066, r: 3.1, label: '🔥 ¡RUNA INESTABLE!', style: 'player-dmg' };
+
+    const grp = new THREE.Group();
+    const core = addOutline(
+      new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: pal.core })),
+      0.04,
+      INK_HEX
+    );
+    core.position.y = 0.62;
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: pal.ring,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(pal.r * 0.88, pal.r, 28), ringMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.08;
+
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: pal.core,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(pal.r, 24), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 0.07;
+    fill.scale.setScalar(0.15);
+
+    grp.add(core, outerRing, fill);
+    grp.position.set(x, 0, z);
+    this.scene.add(grp);
+
+    this.game.sound.playTrapWarning();
+    this.game.spawnFloatingText(x, 2.1, z, pal.label, pal.style);
+
+    this.pendingRuneBlasts.push({
+      element,
+      x,
+      z,
+      biomeIdx,
+      timer: delay,
+      maxDelay: delay,
+      mesh: grp,
+      core,
+      outerRing,
+      fill,
+      ringMat,
+      fillMat,
+    });
+  }
+
+  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false) {
     let mesh;
     if (ascendedFx) {
       const g = new THREE.Group();
@@ -1788,7 +1991,7 @@ export class CombatSystem {
       mesh.position.set(x, 0.07, z);
     }
     this.scene.add(mesh);
-    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx });
+    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx, isEnemy, hitsAll });
   }
 
   /**
@@ -3509,11 +3712,35 @@ export class CombatSystem {
     this._updateLightningStrikes(dt);
     this._updateEmbers(dt);
     this._updateHazardZones(dt);
+    this._updatePendingRuneBlasts(dt);
     this._updateSacredTrees(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
     this._updatePickups(dt);
     this._updateTransients(dt);
+  }
+
+  _updatePendingRuneBlasts(dt) {
+    for (let i = this.pendingRuneBlasts.length - 1; i >= 0; i--) {
+      const pr = this.pendingRuneBlasts[i];
+      pr.timer -= dt;
+      const p = Math.min(1, Math.max(0, 1 - pr.timer / pr.maxDelay));
+      const blink = Math.abs(Math.sin(p * Math.PI * 10));
+      pr.core.rotation.y += dt * 16;
+      pr.core.position.y = 0.62 + blink * 0.16;
+      pr.core.scale.setScalar(1.0 + p * 0.45 + blink * 0.14);
+      pr.fill.scale.setScalar(0.15 + p * 0.85);
+      pr.fillMat.opacity = 0.22 + blink * 0.36;
+      pr.ringMat.opacity = 0.55 + blink * 0.45;
+
+      if (pr.timer <= 0) {
+        const { element, x, z, biomeIdx } = pr;
+        this.scene.remove(pr.mesh);
+        this._disposeObject(pr.mesh);
+        this.pendingRuneBlasts.splice(i, 1);
+        this.detonateUnstableRuneEffect(element, x, z, biomeIdx);
+      }
+    }
   }
 
   _updateProjectiles(dt) {
@@ -3816,20 +4043,26 @@ export class CombatSystem {
       b.mesh.position.set(x, y, z);
       b.mesh.rotation.x += dt * 7;
       b.mesh.rotation.z += dt * 5;
-      b.shadow.material.opacity = (b.ascendedFx ? 0.34 : 0.25) + p * 0.45;
+      if (b.shadowMat) {
+        b.shadowMat.opacity = (b.isEnemy ? 0.58 : b.ascendedFx ? 0.34 : 0.25) + p * 0.40;
+      }
+      if (b.innerFill) {
+        b.innerFill.scale.setScalar(0.12 + p * 0.88);
+        b.innerFill.material.opacity = 0.16 + p * 0.34;
+      }
 
-      // Solar-gold comet sparks trailing behind Ascended meteors
-      if (b.ascendedFx && Math.random() < dt * 26) {
+      // Solar-gold comet sparks trailing behind Ascended meteors (or elemental trail for enemy throwers)
+      if ((b.ascendedFx || b.isEnemy) && Math.random() < dt * (b.ascendedFx ? 26 : 14)) {
         this.particlePool.acquire(
-          x + randRange(-0.25, 0.25),
+          x + randRange(-0.22, 0.22),
           y,
-          z + randRange(-0.25, 0.25),
-          randRange(-1.4, 1.4),
-          randRange(0.5, 2.0),
-          randRange(-1.4, 1.4),
-          Math.random() < 0.55 ? 0xffe57f : 0xff7b1c,
-          0.28,
-          b.isMega ? 1.15 : 0.85,
+          z + randRange(-0.22, 0.22),
+          randRange(-1.2, 1.2),
+          randRange(0.4, 1.8),
+          randRange(-1.2, 1.2),
+          b.ascendedFx ? (Math.random() < 0.55 ? 0xffe57f : 0xff7b1c) : (b.color || 0xff6b35),
+          0.26,
+          b.isMega ? 1.15 : 0.78,
           3
         );
       }
@@ -3842,18 +4075,45 @@ export class CombatSystem {
           damage: b.damage,
           color: b.color,
           ascendedFx: Boolean(b.ascendedFx),
-          destroyCrates: true,
+          destroyCrates: b.destroyCrates ?? !b.isEnemy,
           leavesEmbers: b.leavesEmbers,
-          applyBurnDuration: b.leavesEmbers ? 3.5 : 0,
-          applyShockStacks: b.shockStacks || 0,
+          applyBurnDuration: b.applyBurnDuration || (b.leavesEmbers ? 3.5 : 0),
+          applyFrostStacks: b.applyFrostStacks || 0,
+          applyPoisonDuration: b.applyPoisonDuration || 0,
+          applyShockStacks: b.applyShockStacks || b.shockStacks || 0,
           emberDuration: b.emberDuration || 3.5,
           critChance: b.critChance,
           critMult: b.critMult,
           isEnemy: b.isEnemy,
+          hitsAll: Boolean(b.hitsAll),
+          shooterRef: b.shooterRef || null,
           weaponRef: b.weaponRef,
           fromClone: Boolean(b.fromClone),
         });
         this.game.sound.playExplosion(Boolean(b.isMega));
+
+        // Necropolis Thrower: emits 4 short spectral sparks in a '+' cross upon landing!
+        if (b.crossSparks > 0) {
+          const cnt = b.crossSparks;
+          const sparkDmg = Math.max(12, Math.round((b.damage || 16) * 0.75));
+          for (let s = 0; s < cnt; s++) {
+            const ang = (s / cnt) * Math.PI * 2;
+            this.spawnProjectile({
+              x: b.targetX + Math.cos(ang) * 0.42,
+              z: b.targetZ + Math.sin(ang) * 0.42,
+              vx: Math.cos(ang) * 9.0,
+              vz: Math.sin(ang) * 9.0,
+              radius: 0.21,
+              life: 0.68,
+              fromPlayer: false,
+              hitsEnemies: Boolean(b.hitsAll),
+              shooterRef: b.shooterRef || null,
+              damage: sparkDmg,
+              color: b.color || 0x4af5c2,
+              trailColor: 0xb8fff0,
+            });
+          }
+        }
 
         // Vulkanox Lv5 / Supernova cluster sub-bombs
         if (b.clusterBombs > 0) {
@@ -3918,11 +4178,24 @@ export class CombatSystem {
 
       if (em.tickTimer <= 0) {
         em.tickTimer = 0.45;
-        const burnDmg = em.ascendedFx ? 13 : 9;
-        for (const t of targets) {
-          if (dist2D(em.x, em.z, t.x, t.z) <= em.radius + t.radius) {
-            this.damageTarget(t, burnDmg, 0.08, 1.6, null);
-            if (t.alive && t.applyBurn) t.applyBurn(2.8, this.game);
+        if (em.isEnemy) {
+          const pl = this.game.player;
+          if (pl && pl.alive && dist2D(em.x, em.z, pl.x, pl.z) <= em.radius + pl.radius * 0.65) {
+            pl.applyBurn(2.8, this.game);
+          }
+          for (const c of this.getLivingClones()) {
+            if (dist2D(em.x, em.z, c.x, c.z) <= em.radius + c.radius * 0.65 && c.applyBurn) {
+              c.applyBurn(2.8, this.game);
+            }
+          }
+        }
+        if (!em.isEnemy || em.hitsAll) {
+          const burnDmg = em.ascendedFx ? 13 : 9;
+          for (const t of targets) {
+            if (dist2D(em.x, em.z, t.x, t.z) <= em.radius + t.radius) {
+              this.damageTarget(t, burnDmg, 0.08, 1.6, null);
+              if (t.alive && t.applyBurn) t.applyBurn(2.8, this.game);
+            }
           }
         }
       }

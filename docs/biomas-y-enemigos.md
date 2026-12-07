@@ -72,6 +72,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ## 3. Definición de los 6 Biomas (`ALL_BIOMES` / `BIOME_TIERS`)
 
+> **Arquetipos por bioma (`6` por bioma — `36` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **2 Élites**. Además, los Saltadores de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan con todo el efecto de su runa (`hitsAll`, dañando tanto al jugador como a enemigos cercanos).
+>
 > **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los 6 Jefes Titanes garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
 
 ---
@@ -85,6 +87,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Hoplita Solar** | Melee | 66 | 4.3 | Persecución y embestida corta (`lunge`) | `0–4` / `0–4` |
 | **Arquero del Olimpo** | Arquero | 52 | 3.6 | Mantiene distancia y apunta con láser rojo | `0–4` / `0–4` |
+| **Lanzador de Ánforas Solares** | Thrower | 58 | 3.45 | Lanza ánforas ígneas en parábola sobre muros (`1.85m`, 🔥 Quemadura `2.8s`) | `0–4` / `0–4` |
+| **Sátiro Acróbata del Olimpo** | Saltador | 72 | 4.5 | Saltos largos sobre obstáculos (`8.2m`) + onda de impacto con empuje *(sin runa)* | `0–4` / `0–4` |
 | **Guardián de Mármol** | Élite Melee | 148 | 3.7 | Embestida pesada con onda de choque | `0–7` / `0–7` |
 | **Tirador Helios** | Élite Arquero | 112 | 3.85 | Abanico de 3 proyectiles solares (`26°`) | `0–7` / `0–7` |
 
@@ -101,6 +105,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Guerrero Glacial** | Melee *(Frost)* | 68 | 4.25 | Armadura helada con hombreras de hielo y embestida cortante | `0–4` / `0–4` |
 | **Cazador de Escarcha** | Arquero *(Frost)* | 54 | 3.65 | Rastreador con capa nevada y báculo de cristales de hielo | `0–4` / `0–4` |
+| **Artillero de Granizo** | Thrower *(Frost)* | 60 | 3.4 | Lanza bloques de hielo en arco sobre muros (`1.9m`, **`+1 ❄️` Escarcha**) | `0–4` / `0–4` |
+| **Yeti Cristalino Portarruna** | Saltador *(❄️ Runa)* | 78 | 4.1 | Saltos largos (`8.0m`, `+1 ❄️` al caer) + **detona ❄️ Runa de Hielo tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Coloso de Hielo** | Élite Melee *(Frost)* | 152 | 3.65 | Embestida pesada con onda de choque glacial cian | `0–7` / `0–7` |
 | **Criomante Boreal** | Élite Arquero *(Frost)* | 114 | 3.8 | Abanico de 3 agujas de escarcha (`26°`) | `0–7` / `0–7` |
 
@@ -117,6 +123,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Acechador de Esporas** | Melee | 76 | 4.85 | Embestida rápida de corto aviso | `0–4` / `0–4` |
 | **Ballestero Silvano** | Arquero | 62 | 3.9 | Disparos veloces de esporas verdes | `0–4` / `0–4` |
+| **Mortero Fúngico** | Thrower | 68 | 3.6 | Lanza bulbos tóxicos en parábola (`1.95m`, **☠️ Envenenamiento `5.0s`**) | `0–4` / `0–4` |
+| **Sapo de Esporas Inestable** | Saltador *(☠️ Runa)* | 84 | 4.35 | Enormes saltos largos (`9.0m`, salpica veneno) + **detona ☠️ Runa de Veneno tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Coloso Fúngico** | Élite Melee | 170 | 3.9 | Embestida pesada con onda de choque | `0–7` / `0–7` |
 | **Tejedor de Esporas** | Élite Arquero | 132 | 4.0 | Abanico de 3 esporas arcanas (`28°`) | `0–7` / `0–7` |
 
@@ -133,6 +141,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Esqueleto Segador** | Melee *(Undead)* | 74 | 4.9 | Caja torácica ósea y guadaña espectral veloz | `0–4` / `0–4` |
 | **Espectro de Linterna** | Arquero *(Undead)* | 60 | 3.95 | Túnica encapuchada con linterna de fuego fatuo | `0–4` / `0–4` |
+| **Lanzador de Cráneos Malditos** | Thrower *(Undead)* | 66 | 3.65 | Lanza cráneos en arco (`1.85m`) que liberan **4 chispas espectrales en cruz `+`** | `0–4` / `0–4` |
+| **Sabueso Espectral de Cripta** | Saltador *(Undead)* | 76 | 4.95 | Bestia cuadrúpeda de saltos rápidos (`8.8m`) + zarpazo ralentizador *(sin runa)* | `0–4` / `0–4` |
 | **Caballero de Cripta** | Élite Melee *(Undead)* | 174 | 3.85 | Paladín sepulcral con embestida y onda turquesa | `0–7` / `0–7` |
 | **Nigromante de Hueso** | Élite Arquero *(Undead)* | 134 | 3.95 | Abanico triple de maldiciones espectrales (`28°`) | `0–7` / `0–7` |
 
@@ -149,6 +159,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Forjado de Obsidiana** | Melee | 92 | 4.55 | Embestida volcánica agresiva | `0–4` / `0–4` |
 | **Artillero de Ceniza** | Arquero | 74 | 3.85 | Proyectiles veloces de fuego | `0–4` / `0–4` |
+| **Fundidor de Escoria** | Thrower | 82 | 3.65 | Lanza bolas de magma en parábola (`2.0m`) dejando **brasas ardientes (🔥 Quemadura)** | `0–4` / `0–4` |
+| **Diablillo Volcánico Portarruna** | Saltador *(🔥 Runa)* | 94 | 4.55 | Saltos largos ígneos (`8.6m`, 🔥 al caer) + **detona 🔥 Runa de Fuego tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Verdugo de Basalto** | Élite Melee | 205 | 4.05 | Embestida masiva con onda de choque | `0–7` / `0–7` |
 | **Acólito de Brasas** | Élite Caster | 158 | 3.6 | Explosión circular de 8 proyectiles (`ringBurstCount: 8`) | `0–7` / `0–7` |
 
@@ -165,6 +177,8 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 |---|---|---:|---:|---|---:|
 | **Dron Cuchilla** | Melee *(Cyber)* | 90 | 4.7 | Unidad rápida con hoja de plasma cian y propulsores | `0–4` / `0–4` |
 | **Centinela Láser** | Arquero *(Cyber)* | 72 | 3.95 | Tirador con anillo flotante y cañón láser magenta | `0–4` / `0–4` |
+| **Dron Bombardero de Plasma** | Thrower *(Cyber)* | 80 | 3.8 | Lanza granadas EMP en parábola (`2.0m`, **`+1 ⚡` Carga Eléctrica**) | `0–4` / `0–4` |
+| **Androide Saltador Volt** | Saltador *(⚡ Runa)* | 96 | 4.65 | Propulsores de salto largo (`9.2m`, `+1 ⚡` al caer) + **detona ⚡ Runa de Trueno tras `0.55s` al morir** | `0–4` / `0–4` |
 | **Mecha Ejecutor** | Élite Melee *(Cyber)* | 208 | 4.0 | Exoesqueleto acorazado con onda de choque neón | `0–7` / `0–7` |
 | **Núcleo Cibernético** | Élite Caster *(Cyber)* | 162 | 3.65 | Ráfaga radial de 8 proyectiles de plasma (`ringBurstCount: 8`) | `0–7` / `0–7` |
 

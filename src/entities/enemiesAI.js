@@ -1,6 +1,7 @@
-// Enemy Manager & AI: Clear Basic Melee, Basic Archer, and Light Elite Variants
+// Enemy Manager & AI: Melee, Archer, Thrower (parabolic mortar), Long-Jump Leaper (+ Rune-Bearers), and Elites
 
 import * as THREE from 'three';
+import { TILE_SIZE } from '../core/constants.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createEnemyModel, setHitFlash } from './models.js';
@@ -10,22 +11,31 @@ import { dist2D, angleBetween, randRange, randInt, pickRandom } from '../core/ma
 export class Enemy {
   constructor(def, x, z, diffSettings, biomeIndex, scene) {
     this.def = def;
+    this.biomeIndex = biomeIndex || 0;
     this.x = x;
     this.z = z;
     this.radius = def.radius;
     this.isBoss = false;
 
-    const biomeScale = 1 + biomeIndex * 0.28;
+    const biomeScale = 1 + this.biomeIndex * 0.28;
     this.maxHp = Math.round(def.hp * biomeScale * diffSettings.enemyHpMult);
     this.hp = this.maxHp;
     this.alive = true;
 
     this.facingAngle = Math.PI / 2;
-    this.state = 'chase'; // 'chase' | 'windup' | 'lunge' | 'cooldown'
+    this.state = 'chase'; // 'chase' | 'windup' | 'lunge' | 'leap' | 'cooldown'
     this.stateTimer = randRange(0.4, 1.0);
     this.lungeDirX = 0;
     this.lungeDirZ = 0;
     this.lungeHitDone = false;
+
+    // Long-jump Leaper arc state
+    this.leapStartX = x;
+    this.leapStartZ = z;
+    this.leapEndX = x;
+    this.leapEndZ = z;
+    this.leapProgress = 0;
+    this.leapHeight = 0;
 
     this.stunTimer = 0;
     this.slowTimer = 0;
@@ -75,6 +85,44 @@ export class Enemy {
     } else {
       this.aimLine = null;
     }
+
+    // Ground landing telegraph circle for Long-Jump Leapers
+    if (def.category === 'leaper') {
+      const r = def.slamRadius || 1.65;
+      const col = def.projectileColor || def.accent || 0xff3b54;
+      const grp = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 24), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 24), fillMat);
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = -0.01;
+      fill.scale.setScalar(0.15);
+      grp.add(ring, fill);
+      grp.position.set(x, 0.08, z);
+      grp.visible = false;
+      this.scene.add(grp);
+      this.landingMarker = { grp, ring, fill, ringMat, fillMat };
+    } else {
+      this.landingMarker = null;
+    }
+  }
+
+  _hideLandingMarker() {
+    if (this.landingMarker) this.landingMarker.grp.visible = false;
   }
 
   applyStun(duration) {
@@ -82,6 +130,7 @@ export class Enemy {
     if (this.state === 'windup' || this.state === 'lunge') {
       this.state = 'chase';
       this.stateTimer = 0.5;
+      this._hideLandingMarker();
     }
   }
 
@@ -113,6 +162,7 @@ export class Enemy {
       if (this.state === 'windup' || this.state === 'lunge') {
         this.state = 'chase';
         this.stateTimer = 0.5;
+        this._hideLandingMarker();
       }
       if (game) {
         game.sound.playFreeze();
@@ -155,6 +205,11 @@ export class Enemy {
       this.shockDecayTimer = 0;
       this.rootTimer = Math.max(this.rootTimer, rootDuration);
       this.rootImmuneTimer = rootDuration + 2.0;
+      if (this.def.category === 'leaper' && this.state === 'windup') {
+        this.state = 'chase';
+        this.stateTimer = 0.45;
+        this._hideLandingMarker();
+      }
       if (game) {
         game.sound.playRoot();
         game.combat.spawnShockwave(this.x, this.z, 1.75, 0x4ceeff, 0.28);
@@ -189,6 +244,10 @@ export class Enemy {
 
     if (this.hp <= 0) {
       this.alive = false;
+      // Rune-Bearer Leapers drop a 0.55s blinking Unstable Rune core that detonates with full elemental effect!
+      if (this.def.unstableRune && game?.combat) {
+        game.combat.spawnPendingRuneDetonation(this.def.unstableRune, this.x, this.z, this.biomeIndex, 0.55);
+      }
       game.onEnemyKilled(this);
       this.dispose();
       return true;
@@ -207,6 +266,14 @@ export class Enemy {
       this.aimLine.geometry.dispose();
       this.aimLine.material.dispose();
       this.aimLine = null;
+    }
+    if (this.landingMarker) {
+      this.scene.remove(this.landingMarker.grp);
+      this.landingMarker.ring.geometry.dispose();
+      this.landingMarker.ringMat.dispose();
+      this.landingMarker.fill.geometry.dispose();
+      this.landingMarker.fillMat.dispose();
+      this.landingMarker = null;
     }
   }
 
@@ -373,8 +440,33 @@ export class Enemy {
 
     const angleToTarget = angleBetween(this.x, this.z, combatTarget.x, combatTarget.z);
     const isArcher = this.def.category === 'archer' || this.def.behavior === 'archer';
+    const isThrower = this.def.category === 'thrower';
+    const isLeaper = this.def.category === 'leaper';
 
-    if (isArcher) {
+    // Spin & pulse embedded Unstable Rune core on Rune-Bearer Leapers!
+    if (this.model.runeCoreGroup) {
+      const rc = this.model.runeCoreGroup;
+      rc.rotation.y += dt * 3.4;
+      if (rc.userData.ring) rc.userData.ring.rotation.z += dt * 4.8;
+      const pulse = 1.0 + Math.sin(this.animTime * 8.0) * 0.08;
+      rc.scale.setScalar(pulse);
+    }
+
+    // Bob & spin held parabolic bomb on Throwers (raises & swells during windup!)
+    if (this.model.heldOrb) {
+      const ho = this.model.heldOrb;
+      ho.rotation.y += dt * (this.state === 'windup' ? 8.5 : 2.6);
+      const lift = this.state === 'windup' ? 0.24 : Math.sin(this.animTime * 4.5) * 0.06;
+      if (ho.userData.baseY === undefined) ho.userData.baseY = ho.position.y;
+      ho.position.y = ho.userData.baseY + lift;
+      ho.scale.setScalar(this.state === 'windup' ? 1.24 : 1.0);
+    }
+
+    if (isThrower) {
+      this._updateThrowerAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
+    } else if (isLeaper) {
+      this._updateLeaperAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
+    } else if (isArcher) {
       this._updateArcherAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
     } else {
       this._updateMeleeAI(dt, combatTarget, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted);
@@ -383,7 +475,16 @@ export class Enemy {
     // Apply visuals
     this.model.root.position.set(this.x, 0, this.z);
     this.model.body.rotation.y = Math.PI / 2 - this.facingAngle;
-    this.model.body.position.y = rooted ? 0 : Math.abs(Math.sin(this.animTime * 6.0)) * 0.09;
+    if (isLeaper && this.state === 'leap') {
+      this.model.body.position.y = this.leapHeight;
+      if (this.model.shadow) {
+        this.model.shadow.scale.setScalar(this.baseScale * Math.max(0.46, 1 - this.leapHeight * 0.13));
+      }
+    } else {
+      const crouch = isLeaper && this.state === 'windup' ? -0.14 : 0;
+      this.model.body.position.y = crouch + (rooted ? 0 : Math.abs(Math.sin(this.animTime * 6.0)) * 0.09);
+      if (this.model.shadow) this.model.shadow.scale.setScalar(this.baseScale);
+    }
   }
 
   _updateMeleeAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted = false) {
@@ -597,6 +698,277 @@ export class Enemy {
       });
     }
     game.sound.playBow();
+  }
+
+  // ==================== THROWER AI (Parabolic lob over walls & obstacles) ====================
+
+  _updateThrowerAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted = false) {
+    this.stateTimer -= dt;
+    this.model.telegraphRing.material.opacity = 0;
+
+    if (this.state === 'chase') {
+      this.facingAngle = angleToTarget;
+      if (!rooted) {
+        const spd = this.def.speed * slowMult;
+        if (dist < this.def.minDist) {
+          this.x -= Math.cos(angleToTarget) * spd * dt;
+          this.z -= Math.sin(angleToTarget) * spd * dt;
+        } else if (dist > this.def.preferredDist + 1.2) {
+          this.x += Math.cos(angleToTarget) * spd * dt;
+          this.z += Math.sin(angleToTarget) * spd * dt;
+        } else {
+          const strafe = angleToTarget + Math.PI / 2;
+          this.x += Math.cos(strafe) * spd * 0.5 * dt;
+          this.z += Math.sin(strafe) * spd * 0.5 * dt;
+        }
+        dungeon.resolveEntityCollision(this, this.radius);
+      }
+
+      // Throwers lob over interior walls & crates — no clear line-of-sight required!
+      const maxRange = this.def.maxThrowDist || 13.0;
+      if (this.stateTimer <= 0 && dist <= maxRange) {
+        this.state = 'windup';
+        this.stateTimer = (this.def.windupTime || 0.58) / diffSettings.enemyFireRateMult;
+        this.facingAngle = angleToTarget;
+      }
+    } else if (this.state === 'windup') {
+      this.facingAngle = angleToTarget;
+      this.model.telegraphRing.material.opacity = 0.78;
+      this.model.telegraphRing.scale.setScalar(this.baseScale * (1.0 + Math.sin(this.animTime * 26) * 0.14));
+      if (this.stateTimer <= 0) {
+        this._launchThrowerBomb(target, dungeon, diffSettings, game);
+        this.state = 'chase';
+        this.stateTimer = (this.def.attackCooldown || 2.25) / diffSettings.enemyFireRateMult;
+      }
+    }
+  }
+
+  _launchThrowerBomb(target, dungeon, diffSettings, game) {
+    const poisoned = this.poisonTimer > 0;
+    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.8;
+    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.8;
+    const spread = 0.45;
+    const tx = Math.max(-halfW, Math.min(halfW, target.x + randRange(-spread, spread)));
+    const tz = Math.max(-halfH, Math.min(halfH, target.z + randRange(-spread, spread)));
+    const dmg = Math.max(16, Math.round(this.maxHp * 0.24));
+
+    game.combat.launchParabolicBomb({
+      startX: this.x,
+      startZ: this.z,
+      targetX: tx,
+      targetZ: tz,
+      damage: dmg,
+      radius: this.def.blastRadius || 1.9,
+      flightTime: Math.max(0.62, (this.def.flightTime || 0.86) / Math.sqrt(diffSettings.bulletSpeedMult || 1)),
+      arcHeight: 4.1,
+      color: poisoned ? 0x56f07a : (this.def.projectileColor || this.def.accent || 0xff6b2b),
+      telegraphColor: poisoned ? 0x56f07a : 0xff2244,
+      isEnemy: true,
+      hitsAll: poisoned,
+      shooterRef: this,
+      destroyCrates: false,
+      leavesEmbers: Boolean(this.def.leavesEmbers),
+      emberDuration: 2.6,
+      applyBurnDuration: this.def.applyBurnDuration || 0,
+      applyFrostStacks: this.def.applyFrostStacks || 0,
+      applyPoisonDuration: this.def.applyPoisonDuration || 0,
+      applyShockStacks: this.def.applyShockStacks || 0,
+      crossSparks: this.def.crossSparks || 0,
+    });
+    game.sound.playMortarLaunch ? game.sound.playMortarLaunch() : game.sound.playBow();
+  }
+
+  // ==================== LONG-JUMP LEAPER AI (3D parabolic leaps over walls/pits/crates!) ====================
+
+  _computeSafeLandingPos(target, dungeon) {
+    const maxLeap = this.def.leapMaxDist || 8.4;
+    const d = dist2D(this.x, this.z, target.x, target.z);
+    const ang = angleBetween(this.x, this.z, target.x, target.z);
+    const jumpDist = Math.min(d, maxLeap);
+
+    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - this.radius - 0.15;
+    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - this.radius - 0.15;
+    const land = {
+      x: Math.max(-halfW, Math.min(halfW, this.x + Math.cos(ang) * jumpDist)),
+      z: Math.max(-halfH, Math.min(halfH, this.z + Math.sin(ang) * jumpDist)),
+    };
+    // Resolve against walls, pits, crates & solid traps so Leapers NEVER land inside obstacles!
+    dungeon.resolveEntityCollision(land, this.radius);
+    dungeon.resolveEntityCollision(land, this.radius);
+    return land;
+  }
+
+  _updateLeaperAI(dt, target, dungeon, dist, angleToTarget, slowMult, diffSettings, game, rooted = false) {
+    this.stateTimer -= dt;
+    this.model.telegraphRing.material.opacity = 0;
+
+    if (this.state === 'chase') {
+      this._hideLandingMarker();
+      this.leapHeight = 0;
+      this.facingAngle = angleToTarget;
+
+      const minLeap = this.def.leapMinDist || 2.3;
+      const maxLeap = this.def.leapMaxDist || 8.4;
+
+      if (!rooted && dist > 1.8) {
+        const spd = this.def.speed * slowMult;
+        this.x += Math.cos(angleToTarget) * spd * dt;
+        this.z += Math.sin(angleToTarget) * spd * dt;
+        dungeon.resolveEntityCollision(this, this.radius);
+      }
+
+      // Initiate long jump when within leap range and NOT Rooted!
+      if (!rooted && this.stateTimer <= 0 && dist <= maxLeap + 0.8) {
+        this.state = 'windup';
+        this.stateTimer = (this.def.windupTime || 0.54) / diffSettings.enemyFireRateMult;
+        this.leapStartX = this.x;
+        this.leapStartZ = this.z;
+        const land = this._computeSafeLandingPos(target, dungeon);
+        this.leapEndX = land.x;
+        this.leapEndZ = land.z;
+        this.facingAngle = angleBetween(this.x, this.z, land.x, land.z);
+        if (this.landingMarker) {
+          this.landingMarker.grp.position.set(land.x, 0.08, land.z);
+          this.landingMarker.grp.visible = true;
+          this.landingMarker.fill.scale.setScalar(0.18);
+        }
+      } else if (!rooted && dist < minLeap && this.stateTimer <= 0) {
+        // Short hop even at point-blank so it stays menacing
+        this.state = 'windup';
+        this.stateTimer = (this.def.windupTime || 0.54) / diffSettings.enemyFireRateMult;
+        this.leapStartX = this.x;
+        this.leapStartZ = this.z;
+        const land = this._computeSafeLandingPos(target, dungeon);
+        this.leapEndX = land.x;
+        this.leapEndZ = land.z;
+        if (this.landingMarker) {
+          this.landingMarker.grp.position.set(land.x, 0.08, land.z);
+          this.landingMarker.grp.visible = true;
+          this.landingMarker.fill.scale.setScalar(0.18);
+        }
+      }
+    } else if (this.state === 'windup') {
+      if (rooted) {
+        // Rooted mid-windup cancels the jump cleanly!
+        this.state = 'chase';
+        this.stateTimer = 0.45;
+        this._hideLandingMarker();
+        return;
+      }
+      // Track target lightly during first half of windup, then lock landing spot for fair dodging!
+      if (this.stateTimer > 0.24) {
+        const land = this._computeSafeLandingPos(target, dungeon);
+        this.leapEndX = land.x;
+        this.leapEndZ = land.z;
+      }
+      this.facingAngle = angleBetween(this.x, this.z, this.leapEndX, this.leapEndZ);
+      this.model.telegraphRing.material.opacity = 0.85;
+      this.model.telegraphRing.scale.setScalar(this.baseScale * (1.0 + Math.sin(this.animTime * 30) * 0.16));
+
+      if (this.landingMarker) {
+        this.landingMarker.grp.visible = true;
+        this.landingMarker.grp.position.set(this.leapEndX, 0.08, this.leapEndZ);
+        const blink = 0.5 + Math.abs(Math.sin(this.animTime * 24)) * 0.45;
+        this.landingMarker.ringMat.opacity = blink;
+        this.landingMarker.fill.scale.setScalar(0.28);
+      }
+
+      if (this.stateTimer <= 0) {
+        this.state = 'leap';
+        this.leapStartX = this.x;
+        this.leapStartZ = this.z;
+        this.leapProgress = 0;
+        this.leapHeight = 0;
+        game.combat.spawnParticles(this.x, 0.25, this.z, this.def.accent || 0xffd15c, 7, 4.0, 0.85);
+      }
+    } else if (this.state === 'leap') {
+      // Smooth 3D parabolic flight OVER crates, pits and interior walls!
+      const dur = Math.max(0.32, this.def.leapDuration || 0.52);
+      this.leapProgress = Math.min(1, this.leapProgress + dt / dur);
+      const p = this.leapProgress;
+      this.x = this.leapStartX + (this.leapEndX - this.leapStartX) * p;
+      this.z = this.leapStartZ + (this.leapEndZ - this.leapStartZ) * p;
+      this.leapHeight = Math.sin(p * Math.PI) * (this.def.leapArcHeight || 2.9);
+
+      if (this.landingMarker) {
+        this.landingMarker.grp.visible = true;
+        this.landingMarker.grp.position.set(this.leapEndX, 0.08, this.leapEndZ);
+        this.landingMarker.fill.scale.setScalar(0.28 + p * 0.72);
+        this.landingMarker.fillMat.opacity = 0.18 + p * 0.36;
+        this.landingMarker.ringMat.opacity = 0.85;
+      }
+
+      if (p >= 1) {
+        this.x = this.leapEndX;
+        this.z = this.leapEndZ;
+        this.leapHeight = 0;
+        dungeon.resolveEntityCollision(this, this.radius);
+        this._hideLandingMarker();
+        this._performLeapSlam(dungeon, game);
+        this.state = 'chase';
+        this.stateTimer = (this.def.attackCooldown || 1.9) / diffSettings.enemyFireRateMult;
+      }
+    }
+  }
+
+  _performLeapSlam(dungeon, game) {
+    const r = this.def.slamRadius || 1.65;
+    const col = this.def.projectileColor || this.def.accent || 0xffbe0b;
+    const poisoned = this.poisonTimer > 0;
+
+    game.combat.spawnShockwave(this.x, this.z, r, poisoned ? 0x56f07a : col, 0.34);
+    game.combat.spawnParticles(this.x, 0.35, this.z, poisoned ? 0x56f07a : col, 12, 5.6, 1.05);
+    game.sound.playHit();
+    game.addShake(0.22);
+
+    const player = game.player;
+    if (player && player.alive && dist2D(this.x, this.z, player.x, player.z) <= r + player.radius * 0.65) {
+      const hitRes = player.takeHit(game);
+      if (hitRes.type !== 'ignored') {
+        if (this.def.slamKnockback > 0 && !player.leapState && !player.dashState) {
+          const ang = dist2D(this.x, this.z, player.x, player.z) > 0.05 ? angleBetween(this.x, this.z, player.x, player.z) : 0;
+          player.x += Math.cos(ang) * this.def.slamKnockback;
+          player.z += Math.sin(ang) * this.def.slamKnockback;
+          dungeon.resolveEntityCollision(player, player.radius);
+        }
+        if (this.def.slamBurnDuration > 0) player.applyBurn(this.def.slamBurnDuration, game);
+        if (this.def.slamFrostStacks > 0) player.applyFrost(this.def.slamFrostStacks, {}, game);
+        if (this.def.slamPoisonDuration > 0) player.applyPoison(this.def.slamPoisonDuration, game);
+        if (this.def.slamShockStacks > 0) player.applyShock(this.def.slamShockStacks, {}, game);
+        if (this.def.slamSlowDuration > 0) player.applySlow(this.def.slamSlowDuration);
+      }
+    }
+
+    // Hurt Shadow Clones caught in slam
+    if (game.combat && game.combat.clones.length > 0) {
+      for (const c of game.combat.getLivingClones()) {
+        if (dist2D(this.x, this.z, c.x, c.z) <= r + c.radius * 0.75) {
+          game.combat.damageClone(c, 1);
+          if (c.alive) {
+            if (this.def.slamBurnDuration > 0 && c.applyBurn) c.applyBurn(this.def.slamBurnDuration, game);
+            if (this.def.slamFrostStacks > 0 && c.applyFrost) c.applyFrost(this.def.slamFrostStacks, {}, game);
+            if (this.def.slamPoisonDuration > 0 && c.applyPoison) c.applyPoison(this.def.slamPoisonDuration, game);
+            if (this.def.slamShockStacks > 0 && c.applyShock) c.applyShock(this.def.slamShockStacks, {}, game);
+          }
+        }
+      }
+    }
+
+    // Poisoned Leaper slams & hurts its own allied enemies and Boss!
+    if (poisoned) {
+      const ffDmg = Math.max(18, Math.round(this.maxHp * 0.25));
+      for (const other of game.enemyManager.enemies) {
+        if (!other.alive || other === this) continue;
+        if (dist2D(this.x, this.z, other.x, other.z) <= r + other.radius) {
+          other.takeDamage(ffDmg, game);
+          game.spawnFloatingText(other.x, 2.0, other.z, `☠️ ${ffDmg}`, 'dmg');
+        }
+      }
+      const boss = game.bossController?.boss;
+      if (boss && boss.alive && dist2D(this.x, this.z, boss.x, boss.z) <= r + boss.radius) {
+        boss.takeDamage(Math.round(ffDmg * 0.5), game);
+      }
+    }
   }
 }
 
@@ -922,13 +1294,13 @@ export class EnemyManager {
       e.update(dt, player, dungeon, diffSettings, game);
     }
 
-    // Soft enemy-to-enemy separation so enemies never stack on top of each other
+    // Soft enemy-to-enemy separation so enemies never stack on top of each other (skip airborne leapers)
     for (let i = 0; i < this.enemies.length; i++) {
       const a = this.enemies[i];
-      if (!a.alive) continue;
+      if (!a.alive || a.state === 'leap') continue;
       for (let j = i + 1; j < this.enemies.length; j++) {
         const b = this.enemies[j];
-        if (!b.alive) continue;
+        if (!b.alive || b.state === 'leap') continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const minD = a.radius + b.radius + 0.15;

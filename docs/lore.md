@@ -1,6 +1,6 @@
 # Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
 
-> Este compendio narra el universo, la cosmología, los **7 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **24 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
+> Este compendio narra el universo, la cosmología, los **7 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **36 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
 
 ---
 
@@ -79,6 +79,8 @@ Antiguas terrazas de arenisca dorada, canales de **Agua Sagrada** turquesa y pat
 - **Legión del Olimpo**:
   - **Hoplita Solar**: infantería de bronce juramentada para expulsar a los "falsos dioses" que regresan del Santuario.
   - **Arquero del Olimpo**: tiradores de muralla que fijan la presa con miras de luz dorada antes de soltar flechas solares.
+  - **Lanzador de Ánforas Solares** *(Thrower)*: portadores de aceite sagrado que arrojan ánforas incandescentes por encima de las columnas para incendiar a quienes se cubren.
+  - **Sátiro Acróbata del Olimpo** *(Saltador)*: atletas rebeldes calzados con grebas aladas que saltan de un extremo a otro del patio aplastando el terreno al caer.
   - **Guardián de Mármol** *(Élite)*: estatua viviente animada por fuego astral cuya embestida libera ondas concéntricas.
   - **Tirador Helios** *(Élite)*: maestro arquero capaz de disparar abanicos triples de lanzas de luz.
 - **Jefe Titán — HELIOS-REX, Coloso del Sol** (`boss_helios`):
@@ -90,6 +92,8 @@ Picos de mármol helado, acantilados de zafiro y fosas de **Lago Glacial** que r
 - **Legión Boreal**:
   - **Guerrero Glacial**: centinelas de armadura helada cuyos filos de hielo eterno jamás se mellan.
   - **Cazador de Escarcha**: rastreadores cubiertos de pieles árticas armados con proyectiles de cristal criogénico.
+  - **Artillero de Granizo** *(Thrower)*: zapadores de las cumbres que lanzan enormes bloques de escarcha compactada sobre las trincheras heladas.
+  - **Yeti Cristalino Portarruna** *(Saltador · ❄️ Runa)*: bestia de las nieves en cuyo lomo creció una **Runa Inestable de Hielo**; al caer derrotado su núcleo estalla congelando el perímetro en una estrella de seis pinchos glaciales.
   - **Coloso de Hielo** *(Élite)*: mole glaciar cubierta de púas zafiro que golpea el suelo desatando anillos congelantes.
   - **Criomante Boreal** *(Élite)*: hechicero de las cumbres que canaliza ráfagas triples de agujas de escarcha.
 - **Jefe Titán — BÓREAS-KRON, Titán del Invierno** (`boss_boreas`):
@@ -105,6 +109,8 @@ Ruinas de jade invadidas por vegetación luminiscente, pozos de **Abismo de Espo
 - **Legión Fúngica**:
   - **Acechador de Esporas**: depredadores ágiles que saltan desde la maleza con reflejos venenosos.
   - **Ballestero Silvano**: antiguos exploradores del bosque asimilados por la red micelial.
+  - **Mortero Fúngico** *(Thrower)*: setas artilleras cuya copa presurizada escupe bulbos tóxicos por encima de las murallas del bosque.
+  - **Sapo de Esporas Inestable** *(Saltador · ☠️ Runa)*: anfibio gigante que tragó una **Runa Inestable de Veneno** aún palpitante; da saltos descomunales y al reventar envuelve a amigos y enemigos en una nube alucinógena de fuego amigo.
   - **Coloso Fúngico** *(Élite)*: guardián simbiótico de gran masa que aplasta la tierra con ondas tóxicas.
   - **Tejedor de Esporas** *(Élite)*: emisario místico que dispara abanicos triples de esporas arcanas.
 - **Jefe Titán — MYCELIA, Reina de las Esporas** (`boss_mycelia`):
@@ -116,6 +122,8 @@ Camposanto monumental de pizarra lunar, murallas de cripta forjadas en hierro ve
 - **Legión de la Cripta**:
   - **Esqueleto Segador**: guerreros óseos armados con guadañas espectrales que corren sin descanso ni fatiga.
   - **Espectro de Linterna**: almas encapuchadas que guían proyectiles de fuego fatuo desde la distancia.
+  - **Lanzador de Cráneos Malditos** *(Thrower)*: sepultureros arcanos que arrojan cráneos encendidos sobre las lápidas, haciéndolos estallar en cuatro chispas espectrales.
+  - **Sabueso Espectral de Cripta** *(Saltador)*: mastines óseos de fauces turquesa que saltan por encima de fosas y mausoleos para desgarrar y frenar a sus presas.
   - **Caballero de Cripta** *(Élite)*: paladín caído de armadura oscura cuya embestida libera ondas de energía sepulcral.
   - **Nigromante de Hueso** *(Élite)*: sacerdote de la necrópolis que teje triples descargas violetas de maldición.
 - **Jefe Titán — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`):
@@ -131,6 +139,8 @@ Fortaleza volcánica de basalto, bronce incandescente y canales de **Río de Mag
 - **Legión de la Forja**:
   - **Forjado de Obsidiana**: constructos pesados templados en lava pura y listos para embestir sin dudar.
   - **Artillero de Ceniza**: bombarderos de escoria que disparan brasas veloces de largo alcance.
+  - **Fundidor de Escoria** *(Thrower)*: hornos andantes con calderos a la espalda que bombardean la arena con rocas fundidas y brasas vivas.
+  - **Diablillo Volcánico Portarruna** *(Saltador · 🔥 Runa)*: criatura de obsidiana forjada alrededor de una **Runa Inestable de Fuego**; salta sin miedo sobre los ríos de magma y, al caer vencida, estalla dejando un charco ardiente que arrasa todo a su alrededor.
   - **Verdugo de Basalto** *(Élite)*: gigante de piedra fundida cuyos impactos generan ondas ígneas.
   - **Acólito de Brasas** *(Élite)*: sacerdote pirómano capaz de liberar anillos completos de 8 proyectiles abrasadores.
 - **Jefe Titán — IGNIS-VORTEX, Señor de la Forja** (`boss_ignis`):
@@ -142,6 +152,8 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
 - **Legión Cibernética**:
   - **Dron Cuchilla**: unidades de asalto rápido equipadas con propulsores y cuchillas de plasma cian.
   - **Centinela Láser**: torretas humanoides con anillos estabilizadores y cañones de riel magenta.
+  - **Dron Bombardero de Plasma** *(Thrower)*: plataformas aéreas de artillería indirecta que arrojan granadas EMP por encima de barricadas para electrificar objetivos.
+  - **Androide Saltador Volt** *(Saltador · ⚡ Runa)*: unidad táctica equipada con propulsores de salto largo y un reactor alimentado por una **Runa Inestable de Trueno**; al ser destruida sobrecarga la atmósfera desatando una tormenta de rayos que rootea cuanto quede debajo.
   - **Mecha Ejecutor** *(Élite)*: exoesqueleto pesado de combate cercano que descarga ondas de plasma al embestir.
   - **Núcleo Cibernético** *(Élite)*: unidad procesadora flotante que dispara anillos radiales de 8 pulsos de energía.
 - **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
