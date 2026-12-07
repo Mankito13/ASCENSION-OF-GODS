@@ -1,6 +1,6 @@
 # Arquitectura Técnica, Arte Procedural y Audio
 
-> **Fuentes en código**: `src/core/`, `src/entities/models.js`, `src/world/sanctuary.js`, `src/audio/soundEngine.js`, `src/ui/`
+> **Fuentes en código**: `src/core/`, `src/entities/models.js`, `src/world/lobby.js`, `src/world/sanctuary.js`, `src/audio/soundEngine.js`, `src/ui/`
 
 ---
 
@@ -14,12 +14,12 @@
 
 | Carpeta | Módulos | Responsabilidad |
 |---|---|---|
-| `core/` | `constants.js`, `game.js`, `geometry.js`, `input.js`, `math.js`, `pool.js`, `storage.js`, `textures.js` | Configuración global, máquina de estados y bucle fijo (`60 Hz`), fusión de geometrías low-poly, controles ratón/teclado/táctil, utilidades matemáticas, *object pooling*, guardado `localStorage` y texturas procedurales. |
-| `data/` | `gods.js`, `weapons.js`, `enemies.js`, `blessings.js` | Definiciones de datos puros: curvas de los **8 dioses** (7 iniciales + **Alchemion** desbloqueable en Tier 4) y Ascensión Suprema, catálogo de armas (8 iniciales + 64 de cofre), **56 enemigos / 9 jefes y minijefes** y **22 bendiciones** (tasas exactas `57% / 30% / 10% / 3%`). |
-| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js`, `statusEffects.js` | Constructores de modelos 3D low-poly (incluyendo clones de sombra de Nyxario, Runas Forjadas de Alchemion y doble portal `victory`/`tier4`), entidad jugador (movimiento, doble apuntado, habilidades, pasivas), combate con *pooling*, IA de enemigos/clones, jefes/minijefes multifase y sistema unificado de 4 Estados Elementales. |
-| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `sanctuary.js` | Paletas de los **7 biomas** (6 en Pisos 1–3 + Bioma Secreto Tier 4 *El Crisol Fracturado*), grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de **21 trampas** (7 generales incluyendo las 4 Runas Inestables + 2 exclusivas por bioma) y diorama 3D del Santuario del Olimpo. |
-| `ui/` | `screens.js`, `hud.js`, `touchControls.js` | Pantallas de título/Santuario, modales de cofres/pausa/victoria, HUD en partida con minimapa con niebla de guerra y controles táctiles virtuales. |
-| `audio/` | `soundEngine.js` | Síntesis Web Audio API (SFX de armas, impactos, habilidades, trampas y secuenciador musical dinámico por estado). |
+| `core/` | `constants.js`, `game.js`, `geometry.js`, `input.js`, `math.js`, `pool.js`, `storage.js`, `textures.js` | Configuración global (incluyendo `PRAYER_STATUE_CONFIG`), máquina de estados y bucle fijo (`60 Hz`), fusión de geometrías low-poly, controles ratón/teclado/táctil, utilidades matemáticas, *object pooling*, guardado `localStorage` y texturas procedurales. |
+| `data/` | `gods.js`, `weapons.js`, `enemies.js`, `blessings.js` | Definiciones de datos puros: curvas de los **8 dioses** (7 iniciales + **Alchemion** desbloqueable en Tier 4) y Ascensión Suprema, catálogo de armas (8 iniciales + 64 de cofre/mercader/plegaria con `rollPrayerWeapon`), **56 enemigos / 9 jefes y minijefes** y **22 bendiciones** (tasas exactas `57% / 30% / 10% / 3%`). |
+| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js`, `statusEffects.js` | Constructores de modelos 3D low-poly (incluyendo los 10 monumentos/NPCs del Lobby, clones de sombra de Nyxario, Runas Forjadas de Alchemion y doble portal `victory`/`tier4`), entidad jugador (movimiento, doble apuntado, habilidades, pasivas, `rebuildForProgress`), combate con *pooling* compatible con `DungeonRoom` y `PantheonLobby` (`_getArena()`), IA de enemigos/clones, jefes/minijefes multifase y sistema unificado de 4 Estados Elementales. |
+| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `lobby.js`, `sanctuary.js` | Paletas de los **7 biomas** (6 en Pisos 1–3 + Bioma Secreto Tier 4 *El Crisol Fracturado*), grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de **21 trampas** (7 generales incluyendo las 4 Runas Inestables + 2 exclusivas por bioma), **Lobby 3D jugable (*El Gran Salón del Panteón* + `LobbyTrainingDummy`)** y diorama 3D de la pantalla de título (*Santuario del Olimpo*). |
+| `ui/` | `screens.js`, `hud.js`, `touchControls.js` | Pantalla de título, interfaz del **Lobby 3D** (ficha de inspección de Dioses, barra de dioses, modales del Forjador Supremo, Estatua de la Plegaria, Pedestal de Dificultad/Tormento, Tablón de Crónicas y Mercader), modales de cofres/pausa/victoria, HUD compartido en partida y modo Lobby (`.hud-overlay.lobby-mode`) con minimapa y controles táctiles virtuales. |
+| `audio/` | `soundEngine.js` | Síntesis Web Audio API (SFX de armas, impactos, habilidades, trampas, **yunque y rayo divino del Forjador** y secuenciador musical dinámico por estado). |
 
 ---
 
@@ -28,8 +28,8 @@
 ### Simulación de paso fijo (`src/core/game.js`)
 - `FIXED_DT = 1 / 60` con límite `MAX_FRAME_DT = 0.05` para evitar saltos de colisión ante caídas de pestaña.
 - Soporta cámara lenta dramática (`slowMoTimer`, escala `×0.28`) al derrotar jefes.
-- **Máquina de estados (`GAME_STATES`)**: `TITLE`, `SANCTUARY`, `PLAYING`, `CHEST_MODAL`, `BLESSING_MODAL`, `ALTAR_MODAL`, `PAUSED`, `VICTORY`, `DEFEAT`.
-- **Cámara cenital** (`CAMERA_CONFIG`): `FOV 42°`, altura `19.5 m`, desplazamiento en Z `13.5 m` (~55° de elevación), seguimiento suavizado con adelanto al apuntar (`AIM_LEAD`), sacudida (`shakeIntensity`) y *zoom punch* en críticos/habilidades.
+- **Máquina de estados (`GAME_STATES`)**: `TITLE`, `LOBBY`, `LOBBY_MODAL`, `SANCTUARY`, `PLAYING`, `CHEST_MODAL`, `BLESSING_MODAL`, `ALTAR_MODAL`, `PAUSED`, `VICTORY`, `DEFEAT`.
+- **Cámara cenital** (`CAMERA_CONFIG`): `FOV 42°`, altura `19.5 m`, desplazamiento en Z `13.5 m` (~55° de elevación), seguimiento suavizado con adelanto al apuntar (`AIM_LEAD`), sacudida (`shakeIntensity`) y *zoom punch* en críticos/habilidades. En el Lobby alterna suavemente entre plano panorámico (`overview`), enfoque de inspección al dios seleccionado, seguimiento jugable (`roaming`) y plano dramático del yunque (`cinematic`).
 
 ### Object Pooling (`src/core/pool.js` y `src/entities/combat.js`)
 Para evitar pausas de recolección de basura en combate *bullet hell*, `CombatSystem` preasigna 4 pools reutilizables:
@@ -50,7 +50,7 @@ Para evitar pausas de recolección de basura en combate *bullet hell*, `CombatSy
 ### Contornos oscuros uniformes y materiales (`src/entities/models.js`)
 - **`addOutline(mesh, thickness, color)`**: añade una malla hija (`userData.isOutline = true`) con `ShaderMaterial` `BackSide` extruida sobre `outlineNormal` en azul marino oscuro (`INK_HEX = 0x1b2633`).
 - **`createToonMat` / `createVertexToonMat`**: sombreado plano estilizado con iluminación suave de hemisferio + sol cálido.
-- **Regla de liberación segura (`isSharedResource`)**: toda rutina de limpieza (`dungeon.js`, `combat.js`, `traps.js`, `sanctuary.js`) omite `userData.isOutline` y `isSharedResource(geo/mat)` para jamás liberar materiales de contorno ni geometrías cacheadas compartidas.
+- **Regla de liberación segura (`isSharedResource`)**: toda rutina de limpieza (`dungeon.js`, `lobby.js`, `combat.js`, `traps.js`, `sanctuary.js`) omite `userData.isOutline` y `isSharedResource(geo/mat)` para jamás liberar materiales de contorno ni geometrías cacheadas compartidas.
 
 ### Texturas procedurales (`src/core/textures.js`)
 Generadas sobre `<canvas>` en memoria y cacheadas por clave:
@@ -58,10 +58,12 @@ Generadas sobre `<canvas>` en memoria y cacheadas por clave:
 - Superficies animadas de Agua Sagrada, Lago Glacial, Esporas, Niebla Espectral, Magma y Reactor de Plasma (`getHazardTexture`).
 - Anillos rúnicos de habilidades y aros de pies (`getRuneRingTexture`, `getFootRingTexture`).
 
-### Diorama del Santuario del Olimpo (`src/world/sanctuary.js`)
-Escenario 3D abierto en tiempo real detrás de la interfaz de selección:
-- Isla flotante de mármol y arena dorada con pedestal elevado, columnas jónicas/dóricas estriadas con arquitrabe, columna rota, braseros sagrados con llamas animadas, urna con laurel, cristales flotantes y nubes low-poly.
-- Permite **arrastrar con el ratón/dedo** para rotar al dios 360° e inspeccionar instantáneamente sus cambios de Arma Nv. 5 y Forma Suprema.
+### Diorama de Título (`src/world/sanctuary.js`) y Lobby 3D Jugable (`src/world/lobby.js`)
+- **Pantalla de Título (`SanctuaryDiorama`)**: isla flotante de mármol marfil y arena dorada con pedestal elevado, columnas estriadas, braseros sagrados y cristales flotantes donde rota un **dios desbloqueado al azar** en cada visita al título.
+- **El Gran Salón del Panteón (`PantheonLobby` en `src/world/lobby.js`)**: arena jugable 3D inspirada en los colores y formas del pedestal olímpico (`#f1e6cc` mármol marfil, `#e5bd72` patio de arena dorada, `#f2c14e`/`#e6b95c` molduras doradas, columnas con arquitrabe, urnas de laurel y cristales menta). Implementa la misma interfaz de arena que `DungeonRoom` (`_getArena()` en `combat.js`), permitiendo disparar armas, lanzar habilidades (con recarga/maná acelerados) y golpear al **Gólem de Pruebas de Mármol (`LobbyTrainingDummy`)**.
+  - **Flujo Opción A (`lobbyPhase`)**: inicia en `overview` panorámico con los **8 Dioses** en sus puestos temáticos (`LOBBY_GOD_SPOTS`; *Alchemion* sellado como estatua de piedra `createLockedAlchemionStatueMesh` hasta vencer Tier 4). Hacer clic en un dios (raycast 3D o barra inferior) abre su ficha de inspección/mejoras `Nv. 1–5`; confirmar entra en `roaming` con control completo (`WASD` + `[E]`) y HUD compartido (`.hud-overlay.lobby-mode`).
+  - **Cinemática de Forja Suprema (`lobbyPhase = 'cinematic'`)**: al forjar el Arma Nv. 5 (`360 ◈`) o la Armadura Suprema (`520 ◈`) en **El Forjador Supremo de los Dioses**, el Forjador eleva su martillo colosal (`setForgerHammerPose`), golpea el Yunque Rúnico (`playAnvilStrike()` + chispas + sacudida de cámara), y un **rayo celestial del color del arma/dios (`spawnSkyBolt` + `playDivineForgeBolt`)** cae sobre el jugador para reconstruir su modelo 3D en vivo (`player.rebuildForProgress()`).
+  - **Estaciones del Salón**: Portal de Campaña Norte (`⛩`), Pedestal de Dificultad y Tormento I–V (`🔥`, cambia el color del fuego de los braseros), Obelisco de la Torre Infinita (`🗼`), Estación del Forjador Supremo (`🔨`), **Estatua de la Plegaria evolutiva** (`🗿`, 6 fases visuales `Base` + `Nv.1–5`, 1 plegaria gratuita pre-incursión), Gólem de Pruebas (`🎯`), Tablón de Crónicas (`📜`), Puesto del Mercader del Olimpo (`🏪`) y Arcos laterales de expansión (*Jardín* y *Galería*).
 
 ---
 
@@ -76,7 +78,7 @@ Escenario 3D abierto en tiempo real detrás de la interfaz de selección:
 ## 5. Audio Procedural (`src/audio/soundEngine.js`)
 
 Motor 100% sintético con **Web Audio API** (osciladores + buffer de ruido filtrado):
-- **SFX**: ataques cuerpo a cuerpo, arco, esporas, lanzamiento y explosión de bombas, haz astral, rayos celestiales, críticos, golpes a escudo/vida, curación, cofres, mejoras, victoria/derrota y sonidos dedicados de trampas (`playTrapWarning`, `playSpikeSnap`, `playZap`, `playSawHit`).
+- **SFX**: ataques cuerpo a cuerpo, arco, esporas, lanzamiento y explosión de bombas, haz astral, rayos celestiales, críticos, golpes a escudo/vida, curación, cofres, mejoras, victoria/derrota, sonidos dedicados de trampas (`playTrapWarning`, `playSpikeSnap`, `playZap`, `playSawHit`) y efectos de la **Forja Suprema y Plegaria** (`playAnvilStrike` metálico resonante y `playDivineForgeBolt(isAscension)` trueno + acorde dorado).
 - **Música adaptativa**: secuenciador a 136 BPM con 3 modos dinámicos (`sanctuary`, `combat`, `boss`) controlables desde los botones de silencio y los deslizadores del menú de pausa.
 
 ---
@@ -103,9 +105,10 @@ Clave: `ascension_of_gods_save_v1`
     "nyxario":   { "level": 1, "weaponUpgraded": false, "ascended": false },
     "alchemion": { "level": 1, "weaponUpgraded": false, "ascended": false }
   },
+  "prayerStatue": { "unlocked": false, "level": 0 },
   "progression": { "normalCleared": false, "hardCleared": false, "tier4Cleared": false, "alchemionUnlocked": false },
   "stats": { "runsPlayed": 0, "victories": 0, "bossesDefeated": 0, "enemiesSlain": 0, "bestTowerFloor": 0, "highestTormentVictory": 0 }
 }
 ```
 
-La hidratación en `SaveManager.load()` valida de forma segura partidas antiguas aplicando los invariantes `level ∈ [1..5]`, `weaponUpgraded ⇒ level >= 5`, `ascended ⇒ weaponUpgraded`, y vuelve automáticamente a `selectedGod = "kronar"` si `alchemion` aún está bloqueado (`!progression.alchemionUnlocked`).
+La hidratación en `SaveManager.load()` valida de forma segura partidas antiguas aplicando los invariantes `level ∈ [1..5]`, `weaponUpgraded ⇒ level >= 5`, `ascended ⇒ weaponUpgraded`, `prayerStatue.level ∈ [0..5]` (`unlocked = true` si `level > 0`), y vuelve automáticamente a `selectedGod = "kronar"` si `alchemion` aún está bloqueado (`!progression.alchemionUnlocked`).

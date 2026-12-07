@@ -4,14 +4,14 @@
 
 ---
 
-## 1. Sistema de Doble Moneda (Incursión vs. Santuario)
+## 1. Sistema de Doble Moneda (Incursión vs. Salón del Panteón)
 
-El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del Santuario:
+El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del **Gran Salón del Panteón**:
 
 | Moneda | Icono y Visibilidad | Cómo se obtiene | Uso y Persistencia |
 |---|---|---|---|
 | **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`) — **única moneda mostrada en el HUD durante la partida** | Drops de enemigos, jefes, cajas, cofres, **Estatua de Oro (`20–50 🪙`)** y Desafío de Sangre. | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. **Temporal**: se reinicia siempre a `0` al morir, ganar o iniciar una nueva incursión. |
-| **Esencia Divina (`save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`) — **visible en el Santuario y en el desglose final (`#modal-endgame`)** | **Nunca cae como botín durante la partida** (ni de enemigos, ni de cofres, ni de jefes). Se **calcula automáticamente al finalizar la incursión** según tu desempeño real (`calculateEssenceBreakdown`). | Mejoras permanentes en el **Santuario** (Niveles 1–5, Forja de Arma Nv. 5 y Ascensión Suprema). **Permanente** en `localStorage`. |
+| **Esencia Divina (`save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`) — **visible en el Salón del Panteón y en el desglose final (`#modal-endgame`)** | **Nunca cae como botín durante la partida** (ni de enemigos, ni de cofres, ni de jefes). Se **calcula automáticamente al finalizar la incursión** según tu desempeño real (`calculateEssenceBreakdown`). | Mejoras permanentes en el **Salón del Panteón** (Niveles 1–5 de dioses, Forja de Arma Nv. 5 y Ascensión Suprema en el Forjador Supremo, y desbloqueo/mejora de la **Estatua de la Plegaria**). **Permanente** en `localStorage`. |
 
 ### Fórmula de Esencia Divina al finalizar la incursión (`calculateEssenceBreakdown` en `src/core/game.js`)
 
@@ -29,6 +29,22 @@ Al morir o lograr la victoria, el juego presenta el **desglose transparente** en
 
 El subtotal base se multiplica por el producto acumulado de modificadores activos:
 `Total ◈ = round(Subtotal × Dificultad (×1.0 / ×1.5) × Tormento (×1.0–3.5) × Torre (1 + (piso - 1) × 0.12) × Sifón de Almas (×1.25))`
+
+### 🗿 Estatua de la Plegaria en el Salón (`PRAYER_STATUE_CONFIG` + `rollPrayerWeapon`)
+
+Ubicada en el ala sur-oeste del **Gran Salón del Panteón**, la Estatua de la Plegaria se desbloquea y mejora con **Esencia Divina (`◈`)** (1 desbloqueo + 5 niveles de mejora, con evolución visual 3D desde piedra agrietada hasta un halo solar dorado en Nv. 5).
+
+- **Regla de uso (Opción A)**: concede **1 plegaria gratuita antes de cada incursión** (sin poder re-tirar hasta entrar a una partida; se recarga automáticamente al iniciar una incursión en el Portal de Campaña o el Obelisco de la Torre).
+- **Efecto**: al rezar cae un **rayo celestial** sobre el pedestal y aparece en el suelo **1 arma aleatoria de entre las 64 armas existentes** con su ficha comparativa inferior (`▲`/`▼`). Si la equipas con `[E]` (en la Ranura 2 o intercambiándola), **la conservas al cruzar el Portal e iniciar la incursión**.
+
+| Nivel de Estatua | Coste (`◈`) | Común | Rara | Épica | Legendaria |
+|---|---:|---:|---:|---:|---:|
+| **Base (Desbloqueo Nv. 0)** | `100 ◈` | `100%` | `0%` | `0%` | `0%` |
+| **Nivel 1** | `140 ◈` | `80%` | `20%` | `0%` | `0%` |
+| **Nivel 2** | `200 ◈` | `62%` | `33%` | `5%` | `0%` |
+| **Nivel 3** | `280 ◈` | `48%` | `40%` | `12%` | `0%` |
+| **Nivel 4** | `380 ◈` | `36%` | `44%` | `20%` | `0%` |
+| **Nivel 5 (Máximo ★)** | `500 ◈` | `28%` | `44%` | `26%` | **`2%`** |
 
 ---
 

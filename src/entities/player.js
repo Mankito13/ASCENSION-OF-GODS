@@ -253,7 +253,7 @@ export class Player {
     this.attackAnimTimer = 0;
     this.abilityAnimTimer = 0;
 
-    // Weapons: Starter in Slot 0 (0 mana base, 2-4 mana Lv.5 forged), Slot 1 empty
+    // Weapons: Starter in Slot 0 (0 mana base, 2-4 mana Lv.5 forged), Slot 1 empty (or carried from Lobby Prayer Statue!)
     this.weapons = [getStarterWeapon(godId, weaponUpgraded), null];
     this.activeSlot = 0;
 
@@ -277,6 +277,59 @@ export class Player {
     this._refreshWeaponVisual();
     this.group.position.set(this.x, 0, this.z);
     this.group.visible = true;
+  }
+
+  /**
+   * Rebuilds the live Player 3D model, stats & starter weapon in-place (used during the Supreme Forger
+   * anvil + lightning bolt evolution cinematic and in-lobby level-ups!) while preserving any Prayer Statue weapon.
+   */
+  rebuildForProgress(level, weaponUpgraded, ascended) {
+    const oldStarterId = getStarterWeapon(this.godId, this.weaponUpgraded)?.id;
+    const oldBaseId = getStarterWeapon(this.godId, false)?.id;
+    this.level = level;
+    this.weaponUpgraded = Boolean(weaponUpgraded);
+    this.ascended = Boolean(ascended);
+    this.godConfig = getGodStatsAtLevel(this.godId, this.level, this.ascended);
+    const st = this.godConfig.stats;
+
+    this.maxHp = st.hp;
+    this.hp = st.hp;
+    this.maxShield = st.shield;
+    this.shield = st.shield;
+    this.maxMana = st.mana;
+    this.mana = st.mana;
+    this.abilityMaxCooldown = st.abilityCd;
+    this.abilityCooldown = 0;
+
+    // Upgrade starter weapon slot in place if still equipped, preserving any Prayer Statue weapon in the other slot!
+    const newStarter = getStarterWeapon(this.godId, this.weaponUpgraded);
+    let replacedStarter = false;
+    for (let i = 0; i < this.weapons.length; i++) {
+      if (this.weapons[i] && (this.weapons[i].id === oldStarterId || this.weapons[i].id === oldBaseId || this.weapons[i].rarity === 'starter')) {
+        this.weapons[i] = newStarter;
+        replacedStarter = true;
+        break;
+      }
+    }
+    if (!replacedStarter && !this.weapons[0]) {
+      this.weapons[0] = newStarter;
+    }
+
+    if (this.statusRig) {
+      disposeStatusVfxRig(this.statusRig);
+      this.statusRig = null;
+    }
+    while (this.group.children.length > 0) {
+      this.group.remove(this.group.children[0]);
+    }
+    this.model = createGodModel(this.godId, this.ascended);
+    if (this.model.runeOrbGroup2) {
+      this.model.runeOrbGroup2.visible = (st.runeCount || 1) >= 2;
+    }
+    this.group.add(this.model.root);
+    this.statusRig = createStatusVfxRig(1.08);
+    this.group.add(this.statusRig.root);
+    this._refreshWeaponVisual();
   }
 
   rollNextAlchemionRune() {

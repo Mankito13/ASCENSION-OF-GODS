@@ -1976,3 +1976,49 @@ export function rollChestWeapon(biomeIndex = 0, excludeIds = []) {
   }
   return { ...pool[pool.length - 1] };
 }
+
+/**
+ * Rolls 1 random weapon from ALL 64 existing chest/firearm weapons using the exact
+ * Prayer Statue tier drop table (Base Lv.0 through Lv.5, with exact 2% Legendary at Lv.5).
+ */
+export function rollPrayerWeapon(statueLevel = 0, excludeIds = []) {
+  const tierTables = [
+    { common: 100, rare: 0, epic: 0, legendary: 0 },   // Lv.0 Base (Unlocked)
+    { common: 80, rare: 20, epic: 0, legendary: 0 },   // Lv.1
+    { common: 62, rare: 33, epic: 5, legendary: 0 },   // Lv.2
+    { common: 48, rare: 40, epic: 12, legendary: 0 },  // Lv.3
+    { common: 36, rare: 44, epic: 20, legendary: 0 },  // Lv.4
+    { common: 28, rare: 44, epic: 26, legendary: 2 },  // Lv.5 (2% Legendary!)
+  ];
+  const lvl = Math.max(0, Math.min(5, Math.floor(statueLevel || 0)));
+  const rates = tierTables[lvl];
+  const order = ['common', 'rare', 'epic', 'legendary'];
+
+  const candidates = CHEST_WEAPONS.filter((w) => !excludeIds.includes(w.id));
+  const pool = candidates.length > 0 ? candidates : CHEST_WEAPONS;
+  const buckets = { common: [], rare: [], epic: [], legendary: [] };
+  for (const w of pool) {
+    if (buckets[w.rarity]) buckets[w.rarity].push(w);
+  }
+
+  let totalWeight = 0;
+  for (const r of order) {
+    if (buckets[r].length > 0 && rates[r] > 0) totalWeight += rates[r];
+  }
+  if (totalWeight <= 0) {
+    return { ...pool[Math.floor(Math.random() * pool.length)] };
+  }
+
+  let roll = Math.random() * totalWeight;
+  let chosenRarity = 'common';
+  for (const r of order) {
+    if (buckets[r].length === 0 || rates[r] <= 0) continue;
+    roll -= rates[r];
+    if (roll <= 0) {
+      chosenRarity = r;
+      break;
+    }
+  }
+  const bucket = buckets[chosenRarity].length > 0 ? buckets[chosenRarity] : pool;
+  return { ...bucket[Math.floor(Math.random() * bucket.length)] };
+}

@@ -1,6 +1,6 @@
 // Persistent save system (localStorage) for Sanctuary progression & settings
 
-import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS } from './constants.js';
+import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS, PRAYER_STATUE_CONFIG } from './constants.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
@@ -24,6 +24,10 @@ const DEFAULT_SAVE = {
     aetherion: { level: 1, weaponUpgraded: false, ascended: false },
     nyxario: { level: 1, weaponUpgraded: false, ascended: false },
     alchemion: { level: 1, weaponUpgraded: false, ascended: false },
+  },
+  prayerStatue: {
+    unlocked: false, // Unlocked with Essence (100 ◈) -> Base (Lv.0)
+    level: 0,        // 0 = Base, 1..5 = 5 upgrade levels (Lv.5 unlocks 2% Legendary weapons!)
   },
   stats: {
     runsPlayed: 0,
@@ -70,6 +74,12 @@ export class SaveManager {
             merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
           }
         }
+      }
+      if (parsed.prayerStatue) {
+        merged.prayerStatue.unlocked = Boolean(parsed.prayerStatue.unlocked);
+        merged.prayerStatue.level = merged.prayerStatue.unlocked
+          ? Math.min(5, Math.max(0, Math.floor(parsed.prayerStatue.level || 0)))
+          : 0;
       }
       if (parsed.progression) {
         merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
@@ -258,5 +268,50 @@ export class SaveManager {
     this.data.essence += Math.floor(essenceEarned);
     this.save();
     return { newTowerRecord };
+  }
+
+  // ==================== PRAYER STATUE (UNLOCK + 5 UPGRADE LEVELS) ====================
+  getPrayerStatueState() {
+    if (!this.data.prayerStatue) {
+      this.data.prayerStatue = { unlocked: false, level: 0 };
+    }
+    return this.data.prayerStatue;
+  }
+
+  canUnlockPrayerStatue() {
+    const st = this.getPrayerStatueState();
+    return !st.unlocked && this.data.essence >= PRAYER_STATUE_CONFIG.UNLOCK_COST;
+  }
+
+  unlockPrayerStatue() {
+    if (!this.canUnlockPrayerStatue()) return false;
+    this.data.essence -= PRAYER_STATUE_CONFIG.UNLOCK_COST;
+    this.data.prayerStatue = { unlocked: true, level: 0 };
+    this.save();
+    return true;
+  }
+
+  getNextPrayerStatueCost() {
+    const st = this.getPrayerStatueState();
+    if (!st.unlocked) return PRAYER_STATUE_CONFIG.UNLOCK_COST;
+    if (st.level >= PRAYER_STATUE_CONFIG.MAX_LEVEL) return null;
+    const nextCfg = PRAYER_STATUE_CONFIG.LEVELS[st.level + 1];
+    return nextCfg ? nextCfg.upgradeCost : null;
+  }
+
+  canUpgradePrayerStatue() {
+    const st = this.getPrayerStatueState();
+    if (!st.unlocked || st.level >= PRAYER_STATUE_CONFIG.MAX_LEVEL) return false;
+    const cost = this.getNextPrayerStatueCost();
+    return cost !== null && this.data.essence >= cost;
+  }
+
+  upgradePrayerStatue() {
+    if (!this.canUpgradePrayerStatue()) return false;
+    const cost = this.getNextPrayerStatueCost();
+    this.data.essence -= cost;
+    this.data.prayerStatue.level = Math.min(PRAYER_STATUE_CONFIG.MAX_LEVEL, this.data.prayerStatue.level + 1);
+    this.save();
+    return true;
   }
 }

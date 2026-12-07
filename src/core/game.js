@@ -19,16 +19,18 @@ import {
   ROOM_TYPES,
   OPPOSITE_DIR,
 } from './constants.js';
-import { damp, dist2D, randInt } from './math.js';
+import { clamp, damp, dist2D, randInt } from './math.js';
 import { SaveManager } from './storage.js';
 import { InputManager } from './input.js';
 import { SoundEngine } from '../audio/soundEngine.js';
 import { getSanctuaryBackdropTexture } from './textures.js';
 import { getBiome, rollRunBiomes, setRunBiomes } from '../world/biomes.js';
 import { SanctuaryScene } from '../world/sanctuary.js';
+import { PantheonLobby, LOBBY_GOD_SPOTS } from '../world/lobby.js';
 import { FloorMap } from '../world/floorMap.js';
 import { DungeonRoom } from '../world/dungeon.js';
-import { rollChestWeapon } from '../data/weapons.js';
+import { GOD_IDS, GODS_DATA } from '../data/gods.js';
+import { rollChestWeapon, rollPrayerWeapon, getStarterWeapon } from '../data/weapons.js';
 import { rollBlessingChoices } from '../data/blessings.js';
 import { Player } from '../entities/player.js';
 import { CombatSystem } from '../entities/combat.js';
@@ -53,6 +55,14 @@ export class GameEngine {
     this.tormentLevel = this.save.data.tormentLevel || 0;
     this.towerFloor = 1;
     this.towerCycle = 0;
+
+    // Playable 3D Pantheon Lobby State (Option A: Panoramic Overview -> Click God -> Roaming)
+    this.lobbyPhase = 'overview'; // 'overview' | 'roaming' | 'cinematic'
+    this.lobbyInspectedGodId = null;
+    this.lobbyPrayerUsed = false; // Resets strictly upon launching a run (1 free prayer per run!)
+    this.forgeCinematic = null;
+    this._lobbyRaycaster = new THREE.Raycaster();
+    this._lobbyPointer = new THREE.Vector2();
 
     // Run Telemetry (runGold resets every run; Divine Essence is calculated from run performance at end!)
     this.runTime = 0;
@@ -94,6 +104,7 @@ export class GameEngine {
     this.input = new InputManager(this.canvas, this.camera);
     this.sanctuary = new SanctuaryScene();
     this.scene.add(this.sanctuary.group);
+    this.lobby = new PantheonLobby(this.scene);
 
     this.floorMap = new FloorMap();
     this.dungeon = new DungeonRoom();
@@ -108,7 +119,9 @@ export class GameEngine {
     this.screens = new ScreenManager(this);
     this.touchControls = new TouchControls(this, this.input);
 
-    // Sync initial UI state & Sanctuary showcase
+    this._bindLobbyCanvasPicking();
+
+    // Sync initial UI state & Title showcase
     this.screens.syncMuteUI(this.sound.muted);
     this.screens.syncDifficultyUI(this.save.data.difficulty);
     this.enterTitle();
@@ -169,10 +182,17 @@ export class GameEngine {
   }
 
   // ==================== STATE TRANSITIONS ====================
+  getActiveArena() {
+    if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
+      return this.lobby;
+    }
+    return this.dungeon;
+  }
+
   setState(newState) {
     this.state = newState;
     this.screens.syncState(newState);
-    if (newState !== GAME_STATES.PLAYING) {
+    if (newState !== GAME_STATES.PLAYING && newState !== GAME_STATES.LOBBY) {
       this.input.resetAll();
     }
   }
@@ -188,11 +208,26 @@ export class GameEngine {
     this.sunLight.position.set(9, 18, 12);
   }
 
+  _applyLobbyAtmosphere() {
+    // Bright Olympic sunlit sky backdrop contrasting cleanly with ivory marble & golden sand terrace
+    this.scene.background = new THREE.Color(0x3f8fa3);
+    this.scene.fog = null;
+    this.ambientLight.color.setHex(0xfffaf0);
+    this.ambientLight.groundColor.setHex(0xa38564);
+    this.ambientLight.intensity = 1.54;
+    this.sunLight.color.setHex(0xfff4d9);
+    this.sunLight.intensity = 1.36;
+    this.sunLight.position.set(14, 28, 16);
+  }
+
   enterTitle() {
     this._cleanupActiveRunWorld();
-    const sel = this.save.data.selectedGod;
-    const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
+    this.lobby.group.visible = false;
+    // Title screen showcases a random unlocked God (preserving player's selectedGod in save!)
+    const unlockedIds = GOD_IDS.filter((id) => this.save.isGodUnlocked(id));
+    const showId = unlockedIds[Math.floor(Math.random() * unlockedIds.length)] || this.save.data.selectedGod;
+    const prog = this.save.getGodProgress(showId);
+    this.sanctuary.setGod(showId, prog.weaponUpgraded, prog.ascended, prog.level);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
@@ -201,6 +236,7 @@ export class GameEngine {
 
   enterSanctuary() {
     this._cleanupActiveRunWorld();
+    this.lobby.group.visible = false;
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
     this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
@@ -208,6 +244,31 @@ export class GameEngine {
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.SANCTUARY);
+  }
+
+  enterLobby() {
+    this._cleanupActiveRunWorld();
+    this.sanctuary.group.visible = false;
+    this.lobby.group.visible = true;
+    this.lobbyPhase = 'overview';
+    this.lobbyInspectedGodId = null;
+    this.forgeCinematic = null;
+    this.lobby.focusedGodId = null;
+    this.lobby.hoveredGodId = null;
+    this.lobby.syncWithSave(this.save, null);
+    if (!this.lobbyPrayerUsed) {
+      this.lobby.clearGroundWeapons();
+    }
+    this._applyLobbyAtmosphere();
+    this.sound.setMusicMode('sanctuary');
+
+    // Frame camera immediately on panoramic Pantheon Hall view
+    this.camPos.set(0, 21.5, 19.2);
+    this.camLook.set(0, 0.4, -0.8);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+
+    this.setState(GAME_STATES.LOBBY);
   }
 
   _cleanupActiveRunWorld() {
@@ -236,18 +297,35 @@ export class GameEngine {
     this.zoomOffset = 0;
   }
 
-  startNewRun() {
+  startNewRun(modeOverride = null) {
     const godId = this.save.data.selectedGod;
     if (!this.save.isGodUnlocked(godId)) {
       this.sound.playUiClick();
       return false;
     }
 
+    // Preserve any Prayer Statue weapon equipped in the Lobby before cleaning up!
+    const fromLobbyRoaming =
+      (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) &&
+      this.lobbyPhase === 'roaming' &&
+      this.player.godId === godId;
+    const carriedWeapons = fromLobbyRoaming
+      ? this.player.weapons.map((w) => (w ? { ...w } : null))
+      : null;
+    const carriedActiveSlot = fromLobbyRoaming ? this.player.activeSlot : 0;
+
     this._cleanupActiveRunWorld();
     this.sanctuary.group.visible = false;
+    this.lobby.group.visible = false;
+    this.lobby.clearGroundWeapons();
+    this.lobbyPrayerUsed = false; // Launching a run recharges the 1x free Prayer for next visit!
+    this.forgeCinematic = null;
 
     const canEndgame = this.save.hasAnyAscendedGod();
-    this.runMode = canEndgame ? (this.save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
+    if (modeOverride && (modeOverride === RUN_MODES.CAMPAIGN || (modeOverride === RUN_MODES.TOWER && canEndgame))) {
+      this.save.setRunMode(modeOverride);
+    }
+    this.runMode = canEndgame ? (modeOverride || this.save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
     this.tormentLevel = canEndgame ? (this.save.data.tormentLevel || 0) : 0;
     this.towerFloor = 1;
     this.towerCycle = 0;
@@ -281,6 +359,14 @@ export class GameEngine {
     this.runBiomeIds = rollRunBiomes();
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
+
+    // Restore carried Lobby Prayer Statue weapon(s) into the new run!
+    if (carriedWeapons && carriedWeapons.some((w) => w && w.rarity !== 'starter')) {
+      this.player.weapons = carriedWeapons;
+      this.player.activeSlot = this.player.weapons[carriedActiveSlot] ? carriedActiveSlot : 0;
+      this.player._refreshWeaponVisual();
+    }
+
     this.setState(GAME_STATES.PLAYING);
     return true;
   }
@@ -568,6 +654,7 @@ export class GameEngine {
 
   setDifficulty(diff) {
     this.save.setDifficulty(diff);
+    this.lobby?.syncDifficultyVisuals(this.save);
     this.screens.syncDifficultyUI(diff);
   }
 
@@ -583,7 +670,12 @@ export class GameEngine {
   setTormentLevel(level) {
     if (this.save.setTormentLevel(level)) {
       this.tormentLevel = this.save.data.tormentLevel;
+      this.lobby?.syncDifficultyVisuals(this.save);
       this.screens.renderSanctuary();
+      if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
+        this.screens.renderLobby();
+        if (this.screens.activeLobbyModal === 'difficulty') this.screens.renderDifficultyModal();
+      }
       return true;
     }
     return false;
@@ -671,13 +763,14 @@ export class GameEngine {
    */
   acquireWeaponDirect(weapon, opts = {}) {
     if (!weapon) return null;
+    const arena = this.getActiveArena();
     const { dropX = this.player.x, dropZ = this.player.z, groundRef = null } = opts;
     const res = this.player.equipWeaponDirect(weapon);
     if (groundRef) {
-      this.dungeon.removeGroundWeapon(groundRef);
+      arena.removeGroundWeapon(groundRef);
     }
     if (res.discarded) {
-      this.dungeon.spawnGroundWeapon(res.discarded, dropX, dropZ);
+      arena.spawnGroundWeapon(res.discarded, dropX, dropZ);
     }
     const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
     this.sound.playWeaponSwap();
@@ -700,7 +793,9 @@ export class GameEngine {
         'gold'
       );
     }
-    this.setState(GAME_STATES.PLAYING);
+    if (this.state !== GAME_STATES.LOBBY) {
+      this.setState(GAME_STATES.PLAYING);
+    }
     return res;
   }
 
@@ -1806,6 +1901,10 @@ export class GameEngine {
         this.screens.closeChestModal();
       } else if (this.state === GAME_STATES.ALTAR_MODAL) {
         this.screens.closeAltarModal();
+      } else if (this.state === GAME_STATES.LOBBY_MODAL) {
+        this.screens.closeLobbyModal();
+      } else if (this.state === GAME_STATES.LOBBY && this.lobbyInspectedGodId) {
+        this.closeLobbyGodPanel();
       }
       this.input.consumeFrameFlags();
     } else if (this.state === GAME_STATES.CHEST_MODAL && this.input.interactPressed) {
@@ -1818,6 +1917,17 @@ export class GameEngine {
       this._updateMenuCamera(rawDt);
       this.renderer.render(this.scene, this.camera);
       this.input.consumeFrameFlags();
+      return;
+    }
+
+    if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
+      this.accumulator += rawDt;
+      while (this.accumulator >= FIXED_DT) {
+        this._fixedUpdateLobby(FIXED_DT);
+        this.accumulator -= FIXED_DT;
+      }
+      this._updateLobbyCamera(rawDt);
+      this.renderer.render(this.scene, this.camera);
       return;
     }
 
@@ -2014,5 +2124,647 @@ export class GameEngine {
 
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y, this.camPos.z + shakeZ);
     this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
+  }
+
+  // ==================== PLAYABLE 3D PANTHEON LOBBY CONTROLLER ====================
+  _bindLobbyCanvasPicking() {
+    const updatePointer = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this._lobbyPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this._lobbyPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const pickGodId = () => {
+      if (!this.lobby || this.lobby.raycastMeshes.length === 0) return null;
+      this._lobbyRaycaster.setFromCamera(this._lobbyPointer, this.camera);
+      const hits = this._lobbyRaycaster.intersectObjects(this.lobby.raycastMeshes, false);
+      if (hits.length > 0 && hits[0].object?.userData?.lobbyGodId) {
+        return hits[0].object.userData.lobbyGodId;
+      }
+      return null;
+    };
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') {
+        if (this.lobby) this.lobby.hoveredGodId = null;
+        this.canvas.style.cursor = '';
+        return;
+      }
+      updatePointer(e);
+      const hitId = pickGodId();
+      this.lobby.hoveredGodId = hitId;
+      this.canvas.style.cursor = hitId ? 'pointer' : '';
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') return;
+      updatePointer(e);
+      const hitId = pickGodId();
+      if (hitId) {
+        this.sound.ensureContext();
+        this.sound.playUiClick();
+        if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
+          // Second click on already-focused God confirms immediately!
+          this.sound.playUpgrade();
+          this.confirmLobbyGodSelection(hitId);
+        } else {
+          this.inspectLobbyGod(hitId);
+        }
+      }
+    });
+  }
+
+  inspectLobbyGod(godId) {
+    if (!godId || !GODS_DATA[godId]) return;
+    this.lobbyInspectedGodId = godId;
+    this.lobby.focusedGodId = godId;
+    this.screens.renderLobby();
+  }
+
+  closeLobbyGodPanel() {
+    this.lobbyInspectedGodId = null;
+    this.lobby.focusedGodId = null;
+    this.screens.renderLobby();
+  }
+
+  setLobbyOverviewMode() {
+    this.combat.clearAll();
+    this.player.group.visible = false;
+    this.player.hidePreviews();
+    this.lobbyPhase = 'overview';
+    this.lobbyInspectedGodId = null;
+    this.lobby.focusedGodId = null;
+    this.lobby.syncAllGods(this.save, null);
+    this.screens.renderLobby();
+  }
+
+  confirmLobbyGodSelection(godId) {
+    if (!this.save.isGodUnlocked(godId)) return false;
+
+    // If switching Gods while already roaming, preserve any Prayer Statue weapon held in slot 1 or 0!
+    let carryExtraWeapon = null;
+    if (this.lobbyPhase === 'roaming' && this.player.godId && this.player.godId !== godId) {
+      for (const w of this.player.weapons) {
+        if (w && w.rarity !== 'starter') {
+          carryExtraWeapon = { ...w };
+          break;
+        }
+      }
+    }
+
+    const alreadyControllingSame = this.lobbyPhase === 'roaming' && this.player.godId === godId;
+    this.save.setSelectedGod(godId);
+    this.lobbyInspectedGodId = null;
+    this.lobby.focusedGodId = null;
+
+    if (!alreadyControllingSame) {
+      this.combat.clearAll();
+      const prog = this.save.getGodProgress(godId);
+      const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
+      this.player.initForRun(godId, prog.level, prog.weaponUpgraded, { x: spot.x, z: spot.z }, prog.ascended);
+      if (carryExtraWeapon) {
+        this.player.weapons[1] = carryExtraWeapon;
+      }
+      this.lobby.syncAllGods(this.save, godId);
+      this.combat.spawnShockwave(spot.x, spot.z, 2.4, 0x63e6be, 0.35);
+      this.combat.spawnParticles(spot.x, 1.0, spot.z, 0xffe066, 14, 5.4, 1.0);
+      this.showAnnouncement(`⚔ ¡${GODS_DATA[godId].name} LISTO! · EXPLORA EL SALÓN O CRUZA EL PORTAL NORTE`, 2.4);
+    }
+
+    this.lobbyPhase = 'roaming';
+    this.input.resetAll();
+    this.screens.renderLobby();
+    return true;
+  }
+
+  upgradeGodInLobby(godId) {
+    if (!this.save.upgradeGod(godId)) return false;
+    this.sound.playUpgrade();
+    const prog = this.save.getGodProgress(godId);
+    const spot = LOBBY_GOD_SPOTS[godId];
+
+    if (this.lobbyPhase === 'roaming' && this.player.godId === godId) {
+      this.player.rebuildForProgress(prog.level, prog.weaponUpgraded, prog.ascended);
+      this.combat.spawnShockwave(this.player.x, this.player.z, 2.6, 0x63e6be, 0.38);
+      this.combat.spawnParticles(this.player.x, 1.2, this.player.z, 0xffe066, 16, 5.8, 1.05);
+      this.spawnFloatingText(this.player.x, 2.35, this.player.z, `⬆ NIVEL ${prog.level}!`, 'crit');
+    } else if (spot) {
+      this.lobby.syncAllGods(this.save, this.lobbyPhase === 'roaming' ? this.player.godId : null);
+      this.combat.spawnShockwave(spot.x, spot.z, 2.5, 0x63e6be, 0.38);
+      this.combat.spawnParticles(spot.x, 1.2, spot.z, 0xffe066, 16, 5.8, 1.05);
+    }
+    this.screens.renderLobby();
+    return true;
+  }
+
+  // ==================== SUPREME FORGER ANVIL + SKY LIGHTNING EVOLUTION CINEMATIC ====================
+  triggerForgerEvolution(kind = 'weapon') {
+    const godId = this.player.godId || this.save.data.selectedGod;
+    const ok = kind === 'ascend' ? this.save.ascendGod(godId) : this.save.forgeWeapon(godId);
+    if (!ok) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+
+    const upgW = getStarterWeapon(godId, true);
+    const spot = LOBBY_GOD_SPOTS[godId];
+    const boltColor =
+      kind === 'ascend'
+        ? (spot?.boltColor || 0xffd15c)
+        : (upgW?.color || spot?.boltColor || 0xffd15c);
+
+    // Close modal & enter dramatic in-world Forging Cinematic!
+    this.screens.closeLobbyModal();
+    this.lobbyPhase = 'cinematic';
+    this.lobbyInspectedGodId = null;
+    this.input.resetAll();
+    this.player.hidePreviews();
+
+    // Position the God right inside the golden Forging Circle facing the Supreme Forger's Anvil
+    this.player.x = this.lobby.forgeSpot.x;
+    this.player.z = this.lobby.forgeSpot.z;
+    this.player.facingAngle = Math.atan2(
+      this.lobby.forgerPos.z - this.player.z,
+      this.lobby.forgerPos.x - this.player.x
+    );
+    this.player.group.position.set(this.player.x, 0, this.player.z);
+    if (this.player.model?.root) {
+      this.player.model.root.rotation.y = Math.atan2(
+        this.lobby.forgerPos.x - this.player.x,
+        this.lobby.forgerPos.z - this.player.z
+      );
+    }
+
+    this.forgeCinematic = {
+      godId,
+      kind, // 'weapon' | 'ascend'
+      timer: 0,
+      duration: 2.15,
+      struckAnvil: false,
+      boltFired: false,
+      boltColor,
+    };
+
+    this.sound.playTrapWarning();
+    this.screens.renderLobby();
+    return true;
+  }
+
+  _updateForgeCinematic(dt) {
+    const fc = this.forgeCinematic;
+    if (!fc) return;
+    fc.timer += dt;
+
+    const anvilPos = this.lobby.getForgerAnvilWorldPos();
+
+    // Phase 1 (0.0s -> 0.55s): Forger raises colossal hammer overhead with gathering golden sparks
+    if (fc.timer < 0.55) {
+      const p = fc.timer / 0.55;
+      const ease = p * p;
+      this.lobby.setForgerHammerPose(-0.35 - ease * 1.95);
+      if (Math.random() < dt * 22) {
+        this.combat.spawnParticles(anvilPos.x, anvilPos.y + 0.15, anvilPos.z, 0xffd15c, 2, 3.6, 0.7);
+      }
+    } else if (fc.timer < 0.78) {
+      // Phase 2 (0.55s -> 0.78s): SMASH hammer down onto the Runic Anvil!
+      const p = Math.min(1, (fc.timer - 0.55) / 0.11);
+      this.lobby.setForgerHammerPose(-2.30 + p * 3.05);
+      if (!fc.struckAnvil && fc.timer >= 0.62) {
+        fc.struckAnvil = true;
+        this.sound.playAnvilStrike();
+        this.addShake(0.78);
+        this.combat.spawnShockwave(anvilPos.x, anvilPos.z, 4.2, 0xffb703, 0.42);
+        this.combat.spawnParticles(anvilPos.x, anvilPos.y + 0.2, anvilPos.z, 0xffe066, 28, 8.2, 1.3);
+        this.combat.spawnParticles(anvilPos.x, anvilPos.y + 0.2, anvilPos.z, 0xff6200, 16, 6.6, 1.1);
+        this.spawnFloatingText(anvilPos.x, 2.6, anvilPos.z, '🔨 ¡CLANG DIVINO!', 'gold');
+      }
+    } else {
+      // Hold strike briefly then ease hammer back
+      const rec = Math.min(1, (fc.timer - 0.78) / 0.9);
+      this.lobby.setForgerHammerPose(0.75 - rec * 1.10);
+    }
+
+    // Phase 3 (0.76s): Sky Lightning Bolt matching the God's Weapon / Divinity color strikes our God & evolves model live!
+    if (!fc.boltFired && fc.timer >= 0.76) {
+      fc.boltFired = true;
+      const prog = this.save.getGodProgress(fc.godId);
+      const isAsc = fc.kind === 'ascend';
+
+      this.lobby.spawnSkyBolt(this.player.x, this.player.z, fc.boltColor, isAsc ? 1.5 : 1.18);
+      this.sound.playDivineForgeBolt(isAsc);
+      this.addShake(isAsc ? 0.85 : 0.65);
+      this.triggerAbilityFlash();
+
+      // Live 3D evolution transformation!
+      this.player.rebuildForProgress(prog.level, prog.weaponUpgraded, prog.ascended);
+      this.lobby.syncTowerObelisk(this.save);
+      this.lobby.syncDifficultyVisuals(this.save);
+
+      this.combat.spawnShockwave(this.player.x, this.player.z, isAsc ? 5.2 : 3.8, fc.boltColor, 0.52);
+      this.combat.spawnParticles(this.player.x, 1.3, this.player.z, fc.boltColor, 32, 8.4, 1.35);
+      this.combat.spawnParticles(this.player.x, 1.6, this.player.z, 0xffffff, 16, 6.2, 1.1);
+
+      const godName = GODS_DATA[fc.godId]?.name || 'DIOS';
+      const upgW = getStarterWeapon(fc.godId, true);
+      if (isAsc) {
+        const ascTitle = GODS_DATA[fc.godId]?.ascension?.title || 'FORMA SUPREMA';
+        this.spawnFloatingText(this.player.x, 2.75, this.player.z, '👑 ¡ASCENSIÓN SUPREMA!', 'crit');
+        this.showAnnouncement(`👑 ¡${godName} HA ALCANZADO ${ascTitle.toUpperCase()}! · TORRE Y TORMENTO ACTIVOS`, 3.4);
+      } else {
+        this.spawnFloatingText(this.player.x, 2.65, this.player.z, `★ ${upgW.name.toUpperCase()}!`, 'crit');
+        this.showAnnouncement(`🔨 ¡ARMA EVOLUCIONADA: ${upgW.name.toUpperCase()}!`, 2.8);
+      }
+    }
+
+    // End cinematic -> return smoothly to roaming control!
+    if (fc.timer >= fc.duration) {
+      this.forgeCinematic = null;
+      this.lobbyPhase = 'roaming';
+      this.screens.renderLobby();
+    }
+  }
+
+  // ==================== PRAYER STATUE (UNLOCK + 5 LEVELS + FREE 1x WEAPON BOLT) ====================
+  unlockPrayerStatueInLobby() {
+    if (!this.save.unlockPrayerStatue()) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    this.lobby.syncPrayerStatue(this.save);
+    const p = this.lobby.prayerStatuePos;
+    this.lobby.spawnSkyBolt(p.x, p.z, 0x63e6be, 1.05);
+    this.sound.playDivineForgeBolt(false);
+    this.addShake(0.45);
+    this.combat.spawnShockwave(p.x, p.z, 3.6, 0x63e6be, 0.45);
+    this.combat.spawnParticles(p.x, 1.4, p.z, 0xffe066, 22, 6.8, 1.15);
+    this.screens.renderLobby();
+    this.screens.renderPrayerModal();
+    return true;
+  }
+
+  upgradePrayerStatueInLobby() {
+    if (!this.save.upgradePrayerStatue()) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+    this.lobby.syncPrayerStatue(this.save);
+    const st = this.save.getPrayerStatueState();
+    const p = this.lobby.prayerStatuePos;
+    const boltHex = st.level >= 5 ? 0xff9f1c : st.level >= 3 ? 0xc77dff : 0x4cc9f0;
+    this.lobby.spawnSkyBolt(p.x, p.z, boltHex, st.level >= 5 ? 1.35 : 1.05);
+    this.sound.playDivineForgeBolt(st.level >= 5);
+    this.addShake(0.48);
+    this.combat.spawnShockwave(p.x, p.z, 3.8, boltHex, 0.45);
+    this.combat.spawnParticles(p.x, 1.6, p.z, boltHex, 24, 7.2, 1.2);
+    this.screens.renderLobby();
+    this.screens.renderPrayerModal();
+    return true;
+  }
+
+  triggerPrayerStatueCast() {
+    const st = this.save.getPrayerStatueState();
+    if (!st.unlocked || this.lobbyPrayerUsed) {
+      this.sound.playTrapWarning();
+      return null;
+    }
+
+    this.lobbyPrayerUsed = true;
+    this.screens.closeLobbyModal();
+
+    const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
+    const weapon = rollPrayerWeapon(st.level, equippedIds);
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const drop = this.lobby.prayerDropSpot;
+
+    this.lobby.clearGroundWeapons();
+    this.lobby.spawnSkyBolt(drop.x, drop.z, rInfo.hex, weapon.rarity === 'legendary' ? 1.45 : 1.1);
+    this.sound.playDivineForgeBolt(weapon.rarity === 'legendary');
+    this.addShake(weapon.rarity === 'legendary' ? 0.72 : 0.48);
+    this.combat.spawnShockwave(drop.x, drop.z, 3.6, rInfo.hex, 0.45);
+    this.combat.spawnParticles(drop.x, 1.0, drop.z, rInfo.hex, 24, 6.8, 1.2);
+
+    this.lobby.spawnGroundWeapon(weapon, drop.x, drop.z);
+    this.spawnFloatingText(drop.x, 2.4, drop.z, `⚡ ${weapon.name} (${rInfo.label})`, weapon.rarity === 'legendary' ? 'crit' : 'gold');
+    this.showAnnouncement(`⚡ ¡PLEGARIA CONCEDIDA: ${weapon.name.toUpperCase()} (${rInfo.label})!`, 2.6);
+    return weapon;
+  }
+
+  // ==================== LOBBY INTERACTABLES & PORTALS ====================
+  _findNearestLobbyInteractable() {
+    const p = this.player;
+    const rad = PLAYER_CONFIG.INTERACT_RADIUS + 0.55;
+
+    // 1) Prayer Statue dropped Ground Weapons (shows full compact comparison card ▲/▼!)
+    let bestGround = null;
+    let bestGroundDist = rad;
+    for (const gw of this.lobby.groundWeapons) {
+      const d = dist2D(p.x, p.z, gw.x, gw.z);
+      if (d <= bestGroundDist) {
+        bestGroundDist = d;
+        bestGround = gw;
+      }
+    }
+    if (bestGround) {
+      const w = bestGround.weapon;
+      const emptySlot = !p.weapons[0] ? 0 : !p.weapons[1] ? 1 : -1;
+      const held = p.getActiveWeapon();
+      return {
+        type: 'lobby_ground_weapon',
+        target: bestGround,
+        label:
+          emptySlot !== -1
+            ? `Tomar Arma de Plegaria: ${w.name} (Mano ${emptySlot + 1})`
+            : `Cambiar: ${w.name} (⇄ ${held ? held.name : 'En mano'})`,
+        previewWeapon: { weapon: w, source: 'ground' },
+      };
+    }
+
+    // 2) Interactive Lobby Stations (nearest wins)
+    const candidates = [
+      {
+        type: 'lobby_forger',
+        x: this.lobby.forgerPos.x + 0.8,
+        z: this.lobby.forgerPos.z + 1.1,
+        r: 3.15,
+        label: '🔨 Hablar con el Forjador Supremo (Arma Nv.5 / Ascensión)',
+      },
+      {
+        type: 'lobby_prayer',
+        x: this.lobby.prayerStatuePos.x + 0.6,
+        z: this.lobby.prayerStatuePos.z,
+        r: 2.95,
+        label: (() => {
+          const st = this.save.getPrayerStatueState();
+          if (!st.unlocked) return '🗿 Estatua de la Plegaria (Desbloquear · ◈ 100)';
+          return this.lobbyPrayerUsed
+            ? `🗿 Estatua de la Plegaria (Nv. ${st.level}/5 · Mejorar)`
+            : `🗿 Estatua de la Plegaria (Nv. ${st.level}/5 · ¡Plegaria Gratis!)`;
+        })(),
+      },
+      {
+        type: 'lobby_difficulty',
+        x: this.lobby.difficultyPedestalPos.x,
+        z: this.lobby.difficultyPedestalPos.z,
+        r: 2.45,
+        label: '🔥 Pedestal de Dificultad y Tormento',
+      },
+      {
+        type: 'lobby_campaign_portal',
+        x: this.lobby.campaignPortalPos.x,
+        z: this.lobby.campaignPortalPos.z,
+        r: 2.55,
+        label: '⛩ Gran Portal de Ascensión — Iniciar Incursión',
+      },
+      {
+        type: 'lobby_tower_portal',
+        x: this.lobby.towerObeliskPos.x,
+        z: this.lobby.towerObeliskPos.z,
+        r: 2.55,
+        label: this.save.hasAnyAscendedGod()
+          ? `🗼 Obelisco de Torre Infinita (Récord: Piso ${this.save.data.stats.bestTowerFloor || 0})`
+          : '🔒 Torre Infinita (Asciende 1 Dios en el Forjador Supremo)',
+      },
+      {
+        type: 'lobby_chronicles',
+        x: this.lobby.boardPos.x,
+        z: this.lobby.boardPos.z + 0.6,
+        r: 2.65,
+        label: '📜 Tablón del Panteón (Crónicas y Progreso)',
+      },
+      {
+        type: 'lobby_merchant',
+        x: this.lobby.merchantPos.x - 0.5,
+        z: this.lobby.merchantPos.z,
+        r: 2.85,
+        label: '🏪 Hablar con el Mercader del Olimpo',
+      },
+      {
+        type: 'lobby_arch_garden',
+        x: this.lobby.gardenArchPos.x + 1.0,
+        z: this.lobby.gardenArchPos.z,
+        r: 2.35,
+        label: '🌿 Arco del Jardín Sagrado (Próximamente)',
+      },
+      {
+        type: 'lobby_arch_gallery',
+        x: this.lobby.galleryArchPos.x - 1.0,
+        z: this.lobby.galleryArchPos.z,
+        r: 2.35,
+        label: '⚗ Arco de la Galería y Armería (Próximamente)',
+      },
+    ];
+
+    // Add all other visible God NPCs in the Hall so you can talk/upgrade/switch with [E]!
+    for (const entry of this.lobby.godNpcs.values()) {
+      if (!entry.group.visible) continue;
+      const gName = GODS_DATA[entry.id]?.name || entry.id;
+      candidates.push({
+        type: 'lobby_god',
+        target: entry.id,
+        x: entry.spot.x,
+        z: entry.spot.z,
+        r: 2.25,
+        label: entry.unlocked
+          ? `✨ Hablar / Cambiar a ${gName}`
+          : `🔒 Inspeccionar Estatua de ${gName}`,
+      });
+    }
+
+    let best = null;
+    let bestD = Infinity;
+    for (const c of candidates) {
+      const d = dist2D(p.x, p.z, c.x, c.z);
+      if (d <= c.r && d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  _handleLobbyInteract(inter) {
+    if (!inter) return;
+    if (inter.type === 'lobby_ground_weapon') {
+      const gw = inter.target;
+      this.acquireWeaponDirect(gw.weapon, { dropX: gw.x, dropZ: gw.z, groundRef: gw });
+    } else if (inter.type === 'lobby_forger') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('forger');
+    } else if (inter.type === 'lobby_prayer') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('prayer');
+    } else if (inter.type === 'lobby_difficulty') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('difficulty');
+    } else if (inter.type === 'lobby_chronicles') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('chronicles');
+    } else if (inter.type === 'lobby_merchant') {
+      this.sound.playUiClick();
+      this.screens.openLobbyModal('merchant');
+    } else if (inter.type === 'lobby_campaign_portal') {
+      this.sound.playAbilityCast();
+      this.startNewRun(RUN_MODES.CAMPAIGN);
+    } else if (inter.type === 'lobby_tower_portal') {
+      if (!this.save.hasAnyAscendedGod()) {
+        this.sound.playTrapWarning();
+        this.showAnnouncement('🔒 ASCIENDE AL MENOS 1 DIOS EN EL FORJADOR SUPREMO PARA ABRIR LA TORRE', 2.6);
+        return;
+      }
+      this.sound.playAbilityCast();
+      this.startNewRun(RUN_MODES.TOWER);
+    } else if (inter.type === 'lobby_arch_garden') {
+      this.sound.playUiClick();
+      this.showAnnouncement('🌿 JARDÍN SAGRADO · ¡MUY PRONTO EN UNA FUTURA EXPANSIÓN!', 2.2);
+    } else if (inter.type === 'lobby_arch_gallery') {
+      this.sound.playUiClick();
+      this.showAnnouncement('⚗ GALERÍA Y ARMERÍA DEL PANTEÓN · ¡MUY PRONTO!', 2.2);
+    } else if (inter.type === 'lobby_god') {
+      this.sound.playUiClick();
+      this.inspectLobbyGod(inter.target);
+    }
+  }
+
+  _fixedUpdateLobby(dt) {
+    this.elapsedTime += dt;
+
+    if (this.lobbyPhase === 'cinematic') {
+      this._updateForgeCinematic(dt);
+      this.combat.update(dt);
+      this.lobby.update(dt, this, true);
+      this.hud.update(dt, this.player, this.lobby, [], null, null, this.getCombatSettings().label, 0, 0, 0, null);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    if (this.lobbyPhase === 'overview' || this.state === GAME_STATES.LOBBY_MODAL) {
+      this.lobby.update(dt, this, false);
+      this.combat.update(dt);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    // Roaming mode: full WASD movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & [E] interact!
+    if (this.lobbyInspectedGodId) {
+      // Pause movement while inspecting a God card
+      this.lobby.update(dt, this, false);
+      this.combat.update(dt);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    this.input.update(dt);
+    const dummyTargets = this.lobby.trainingDummy ? [this.lobby.trainingDummy] : [];
+    this.player.update(dt, this.input, this.lobby, dummyTargets, null, this);
+
+    // Generous training room mana regeneration & quick ability refresh in the Lobby!
+    if (this.player.mana < this.player.maxMana) {
+      this.player.mana = Math.min(this.player.maxMana, this.player.mana + 85 * dt);
+    }
+    if (this.player.abilityCooldown > 1.6) {
+      this.player.abilityCooldown = 1.6;
+    }
+
+    this.combat.update(dt);
+    this.lobby.update(dt, this, false);
+
+    // Walking straight into the glowing Campaign Portal vortex launches Campaign immediately!
+    if (dist2D(this.player.x, this.player.z, this.lobby.campaignPortalPos.x, this.lobby.campaignPortalPos.z) < 1.38) {
+      this.sound.playAbilityCast();
+      this.startNewRun(RUN_MODES.CAMPAIGN);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    let near = this._findNearestLobbyInteractable();
+    if (near && this.input.interactPressed) {
+      this._handleLobbyInteract(near);
+      if (this.state !== GAME_STATES.LOBBY) {
+        this.input.consumeFrameFlags();
+        return;
+      }
+      near = this._findNearestLobbyInteractable();
+    }
+
+    // Reuse HUD bottom bar (weapons, cooldowns, divine ability, Prayer Statue comparison card, [E] prompt)
+    this.hud.update(
+      dt,
+      this.player,
+      this.lobby,
+      dummyTargets,
+      null,
+      near ? near.label : null,
+      this.getCombatSettings().label,
+      0,
+      0,
+      0,
+      near ? near.previewWeapon || null : null
+    );
+    this.touchControls.syncVisibility(GAME_STATES.PLAYING, Boolean(near));
+    this.input.consumeFrameFlags();
+  }
+
+  _updateLobbyCamera(dt) {
+    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.4);
+    let targetLookX = 0;
+    let targetLookY = 0.4;
+    let targetLookZ = -0.6;
+    let targetPosX = 0;
+    let targetPosY = 22.0;
+    let targetPosZ = 18.8;
+
+    if (this.lobbyPhase === 'cinematic') {
+      // Dramatic close-up framing BOTH the Supreme Forger's Anvil & our evolving God!
+      const midX = (this.lobby.forgerPos.x + this.player.x) * 0.5;
+      const midZ = (this.lobby.forgerPos.z + this.player.z) * 0.5;
+      targetLookX = midX;
+      targetLookY = 1.25;
+      targetLookZ = midZ;
+      targetPosX = midX + 2.2;
+      targetPosY = 7.4;
+      targetPosZ = midZ + 8.6;
+    } else if (this.lobbyPhase === 'overview') {
+      if (this.lobbyInspectedGodId && LOBBY_GOD_SPOTS[this.lobbyInspectedGodId]) {
+        const sp = LOBBY_GOD_SPOTS[this.lobbyInspectedGodId];
+        // Smooth focus zoom slightly offset right so the left inspection panel never blocks the God!
+        targetLookX = sp.x - 1.5;
+        targetLookY = 1.1;
+        targetLookZ = sp.z;
+        targetPosX = sp.x - 1.5;
+        targetPosY = 9.2;
+        targetPosZ = sp.z + 9.4;
+      } else {
+        // Wide Soul-Knight-style panoramic view of the entire Olympic Great Hall!
+        const narrow = window.innerWidth < 960;
+        targetLookX = 0;
+        targetLookY = 0.2;
+        targetLookZ = -0.4;
+        targetPosX = 0;
+        targetPosY = narrow ? 26.5 : 22.8;
+        targetPosZ = narrow ? 23.0 : 19.6;
+      }
+    } else {
+      // Roaming camera smoothly tracks the player across the Great Hall
+      targetLookX = clamp(this.player.x, -9.2, 9.2);
+      targetLookY = 0.45;
+      targetLookZ = clamp(this.player.z, -4.5, 4.5);
+      targetPosX = targetLookX;
+      targetPosY = 17.5;
+      targetPosZ = targetLookZ + 12.8;
+    }
+
+    this.camLook.x = damp(this.camLook.x, targetLookX, 6.5, dt);
+    this.camLook.y = damp(this.camLook.y, targetLookY, 6.5, dt);
+    this.camLook.z = damp(this.camLook.z, targetLookZ, 6.5, dt);
+
+    this.camPos.x = damp(this.camPos.x, targetPosX, 6.0, dt);
+    this.camPos.y = damp(this.camPos.y, targetPosY, 6.0, dt);
+    this.camPos.z = damp(this.camPos.z, targetPosZ, 6.0, dt);
+
+    const shakeX = (Math.random() - 0.5) * this.shakeIntensity * 0.9;
+    const shakeZ = (Math.random() - 0.5) * this.shakeIntensity * 0.9;
+    this.camera.position.set(this.camPos.x + shakeX, this.camPos.y, this.camPos.z + shakeZ);
+    this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
   }
 }

@@ -9,9 +9,9 @@ Este documento especifica el contenido **Endgame** pensado para exprimir el pode
 ## 1. Requisitos de desbloqueo Endgame y Bioma Secreto Tier 4
 
 ### A) Torre Infinita y Tormento I–V
-- Tanto la **Torre Infinita (`RUN_MODES.TOWER`)** como el selector de **Niveles de Tormento (`TORMENT_LEVELS`, I–V)** se desbloquean automáticamente en el Santuario en cuanto el jugador asciende **al menos 1 Dios** a su Forma Suprema (`save.hasAnyAscendedGod() === true`).
-- Antes de ascender un dios, el botón de Torre Infinita se muestra bloqueado (`🔒 Torre Infinita`) con pista informativa y los controles de Tormento permanecen ocultos.
-- Una vez desbloqueado, cualquier dios desbloqueado del panteón puede entrar en Torre Infinita o activar Tormento I–V.
+- Tanto el **Obelisco de la Torre Infinita (`RUN_MODES.TOWER`)** como el selector de **Niveles de Tormento (`TORMENT_LEVELS`, I–V)** en el **Pedestal de Dificultad** del **Gran Salón del Panteón** se desbloquean automáticamente en cuanto el jugador asciende **al menos 1 Dios** a su Forma Suprema en **El Forjador Supremo** (`save.hasAnyAscendedGod() === true`).
+- Antes de ascender un dios, el Obelisco de la Torre Infinita se muestra bloqueado (`🔒 Torre Infinita`) con pista informativa y los niveles de Tormento permanecen sellados en el Pedestal de Dificultad.
+- Una vez desbloqueado, cualquier dios desbloqueado del panteón puede entrar en la Torre Infinita desde su Obelisco o activar Tormento I–V (tiñendo en vivo las llamas de los braseros del Salón).
 
 ### B) Bioma Secreto Tier 4 (*El Crisol Fracturado*) y Desbloqueo de ALCHEMION
 - **Desbloqueo del Bioma Tier 4 (`save.isTier4Unlocked()`)**: requiere haber completado la Campaña estándar (`3-3`) tanto en **Normal** (`progression.normalCleared`) como en **Difícil** (`progression.hardCleared`).
@@ -35,7 +35,7 @@ Modo de escalada sin fin donde el objetivo es alcanzar el piso más alto posible
   - **Pisos `10–12`** *(y `22–24`, `34–36`…)*: **⚗️ El Crisol Fracturado** con **IGNIS-GLACIES** (Piso 10), **VENO-VOLT** (Piso 11) y **PRISMA-ALCHEMOS** (Piso 12 — derrotarlo en la Torre también desbloquea a **ALCHEMION** si aún estaba bloqueado).
 - Al iniciar cada nuevo ciclo (`nextCycle > towerCycle`), **`rollRunBiomes()` vuelve a sortear al azar los 3 primeros estratos**, garantizando rutas siempre frescas con escalado acumulado.
 - Al derrotar a un Jefe en la Torre, el portal nunca termina la partida: cura **`+1 ♥`** como alivio táctico y abre paso al piso `towerFloor + 1`.
-- Al finalizar la run (por derrota), el desglose de Esencia incluye el bono de progresión `towerFloor × 15 ◈` multiplicado por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Santuario).
+- Al finalizar la run (por derrota), el desglose de Esencia incluye el bono de progresión `towerFloor × 15 ◈` multiplicado por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Tablón de Crónicas del Salón).
 
 ### Fórmulas de escalado por piso y ciclo (`getCombatSettings()` en `src/core/game.js`)
 Siendo `floorOffset = max(0, towerFloor - 1)` y `cycle = towerCycle`:
@@ -55,7 +55,7 @@ Siendo `floorOffset = max(0, towerFloor - 1)` y `cycle = towerCycle`:
 
 ## 3. Niveles de Tormento I–V (`TORMENT_LEVELS`)
 
-Modificadores acumulables aplicables tanto a **Incursión (Campaña)** como a **Torre Infinita**, seleccionados en el encabezado del Santuario (`🔥 T-0` a `🔥 T-V`) y mostrados en tiempo real en el HUD (`#hud-torment-pill`).
+Modificadores acumulables aplicables tanto a **Incursión (Campaña)** como a **Torre Infinita**, seleccionados en el **Pedestal de Dificultad y Tormento** del **Gran Salón del Panteón** (`🔥 T-0` a `🔥 T-V`, cambiando el color del fuego de los braseros del Salón) y mostrados en tiempo real en el HUD (`#hud-torment-pill`).
 
 | Nivel | Nombre | HP Enemigos | Cadencia | Vel. Balas | Enemigos Extra | Trampas Extra | Peso Élites | Retraso Escudo | Esencia (`◈`) | Extra |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|

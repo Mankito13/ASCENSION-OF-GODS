@@ -1,0 +1,1352 @@
+// 3D Playable Pantheon Lobby ("El Gran Salón del Panteón"):
+// Built with the sunlit ivory marble (#f1e6cc), warm golden-sand courtyard (#e5bd72),
+// Olympic gold trim (#f2c14e), fluted columns, braziers, laurel urns & mint crystals of the Sanctuary pedestal.
+// Implements the arena interface used by Player & CombatSystem so weapons, abilities,
+// Shadow Clones, Forged Runes, Training Golem & Prayer Statue ground weapons work natively inside the Lobby!
+
+import * as THREE from 'three';
+import { GODS_DATA, GOD_IDS } from '../data/gods.js';
+import { getStarterWeapon } from '../data/weapons.js';
+import { RARITY_INFO } from '../core/constants.js';
+import { PRIM, mergeParts } from '../core/geometry.js';
+import { clamp, dist2D, damp } from '../core/math.js';
+import { getRuneRingTexture } from '../core/textures.js';
+import {
+  createGodModel,
+  createWeaponMesh,
+  createShadowCloneModel,
+  createOlympusColumnMesh,
+  createBrokenColumnMesh,
+  createTempleBrazierMesh,
+  createLaurelUrnMesh,
+  createCloudClusterMesh,
+  createCrystalClusterMesh,
+  createSacredTreeMesh,
+  createPortalMesh,
+  createMerchantNpcMesh,
+  createSupremeForgerNpcMesh,
+  createPrayerStatueMesh,
+  createTrainingGolemMesh,
+  createPantheonBoardMesh,
+  createDifficultyPedestalMesh,
+  createTowerObeliskMesh,
+  createLobbyArchwayMesh,
+  createLobbyBanquetTableMesh,
+  createMerchantCounterMesh,
+  createLockedAlchemionStatueMesh,
+  createToonMat,
+  createVertexToonMat,
+  addOutline,
+  setHitFlash,
+  INK_HEX,
+} from '../entities/models.js';
+import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from '../entities/statusEffects.js';
+
+// Thematic resting spots & dialogue lines for all 8 Gods in the Great Hall
+export const LOBBY_GOD_SPOTS = {
+  kronar: {
+    x: -2.9,
+    z: 0.85,
+    facing: 0.45,
+    quote: '¿Listo para partir piedra y titanes?',
+    boltColor: 0xffb703,
+  },
+  seleneira: {
+    x: 2.9,
+    z: 0.85,
+    facing: -0.45,
+    quote: 'La luna guía cada flecha certera.',
+    boltColor: 0x7ef5ff,
+  },
+  vulkanox: {
+    x: -5.6,
+    z: -2.4,
+    facing: 0.35,
+    quote: 'El fuego de la forja me llama al combate.',
+    boltColor: 0xff5400,
+  },
+  zephyrion: {
+    x: 0.0,
+    z: -2.8,
+    facing: 0.0,
+    quote: 'Más veloz que el viento, directo al portal.',
+    boltColor: 0x4ff0b8,
+  },
+  sylvana: {
+    x: -10.3,
+    z: 0.2,
+    facing: 1.15,
+    quote: 'El bosque sagrado vigila tus pasos.',
+    boltColor: 0x56f07a,
+  },
+  aetherion: {
+    x: 5.7,
+    z: -2.4,
+    facing: -0.4,
+    quote: 'Que el trueno decida el destino de la run.',
+    boltColor: 0x38d9ff,
+  },
+  nyxario: {
+    x: -4.2,
+    z: 5.2,
+    facing: 0.2,
+    quote: 'Mis sombras ya conocen el camino abajo.',
+    boltColor: 0xc77dff,
+  },
+  alchemion: {
+    x: 4.4,
+    z: 5.2,
+    facing: -0.25,
+    quote: 'Cuidado con las runas... salvo las mías.',
+    boltColor: 0x4ff0b8,
+  },
+};
+
+export const MERCHANT_LOBBY_QUOTES = [
+  '«¡Ahorra tus monedas 🪙 en la mazmorra, los precios suben en cada piso!»',
+  '«Si encuentras Favor de Midas, te haré un 20% de descuento en mi tienda.»',
+  '«¿Viste la Estatua de la Plegaria? A Nivel 5 puede invocar armas Legendarias.»',
+  '«El Forjador Supremo convierte tu arma inicial en una reliquia en Nivel 5.»',
+  '«Vence Normal y Difícil para abrir el Crisol Tier 4… dicen que Alchemion aguarda allí.»',
+];
+
+function createLobbyFloorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  // Warm sunlit golden-sand courtyard matching Sanctuary pedestal inlay (#e5bd72)
+  ctx.fillStyle = '#e5bd72';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle Olympic ashlar flagstone grid
+  const step = 64;
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const alt = ((x / step + y / step) & 1) === 0;
+      ctx.fillStyle = alt ? 'rgba(255, 245, 214, 0.14)' : 'rgba(176, 128, 56, 0.10)';
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      ctx.strokeStyle = 'rgba(130, 92, 42, 0.24)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, step - 2, step - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4.5, 3.0);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLobbySignSprite(text, accentColor = '#f2c14e') {
+  const c = document.createElement('canvas');
+  c.width = 420;
+  c.height = 76;
+  const ctx = c.getContext('2d');
+
+  // Crisp flat sticker pill matching game HUD aesthetic with generous horizontal margin
+  ctx.fillStyle = 'rgba(20, 34, 42, 0.90)';
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 5;
+  const r = 20;
+  ctx.beginPath();
+  ctx.roundRect(10, 8, 400, 60, r);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = '800 23px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff9ec';
+  ctx.fillText(text, 210, 40);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(3.9, 0.71, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}
+
+/**
+ * Indestructible Marble Training Golem inside the Lobby — supports all weapons, crits, knockback & 4 Elemental Statuses!
+ */
+class LobbyTrainingDummy {
+  constructor(x, z, parentGroup) {
+    this.homeX = x;
+    this.homeZ = z;
+    this.x = x;
+    this.z = z;
+    this.radius = 0.84;
+    this.alive = true;
+    this.isTrainingDummy = true;
+    this.maxHp = 99999;
+    this.hp = 99999;
+    this.def = {
+      id: 'training_golem',
+      name: 'Gólem de Pruebas',
+      isElite: false,
+      isBoss: false,
+      knockbackResist: 0.25,
+    };
+
+    this.kbVx = 0;
+    this.kbVz = 0;
+    this.kbHopY = 0;
+    this.kbHopVy = 0;
+    this.wobble = 0;
+    this.wobbleDirX = 0;
+    this.wobbleDirZ = 1;
+    this.hitFlashTimer = 0;
+
+    // Unified 4 Elemental Statuses
+    this.burnTimer = 0;
+    this.burnTickAccum = 0;
+    this.frostStacks = 0;
+    this.frostDecayTimer = 0;
+    this.freezeTimer = 0;
+    this.freezeImmuneTimer = 0;
+    this.poisonTimer = 0;
+    this.poisonTickAccum = 0;
+    this.shockStacks = 0;
+    this.shockDecayTimer = 0;
+    this.rootTimer = 0;
+    this.rootImmuneTimer = 0;
+    this.stunTimer = 0;
+    this.slowTimer = 0;
+
+    this.recentDamage = 0;
+    this.dpsResetTimer = 0;
+
+    this.mesh = createTrainingGolemMesh();
+    this.mesh.position.set(x, 0, z);
+    parentGroup.add(this.mesh);
+
+    this.statusVfx = createStatusVfxRig(1.05);
+    this.mesh.add(this.statusVfx.root);
+  }
+
+  takeDamage(amount, game = null) {
+    const dmg = Math.max(1, Math.round(amount));
+    this.hp = this.maxHp; // Indestructible!
+    this.hitFlashTimer = 0.12;
+    setHitFlash(this.mesh.userData.bodyGroup, true);
+    this.wobble = Math.min(0.55, this.wobble + 0.34);
+    this.recentDamage += dmg;
+    this.dpsResetTimer = 3.2;
+    if (game) {
+      game.sound.playHit();
+    }
+    return false; // Never dies
+  }
+
+  applyKnockback(dirX, dirZ, distance, arena, game = null, opts = {}) {
+    if (!this.alive || distance <= 0.05) return 0;
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const nx = dirX / len;
+    const nz = dirZ / len;
+    const eff = distance * (1 - (this.def.knockbackResist || 0));
+    this.kbVx += nx * eff * 5.2;
+    this.kbVz += nz * eff * 5.2;
+    this.wobbleDirX = nx;
+    this.wobbleDirZ = nz;
+    this.wobble = Math.min(0.65, this.wobble + 0.42);
+    if (eff >= 1.5 && !opts.noHop) {
+      this.kbHopVy = Math.max(this.kbHopVy, Math.min(8.5, 4.2 + eff * 0.75));
+    }
+    return eff;
+  }
+
+  applyStun(duration = 0.6) {
+    this.stunTimer = Math.max(this.stunTimer, duration);
+  }
+
+  applySlow(duration = 1.5) {
+    this.slowTimer = Math.max(this.slowTimer, duration);
+  }
+
+  applyBurn(duration = 3.5, game = null) {
+    const was = this.burnTimer > 0;
+    this.burnTimer = Math.max(this.burnTimer, duration);
+    if (!was && game) {
+      game.spawnFloatingText(this.x, 2.6, this.z, '🔥 QUEMADO', 'player-dmg');
+    }
+  }
+
+  applyFrost(stacks = 1, { forceFreeze = false, freezeDuration = 2.2 } = {}, game = null) {
+    if (this.freezeTimer > 0) return false;
+    if (forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3)) {
+      this.frostStacks = 0;
+      this.freezeTimer = Math.max(this.freezeTimer, freezeDuration);
+      this.freezeImmuneTimer = freezeDuration + 1.2;
+      if (game) {
+        game.sound.playFreeze();
+        game.spawnFloatingText(this.x, 2.65, this.z, '🧊 ¡CONGELADO!', 'shield');
+      }
+      return true;
+    }
+    this.frostStacks = Math.min(2, this.frostStacks + stacks);
+    this.frostDecayTimer = 4.5;
+    if (game) game.spawnFloatingText(this.x, 2.45, this.z, `❄️ ${this.frostStacks}/3`, 'shield');
+    return false;
+  }
+
+  applyPoison(duration = 5.5, game = null) {
+    const was = this.poisonTimer > 0;
+    this.poisonTimer = Math.max(this.poisonTimer, duration);
+    if (!was && game) {
+      game.sound.playPoison();
+      game.spawnFloatingText(this.x, 2.6, this.z, '☠️ ENVENENADO', 'heal');
+    }
+  }
+
+  applyShock(stacks = 1, { forceRoot = false, rootDuration = 2.0 } = {}, game = null) {
+    if (this.rootTimer > 0) return false;
+    if (forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4)) {
+      this.shockStacks = 0;
+      this.rootTimer = Math.max(this.rootTimer, rootDuration);
+      this.rootImmuneTimer = rootDuration + 1.4;
+      if (game) {
+        game.sound.playRoot();
+        game.spawnFloatingText(this.x, 2.65, this.z, '⚡ ¡ROOTEADO!', 'info');
+      }
+      return true;
+    }
+    this.shockStacks = Math.min(3, this.shockStacks + stacks);
+    this.shockDecayTimer = 5.0;
+    if (game) game.spawnFloatingText(this.x, 2.45, this.z, `⚡ ${this.shockStacks}/4`, 'info');
+    return false;
+  }
+
+  clearStatuses() {
+    this.burnTimer = 0;
+    this.frostStacks = 0;
+    this.freezeTimer = 0;
+    this.poisonTimer = 0;
+    this.shockStacks = 0;
+    this.rootTimer = 0;
+    this.stunTimer = 0;
+    this.slowTimer = 0;
+  }
+
+  update(dt, time, arena, game) {
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer -= dt;
+      if (this.hitFlashTimer <= 0) setHitFlash(this.mesh.userData.bodyGroup, false);
+    }
+
+    if (this.dpsResetTimer > 0) {
+      this.dpsResetTimer -= dt;
+      if (this.dpsResetTimer <= 0) this.recentDamage = 0;
+    }
+
+    // Knockback slide & airborne hop, then smooth elastic return to training ring center
+    const spd = Math.hypot(this.kbVx, this.kbVz);
+    if (spd > 0.08) {
+      this.x += this.kbVx * dt;
+      this.z += this.kbVz * dt;
+      const dampF = Math.exp(-8.5 * dt);
+      this.kbVx *= dampF;
+      this.kbVz *= dampF;
+      // Keep inside training corner safely
+      this.x = clamp(this.x, this.homeX - 2.6, this.homeX + 2.6);
+      this.z = clamp(this.z, this.homeZ - 2.4, this.homeZ + 2.4);
+      if (arena) arena.resolveEntityCollision(this, this.radius);
+    } else {
+      this.kbVx = 0;
+      this.kbVz = 0;
+      this.x = damp(this.x, this.homeX, 3.2, dt);
+      this.z = damp(this.z, this.homeZ, 3.2, dt);
+    }
+
+    if (this.kbHopY > 0 || this.kbHopVy > 0) {
+      this.kbHopY += this.kbHopVy * dt;
+      this.kbHopVy -= 24 * dt;
+      if (this.kbHopY <= 0) {
+        this.kbHopY = 0;
+        this.kbHopVy = 0;
+      }
+    }
+
+    // Status DoT ticks for live testing feedback
+    if (this.burnTimer > 0) {
+      this.burnTimer = Math.max(0, this.burnTimer - dt);
+      this.burnTickAccum += dt;
+      if (this.burnTickAccum >= 0.6) {
+        this.burnTickAccum -= 0.6;
+        if (game) game.spawnFloatingText(this.x, 2.3, this.z, '🔥 9', 'player-dmg');
+      }
+    } else {
+      this.burnTickAccum = 0;
+    }
+
+    if (this.poisonTimer > 0) {
+      this.poisonTimer = Math.max(0, this.poisonTimer - dt);
+      this.poisonTickAccum += dt;
+      if (this.poisonTickAccum >= 0.65) {
+        this.poisonTickAccum -= 0.65;
+        if (game) game.spawnFloatingText(this.x, 2.2, this.z, '☠️ 8', 'heal');
+      }
+    } else {
+      this.poisonTickAccum = 0;
+    }
+
+    if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+    if (this.freezeImmuneTimer > 0) this.freezeImmuneTimer = Math.max(0, this.freezeImmuneTimer - dt);
+    if (this.frostDecayTimer > 0) {
+      this.frostDecayTimer -= dt;
+      if (this.frostDecayTimer <= 0) this.frostStacks = 0;
+    }
+
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
+    if (this.rootImmuneTimer > 0) this.rootImmuneTimer = Math.max(0, this.rootImmuneTimer - dt);
+    if (this.shockDecayTimer > 0) {
+      this.shockDecayTimer -= dt;
+      if (this.shockDecayTimer <= 0) this.shockStacks = 0;
+    }
+
+    if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
+    if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
+
+    // Wobble physics & transform sync
+    this.wobble = Math.max(0, this.wobble - dt * 2.1);
+    const body = this.mesh.userData.bodyGroup;
+    const sw = Math.sin(time * 24) * this.wobble;
+    body.rotation.z = -this.wobbleDirX * sw * 0.55;
+    body.rotation.x = this.wobbleDirZ * sw * 0.55;
+    body.position.y = this.kbHopY;
+    this.mesh.position.set(this.x, 0, this.z);
+
+    if (this.mesh.userData.ring) {
+      this.mesh.userData.ring.rotation.z = time * 0.35;
+    }
+
+    updateStatusVfxRig(this.statusVfx, this, dt, time);
+  }
+}
+
+export class PantheonLobby {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    this.scene.add(this.group);
+
+    this.time = 0;
+    // Playable floor bounds (inside the sunlit marble & golden-sand Olympic Hall)
+    this.bounds = { minX: -14.1, maxX: 14.1, minZ: -8.3, maxZ: 8.3 };
+
+    // Arena interface compatibility for Player & CombatSystem
+    this.cols = 15;
+    this.rows = 10;
+    this.roomNode = null;
+    this.crates = [];
+    this.destructibleStructure = null;
+    this.isBossRoom = false;
+    this.groundWeapons = [];
+    this.spawnChest = () => {};
+    this.trapManager = {
+      traps: [],
+      getDestructibleTraps: () => [],
+      damageTrap: () => false,
+    };
+
+    // Static collision obstacles (circles/boxes) & interactive stations
+    this.colliders = [];
+    this.godNpcs = new Map(); // godId -> { id, group, model, spot, hoverRing, hitMesh, key }
+    this.raycastMeshes = [];
+    this.hoveredGodId = null;
+    this.focusedGodId = null;
+
+    // Animated props & dynamic visual refs
+    this.braziers = [];
+    this.floatingCrystals = [];
+    this.clouds = [];
+    this.skyBolts = [];
+    this.nyxClone = null;
+    this.alchemionPropOrb = null;
+
+    // Key station references
+    this.campaignPortal = null;
+    this.difficultyPedestal = null;
+    this.towerObelisk = null;
+    this.towerObeliskUnlocked = null;
+    this.forgerStation = null;
+    this.prayerStatueAnchor = null;
+    this.prayerStatueMesh = null;
+    this.prayerStatueBuiltState = '';
+    this.merchantNpc = null;
+    this.pantheonBoard = null;
+    this.archGarden = null;
+    this.archGallery = null;
+    this.trainingDummy = null;
+
+    // Forger forge-circle spot where Player stands during the anvil + bolt evolution cinematic
+    this.forgeSpot = { x: -8.8, z: -3.2 };
+    this.prayerDropSpot = { x: -8.5, z: 4.8 };
+    this.campaignPortalPos = { x: 0.0, z: -7.55 };
+    this.difficultyPedestalPos = { x: -4.2, z: -7.2 };
+    this.towerObeliskPos = { x: 4.3, z: -7.2 };
+    this.forgerPos = { x: -10.6, z: -5.3 };
+    this.prayerStatuePos = { x: -11.0, z: 4.8 };
+    this.merchantPos = { x: 11.4, z: -2.2 };
+    this.boardPos = { x: 9.6, z: -7.1 };
+    this.gardenArchPos = { x: -14.6, z: 0.3 };
+    this.galleryArchPos = { x: 14.6, z: 0.5 };
+
+    this._buildArchitecture();
+    this._buildStations();
+    this._buildTrainingDummy();
+  }
+
+  _buildArchitecture() {
+    // 1) Grand Floating Chamfered Marble & Golden-Sand Olympus Hall Platform
+    // Direct visual DNA from the Sanctuary Pedestal (ivory marble #f1e6cc + golden sand #e5bd72 + gold cornice #e6b95c)
+    const rx = 16.4;
+    const rz = 10.6;
+    const ch = 2.4;
+    const shape = new THREE.Shape();
+    shape.moveTo(-rx + ch, -rz);
+    shape.lineTo(rx - ch, -rz);
+    shape.lineTo(rx, -rz + ch);
+    shape.lineTo(rx, rz - ch);
+    shape.lineTo(rx - ch, rz);
+    shape.lineTo(-rx + ch, rz);
+    shape.lineTo(-rx, rz - ch);
+    shape.lineTo(-rx, -rz + ch);
+    shape.closePath();
+
+    const deckGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.48,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.12,
+      bevelSegments: 1,
+    });
+    deckGeo.rotateX(Math.PI / 2);
+    const marbleDeck = addOutline(new THREE.Mesh(deckGeo, createToonMat(0xf1e6cc)), 0.12, INK_HEX);
+    marbleDeck.position.y = -0.10;
+    marbleDeck.receiveShadow = true;
+    this.group.add(marbleDeck);
+
+    // Warm golden-sand tiled courtyard floor inlay
+    const inlayShape = new THREE.Shape();
+    const irx = 14.9;
+    const irz = 9.2;
+    const ich = 1.6;
+    inlayShape.moveTo(-irx + ich, -irz);
+    inlayShape.lineTo(irx - ich, -irz);
+    inlayShape.lineTo(irx, -irz + ich);
+    inlayShape.lineTo(irx, irz - ich);
+    inlayShape.lineTo(irx - ich, irz);
+    inlayShape.lineTo(-irx + ich, irz);
+    inlayShape.lineTo(-irx, irz - ich);
+    inlayShape.lineTo(-irx, -irz + ich);
+    inlayShape.closePath();
+
+    const inlayGeo = new THREE.ShapeGeometry(inlayShape);
+    inlayGeo.rotateX(-Math.PI / 2);
+    // Normalize UVs for clean tiling across the grand hall
+    const uvAttr = inlayGeo.attributes.uv;
+    for (let i = 0; i < uvAttr.count; i++) {
+      uvAttr.setXY(i, (uvAttr.getX(i) + irx) / (irx * 2), (uvAttr.getY(i) + irz) / (irz * 2));
+    }
+    const floorTex = createLobbyFloorTexture();
+    const inlayMat = new THREE.MeshToonMaterial({ map: floorTex });
+    const inlay = new THREE.Mesh(inlayGeo, inlayMat);
+    inlay.position.y = 0.025;
+    inlay.receiveShadow = true;
+    this.group.add(inlay);
+
+    // Golden-ochre sculpted cornice & floating Acropolis cliff underside
+    const corniceGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelEnabled: false });
+    corniceGeo.rotateX(Math.PI / 2);
+    corniceGeo.scale(0.988, 1.0, 0.985);
+    const cornice = addOutline(new THREE.Mesh(corniceGeo, createToonMat(0xe6b95c)), 0.11, INK_HEX);
+    cornice.position.y = -0.58;
+    this.group.add(cornice);
+
+    const cliffGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 1.55,
+      bevelEnabled: true,
+      bevelThickness: 0.18,
+      bevelSize: 0.1,
+      bevelSegments: 1,
+    });
+    cliffGeo.rotateX(Math.PI / 2);
+    cliffGeo.scale(0.94, 1.0, 0.93);
+    const cliff = addOutline(new THREE.Mesh(cliffGeo, createToonMat(0x9e7d62)), 0.12, INK_HEX);
+    cliff.position.y = -0.94;
+    this.group.add(cliff);
+
+    const bellyGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.95, bevelEnabled: false });
+    bellyGeo.rotateX(Math.PI / 2);
+    bellyGeo.scale(0.80, 1.0, 0.78);
+    const belly = addOutline(new THREE.Mesh(bellyGeo, createToonMat(0x6d5648)), 0.11, INK_HEX);
+    belly.position.y = -2.48;
+    this.group.add(belly);
+
+    // 2) Central Stepped Marble & Gold Mosaic Medallion + Banquet Table (Soul Knight central hangout homage!)
+    const mosaicOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.35, 4.42, 0.04, 24),
+      createToonMat(0xf5efe0)
+    );
+    mosaicOuter.position.set(0, 0.03, 0.75);
+    mosaicOuter.receiveShadow = true;
+    const mosaicGold = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.98, 4.02, 0.045, 24),
+      createToonMat(0xf2c14e)
+    );
+    mosaicGold.position.set(0, 0.033, 0.75);
+    const mosaicInner = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.66, 3.68, 0.05, 24),
+      createToonMat(0xfaf5e8)
+    );
+    mosaicInner.position.set(0, 0.036, 0.75);
+    mosaicInner.receiveShadow = true;
+    this.group.add(mosaicOuter, mosaicGold, mosaicInner);
+
+    // Central Banquet Table at (0, 0.75)
+    const table = createLobbyBanquetTableMesh();
+    table.position.set(0, 0.05, 0.75);
+    this.group.add(table);
+    this.colliders.push({ x: 0, z: 0.75, r: 1.72 });
+
+    // Marble golden runner carpet leading North from central mosaic to Campaign Portal
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.035, 6.2), createToonMat(0xf5efe0));
+    carpet.position.set(0, 0.03, -4.4);
+    const carpetTrim = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.025, 6.3), createToonMat(0xf2c14e));
+    carpetTrim.position.set(0, 0.024, -4.4);
+    this.group.add(carpetTrim, carpet);
+
+    // 3) Grand Northern Colonnade (fluted marble columns + golden architrave lintels)
+    const northCols = [-13.2, -7.2, -2.55, 2.55, 7.2, 13.2];
+    for (const cx of northCols) {
+      const col = createOlympusColumnMesh(3.65);
+      col.position.set(cx, 0.03, -9.25);
+      this.group.add(col);
+    }
+
+    // Architrave lintels spanning pairs of northern columns (leaving clean crown over central portal)
+    const lintelSpans = [
+      { x: -10.2, w: 6.4 },
+      { x: 0.0, w: 5.7 },
+      { x: 10.2, w: 6.4 },
+    ];
+    for (const sp of lintelSpans) {
+      const lParts = [
+        { g: PRIM.box(), c: 0xf2e9d2, p: [0, 0, 0], s: [sp.w, 0.42, 0.96] },
+        { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.26, 0], s: [sp.w + 0.18, 0.14, 1.08] },
+      ];
+      const lintel = addOutline(new THREE.Mesh(mergeParts(lParts), createVertexToonMat()), 0.055, INK_HEX);
+      lintel.position.set(sp.x, 3.86, -9.25);
+      this.group.add(lintel);
+    }
+
+    // Decorative Southern Broken Columns, Laurel Urns, Temple Braziers & Floating Mint Crystals
+    const brazierCoords = [
+      [-2.3, -6.9],
+      [2.3, -6.9],
+      [-12.8, -5.6],
+      [-7.8, -6.8],
+      [-12.8, 7.2],
+      [12.8, 7.2],
+    ];
+    brazierCoords.forEach(([bx, bz], idx) => {
+      const br = createTempleBrazierMesh(0.84);
+      br.position.set(bx, 0.03, bz);
+      this.group.add(br);
+      this.braziers.push({ flame: br.userData.flame, phase: idx * 1.1 });
+      this.colliders.push({ x: bx, z: bz, r: 0.56 });
+    });
+
+    const urnCoords = [
+      [-13.0, -2.0],
+      [-13.0, 2.6],
+      [13.0, 2.8],
+      [-6.8, 7.8],
+      [6.8, 7.8],
+    ];
+    for (const [ux, uz] of urnCoords) {
+      const urn = createLaurelUrnMesh(0.95);
+      urn.position.set(ux, 0.03, uz);
+      this.group.add(urn);
+      this.colliders.push({ x: ux, z: uz, r: 0.54 });
+    }
+
+    // Sylvana's lush garden corner tree & Nyxario's arcane books + Shadow Clone + Alchemion's potion stand
+    const miniTree = createSacredTreeMesh(1.4, false);
+    miniTree.scale.setScalar(0.54);
+    miniTree.position.set(-12.2, 0.04, -0.5);
+    this.group.add(miniTree);
+    this.colliders.push({ x: -12.2, z: -0.5, r: 0.72 });
+
+    // Arcane book stacks by Nyxario (-5.6, 6.2)
+    const bookParts = [
+      { g: PRIM.box(), c: 0x5c368a, p: [0, 0.14, 0], r: [0, 0.25, 0], s: [0.68, 0.22, 0.52] },
+      { g: PRIM.box(), c: 0x8a4ec9, p: [0.02, 0.36, -0.02], r: [0, -0.15, 0], s: [0.62, 0.20, 0.48] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.55, 0], r: [0, 0.1, 0], s: [0.56, 0.18, 0.44] },
+      { g: PRIM.box(), c: 0x3b2c5c, p: [0.82, 0.12, 0.22], r: [0, -0.4, 0], s: [0.58, 0.18, 0.46] },
+    ];
+    const bookStack = addOutline(new THREE.Mesh(mergeParts(bookParts), createVertexToonMat()), 0.036, INK_HEX);
+    bookStack.position.set(-5.7, 0.04, 6.25);
+    this.group.add(bookStack);
+
+    // Resting Shadow Clone beside Nyxario
+    const nyxClone = createShadowCloneModel(getStarterWeapon('nyxario', false), false);
+    nyxClone.root.position.set(-5.35, 0.04, 4.95);
+    nyxClone.root.rotation.y = 0.55;
+    nyxClone.root.scale.setScalar(0.84);
+    if (nyxClone.hpBg) nyxClone.hpBg.visible = false;
+    this.group.add(nyxClone.root);
+    this.nyxClone = nyxClone;
+
+    // Alchemion's little potion rack beside his spot (5.9, 6.1)
+    const alchTableParts = [
+      { g: PRIM.box(), c: 0xe6d7b8, p: [0, 0.42, 0], s: [1.35, 0.84, 0.72] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.88, 0], s: [1.46, 0.12, 0.82] },
+      { g: PRIM.octa(), c: 0xff5400, p: [-0.42, 1.12, 0], s: [0.16, 0.26, 0.16] },
+      { g: PRIM.octa(), c: 0x7ef5ff, p: [-0.12, 1.14, 0.08], s: [0.16, 0.26, 0.16] },
+      { g: PRIM.octa(), c: 0x56f07a, p: [0.18, 1.12, -0.06], s: [0.16, 0.26, 0.16] },
+      { g: PRIM.octa(), c: 0x38d9ff, p: [0.46, 1.14, 0.04], s: [0.16, 0.26, 0.16] },
+    ];
+    const alchRack = addOutline(new THREE.Mesh(mergeParts(alchTableParts), createVertexToonMat()), 0.04, INK_HEX);
+    alchRack.position.set(6.05, 0.04, 6.1);
+    alchRack.rotation.y = -0.35;
+    this.group.add(alchRack);
+    this.colliders.push({ x: 6.05, z: 6.1, r: 0.72 });
+
+    // Broken columns & mint crystal clusters around hall perimeter
+    const broken1 = createBrokenColumnMesh(1.38);
+    broken1.position.set(-14.6, 0.04, 7.4);
+    broken1.rotation.y = 0.4;
+    const broken2 = createBrokenColumnMesh(1.48);
+    broken2.position.set(14.6, 0.04, -7.2);
+    broken2.rotation.y = -0.5;
+    this.group.add(broken1, broken2);
+
+    const crystalSpots = [
+      [-1.35, -3.55, 0.68],
+      [1.35, -3.55, 0.62],
+      [6.9, -3.45, 0.72],
+      [-7.2, 7.6, 0.75],
+      [7.4, 7.6, 0.72],
+    ];
+    crystalSpots.forEach(([cx, cz, sc], idx) => {
+      const cr = createCrystalClusterMesh(sc);
+      cr.position.set(cx, 0.03, cz);
+      this.group.add(cr);
+      this.floatingCrystals.push({ mesh: cr, baseY: 0.03, phase: idx * 1.3 });
+    });
+
+    // Floating puffy Olympus clouds drifting gently around the floating Acropolis
+    const cloudSpots = [
+      [-18.8, -1.1, -6.5, 1.4],
+      [19.2, -1.2, -5.8, 1.5],
+      [-18.2, -1.4, 6.2, 1.3],
+      [18.6, -1.2, 6.6, 1.45],
+      [0.0, -1.5, -13.6, 1.6],
+      [-8.5, -1.5, 12.6, 1.35],
+      [9.2, -1.5, 12.8, 1.4],
+    ];
+    cloudSpots.forEach(([cx, cy, cz, sc], idx) => {
+      const cl = createCloudClusterMesh(sc);
+      cl.position.set(cx, cy, cz);
+      this.group.add(cl);
+      this.clouds.push({ mesh: cl, baseY: cy, baseX: cx, phase: idx * 0.9 });
+    });
+  }
+
+  _buildStations() {
+    // 1) Grand Campaign Ascension Portal (North Center)
+    const portal = createPortalMesh('default');
+    portal.position.set(this.campaignPortalPos.x, 0.04, this.campaignPortalPos.z);
+    portal.scale.setScalar(1.16);
+    this.group.add(portal);
+    const pSign = createLobbySignSprite('⛩ INCURSIÓN', '#4ff0b8');
+    pSign.position.set(this.campaignPortalPos.x, 3.85, this.campaignPortalPos.z);
+    this.group.add(pSign);
+    this.campaignPortal = { mesh: portal, sign: pSign, x: this.campaignPortalPos.x, z: this.campaignPortalPos.z };
+
+    // 2) Difficulty & Torment Pedestal (Left of Campaign Portal)
+    const diffPed = createDifficultyPedestalMesh('normal', 0);
+    diffPed.position.set(this.difficultyPedestalPos.x, 0.03, this.difficultyPedestalPos.z);
+    this.group.add(diffPed);
+    const dSign = createLobbySignSprite('🔥 DIFICULTAD', '#ffaa2b');
+    dSign.position.set(this.difficultyPedestalPos.x, 3.35, this.difficultyPedestalPos.z);
+    this.group.add(dSign);
+    this.difficultyPedestal = {
+      mesh: diffPed,
+      sign: dSign,
+      x: this.difficultyPedestalPos.x,
+      z: this.difficultyPedestalPos.z,
+    };
+    this.colliders.push({ x: this.difficultyPedestalPos.x, z: this.difficultyPedestalPos.z, r: 0.95 });
+
+    // 3) Infinite Tower Obelisk Portal (Right of Campaign Portal)
+    this.towerObeliskAnchor = new THREE.Group();
+    this.towerObeliskAnchor.position.set(this.towerObeliskPos.x, 0.03, this.towerObeliskPos.z);
+    this.group.add(this.towerObeliskAnchor);
+    const tSign = createLobbySignSprite('🗼 TORRE INFINITA', '#c77dff');
+    tSign.position.set(this.towerObeliskPos.x, 4.15, this.towerObeliskPos.z);
+    this.group.add(tSign);
+    this.towerSign = tSign;
+    this.colliders.push({ x: this.towerObeliskPos.x, z: this.towerObeliskPos.z, r: 1.05 });
+
+    // 4) Supreme Forger Station ("Estación de Forja — El Forjador Supremo de los Dioses")
+    const forger = createSupremeForgerNpcMesh();
+    forger.position.set(this.forgerPos.x, 0.03, this.forgerPos.z);
+    forger.rotation.y = 0.52;
+    this.group.add(forger);
+    const fSign = createLobbySignSprite('🔨 FORJADOR SUPREMO', '#ffb703');
+    fSign.position.set(this.forgerPos.x, 3.65, this.forgerPos.z);
+    this.group.add(fSign);
+
+    // Golden floor circle right in front of the anvil where the God stands during the Forging Cinematic!
+    const forgeCircle = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 2.6),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture('#ffd15c'),
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    forgeCircle.rotation.x = -Math.PI / 2;
+    forgeCircle.position.set(this.forgeSpot.x, 0.055, this.forgeSpot.z);
+    this.group.add(forgeCircle);
+
+    this.forgerStation = {
+      mesh: forger,
+      sign: fSign,
+      forgeCircle,
+      x: this.forgerPos.x,
+      z: this.forgerPos.z,
+    };
+    this.colliders.push({ x: this.forgerPos.x, z: this.forgerPos.z, r: 1.85 });
+
+    // 5) Evolving Prayer Statue ("Estatua de la Plegaria" — Unlock + 5 Upgrade Levels)
+    this.prayerStatueAnchor = new THREE.Group();
+    this.prayerStatueAnchor.position.set(this.prayerStatuePos.x, 0.03, this.prayerStatuePos.z);
+    this.prayerStatueAnchor.rotation.y = 1.25;
+    this.group.add(this.prayerStatueAnchor);
+    const sSign = createLobbySignSprite('🗿 ESTATUA PLEGARIA', '#63e6be');
+    sSign.position.set(this.prayerStatuePos.x, 4.15, this.prayerStatuePos.z);
+    this.group.add(sSign);
+    this.prayerSign = sSign;
+    this.colliders.push({ x: this.prayerStatuePos.x, z: this.prayerStatuePos.z, r: 1.48 });
+
+    // 6) Pantheon Chronicles Notice Board (North-East)
+    const board = createPantheonBoardMesh();
+    board.position.set(this.boardPos.x, 0.03, this.boardPos.z);
+    board.rotation.y = -0.22;
+    this.group.add(board);
+    const bSign = createLobbySignSprite('📜 CRÓNICAS', '#f2c14e');
+    bSign.position.set(this.boardPos.x, 3.65, this.boardPos.z);
+    this.group.add(bSign);
+    this.pantheonBoard = { mesh: board, sign: bSign, x: this.boardPos.x, z: this.boardPos.z };
+    this.colliders.push({ x: this.boardPos.x, z: this.boardPos.z, r: 1.25 });
+
+    // 7) Merchant of Olympus Counter (East-North, homage to reception counter)
+    const counter = createMerchantCounterMesh();
+    counter.position.set(this.merchantPos.x, 0.03, this.merchantPos.z);
+    counter.rotation.y = -1.35;
+    this.group.add(counter);
+
+    const merchant = createMerchantNpcMesh();
+    merchant.position.set(this.merchantPos.x + 0.95, 0.03, this.merchantPos.z - 0.18);
+    merchant.rotation.y = -1.35;
+    this.group.add(merchant);
+
+    const mSign = createLobbySignSprite('🏪 MERCADER', '#ffd15c');
+    mSign.position.set(this.merchantPos.x + 0.35, 3.35, this.merchantPos.z);
+    this.group.add(mSign);
+    this.merchantNpc = {
+      counter,
+      mesh: merchant,
+      sign: mSign,
+      x: this.merchantPos.x,
+      z: this.merchantPos.z,
+      quoteIdx: 0,
+    };
+    this.colliders.push({ x: this.merchantPos.x + 0.3, z: this.merchantPos.z, r: 1.55 });
+
+    // 8) Side Expansion Archways ("Jardín Sagrado" West / "Galería y Armería" East — "Próximamente")
+    const archW = createLobbyArchwayMesh('garden');
+    archW.position.set(this.gardenArchPos.x, 0.03, this.gardenArchPos.z);
+    archW.rotation.y = Math.PI / 2;
+    this.group.add(archW);
+    const wSign = createLobbySignSprite('🌿 JARDÍN · PRONTO', '#4fd18b');
+    wSign.position.set(this.gardenArchPos.x + 0.4, 4.45, this.gardenArchPos.z);
+    this.group.add(wSign);
+    this.archGarden = { mesh: archW, x: this.gardenArchPos.x, z: this.gardenArchPos.z };
+
+    const archE = createLobbyArchwayMesh('gallery');
+    archE.position.set(this.galleryArchPos.x, 0.03, this.galleryArchPos.z);
+    archE.rotation.y = -Math.PI / 2;
+    this.group.add(archE);
+    const eSign = createLobbySignSprite('⚗ GALERÍA · PRONTO', '#4cc9f0');
+    eSign.position.set(this.galleryArchPos.x - 0.4, 4.45, this.galleryArchPos.z);
+    this.group.add(eSign);
+    this.archGallery = { mesh: archE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
+  }
+
+  _buildTrainingDummy() {
+    this.trainingDummy = new LobbyTrainingDummy(10.6, 5.0, this.group);
+    const tSign = createLobbySignSprite('🎯 GÓLEM PRUEBAS', '#ff6b6b');
+    tSign.position.set(10.6, 3.35, 5.0);
+    this.group.add(tSign);
+    this.trainingSign = tSign;
+  }
+
+  // ==================== SYNC PERSISTENT STATE (8 GODS, STATUE, TOWER, DIFFICULTY) ====================
+  syncWithSave(save, activeRoamingGodId = null) {
+    this.syncAllGods(save, activeRoamingGodId);
+    this.syncPrayerStatue(save);
+    this.syncDifficultyVisuals(save);
+    this.syncTowerObelisk(save);
+  }
+
+  syncAllGods(save, activeRoamingGodId = null) {
+    this.raycastMeshes.length = 0;
+
+    for (const godId of GOD_IDS) {
+      const spot = LOBBY_GOD_SPOTS[godId];
+      if (!spot) continue;
+      const unlocked = save.isGodUnlocked(godId);
+      const prog = save.getGodProgress(godId);
+      const stateKey = `${unlocked ? 'U' : 'L'}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
+
+      let entry = this.godNpcs.get(godId);
+      if (!entry || entry.stateKey !== stateKey) {
+        if (entry) {
+          this.group.remove(entry.group);
+          this._disposeGroup(entry.group);
+        }
+
+        const wrap = new THREE.Group();
+        wrap.position.set(spot.x, 0.04, spot.z);
+
+        let model = null;
+        if (!unlocked && godId === 'alchemion') {
+          const statue = createLockedAlchemionStatueMesh();
+          statue.rotation.y = spot.facing;
+          wrap.add(statue);
+          model = { group: statue, root: statue, lockedStatue: true };
+        } else {
+          model = createGodModel(godId, prog.ascended);
+          model.root.rotation.y = spot.facing;
+          // Equip visual starter weapon (base or Lv.5 forged) in right hand!
+          const wDef = getStarterWeapon(godId, prog.weaponUpgraded);
+          const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity);
+          model.weaponPivot.add(wMesh);
+          if (godId === 'alchemion' && model.runeOrbGroup2) {
+            model.runeOrbGroup2.visible = prog.level >= 4;
+          }
+          wrap.add(model.root);
+        }
+
+        // Subtle golden hover/selection disc under each god
+        const hoverRing = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.5, 2.5),
+          new THREE.MeshBasicMaterial({
+            map: getRuneRingTexture(unlocked ? '#ffd15c' : '#9e52ff'),
+            transparent: true,
+            opacity: 0.25,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          })
+        );
+        hoverRing.rotation.x = -Math.PI / 2;
+        hoverRing.position.y = 0.03;
+        wrap.add(hoverRing);
+
+        // Generous invisible cylinder hitbox for reliable 3D click selection in panoramic overview!
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.05, 1.05, 2.75, 10),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.y = 1.35;
+        hitMesh.userData.lobbyGodId = godId;
+        wrap.add(hitMesh);
+
+        this.group.add(wrap);
+        entry = {
+          id: godId,
+          group: wrap,
+          model,
+          spot,
+          hoverRing,
+          hitMesh,
+          stateKey,
+          unlocked,
+          phase: GOD_IDS.indexOf(godId) * 0.85,
+        };
+        this.godNpcs.set(godId, entry);
+      }
+
+      // Hide the NPC when the player is actively controlling this God in roaming mode!
+      const isRoamingThis = activeRoamingGodId === godId;
+      entry.group.visible = !isRoamingThis;
+      if (!isRoamingThis) {
+        this.raycastMeshes.push(entry.hitMesh);
+      }
+    }
+  }
+
+  syncPrayerStatue(save) {
+    const st = save.getPrayerStatueState();
+    const key = `${st.unlocked ? 'U' : 'L'}_${st.level}`;
+    if (this.prayerStatueBuiltState === key && this.prayerStatueMesh) return;
+    this.prayerStatueBuiltState = key;
+
+    if (this.prayerStatueMesh) {
+      this.prayerStatueAnchor.remove(this.prayerStatueMesh);
+      this._disposeGroup(this.prayerStatueMesh);
+    }
+    this.prayerStatueMesh = createPrayerStatueMesh(st.unlocked, st.level);
+    this.prayerStatueAnchor.add(this.prayerStatueMesh);
+  }
+
+  syncTowerObelisk(save) {
+    const unlocked = save.hasAnyAscendedGod();
+    if (this.towerObeliskUnlocked === unlocked && this.towerObelisk) return;
+    this.towerObeliskUnlocked = unlocked;
+    if (this.towerObelisk) {
+      this.towerObeliskAnchor.remove(this.towerObelisk);
+      this._disposeGroup(this.towerObelisk);
+    }
+    this.towerObelisk = createTowerObeliskMesh(unlocked);
+    this.towerObeliskAnchor.add(this.towerObelisk);
+  }
+
+  syncDifficultyVisuals(save) {
+    const diff = save.data.difficulty || 'normal';
+    const torment = save.hasAnyAscendedGod() ? (save.data.tormentLevel || 0) : 0;
+    if (this.difficultyPedestal?.mesh?.userData?.applyDifficultyVisual) {
+      this.difficultyPedestal.mesh.userData.applyDifficultyVisual(diff, torment);
+    }
+    // Tint hall braziers subtly to mirror Difficulty / Torment atmosphere!
+    const flameHex = torment > 0 ? 0xff3b6b : diff === 'hard' ? 0xff6200 : 0xff9f1c;
+    for (const b of this.braziers) {
+      if (b.flame?.material) {
+        b.flame.material.color.setHex(flameHex);
+      }
+    }
+  }
+
+  // ==================== GROUND WEAPONS (PRAYER STATUE DROPS) ====================
+  spawnGroundWeapon(weapon, x = this.prayerDropSpot.x, z = this.prayerDropSpot.z) {
+    if (!weapon) return null;
+    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const g = new THREE.Group();
+    g.position.set(x, 0.04, z);
+
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.15, 2.15),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture(rInfo.color),
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    g.add(ring);
+
+    const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
+    wMesh.position.y = 0.85;
+    wMesh.rotation.x = -0.35;
+    wMesh.scale.setScalar(1.15);
+    g.add(wMesh);
+
+    this.group.add(g);
+    const rec = { weapon: { ...weapon }, x, z, mesh: g, wMesh, ring, phase: Math.random() * 6.28 };
+    this.groundWeapons.push(rec);
+    return rec;
+  }
+
+  removeGroundWeapon(gw) {
+    const idx = this.groundWeapons.indexOf(gw);
+    if (idx !== -1) this.groundWeapons.splice(idx, 1);
+    if (gw?.mesh) {
+      this.group.remove(gw.mesh);
+      this._disposeGroup(gw.mesh);
+    }
+  }
+
+  clearGroundWeapons() {
+    for (const gw of this.groundWeapons) {
+      this.group.remove(gw.mesh);
+      this._disposeGroup(gw.mesh);
+    }
+    this.groundWeapons.length = 0;
+  }
+
+  // ==================== SKY LIGHTNING BOLT VFX (FORGER EVOLUTION & PRAYER STATUE) ====================
+  spawnSkyBolt(x, z, colorHex = 0xffd15c, scale = 1.0) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.05, z);
+
+    // Tall incandescent sky-pillar beam
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28 * scale, 0.44 * scale, 18, 10),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    core.position.y = 9.0;
+
+    const outer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75 * scale, 1.12 * scale, 18, 10),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    outer.position.y = 9.0;
+
+    // Jagged crackling bolt shards wrapping the pillar
+    const hexStr = `#${colorHex.toString(16).padStart(6, '0')}`;
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6 * scale, 5.6 * scale),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture(hexStr),
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+
+    g.add(outer, core, ring);
+    this.group.add(g);
+    this.skyBolts.push({ mesh: g, core, outer, ring, life: 0.78, maxLife: 0.78, scale });
+  }
+
+  // ==================== FORGER HAMMER POSE CONTROL ====================
+  setForgerHammerPose(angleRad) {
+    const piv = this.forgerStation?.mesh?.userData?.hammerArmPivot;
+    if (piv) piv.rotation.x = angleRad;
+  }
+
+  getForgerAnvilWorldPos() {
+    if (!this.forgerStation) return { x: this.forgerPos.x, y: 1.3, z: this.forgerPos.z };
+    const local = this.forgerStation.mesh.userData.anvilPosLocal.clone();
+    this.forgerStation.mesh.updateMatrixWorld(true);
+    local.applyMatrix4(this.forgerStation.mesh.matrixWorld);
+    return { x: local.x, y: local.y, z: local.z };
+  }
+
+  // ==================== ARENA COLLISION & LOS INTERFACE ====================
+  resolveEntityCollision(entity, radius = 0.6) {
+    entity.x = clamp(entity.x, this.bounds.minX + radius, this.bounds.maxX - radius);
+    entity.z = clamp(entity.z, this.bounds.minZ + radius, this.bounds.maxZ - radius);
+
+    for (const c of this.colliders) {
+      const dx = entity.x - c.x;
+      const dz = entity.z - c.z;
+      const minD = c.r + radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD * minD) {
+        const d = Math.sqrt(d2) || 0.001;
+        entity.x = c.x + (dx / d) * minD;
+        entity.z = c.z + (dz / d) * minD;
+      }
+    }
+  }
+
+  checkProjectileWallHit(x, z, radius = 0.16) {
+    if (
+      x <= this.bounds.minX + radius ||
+      x >= this.bounds.maxX - radius ||
+      z <= this.bounds.minZ + radius ||
+      z >= this.bounds.maxZ - radius
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  projectileHitsWall(x, z, radius = 0.16) {
+    return this.checkProjectileWallHit(x, z, radius);
+  }
+
+  isInsideBush() {
+    return false;
+  }
+
+  isPointInBush() {
+    return false;
+  }
+
+  hasLineOfSight() {
+    return true;
+  }
+
+  // ==================== UPDATE ANIMATIONS ====================
+  update(dt, game, isForgerCinematic = false) {
+    this.time += dt;
+    const t = this.time;
+
+    // 1) Flicker braziers
+    for (const b of this.braziers) {
+      if (!b.flame) continue;
+      const s = 0.88 + Math.sin(t * 11 + b.phase) * 0.16;
+      b.flame.scale.set(0.95 + Math.cos(t * 9 + b.phase) * 0.08, s, 0.95);
+      b.flame.rotation.y = t * 1.4 + b.phase;
+    }
+
+    // 2) Drift clouds & bob floating crystals
+    for (const cl of this.clouds) {
+      cl.mesh.position.y = cl.baseY + Math.sin(t * 0.65 + cl.phase) * 0.22;
+      cl.mesh.position.x = cl.baseX + Math.sin(t * 0.25 + cl.phase) * 0.35;
+    }
+    for (const cr of this.floatingCrystals) {
+      cr.mesh.position.y = cr.baseY + Math.sin(t * 1.9 + cr.phase) * 0.06;
+    }
+
+    // 3) Animate Portals, Difficulty Pedestal, Tower Obelisk & Prayer Statue
+    if (this.campaignPortal?.mesh?.userData?.vortex) {
+      this.campaignPortal.mesh.userData.vortex.rotation.z = t * 1.8;
+    }
+    if (this.difficultyPedestal?.mesh?.userData?.flame) {
+      const du = this.difficultyPedestal.mesh.userData;
+      du.flame.position.y = 2.18 + Math.sin(t * 3.8) * 0.08;
+      du.flame.rotation.y = t * 2.1;
+      if (du.halo) du.halo.rotation.z = -t * 1.6;
+      if (du.glow) du.glow.rotation.z = t * 0.4;
+    }
+    if (this.towerObelisk?.userData?.vortex) {
+      this.towerObelisk.userData.vortex.rotation.z = -t * 1.5;
+      this.towerObelisk.userData.vortex.rotation.y = Math.sin(t * 1.2) * 0.35;
+    }
+    if (this.prayerStatueMesh?.userData) {
+      const pu = this.prayerStatueMesh.userData;
+      if (pu.relic) {
+        pu.relic.position.y = 2.38 + Math.sin(t * 2.6) * 0.10;
+        pu.relic.rotation.y = t * 1.7;
+      }
+      if (pu.ringA) pu.ringA.rotation.z = t * 1.1;
+      if (pu.ringB) pu.ringB.rotation.z = -t * 1.35;
+      if (pu.solarHalo) pu.solarHalo.rotation.z = t * 0.9;
+      if (pu.glow) pu.glow.rotation.z = t * 0.35;
+      if (pu.flames) {
+        pu.flames.forEach((f, idx) => {
+          if (f) f.scale.y = 0.85 + Math.sin(t * 11 + idx * 2) * 0.16;
+        });
+      }
+    }
+
+    // 4) Forger gentle idle hammer sway (when NOT in evolution cinematic)
+    if (this.forgerStation && !isForgerCinematic) {
+      const piv = this.forgerStation.mesh.userData.hammerArmPivot;
+      if (piv) piv.rotation.x = -0.35 + Math.sin(t * 2.4) * 0.12;
+      if (this.forgerStation.forgeCircle) this.forgerStation.forgeCircle.rotation.z = t * 0.55;
+      if (this.forgerStation.mesh.userData.glow) this.forgerStation.mesh.userData.glow.rotation.z = -t * 0.3;
+    }
+
+    // 5) Merchant gentle bob + side arch veil shimmer
+    if (this.merchantNpc?.mesh) {
+      this.merchantNpc.mesh.position.y = 0.03 + Math.sin(t * 2.2) * 0.03;
+    }
+    if (this.archGarden?.mesh?.userData?.veil) {
+      this.archGarden.mesh.userData.veil.material.opacity = 0.18 + Math.sin(t * 2.2) * 0.06;
+    }
+    if (this.archGallery?.mesh?.userData?.veil) {
+      this.archGallery.mesh.userData.veil.material.opacity = 0.18 + Math.cos(t * 2.2) * 0.06;
+    }
+
+    // 6) Animate all visible God NPCs in their Pantheon spots
+    for (const entry of this.godNpcs.values()) {
+      if (!entry.group.visible) continue;
+      const isHovered = this.hoveredGodId === entry.id || this.focusedGodId === entry.id;
+      if (entry.hoverRing) {
+        entry.hoverRing.rotation.z = t * (isHovered ? 1.8 : 0.45);
+        entry.hoverRing.material.opacity = isHovered ? 0.92 : 0.26;
+        const sc = isHovered ? 1.15 + Math.sin(t * 6) * 0.06 : 1.0;
+        entry.hoverRing.scale.setScalar(sc);
+      }
+      if (entry.model.lockedStatue) {
+        if (entry.model.group.userData.sealRing) {
+          entry.model.group.userData.sealRing.rotation.z = -t * 0.55;
+        }
+      } else {
+        if (entry.model.bodyGroup) {
+          entry.model.bodyGroup.position.y = Math.sin(t * 2.6 + entry.phase) * 0.045;
+        }
+        if (entry.model.ascendedHalo) {
+          entry.model.ascendedHalo.rotation.z = t * 1.4;
+        }
+        if (entry.model.runeOrbGroup) {
+          entry.model.runeOrbGroup.rotation.y = t * 2.2;
+          entry.model.runeOrbGroup.position.y = 1.98 + Math.sin(t * 3.1) * 0.07;
+        }
+        if (entry.model.runeOrbGroup2 && entry.model.runeOrbGroup2.visible) {
+          entry.model.runeOrbGroup2.rotation.y = -t * 2.4;
+          entry.model.runeOrbGroup2.position.y = 1.98 + Math.cos(t * 3.1) * 0.07;
+        }
+      }
+    }
+
+    if (this.nyxClone?.bodyGroup) {
+      this.nyxClone.bodyGroup.position.y = Math.sin(t * 3.2 + 1.1) * 0.05;
+    }
+
+    // 7) Animate ground weapons dropped by Prayer Statue
+    for (const gw of this.groundWeapons) {
+      gw.wMesh.rotation.y = t * 1.8 + gw.phase;
+      gw.wMesh.position.y = 0.86 + Math.sin(t * 3.2 + gw.phase) * 0.12;
+      gw.ring.rotation.z = -t * 0.9;
+    }
+
+    // 8) Update Training Golem
+    if (this.trainingDummy) {
+      this.trainingDummy.update(dt, t, this, game);
+    }
+
+    // 9) Update transient Sky Lightning Bolts
+    for (let i = this.skyBolts.length - 1; i >= 0; i--) {
+      const sb = this.skyBolts[i];
+      sb.life -= dt;
+      const ratio = Math.max(0, sb.life / sb.maxLife);
+      sb.core.material.opacity = ratio * 0.96;
+      sb.outer.material.opacity = ratio * 0.65;
+      sb.core.scale.set(0.5 + ratio * 0.7, 1, 0.5 + ratio * 0.7);
+      sb.outer.scale.set(0.6 + (1 - ratio) * 0.9, 1, 0.6 + (1 - ratio) * 0.9);
+      sb.ring.material.opacity = ratio;
+      sb.ring.scale.setScalar(1.0 + (1 - ratio) * 0.7);
+      sb.ring.rotation.z += dt * 4.2;
+      if (sb.life <= 0) {
+        this.group.remove(sb.mesh);
+        this._disposeGroup(sb.mesh);
+        this.skyBolts.splice(i, 1);
+      }
+    }
+  }
+
+  _disposeGroup(obj) {
+    obj.traverse((child) => {
+      if (child.isMesh || child.isSprite) {
+        if (child.material && !Array.isArray(child.material)) {
+          if (child.material.map && child.isSprite) child.material.map.dispose?.();
+          child.material.dispose?.();
+        }
+      }
+    });
+  }
+}

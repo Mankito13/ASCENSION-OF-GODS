@@ -3,6 +3,8 @@
 export const GAME_STATES = {
   TITLE: 'TITLE',
   SANCTUARY: 'SANCTUARY',
+  LOBBY: 'LOBBY',
+  LOBBY_MODAL: 'LOBBY_MODAL',
   PLAYING: 'PLAYING',
   CHEST_MODAL: 'CHEST_MODAL',
   BLESSING_MODAL: 'BLESSING_MODAL',
@@ -202,5 +204,21 @@ export const OPPOSITE_DIR = {
   S: 'N',
   E: 'W',
   W: 'E',
+};
+
+// Prayer Statue (Estatua de la Plegaria) in the Pantheon Lobby:
+// 1 Unlock (Base = 100% Common) + 5 Upgrade Levels (all paid in Divine Essence ◈).
+// Legendary weapons unlock exclusively at Lv.5 with an exact 2% drop chance!
+export const PRAYER_STATUE_CONFIG = {
+  UNLOCK_COST: 100,
+  MAX_LEVEL: 5,
+  LEVELS: [
+    { level: 0, label: 'Base',    upgradeCost: 100, rates: { common: 100, rare: 0,  epic: 0,  legendary: 0 } },
+    { level: 1, label: 'Nivel 1', upgradeCost: 140, rates: { common: 80,  rare: 20, epic: 0,  legendary: 0 } },
+    { level: 2, label: 'Nivel 2', upgradeCost: 200, rates: { common: 62,  rare: 33, epic: 5,  legendary: 0 } },
+    { level: 3, label: 'Nivel 3', upgradeCost: 280, rates: { common: 48,  rare: 40, epic: 12, legendary: 0 } },
+    { level: 4, label: 'Nivel 4', upgradeCost: 380, rates: { common: 36,  rare: 44, epic: 20, legendary: 0 } },
+    { level: 5, label: 'Nivel 5', upgradeCost: 500, rates: { common: 28,  rare: 44, epic: 26, legendary: 2 } },
+  ],
 };
 

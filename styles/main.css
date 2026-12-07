@@ -2830,3 +2830,480 @@ kbd {
     flex-wrap: wrap;
   }
 }
+
+/* ==================== PLAYABLE 3D PANTHEON LOBBY ==================== */
+
+.screen-lobby {
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 20px 16px;
+  pointer-events: none;
+  z-index: 16;
+}
+.screen-lobby.active {
+  display: flex;
+}
+
+.lobby-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.lobby-top-left,
+.lobby-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.lobby-hall-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(18, 36, 44, 0.90);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+}
+.lobby-hall-icon {
+  font-size: 1rem;
+}
+
+.lobby-diff-tag {
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(99, 230, 190, 0.20);
+  border: 1.5px solid rgba(99, 230, 190, 0.55);
+  color: var(--mint);
+}
+.lobby-diff-tag.hard {
+  background: rgba(255, 130, 48, 0.22);
+  border-color: rgba(255, 159, 28, 0.65);
+  color: #ffb74d;
+}
+.lobby-diff-tag.torment {
+  background: rgba(199, 125, 255, 0.24);
+  border-color: rgba(255, 77, 109, 0.7);
+  color: #ff99b6;
+}
+
+.btn-lobby-mini {
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border-radius: 10px;
+  background: rgba(18, 36, 44, 0.92);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--cream);
+}
+.btn-lobby-mini:hover {
+  background: rgba(28, 56, 68, 0.96);
+  color: var(--mint);
+}
+
+/* Sliding Left God Inspection & Level-Up Panel */
+.lobby-god-panel {
+  pointer-events: auto;
+  width: min(372px, calc(100vw - 32px));
+  max-height: calc(100vh - 165px);
+  overflow-y: auto;
+  margin: auto 0;
+  padding: 15px 17px 16px;
+  border-radius: 16px;
+  background: rgba(18, 36, 44, 0.94);
+  border: 3px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink), 0 18px 34px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-xs {
+  width: 30px;
+  height: 30px;
+  font-size: 0.85rem;
+  padding: 0;
+}
+
+.lobby-god-quote {
+  margin: -2px 0 4px;
+  font-size: 0.80rem;
+  font-style: italic;
+  color: #ffe9b8;
+  opacity: 0.92;
+}
+
+.lobby-prog-strip {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-full-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.lobby-forger-hint {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 183, 3, 0.16);
+  border: 2px solid rgba(255, 193, 78, 0.62);
+  color: #ffe69e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.lobby-forger-hint.ascended {
+  background: rgba(99, 230, 190, 0.15);
+  border-color: rgba(99, 230, 190, 0.58);
+  color: var(--mint);
+}
+
+/* Panoramic Overview Footer */
+.lobby-overview-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  margin-top: auto;
+}
+
+.lobby-overview-hint {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(18, 36, 44, 0.88);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--cream);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Reused HUD in Lobby Roaming Mode (hides dungeon vitals/minimap, keeps Weapon/Ability dock + Card + [E]) */
+.hud-overlay.lobby-mode .hud-top-left,
+.hud-overlay.lobby-mode .hud-top-center,
+.hud-overlay.lobby-mode .hud-top-right {
+  display: none !important;
+}
+
+/* ==================== LOBBY STATION MODALS ==================== */
+
+.lobby-modal {
+  width: min(640px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.forger-eyebrow {
+  color: #ffb703 !important;
+}
+
+.forger-god-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(12, 26, 32, 0.72);
+  border: 2px solid rgba(242, 193, 78, 0.36);
+  color: var(--cream);
+  font-size: 0.86rem;
+}
+
+.forger-tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.forger-track-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border-radius: 13px;
+  background: rgba(15, 31, 38, 0.86);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.forger-track-card.ready {
+  border-color: #f2c14e;
+}
+.forger-track-card.done {
+  border-color: var(--mint);
+  opacity: 0.9;
+}
+
+.forger-track-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.forger-track-icon {
+  font-size: 1.55rem;
+}
+.forger-track-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--cream);
+}
+
+.forger-status-pill {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--gold);
+}
+.forger-status-pill.done {
+  color: var(--mint);
+}
+
+.forger-track-desc {
+  margin: 0;
+  font-size: 0.80rem;
+  line-height: 1.4;
+  color: var(--cream-soft);
+  flex: 1;
+}
+
+/* Prayer Statue Modal */
+.prayer-eyebrow {
+  color: var(--mint) !important;
+}
+
+.prayer-locked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(14, 28, 36, 0.82);
+  border: 2px dashed rgba(99, 230, 190, 0.45);
+}
+.prayer-locked-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--cream-soft);
+}
+
+.prayer-unlocked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prayer-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prayer-level-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(242, 193, 78, 0.22);
+  border: 2px solid #f2c14e;
+  color: #ffe69e;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+
+.prayer-uses-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 2px solid rgba(99, 230, 190, 0.55);
+  background: rgba(99, 230, 190, 0.16);
+  color: var(--mint);
+}
+.prayer-uses-pill.used {
+  border-color: rgba(255, 120, 120, 0.48);
+  background: rgba(255, 90, 95, 0.14);
+  color: #ff9c9f;
+}
+
+.prayer-odds-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(12, 24, 30, 0.84);
+  border: 2px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prayer-odds-head {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cream-soft);
+}
+
+.prayer-odds-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.prayer-odd-chip {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(24, 44, 54, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.prayer-odd-chip.common { border-color: rgba(184, 196, 217, 0.55); }
+.prayer-odd-chip.rare { border-color: rgba(76, 201, 240, 0.65); }
+.prayer-odd-chip.epic { border-color: rgba(199, 125, 255, 0.68); }
+.prayer-odd-chip.legendary { border-color: rgba(255, 159, 28, 0.82); }
+.prayer-odd-chip.zero { opacity: 0.42; }
+
+.prayer-odd-label {
+  font-size: 0.70rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--cream-soft);
+}
+.prayer-odd-pct {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--cream);
+}
+
+.prayer-next-preview {
+  font-size: 0.78rem;
+  color: #bceee0;
+  line-height: 1.4;
+}
+
+.prayer-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Difficulty & Torment Pedestal Modal */
+.diff-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.diff-sec-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cream-soft);
+}
+.lobby-diff-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+.lobby-torment-locked {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(14, 28, 36, 0.8);
+  border: 2px dashed rgba(199, 125, 255, 0.45);
+  color: var(--cream-soft);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.torment-stepper-big {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(14, 28, 36, 0.86);
+  border: 2px solid rgba(199, 125, 255, 0.55);
+}
+.torment-big-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+.torment-big-readout strong {
+  font-family: var(--font-display);
+  color: #ffe69e;
+  font-size: 0.96rem;
+}
+.torment-big-readout span {
+  font-size: 0.78rem;
+  color: var(--cream-soft);
+}
+
+/* Chronicles Modal */
+.chronicles-unlocks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(12, 24, 30, 0.82);
+  border: 2px solid var(--ink);
+  font-size: 0.82rem;
+  color: var(--cream);
+}
+
+/* Merchant Lobby Dialogue */
+.merchant-lobby-quote {
+  margin: 4px 0 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(14, 28, 36, 0.86);
+  border: 2px solid rgba(242, 193, 78, 0.52);
+  color: #fff3d1;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .forger-tracks,
+  .prayer-actions-row {
+    grid-template-columns: 1fr;
+  }
+  .prayer-odds-bars {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+

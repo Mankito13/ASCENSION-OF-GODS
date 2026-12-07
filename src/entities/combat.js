@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
-import { PLAYER_CONFIG, TILE_SIZE } from '../core/constants.js';
+import { PLAYER_CONFIG, TILE_SIZE, GAME_STATES } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource } from '../core/geometry.js';
@@ -794,11 +794,11 @@ export class CombatSystem {
         if (!t.isBoss) {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
           if (t.applyKnockback) {
-            t.applyKnockback(Math.cos(ang), Math.sin(ang), knockback * 0.16, this.game.dungeon, this.game);
+            t.applyKnockback(Math.cos(ang), Math.sin(ang), knockback * 0.16, this._getArena(), this.game);
           } else {
             t.x += Math.cos(ang) * knockback * 0.16;
             t.z += Math.sin(ang) * knockback * 0.16;
-            this.game.dungeon.resolveEntityCollision(t, t.radius);
+            this._getArena().resolveEntityCollision(t, t.radius);
           }
         }
       }
@@ -815,21 +815,21 @@ export class CombatSystem {
       }
     }
 
-    for (const cr of this.game.dungeon.crates) {
+    for (const cr of this._getArena().crates) {
       if (!cr.alive) continue;
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, cr.x, cr.z, cr.radius)) {
         this.damageCrate(cr, dmg);
       }
     }
 
-    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+    for (const tr of this._getArena().trapManager.getDestructibleTraps()) {
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, tr.x, tr.z, tr.radius)) {
-        this.game.dungeon.trapManager.damageTrap(tr, dmg, this.game);
+        this._getArena().trapManager.damageTrap(tr, dmg, this.game);
       }
     }
     this.hitAlchemionRunesInCone(player.x, player.z, aimAngle, range, halfArc, true);
 
-    const st = this.game.dungeon.destructibleStructure;
+    const st = this._getArena().destructibleStructure;
     if (st && st.alive && isPointInCone(player.x, player.z, aimAngle, range, halfArc, st.x, st.z, st.radius)) {
       this.damageStructure(st, dmg);
     }
@@ -930,11 +930,11 @@ export class CombatSystem {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
           const distKb = weapon.knockback * 0.18 * (fromClone ? 0.65 : 1.0);
           if (t.applyKnockback) {
-            t.applyKnockback(Math.cos(ang), Math.sin(ang), distKb, this.game.dungeon, this.game);
+            t.applyKnockback(Math.cos(ang), Math.sin(ang), distKb, this._getArena(), this.game);
           } else {
             t.x += Math.cos(ang) * distKb;
             t.z += Math.sin(ang) * distKb;
-            this.game.dungeon.resolveEntityCollision(t, t.radius);
+            this._getArena().resolveEntityCollision(t, t.radius);
           }
         }
       }
@@ -956,7 +956,7 @@ export class CombatSystem {
     }
 
     // Hit crates inside cone
-    for (const cr of this.game.dungeon.crates) {
+    for (const cr of this._getArena().crates) {
       if (!cr.alive) continue;
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, cr.x, cr.z, cr.radius)) {
         this.damageCrate(cr, baseMeleeDmg);
@@ -964,15 +964,15 @@ export class CombatSystem {
     }
 
     // Hit destructible traps inside cone
-    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+    for (const tr of this._getArena().trapManager.getDestructibleTraps()) {
       if (isPointInCone(player.x, player.z, aimAngle, range, halfArc, tr.x, tr.z, tr.radius)) {
-        this.game.dungeon.trapManager.damageTrap(tr, baseMeleeDmg, this.game);
+        this._getArena().trapManager.damageTrap(tr, baseMeleeDmg, this.game);
       }
     }
     this.hitAlchemionRunesInCone(player.x, player.z, aimAngle, range, halfArc, !fromClone);
 
     // Hit destructible Mana Crystal / Gold Statue structure inside cone
-    const st = this.game.dungeon.destructibleStructure;
+    const st = this._getArena().destructibleStructure;
     if (st && st.alive && isPointInCone(player.x, player.z, aimAngle, range, halfArc, st.x, st.z, st.radius)) {
       this.damageStructure(st, baseMeleeDmg);
     }
@@ -1052,7 +1052,7 @@ export class CombatSystem {
       const d = (i / steps) * length;
       const px = ox + Math.cos(angle) * d;
       const pz = oz + Math.sin(angle) * d;
-      if (this.game.dungeon.projectileHitsWall(px, pz, 0.2)) {
+      if (this._getArena().projectileHitsWall(px, pz, 0.2)) {
         finalLen = d;
         break;
       }
@@ -1148,7 +1148,7 @@ export class CombatSystem {
       }
     }
 
-    for (const cr of this.game.dungeon.crates) {
+    for (const cr of this._getArena().crates) {
       if (!cr.alive) continue;
       const d2 = pointToSegmentDistSq(cr.x, cr.z, ox, oz, endX, endZ);
       if (d2 <= (width * 0.5 + cr.radius) ** 2) {
@@ -1156,15 +1156,15 @@ export class CombatSystem {
       }
     }
 
-    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+    for (const tr of this._getArena().trapManager.getDestructibleTraps()) {
       const d2 = pointToSegmentDistSq(tr.x, tr.z, ox, oz, endX, endZ);
       if (d2 <= (width * 0.5 + tr.radius) ** 2) {
-        this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+        this._getArena().trapManager.damageTrap(tr, damage, this.game);
       }
     }
     this.hitAlchemionRunesOnSegment(ox, oz, endX, endZ, width * 0.5, !fromClone);
 
-    const beamSt = this.game.dungeon.destructibleStructure;
+    const beamSt = this._getArena().destructibleStructure;
     if (beamSt && beamSt.alive) {
       const d2 = pointToSegmentDistSq(beamSt.x, beamSt.z, ox, oz, endX, endZ);
       if (d2 <= (width * 0.5 + beamSt.radius) ** 2) {
@@ -1362,7 +1362,7 @@ export class CombatSystem {
    * off dungeon walls up to `maxBounces` times, piercing enemies, crates, traps & structures along every bounce!
    */
   fireLaserBounceBeam(ox, oz, angle, totalRange, width, maxBounces = 1, damage = 40, weaponRef = null, critChance = 0.22, fromClone = false) {
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const beamHex = weaponRef?.color || 0x00d9ff;
     const critMult = weaponRef?.critMult || 2.0;
     const step = 0.35;
@@ -1501,7 +1501,7 @@ export class CombatSystem {
    * crackling lightning filament, stun, shock stacks, knockback, and optional terminal electromagnetic blast!
    */
   fireRailgunShot(ox, oz, angle, length, width, damage, weaponRef = null, critChance = 0.30, fromClone = false) {
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const railHex = weaponRef?.color || 0x72efdd;
     const trailHex = weaponRef?.trailColor || 0xffffff;
     const critMult = weaponRef?.critMult || 2.25;
@@ -1678,8 +1678,8 @@ export class CombatSystem {
 
     // Hellfire cluster submunitions fanning outward from rocket impact!
     if (p.clusterBombs > 0) {
-      const halfW = ((this.game.dungeon.cols || 15) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
-      const halfH = ((this.game.dungeon.rows || 11) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
+      const halfW = ((this._getArena().cols || 15) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
+      const halfH = ((this._getArena().rows || 11) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
       const clusterKb = p.clusterKnockback || p.weaponRef?.clusterKnockback || 2.2;
       for (let c = 0; c < p.clusterBombs; c++) {
         const ang = (c / p.clusterBombs) * Math.PI * 2 + randRange(-0.25, 0.25);
@@ -1829,7 +1829,7 @@ export class CombatSystem {
     this.game.addShake(fromClone ? 0.14 : radius > 3.5 ? 0.52 : 0.28);
 
     const effBurn = applyBurnDuration > 0 ? applyBurnDuration : leavesEmbers ? 3.5 : 0;
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const playerPoisoned = !isEnemy && !hitsAll && !fromClone && (player?.poisonTimer || 0) > 0;
 
     if (isEnemy || hitsAll) {
@@ -2317,7 +2317,7 @@ export class CombatSystem {
     ascended = false,
     critChance = 0.14,
   }) {
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
     const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
     const pos = {
@@ -2492,7 +2492,7 @@ export class CombatSystem {
     ascended = false,
     critChance = 0.14,
   }) {
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
     const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
     const pos = {
@@ -3094,7 +3094,7 @@ export class CombatSystem {
     this.spawnParticles(hitX, 0.85, hitZ, pal, 8, 4.8, 0.88);
 
     const player = this.game.player;
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const splashKb = (p.weaponRef?.blastKnockback || 0.3) * (p.fromClone ? 0.65 : 1.0);
     const vSpd = Math.hypot(p.vx || 0, p.vz || 0);
     const shotDirX = vSpd > 0.01 ? p.vx / vSpd : 1;
@@ -3312,7 +3312,7 @@ export class CombatSystem {
       } else if (roll < 0.96) {
         this.spawnPickup(crate.x, crate.z, 'hp', 1);
       } else {
-        this.game.dungeon.spawnChest(crate.x, crate.z, false);
+        this._getArena().spawnChest(crate.x, crate.z, false);
         this.game.spawnFloatingText(crate.x, 1.8, crate.z, '¡COFRE OCULTO!', 'crit');
       }
     }
@@ -3351,8 +3351,8 @@ export class CombatSystem {
       if (ud.halo) ud.halo.visible = false;
       if (ud.hpBg) ud.hpBg.visible = false;
       if (ud.glow) ud.glow.material.opacity = 0.14;
-      if (this.game.dungeon.roomNode) {
-        this.game.dungeon.roomNode.structureData = { kind: struct.kind, alive: false };
+      if (this._getArena().roomNode) {
+        this._getArena().roomNode.structureData = { kind: struct.kind, alive: false };
       }
 
       this.game.sound.playCrateBreak();
@@ -3397,8 +3397,16 @@ export class CombatSystem {
     return false;
   }
 
+  _getArena() {
+    return this.game.getActiveArena ? this.game.getActiveArena() : this.game.dungeon;
+  }
+
   _getAllLivingTargets() {
     const list = [];
+    if (this.game.state === GAME_STATES.LOBBY && this.game.lobby?.trainingDummy?.alive) {
+      list.push(this.game.lobby.trainingDummy);
+      return list;
+    }
     for (const e of this.game.enemyManager.enemies) {
       if (e.alive) list.push(e);
     }
@@ -3671,7 +3679,7 @@ export class CombatSystem {
 
     const targets = this._getAllLivingTargets();
     const struckTargets = new Set();
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
 
     // 1) Primary sky-bolt area impact
     for (const t of targets) {
@@ -3693,18 +3701,18 @@ export class CombatSystem {
     }
 
     // Crates, destructible traps & Mana/Gold structures
-    for (const cr of this.game.dungeon.crates) {
+    for (const cr of this._getArena().crates) {
       if (cr.alive && dist2D(x, z, cr.x, cr.z) <= radius + cr.radius) {
         this.damageCrate(cr, damage);
       }
     }
-    for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+    for (const tr of this._getArena().trapManager.getDestructibleTraps()) {
       if (tr.alive && dist2D(x, z, tr.x, tr.z) <= radius + tr.radius) {
-        this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+        this._getArena().trapManager.damageTrap(tr, damage, this.game);
       }
     }
     this.hitAlchemionRunesInRadius(x, z, radius, !fromClone && !hitsAll);
-    const st = this.game.dungeon.destructibleStructure;
+    const st = this._getArena().destructibleStructure;
     if (st && st.alive && dist2D(x, z, st.x, st.z) <= radius + st.radius) {
       this.damageStructure(st, damage);
     }
@@ -3829,15 +3837,15 @@ export class CombatSystem {
       this.game.sound.playThunderStrike(true);
       this.game.addShake(0.36);
 
-      for (const cr of this.game.dungeon.crates) {
+      for (const cr of this._getArena().crates) {
         if (cr.alive && dist2D(tx, tz, cr.x, cr.z) <= 2.8 + cr.radius) this.damageCrate(cr, damage);
       }
-      for (const tr of this.game.dungeon.trapManager.getDestructibleTraps()) {
+      for (const tr of this._getArena().trapManager.getDestructibleTraps()) {
         if (tr.alive && dist2D(tx, tz, tr.x, tr.z) <= 2.8 + tr.radius) {
-          this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
+          this._getArena().trapManager.damageTrap(tr, damage, this.game);
         }
       }
-      const st = this.game.dungeon.destructibleStructure;
+      const st = this._getArena().destructibleStructure;
       if (st && st.alive && dist2D(tx, tz, st.x, st.z) <= 3.0 + st.radius) {
         this.damageStructure(st, damage);
       }
@@ -3985,7 +3993,7 @@ export class CombatSystem {
           ]
         : [activeWeapon];
 
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const perpAngle = player.facingAngle + Math.PI / 2;
     const fxHex = ascended ? 0xffe27a : 0x2ce8c2;
     const spawned = [];
@@ -4413,7 +4421,7 @@ export class CombatSystem {
     if (this.clones.length === 0) return;
 
     const player = this.game.player;
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const targets = this._getAllLivingTargets();
 
     for (let i = this.clones.length - 1; i >= 0; i--) {
@@ -4694,7 +4702,7 @@ export class CombatSystem {
 
   _updateProjectiles(dt) {
     const active = this.projectilePool.active;
-    const dungeon = this.game.dungeon;
+    const dungeon = this._getArena();
     const player = this.game.player;
     const targets = this._getAllLivingTargets();
 

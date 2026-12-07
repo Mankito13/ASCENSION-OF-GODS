@@ -10,16 +10,16 @@ Cada uno de los 8 dioses guarda su progreso individual en `localStorage` bajo el
 
 ### Costes en Esencia Divina (`UPGRADE_COSTS`)
 
-| Hito | Coste | Requisito previo | Efecto principal |
+| Hito | Coste | Requisito previo | Lugar y Efecto principal |
 |---|---:|---|---|
-| Nivel 1 → **Nivel 2** | `80 ◈` | Ninguno | Aumento de Vida, Escudo, Maná, Velocidad, Crítico y Habilidad. |
-| Nivel 2 → **Nivel 3** | `140 ◈` | Nivel 2 | Aumento general de estadísticas y recarga más rápida. |
-| Nivel 3 → **Nivel 4** | `220 ◈` | Nivel 3 | **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
-| Nivel 4 → **Nivel 5** | `320 ◈` | Nivel 4 | Estadísticas máximas base y desbloqueo de la Forja de Arma. |
-| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | Evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias, mecánica adicional y coste equilibrado de **`2–4 ✦` de maná** por disparo; las armas base Nv. 1–4 permanecen a `0 ✦`). |
-| **Ascensión Suprema** | `520 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | Desbloquea la **Forma Divina** del dios: nuevo aspecto 3D con corona/halo giratorio acorde al arma, bonificaciones de estadísticas y aspecto mejorado en disparos y habilidad. |
+| Nivel 1 → **Nivel 2** | `80 ◈` | Ninguno | **Ficha del Dios en el Salón**: aumento de Vida, Escudo, Maná, Velocidad, Crítico y Habilidad. |
+| Nivel 2 → **Nivel 3** | `140 ◈` | Nivel 2 | **Ficha del Dios en el Salón**: aumento general de estadísticas y recarga más rápida. |
+| Nivel 3 → **Nivel 4** | `220 ◈` | Nivel 3 | **Ficha del Dios en el Salón**: **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
+| Nivel 4 → **Nivel 5** | `320 ◈` | Nivel 4 | **Ficha del Dios en el Salón**: estadísticas máximas base y habilita el aviso `"🔨 Visita al Forjador Supremo en el Salón"`. |
+| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de golpe en el yunque + rayo celestial del color del arma; evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias, mecánica adicional y coste equilibrado de **`2–4 ✦`**; las armas base Nv. 1–4 permanecen a `0 ✦`). |
+| **Ascensión Suprema** | `520 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de yunque + rayo dorado supremo; desbloquea la **Forma Divina** del dios (armadura/corona/halo giratorio en tiempo real, bonificaciones de estadísticas y disparos/habilidades dorados). |
 
-> **Regla estricta de desbloqueo**: La Ascensión Suprema permanece oculta por debajo de Nivel 5, aparece **bloqueada** en Nivel 5 si aún no se ha forjado el arma, y únicamente puede comprarse tras forjar el arma de Nivel 5 (`canAscendGod` y `ascendGod` en `src/core/storage.js`). Si en combate te quedas sin maná usando un arma forjada Nv. 5, el dios ejecuta automáticamente un **golpe cuerpo a cuerpo de emergencia gratuito (`0 ✦`)**.
+> **Regla estricta de desbloqueo y Forja Física**: Los niveles `1 → 5` se adquieren desde la ficha del Dios en **El Gran Salón del Panteón**. Una vez alcanzado Nivel 5, la ficha muestra el aviso obligatorio **`🔨 Visita al Forjador Supremo en el Salón`**: tanto la **Forja de Arma Nv. 5** como la **Ascensión Suprema** se realizan caminando hasta la **Estación de Forja** para presenciar la cinemática del yunque y el rayo celestial que reconstruye el modelo 3D en vivo (`player.rebuildForProgress`). La Ascensión Suprema exige tener el Arma Nv. 5 forjada (`canAscendGod` y `ascendGod` en `src/core/storage.js`). Si en combate te quedas sin maná usando un arma forjada Nv. 5, el dios ejecuta automáticamente un **golpe cuerpo a cuerpo de emergencia gratuito (`0 ✦`)**.
 
 ---
 
@@ -179,7 +179,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 ---
 
 ### 8) ALCHEMION — *Alquimista Rúnico* (`alchemion`) · 🔒 *Dios Secreto Desbloqueable*
-- **Requisito exclusivo de desbloqueo**: **ALCHEMION comienza bloqueado (`🔒`)** en el Santuario (puede inspeccionarse en el diorama 3D junto a su lista de progreso en vivo, pero no puede lanzarse a incursiones ni mejorarse hasta liberarlo). Para desbloquearlo permanentemente (`progression.alchemionUnlocked = true`) debes:
+- **Requisito exclusivo de desbloqueo**: **ALCHEMION comienza bloqueado (`🔒`)** en **El Gran Salón del Panteón**, representado como una **estatua de piedra alquímica sellada** (`createLockedAlchemionStatueMesh`) en su puesto (puede inspeccionarse junto a su lista de requisitos en vivo, pero no puede elegirse ni mejorarse hasta liberarlo). Para desbloquearlo permanentemente (`progression.alchemionUnlocked = true`) debes:
   1. Completar la Campaña en **Normal** (`3-3`).
   2. Completar la Campaña en **Difícil** (`3-3`) — esto desbloquea el **Bioma Secreto Tier 4 (*El Crisol Fracturado*)**.
   3. Cruzar la **⚗️ Grieta del Crisol** tras `3-3` (o llegar al Piso `12` de la Torre Infinita) y derrotar a **PRISMA-ALCHEMOS, Arquitecto del Crisol (`4-3`)**.

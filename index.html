@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261207d" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261207e" />
   <script type="importmap">
     {
       "imports": {
@@ -176,6 +176,112 @@
             <span id="btn-start-run-label">⚔ INICIAR INCURSIÓN</span>
           </button>
         </div>
+      </footer>
+    </section>
+
+    <!-- PLAYABLE 3D PANTHEON LOBBY OVERLAY ("EL GRAN SALÓN DEL PANTEÓN") -->
+    <section id="screen-lobby" class="screen screen-lobby">
+      <header class="lobby-header">
+        <div class="lobby-top-left">
+          <button id="btn-lobby-back" class="btn btn-square" title="Volver al título">‹</button>
+          <div class="lobby-hall-pill">
+            <span class="lobby-hall-icon">🏛</span>
+            <strong id="lobby-hall-title">GRAN SALÓN DEL PANTEÓN</strong>
+            <span id="lobby-diff-pill" class="lobby-diff-tag">NORMAL</span>
+          </div>
+          <button id="btn-lobby-my-god" class="btn btn-ghost btn-lobby-mini hidden" title="Ver ficha y subir nivel de tu dios actual">
+            ⬆ Mi Dios
+          </button>
+          <button id="btn-lobby-overview" class="btn btn-ghost btn-lobby-mini hidden" title="Volver a vista panorámica para elegir otro Dios">
+            👥 Cambiar Dios
+          </button>
+        </div>
+
+        <div class="lobby-top-right">
+          <div class="essence-pill" title="Esencia Divina disponible">
+            <span class="essence-icon">◈</span>
+            <span id="lobby-essence">0</span>
+            <span class="essence-label">ESENCIA</span>
+          </div>
+          <button id="btn-lobby-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
+        </div>
+      </header>
+
+      <!-- Left Sliding God Inspection & Level-Up Panel (Overview click or Roaming inspect) -->
+      <aside id="lobby-god-panel" class="lobby-god-panel hidden">
+        <div class="lobby-panel-top">
+          <div class="choose-eyebrow">
+            <span class="eyebrow-line"></span>
+            <span id="lobby-panel-eyebrow">SELECCIÓN DEL PANTEÓN</span>
+          </div>
+          <button id="btn-lobby-panel-close" class="btn btn-square btn-xs" title="Cerrar panel">✕</button>
+        </div>
+
+        <div class="god-title-row">
+          <h2 id="lobby-god-name" class="god-display-name">KRONAR</h2>
+          <div class="stage-level-badge">
+            <span>NV</span>
+            <strong id="lobby-god-level">1 / 5</strong>
+          </div>
+        </div>
+        <div id="lobby-god-role" class="god-role-sub">Vanguardia de Piedra</div>
+        <p id="lobby-god-quote" class="lobby-god-quote">«¿Listo para partir piedra y titanes?»</p>
+
+        <div id="lobby-inspector-stats" class="stat-bars"></div>
+
+        <div class="kit-lines">
+          <p class="kit-line">
+            <strong class="kit-lead">Ataque.</strong>
+            <span id="lobby-kit-weapon-name" class="kit-inline-title"></span> —
+            <span id="lobby-kit-weapon-desc"></span>
+            <span id="lobby-kit-weapon-lv5" class="kit-sub-bonus"></span>
+          </p>
+          <p class="kit-line">
+            <strong class="kit-lead">Súper.</strong>
+            <span id="lobby-kit-ability-name" class="kit-inline-title"></span> —
+            <span id="lobby-kit-ability-desc"></span>
+            <span id="lobby-kit-ability-lv4" class="kit-sub-bonus"></span>
+          </p>
+          <p class="kit-line">
+            <strong class="kit-lead">Pasiva.</strong>
+            <span id="lobby-kit-passive-name" class="kit-inline-title"></span> —
+            <span id="lobby-kit-passive-desc"></span>
+          </p>
+        </div>
+
+        <div class="progression-strip lobby-prog-strip">
+          <div class="prog-header">
+            <span class="prog-title">PROGRESIÓN</span>
+            <span id="lobby-prog-tier-tag" class="tier-tag">Nivel 1</span>
+          </div>
+          <div id="lobby-prog-milestones" class="prog-milestones"></div>
+
+          <button id="btn-lobby-upgrade-god" class="btn btn-upgrade lobby-full-btn">
+            <span id="lobby-upgrade-god-text">Subir a Nv.2</span>
+            <span id="lobby-upgrade-god-cost" class="cost-chip">◈ 80</span>
+          </button>
+
+          <!-- Mandatory direction to Supreme Forger for Lv.5 Weapon Forge & Supreme Ascension -->
+          <div id="lobby-forger-hint" class="lobby-forger-hint hidden"></div>
+
+          <div id="lobby-god-lock-panel" class="god-lock-panel hidden">
+            <div class="god-lock-title">🔒 DIOS SECRETO BLOQUEADO</div>
+            <p class="god-lock-sub">Supera el Bioma Tier 4 (<strong>El Crisol Fracturado</strong>) para liberar a ALCHEMION:</p>
+            <ul id="lobby-god-lock-checklist" class="god-lock-checklist"></ul>
+          </div>
+        </div>
+
+        <button id="btn-lobby-select-god" class="btn btn-primary btn-launch lobby-full-btn">
+          <span id="lobby-select-god-label">⚔ ELEGIR DIOS Y CAMINAR</span>
+        </button>
+      </aside>
+
+      <!-- Panoramic Overview Bottom Roster Bar (hidden once walking in the Hall) -->
+      <footer id="lobby-overview-footer" class="lobby-overview-footer">
+        <div class="lobby-overview-hint">
+          ✨ Haz clic sobre cualquier Dios en el Salón o elígelo abajo para caminar con él · <kbd>WASD</kbd> Mover · <kbd>E</kbd> Interactuar
+        </div>
+        <div id="lobby-god-tabs" class="god-roster-tabs" role="tablist" aria-label="Dioses del Panteón"></div>
       </footer>
     </section>
 
@@ -424,7 +530,7 @@
         <div class="pause-actions">
           <button id="btn-pause-resume" class="btn btn-primary">Continuar [Esc]</button>
           <button id="btn-pause-restart" class="btn btn-secondary">Reiniciar Incursión</button>
-          <button id="btn-pause-sanctuary" class="btn btn-ghost">Volver al Santuario</button>
+          <button id="btn-pause-sanctuary" class="btn btn-ghost">Volver al Salón</button>
         </div>
       </div>
     </div>
@@ -449,7 +555,169 @@
 
         <div class="endgame-actions">
           <button id="btn-endgame-retry" class="btn btn-primary">Reintentar Incursión</button>
-          <button id="btn-endgame-sanctuary" class="btn btn-secondary">Volver al Santuario</button>
+          <button id="btn-endgame-sanctuary" class="btn btn-secondary">Volver al Salón</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 1: SUPREME FORGER STATION (WEAPON LV.5 FORGE & SUPREME ASCENSION) -->
+    <div id="modal-forger" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal forger-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow forger-eyebrow">🔨 ESTACIÓN DE FORJA SUPREMA 🔨</span>
+          <h2>EL FORJADOR SUPREMO DE LOS DIOSES</h2>
+          <p id="forger-modal-sub" class="chest-drop-note">Forja la reliquia Nv.5 y la Armadura Suprema en el Yunque del Olimpo.</p>
+        </div>
+        <div id="forger-god-summary" class="forger-god-summary"></div>
+        <div class="forger-tracks">
+          <div id="forger-card-weapon" class="forger-track-card">
+            <div class="forger-track-head">
+              <span class="forger-track-icon">⚔️</span>
+              <div>
+                <h3>Evolución del Arma (Nv. 5)</h3>
+                <span id="forger-weapon-status" class="forger-status-pill">Requiere Nv. 5</span>
+              </div>
+            </div>
+            <p id="forger-weapon-desc" class="forger-track-desc"></p>
+            <button id="btn-forger-weapon" class="btn btn-forge lobby-full-btn">
+              <span id="btn-forger-weapon-text">🔨 Golpear Yunque · Forjar Arma</span>
+              <span class="cost-chip">◈ 360</span>
+            </button>
+          </div>
+
+          <div id="forger-card-ascend" class="forger-track-card">
+            <div class="forger-track-head">
+              <span class="forger-track-icon">👑</span>
+              <div>
+                <h3>Armadura · Ascensión Suprema</h3>
+                <span id="forger-ascend-status" class="forger-status-pill">Requiere Arma Forjada</span>
+              </div>
+            </div>
+            <p id="forger-ascend-desc" class="forger-track-desc"></p>
+            <button id="btn-forger-ascend" class="btn btn-ascend lobby-full-btn">
+              <span id="btn-forger-ascend-text">⚡ Forjar Forma Suprema</span>
+              <span class="cost-chip">◈ 520</span>
+            </button>
+          </div>
+        </div>
+        <div class="altar-modal-actions">
+          <button id="btn-forger-close" class="btn btn-ghost">Salir de la Forja [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 2: PRAYER STATUE (UNLOCK + 5 UPGRADE LEVELS + FREE 1x PRE-RUN WEAPON PRAYER) -->
+    <div id="modal-prayer" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal prayer-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow prayer-eyebrow">🗿 ALTAR DE INVOCACIÓN DEL OLIMPO 🗿</span>
+          <h2 id="prayer-modal-title">ESTATUA DE LA PLEGARIA</h2>
+          <p id="prayer-modal-sub" class="chest-drop-note">Invoca un rayo celestial para generar 1 arma aleatoria (entre las 64 existentes) antes de tu incursión.</p>
+        </div>
+
+        <div id="prayer-locked-box" class="prayer-locked-box hidden">
+          <p class="prayer-locked-text">
+            La estatua se encuentra sellada en piedra antigua. Restáurala con <strong>Esencia Divina (◈)</strong> para habilitar plegarias de armas y <strong>5 niveles de mejora</strong> (hasta desbloquear armas <strong>Legendarias 2%</strong> en Nivel 5).
+          </p>
+          <button id="btn-prayer-unlock" class="btn btn-primary lobby-full-btn">
+            <span>🗿 Desbloquear Estatua (Base · 100% Común)</span>
+            <span class="cost-chip">◈ 100</span>
+          </button>
+        </div>
+
+        <div id="prayer-unlocked-box" class="prayer-unlocked-box hidden">
+          <div class="prayer-level-row">
+            <span id="prayer-level-badge" class="prayer-level-pill">BASE (NV. 0 / 5)</span>
+            <span id="prayer-uses-badge" class="prayer-uses-pill ready">✦ Plegaria lista (1× gratis)</span>
+          </div>
+
+          <div class="prayer-odds-box">
+            <div class="prayer-odds-head">PROBABILIDADES ACTUALES (64 ARMAS)</div>
+            <div id="prayer-odds-bars" class="prayer-odds-bars"></div>
+            <div id="prayer-next-preview" class="prayer-next-preview"></div>
+          </div>
+
+          <div class="prayer-actions-row">
+            <button id="btn-prayer-cast" class="btn btn-primary">
+              <span>⚡ Hacer Plegaria (Gratis · 1×/Run)</span>
+            </button>
+            <button id="btn-prayer-upgrade" class="btn btn-upgrade">
+              <span id="btn-prayer-upgrade-text">⬆ Mejorar a Nivel 1</span>
+              <span id="btn-prayer-upgrade-cost" class="cost-chip">◈ 140</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="altar-modal-actions">
+          <button id="btn-prayer-close" class="btn btn-ghost">Cerrar [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 3: DIFFICULTY & TORMENT PEDESTAL -->
+    <div id="modal-difficulty" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal diff-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow">🔥 PEDESTAL DEL DESAFÍO 🔥</span>
+          <h2>DIFICULTAD Y TORMENTO</h2>
+          <p class="chest-drop-note">Ajusta la intensidad de los reinos antes de cruzar los portales del Norte.</p>
+        </div>
+        <div class="diff-modal-section">
+          <label class="diff-sec-label">Dificultad de Incursión</label>
+          <div class="difficulty-toggle lobby-diff-toggle">
+            <button id="lobby-diff-normal" class="diff-btn" data-diff="normal">Normal (×1.0 ◈)</button>
+            <button id="lobby-diff-hard" class="diff-btn" data-diff="hard">Difícil (+50% ◈)</button>
+          </div>
+        </div>
+        <div class="diff-modal-section">
+          <label class="diff-sec-label">Nivel de Tormento (I–V)</label>
+          <div id="lobby-torment-locked" class="lobby-torment-locked hidden">
+            🔒 Asciende al menos <strong>1 Dios (Forma Suprema 👑)</strong> en el Forjador Supremo para desbloquear Tormento I–V y la Torre Infinita.
+          </div>
+          <div id="lobby-torment-controls" class="lobby-torment-controls hidden">
+            <div class="torment-stepper-big">
+              <button id="btn-lobby-torment-dec" class="btn btn-square">−</button>
+              <div class="torment-big-readout">
+                <strong id="lobby-torment-name">Sin Tormento</strong>
+                <span id="lobby-torment-desc">Reglas estándar de incursión</span>
+              </div>
+              <button id="btn-lobby-torment-inc" class="btn btn-square">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="altar-modal-actions">
+          <button id="btn-diff-close" class="btn btn-primary">Confirmar [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 4: PANTHEON CHRONICLES BOARD -->
+    <div id="modal-chronicles" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal chronicles-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow">📜 TABLÓN DEL PANTEÓN 📜</span>
+          <h2>CRÓNICAS Y PROGRESO</h2>
+          <p class="chest-drop-note">Registro histórico de tus incursiones, desbloqueos secretos y reliquias del Salón.</p>
+        </div>
+        <div id="chronicles-stats-grid" class="endgame-stats-grid"></div>
+        <div id="chronicles-unlocks" class="chronicles-unlocks"></div>
+        <div class="altar-modal-actions">
+          <button id="btn-chronicles-close" class="btn btn-ghost">Cerrar [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY MODAL 5: MERCHANT OF OLYMPUS DIALOGUE -->
+    <div id="modal-merchant-lobby" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal merchant-lobby-modal">
+        <div class="chest-modal-head">
+          <span class="chest-eyebrow">🏪 MOSTRADOR DEL OLIMPO 🏪</span>
+          <h2>MERCADER DEL OLIMPO</h2>
+        </div>
+        <p id="merchant-lobby-quote" class="merchant-lobby-quote"></p>
+        <div class="altar-modal-actions">
+          <button id="btn-merchant-next-tip" class="btn btn-secondary">Otro Consejo</button>
+          <button id="btn-merchant-close" class="btn btn-ghost">Despedirse [Esc]</button>
         </div>
       </div>
     </div>
@@ -470,6 +738,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261207d"></script>
+  <script type="module" src="./src/main.js?v=20261207e"></script>
 </body>
 </html>

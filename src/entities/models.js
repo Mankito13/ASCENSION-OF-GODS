@@ -4201,4 +4201,601 @@ export function createGoldStatueMesh() {
   return g;
 }
 
+// =========================================================================
+// ==================== PANTHEON LOBBY 3D MODELS ===========================
+// =========================================================================
+
+/**
+ * El Forjador Supremo de los Dioses (Supreme Forger NPC + Runic Anvil + Articulated Hammer Pivot).
+ * During weapon forge & Supreme Ascension cinematics, `hammerArmPivot` swings overhead and slams the anvil!
+ */
+export function createSupremeForgerNpcMesh() {
+  const g = new THREE.Group();
+
+  // Stepped marble-and-obsidian forge dais
+  const daisParts = [
+    { g: PRIM.cyl(8, 2.35, 2.52), c: 0xf1e6cc, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 2.08, 2.22), c: 0xe6b95c, p: [0, 0.30, 0], s: [1, 0.12, 1] },
+    { g: PRIM.cyl(8, 1.92, 1.98), c: 0x3a3238, p: [0, 0.37, 0], s: [1, 0.06, 1] },
+  ];
+  const dais = buildPartMesh(daisParts, 0.058);
+
+  // Heavy Runic Olympic Anvil placed in front of the Forger (z = +0.86)
+  const anvilParts = [
+    { g: PRIM.box(), c: 0x2e2a33, p: [0, 0.56, 0.86], s: [0.96, 0.26, 0.62] },
+    { g: PRIM.box(), c: 0x45414f, p: [0, 0.84, 0.86], s: [0.64, 0.34, 0.44] },
+    { g: PRIM.box(), c: 0x5c5769, p: [0, 1.12, 0.86], s: [1.34, 0.28, 0.62] },
+    // Horn of the anvil pointing right (+X)
+    { g: PRIM.cone(4), c: 0x726c82, p: [0.92, 1.12, 0.86], r: [0, 0, -Math.PI / 2], s: [0.28, 0.56, 0.34] },
+    // Golden forge rune inlay on top of the anvil
+    { g: PRIM.box(), c: 0xffb703, p: [0, 1.27, 0.86], s: [0.76, 0.05, 0.34] },
+  ];
+  const anvil = buildPartMesh(anvilParts, 0.048, true, 0xff8c24, 0.18);
+
+  // Glowing ember forge basin behind-left of the Forger
+  const embersParts = [
+    { g: PRIM.cyl(6, 0.58, 0.68), c: 0x4c3f44, p: [-1.42, 0.62, -0.52], s: [1, 0.68, 1] },
+    { g: PRIM.cyl(6, 0.64, 0.60), c: 0xf2c14e, p: [-1.42, 0.98, -0.52], s: [1, 0.14, 1] },
+    { g: PRIM.octa(), c: 0xff5400, p: [-1.42, 1.16, -0.52], s: [0.46, 0.32, 0.46] },
+    { g: PRIM.octa(), c: 0xffe066, p: [-1.42, 1.32, -0.52], s: [0.26, 0.28, 0.26] },
+  ];
+  const embers = buildPartMesh(embersParts, 0.045, true, 0xff6200, 0.55);
+
+  // Bulky Supreme Forger God standing at (0, 0.4, -0.32) facing forward (+Z toward anvil)
+  const forgerBody = new THREE.Group();
+  forgerBody.position.set(0, 0.40, -0.32);
+
+  const bodyParts = [
+    // Sturdy bronze-armored boots
+    { g: PRIM.box(), c: 0x3b3036, p: [-0.30, 0.22, 0], s: [0.36, 0.42, 0.44] },
+    { g: PRIM.box(), c: 0x3b3036, p: [0.30, 0.22, 0], s: [0.36, 0.42, 0.44] },
+    // Heavy leather-and-gold smithing apron
+    { g: PRIM.box(), c: 0x8f3f2c, p: [0, 0.68, 0.08], s: [0.98, 0.72, 0.64] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.96, 0.12], s: [1.04, 0.16, 0.66] },
+    // Massive broad chest armor
+    { g: PRIM.box(), c: 0x564d5c, p: [0, 1.28, 0], s: [1.22, 0.76, 0.72] },
+    // Molten-gold forge crest on chest
+    { g: PRIM.octa(), c: 0xffb703, p: [0, 1.30, 0.38], s: [0.26, 0.30, 0.14] },
+    // Massive anvil-shaped pauldrons
+    { g: PRIM.box(), c: 0xf2c14e, p: [-0.78, 1.50, 0], r: [0, 0, 0.22], s: [0.54, 0.40, 0.68] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0.78, 1.50, 0], r: [0, 0, -0.22], s: [0.54, 0.40, 0.68] },
+    // Left arm holding forge tongs
+    { g: PRIM.box(), c: 0x6e5c64, p: [-0.74, 1.06, 0.18], r: [-0.4, 0, 0.1], s: [0.34, 0.62, 0.34] },
+    // Head + horned golden smith crown + glowing visor + braided fire-bronze beard
+    { g: PRIM.box(), c: 0x3a323b, p: [0, 1.94, 0], s: [0.76, 0.64, 0.70] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 2.28, 0], s: [0.84, 0.22, 0.76] },
+    { g: PRIM.cone(4), c: 0xffd15c, p: [-0.38, 2.52, 0], r: [0, 0, 0.32], s: [0.18, 0.36, 0.18] },
+    { g: PRIM.cone(4), c: 0xffd15c, p: [0.38, 2.52, 0], r: [0, 0, -0.32], s: [0.18, 0.36, 0.18] },
+    // Glowing forge-fire eyes
+    { g: PRIM.box(), c: 0xffb703, p: [-0.16, 1.96, 0.36], s: [0.16, 0.12, 0.05] },
+    { g: PRIM.box(), c: 0xffb703, p: [0.16, 1.96, 0.36], s: [0.16, 0.12, 0.05] },
+    // Sculpted molten-bronze beard
+    { g: PRIM.cone(5), c: 0xd96b27, p: [0, 1.58, 0.34], r: [Math.PI, 0, 0], s: [0.46, 0.56, 0.24] },
+  ];
+  const forgerMesh = buildPartMesh(bodyParts, 0.052);
+  forgerBody.add(forgerMesh);
+
+  // Articulated Right Arm + Colossal Golden-Obsidian Forge Hammer
+  const hammerArmPivot = new THREE.Group();
+  hammerArmPivot.position.set(0.76, 1.44, 0.06);
+  const hammerParts = [
+    // Arm
+    { g: PRIM.box(), c: 0x6e5c64, p: [0.02, -0.26, 0.18], r: [-0.6, 0, 0], s: [0.34, 0.62, 0.34] },
+    // Long gilded hammer haft
+    { g: PRIM.cyl(6, 0.075, 0.085), c: 0x8f4e27, p: [0.02, -0.18, 0.86], r: [Math.PI / 2, 0, 0], s: [1, 1.48, 1] },
+    // Massive glowing hammer head
+    { g: PRIM.box(), c: 0x3b3544, p: [0.02, -0.18, 1.56], s: [0.58, 0.78, 0.56] },
+    { g: PRIM.box(), c: 0xffb703, p: [0.02, -0.18, 1.56], s: [0.64, 0.22, 0.62] },
+    { g: PRIM.box(), c: 0xff6200, p: [0.02, -0.58, 1.56], s: [0.44, 0.08, 0.44] },
+  ];
+  const hammerMesh = buildPartMesh(hammerParts, 0.044, true, 0xff9f1c, 0.28);
+  hammerArmPivot.add(hammerMesh);
+  forgerBody.add(hammerArmPivot);
+
+  // Floor forge halo ring
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.8, 5.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ffaa2b'),
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.055;
+
+  g.add(dais, anvil, embers, forgerBody, glow);
+  g.userData.forgerBody = forgerBody;
+  g.userData.hammerArmPivot = hammerArmPivot;
+  g.userData.anvilPosLocal = new THREE.Vector3(0, 1.28, 0.86);
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Evolving Prayer Statue ("Estatua de la Plegaria") for the Pantheon Lobby.
+ * Visually evolves from Locked (cracked stone) -> Lv.0 Base (ivory marble) -> Lv.1 (gold trim + braziers)
+ * -> Lv.2 (mint crystals) -> Lv.3 (floating celestial sword/orb) -> Lv.4 (twin rune rings) -> Lv.5 (full solar halo!).
+ */
+export function createPrayerStatueMesh(unlocked = false, level = 0) {
+  const g = new THREE.Group();
+  const lvl = unlocked ? Math.max(0, Math.min(5, Math.floor(level || 0))) : -1;
+
+  const marbleMain = unlocked ? 0xf5efe0 : 0x7f8896;
+  const marbleShade = unlocked ? 0xe5d6b7 : 0x626b78;
+  const goldTrim = unlocked && lvl >= 1 ? 0xf2c14e : unlocked ? 0xd9c291 : 0x525a66;
+
+  // Stepped Olympus plinth
+  const baseParts = [
+    { g: PRIM.cyl(8, 1.72, 1.88), c: marbleMain, p: [0, 0.16, 0], s: [1, 0.32, 1] },
+    { g: PRIM.cyl(8, 1.38, 1.48), c: goldTrim, p: [0, 0.38, 0], s: [1, 0.16, 1] },
+    { g: PRIM.box(), c: marbleShade, p: [0, 0.68, 0], s: [1.46, 0.46, 1.46] },
+  ];
+  const base = buildPartMesh(baseParts, 0.056);
+  g.add(base);
+
+  // Guardian deity statue holding offering hands forward
+  const statueParts = [
+    // Robed lower pedestal column
+    { g: PRIM.cyl(6, 0.44, 0.56), c: marbleMain, p: [0, 1.36, 0], s: [1.14, 0.96, 1.02] },
+    // Torso & draped cape
+    { g: PRIM.box(), c: marbleMain, p: [0, 2.06, 0], s: [0.96, 0.74, 0.62] },
+    { g: PRIM.box(), c: goldTrim, p: [0, 2.08, 0.33], s: [0.34, 0.64, 0.06] },
+    // Extended offering arms holding an altar tray forward (+Z)
+    { g: PRIM.box(), c: marbleShade, p: [-0.56, 1.98, 0.28], r: [-0.35, 0.2, 0], s: [0.28, 0.30, 0.68] },
+    { g: PRIM.box(), c: marbleShade, p: [0.56, 1.98, 0.28], r: [-0.35, -0.2, 0], s: [0.28, 0.30, 0.68] },
+    // Pauldrons & wings (bigger & more majestic as level climbs!)
+    { g: PRIM.box(), c: goldTrim, p: [-0.64, 2.28, 0], r: [0, 0, 0.22], s: [0.42, 0.28, 0.46] },
+    { g: PRIM.box(), c: goldTrim, p: [0.64, 2.28, 0], r: [0, 0, -0.22], s: [0.42, 0.28, 0.46] },
+    { g: PRIM.box(), c: unlocked && lvl >= 1 ? 0xfff3c4 : marbleShade, p: [-0.90, 2.26, -0.26], r: [0, 0.3, 0.38], s: [0.74 + Math.max(0, lvl) * 0.05, 0.96 + Math.max(0, lvl) * 0.06, 0.16] },
+    { g: PRIM.box(), c: unlocked && lvl >= 1 ? 0xfff3c4 : marbleShade, p: [0.90, 2.26, -0.26], r: [0, -0.3, -0.38], s: [0.74 + Math.max(0, lvl) * 0.05, 0.96 + Math.max(0, lvl) * 0.06, 0.16] },
+    // Sculpted head & Olympic diadem
+    { g: PRIM.box(), c: marbleMain, p: [0, 2.74, 0.02], s: [0.58, 0.56, 0.56] },
+    { g: PRIM.cone(4), c: goldTrim, p: [0, 3.16, 0.02], s: [0.36, 0.40, 0.36] },
+  ];
+  const statue = buildPartMesh(statueParts, 0.052);
+  g.add(statue);
+
+  // Level 1+: Twin mini golden braziers flanking the plinth
+  const flames = [];
+  if (unlocked && lvl >= 1) {
+    for (const sx of [-1.25, 1.25]) {
+      const br = createTempleBrazierMesh(0.58);
+      br.position.set(sx, 0.04, 0.92);
+      g.add(br);
+      flames.push(br.userData.flame);
+    }
+  }
+
+  // Level 2+: Glowing mint celestial crystal inlays on plinth corners
+  if (unlocked && lvl >= 2) {
+    const crysParts = [
+      { g: PRIM.cone(5), c: 0x4ff0b8, p: [-0.88, 0.64, 0.62], r: [0.15, 0, 0.28], s: [0.22, 0.58, 0.22] },
+      { g: PRIM.cone(5), c: 0x4ff0b8, p: [0.88, 0.64, 0.62], r: [0.15, 0, -0.28], s: [0.22, 0.58, 0.22] },
+      { g: PRIM.cone(5), c: 0x7ef5ff, p: [-0.72, 0.58, -0.72], r: [-0.15, 0, 0.22], s: [0.18, 0.48, 0.18] },
+      { g: PRIM.cone(5), c: 0x7ef5ff, p: [0.72, 0.58, -0.72], r: [-0.15, 0, -0.22], s: [0.18, 0.48, 0.18] },
+    ];
+    g.add(buildPartMesh(crysParts, 0.036, true, 0x2cd9a2, 0.5));
+  }
+
+  // Level 3+: Floating celestial blade-orb hovering above the statue's offering hands
+  let relic = null;
+  if (unlocked && lvl >= 3) {
+    const relicParts = [
+      { g: PRIM.octa(), c: lvl >= 5 ? 0xffd15c : 0x7ef5ff, p: [0, 0, 0], s: [0.34, 0.48, 0.34] },
+      { g: PRIM.box(), c: 0xffffff, p: [0, 0.38, 0], s: [0.12, 0.56, 0.08] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.12, 0], s: [0.42, 0.10, 0.12] },
+    ];
+    relic = buildPartMesh(relicParts, 0.034, true, lvl >= 5 ? 0xffae00 : 0x38d9ff, 0.65);
+    relic.position.set(0, 2.38, 0.68);
+    g.add(relic);
+  }
+
+  // Level 4+: Twin counter-rotating runic rings
+  let ringA = null;
+  let ringB = null;
+  if (unlocked && lvl >= 4) {
+    ringA = buildPartMesh(
+      [{ g: PRIM.torus(12, 0.075), c: 0x63e6be, s: [1.32, 1.32, 1.32] }],
+      0.03,
+      false,
+      0x4ff0b8,
+      0.55
+    );
+    ringA.position.set(0, 2.18, 0);
+    ringA.rotation.x = Math.PI / 2.2;
+    ringB = buildPartMesh(
+      [{ g: PRIM.torus(12, 0.065), c: 0xc77dff, s: [1.56, 1.56, 1.56] }],
+      0.03,
+      false,
+      0xb78cff,
+      0.55
+    );
+    ringB.position.set(0, 2.18, 0);
+    ringB.rotation.x = -Math.PI / 2.5;
+    g.add(ringA, ringB);
+  }
+
+  // Level 5 (MAX): Full radiant solar halo + 4 orbiting prismatic shards!
+  let solarHalo = null;
+  if (unlocked && lvl >= 5) {
+    solarHalo = new THREE.Group();
+    solarHalo.position.set(0, 2.86, -0.26);
+    const haloRing = buildPartMesh(
+      [
+        { g: PRIM.torus(14, 0.10), c: 0xffe066, s: [1.34, 1.34, 1.34] },
+        { g: PRIM.cone(4), c: 0xff9f1c, p: [0, 1.56, 0], s: [0.22, 0.42, 0.22] },
+        { g: PRIM.cone(4), c: 0xff9f1c, p: [0, -1.56, 0], r: [0, 0, Math.PI], s: [0.22, 0.42, 0.22] },
+        { g: PRIM.cone(4), c: 0x63e6be, p: [1.56, 0, 0], r: [0, 0, -Math.PI / 2], s: [0.22, 0.42, 0.22] },
+        { g: PRIM.cone(4), c: 0xc77dff, p: [-1.56, 0, 0], r: [0, 0, Math.PI / 2], s: [0.22, 0.42, 0.22] },
+      ],
+      0.035,
+      false,
+      0xffb703,
+      0.65
+    );
+    solarHalo.add(haloRing);
+    g.add(solarHalo);
+  }
+
+  // Floor rune ring color scales with upgrade tier
+  const ringHex = !unlocked ? '#8a94a6' : lvl >= 5 ? '#ff9f1c' : lvl >= 3 ? '#c77dff' : lvl >= 1 ? '#4cc9f0' : '#63e6be';
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 4.6),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(ringHex),
+      transparent: true,
+      opacity: unlocked ? 0.82 : 0.35,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.055;
+  g.add(glow);
+
+  g.userData.flames = flames;
+  g.userData.relic = relic;
+  g.userData.ringA = ringA;
+  g.userData.ringB = ringB;
+  g.userData.solarHalo = solarHalo;
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Indestructible Marble Training Golem ("Gólem de Pruebas") for testing weapons, crits, knockback & statuses in the Lobby.
+ */
+export function createTrainingGolemMesh() {
+  const g = new THREE.Group();
+
+  // Floor training ring
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.8, 4.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#e5bd72'),
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(ring);
+
+  const bodyGroup = new THREE.Group();
+  const golemParts = [
+    // Heavy marble training post base
+    { g: PRIM.cyl(8, 0.64, 0.78), c: 0xd8c8aa, p: [0, 0.22, 0], s: [1, 0.44, 1] },
+    { g: PRIM.cyl(6, 0.20, 0.24), c: 0x8f5b34, p: [0, 0.72, 0], s: [1, 0.68, 1] },
+    // Broad marble-armored torso with crimson/gold target bullseye!
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 1.38, 0], s: [1.10, 0.94, 0.74] },
+    { g: PRIM.cyl(12, 0.38, 0.38), c: 0xd9434e, p: [0, 1.38, 0.39], r: [Math.PI / 2, 0, 0], s: [1, 0.06, 1] },
+    { g: PRIM.cyl(12, 0.24, 0.24), c: 0xfaf5e8, p: [0, 1.38, 0.41], r: [Math.PI / 2, 0, 0], s: [1, 0.06, 1] },
+    { g: PRIM.cyl(12, 0.12, 0.12), c: 0xf2c14e, p: [0, 1.38, 0.43], r: [Math.PI / 2, 0, 0], s: [1, 0.06, 1] },
+    // Cross-arm wooden spar + training shield
+    { g: PRIM.box(), c: 0x8f5b34, p: [0, 1.56, 0], s: [1.96, 0.22, 0.22] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [-0.94, 1.44, 0.16], s: [0.36, 0.74, 0.18] },
+    // Golem helmeted head with calm carved eyes
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 2.12, 0], s: [0.64, 0.56, 0.60] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 2.44, 0], s: [0.72, 0.16, 0.66] },
+    { g: PRIM.box(), c: 0x263140, p: [-0.14, 2.14, 0.31], s: [0.12, 0.10, 0.04] },
+    { g: PRIM.box(), c: 0x263140, p: [0.14, 2.14, 0.31], s: [0.12, 0.10, 0.04] },
+  ];
+  const mesh = buildPartMesh(golemParts, 0.052);
+  bodyGroup.add(mesh);
+  g.add(bodyGroup);
+
+  g.userData.bodyGroup = bodyGroup;
+  g.userData.ring = ring;
+  return g;
+}
+
+/**
+ * Pantheon Notice Board & Chronicles Lectern ("Tablón del Panteón") — inspired by the lobby bounty/records board.
+ */
+export function createPantheonBoardMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Marble & gold floor base
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 0.16, 0], s: [2.56, 0.32, 0.96] },
+    { g: PRIM.box(), c: 0xe6b95c, p: [0, 0.34, 0], s: [2.36, 0.10, 0.82] },
+    // Two fluted timber-gold posts
+    { g: PRIM.box(), c: 0x7c4e2d, p: [-1.02, 1.48, 0], s: [0.24, 2.20, 0.24] },
+    { g: PRIM.box(), c: 0x7c4e2d, p: [1.02, 1.48, 0], s: [0.24, 2.20, 0.24] },
+    // Framed cork/parchment display board
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.78, 0], s: [2.30, 1.48, 0.22] },
+    { g: PRIM.box(), c: 0xb07c4f, p: [0, 1.78, 0.06], s: [2.04, 1.24, 0.16] },
+    // Pinned parchment chronicles & golden laurel crest
+    { g: PRIM.box(), c: 0xfaf0d7, p: [-0.52, 1.92, 0.16], r: [0, 0, 0.08], s: [0.64, 0.56, 0.04] },
+    { g: PRIM.box(), c: 0xf5e3be, p: [0.42, 1.88, 0.16], r: [0, 0, -0.07], s: [0.68, 0.62, 0.04] },
+    { g: PRIM.box(), c: 0xe8f7f2, p: [-0.14, 1.46, 0.17], r: [0, 0, -0.04], s: [0.72, 0.42, 0.04] },
+    // Red wax seals / pins
+    { g: PRIM.octa(), c: 0xe63946, p: [-0.52, 2.14, 0.19], s: [0.09, 0.09, 0.06] },
+    { g: PRIM.octa(), c: 0x4ff0b8, p: [0.42, 2.12, 0.19], s: [0.09, 0.09, 0.06] },
+    // Pitched Olympic temple roof pediment
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 2.60, 0], s: [2.58, 0.24, 0.44] },
+    { g: PRIM.cone(4), c: 0xf2c14e, p: [0, 2.90, 0], r: [0, Math.PI / 4, 0], s: [1.56, 0.42, 0.44] },
+  ];
+  g.add(buildPartMesh(parts, 0.048));
+  return g;
+}
+
+/**
+ * Difficulty & Torment Pedestal ("Pedestal de Dificultad y Tormento") left of the Campaign Portal.
+ * Flame & aura shift dynamically: Normal (mint-gold), Hard (amber-fire), Torment I–V (crimson-violet).
+ */
+export function createDifficultyPedestalMesh(difficulty = 'normal', tormentLevel = 0) {
+  const g = new THREE.Group();
+  const baseParts = [
+    { g: PRIM.cyl(8, 1.05, 1.18), c: 0xf1e6cc, p: [0, 0.16, 0], s: [1, 0.32, 1] },
+    { g: PRIM.cyl(8, 0.72, 0.84), c: 0xdfd0b2, p: [0, 0.78, 0], s: [1, 0.96, 1] },
+    { g: PRIM.cyl(8, 0.96, 0.76), c: 0xf2c14e, p: [0, 1.38, 0], s: [1, 0.34, 1] },
+    { g: PRIM.cyl(8, 0.84, 0.68), c: 0x3b2d38, p: [0, 1.56, 0], s: [1, 0.12, 1] },
+  ];
+  g.add(buildPartMesh(baseParts, 0.048));
+
+  const flameMat = createToonMat(0x4ff0b8, 0x2cd9a2, 0.65);
+  const flame = addOutline(new THREE.Mesh(PRIM.octa(), flameMat), 0.042, INK_HEX);
+  flame.scale.set(0.54, 0.92, 0.54);
+  flame.position.set(0, 2.18, 0);
+  g.add(flame);
+
+  const haloMat = createToonMat(0xffd15c, 0xffaa2b, 0.5);
+  const halo = addOutline(new THREE.Mesh(PRIM.torus(10, 0.07), haloMat), 0.03, INK_HEX);
+  halo.position.set(0, 2.18, 0);
+  halo.rotation.x = Math.PI / 2.3;
+  g.add(halo);
+
+  const glowMat = new THREE.MeshBasicMaterial({
+    map: getRuneRingTexture('#4ff0b8'),
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.055;
+  g.add(glow);
+
+  g.userData.flame = flame;
+  g.userData.flameMat = flameMat;
+  g.userData.halo = halo;
+  g.userData.haloMat = haloMat;
+  g.userData.glow = glow;
+  g.userData.glowMat = glowMat;
+
+  g.userData.applyDifficultyVisual = (diff, tLevel) => {
+    const isTorment = tLevel > 0;
+    const isHard = diff === 'hard';
+    if (isTorment) {
+      flameMat.color.setHex(0xff3b6b);
+      flameMat.emissive.setHex(0xb5179e);
+      haloMat.color.setHex(0xc77dff);
+      haloMat.emissive.setHex(0x9d4edd);
+      halo.visible = true;
+      glowMat.map = getRuneRingTexture('#ff4d6d');
+    } else if (isHard) {
+      flameMat.color.setHex(0xff7b29);
+      flameMat.emissive.setHex(0xff4800);
+      haloMat.color.setHex(0xffd15c);
+      haloMat.emissive.setHex(0xff8800);
+      halo.visible = true;
+      glowMat.map = getRuneRingTexture('#ff8c24');
+    } else {
+      flameMat.color.setHex(0x4ff0b8);
+      flameMat.emissive.setHex(0x1db88a);
+      haloMat.color.setHex(0xf2c14e);
+      haloMat.emissive.setHex(0xd4961a);
+      halo.visible = false;
+      glowMat.map = getRuneRingTexture('#4ff0b8');
+    }
+    glowMat.needsUpdate = true;
+  };
+  g.userData.applyDifficultyVisual(difficulty, tormentLevel);
+  return g;
+}
+
+/**
+ * Infinite Tower Obelisk Portal ("Obelisco de la Torre Infinita") right of the Campaign Portal.
+ */
+export function createTowerObeliskMesh(unlocked = false) {
+  const g = new THREE.Group();
+  const bodyHex = unlocked ? 0x3b2a5c : 0x676f7d;
+  const trimHex = unlocked ? 0xf2c14e : 0x8b92a1;
+  const crystalHex = unlocked ? 0xc77dff : 0x525a66;
+
+  const parts = [
+    { g: PRIM.cyl(8, 1.38, 1.54), c: 0xf1e6cc, p: [0, 0.16, 0], s: [1, 0.32, 1] },
+    { g: PRIM.cyl(8, 1.12, 1.22), c: trimHex, p: [0, 0.38, 0], s: [1, 0.14, 1] },
+    // Tall carved obelisk spire
+    { g: PRIM.cyl(4, 0.56, 0.86), c: bodyHex, p: [0, 1.65, 0], r: [0, Math.PI / 4, 0], s: [1, 2.45, 1] },
+    { g: PRIM.cone(4), c: trimHex, p: [0, 3.24, 0], r: [0, Math.PI / 4, 0], s: [0.80, 0.78, 0.80] },
+    // Corner golden bands
+    { g: PRIM.box(), c: trimHex, p: [0, 1.15, 0], s: [1.06, 0.14, 1.06] },
+    { g: PRIM.box(), c: trimHex, p: [0, 2.15, 0], s: [0.88, 0.14, 0.88] },
+  ];
+  g.add(buildPartMesh(parts, 0.052));
+
+  const vortex = buildPartMesh(
+    [
+      { g: PRIM.torus(12, 0.095), c: crystalHex, s: [1.18, 1.18, 1.18] },
+      { g: PRIM.octa(), c: unlocked ? 0xffe066 : 0x7b8394, p: [0, 0, 0], s: [0.36, 0.52, 0.36] },
+    ],
+    0.036,
+    false,
+    unlocked ? 0x9d4edd : 0x000000,
+    unlocked ? 0.65 : 0
+  );
+  vortex.position.set(0, 2.55, 0.82);
+  g.add(vortex);
+
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 4.2),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(unlocked ? '#c77dff' : '#7b8394'),
+      transparent: true,
+      opacity: unlocked ? 0.85 : 0.32,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.055;
+  g.add(glow);
+
+  g.userData.vortex = vortex;
+  g.userData.glow = glow;
+  return g;
+}
+
+/**
+ * Architectural Side Archways ("Jardín Sagrado" West / "Galería y Armería" East — "Próximamente").
+ */
+export function createLobbyArchwayMesh(kind = 'garden') {
+  const g = new THREE.Group();
+  const accentHex = kind === 'garden' ? 0x4fd18b : 0x4cc9f0;
+  const parts = [
+    // Two fluted marble pillars framing the archway
+    { g: PRIM.cyl(8, 0.42, 0.48), c: 0xf1e6cc, p: [-1.45, 1.48, 0], s: [1, 2.96, 1] },
+    { g: PRIM.cyl(8, 0.42, 0.48), c: 0xf1e6cc, p: [1.45, 1.48, 0], s: [1, 2.96, 1] },
+    // Bases & capitals
+    { g: PRIM.box(), c: 0xe6b95c, p: [-1.45, 0.16, 0], s: [1.08, 0.32, 1.08] },
+    { g: PRIM.box(), c: 0xe6b95c, p: [1.45, 0.16, 0], s: [1.08, 0.32, 1.08] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [-1.45, 3.04, 0], s: [1.04, 0.24, 1.04] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [1.45, 3.04, 0], s: [1.04, 0.24, 1.04] },
+    // Heavy Olympic lintel & triangular pediment
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 3.36, 0], s: [4.10, 0.44, 1.08] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 3.64, 0], s: [4.26, 0.14, 1.18] },
+    // Emblem crystal at top center
+    { g: PRIM.octa(), c: accentHex, p: [0, 3.88, 0.26], s: [0.36, 0.42, 0.28] },
+  ];
+  g.add(buildPartMesh(parts, 0.052));
+
+  // Translucent sealed runic energy curtain ("Próximamente")
+  const veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.35, 2.9),
+    new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  veil.position.set(0, 1.54, 0);
+  g.add(veil);
+
+  g.userData.veil = veil;
+  return g;
+}
+
+/**
+ * Central Olympic Banquet Table ("Mesa del Panteón") on the central marble mosaic.
+ */
+export function createLobbyBanquetTableMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Carved marble pedestals & golden trim table top
+    { g: PRIM.cyl(8, 0.68, 0.86), c: 0xe6d7b8, p: [0, 0.44, 0], s: [1, 0.88, 1] },
+    { g: PRIM.cyl(10, 1.72, 1.64), c: 0xf5efe0, p: [0, 0.96, 0], s: [1.18, 0.22, 0.96] },
+    { g: PRIM.cyl(10, 1.78, 1.76), c: 0xf2c14e, p: [0, 0.88, 0], s: [1.18, 0.08, 0.96] },
+    // Unrolled Olympus campaign map scroll
+    { g: PRIM.box(), c: 0xfaf0d7, p: [-0.22, 1.10, 0.06], r: [0, 0.22, 0], s: [1.18, 0.04, 0.78] },
+    { g: PRIM.cyl(6, 0.06, 0.06), c: 0x8f5b34, p: [-0.82, 1.13, 0.19], r: [Math.PI / 2, 0, -0.22], s: [1, 0.84, 1] },
+    // Golden ambrosia chalice & goblets
+    { g: PRIM.cyl(6, 0.18, 0.12), c: 0xffd15c, p: [0.68, 1.24, -0.22], s: [1, 0.38, 1] },
+    { g: PRIM.cyl(6, 0.11, 0.08), c: 0xffd15c, p: [0.88, 1.19, 0.34], s: [1, 0.26, 1] },
+    { g: PRIM.cyl(6, 0.11, 0.08), c: 0x4ff0b8, p: [-0.72, 1.19, -0.44], s: [1, 0.26, 1] },
+    // Glowing mini Pantheon crystal centerpiece
+    { g: PRIM.octa(), c: 0x4ff0b8, p: [0.22, 1.38, -0.05], s: [0.22, 0.34, 0.22] },
+  ];
+  g.add(buildPartMesh(parts, 0.046));
+  return g;
+}
+
+/**
+ * Merchant of Olympus Desk Counter ("Mostrador del Mercader") for the right wing of the Lobby.
+ */
+export function createMerchantCounterMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Marble desk counter with crimson-gold drapery
+    { g: PRIM.box(), c: 0xf1e6cc, p: [0, 0.56, 0], s: [2.75, 1.12, 1.02] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.16, 0], s: [2.90, 0.14, 1.14] },
+    { g: PRIM.box(), c: 0xb8334a, p: [0, 0.62, 0.54], s: [1.56, 0.88, 0.06] },
+    { g: PRIM.box(), c: 0xffd15c, p: [0, 0.20, 0.56], s: [1.62, 0.12, 0.06] },
+    // Display items on top of the counter (gold ledger, potion flasks & mint lantern)
+    { g: PRIM.box(), c: 0x7a4228, p: [-0.72, 1.28, 0.06], r: [0, 0.22, 0], s: [0.64, 0.10, 0.46] },
+    { g: PRIM.octa(), c: 0xff4d6d, p: [0.58, 1.42, 0.12], s: [0.18, 0.26, 0.18] },
+    { g: PRIM.octa(), c: 0x9d6bff, p: [0.92, 1.42, -0.08], s: [0.18, 0.26, 0.18] },
+    { g: PRIM.cyl(6, 0.16, 0.18), c: 0x4ff0b8, p: [-1.18, 1.44, -0.18], s: [1, 0.36, 1] },
+  ];
+  g.add(buildPartMesh(parts, 0.046));
+  return g;
+}
+
+/**
+ * Sealed Stone Statue of ALCHEMION (shown in the Alchemical Corner while Tier 4 has not yet been cleared).
+ */
+export function createLockedAlchemionStatueMesh() {
+  const g = new THREE.Group();
+  const parts = [
+    // Stepped stone pedestal
+    { g: PRIM.cyl(8, 0.92, 1.05), c: 0x747e8c, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.72, 0.78), c: 0x5c6470, p: [0, 0.34, 0], s: [1, 0.12, 1] },
+    // Stone-petrified silhouette of Alchemion's cloak, hood & alchemical hat
+    { g: PRIM.cyl(6, 0.36, 0.52), c: 0x6f7987, p: [0, 0.88, 0], s: [1.08, 0.94, 1.0] },
+    { g: PRIM.box(), c: 0x7c8696, p: [0, 1.44, 0], s: [0.76, 0.60, 0.54] },
+    { g: PRIM.box(), c: 0x66707e, p: [0, 1.98, 0], s: [0.54, 0.52, 0.52] },
+    { g: PRIM.cone(6), c: 0x5b6573, p: [0, 2.48, -0.04], r: [-0.14, 0, 0], s: [0.58, 0.62, 0.58] },
+    // Glowing golden lock seal on chest
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.44, 0.31], s: [0.28, 0.26, 0.08] },
+    { g: PRIM.torus(8, 0.04), c: 0xf2c14e, p: [0, 1.60, 0.31], s: [0.12, 0.12, 0.12] },
+  ];
+  g.add(buildPartMesh(parts, 0.048));
+
+  const sealRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 2.8),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#9e52ff'),
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  sealRing.rotation.x = -Math.PI / 2;
+  sealRing.position.y = 0.05;
+  g.add(sealRing);
+
+  g.userData.sealRing = sealRing;
+  return g;
+}
+
+
 

@@ -327,6 +327,24 @@ export class SoundEngine {
     this._playTone(280, 110, 0.13, 'sawtooth', 0.22);
   }
 
+  // Heavy metallic blacksmith anvil ring + seismic thud for the Supreme Forger
+  playAnvilStrike() {
+    this._playTone(1380, 1220, 0.42, 'triangle', 0.30);
+    this._playTone(2140, 1980, 0.34, 'sine', 0.24, 0.01);
+    this._playTone(790, 680, 0.36, 'square', 0.16, 0.015);
+    this._playTone(135, 36, 0.34, 'sawtooth', 0.38);
+    this._playNoise(0.24, 2600, 'bandpass', 0.34);
+  }
+
+  // Divine sky lightning bolt + golden ascension chord for Forger evolutions & Prayer Statue
+  playDivineForgeBolt(isAscension = false) {
+    this.playThunderStrike(true);
+    const chord = isAscension ? [523, 659, 784, 1046, 1318, 1568] : [440, 554, 659, 880, 1108];
+    chord.forEach((f, i) => {
+      this._playTone(f, f * 1.01, isAscension ? 0.56 : 0.40, 'triangle', 0.22, 0.08 + i * 0.065);
+    });
+  }
+
   // ==================== ENERGETIC MYTHIC SYNTH LOOP ====================
   setMusicMode(mode) {
     this.musicMode = mode;

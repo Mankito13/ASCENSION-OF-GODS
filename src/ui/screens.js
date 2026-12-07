@@ -3,7 +3,15 @@
 
 import { GODS_DATA, GOD_IDS, getGodStatsAtLevel } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
-import { GAME_STATES, RARITY_INFO, UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS } from '../core/constants.js';
+import {
+  GAME_STATES,
+  RARITY_INFO,
+  UPGRADE_COSTS,
+  RUN_MODES,
+  TORMENT_LEVELS,
+  PRAYER_STATUE_CONFIG,
+} from '../core/constants.js';
+import { LOBBY_GOD_SPOTS, MERCHANT_LOBBY_QUOTES } from '../world/lobby.js';
 
 export class ScreenManager {
   constructor(game) {
@@ -11,11 +19,20 @@ export class ScreenManager {
 
     this.screenTitle = document.getElementById('screen-title');
     this.screenSanctuary = document.getElementById('screen-sanctuary');
+    this.screenLobby = document.getElementById('screen-lobby');
     this.modalChest = document.getElementById('modal-chest');
     this.modalBlessing = document.getElementById('modal-blessing');
     this.modalAltar = document.getElementById('modal-altar');
     this.modalPause = document.getElementById('modal-pause');
     this.modalEndgame = document.getElementById('modal-endgame');
+
+    // Pantheon Lobby Modals
+    this.modalForger = document.getElementById('modal-forger');
+    this.modalPrayer = document.getElementById('modal-prayer');
+    this.modalDifficulty = document.getElementById('modal-difficulty');
+    this.modalChronicles = document.getElementById('modal-chronicles');
+    this.modalMerchantLobby = document.getElementById('modal-merchant-lobby');
+    this.activeLobbyModal = null;
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
     this.activeBlessingChoices = [];
@@ -43,16 +60,119 @@ export class ScreenManager {
       draggingStage = false;
     });
 
-    // Title Screen
+    // Title Screen -> Enters Playable 3D Pantheon Lobby!
     document.getElementById('btn-play-title').addEventListener('click', () => {
       this.game.sound.ensureContext();
       this.game.sound.startMusic();
       this.game.sound.playUiClick();
-      this.game.enterSanctuary();
+      this.game.enterLobby();
     });
 
     document.getElementById('btn-title-mute').addEventListener('click', () => {
       this.game.toggleMute();
+    });
+
+    // Pantheon Lobby Header & Panel Events
+    document.getElementById('btn-lobby-back').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.enterTitle();
+    });
+    document.getElementById('btn-lobby-mute').addEventListener('click', () => {
+      this.game.toggleMute();
+    });
+    document.getElementById('btn-lobby-my-god').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.inspectLobbyGod(this.game.player.godId);
+    });
+    document.getElementById('btn-lobby-overview').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.setLobbyOverviewMode();
+    });
+    document.getElementById('btn-lobby-panel-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeLobbyGodPanel();
+    });
+    document.getElementById('btn-lobby-upgrade-god').addEventListener('click', () => {
+      const godId = this.game.lobbyInspectedGodId;
+      if (godId && this.game.upgradeGodInLobby(godId)) {
+        this.renderLobby();
+      }
+    });
+    document.getElementById('btn-lobby-select-god').addEventListener('click', () => {
+      const godId = this.game.lobbyInspectedGodId;
+      if (!godId || !this.game.save.isGodUnlocked(godId)) {
+        this.game.sound.playTrapWarning();
+        return;
+      }
+      this.game.sound.playUpgrade();
+      this.game.confirmLobbyGodSelection(godId);
+    });
+
+    // Lobby Station Modal 1: Supreme Forger
+    document.getElementById('btn-forger-weapon').addEventListener('click', () => {
+      this.game.triggerForgerEvolution('weapon');
+    });
+    document.getElementById('btn-forger-ascend').addEventListener('click', () => {
+      this.game.triggerForgerEvolution('ascend');
+    });
+    document.getElementById('btn-forger-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
+
+    // Lobby Station Modal 2: Prayer Statue
+    document.getElementById('btn-prayer-unlock').addEventListener('click', () => {
+      this.game.unlockPrayerStatueInLobby();
+    });
+    document.getElementById('btn-prayer-upgrade').addEventListener('click', () => {
+      this.game.upgradePrayerStatueInLobby();
+    });
+    document.getElementById('btn-prayer-cast').addEventListener('click', () => {
+      this.game.triggerPrayerStatueCast();
+    });
+    document.getElementById('btn-prayer-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
+
+    // Lobby Station Modal 3: Difficulty & Torment Pedestal
+    document.getElementById('btn-lobby-torment-dec').addEventListener('click', () => {
+      const cur = this.game.save.data.tormentLevel || 0;
+      if (cur > 0) {
+        this.game.sound.playUiClick();
+        this.game.setTormentLevel(cur - 1);
+      }
+    });
+    document.getElementById('btn-lobby-torment-inc').addEventListener('click', () => {
+      const cur = this.game.save.data.tormentLevel || 0;
+      if (cur < TORMENT_LEVELS.length - 1) {
+        this.game.sound.playUpgrade();
+        this.game.setTormentLevel(cur + 1);
+      }
+    });
+    document.getElementById('btn-diff-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
+
+    // Lobby Station Modal 4: Chronicles Board
+    document.getElementById('btn-chronicles-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
+    });
+
+    // Lobby Station Modal 5: Merchant Counter
+    document.getElementById('btn-merchant-next-tip').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      if (this.game.lobby?.merchantNpc) {
+        this.game.lobby.merchantNpc.quoteIdx =
+          (this.game.lobby.merchantNpc.quoteIdx + 1) % MERCHANT_LOBBY_QUOTES.length;
+      }
+      this.renderMerchantModal();
+    });
+    document.getElementById('btn-merchant-close').addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeLobbyModal();
     });
 
     // Sanctuary Header & Launch
@@ -104,7 +224,7 @@ export class ScreenManager {
       this.game.startNewRun();
     });
 
-    // Difficulty toggles (Sanctuary + Pause)
+    // Difficulty toggles (Sanctuary + Lobby Difficulty Modal + Pause)
     document.querySelectorAll('.diff-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
@@ -168,7 +288,7 @@ export class ScreenManager {
     });
     document.getElementById('btn-pause-sanctuary').addEventListener('click', () => {
       this.game.sound.playUiClick();
-      this.game.enterSanctuary();
+      this.game.enterLobby();
     });
 
     const sfxSlider = document.getElementById('pause-sfx-vol');
@@ -213,29 +333,55 @@ export class ScreenManager {
     });
     document.getElementById('btn-endgame-sanctuary').addEventListener('click', () => {
       this.game.sound.playUiClick();
-      this.game.enterSanctuary();
+      this.game.enterLobby();
     });
   }
 
   syncState(state) {
     this.screenTitle.classList.toggle('active', state === GAME_STATES.TITLE);
     this.screenSanctuary.classList.toggle('active', state === GAME_STATES.SANCTUARY);
+    if (this.screenLobby) {
+      this.screenLobby.classList.toggle(
+        'active',
+        state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL
+      );
+    }
     this.modalChest.classList.toggle('hidden', state !== GAME_STATES.CHEST_MODAL);
     this.modalBlessing.classList.toggle('hidden', state !== GAME_STATES.BLESSING_MODAL);
     this.modalAltar.classList.toggle('hidden', state !== GAME_STATES.ALTAR_MODAL);
     this.modalPause.classList.toggle('hidden', state !== GAME_STATES.PAUSED);
     this.modalEndgame.classList.toggle('hidden', state !== GAME_STATES.VICTORY && state !== GAME_STATES.DEFEAT);
 
+    const isLobbyModal = state === GAME_STATES.LOBBY_MODAL;
+    if (!isLobbyModal) this.activeLobbyModal = null;
+    if (this.modalForger) this.modalForger.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'forger');
+    if (this.modalPrayer) this.modalPrayer.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'prayer');
+    if (this.modalDifficulty) this.modalDifficulty.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'difficulty');
+    if (this.modalChronicles) this.modalChronicles.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'chronicles');
+    if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'merchant');
+
+    const isLobbyHud =
+      (state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL) &&
+      (this.game.lobbyPhase === 'roaming' || this.game.lobbyPhase === 'cinematic');
     const showHud =
       state === GAME_STATES.PLAYING ||
       state === GAME_STATES.CHEST_MODAL ||
       state === GAME_STATES.BLESSING_MODAL ||
       state === GAME_STATES.ALTAR_MODAL ||
-      state === GAME_STATES.PAUSED;
+      state === GAME_STATES.PAUSED ||
+      isLobbyHud;
     this.game.hud.setVisible(showHud);
+    if (this.game.hud.overlay) {
+      this.game.hud.overlay.classList.toggle(
+        'lobby-mode',
+        state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL
+      );
+    }
 
     if (state === GAME_STATES.SANCTUARY) {
       this.renderSanctuary();
+    } else if (state === GAME_STATES.LOBBY) {
+      this.renderLobby();
     } else if (state === GAME_STATES.PAUSED) {
       this.syncPauseSettings();
     }
@@ -246,12 +392,18 @@ export class ScreenManager {
     document.getElementById('btn-title-mute').textContent = `${icon} Audio: ${muted ? 'OFF' : 'ON'}`;
     document.getElementById('btn-sanctuary-mute').textContent = icon;
     document.getElementById('btn-hud-mute').textContent = icon;
+    const lobbyMute = document.getElementById('btn-lobby-mute');
+    if (lobbyMute) lobbyMute.textContent = icon;
   }
 
   syncDifficultyUI(diff) {
     document.querySelectorAll('.diff-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === diff);
     });
+    if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+      this.renderLobby();
+      if (this.activeLobbyModal === 'difficulty') this.renderDifficultyModal();
+    }
   }
 
   syncPauseSettings() {
@@ -800,14 +952,14 @@ export class ScreenManager {
       : victory
       ? 'Has purgado los 3 Reinos Míticos y vencido a todos los Titanes.'
       : enteredTier4
-      ? `Arriesgaste tu victoria en ${biomeReached}. Conservas toda tu Esencia acumulada para el Santuario.`
-      : `Alcanzaste ${biomeReached}. Usa tu Esencia Divina en el Santuario para ascender.`;
+      ? `Arriesgaste tu victoria en ${biomeReached}. Conservas toda tu Esencia acumulada para el Salón del Panteón.`
+      : `Alcanzaste ${biomeReached}. Usa tu Esencia Divina en el Salón del Panteón para ascender.`;
 
     const unlockBanner = document.getElementById('endgame-unlock-banner');
     if (unlockBanner) {
       const unlockMsgs = [];
       if (newlyUnlockedAlchemion) {
-        unlockMsgs.push('⚗️ <strong>¡NUEVO DIOS DESBLOQUEADO: ALCHEMION!</strong> — Ya puedes seleccionarlo y mejorarlo en el Santuario.');
+        unlockMsgs.push('⚗️ <strong>¡NUEVO DIOS DESBLOQUEADO: ALCHEMION!</strong> — Ya puedes seleccionarlo y caminar con él en el Salón del Panteón.');
       }
       if (newlyUnlockedTier4) {
         unlockMsgs.push('🌀 <strong>¡BIOMA SECRETO TIER 4 DESBLOQUEADO!</strong> — La Grieta del Crisol se abre tras 3-3 y en la Torre Infinita.');
@@ -888,5 +1040,471 @@ export class ScreenManager {
     document.getElementById('endgame-essence').textContent = `+${Math.floor(essenceEarned)} ◈`;
 
     this.game.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.DEFEAT);
+  }
+
+  // ==================== PLAYABLE 3D PANTHEON LOBBY RENDERERS ====================
+  renderLobby() {
+    const save = this.game.save;
+    const isRoaming = this.game.lobbyPhase === 'roaming';
+    const isCinematic = this.game.lobbyPhase === 'cinematic';
+
+    const essEl = document.getElementById('lobby-essence');
+    if (essEl) essEl.textContent = `${save.data.essence}`;
+
+    // Difficulty & Torment status badge in top bar
+    const diff = save.data.difficulty || 'normal';
+    const tormentLv = save.hasAnyAscendedGod() ? (save.data.tormentLevel || 0) : 0;
+    const tDef = TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0];
+    const diffPill = document.getElementById('lobby-diff-pill');
+    if (diffPill) {
+      diffPill.textContent =
+        tormentLv > 0
+          ? `${diff === 'hard' ? 'DIFÍCIL' : 'NORMAL'} · T-${tDef.roman}`
+          : diff === 'hard'
+          ? 'DIFÍCIL (+50%◈)'
+          : 'NORMAL';
+      diffPill.className = `lobby-diff-tag ${tormentLv > 0 ? 'torment' : diff === 'hard' ? 'hard' : ''}`;
+    }
+
+    // Toggle Roaming vs Overview UI chrome
+    const btnMyGod = document.getElementById('btn-lobby-my-god');
+    const btnOver = document.getElementById('btn-lobby-overview');
+    const footer = document.getElementById('lobby-overview-footer');
+    if (btnMyGod) btnMyGod.classList.toggle('hidden', !isRoaming);
+    if (btnOver) btnOver.classList.toggle('hidden', !isRoaming);
+    if (footer) footer.classList.toggle('hidden', isRoaming || isCinematic);
+
+    // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Forger cinematic banners
+    if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+      this.game.hud.setVisible(isRoaming || isCinematic);
+    }
+
+    // Build Panoramic 8-God Roster Tabs
+    const tabsEl = document.getElementById('lobby-god-tabs');
+    if (tabsEl && !isRoaming) {
+      tabsEl.innerHTML = '';
+      for (const id of GOD_IDS) {
+        const god = GODS_DATA[id];
+        const prog = save.getGodProgress(id);
+        const unlocked = save.isGodUnlocked(id);
+        const btn = document.createElement('button');
+        btn.className = `god-tab-btn ${id === this.game.lobbyInspectedGodId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'}`;
+        btn.setAttribute('role', 'tab');
+        const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
+        btn.innerHTML = `
+          <span class="god-tab-dot" style="background:${god.accentColor}"></span>
+          <span class="god-tab-name">${unlocked ? god.name : `🔒 ${god.name}`}</span>
+          ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
+        `;
+        btn.addEventListener('click', () => {
+          this.game.sound.playUiClick();
+          this.game.inspectLobbyGod(id);
+        });
+        tabsEl.appendChild(btn);
+      }
+    }
+
+    // Render or hide side God inspection/level-up panel
+    const panel = document.getElementById('lobby-god-panel');
+    if (!panel) return;
+    if (this.game.lobbyInspectedGodId && !isCinematic && this.game.state === GAME_STATES.LOBBY) {
+      this.renderLobbyGodPanel(this.game.lobbyInspectedGodId);
+      panel.classList.remove('hidden');
+    } else {
+      panel.classList.add('hidden');
+    }
+  }
+
+  renderLobbyGodPanel(godId) {
+    const save = this.game.save;
+    const isUnlocked = save.isGodUnlocked(godId);
+    const prog = save.getGodProgress(godId);
+    const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
+    const st = cfg.stats;
+    const starterW = getStarterWeapon(godId, prog.weaponUpgraded);
+    const spot = LOBBY_GOD_SPOTS[godId];
+    const isRoaming = this.game.lobbyPhase === 'roaming';
+    const isCurrentActive = isRoaming && this.game.player.godId === godId;
+
+    document.getElementById('lobby-panel-eyebrow').textContent = isCurrentActive
+      ? 'TU DIOS ACTIVO'
+      : isRoaming
+      ? 'DIOS DEL PANTEÓN'
+      : 'SELECCIÓN DEL PANTEÓN';
+    document.getElementById('lobby-god-name').textContent = isUnlocked ? cfg.name : `🔒 ${cfg.name}`;
+    document.getElementById('lobby-god-role').textContent = isUnlocked
+      ? cfg.role
+      : `${cfg.role} · Bloqueado (Bioma Tier 4)`;
+    document.getElementById('lobby-god-quote').textContent = spot ? `«${spot.quote}»` : '';
+
+    const lvEl = document.getElementById('lobby-god-level');
+    lvEl.textContent = !isUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
+    lvEl.parentElement.classList.toggle('ascended', isUnlocked && prog.ascended);
+
+    // Stat Bars
+    const statsEl = document.getElementById('lobby-inspector-stats');
+    const statRows = [
+      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 11) * 100 },
+      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 10) * 100 },
+      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 335) * 100 },
+      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
+      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
+    ];
+    const barCls = prog.ascended ? 'stat-bar-fill ascended' : 'stat-bar-fill';
+    statsEl.innerHTML = statRows
+      .map(
+        (r) => `
+      <div class="stat-row">
+        <span class="stat-row-label">${r.label}</span>
+        <div class="stat-bar-track"><div class="${barCls}" style="width:${Math.min(100, r.pct)}%"></div></div>
+        <span class="stat-row-val">${r.val}</span>
+      </div>
+    `
+      )
+      .join('');
+
+    // Kit lines
+    const manaTag = starterW.manaCost === 0 ? 'Gratis' : `${starterW.manaCost} ✦`;
+    const intervalTag = `${(1 / Math.max(0.1, starterW.fireRate)).toFixed(2)}s`;
+    document.getElementById('lobby-kit-weapon-name').textContent = `${starterW.name} (${manaTag} · ${intervalTag})`;
+    document.getElementById('lobby-kit-weapon-desc').textContent = starterW.specialEffect;
+    document.getElementById('lobby-kit-weapon-lv5').textContent = prog.ascended
+      ? `👑 Arma Forjada Nv.5 (${starterW.manaCost} ✦ · ${intervalTag}) + aspecto supremo dorado.`
+      : prog.weaponUpgraded
+      ? `✓ Arma Forjada Nv.5 activa (${starterW.manaCost} ✦ · ${intervalTag}).`
+      : cfg.weaponLv5Desc || '(En Nv.5: forjable con el Forjador Supremo)';
+
+    document.getElementById('lobby-kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
+    document.getElementById('lobby-kit-ability-desc').textContent = cfg.ability.desc;
+    document.getElementById('lobby-kit-ability-lv4').textContent = prog.ascended
+      ? cfg.ascension?.abilitySummary || '👑 Habilidad Suprema potenciada.'
+      : prog.level >= 4
+      ? `✓ ${cfg.ability.lv4Desc}`
+      : cfg.ability.lv4Desc || '';
+
+    document.getElementById('lobby-kit-passive-name').textContent = cfg.passive.name;
+    document.getElementById('lobby-kit-passive-desc').textContent = cfg.passive.desc;
+
+    // Progression Strip: Level 1->5 upgrades here; Lv.5 Weapon Forge & Supreme Ascension directed to Supreme Forger!
+    const milestonesEl = document.getElementById('lobby-prog-milestones');
+    const btnUp = document.getElementById('btn-lobby-upgrade-god');
+    const upText = document.getElementById('lobby-upgrade-god-text');
+    const upCost = document.getElementById('lobby-upgrade-god-cost');
+    const forgerHint = document.getElementById('lobby-forger-hint');
+    const lockPanel = document.getElementById('lobby-god-lock-panel');
+    const lockList = document.getElementById('lobby-god-lock-checklist');
+    const tierTag = document.getElementById('lobby-prog-tier-tag');
+
+    if (!isUnlocked) {
+      tierTag.textContent = '🔒 Bloqueado';
+      milestonesEl.classList.add('hidden');
+      btnUp.classList.add('hidden');
+      forgerHint.classList.add('hidden');
+      const pr = save.data.progression || {};
+      const tier4Unlocked = save.isTier4Unlocked();
+      const steps = [
+        { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en Normal (3-3)' },
+        { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en Difícil (3-3)' },
+        {
+          done: Boolean(pr.tier4Cleared),
+          label: tier4Unlocked
+            ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
+            : 'Desbloquea el Bioma Tier 4 y vence a Prisma-Alchemos (4-3)',
+        },
+      ];
+      lockList.innerHTML = steps
+        .map(
+          (s) =>
+            `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
+        )
+        .join('');
+      lockPanel.classList.remove('hidden');
+    } else {
+      lockPanel.classList.add('hidden');
+      milestonesEl.classList.remove('hidden');
+
+      tierTag.textContent = prog.ascended
+        ? '👑 Ascendido'
+        : prog.weaponUpgraded
+        ? '★ Arma Forjada'
+        : `Nivel ${prog.level}`;
+
+      const pips = [
+        { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
+        { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
+        { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
+        { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
+        { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
+        { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
+      ];
+      milestonesEl.innerHTML = pips
+        .map((p) => `<div class="milestone-pip ${p.cls} ${p.reached ? 'reached' : ''}">${p.lbl}</div>`)
+        .join('');
+
+      const nextCost = save.getNextLevelCost(godId);
+      if (nextCost !== null) {
+        btnUp.classList.remove('hidden');
+        upText.textContent = `⬆ Subir a Nv.${prog.level + 1}`;
+        upCost.textContent = `◈ ${nextCost}`;
+        btnUp.disabled = !save.canUpgradeGod(godId);
+        forgerHint.classList.add('hidden');
+      } else {
+        btnUp.classList.add('hidden');
+        forgerHint.classList.remove('hidden');
+        if (!prog.weaponUpgraded) {
+          forgerHint.className = 'lobby-forger-hint';
+          forgerHint.textContent = '🔨 Visita al Forjador Supremo en el Salón para Forjar tu Arma Nv.5 (◈ 360).';
+        } else if (!prog.ascended) {
+          forgerHint.className = 'lobby-forger-hint';
+          forgerHint.textContent = '🔨 Visita al Forjador Supremo en el Salón para forjar tu Armadura Suprema (◈ 520).';
+        } else {
+          forgerHint.className = 'lobby-forger-hint ascended';
+          forgerHint.textContent = `👑 ${cfg.ascension?.title || 'Forma Suprema'} forjada en el Yunque del Olimpo.`;
+        }
+      }
+    }
+
+    // Select / Walk / Switch CTA
+    const selBtn = document.getElementById('btn-lobby-select-god');
+    const selLabel = document.getElementById('lobby-select-god-label');
+    if (!isUnlocked) {
+      selBtn.disabled = true;
+      selLabel.textContent = '🔒 VENCE EL CRISOL (TIER 4)';
+    } else if (isCurrentActive) {
+      selBtn.disabled = false;
+      selLabel.textContent = '✓ CONTINUAR EN EL SALÓN';
+    } else if (isRoaming) {
+      selBtn.disabled = false;
+      selLabel.textContent = `⇄ CAMBIAR A ${cfg.name}`;
+    } else {
+      selBtn.disabled = false;
+      selLabel.textContent = `⚔ ELEGIR A ${cfg.name} Y CAMINAR`;
+    }
+  }
+
+  // ==================== LOBBY STATION MODALS ====================
+  openLobbyModal(kind) {
+    this.activeLobbyModal = kind;
+    if (kind === 'forger') this.renderForgerModal();
+    else if (kind === 'prayer') this.renderPrayerModal();
+    else if (kind === 'difficulty') this.renderDifficultyModal();
+    else if (kind === 'chronicles') this.renderChroniclesModal();
+    else if (kind === 'merchant') this.renderMerchantModal();
+    this.game.setState(GAME_STATES.LOBBY_MODAL);
+    // Sync modal visibility explicitly after setting activeLobbyModal
+    if (this.modalForger) this.modalForger.classList.toggle('hidden', kind !== 'forger');
+    if (this.modalPrayer) this.modalPrayer.classList.toggle('hidden', kind !== 'prayer');
+    if (this.modalDifficulty) this.modalDifficulty.classList.toggle('hidden', kind !== 'difficulty');
+    if (this.modalChronicles) this.modalChronicles.classList.toggle('hidden', kind !== 'chronicles');
+    if (this.modalMerchantLobby) this.modalMerchantLobby.classList.toggle('hidden', kind !== 'merchant');
+  }
+
+  closeLobbyModal() {
+    this.activeLobbyModal = null;
+    this.game.setState(GAME_STATES.LOBBY);
+  }
+
+  renderForgerModal() {
+    const save = this.game.save;
+    const godId = this.game.player.godId || save.data.selectedGod;
+    const prog = save.getGodProgress(godId);
+    const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
+    const baseW = getStarterWeapon(godId, false);
+    const upgW = getStarterWeapon(godId, true);
+
+    document.getElementById('forger-god-summary').innerHTML = `
+      <span><strong>${cfg.name}</strong> · ${cfg.role} · <strong>Nv. ${prog.level}/5</strong></span>
+      <span>Esencia disponible: <strong>◈ ${save.data.essence}</strong></span>
+    `;
+
+    // Track 1: Weapon Lv.5 Evolution
+    const cardW = document.getElementById('forger-card-weapon');
+    const stW = document.getElementById('forger-weapon-status');
+    const descW = document.getElementById('forger-weapon-desc');
+    const btnW = document.getElementById('btn-forger-weapon');
+    const txtW = document.getElementById('btn-forger-weapon-text');
+    descW.textContent = `${baseW.name} → ${upgW.name} (${upgW.manaCost} ✦): ${upgW.specialEffect}`;
+
+    if (prog.weaponUpgraded) {
+      cardW.className = 'forger-track-card done';
+      stW.className = 'forger-status-pill done';
+      stW.textContent = '★ Arma Forjada Completada';
+      txtW.textContent = '✓ Reliquia Forjada';
+      btnW.disabled = true;
+    } else if (prog.level < 5) {
+      cardW.className = 'forger-track-card';
+      stW.className = 'forger-status-pill';
+      stW.textContent = `Requiere Nivel 5 (actual Nv.${prog.level})`;
+      txtW.textContent = '🔒 Sube a Nv.5 en tu ficha';
+      btnW.disabled = true;
+    } else {
+      cardW.className = 'forger-track-card ready';
+      stW.className = 'forger-status-pill';
+      stW.textContent = '¡Listo para el Yunque!';
+      txtW.textContent = '🔨 Golpear Yunque · Forjar Arma';
+      btnW.disabled = !save.canForgeWeapon(godId);
+    }
+
+    // Track 2: Supreme Armor / Ascension
+    const cardA = document.getElementById('forger-card-ascend');
+    const stA = document.getElementById('forger-ascend-status');
+    const descA = document.getElementById('forger-ascend-desc');
+    const btnA = document.getElementById('btn-forger-ascend');
+    const txtA = document.getElementById('btn-forger-ascend-text');
+    descA.textContent = cfg.ascension
+      ? `${cfg.ascension.title}: ${cfg.ascension.desc}`
+      : 'Armadura divina suprema con corona/halo giratorio y estadísticas potenciadas.';
+
+    if (prog.ascended) {
+      cardA.className = 'forger-track-card done';
+      stA.className = 'forger-status-pill done';
+      stA.textContent = '👑 Forma Suprema Activa';
+      txtA.textContent = '👑 Armadura Suprema Forjada';
+      btnA.disabled = true;
+    } else if (!prog.weaponUpgraded) {
+      cardA.className = 'forger-track-card';
+      stA.className = 'forger-status-pill';
+      stA.textContent = 'Requiere Arma Forjada Nv.5';
+      txtA.textContent = '🔒 Forja primero el Arma Nv.5';
+      btnA.disabled = true;
+    } else {
+      cardA.className = 'forger-track-card ready';
+      stA.className = 'forger-status-pill';
+      stA.textContent = '¡Listo para la Ascensión!';
+      txtA.textContent = '⚡ Golpear Yunque · Ascender';
+      btnA.disabled = !save.canAscendGod(godId);
+    }
+  }
+
+  renderPrayerModal() {
+    const save = this.game.save;
+    const st = save.getPrayerStatueState();
+    const lockedBox = document.getElementById('prayer-locked-box');
+    const unlockedBox = document.getElementById('prayer-unlocked-box');
+
+    if (!st.unlocked) {
+      lockedBox.classList.remove('hidden');
+      unlockedBox.classList.add('hidden');
+      const btnUnlock = document.getElementById('btn-prayer-unlock');
+      btnUnlock.disabled = !save.canUnlockPrayerStatue();
+      return;
+    }
+
+    lockedBox.classList.add('hidden');
+    unlockedBox.classList.remove('hidden');
+
+    const lvlCfg = PRAYER_STATUE_CONFIG.LEVELS[st.level] || PRAYER_STATUE_CONFIG.LEVELS[0];
+    const nextCfg = st.level < PRAYER_STATUE_CONFIG.MAX_LEVEL ? PRAYER_STATUE_CONFIG.LEVELS[st.level + 1] : null;
+
+    document.getElementById('prayer-level-badge').textContent =
+      st.level === 0
+        ? 'BASE (NV. 0 / 5)'
+        : st.level >= 5
+        ? 'NIVEL 5 · MÁXIMO ★'
+        : `NIVEL ${st.level} / 5`;
+
+    const used = Boolean(this.game.lobbyPrayerUsed);
+    const usesBadge = document.getElementById('prayer-uses-badge');
+    usesBadge.textContent = used
+      ? '⏳ Plegaria usada (inicia una run para recargar)'
+      : '✦ 1 Plegaria GRATIS disponible';
+    usesBadge.className = `prayer-uses-pill ${used ? 'used' : 'ready'}`;
+
+    const r = lvlCfg.rates;
+    const chips = [
+      { cls: 'common', label: 'Común', pct: r.common },
+      { cls: 'rare', label: 'Rara', pct: r.rare },
+      { cls: 'epic', label: 'Épica', pct: r.epic },
+      { cls: 'legendary', label: 'Legendaria', pct: r.legendary },
+    ];
+    document.getElementById('prayer-odds-bars').innerHTML = chips
+      .map(
+        (c) => `
+      <div class="prayer-odd-chip ${c.cls} ${c.pct === 0 ? 'zero' : ''}">
+        <span class="prayer-odd-label">${c.label}</span>
+        <strong class="prayer-odd-pct">${c.pct}%</strong>
+      </div>
+    `
+      )
+      .join('');
+
+    const nextEl = document.getElementById('prayer-next-preview');
+    if (nextCfg) {
+      const nr = nextCfg.rates;
+      nextEl.textContent = `Siguiente mejora (${nextCfg.label}): Común ${nr.common}% · Rara ${nr.rare}% · Épica ${nr.epic}% · Legendaria ${nr.legendary}%`;
+    } else {
+      nextEl.textContent = '★ Estatua al máximo: ¡armas Legendarias (2%) desbloqueadas antes de cada incursión!';
+    }
+
+    const btnCast = document.getElementById('btn-prayer-cast');
+    btnCast.disabled = used;
+    btnCast.querySelector('span').textContent = used
+      ? '⏳ Plegaria ya realizada esta run'
+      : '⚡ Hacer Plegaria (Gratis · 1×/Run)';
+
+    const btnUp = document.getElementById('btn-prayer-upgrade');
+    const upTxt = document.getElementById('btn-prayer-upgrade-text');
+    const upCost = document.getElementById('btn-prayer-upgrade-cost');
+    if (!nextCfg) {
+      upTxt.textContent = '★ Nivel Máximo (5/5)';
+      upCost.textContent = 'MÁX';
+      btnUp.disabled = true;
+    } else {
+      upTxt.textContent = `⬆ Mejorar a ${nextCfg.label}`;
+      upCost.textContent = `◈ ${nextCfg.upgradeCost}`;
+      btnUp.disabled = !save.canUpgradePrayerStatue();
+    }
+  }
+
+  renderDifficultyModal() {
+    const save = this.game.save;
+    const diff = save.data.difficulty || 'normal';
+    document.querySelectorAll('#modal-difficulty .diff-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.diff === diff);
+    });
+
+    const unlocked = save.hasAnyAscendedGod();
+    document.getElementById('lobby-torment-locked').classList.toggle('hidden', unlocked);
+    document.getElementById('lobby-torment-controls').classList.toggle('hidden', !unlocked);
+
+    if (unlocked) {
+      const lv = save.data.tormentLevel || 0;
+      const tDef = TORMENT_LEVELS[lv] || TORMENT_LEVELS[0];
+      document.getElementById('lobby-torment-name').textContent =
+        lv > 0 ? `🔥 Tormento ${tDef.roman} · ${tDef.name}` : 'Sin Tormento (T-0)';
+      document.getElementById('lobby-torment-desc').textContent = tDef.shortDesc;
+      document.getElementById('btn-lobby-torment-dec').disabled = lv <= 0;
+      document.getElementById('btn-lobby-torment-inc').disabled = lv >= TORMENT_LEVELS.length - 1;
+    }
+  }
+
+  renderChroniclesModal() {
+    const save = this.game.save;
+    const st = save.data.stats;
+    const pr = save.data.progression || {};
+    const statue = save.getPrayerStatueState();
+    const ascendedCount = Object.values(save.data.gods).filter((g) => g.ascended).length;
+
+    document.getElementById('chronicles-stats-grid').innerHTML = `
+      <div class="end-stat"><span>Incursiones / Victorias</span><strong>${st.runsPlayed} / ${st.victories}</strong></div>
+      <div class="end-stat"><span>Jefes Derrotados</span><strong>${st.bossesDefeated}</strong></div>
+      <div class="end-stat"><span>Enemigos Abatidos</span><strong>${st.enemiesSlain}</strong></div>
+      <div class="end-stat"><span>Récord Torre Infinita</span><strong>${st.bestTowerFloor > 0 ? `Piso ${st.bestTowerFloor}` : '—'}</strong></div>
+    `;
+
+    const checks = [
+      `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3)`,
+      `${pr.hardCleared ? '✅' : '⬜'} Campaña Difícil completada (3-3)`,
+      `${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Secreto Tier 4 (El Crisol Fracturado) desbloqueado`,
+      `${pr.alchemionUnlocked ? '✅' : '⬜'} Dios Secreto ALCHEMION liberado (Vencer 4-3)`,
+      `👑 Dioses Ascendidos: ${ascendedCount} / ${GOD_IDS.length} · 🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'}`,
+    ];
+    document.getElementById('chronicles-unlocks').innerHTML = checks.map((c) => `<div>${c}</div>`).join('');
+  }
+
+  renderMerchantModal() {
+    const idx = this.game.lobby?.merchantNpc?.quoteIdx || 0;
+    document.getElementById('merchant-lobby-quote').textContent =
+      MERCHANT_LOBBY_QUOTES[idx % MERCHANT_LOBBY_QUOTES.length];
   }
 }
