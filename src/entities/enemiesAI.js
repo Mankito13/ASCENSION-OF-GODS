@@ -63,6 +63,13 @@ export class Enemy {
     this.shadowMarkTimer = 0;
     this.hitFlashTimer = 0;
     this.hitPopTimer = 0;
+    this.kbVx = 0;
+    this.kbVz = 0;
+    this.kbHopTimer = 0;
+    this.kbHopDuration = 0;
+    this.kbHopHeight = 0;
+    this.kbTiltX = 0;
+    this.kbTiltZ = 0;
     this.spawnTimer = 0.28;
     this.baseScale = def.scale || 1.0;
     this.animTime = Math.random() * 10;
@@ -306,6 +313,140 @@ export class Enemy {
     return false;
   }
 
+  /**
+   * Physical sliding knockback impulse (snappy immediate jolt + decaying velocity slide + airborne hop on heavy AoE blasts).
+   * Respects Elite weight resistance (0.72x), Rooted resistance (0.35x), safe wall-collision sub-stepping, and windup interruption.
+   */
+  applyKnockback(dirX, dirZ, distance, dungeon, game = null, opts = {}) {
+    if (!this.alive || distance <= 0.01) return 0;
+    const len = Math.hypot(dirX, dirZ);
+    if (len < 0.0001) return 0;
+    const nx = dirX / len;
+    const nz = dirZ / len;
+
+    const eliteMult = this.def?.isElite ? 0.72 : 1.0;
+    const rootMult = this.rootTimer > 0 ? 0.35 : 1.0;
+    const effDist = Math.min(7.5, Math.max(0, distance * eliteMult * rootMult));
+    if (effDist <= 0.01) return 0;
+
+    // 1) Immediate snappy impact jolt (38% of total push) stepped safely against walls/pillars
+    const instantFrac = opts.instantOnly ? 1.0 : 0.38;
+    const instantDist = effDist * instantFrac;
+    if (instantDist > 0.005) {
+      const steps = Math.max(1, Math.ceil(instantDist / 0.55));
+      const stepD = instantDist / steps;
+      for (let s = 0; s < steps; s++) {
+        this.x += nx * stepD;
+        this.z += nz * stepD;
+        if (dungeon) dungeon.resolveEntityCollision(this, this.radius);
+      }
+      if (this.model?.root) this.model.root.position.set(this.x, 0, this.z);
+    }
+
+    // 2) Smooth decaying sliding velocity (62% of total push; integral of v0 * e^(-9*t) = v0 / 9)
+    const slideDist = effDist * (1 - instantFrac);
+    if (slideDist > 0.02) {
+      const KB_DECAY = 9.0;
+      this.kbVx += nx * slideDist * KB_DECAY;
+      this.kbVz += nz * slideDist * KB_DECAY;
+      const maxSpd = 52;
+      const curSpd = Math.hypot(this.kbVx, this.kbVz);
+      if (curSpd > maxSpd) {
+        this.kbVx = (this.kbVx / curSpd) * maxSpd;
+        this.kbVz = (this.kbVz / curSpd) * maxSpd;
+      }
+    }
+
+    // 3) Visual launch hop & backward body tilt for heavy AoE / rocket impacts
+    if (effDist >= 1.35) {
+      const hopDur = Math.min(0.36, Math.max(0.18, 0.15 + effDist * 0.036));
+      const hopH = Math.min(1.45, Math.max(0.32, effDist * 0.25));
+      if (hopH >= this.kbHopHeight || this.kbHopTimer <= 0) {
+        this.kbHopDuration = hopDur;
+        this.kbHopTimer = hopDur;
+        this.kbHopHeight = hopH;
+      }
+      this.kbTiltX = Math.max(-0.42, Math.min(0.42, nz * Math.min(0.42, effDist * 0.09)));
+      this.kbTiltZ = Math.max(-0.42, Math.min(0.42, -nx * Math.min(0.42, effDist * 0.09)));
+    }
+
+    // 4) Heavy AoE blasts (>= 2.2m effective push) interrupt grounded attack windups!
+    if (effDist >= 2.2 && this.state === 'windup') {
+      this.state = 'chase';
+      this.stateTimer = Math.max(this.stateTimer, 0.35);
+      if (this.model?.telegraphRing) this.model.telegraphRing.material.opacity = 0;
+      if (this.aimLine) this.aimLine.material.opacity = 0;
+    }
+
+    return effDist;
+  }
+
+  _updateKnockback(dt, dungeon, game) {
+    const spd = Math.hypot(this.kbVx, this.kbVz);
+    if (spd > 0.35) {
+      const moveDist = spd * dt;
+      const steps = Math.max(1, Math.ceil(moveDist / 0.55));
+      const stepDt = dt / steps;
+      let hitWall = false;
+
+      for (let s = 0; s < steps; s++) {
+        const intendedX = this.x + this.kbVx * stepDt;
+        const intendedZ = this.z + this.kbVz * stepDt;
+        this.x = intendedX;
+        this.z = intendedZ;
+        if (dungeon) dungeon.resolveEntityCollision(this, this.radius);
+        const blocked = Math.hypot(this.x - intendedX, this.z - intendedZ);
+        if (blocked > 0.12) {
+          hitWall = true;
+          break;
+        }
+      }
+
+      if (hitWall) {
+        if (spd > 9.5 && game?.combat) {
+          game.combat.spawnParticles(this.x, 0.85, this.z, 0xffe4b5, 8, 5.2, 0.9);
+          game.combat.spawnShockwave(this.x, this.z, 1.05, 0xffd166, 0.16);
+        }
+        this.kbVx *= 0.2;
+        this.kbVz *= 0.2;
+      } else {
+        const damp = Math.exp(-9.0 * dt);
+        this.kbVx *= damp;
+        this.kbVz *= damp;
+      }
+
+      // Skid dust trail while sliding fast across the floor
+      if (spd > 5.2 && game?.combat && Math.random() < dt * 26) {
+        game.combat.spawnParticles(this.x, 0.22, this.z, 0xd8e2dc, 1, 2.2, 0.65);
+      }
+
+      this.model.root.position.set(this.x, 0, this.z);
+    } else if (this.kbVx !== 0 || this.kbVz !== 0) {
+      this.kbVx = 0;
+      this.kbVz = 0;
+    }
+
+    // Airborne knockback hop & tilt decay
+    let hopY = 0;
+    if (this.kbHopTimer > 0 && this.kbHopDuration > 0) {
+      this.kbHopTimer = Math.max(0, this.kbHopTimer - dt);
+      const prog = 1 - this.kbHopTimer / this.kbHopDuration;
+      hopY = Math.sin(prog * Math.PI) * this.kbHopHeight;
+      if (this.kbHopTimer <= 0) this.kbHopHeight = 0;
+    }
+    this._currentKbHopY = hopY;
+
+    const tiltDecay = Math.exp(-10.0 * dt);
+    this.kbTiltX *= tiltDecay;
+    this.kbTiltZ *= tiltDecay;
+    if (Math.abs(this.kbTiltX) < 0.004) this.kbTiltX = 0;
+    if (Math.abs(this.kbTiltZ) < 0.004) this.kbTiltZ = 0;
+    this.model.body.rotation.x = this.kbTiltX;
+    this.model.body.rotation.z = this.kbTiltZ;
+
+    return hopY;
+  }
+
   dispose() {
     if (this.statusRig) {
       disposeStatusVfxRig(this.statusRig);
@@ -418,12 +559,19 @@ export class Enemy {
       this.model.detectRing.material.opacity = 0;
     }
 
+    // 2.5) Physical sliding knockback & launch hop (runs even when Stunned or Frozen so blasts launch enemies smoothly!)
+    const kbHopY = this._updateKnockback(dt, dungeon, game);
+
     // 3) Frozen check ❄️ (completely immobilized & cannot attack, STILL takes damage!)
     if (this.freezeTimer > 0) {
       this.freezeTimer = Math.max(0, this.freezeTimer - dt);
       this.model.telegraphRing.material.opacity = 0;
       if (this.aimLine) this.aimLine.material.opacity = 0;
       this.model.body.position.x = 0;
+      this.model.body.position.y = kbHopY;
+      if (this.model.shadow) {
+        this.model.shadow.scale.setScalar(this.baseScale * Math.max(0.55, 1 - kbHopY * 0.22));
+      }
       if (this.freezeTimer <= 0) {
         game.combat.spawnParticles(this.x, 1.0, this.z, 0xb8f8ff, 8, 5.0, 0.85);
       }
@@ -436,6 +584,10 @@ export class Enemy {
       this.model.telegraphRing.material.opacity = 0;
       if (this.aimLine) this.aimLine.material.opacity = 0;
       this.model.body.position.x = Math.sin(this.animTime * 40) * 0.08;
+      this.model.body.position.y = kbHopY;
+      if (this.model.shadow) {
+        this.model.shadow.scale.setScalar(this.baseScale * Math.max(0.55, 1 - kbHopY * 0.22));
+      }
       return;
     } else {
       this.model.body.position.x = 0;
@@ -534,8 +686,11 @@ export class Enemy {
       }
     } else {
       const crouch = isLeaper && this.state === 'windup' ? -0.14 : 0;
-      this.model.body.position.y = crouch + (rooted ? 0 : Math.abs(Math.sin(this.animTime * 6.0)) * 0.09);
-      if (this.model.shadow) this.model.shadow.scale.setScalar(this.baseScale);
+      const walkBob = kbHopY > 0.02 || rooted ? 0 : Math.abs(Math.sin(this.animTime * 6.0)) * 0.09;
+      this.model.body.position.y = crouch + walkBob + kbHopY;
+      if (this.model.shadow) {
+        this.model.shadow.scale.setScalar(this.baseScale * Math.max(0.55, 1 - kbHopY * 0.22));
+      }
     }
   }
 

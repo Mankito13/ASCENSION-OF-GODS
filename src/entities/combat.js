@@ -127,6 +127,8 @@ export class CombatSystem {
           slowDuration: 0,
           stunDuration: 0,
           knockback: 0,
+          blastKnockback: 0,
+          clusterKnockback: 0,
           explosiveRadius: 0,
           clusterBombs: 0,
           isRocket: false,
@@ -165,6 +167,8 @@ export class CombatSystem {
         p.slowDuration = cfg.slowDuration ?? 0;
         p.stunDuration = cfg.stunDuration ?? 0;
         p.knockback = cfg.knockback ?? 0;
+        p.blastKnockback = cfg.blastKnockback ?? 0;
+        p.clusterKnockback = cfg.clusterKnockback ?? 0;
         p.explosiveRadius = cfg.explosiveRadius ?? 0;
         p.clusterBombs = cfg.clusterBombs ?? 0;
         p.isRocket = Boolean(cfg.isRocket);
@@ -212,6 +216,8 @@ export class CombatSystem {
         p.shooterRef = null;
         p.stunDuration = 0;
         p.knockback = 0;
+        p.blastKnockback = 0;
+        p.clusterKnockback = 0;
         p.explosiveRadius = 0;
         p.clusterBombs = 0;
         p.isRocket = false;
@@ -524,6 +530,7 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius || 2.15,
+        knockback: weapon.blastKnockback || 1.4,
         delay: weapon.strikeDelay || 0.22,
         chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
         chainRadius: weapon.chainRadius || 6.4,
@@ -545,6 +552,8 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius,
+        knockback: weapon.blastKnockback || 2.5,
+        clusterKnockback: weapon.clusterKnockback || 1.6,
         flightTime: weapon.flightTime,
         color: ascFx ? 0xffa630 : weapon.color,
         ascendedFx: ascFx,
@@ -784,9 +793,13 @@ export class CombatSystem {
         this.damageTarget(t, dmg, totalCrit, 1.5, null, 1.0, false);
         if (!t.isBoss) {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
-          t.x += Math.cos(ang) * knockback * 0.16;
-          t.z += Math.sin(ang) * knockback * 0.16;
-          this.game.dungeon.resolveEntityCollision(t, t.radius);
+          if (t.applyKnockback) {
+            t.applyKnockback(Math.cos(ang), Math.sin(ang), knockback * 0.16, this.game.dungeon, this.game);
+          } else {
+            t.x += Math.cos(ang) * knockback * 0.16;
+            t.z += Math.sin(ang) * knockback * 0.16;
+            this.game.dungeon.resolveEntityCollision(t, t.radius);
+          }
         }
       }
     }
@@ -915,9 +928,14 @@ export class CombatSystem {
         if (weapon.shockStacks && t.applyShock) t.applyShock(weapon.shockStacks, {}, this.game);
         if (weapon.knockback && !t.isBoss) {
           const ang = angleBetween(player.x, player.z, t.x, t.z);
-          t.x += Math.cos(ang) * weapon.knockback * 0.18;
-          t.z += Math.sin(ang) * weapon.knockback * 0.18;
-          this.game.dungeon.resolveEntityCollision(t, t.radius);
+          const distKb = weapon.knockback * 0.18 * (fromClone ? 0.65 : 1.0);
+          if (t.applyKnockback) {
+            t.applyKnockback(Math.cos(ang), Math.sin(ang), distKb, this.game.dungeon, this.game);
+          } else {
+            t.x += Math.cos(ang) * distKb;
+            t.z += Math.sin(ang) * distKb;
+            this.game.dungeon.resolveEntityCollision(t, t.radius);
+          }
         }
       }
     }
@@ -1232,6 +1250,8 @@ export class CombatSystem {
           critChance: totalCrit,
           critMult: weapon.critMult || 1.9,
           explosiveRadius: weapon.blastRadius || 2.75,
+          blastKnockback: weapon.blastKnockback || 3.6,
+          clusterKnockback: weapon.clusterKnockback || 2.2,
           clusterBombs: weapon.clusterBombs || 0,
           isRocket: true,
           stunDuration: weapon.stunDuration || 0,
@@ -1553,9 +1573,14 @@ export class CombatSystem {
         if (weaponRef?.stunDuration && t.applyStun) t.applyStun(weaponRef.stunDuration);
         if (t.applyShock) t.applyShock(weaponRef?.shockStacks || 1, {}, this.game);
         if (!t.isBoss) {
-          t.x += Math.cos(angle) * 0.65;
-          t.z += Math.sin(angle) * 0.65;
-          dungeon.resolveEntityCollision(t, t.radius);
+          const linearKb = (weaponRef?.knockback || 1.2) * (fromClone ? 0.65 : 1.0);
+          if (t.applyKnockback) {
+            t.applyKnockback(Math.cos(angle), Math.sin(angle), linearKb, dungeon, this.game);
+          } else {
+            t.x += Math.cos(angle) * linearKb;
+            t.z += Math.sin(angle) * linearKb;
+            dungeon.resolveEntityCollision(t, t.radius);
+          }
         }
         this.spawnParticles(t.x, 1.05, t.z, railHex, 12, 6.2, 1.05);
         this.spawnShockwave(t.x, t.z, 1.5, trailHex, 0.20);
@@ -1601,6 +1626,9 @@ export class CombatSystem {
         damage: Math.max(10, Math.round(damage * 0.55)),
         stunDuration: 0.45,
         applyShockStacks: weaponRef.shockStacks || 1,
+        knockback: weaponRef.blastKnockback || 3.4,
+        impactDirX: Math.cos(angle),
+        impactDirZ: Math.sin(angle),
         color: railHex,
         destroyCrates: true,
         critChance: critChance * 0.75,
@@ -1617,12 +1645,19 @@ export class CombatSystem {
   _detonateRocket(p) {
     const color = p.weaponRef?.trailColor || p.core.material.color.getHex();
     const radius = p.explosiveRadius || 2.75;
+    const blastKb = p.blastKnockback || p.weaponRef?.blastKnockback || 3.6;
+    const spd = Math.hypot(p.vx, p.vz);
+    const impactDirX = spd > 0.01 ? p.vx / spd : 0;
+    const impactDirZ = spd > 0.01 ? p.vz / spd : 0;
     this.explodeArea({
       x: p.x,
       z: p.z,
       radius,
       damage: p.damage,
       stunDuration: p.stunDuration || 0,
+      knockback: blastKb,
+      impactDirX,
+      impactDirZ,
       color,
       destroyCrates: true,
       leavesEmbers: Boolean(p.leavesEmbers),
@@ -1634,13 +1669,18 @@ export class CombatSystem {
       ascendedFx: p.ascendedFx,
       fromClone: Boolean(p.fromClone),
     });
+    if (blastKb >= 3.5) {
+      // Extra crisp kinetic pressure ring signaling heavy rocket knockback wave!
+      this.spawnShockwave(p.x, p.z, radius * 1.16, 0xfff3d1, 0.26);
+    }
     this.game.sound.playExplosion(radius >= 3.5);
-    if (!p.fromClone) this.game.addShake(radius >= 3.5 ? 0.40 : 0.28);
+    if (!p.fromClone) this.game.addShake(radius >= 3.5 ? 0.44 : 0.30);
 
     // Hellfire cluster submunitions fanning outward from rocket impact!
     if (p.clusterBombs > 0) {
       const halfW = ((this.game.dungeon.cols || 15) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
       const halfH = ((this.game.dungeon.rows || 11) * TILE_SIZE) * 0.5 - TILE_SIZE * 0.85;
+      const clusterKb = p.clusterKnockback || p.weaponRef?.clusterKnockback || 2.2;
       for (let c = 0; c < p.clusterBombs; c++) {
         const ang = (c / p.clusterBombs) * Math.PI * 2 + randRange(-0.25, 0.25);
         const dist = randRange(1.8, 3.0);
@@ -1653,6 +1693,7 @@ export class CombatSystem {
           targetZ: tz,
           damage: Math.max(12, Math.round(p.damage * 0.45)),
           radius: 1.9,
+          knockback: clusterKb,
           flightTime: 0.34,
           color: 0xff6b2b,
           leavesEmbers: Boolean(p.leavesEmbers),
@@ -1756,6 +1797,9 @@ export class CombatSystem {
     applyPoisonDuration = 0,
     applyShockStacks = 0,
     knockback = 0,
+    knockbackFalloff = true,
+    impactDirX = 0,
+    impactDirZ = 0,
     critChance = 0.15,
     critMult = 1.8,
     isEnemy = false,
@@ -1834,9 +1878,11 @@ export class CombatSystem {
     }
 
     let killedCount = 0;
+    const hasImpactDir = Math.hypot(impactDirX, impactDirZ) > 0.05;
     for (const t of this._getAllLivingTargets()) {
       if (shooterRef && t === shooterRef) continue;
-      if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
+      const dist = dist2D(x, z, t.x, t.z);
+      if (dist <= radius + t.radius) {
         if (damage > 0) {
           const effDmg = isEnemy && t.isBoss ? Math.max(1, Math.round(damage * 0.5)) : damage;
           if (this.damageTarget(t, effDmg, isEnemy ? 0 : critChance, critMult, weaponRef, 1.0, fromClone)) {
@@ -1851,11 +1897,38 @@ export class CombatSystem {
           }
           if (applyPoisonDuration > 0 && t.applyPoison) t.applyPoison(applyPoisonDuration, this.game);
           if (applyShockStacks > 0 && t.applyShock) t.applyShock(applyShockStacks, {}, this.game);
-          if (knockback > 0 && !t.isBoss) {
-            const ang = dist2D(x, z, t.x, t.z) > 0.05 ? angleBetween(x, z, t.x, t.z) : 0;
-            t.x += Math.cos(ang) * knockback;
-            t.z += Math.sin(ang) * knockback;
-            dungeon.resolveEntityCollision(t, t.radius);
+          if (knockback > 0) {
+            // Compute radial outward push; on dead-center rocket hits, bias toward rocket travel vector!
+            let dirX = t.x - x;
+            let dirZ = t.z - z;
+            const dLen = Math.hypot(dirX, dirZ);
+            if (dLen > 0.05) {
+              dirX /= dLen;
+              dirZ /= dLen;
+              if (hasImpactDir && dLen < 0.45) {
+                const w = 1 - dLen / 0.45;
+                dirX = dirX * (1 - w) + impactDirX * w;
+                dirZ = dirZ * (1 - w) + impactDirZ * w;
+              }
+            } else if (hasImpactDir) {
+              dirX = impactDirX;
+              dirZ = impactDirZ;
+            } else {
+              dirX = 1;
+              dirZ = 0;
+            }
+            const falloff = knockbackFalloff
+              ? Math.max(0.58, 1 - (dist / Math.max(0.5, radius + t.radius)) * 0.42)
+              : 1.0;
+            const effKb = knockback * falloff * (fromClone ? 0.65 : 1.0);
+            if (t.applyKnockback) {
+              t.applyKnockback(dirX, dirZ, effKb, dungeon, this.game);
+            } else if (!t.isBoss) {
+              const norm = Math.hypot(dirX, dirZ) || 1;
+              t.x += (dirX / norm) * effKb;
+              t.z += (dirZ / norm) * effKb;
+              dungeon.resolveEntityCollision(t, t.radius);
+            }
           }
         }
       }
@@ -3012,12 +3085,18 @@ export class CombatSystem {
     this.spawnParticles(hitX, 0.85, hitZ, pal, 8, 4.8, 0.88);
 
     const player = this.game.player;
+    const dungeon = this.game.dungeon;
+    const splashKb = (p.weaponRef?.blastKnockback || 0.85) * (p.fromClone ? 0.65 : 1.0);
+    const vSpd = Math.hypot(p.vx || 0, p.vz || 0);
+    const shotDirX = vSpd > 0.01 ? p.vx / vSpd : 1;
+    const shotDirZ = vSpd > 0.01 ? p.vz / vSpd : 0;
     let transmuted = false;
     const splashDmg = Math.max(4, Math.round(p.damage * 0.45));
 
     for (const t of this._getAllLivingTargets()) {
       if (!t.alive) continue;
-      if (t !== directTarget && dist2D(hitX, hitZ, t.x, t.z) > rad + t.radius) continue;
+      const dist = dist2D(hitX, hitZ, t.x, t.z);
+      if (t !== directTarget && dist > rad + t.radius) continue;
 
       // Check Lv.5 Chispa de Transmutación BEFORE applying new status so we detect combining 2 distinct elements!
       const hadOtherStatus = p.transmuteReaction && this._hasDifferentStatusThan(t, elem);
@@ -3031,6 +3110,13 @@ export class CombatSystem {
         else if (elem === 'ice' && t.applyFrost) t.applyFrost(1, {}, this.game);
         else if (elem === 'poison' && t.applyPoison) t.applyPoison(3.5, this.game);
         else if (elem === 'thunder' && t.applyShock) t.applyShock(1, {}, this.game);
+
+        if (splashKb > 0 && !t.isBoss && t.applyKnockback) {
+          const dx = t === directTarget || dist < 0.15 ? shotDirX : t.x - hitX;
+          const dz = t === directTarget || dist < 0.15 ? shotDirZ : t.z - hitZ;
+          const falloff = Math.max(0.6, 1 - (dist / Math.max(0.5, rad + t.radius)) * 0.4);
+          t.applyKnockback(dx, dz, splashKb * falloff, dungeon, this.game);
+        }
 
         // Crisol Filosofal +★: combining 2 different elemental statuses triggers Chispa de Transmutación!
         const transmuteReady = !player || p.fromClone || (player.alchemionTransmuteCd || 0) <= 0;
@@ -3509,10 +3595,12 @@ export class CombatSystem {
       fromClone = false,
       hitsAll = false,
       shockStacks = 0,
+      knockback = 0,
     } = ls;
     const isEvolved = chainTargets > 0;
     const fxHex = ascendedFx ? 0xffe57f : 0x38c9ff;
     const effShock = shockStacks || weaponRef?.shockStacks || 0;
+    const blastKb = knockback || weaponRef?.blastKnockback || 0;
 
     this._spawnSkyBolt3D(x, z, radius, ascendedFx);
     this.spawnShockwave(x, z, radius, fxHex, 0.34);
@@ -3552,14 +3640,23 @@ export class CombatSystem {
 
     const targets = this._getAllLivingTargets();
     const struckTargets = new Set();
+    const dungeon = this.game.dungeon;
 
     // 1) Primary sky-bolt area impact
     for (const t of targets) {
       if (!t.alive) continue;
-      if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
+      const dist = dist2D(x, z, t.x, t.z);
+      if (dist <= radius + t.radius) {
         struckTargets.add(t);
         this.damageTarget(t, damage, critChance, critMult, weaponRef, 1.0, Boolean(fromClone));
         if (t.alive && effShock > 0 && t.applyShock) t.applyShock(effShock, {}, this.game);
+        if (t.alive && blastKb > 0 && t.applyKnockback) {
+          const dx = dist > 0.05 ? t.x - x : Math.cos(Math.random() * Math.PI * 2);
+          const dz = dist > 0.05 ? t.z - z : Math.sin(Math.random() * Math.PI * 2);
+          const falloff = Math.max(0.58, 1 - (dist / Math.max(0.5, radius + t.radius)) * 0.42);
+          const effKb = blastKb * falloff * (fromClone ? 0.65 : 1.0);
+          t.applyKnockback(dx, dz, effKb, dungeon, this.game);
+        }
         if (!fromClone && !hitsAll) this.triggerStaticChargeHit(t);
       }
     }
@@ -4132,6 +4229,7 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius || 2.15,
+        knockback: weapon.blastKnockback || 1.4,
         delay: weapon.strikeDelay || 0.22,
         chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
         chainRadius: weapon.chainRadius || 6.4,
@@ -4153,6 +4251,8 @@ export class CombatSystem {
         targetZ: targetPos.z,
         damage: scaledDmg,
         radius: weapon.blastRadius || 2.5,
+        knockback: weapon.blastKnockback || 2.5,
+        clusterKnockback: weapon.clusterKnockback || 1.6,
         flightTime: weapon.flightTime || 0.54,
         color: spectralCol,
         ascendedFx: ascFx,
@@ -4775,9 +4875,14 @@ export class CombatSystem {
               if (p.shockStacks > 0 && t.applyShock) t.applyShock(p.shockStacks, {}, this.game);
               if (p.knockback > 0 && !t.isBoss) {
                 const ang = Math.atan2(p.vz, p.vx);
-                t.x += Math.cos(ang) * p.knockback * 0.12;
-                t.z += Math.sin(ang) * p.knockback * 0.12;
-                dungeon.resolveEntityCollision(t, t.radius);
+                const distKb = p.knockback * 0.12 * (p.fromClone ? 0.65 : 1.0);
+                if (t.applyKnockback) {
+                  t.applyKnockback(Math.cos(ang), Math.sin(ang), distKb, dungeon, this.game);
+                } else {
+                  t.x += Math.cos(ang) * distKb;
+                  t.z += Math.sin(ang) * distKb;
+                  dungeon.resolveEntityCollision(t, t.radius);
+                }
               }
             }
             // Alchemion Vial Destilador / Crisol Filosofal +★ elemental splash & Chispa de Transmutación!
@@ -4935,11 +5040,13 @@ export class CombatSystem {
       }
 
       if (p >= 1) {
+        const bombKb = b.knockback || (!b.isEnemy && b.weaponRef?.blastKnockback) || 0;
         this.explodeArea({
           x: b.targetX,
           z: b.targetZ,
           radius: b.radius,
           damage: b.damage,
+          knockback: bombKb,
           color: b.color,
           ascendedFx: Boolean(b.ascendedFx),
           destroyCrates: b.destroyCrates ?? !b.isEnemy,
@@ -4957,6 +5064,9 @@ export class CombatSystem {
           weaponRef: b.weaponRef,
           fromClone: Boolean(b.fromClone),
         });
+        if (!b.isEnemy && bombKb >= 3.2) {
+          this.spawnShockwave(b.targetX, b.targetZ, b.radius * 1.14, 0xfff3d1, 0.25);
+        }
         this.game.sound.playExplosion(Boolean(b.isMega));
 
         // Necropolis Thrower: emits 4 short spectral sparks in a '+' cross upon landing!
@@ -4984,6 +5094,7 @@ export class CombatSystem {
 
         // Vulkanox Lv5 / Supernova cluster sub-bombs
         if (b.clusterBombs > 0) {
+          const subKb = b.clusterKnockback || b.weaponRef?.clusterKnockback || 1.6;
           for (let c = 0; c < b.clusterBombs; c++) {
             const a = (c / b.clusterBombs) * Math.PI * 2 + Math.random() * 0.5;
             const d = randRange(1.8, 3.0);
@@ -4994,6 +5105,7 @@ export class CombatSystem {
               targetZ: b.targetZ + Math.sin(a) * d,
               damage: Math.max(1, Math.round(b.damage * 0.48)),
               radius: 1.75,
+              knockback: subKb,
               flightTime: 0.34,
               color: b.ascendedFx ? 0xffe066 : 0xffbe0b,
               ascendedFx: Boolean(b.ascendedFx),

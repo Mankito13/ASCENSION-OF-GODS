@@ -575,11 +575,27 @@ export class HUDManager {
     const delayLabel = (1 / Math.max(0.1, w.fireRate)).toFixed(2);
     const critPct = Math.round(((w.critChance || 0) + critBonus) * 100);
 
+    const getKbMeters = (wp) => {
+      if (!wp) return 0;
+      if (wp.blastKnockback > 0) return wp.blastKnockback;
+      if (wp.type === 'railgun' && wp.knockback > 0) return wp.knockback;
+      if ((wp.type === 'melee_cone' || wp.type === 'melee_fan') && wp.knockback > 0) return +(wp.knockback * 0.18).toFixed(1);
+      if (wp.knockback > 0) return +(wp.knockback * 0.12).toFixed(1);
+      return 0;
+    };
+    const wKb = getKbMeters(w);
+    const hKb = held ? getKbMeters(held) : wKb;
+    const kbChip =
+      wKb > 0
+        ? `<span class="wp-stat-chip"><span class="wp-stat-k">💨 Empuje</span> ${wKb.toFixed(1)}m${fmtDelta(wKb, hKb)}</span>`
+        : '';
+
     this.elWpStats.innerHTML = `
       <span class="wp-stat-chip"><span class="wp-stat-k">⚔ Daño</span> ${dmgLabel}${fmtDelta(wDmgTotal, hDmgTotal)}</span>
       <span class="wp-stat-chip"><span class="wp-stat-k">⚡ Cad.</span> ${w.fireRate.toFixed(2)}/s (${delayLabel}s)${fmtDelta(w.fireRate, held?.fireRate)}</span>
       <span class="wp-stat-chip"><span class="wp-stat-k">✦ Maná</span> ${manaLabel}${fmtDelta(w.manaCost, held?.manaCost, true)}</span>
       <span class="wp-stat-chip"><span class="wp-stat-k">🎯 Crít.</span> ${critPct}%${fmtDelta(w.critChance || 0, held?.critChance || 0)}</span>
+      ${kbChip}
     `;
 
     const eff = w.specialEffect || '';

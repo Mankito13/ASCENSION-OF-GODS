@@ -45,7 +45,7 @@ El subtotal base se multiplica por el producto acumulado de modificadores activo
   - Si intentas disparar cualquier arma que requiera maná (incluyendo Armas Forjadas Nv. 5 o armas de cofre) sin tener maná suficiente, el dios ejecuta automáticamente un **golpe corto gratuito (`0 ✦`)** en arco frontal (`16` daño base escalado, alcance `2.45m`, enfriamiento `0.42s`, empuje `4.2`) y la ranura del HUD indica `Sin Maná · 👊 Golpe`.
   - Este golpe daña enemigos, jefes, cajas destructibles, trampas destructibles y monumentos de Maná/Oro, evitando cualquier bloqueo por falta de maná.
 - **Caída al suelo hacia el jugador (`dropWeaponOnFloor`)**: cualquier arma obtenida de Cofres (normales o de Jefe), compras del Mercader o Altar de Riesgo **cae siempre primero al suelo en dirección al jugador** (sin importar desde qué lado abras el cofre) para nunca reemplazar tus armas sin tu consentimiento.
-- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, etiqueta de Tipo de arma (`WEAPON_TYPE_INFO`), 4 estadísticas clave (`Daño`, `Cadencia + intervalo en segundos`, `Maná`, `Crít%`) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
+- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, etiqueta de Tipo de arma (`WEAPON_TYPE_INFO`), estadísticas clave (`Daño`, `Cadencia + intervalo en segundos`, `Maná`, `Crít%` y `💨 Empuje` en metros cuando aplica) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
 - **Toma e intercambio directo con `[E]` (`equipWeaponDirect` / `acquireWeaponDirect`)**:
   - **Si alguna mano está libre**: el arma entra **automáticamente en la mano vacía** y pasa a ser tu arma activa.
   - **Si ambas manos están ocupadas**: se **intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada flotando en el suelo utilizable en cualquier momento (persiste al salir y regresar a la sala).
@@ -116,10 +116,10 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 ### 4.6 💣 Mortero (`parabolic_bomb`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Mortero de Pedernal** | Común | 44 | 0.95/s (`1.05s`) | 4 ✦ | 14% | 12.5m | Proyectil parabólico (`radio 2.6m`) que supera muros y explota. |
-| **Cañón de Escoria** | Rara | 58 | 0.82/s (`1.22s`) | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`) que deja brasas ardientes (**🔥 Quemadura**). |
-| **Catapulta del Abismo** | Épica | 72 | 0.72/s (`1.39s`) | 8 ✦ | 24% | 14.5m | Bomba abisal (`radio 3.5m`) que libera 2 explosiones secundarias. |
-| **Orbe de la Supernova** | Legendaria | 86 | 0.62/s (`1.61s`) | 11 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`) que estalla en 4 supernovas + brasas (**🔥 Quemadura**). |
+| **Mortero de Pedernal** | Común | 44 | 0.95/s (`1.05s`) | 4 ✦ | 14% | 12.5m | Proyectil parabólico (`radio 2.6m`, **empuje `2.6m`**) que supera muros y explota. |
+| **Cañón de Escoria** | Rara | 58 | 0.82/s (`1.22s`) | 6 ✦ | 18% | 13.5m | Bomba volcánica (`radio 3.1m`, **empuje `3.2m`**) que deja brasas ardientes (**🔥 Quemadura**). |
+| **Catapulta del Abismo** | Épica | 72 | 0.72/s (`1.39s`) | 8 ✦ | 24% | 14.5m | Bomba abisal (`radio 3.5m`, **empuje `3.8m`**) + 2 explosiones secundarias (`1.7m`). |
+| **Orbe de la Supernova** | Legendaria | 86 | 0.62/s (`1.61s`) | 11 ✦ | 30% | 15.0m | Estrella colapsada (`radio 3.9m`, **empuje `4.8m`**) + 4 supernovas (`2.0m`) y brasas (**🔥**). |
 
 ### 4.7 🔦 Haz Láser (`beam`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -132,10 +132,10 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 ### 4.8 ⚡ Rayo Celestial (`lightning_strike`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Incensario de Chispas** | Común | 36 | 1.15/s (`0.87s`) | 4 ✦ | 16% | 14.0m | Rayo vertical desde el cielo (`radio 2.15m`) ignorando muros con **`+1 ⚡` Carga**. |
-| **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`, **`+1 ⚡` Carga**) que dispersa 1 arco al enemigo más cercano (`5.5m`). |
-| **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico amplio (`radio 2.95m`, **`+1 ⚡` Carga**) que encadena hasta 2 enemigos (`6.4m`). |
-| **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`, **`+1 ⚡` Carga**) que cae en cualquier punto y encadena 3 objetivos (`7.4m`). |
+| **Incensario de Chispas** | Común | 36 | 1.15/s (`0.87s`) | 4 ✦ | 16% | 14.0m | Rayo vertical (`radio 2.15m`, **empuje `1.5m`**) ignorando muros con **`+1 ⚡` Carga**. |
+| **Cáliz de la Tormenta** | Rara | 48 | 1.00/s (`1.00s`) | 6 ✦ | 22% | 15.5m | Rayo celestial (`radio 2.55m`, **empuje `1.9m`**, **`+1 ⚡`**) con 1 arco al enemigo cercano (`5.5m`). |
+| **Cetro de la Tempestad** | Épica | 64 | 0.85/s (`1.18s`) | 8 ✦ | 28% | 16.5m | Impacto eléctrico (`radio 2.95m`, **empuje `2.3m`**, **`+1 ⚡`**) que encadena 2 enemigos (`6.4m`). |
+| **Égida del Trueno Supremo** | Legendaria | 82 | 0.72/s (`1.39s`) | 11 ✦ | 34% | 18.0m | Relámpago masivo (`radio 3.45m`, **empuje `2.9m`**, **`+1 ⚡`**) que encadena 3 objetivos (`7.4m`). |
 
 ### 4.9 🔫 Pistola (`pistol` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -180,10 +180,10 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 ### 4.14 🚀 Lanzacohetes / Explosivos (`rocket_launcher` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Lanzacohetes RPG-7** | Común | 54 | 0.82/s (`1.22s`) | 5 ✦ | 14% | 16.5m | Cohete de vuelo recto que detona en área (`2.75m`) al chocar con enemigos, cajas o muros. |
-| **Bazuca Antitanque M20** | Rara | 72 | 0.75/s (`1.33s`) | 7 ✦ | 18% | 18.0m | Cohete veloz de impacto directo (`radio 3.25m`) que deja brasas ardientes (**🔥**). |
-| **Lanzacohetes Doble Salva** | Épica | 48×2 | 0.68/s (`1.47s`) | 9 ✦ | 24% | 18.5m | Lanza 2 cohetes simultáneos (`radio 2.95m`) que estallan en área y aturden `0.45s`. |
-| **Lanzamisiles Táctico Hellfire** | Legendaria | 108 | 0.58/s (`1.72s`) | 12 ✦ | 30% | 20.5m | Misil pesado (`radio 4.1m`) que libera 3 submuniciones explosivas, fuego (**🔥**) y aturde `0.65s`. |
+| **Lanzacohetes RPG-7** | Común | 54 | 0.82/s (`1.22s`) | 5 ✦ | 14% | 16.5m | Cohete recto (`radio 2.75m`, **empuje `3.6m`**) que detona al chocar con enemigos, cajas o muros. |
+| **Bazuca Antitanque M20** | Rara | 72 | 0.75/s (`1.33s`) | 7 ✦ | 18% | 18.0m | Cohete antitanque (`radio 3.25m`, **empuje `4.4m`**) que lanza lejos a enemigos y deja fuego (**🔥**). |
+| **Lanzacohetes Doble Salva** | Épica | 48×2 | 0.68/s (`1.47s`) | 9 ✦ | 24% | 18.5m | 2 cohetes simultáneos (`radio 2.95m`, **empuje `3.9m ×2`**) que encadenan empuje y aturden `0.45s`. |
+| **Lanzamisiles Táctico Hellfire** | Legendaria | 108 | 0.58/s (`1.72s`) | 12 ✦ | 30% | 20.5m | Misil pesado (`radio 4.1m`, **empuje extremo `5.5m`**) + 3 submuniciones (`2.3m`), fuego (**🔥**) y aturde `0.65s`. |
 
 ### 4.15 🔴 Rifle Láser (`laser_gun` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
@@ -196,10 +196,10 @@ El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y
 ### 4.16 ⚡ Cañón de Riel (`railgun` — Arma de Fuego)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Cañón de Riel MK-I** | Común | 66 | 0.78/s (`1.28s`) | 6 ✦ | 24% | 20.0m | Disparo electromagnético instantáneo que perfora toda la fila y aplica **`+1 ⚡` Carga**. |
-| **Cañón de Riel MK-II Volt** | Rara | 88 | 0.70/s (`1.43s`) | 8 ✦ | 30% | 22.0m | Descarga de riel de alto voltaje que atraviesa enemigos, aplica **`+1 ⚡` Carga** y aturde `0.55s`. |
-| **Cañón de Riel MK-III Gauss** | Épica | 114 | 0.62/s (`1.61s`) | 10 ✦ | 36% | 24.0m | Proyectil Gauss hiperpenetrante (**`+1 ⚡` Carga**) con detonación eléctrica (`2.4m`) al impactar muro. |
-| **Cañón de Riel MK-IV Égida** | Legendaria | 146 | 0.55/s (`1.82s`) | 13 ✦ | 42% | 26.0m | Artillería de riel definitiva: atraviesa toda la sala, aplica **`+1 ⚡` Carga**, aturde `1.0s` y explota en `3.2m`. |
+| **Cañón de Riel MK-I** | Común | 66 | 0.78/s (`1.28s`) | 6 ✦ | 24% | 20.0m | Disparo electromagnético (**empuje `1.2m`**) que perfora toda la fila y aplica **`+1 ⚡` Carga**. |
+| **Cañón de Riel MK-II Volt** | Rara | 88 | 0.70/s (`1.43s`) | 8 ✦ | 30% | 22.0m | Descarga de alto voltaje (**empuje `1.6m`**), aplica **`+1 ⚡` Carga** y aturde `0.55s`. |
+| **Cañón de Riel MK-III Gauss** | Épica | 114 | 0.62/s (`1.61s`) | 10 ✦ | 36% | 24.0m | Proyectil Gauss (**empuje `2.0m`**, **`+1 ⚡`**) con detonación eléctrica (`2.4m`, **empuje `3.4m`**). |
+| **Cañón de Riel MK-IV Égida** | Legendaria | 146 | 0.55/s (`1.82s`) | 13 ✦ | 42% | 26.0m | Artillería de riel definitiva (**empuje `2.6m`**, **`+1 ⚡`**, aturde `1.0s`) + explosión (`3.2m`, **empuje `4.5m`**). |
 
 ---
 
@@ -221,6 +221,21 @@ Armas elementales, bendiciones (*Trueno en Críticos*, *Muerte Ígnea*), trampas
 | **❄️ Escarcha → 🧊 Congelación (`frost` → `freeze`)** | 1–2 cargas ralentizan. A la **3ª carga** (o detonación cercana de Runa de Hielo) queda **CONGELADO** (`2.2s` enemigos, `0.95s` jefes): inmóvil y sin atacar, **siguiendo vulnerable a todo daño**. | 1–2 cargas ralentizan. A la **3ª carga** queda **CONGELADO `1.35s`** (inmóvil y sin disparar, **sigue recibiendo daño**), con breve inmunidad tras descongelarse. | Esquirlas giratorias (1–2 cargas) y **prisma de hielo translúcido** que envuelve al objetivo + chip `❄️ Escarcha N/3` / `🧊 CONGELADO`. |
 | **☠️ Envenenamiento (`poison`)** | Ticks de daño (`8` / `0.65s` enemigos, `9` / `0.65s` jefes durante `6.0s`) + **Confusión de Aliados**: ven a sus propios aliados/jefe como enemigos y pueden dispararles y dañarlos (`hitsEnemies: true`). | **Moderado (`6.0s`)**: **`-1` Escudo cada `1.8s`** (*nunca vacía directamente tu Vida*) + **Fuego Amigo**: todos tus disparos, melee, haces, explosiones y rayos dañan también a tus propios aliados (**clones de Nyxario**). | Burbujas tóxicas ascendentes + halo giratorio de confusión sobre la cabeza + chip `☠️ Veneno · Fuego Amigo`. |
 | **⚡ Electrocución → Rooteo (`shock` → `root`)** | 1–3 cargas electrifican. A la **4ª carga** queda **ROOTEADO** (`1.65s` enemigos, `0.85s` jefes): inmovilizado en el sitio, pero enemigos a distancia y jefes **pueden seguir disparando**. | 1–3 cargas electrifican. A la **4ª carga** queda **ROOTEADO `1.15s`**: **bloquea movimiento, Salto de Kronar y Dash de Zephyrion**, pero **puedes seguir apuntando y disparando** desde tu sitio. | Chispas eléctricas orbitales (1–3 cargas) y **jaula de rayos anclada al suelo** al rootear + chip `⚡ Carga N/4` / `⚡ ROOTEADO`. |
+
+### 5.3 Sistema Físico de Empuje / Knockback de Cohetes y Daño de Área (`applyKnockback`)
+
+Las armas explosivas, cohetes y ataques de área aplican un **empuje físico deslizante (`kbVx`/`kbVz`)** con **salto aéreo de lanzamiento**, inclinación corporal, rastro de polvo al deslizarse, chispas de choque contra muros/pilares (con colisión segura por sub-pasos) e **interrupción de *windups* enemigos** cuando el empuje efectivo alcanza `≥ 2.2m`:
+- **Caída radial por distancia**: el empuje es máximo en el epicentro (`100%`) y decae suavemente hasta `58%` en el borde exterior de la explosión; en impactos directos de cohete al centro del enemigo, el empuje se alinea con la dirección de vuelo del cohete.
+- **Resistencias por peso y estado**: Enemigos normales reciben **`100%`**, Élites reciben **`72%`**, enemigos Rooteados reciben **`35%`**, clones de Nyxario aplican **`65%`** y Jefes/Minijefes solo sufren un ligero retroceso de choque (`14%`, máx. `0.65m`) ante explosiones pesadas (`≥ 2.0m`).
+
+| Tipo de Arma / Habilidad de Área | Rango de Empuje (`blastKnockback` en epicentro) | Comportamiento destacado |
+|---|---|---|
+| **🚀 Lanzacohetes (`rocket_launcher`)** | **`3.6m` (RPG-7) · `4.4m` (M20) · `3.9m ×2` (Doble Salva) · `5.5m` (Hellfire + `2.3m` submuniciones)** | Máximo empuje del juego + anillo de onda cinética en detonación (`≥ 3.5m`). |
+| **💣 Morteros (`parabolic_bomb`)** | **`2.4–3.2m` (Vulkanox) · `2.6m` (Pedernal) · `3.2m` (Escoria) · `3.8m` (Abismo) · `4.8m` (Supernova)** | Dispersión radial sobre muros; las bombas de racimo añaden `1.5–2.0m` extra. |
+| **⚡ Cañón de Riel (`railgun`)** | **Lineal `1.2–2.6m` + Explosión terminal `3.4m` (MK-III Gauss) / `4.5m` (MK-IV Égida)** | Empuje electromagnético a lo largo del haz + onda expansiva al impactar muro. |
+| **⚡ Rayo Celestial (`lightning_strike`)** | **`1.4–2.0m` (Aetherion) · `1.5m` (Chispas) · `1.9m` (Tormenta) · `2.3m` (Tempestad) · `2.9m` (Égida)** | Onda de trueno radial moderada que separa enemigos en el punto de impacto. |
+| **⚗️ Salpicadura Alquímica (`alchemion`)** | **`0.85m` (Vial Destilador) · `1.15m` (Crisol Filosofal +★)** | Empuje ligero de salpicadura para mantener a raya enjambres. |
+| **👑 Habilidades & Bendición de Área** | **Kronar Salto `3.4m / 4.4m` (Asc.) · Vulkanox Meteoro `4.0m / 5.2m` (Asc.) · *Eco de Brasas* `2.2m`** | Onda de impacto masiva coherente con el arsenal explosivo. |
 
 ---
 

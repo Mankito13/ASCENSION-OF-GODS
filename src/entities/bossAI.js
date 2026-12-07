@@ -106,6 +106,32 @@ export class BossController {
       shadowMarkTimer: 0,
       animTime: 0,
       activePattern: null,
+      kbVx: 0,
+      kbVz: 0,
+
+      applyKnockback(dirX, dirZ, distance, dungeon) {
+        // Bosses & Minibosses heavily resist knockback: only massive AoE blasts (>= 2.0m) budge them slightly (14%, max 0.65m)
+        if (!this.alive || distance < 2.0 || this.dashRemaining > 0 || this.rootTimer > 0) return 0;
+        const len = Math.hypot(dirX, dirZ);
+        if (len < 0.0001) return 0;
+        const nx = dirX / len;
+        const nz = dirZ / len;
+        const effDist = Math.min(0.65, distance * 0.14);
+        const instantDist = effDist * 0.4;
+        this.x += nx * instantDist;
+        this.z += nz * instantDist;
+        if (dungeon) dungeon.resolveEntityCollision(this, this.radius);
+        this.model.root.position.set(this.x, 0, this.z);
+        const KB_DECAY = 14.0;
+        this.kbVx += nx * (effDist - instantDist) * KB_DECAY;
+        this.kbVz += nz * (effDist - instantDist) * KB_DECAY;
+        const spd = Math.hypot(this.kbVx, this.kbVz);
+        if (spd > 12) {
+          this.kbVx = (this.kbVx / spd) * 12;
+          this.kbVz = (this.kbVz / spd) * 12;
+        }
+        return effDist;
+      },
 
       applyStun(duration) {
         // Bosses resist stuns partially so they never freeze permanently
@@ -323,6 +349,21 @@ export class BossController {
 
     // Animate 3D status overlays
     updateStatusVfxRig(b.statusRig, b, dt, b.animTime);
+
+    // Subtle heavy-blast knockback slide decay
+    const kbSpd = Math.hypot(b.kbVx || 0, b.kbVz || 0);
+    if (kbSpd > 0.25) {
+      b.x += b.kbVx * dt;
+      b.z += b.kbVz * dt;
+      dungeon.resolveEntityCollision(b, b.radius);
+      const damp = Math.exp(-14.0 * dt);
+      b.kbVx *= damp;
+      b.kbVz *= damp;
+      b.model.root.position.set(b.x, 0, b.z);
+    } else if (b.kbVx || b.kbVz) {
+      b.kbVx = 0;
+      b.kbVz = 0;
+    }
 
     // FROZEN: completely immobilized & cannot fire, but STILL takes full damage!
     if (b.freezeTimer > 0) {

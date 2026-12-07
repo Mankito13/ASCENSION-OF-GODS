@@ -1582,7 +1582,7 @@ kbd {
   white-space: nowrap;
 }
 .hud-announcement.shifted {
-  bottom: 224px;
+  bottom: 242px;
 }
 
 .weapon-preview-card {
@@ -1593,8 +1593,8 @@ kbd {
   z-index: 25;
   display: flex;
   align-items: stretch;
-  max-width: min(680px, calc(100vw - 24px));
-  min-width: min(440px, calc(100vw - 24px));
+  max-width: min(740px, calc(100vw - 24px));
+  min-width: min(560px, calc(100vw - 24px));
   border-radius: 13px;
   background: rgba(21, 41, 49, 0.96);
   border: 2.5px solid var(--ink);
@@ -1682,19 +1682,19 @@ kbd {
 .wp-stats-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
 }
 
 .wp-stat-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 3px;
+  padding: 2px 7px;
   border-radius: 7px;
   background: var(--panel-deep);
   border: 1.5px solid rgba(18, 33, 41, 0.95);
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 800;
   color: var(--cream);
   white-space: nowrap;
@@ -2824,5 +2824,8 @@ kbd {
     bottom: 126px;
     min-width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
+  }
+  .wp-stats-row {
+    flex-wrap: wrap;
   }
 }

@@ -813,6 +813,7 @@ export class GameEngine {
         z: enemy.z,
         radius: 2.6,
         damage: Math.round(38 * this.player.getDamageMult()),
+        knockback: 2.2,
         color: 0xff7b3b,
         destroyCrates: false,
         applyBurnDuration: 3.5,
