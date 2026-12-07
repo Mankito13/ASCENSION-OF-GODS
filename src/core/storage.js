@@ -33,6 +33,12 @@ const DEFAULT_SAVE = {
     bestTowerFloor: 0,
     highestTormentVictory: 0,
   },
+  progression: {
+    normalCleared: false,      // Campaign completed on Normal (3-3 Titan defeated)
+    hardCleared: false,        // Campaign completed on Hard (3-3 Titan defeated)
+    tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
+    alchemionUnlocked: false,  // Unlocked strictly by completing Tier 4 Biome!
+  },
 };
 
 function deepClone(obj) {
@@ -64,6 +70,18 @@ export class SaveManager {
             merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
           }
         }
+      }
+      if (parsed.progression) {
+        merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
+        merged.progression.hardCleared = Boolean(parsed.progression.hardCleared);
+        merged.progression.tier4Cleared = Boolean(parsed.progression.tier4Cleared);
+        merged.progression.alchemionUnlocked = Boolean(
+          parsed.progression.alchemionUnlocked || merged.progression.tier4Cleared
+        );
+      }
+      // Never start with a locked god selected
+      if (merged.selectedGod === 'alchemion' && !merged.progression.alchemionUnlocked) {
+        merged.selectedGod = 'kronar';
       }
       const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
       if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
@@ -97,6 +115,41 @@ export class SaveManager {
     return Object.values(this.data.gods).some((g) => g.ascended);
   }
 
+  isTier4Unlocked() {
+    const p = this.data.progression || {};
+    return Boolean(p.normalCleared && p.hardCleared);
+  }
+
+  isGodUnlocked(godId) {
+    if (godId === 'alchemion') {
+      return Boolean(this.data.progression?.alchemionUnlocked);
+    }
+    return Boolean(this.data.gods[godId]);
+  }
+
+  markCampaignDifficultyCleared(difficulty) {
+    if (!this.data.progression) {
+      this.data.progression = deepClone(DEFAULT_SAVE.progression);
+    }
+    const wasUnlocked = this.isTier4Unlocked();
+    if (difficulty === 'hard') this.data.progression.hardCleared = true;
+    else this.data.progression.normalCleared = true;
+    const isNowUnlocked = this.isTier4Unlocked();
+    this.save();
+    return { newlyUnlockedTier4: !wasUnlocked && isNowUnlocked };
+  }
+
+  markTier4Cleared() {
+    if (!this.data.progression) {
+      this.data.progression = deepClone(DEFAULT_SAVE.progression);
+    }
+    const wasAlchemionUnlocked = Boolean(this.data.progression.alchemionUnlocked);
+    this.data.progression.tier4Cleared = true;
+    this.data.progression.alchemionUnlocked = true;
+    this.save();
+    return { newlyUnlockedAlchemion: !wasAlchemionUnlocked };
+  }
+
   addEssence(amount) {
     this.data.essence = Math.max(0, this.data.essence + Math.floor(amount));
     this.save();
@@ -109,11 +162,13 @@ export class SaveManager {
   }
 
   canUpgradeGod(godId) {
+    if (!this.isGodUnlocked(godId)) return false;
     const cost = this.getNextLevelCost(godId);
     return cost !== null && this.data.essence >= cost;
   }
 
   upgradeGod(godId) {
+    if (!this.isGodUnlocked(godId)) return false;
     const cost = this.getNextLevelCost(godId);
     if (cost === null || this.data.essence < cost) return false;
     this.data.essence -= cost;
@@ -123,6 +178,7 @@ export class SaveManager {
   }
 
   canForgeWeapon(godId) {
+    if (!this.isGodUnlocked(godId)) return false;
     const prog = this.getGodProgress(godId);
     return prog.level >= 5 && !prog.weaponUpgraded && this.data.essence >= UPGRADE_COSTS.WEAPON_FORGE;
   }
@@ -136,6 +192,7 @@ export class SaveManager {
   }
 
   canAscendGod(godId) {
+    if (!this.isGodUnlocked(godId)) return false;
     const prog = this.getGodProgress(godId);
     return prog.level >= 5 && prog.weaponUpgraded && !prog.ascended && this.data.essence >= UPGRADE_COSTS.GOD_ASCENSION;
   }

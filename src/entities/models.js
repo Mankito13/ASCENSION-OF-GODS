@@ -1662,6 +1662,7 @@ export function createShadowCloneModel(weapon, ascended = false) {
  * dark navy visor + bright eyes, tinted ground ring, telegraph ring, and slim outlined HP bar.
  */
 function buildEmbeddedRuneCore(element, overcharged = false) {
+  const isPrismatic = element === 'prismatic';
   const pal =
     element === 'ice'
       ? { core: 0x7ef5ff, ring: 0xd9fbff }
@@ -1669,32 +1670,47 @@ function buildEmbeddedRuneCore(element, overcharged = false) {
       ? { core: 0x56f07a, ring: 0xc77dff }
       : element === 'thunder'
       ? { core: 0x38d9ff, ring: 0xffe57f }
+      : isPrismatic
+      ? { core: 0x3ef0be, ring: 0xffd15c }
       : { core: 0xff5400, ring: 0xffe066 };
 
   const grp = new THREE.Group();
   const sMult = overcharged ? 1.18 : 1.0;
-  const crystalParts =
-    element === 'ice'
-      ? [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.34 * sMult, 0.50 * sMult, 0.34 * sMult] },
-          { g: PRIM.cone(4), c: pal.ring, p: [0, 0.24 * sMult, 0], s: [0.18 * sMult, 0.28 * sMult, 0.18 * sMult] },
-        ]
-      : element === 'poison'
-      ? [
-          { g: PRIM.dodeca(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.36 * sMult, 0.36 * sMult] },
-          { g: PRIM.ico1(), c: pal.ring, p: [0.16 * sMult, 0.14 * sMult, 0], s: [0.16 * sMult, 0.16 * sMult, 0.16 * sMult] },
-        ]
-      : element === 'thunder'
-      ? [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.30 * sMult, 0.54 * sMult, 0.30 * sMult] },
-          { g: PRIM.box(), c: pal.ring, p: [0, 0, 0], r: [0, 0, Math.PI / 4], s: [0.14 * sMult, 0.48 * sMult, 0.14 * sMult] },
-        ]
-      : [
-          { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.48 * sMult, 0.36 * sMult] },
-          { g: PRIM.cone(5), c: pal.ring, p: [0, 0.22 * sMult, 0], s: [0.22 * sMult, 0.32 * sMult, 0.22 * sMult] },
-        ];
 
-  const crystal = buildPartMesh(crystalParts, 0.032, true, pal.core, overcharged ? 0.62 : 0.45);
+  let crystal;
+  if (isPrismatic) {
+    const crystalMat = new THREE.MeshBasicMaterial({ color: pal.core });
+    crystal = addOutline(
+      new THREE.Mesh(new THREE.OctahedronGeometry(0.32 * sMult, 0), crystalMat),
+      0.032,
+      INK_HEX
+    );
+    grp.userData.crystalMat = crystalMat;
+    grp.userData.prismatic = true;
+  } else {
+    const crystalParts =
+      element === 'ice'
+        ? [
+            { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.34 * sMult, 0.50 * sMult, 0.34 * sMult] },
+            { g: PRIM.cone(4), c: pal.ring, p: [0, 0.24 * sMult, 0], s: [0.18 * sMult, 0.28 * sMult, 0.18 * sMult] },
+          ]
+        : element === 'poison'
+        ? [
+            { g: PRIM.dodeca(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.36 * sMult, 0.36 * sMult] },
+            { g: PRIM.ico1(), c: pal.ring, p: [0.16 * sMult, 0.14 * sMult, 0], s: [0.16 * sMult, 0.16 * sMult, 0.16 * sMult] },
+          ]
+        : element === 'thunder'
+        ? [
+            { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.30 * sMult, 0.54 * sMult, 0.30 * sMult] },
+            { g: PRIM.box(), c: pal.ring, p: [0, 0, 0], r: [0, 0, Math.PI / 4], s: [0.14 * sMult, 0.48 * sMult, 0.14 * sMult] },
+          ]
+        : [
+            { g: PRIM.octa(), c: pal.core, p: [0, 0, 0], s: [0.36 * sMult, 0.48 * sMult, 0.36 * sMult] },
+            { g: PRIM.cone(5), c: pal.ring, p: [0, 0.22 * sMult, 0], s: [0.22 * sMult, 0.32 * sMult, 0.22 * sMult] },
+          ];
+    crystal = buildPartMesh(crystalParts, 0.032, true, pal.core, overcharged ? 0.62 : 0.45);
+  }
+
   const ringMat = new THREE.MeshBasicMaterial({ color: pal.ring });
   const ring = addOutline(
     new THREE.Mesh(new THREE.TorusGeometry(overcharged ? 0.40 : 0.36, 0.048, 5, 10), ringMat),
@@ -1704,6 +1720,7 @@ function buildEmbeddedRuneCore(element, overcharged = false) {
   ring.rotation.x = Math.PI / 3;
   grp.add(crystal, ring);
   grp.userData.ring = ring;
+  grp.userData.ringMat = ringMat;
 
   // Overcharged Elite Rune-Bearers feature a second perpendicular golden halo ring!
   if (overcharged) {
@@ -1938,6 +1955,42 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(magma);
       body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id.startsWith('crucible_')) {
+      // Mortero Rúnico / Artillero del Crisol: obsidian-jade alchemical cauldron thrower with floating prismatic mortar flask!
+      const brass = 0xe8b648;
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(8, 0.44, 0.52), c: pri, p: [0, 0.58, 0], s: [0.90, 0.60, 0.78] },
+          { g: PRIM.box(), c: brass, p: [0, 0.40, 0], s: [0.92, 0.14, 0.78] },
+          { g: PRIM.cyl(8, 0.34, 0.42), c: 0x1b3338, p: [0, 0.76, -0.44], s: [0.64, 0.62, 0.58] },
+          { g: PRIM.torus(8, 0.12), c: brass, p: [0, 1.04, -0.44], r: [Math.PI / 2, 0, 0], s: [0.46, 0.46, 0.46] },
+          { g: PRIM.octa(), c: 0x3ef0be, p: [0, 1.18, -0.44], s: [0.26, 0.28, 0.26] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.90, 0.80, 0.86] },
+          { g: PRIM.cone(6), c: 0x1f4d48, p: [0, 1.56, 0], s: [1.10, 0.46, 1.04] },
+          { g: PRIM.torus(8, 0.10), c: brass, p: [0, 1.44, 0], r: [Math.PI / 2, 0, 0], s: [0.66, 0.66, 0.66] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.14, 0.39, 0.56, 0.25, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.56, 1.08, 0.28);
+      const vial = buildPartMesh(
+        [
+          { g: PRIM.octa(), c: 0x3ef0be, p: [0, 0, 0], s: [0.46, 0.48, 0.46] },
+          { g: PRIM.torus(8, 0.12), c: brass, p: [0, 0, 0], r: [Math.PI / 3, 0, 0], s: [0.46, 0.46, 0.46] },
+        ],
+        0.032,
+        true,
+        0x3ef0be,
+        0.42
+      );
+      heldOrb.add(vial);
+      body.add(torso, head, visor, heldOrb);
     } else {
       // cyber_thrower / cyber_elite_thrower: hovering armored mortar drone + twin plasma tubes
       const titanium = 0x525e85;
@@ -1997,9 +2050,30 @@ export function createEnemyModel(enemyDef) {
       body.add(eliteArmor);
     }
   } else if (isLeaper) {
-    // Distinct long-jump leaper silhouettes per biome (+ Overcharged dual-ring Unstable Rune Core on the 4 Elite Rune-Bearers!)
+    // Distinct long-jump leaper silhouettes per biome (+ Overcharged dual-ring Unstable Rune Core on Elite Rune-Bearers!)
     const overcharged = Boolean(enemyDef.unstableRuneOvercharged);
-    if (enemyDef.id.startsWith('olympus_')) {
+    if (enemyDef.id.startsWith('crucible_')) {
+      // Portarruna Prismático / Soberano Prismático: obsidian-emerald alchemical jumper with brass spring greaves + live shifting Prismatic Rune Core!
+      const brass = 0xe8b648;
+      const sprinter = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x16262e, p: [-0.26, 0.22, -0.04], r: [0.26, 0, 0], s: [0.24, 0.42, 0.30] },
+          { g: PRIM.box(), c: 0x16262e, p: [0.26, 0.22, -0.04], r: [0.26, 0, 0], s: [0.24, 0.42, 0.30] },
+          { g: PRIM.cone(4), c: brass, p: [-0.42, 0.30, -0.18], r: [-0.5, 0, 0.4], s: [0.18, 0.40, 0.18] },
+          { g: PRIM.cone(4), c: brass, p: [0.42, 0.30, -0.18], r: [-0.5, 0, -0.4], s: [0.18, 0.40, 0.18] },
+          { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.22, 0, 0], s: [0.88, 0.56, 0.64] },
+          { g: PRIM.octa(), c: brass, p: [0, 0.68, 0.40], s: [0.26, 0.28, 0.14] },
+          { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0.12], s: [0.88, 0.78, 0.84] },
+          { g: PRIM.cone(4), c: acc, p: [-0.36, 1.56, 0.06], r: [0.2, 0, 0.4], s: [0.20, 0.46, 0.20] },
+          { g: PRIM.cone(4), c: acc, p: [0.36, 1.56, 0.06], r: [0.2, 0, -0.4], s: [0.20, 0.46, 0.20] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.48, 0.58, 0.25, 0.86);
+      runeCoreGroup = buildEmbeddedRuneCore('prismatic', overcharged);
+      runeCoreGroup.position.set(0, 1.52, -0.34);
+      body.add(sprinter, visor, runeCoreGroup);
+    } else if (enemyDef.id.startsWith('olympus_')) {
       // Sátiro Acróbata / Campeón Sátiro Alado: springy hooved legs, golden winged greaves, curved horns & short spear
       const legs = buildPartMesh(
         [
@@ -2400,6 +2474,66 @@ export function createEnemyModel(enemyDef) {
           0.3
         );
         body.add(torso, head, visor, plasmaBlade);
+      }
+    } else if (theme === 'crucible') {
+      const brass = 0xe8b648;
+      if (isArcher || enemyDef.behavior === 'elite_caster') {
+        // Destilador Arcano / Alquimista Corrupto: alchemical scholar cloak + elemental vial core + glowing rune staff!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.40, 0.52), c: pri, p: [0, 0.58, 0], s: [0.84, 0.62, 0.70] },
+            { g: PRIM.box(), c: brass, p: [0, 0.42, 0.34], s: [0.58, 0.12, 0.10] },
+            { g: PRIM.octa(), c: 0x3ef0be, p: [0, 0.66, 0.36], s: [0.22, 0.26, 0.14] },
+            { g: PRIM.cyl(6), c: 0x1b3338, p: [0, 0.72, -0.38], s: [0.42, 0.52, 0.38] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.88, 0.82, 0.84] },
+            { g: PRIM.cone(6), c: 0x26b394, p: [0, 1.62, -0.02], s: [1.14, 0.56, 1.08] },
+            { g: PRIM.torus(8, 0.09), c: brass, p: [0, 1.46, 0], r: [Math.PI / 2, 0, 0], s: [0.64, 0.64, 0.64] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.14, 0.39, 0.54, 0.25, 0.84);
+        const staff = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: brass, p: [0.52, 0.86, 0.32], r: [0.2, 0, 0], s: [0.11, 1.24, 0.11] },
+            { g: PRIM.octa(), c: acc, p: [0.52, 1.52, 0.44], s: [0.30, 0.36, 0.30] },
+          ],
+          0.034
+        );
+        body.add(torso, head, visor, staff);
+      } else {
+        // Homúnculo de Crisol / Gólem de Crisol Dorado: faceted obsidian-jade alchemical construct with golden crucible core & blade!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.60, 0], s: [0.94, 0.64, 0.72] },
+            { g: PRIM.box(), c: brass, p: [-0.54, 0.80, 0], s: [0.28, 0.26, 0.46] },
+            { g: PRIM.box(), c: brass, p: [0.54, 0.80, 0], s: [0.28, 0.26, 0.46] },
+            { g: PRIM.octa(), c: 0x3ef0be, p: [0, 0.64, 0.38], s: [0.28, 0.30, 0.16] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.84, 0.88] },
+            { g: PRIM.cone(4), c: brass, p: [-0.34, 1.54, 0.04], r: [0, 0, 0.38], s: [0.18, 0.38, 0.18] },
+            { g: PRIM.cone(4), c: brass, p: [0.34, 1.54, 0.04], r: [0, 0, -0.38], s: [0.18, 0.38, 0.18] },
+            { g: PRIM.octa(), c: acc, p: [0, 1.58, 0.14], s: [0.22, 0.26, 0.22] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.16, 0.40, 0.58, 0.27, 0.88);
+        const blade = buildPartMesh(
+          [
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.54, 0.64, 0.18], s: [0.14, 0.16, 0.34] },
+            { g: PRIM.octa(), c: acc, p: [0.54, 0.68, 0.68], r: [Math.PI / 2, 0, 0], s: [0.24, 0.78, 0.24] },
+          ],
+          0.036
+        );
+        body.add(torso, head, visor, blade);
       }
     } else if (isArcher) {
       // Chunky Hooded Ranger + Oversized Crossbow/Bow
@@ -2825,6 +2959,159 @@ export function createBossModel(bossDef) {
       drone.position.set(Math.cos(a) * 2.55, 2.1, Math.sin(a) * 2.55);
       orbiters.add(drone);
     }
+  } else if (bossDef.id === 'miniboss_ignis_glacies') {
+    // MINIBOSS 4-1: IGNIS-GLACIES (Split Twin-Element Colossus: Left Molten Fire / Right Sapphire Glacier!)
+    const fireMain = 0xff5400;
+    const fireGlow = 0xffe066;
+    const iceMain = 0x38c9ff;
+    const iceGlow = 0xd9fbff;
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: 0x521810, p: [-0.62, 0.36, 0], s: [0.64, 0.64, 0.76] },
+        { g: PRIM.box(), c: 0x164266, p: [0.62, 0.36, 0], s: [0.64, 0.64, 0.76] },
+        { g: PRIM.box(), c: fireMain, p: [-0.54, 1.38, 0], s: [1.06, 1.46, 1.44] },
+        { g: PRIM.box(), c: iceMain, p: [0.54, 1.38, 0], s: [1.06, 1.46, 1.44] },
+        { g: PRIM.box(), c: 0xe8b648, p: [0, 1.38, 0.72], s: [0.22, 1.42, 0.18] },
+        { g: PRIM.octa(), c: fireGlow, p: [-0.48, 1.46, 0.78], s: [0.42, 0.44, 0.24] },
+        { g: PRIM.octa(), c: iceGlow, p: [0.48, 1.46, 0.78], s: [0.42, 0.44, 0.24] },
+        { g: PRIM.dodeca(), c: 0xc42814, p: [-1.36, 1.88, 0], s: [0.92, 0.88, 0.92] },
+        { g: PRIM.cone(5), c: fireGlow, p: [-1.52, 2.46, 0], r: [0, 0, 0.32], s: [0.44, 0.72, 0.44] },
+        { g: PRIM.octa(), c: 0x1d6ea8, p: [1.36, 1.88, 0], s: [0.94, 0.96, 0.94] },
+        { g: PRIM.cone(4), c: iceGlow, p: [1.52, 2.48, 0], r: [0, 0, -0.32], s: [0.42, 0.78, 0.42] },
+      ],
+      0.072
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.box(), c: fireMain, p: [-0.46, 2.74, 0], s: [0.94, 1.34, 1.48] },
+        { g: PRIM.box(), c: iceMain, p: [0.46, 2.74, 0], s: [0.94, 1.34, 1.48] },
+        { g: PRIM.cone(5), c: fireGlow, p: [-0.88, 3.68, 0.04], r: [0, 0, 0.48], s: [0.48, 1.18, 0.48] },
+        { g: PRIM.cone(4), c: iceGlow, p: [0.88, 3.68, 0.04], r: [0, 0, -0.48], s: [0.46, 1.24, 0.46] },
+        { g: PRIM.octa(), c: 0xe8b648, p: [0, 3.56, 0.22], s: [0.44, 0.56, 0.44] },
+      ],
+      0.074
+    );
+    const visor = buildVisorGroup(2.70, 0.78, 1.24, 0.48, 1.32, 2);
+    body.add(torso, head, visor);
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const isFire = i % 2 === 0;
+      const shard = buildPartMesh(
+        [
+          { g: PRIM.octa(), c: isFire ? fireMain : iceMain, s: [0.56, 0.88, 0.56] },
+          { g: PRIM.torus(8, 0.12), c: isFire ? fireGlow : iceGlow, r: [Math.PI / 3, 0, 0], s: [0.68, 0.68, 0.68] },
+        ],
+        0.048
+      );
+      shard.position.set(Math.cos(a) * 2.45, 2.0, Math.sin(a) * 2.45);
+      orbiters.add(shard);
+    }
+  } else if (bossDef.id === 'miniboss_veno_volt') {
+    // MINIBOSS 4-2: VENO-VOLT (Levitating Bio-Electric Chimera: Poison Vats + Twin Brass Tesla Coils!)
+    const poisonMain = 0x3bd66a;
+    const violet = 0x9d4edd;
+    const voltCyan = 0x38d9ff;
+    const brass = 0xe8b648;
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.cone(7), c: 0x261a3b, p: [0, 0.65, 0], r: [Math.PI, 0, 0], s: [1.55, 1.05, 1.55] },
+        { g: PRIM.cyl(8, 0.48, 0.56), c: 0x1c4738, p: [0, 1.50, 0], s: [1.85, 1.24, 1.50] },
+        { g: PRIM.dodeca(), c: poisonMain, p: [0, 1.54, 0.72], s: [0.76, 0.76, 0.44] },
+        { g: PRIM.torus(8, 0.12), c: brass, p: [0, 1.54, 0.78], s: [0.84, 0.84, 0.42] },
+        { g: PRIM.cyl(7), c: poisonMain, p: [-1.25, 1.92, 0.08], s: [0.66, 0.96, 0.66] },
+        { g: PRIM.cyl(7), c: brass, p: [-1.25, 2.44, 0.08], s: [0.74, 0.16, 0.74] },
+        { g: PRIM.cyl(7), c: violet, p: [1.25, 1.92, 0.08], s: [0.66, 0.96, 0.66] },
+        { g: PRIM.cyl(7), c: brass, p: [1.25, 2.44, 0.08], s: [0.74, 0.16, 0.74] },
+        { g: PRIM.cyl(6), c: brass, p: [-0.95, 2.86, -0.52], r: [-0.18, 0, 0.18], s: [0.24, 1.48, 0.24] },
+        { g: PRIM.torus(8, 0.14), c: voltCyan, p: [-1.06, 3.24, -0.60], r: [Math.PI / 2, 0, 0], s: [0.56, 0.56, 0.56] },
+        { g: PRIM.octa(), c: 0xffe57f, p: [-1.14, 3.64, -0.64], s: [0.36, 0.42, 0.36] },
+        { g: PRIM.cyl(6), c: brass, p: [0.95, 2.86, -0.52], r: [-0.18, 0, -0.18], s: [0.24, 1.48, 0.24] },
+        { g: PRIM.torus(8, 0.14), c: voltCyan, p: [1.06, 3.24, -0.60], r: [Math.PI / 2, 0, 0], s: [0.56, 0.56, 0.56] },
+        { g: PRIM.octa(), c: 0xffe57f, p: [1.14, 3.64, -0.64], s: [0.36, 0.42, 0.36] },
+      ],
+      0.072
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: 0x2a1e47, p: [0, 2.74, 0.06], s: [1.72, 1.42, 1.62] },
+        { g: PRIM.cone(5), c: voltCyan, p: [0, 3.64, 0.06], s: [0.64, 0.94, 0.64] },
+        { g: PRIM.ico0(), c: poisonMain, p: [-0.52, 3.36, 0.14], s: [0.42, 0.42, 0.42] },
+        { g: PRIM.ico0(), c: poisonMain, p: [0.52, 3.36, 0.14], s: [0.42, 0.42, 0.42] },
+      ],
+      0.074
+    );
+    const visor = buildVisorGroup(2.70, 0.84, 1.24, 0.46, 1.32, 3);
+    body.add(torso, head, visor);
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const isPoison = i % 2 === 0;
+      const orb = buildPartMesh(
+        [
+          { g: isPoison ? PRIM.dodeca() : PRIM.octa(), c: isPoison ? poisonMain : voltCyan, s: [0.58, 0.66, 0.58] },
+          { g: PRIM.torus(8, 0.12), c: isPoison ? violet : 0xffe57f, r: [Math.PI / 3, 0, 0], s: [0.68, 0.68, 0.68] },
+        ],
+        0.048
+      );
+      orb.position.set(Math.cos(a) * 2.5, 2.05, Math.sin(a) * 2.5);
+      orbiters.add(orb);
+    }
+  } else if (bossDef.id === 'boss_prisma_alchemos') {
+    // FINAL BOSS 4-3: PRISMA-ALCHEMOS (Colossal Gilded Philosopher's Stone Arch-Construct + 4 Orbiting Elemental Monoliths!)
+    const jade = 0x1e6b5e;
+    const gold = 0xe8b648;
+    const brightGold = 0xffe57f;
+    const obsidian = 0x1a2633;
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.cone(8), c: obsidian, p: [0, 0.72, 0], r: [Math.PI, 0, 0], s: [1.75, 1.15, 1.75] },
+        { g: PRIM.torus(10, 0.12), c: gold, p: [0, 0.96, 0], r: [Math.PI / 2, 0, 0], s: [1.85, 1.85, 1.85] },
+        { g: PRIM.cyl(8, 0.52, 0.60), c: jade, p: [0, 1.66, 0], s: [2.20, 1.48, 1.80] },
+        { g: PRIM.box(), c: gold, p: [0, 1.68, 0.88], s: [1.30, 0.96, 0.24] },
+        { g: PRIM.octa(), c: 0x3ef0be, p: [0, 1.68, 1.04], s: [0.68, 0.78, 0.34] },
+        { g: PRIM.octa(), c: brightGold, p: [0, 1.68, 1.16], s: [0.36, 0.42, 0.22] },
+        { g: PRIM.box(), c: gold, p: [-1.62, 2.06, 0.12], r: [0, 0, 0.28], s: [0.88, 0.76, 1.05] },
+        { g: PRIM.box(), c: gold, p: [1.62, 2.06, 0.12], r: [0, 0, -0.28], s: [0.88, 0.76, 1.05] },
+        { g: PRIM.cone(4), c: 0x3ef0be, p: [-2.05, 2.52, 0.12], r: [0, 0, 0.55], s: [0.46, 0.92, 0.46] },
+        { g: PRIM.cone(4), c: 0x3ef0be, p: [2.05, 2.52, 0.12], r: [0, 0, -0.55], s: [0.46, 0.92, 0.46] },
+        { g: PRIM.torus(12, 0.09), c: brightGold, p: [0, 2.56, -0.96], s: [2.95, 2.95, 2.95] },
+      ],
+      0.078
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: obsidian, p: [0, 3.04, 0], s: [1.92, 1.56, 1.78] },
+        { g: PRIM.cone(4), c: gold, p: [0, 4.18, 0], s: [1.46, 1.44, 1.46] },
+        { g: PRIM.octa(), c: brightGold, p: [0, 4.96, 0], s: [0.56, 0.68, 0.56] },
+        { g: PRIM.cone(4), c: brightGold, p: [-0.94, 3.74, 0.12], r: [0, 0, 0.48], s: [0.44, 0.98, 0.44] },
+        { g: PRIM.cone(4), c: brightGold, p: [0.94, 3.74, 0.12], r: [0, 0, -0.48], s: [0.44, 0.98, 0.44] },
+      ],
+      0.08
+    );
+    const visor = buildVisorGroup(2.96, 0.88, 1.38, 0.52, 1.42, 3);
+    body.add(torso, head, visor);
+
+    const elemMonoliths = [
+      { core: 0xff5400, ring: 0xffe066, geo: PRIM.octa() },
+      { core: 0x7ef5ff, ring: 0xd9fbff, geo: PRIM.octa() },
+      { core: 0x56f07a, ring: 0xc77dff, geo: PRIM.dodeca() },
+      { core: 0x38d9ff, ring: 0xffe57f, geo: PRIM.octa() },
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const em = elemMonoliths[i];
+      const mono = buildPartMesh(
+        [
+          { g: em.geo, c: em.core, s: [0.68, 0.92, 0.68] },
+          { g: PRIM.torus(8, 0.12), c: em.ring, r: [Math.PI / 3, 0, 0], s: [0.84, 0.84, 0.84] },
+          { g: PRIM.torus(8, 0.10), c: brightGold, r: [Math.PI / 2, Math.PI / 4, 0], s: [0.98, 0.98, 0.98] },
+        ],
+        0.052
+      );
+      mono.position.set(Math.cos(a) * 2.85, 2.25, Math.sin(a) * 2.85);
+      orbiters.add(mono);
+    }
   } else {
     // IGNIS-VORTEX: Giant Chunky Obsidian Forge Titan with massive horns & blazing furnace core
     const torso = buildPartMesh(
@@ -3054,43 +3341,86 @@ export function createPotionMesh(kind = 'hp') {
 
 /**
  * Chunky Faceted Mythic Portal Arch + Glowing Vortex & Ground Basin (inspired by arena centerpiece!).
+ * Supports variants:
+ *  - 'default': Teal-gold mythic level portal
+ *  - 'victory': Radiant Golden Ascension Portal (3-3 Normal/Hard Victory choice)
+ *  - 'tier4':   Unstable Crucible Rift Portal (emerald-violet-gold vortex + 4 orbiting elemental rune crystals 🔥❄️☠️⚡!)
  */
-export function createPortalMesh() {
+export function createPortalMesh(variant = 'default') {
   const g = new THREE.Group();
+  const isVictory = variant === 'victory';
+  const isTier4 = variant === 'tier4';
 
-  // Chunky dark-slate octagonal basin with gold accent pegs + glowing teal vortex
+  const archHex = isVictory ? 0xd49c35 : isTier4 ? 0x1d4d47 : 0x3b4d5e;
+  const studHex = isVictory ? 0xfff099 : isTier4 ? 0xc77dff : 0xf4c85a;
+  const vortexHex = isVictory ? 0xffd15c : isTier4 ? 0x3ef0be : 0x63e6be;
+  const runeStr = isVictory ? '#ffd15c' : isTier4 ? '#c77dff' : '#63e6be';
+
   const ringParts = [
     { g: PRIM.cyl(10, 0.50, 0.54), c: DARK_NAVY_HEX, p: [0, 0.14, 0], s: [3.2, 0.28, 3.2] },
-    { g: PRIM.torus(10, 0.14), c: 0x3b4d5e, p: [0, 1.45, 0], s: [2.65, 2.65, 2.65] },
-    // 6 golden studs around base rim
+    { g: PRIM.torus(10, 0.14), c: archHex, p: [0, 1.45, 0], s: [2.65, 2.65, 2.65] },
+    // 6 studs around base rim
     ...[0, 1, 2, 3, 4, 5].map((i) => {
       const a = (i / 6) * Math.PI * 2;
       return {
         g: PRIM.box(),
-        c: 0xf4c85a,
+        c: studHex,
         p: [Math.cos(a) * 1.48, 0.26, Math.sin(a) * 1.48],
         r: [0, -a, 0],
         s: [0.24, 0.20, 0.34],
       };
     }),
   ];
+  if (isVictory) {
+    // Golden victory laurel crown atop the Ascension Portal
+    ringParts.push({ g: PRIM.octa(), c: 0xfff3b0, p: [0, 2.98, 0], s: [0.46, 0.58, 0.46] });
+  } else if (isTier4) {
+    // Gilded Philosopher's prism crest atop the Unstable Crucible Rift
+    ringParts.push({ g: PRIM.cone(4), c: 0xe8b648, p: [0, 2.96, 0], s: [0.64, 0.72, 0.64] });
+  }
   const arch = buildPartMesh(ringParts, 0.058);
 
   const vortexMat = new THREE.MeshBasicMaterial({
-    color: 0x63e6be,
+    color: vortexHex,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.86,
     side: THREE.DoubleSide,
   });
   const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.12, 12), vortexMat);
   vortex.position.y = 1.45;
 
+  if (isTier4) {
+    const innerRift = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 10),
+      new THREE.MeshBasicMaterial({ color: 0x9e52ff, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
+    );
+    innerRift.position.z = 0.02;
+    vortex.add(innerRift);
+
+    // 4 miniature orbiting elemental crystals (🔥❄️☠️⚡) around the Tier 4 Rift arch!
+    const orbitGroup = new THREE.Group();
+    orbitGroup.position.y = 1.45;
+    const rCols = [0xff5400, 0x7ef5ff, 0x56f07a, 0x38d9ff];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const cr = addOutline(
+        new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), new THREE.MeshBasicMaterial({ color: rCols[i] })),
+        0.024,
+        INK_HEX
+      );
+      cr.position.set(Math.cos(a) * 1.65, Math.sin(a) * 1.35, 0.16);
+      orbitGroup.add(cr);
+    }
+    g.add(orbitGroup);
+    g.userData.orbitGroup = orbitGroup;
+  }
+
   const floorGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 3.2),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#63e6be'),
+      map: getRuneRingTexture(runeStr),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
@@ -3101,6 +3431,7 @@ export function createPortalMesh() {
   g.add(arch, vortex, floorGlow);
   g.userData.vortex = vortex;
   g.userData.floorGlow = floorGlow;
+  g.userData.variant = variant;
   return g;
 }
 

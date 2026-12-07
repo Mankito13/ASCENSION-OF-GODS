@@ -239,6 +239,7 @@ export class DungeonRoom {
     this.groundWeapons = [];  // { x, z, weapon, mesh, wVisual, glowRing, phase }
     this.groundPotions = [];  // { x, z, kind: 'hp'|'mana', mesh, phase }
     this.portal = null;
+    this.tier4Portal = null;
     this.healShrine = null;
     this.merchantNpc = null;
     this.shopPedestals = [];
@@ -307,6 +308,9 @@ export class DungeonRoom {
         alive: Boolean(this.destructibleStructure.alive),
       };
     }
+    if (this.tier4Portal) {
+      this.roomNode.dualPortalsSpawned = true;
+    }
   }
 
   clearScene() {
@@ -346,6 +350,7 @@ export class DungeonRoom {
     this.groundWeapons = [];
     this.groundPotions = [];
     this.portal = null;
+    this.tier4Portal = null;
     this.healShrine = null;
     this.merchantNpc = null;
     this.shopPedestals = [];
@@ -721,17 +726,22 @@ export class DungeonRoom {
 
     // 9) Level Advance Portal (activates once room is cleared!)
     if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
-      const pPos = this.gridToWorld(midC, midR - 1);
-      const portalMesh = createPortalMesh();
-      portalMesh.position.set(pPos.x, 0, pPos.z);
-      portalMesh.visible = this.cleared;
-      this.group.add(portalMesh);
-      this.portal = {
-        x: pPos.x,
-        z: pPos.z,
-        active: this.cleared,
-        mesh: portalMesh,
-      };
+      if (roomNode.dualPortalsSpawned && this.cleared) {
+        this.spawnDualEndPortals();
+      } else {
+        const pPos = this.gridToWorld(midC, midR - 1);
+        const portalMesh = createPortalMesh('default');
+        portalMesh.position.set(pPos.x, 0, pPos.z);
+        portalMesh.visible = this.cleared;
+        this.group.add(portalMesh);
+        this.portal = {
+          x: pPos.x,
+          z: pPos.z,
+          kind: 'default',
+          active: this.cleared,
+          mesh: portalMesh,
+        };
+      }
     }
 
     // 10) Procedural General + Biome Traps (never in Start/Treasure/Shop/Altar/Challenge rooms, never blocking doors)
@@ -1189,6 +1199,50 @@ export class DungeonRoom {
     if (this.roomNode) this.roomNode.cleared = true;
   }
 
+  /**
+   * Replaces the single boss portal in 3-3 with TWO dramatic side-by-side portals once Tier 4 is unlocked:
+   * - Left (-3.4, -2.2): Golden Ascension Portal (normal/hard Victory exit)
+   * - Right (+3.4, -2.2): Unstable Crucible Rift (enter Secret Tier 4 Biome 4-1 -> 4-3!)
+   */
+  spawnDualEndPortals() {
+    if (this.portal?.mesh) {
+      this._disposeGroup(this.portal.mesh);
+      this.portal = null;
+    }
+    if (this.tier4Portal?.mesh) {
+      this._disposeGroup(this.tier4Portal.mesh);
+      this.tier4Portal = null;
+    }
+
+    const victoryMesh = createPortalMesh('victory');
+    victoryMesh.position.set(-3.4, 0, -2.2);
+    victoryMesh.visible = true;
+    this.group.add(victoryMesh);
+    this.portal = {
+      x: -3.4,
+      z: -2.2,
+      kind: 'victory',
+      active: true,
+      mesh: victoryMesh,
+    };
+
+    const tier4Mesh = createPortalMesh('tier4');
+    tier4Mesh.position.set(3.4, 0, -2.2);
+    tier4Mesh.visible = true;
+    this.group.add(tier4Mesh);
+    this.tier4Portal = {
+      x: 3.4,
+      z: -2.2,
+      kind: 'tier4',
+      active: true,
+      mesh: tier4Mesh,
+    };
+
+    if (this.roomNode) {
+      this.roomNode.dualPortalsSpawned = true;
+    }
+  }
+
   spawnChest(x, z, isBossChest = false) {
     return this._createChestInstance({
       x,
@@ -1295,6 +1349,13 @@ export class DungeonRoom {
     if (this.portal && this.portal.active) {
       this.portal.mesh.userData.vortex.rotation.z += dt * 2.2;
       this.portal.mesh.userData.floorGlow.rotation.z -= dt * 1.4;
+    }
+    if (this.tier4Portal && this.tier4Portal.active) {
+      this.tier4Portal.mesh.userData.vortex.rotation.z -= dt * 2.8;
+      this.tier4Portal.mesh.userData.floorGlow.rotation.z += dt * 1.8;
+      if (this.tier4Portal.mesh.userData.orbitGroup) {
+        this.tier4Portal.mesh.userData.orbitGroup.rotation.z += dt * 1.5;
+      }
     }
     if (this.doorsLocked) {
       const pulse = 0.56 + Math.sin(time * 7.5) * 0.18;

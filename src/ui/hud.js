@@ -312,6 +312,9 @@ export class HUDManager {
     } else if (remaining > 0) {
       this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ JEFE' : `🔒 ⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
+    } else if (dungeon.tier4Portal && dungeon.tier4Portal.active) {
+      this.elRoomStatus.textContent = '✨ 2 Portales';
+      this.elRoomStatus.classList.add('cleared');
     } else if (dungeon.portal && dungeon.portal.active) {
       this.elRoomStatus.textContent = '✦ Portal';
       this.elRoomStatus.classList.add('cleared');
@@ -339,7 +342,12 @@ export class HUDManager {
     if (boss && boss.alive) {
       this.elBossBar.classList.remove('hidden');
       this.elBossName.textContent = boss.def.name;
-      this.elBossPhase.textContent = boss.phase === 1 ? 'FASE I' : boss.phase === 2 ? 'FASE II' : 'FASE III';
+      const roman = boss.phase === 1 ? 'FASE I' : boss.phase === 2 ? 'FASE II' : 'FASE III';
+      this.elBossPhase.textContent = boss.def.isMiniboss
+        ? `MINIJEFE · ${roman}`
+        : boss.def.isTier4FinalBoss
+        ? `TIER 4 · ${roman}`
+        : roman;
       this.elBossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
     } else {
       this.elBossBar.classList.add('hidden');

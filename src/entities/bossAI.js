@@ -1,4 +1,4 @@
-// Bullet-Hell Boss Controller: 6 Unique Multi-Phase Mythic & Cosmic Bosses (1 per Biome)
+// Bullet-Hell Boss Controller: 9 Unique Multi-Phase Mythic, Cosmic & Crucible Bosses/Minibosses
 
 import * as THREE from 'three';
 import { getBossDefinitionForBiome } from '../data/enemies.js';
@@ -6,6 +6,13 @@ import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { dist2D, angleBetween, randRange } from '../core/math.js';
+
+const BOSS_ELEM_COLORS = {
+  fire: { main: 0xff5a20, trail: 0xffd15c },
+  ice: { main: 0x7ef5ff, trail: 0xd6fbff },
+  poison: { main: 0x56f07a, trail: 0xc77dff },
+  thunder: { main: 0x4ceeff, trail: 0xffe57f },
+};
 
 export class BossController {
   constructor(scene) {
@@ -29,10 +36,10 @@ export class BossController {
     }
   }
 
-  spawnBoss(biomeIndex, dungeon, diffSettings) {
+  spawnBoss(biomeIndex, dungeon, diffSettings, levelIndex = 2) {
     this.clear();
     const biome = getBiome(biomeIndex);
-    const def = getBossDefinitionForBiome(biome?.id, biomeIndex);
+    const def = getBossDefinitionForBiome(biome?.id, biomeIndex, levelIndex);
     const model = createBossModel(def);
     const startX = 0;
     const startZ = 0;
@@ -41,7 +48,7 @@ export class BossController {
     model.root.add(statusRig.root);
     this.scene.add(model.root);
 
-    // Readable glowing floor trajectory lane before solar_dash / infernal_dash!
+    // Readable glowing floor trajectory lane before solar_dash / infernal_dash / thermo_dash!
     const laneGeo = new THREE.PlaneGeometry(11.5, def.radius * 1.45);
     laneGeo.rotateX(-Math.PI / 2);
     laneGeo.translate(5.75, 0, 0);
@@ -197,22 +204,45 @@ export class BossController {
     b.hitPopTimer = 0.09;
     setHitFlash(b.model.body, true);
 
-    // Phase transitions at 60% and 30% HP!
+    // Phase transitions: Minibosses use 2 phases (<50%), Tier 4 Final Boss uses 3 phases (<65% / <30%), standard bosses <60% / <30%
     const hpRatio = b.hp / b.maxHp;
-    if (b.phase === 1 && hpRatio <= 0.6) {
+    const p2Thresh = b.def.isMiniboss ? 0.5 : b.def.isTier4FinalBoss ? 0.65 : 0.6;
+    if (b.phase === 1 && hpRatio <= p2Thresh) {
       b.phase = 2;
-      game.showAnnouncement(`${b.def.name} · ¡FASE II!`);
+      const p2Label = b.def.isMiniboss
+        ? `${b.def.name} · ¡SOBRECARGA RÚNICA!`
+        : b.def.isTier4FinalBoss
+        ? `${b.def.name} · ¡FASE II: RESONANCIA PRISMÁTICA!`
+        : `${b.def.name} · ¡FASE II!`;
+      game.showAnnouncement(p2Label);
       game.addZoomPunch(-2.4);
       game.addShake(0.45);
       game.triggerHitStop(0.05);
       game.combat.spawnShockwave(b.x, b.z, 6.5, b.def.accentHex, 0.5);
-    } else if (b.phase === 2 && hpRatio <= 0.3) {
+    } else if (!b.def.isMiniboss && b.phase === 2 && hpRatio <= 0.3) {
       b.phase = 3;
-      game.showAnnouncement(`${b.def.name} · ¡FURIA FINAL!`);
+      const p3Label = b.def.isTier4FinalBoss
+        ? `${b.def.name} · ¡FASE III: CATACLISMO DEL CRISOL!`
+        : `${b.def.name} · ¡FURIA FINAL!`;
+      game.showAnnouncement(p3Label);
       game.addZoomPunch(-3.0);
       game.addShake(0.6);
       game.triggerHitStop(0.055);
       game.combat.spawnShockwave(b.x, b.z, 8.0, 0xff3b5c, 0.55);
+      if (b.def.isTier4FinalBoss && game.dungeon?.trapManager) {
+        const runes = ['unstable_fire_rune', 'unstable_ice_rune', 'unstable_poison_rune', 'unstable_thunder_rune'];
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          game.dungeon?.trapManager.spawnLiveTrap(
+            runes[(i * 2) % 4],
+            b.x + Math.cos(a) * 4.5,
+            b.z + Math.sin(a) * 4.5,
+            game.dungeon,
+            b.def.biomeIndex,
+            game
+          );
+        }
+      }
     }
 
     if (b.hp <= 0) {
@@ -361,24 +391,29 @@ export class BossController {
       b.z += b.dashVec.z * dt * slowMult;
       dungeon.resolveEntityCollision(b, b.radius);
 
-      // Leave bullet trail during dash
+      // Leave bullet trail during dash (thermo_dash fires Fire on left flank & Ice on right flank!)
       b.attackSubTimer -= dt;
       if (b.attackSubTimer <= 0) {
         b.attackSubTimer = 0.13;
         const perp = Math.atan2(b.dashVec.z, b.dashVec.x) + Math.PI / 2;
+        const isThermoDash = b.activePattern === 'thermo_dash';
         for (const s of [-1, 1]) {
+          const isFireSide = isThermoDash && s === -1;
+          const isIceSide = isThermoDash && s === 1;
           game.combat.spawnProjectile({
             x: b.x,
             z: b.z,
-            vx: Math.cos(perp) * 5.2 * s * diffSettings.bulletSpeedMult,
-            vz: Math.sin(perp) * 5.2 * s * diffSettings.bulletSpeedMult,
+            vx: Math.cos(perp) * 5.4 * s * diffSettings.bulletSpeedMult,
+            vz: Math.sin(perp) * 5.4 * s * diffSettings.bulletSpeedMult,
             radius: 0.26,
             life: 2.0,
             fromPlayer: false,
             hitsEnemies: b.poisonTimer > 0,
             shooterRef: b,
-            color: b.def.bulletColor,
-            trailColor: b.def.accentHex,
+            leavesEmbers: isFireSide,
+            frostStacks: isIceSide ? 1 : 0,
+            color: isFireSide ? 0xff5a20 : isIceSide ? 0x7ef5ff : b.def.bulletColor,
+            trailColor: isFireSide ? 0xffd15c : isIceSide ? 0xd6fbff : b.def.accentHex,
           });
         }
       }
@@ -446,10 +481,11 @@ export class BossController {
       pat === 'infernal_dash' ||
       pat === 'glacial_dash' ||
       pat === 'shadow_dash' ||
-      pat === 'plasma_dash'
+      pat === 'plasma_dash' ||
+      pat === 'thermo_dash'
     ) {
       const ang = angleBetween(b.x, b.z, player.x, player.z);
-      const spd = 14.5 + b.phase * 1.5;
+      const spd = (pat === 'thermo_dash' ? 16.0 : 14.5) + b.phase * 1.5;
       b.dashVec = { x: Math.cos(ang) * spd, z: Math.sin(ang) * spd };
       b.dashWindup = 0.42;
       b.dashRemaining = 0;
@@ -469,6 +505,158 @@ export class BossController {
       }
       this._fireRing(b, 12, 8.8 * diffSettings.bulletSpeedMult, 0, game);
       b.patternTimer = 2.4;
+    } else if (pat === 'thermo_rune_toss') {
+      // 4-1 IGNIS-GLACIES: Plants live Fire + Ice Unstable Runes around the arena & fires alternating fans!
+      if (game.dungeon?.trapManager) {
+        const count = b.phase >= 2 ? 3 : 2;
+        for (let i = 0; i < count; i++) {
+          const a = b.spiralAngle + ((i - (count - 1) / 2) * 1.15) + randRange(-0.25, 0.25);
+          const dist = randRange(3.6, 6.2);
+          const rType = i % 2 === 0 ? 'unstable_fire_rune' : 'unstable_ice_rune';
+          game.dungeon?.trapManager.spawnLiveTrap(
+            rType,
+            b.x + Math.cos(a) * dist,
+            b.z + Math.sin(a) * dist,
+            game.dungeon,
+            b.def.biomeIndex,
+            game
+          );
+        }
+        game.spawnFloatingText(b.x, 3.4, b.z, '🔥❄️ ¡RUNAS TERMO-RÚNICAS!', 'info');
+      }
+      b.subTicksLeft = 3 + b.phase;
+      b.attackSubTimer = 0.34;
+      b.patternTimer = 2.05;
+    } else if (pat === 'cryo_nova_ring') {
+      // 4-1 IGNIS-GLACIES: Expanding Frost Shard star rings + close cryo shockwave
+      game.combat.spawnShockwave(b.x, b.z, 3.6, 0x7ef5ff, 0.38);
+      b.subTicksLeft = 2 + b.phase;
+      b.attackSubTimer = 0.42;
+      b.patternTimer = 2.0;
+    } else if (pat === 'magma_hail_barrage') {
+      // 4-1 IGNIS-GLACIES: Alternating Magma & Glacial Hail parabolic bombs
+      b.subTicksLeft = 4 + b.phase * 2;
+      b.attackSubTimer = 0.3;
+      b.patternTimer = 2.15;
+    } else if (pat === 'toxic_storm_field') {
+      // 4-2 VENO-VOLT: Spawns a live Poison Cloud + Thunder Storm Field in the arena + cross volley!
+      const px = player.x + randRange(-1.4, 1.4);
+      const pz = player.z + randRange(-1.4, 1.4);
+      const ang = angleBetween(b.x, b.z, player.x, player.z) + Math.PI / 2;
+      game.combat.spawnHazardZone('poison', px, pz, 3.4, 5.2, { enemyDmg: 14 });
+      game.combat.spawnHazardZone('thunder', px + Math.cos(ang) * 3.2, pz + Math.sin(ang) * 3.2, 4.2, 3.8, {
+        enemyDmg: 22,
+        boltInterval: 0.72,
+      });
+      game.spawnFloatingText(b.x, 3.4, b.z, '☠️⚡ ¡TORMENTA VENENOSA!', 'heal');
+      game.sound.playZap();
+      b.subTicksLeft = 3 + b.phase;
+      b.attackSubTimer = 0.36;
+      b.patternTimer = 2.25;
+    } else if (pat === 'venom_volt_spiral') {
+      // 4-2 VENO-VOLT: Counter-rotating double spiral (Poison orbs vs Volt bolts)
+      b.subTicksLeft = 10 + b.phase * 3;
+      b.attackSubTimer = 0.14;
+      b.patternTimer = 2.05;
+    } else if (pat === 'rune_cage_toss') {
+      // 4-2 VENO-VOLT: Plants live Poison + Thunder Unstable Runes around the player + aimed bursts!
+      if (game.dungeon?.trapManager) {
+        const count = b.phase >= 2 ? 3 : 2;
+        for (let i = 0; i < count; i++) {
+          const a = b.spiralAngle + (i / count) * Math.PI * 2;
+          const rType = i % 2 === 0 ? 'unstable_poison_rune' : 'unstable_thunder_rune';
+          game.dungeon?.trapManager.spawnLiveTrap(
+            rType,
+            player.x + Math.cos(a) * 3.4,
+            player.z + Math.sin(a) * 3.4,
+            game.dungeon,
+            b.def.biomeIndex,
+            game,
+            2.1
+          );
+        }
+        game.spawnFloatingText(b.x, 3.4, b.z, '☠️⚡ ¡JAULA DE RUNAS!', 'info');
+      }
+      b.subTicksLeft = 3 + b.phase;
+      b.attackSubTimer = 0.32;
+      b.patternTimer = 2.1;
+    } else if (pat === 'summon_prismatic') {
+      // 4-2 VENO-VOLT: Summons 2 Prismatic Leapers + 12-bolt Thunder Shock Ring
+      for (let i = 0; i < 2; i++) {
+        const a = Math.random() * Math.PI * 2;
+        game.enemyManager.spawnMinion(
+          'crucible_leaper',
+          b.x + Math.cos(a) * 3.0,
+          b.z + Math.sin(a) * 3.0,
+          diffSettings,
+          b.def.biomeIndex
+        );
+      }
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        this._spawnBossBullet(b, a, 9.6 * diffSettings.bulletSpeedMult, game, 0x4ceeff, 'thunder');
+      }
+      game.sound.playZap();
+      b.patternTimer = 2.35;
+    } else if (pat === 'crucible_rune_ring') {
+      // 4-3 PRISMA-ALCHEMOS: Plants 3-4 live Unstable Runes (all 4 elements!) + rotating chain crossfire!
+      if (game.dungeon?.trapManager) {
+        const allRunes = ['unstable_fire_rune', 'unstable_ice_rune', 'unstable_poison_rune', 'unstable_thunder_rune'];
+        const count = b.phase >= 2 ? 4 : 3;
+        for (let i = 0; i < count; i++) {
+          const a = b.spiralAngle + (i / count) * Math.PI * 2;
+          game.dungeon?.trapManager.spawnLiveTrap(
+            allRunes[i % 4],
+            b.x + Math.cos(a) * 4.8,
+            b.z + Math.sin(a) * 4.8,
+            game.dungeon,
+            b.def.biomeIndex,
+            game,
+            1.8
+          );
+        }
+        game.spawnFloatingText(b.x, 3.6, b.z, '⚗️ ¡ANILLO DEL CRISOL!', 'info');
+      }
+      b.subTicksLeft = 8 + b.phase * 2;
+      b.attackSubTimer = 0.18;
+      b.patternTimer = 2.2;
+    } else if (pat === 'dual_transmutation') {
+      // 4-3 PRISMA-ALCHEMOS: Alternating Fire/Ice double spiral & Poison/Thunder aimed elemental fans
+      b.subTicksLeft = 8 + b.phase * 3;
+      b.attackSubTimer = 0.17;
+      b.patternTimer = 2.0;
+    } else if (pat === 'philosopher_barrage') {
+      // 4-3 PRISMA-ALCHEMOS: 5-7 parabolic bombs cycling Fire -> Ice -> Poison -> Thunder!
+      b.subTicksLeft = 4 + b.phase * 2;
+      b.attackSubTimer = 0.28;
+      b.patternTimer = 2.15;
+    } else if (pat === 'prism_cataclysm') {
+      // 4-3 PRISMA-ALCHEMOS: Multi-stage 4-element cataclysm!
+      game.spawnFloatingText(b.x, 3.6, b.z, '👑 ¡CATACLISMO PRISMÁTICO!', 'dmg');
+      b.subTicksLeft = 3;
+      b.attackSubTimer = 0.45;
+      b.patternTimer = 2.45;
+    } else if (pat === 'summon_crucible_guard') {
+      // 4-3 PRISMA-ALCHEMOS: Summons Crucible vanguard + 16-orb gilded 4-element ring
+      const types = b.phase >= 3 ? ['crucible_leaper', 'crucible_thrower'] : ['crucible_leaper', 'crucible_melee'];
+      for (let i = 0; i < types.length; i++) {
+        const a = b.spiralAngle + (i === 0 ? -1.1 : 1.1);
+        game.enemyManager.spawnMinion(
+          types[i],
+          b.x + Math.cos(a) * 3.1,
+          b.z + Math.sin(a) * 3.1,
+          diffSettings,
+          b.def.biomeIndex
+        );
+      }
+      const elems = ['fire', 'ice', 'poison', 'thunder'];
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const el = elems[k % 4];
+        this._spawnBossBullet(b, a, 9.8 * diffSettings.bulletSpeedMult, game, BOSS_ELEM_COLORS[el].main, el);
+      }
+      game.sound.playExplosion(false);
+      b.patternTimer = 2.45;
     }
   }
 
@@ -551,6 +739,168 @@ export class BossController {
         shockStacks: pat === 'plasma_barrage' ? 1 : 0,
       });
       game.sound.playBombLaunch();
+    } else if (pat === 'thermo_rune_toss') {
+      b.attackSubTimer = 0.34;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const el = b.subTicksLeft % 2 === 0 ? 'fire' : 'ice';
+      const count = 4 + b.phase;
+      for (let i = 0; i < count; i++) {
+        const off = (i / (count - 1) - 0.5) * 1.1;
+        this._spawnBossBullet(b, aimed + off, 10.6 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+      }
+      game.sound.playBow();
+    } else if (pat === 'cryo_nova_ring') {
+      b.attackSubTimer = 0.42;
+      const count = 10 + b.phase * 4;
+      const offset = b.subTicksLeft * 0.24;
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        this._spawnBossBullet(b, a, (9.4 + b.phase * 0.8) * bSpd, game, 0x7ef5ff, 'ice');
+      }
+      game.sound.playBow();
+    } else if (pat === 'magma_hail_barrage') {
+      b.attackSubTimer = 0.3;
+      const isFire = b.subTicksLeft % 2 === 0;
+      const tx = player.x + randRange(-3.0, 3.0);
+      const tz = player.z + randRange(-3.0, 3.0);
+      game.combat.launchParabolicBomb({
+        startX: b.x,
+        startZ: b.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: 1,
+        radius: 2.3,
+        flightTime: 0.76,
+        color: isFire ? 0xff5a20 : 0x7ef5ff,
+        telegraphColor: isFire ? 0xffb740 : 0x7ef5ff,
+        isEnemy: true,
+        leavesEmbers: isFire,
+        applyBurnDuration: isFire ? 3.4 : 0,
+        applyFrostStacks: isFire ? 0 : 2,
+      });
+      game.sound.playBombLaunch();
+    } else if (pat === 'toxic_storm_field') {
+      b.attackSubTimer = 0.36;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      for (let i = 0; i < 6; i++) {
+        const a = aimed + (i / 6) * Math.PI * 2;
+        const el = i % 2 === 0 ? 'poison' : 'thunder';
+        this._spawnBossBullet(b, a, 10.2 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+      }
+      game.sound.playBow();
+    } else if (pat === 'venom_volt_spiral') {
+      b.attackSubTimer = 0.14;
+      b.spiralAngle += 0.3;
+      const arms = 2 + b.phase;
+      for (let i = 0; i < arms; i++) {
+        const a1 = b.spiralAngle + (i / arms) * Math.PI * 2;
+        const a2 = -b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(b, a1, 9.6 * bSpd, game, 0x56f07a, 'poison');
+        this._spawnBossBullet(b, a2, 10.8 * bSpd, game, 0x4ceeff, 'thunder');
+      }
+    } else if (pat === 'rune_cage_toss') {
+      b.attackSubTimer = 0.32;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const el = b.subTicksLeft % 2 === 0 ? 'poison' : 'thunder';
+      for (let i = -1; i <= 1; i++) {
+        this._spawnBossBullet(b, aimed + i * 0.22, 11.2 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+      }
+      game.sound.playBow();
+    } else if (pat === 'crucible_rune_ring') {
+      b.attackSubTimer = 0.17;
+      b.spiralAngle += 0.22;
+      const elems = ['fire', 'ice', 'poison', 'thunder'];
+      for (let i = 0; i < 4; i++) {
+        const a = b.spiralAngle + (i * Math.PI) / 2;
+        const el = elems[i];
+        this._spawnBossBullet(b, a, 11.2 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+      }
+    } else if (pat === 'dual_transmutation') {
+      b.attackSubTimer = 0.17;
+      b.spiralAngle += 0.32;
+      if (b.subTicksLeft % 2 === 0) {
+        // Opposing Fire + Ice spiral arms
+        for (let i = 0; i < 3; i++) {
+          const a1 = b.spiralAngle + (i / 3) * Math.PI * 2;
+          const a2 = -b.spiralAngle + (i / 3) * Math.PI * 2;
+          this._spawnBossBullet(b, a1, 9.8 * bSpd, game, 0xff5a20, 'fire');
+          this._spawnBossBullet(b, a2, 9.4 * bSpd, game, 0x7ef5ff, 'ice');
+        }
+      } else {
+        // Aimed Poison + Thunder fan
+        const aimed = angleBetween(b.x, b.z, player.x, player.z);
+        const count = 4 + b.phase;
+        for (let i = 0; i < count; i++) {
+          const off = (i / (count - 1) - 0.5) * 1.08;
+          const el = i % 2 === 0 ? 'poison' : 'thunder';
+          this._spawnBossBullet(b, aimed + off, 11.0 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+        }
+      }
+    } else if (pat === 'philosopher_barrage') {
+      b.attackSubTimer = 0.28;
+      const elems = ['fire', 'ice', 'poison', 'thunder'];
+      const el = elems[Math.abs(b.subTicksLeft) % 4];
+      const tx = player.x + randRange(-3.1, 3.1);
+      const tz = player.z + randRange(-3.1, 3.1);
+      game.combat.launchParabolicBomb({
+        startX: b.x,
+        startZ: b.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: 1,
+        radius: 2.35,
+        flightTime: 0.74,
+        color: BOSS_ELEM_COLORS[el].main,
+        telegraphColor: BOSS_ELEM_COLORS[el].trail,
+        isEnemy: true,
+        leavesEmbers: el === 'fire',
+        applyBurnDuration: el === 'fire' ? 3.5 : 0,
+        applyFrostStacks: el === 'ice' ? 2 : 0,
+        applyPoisonDuration: el === 'poison' ? 5.5 : 0,
+        applyShockStacks: el === 'thunder' ? 2 : 0,
+      });
+      game.sound.playBombLaunch();
+    } else if (pat === 'prism_cataclysm') {
+      b.attackSubTimer = 0.5;
+      if (b.subTicksLeft === 2) {
+        // Wave 1: 12-way Ice Shard star
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          this._spawnBossBullet(b, a, 10.4 * bSpd, game, 0x7ef5ff, 'ice');
+        }
+        game.combat.spawnShockwave(b.x, b.z, 4.2, 0x7ef5ff, 0.4);
+        game.sound.playFreeze();
+      } else if (b.subTicksLeft === 1) {
+        // Wave 2: Live Fire Pool + Poison Cloud bracketing the player!
+        const ang = angleBetween(b.x, b.z, player.x, player.z);
+        game.combat.spawnHazardZone(
+          'fire',
+          player.x + Math.cos(ang + 0.6) * 2.1,
+          player.z + Math.sin(ang + 0.6) * 2.1,
+          3.0,
+          4.8,
+          { enemyDmg: 15 }
+        );
+        game.combat.spawnHazardZone(
+          'poison',
+          player.x + Math.cos(ang - 0.6) * 2.4,
+          player.z + Math.sin(ang - 0.6) * 2.4,
+          3.2,
+          4.8,
+          { enemyDmg: 14 }
+        );
+        game.sound.playExplosion(false);
+      } else {
+        // Wave 3: Thunder Storm Field + 14-orb gilded prismatic ring
+        game.combat.spawnHazardZone('thunder', player.x, player.z, 4.5, 4.0, { enemyDmg: 24, boltInterval: 0.68 });
+        const elems = ['fire', 'ice', 'poison', 'thunder'];
+        for (let i = 0; i < 14; i++) {
+          const a = b.spiralAngle + (i / 14) * Math.PI * 2;
+          const el = elems[i % 4];
+          this._spawnBossBullet(b, a, 10.6 * bSpd, game, BOSS_ELEM_COLORS[el].main, el);
+        }
+        game.sound.playZap();
+      }
     }
   }
 
@@ -561,11 +911,13 @@ export class BossController {
     }
   }
 
-  _spawnBossBullet(b, angle, speed, game, overrideColor = null) {
+  _spawnBossBullet(b, angle, speed, game, overrideColor = null, elemOverride = null) {
     const pat = b.activePattern;
-    const frostStacks = pat === 'frost_spiral' || pat === 'blizzard_ring' ? 1 : 0;
-    const poisonDuration = pat === 'toxic_ring' ? 4.5 : 0;
-    const shockStacks = pat === 'nova_spiral' || pat === 'crossfire_curtain' ? 1 : 0;
+    const leavesEmbers = elemOverride === 'fire';
+    const frostStacks = elemOverride === 'ice' || pat === 'frost_spiral' || pat === 'blizzard_ring' ? 1 : 0;
+    const poisonDuration = elemOverride === 'poison' || pat === 'toxic_ring' ? 4.8 : 0;
+    const shockStacks = elemOverride === 'thunder' || pat === 'nova_spiral' || pat === 'crossfire_curtain' ? 1 : 0;
+    const elemPal = elemOverride ? BOSS_ELEM_COLORS[elemOverride] : null;
     game.combat.spawnProjectile({
       x: b.x + Math.cos(angle) * 1.1,
       z: b.z + Math.sin(angle) * 1.1,
@@ -576,11 +928,12 @@ export class BossController {
       fromPlayer: false,
       hitsEnemies: b.poisonTimer > 0,
       shooterRef: b,
+      leavesEmbers,
       frostStacks,
       poisonDuration,
       shockStacks,
-      color: overrideColor || b.def.bulletColor,
-      trailColor: b.def.accentHex,
+      color: overrideColor || elemPal?.main || b.def.bulletColor,
+      trailColor: elemPal?.trail || b.def.accentHex,
     });
   }
 }

@@ -94,6 +94,10 @@ export class ScreenManager {
     });
 
     document.getElementById('btn-start-run').addEventListener('click', () => {
+      if (!this.game.save.isGodUnlocked(this.game.save.data.selectedGod)) {
+        this.game.sound.playTrapWarning();
+        return;
+      }
       this.game.sound.ensureContext();
       this.game.sound.startMusic();
       this.game.sound.playUpgrade();
@@ -292,9 +296,13 @@ export class ScreenManager {
     document.getElementById('btn-torment-dec').disabled = tormentLv <= 0;
     document.getElementById('btn-torment-inc').disabled = tormentLv >= TORMENT_LEVELS.length - 1;
 
-    // Meta pill above Launch CTA (shows Torment mutator & Tower record cleanly)
+    // Meta pill above Launch CTA (shows Tier 4 Crucible status, Torment mutator & Tower record cleanly)
     const metaEl = document.getElementById('sanctuary-endgame-meta');
+    const tier4Unlocked = save.isTier4Unlocked();
     const metaParts = [];
+    if (tier4Unlocked) {
+      metaParts.push('⚗️ Bioma Tier 4 Activo');
+    }
     if (endgameUnlocked && activeMode === RUN_MODES.TOWER) {
       metaParts.push(`🗼 Récord: Piso ${save.data.stats.bestTowerFloor || 0}`);
     }
@@ -308,27 +316,39 @@ export class ScreenManager {
       metaEl.classList.add('hidden');
     }
 
-    // Dynamic Launch CTA text
+    const isSelectedUnlocked = save.isGodUnlocked(selectedId);
+
+    // Dynamic Launch CTA text & locked state
+    const launchBtn = document.getElementById('btn-start-run');
     const launchLabel = document.getElementById('btn-start-run-label');
     const tSuffix = tormentLv > 0 ? ` · T-${tDef.roman}` : '';
-    launchLabel.textContent =
-      activeMode === RUN_MODES.TOWER ? `🗼 ASCENDER TORRE${tSuffix}` : `⚔ INICIAR INCURSIÓN${tSuffix}`;
+    if (!isSelectedUnlocked) {
+      launchBtn.disabled = true;
+      launchBtn.classList.add('locked-cta');
+      launchLabel.textContent = '🔒 VENCE EL CRISOL (TIER 4)';
+    } else {
+      launchBtn.disabled = false;
+      launchBtn.classList.remove('locked-cta');
+      launchLabel.textContent =
+        activeMode === RUN_MODES.TOWER ? `🗼 ASCENDER TORRE${tSuffix}` : `⚔ INICIAR INCURSIÓN${tSuffix}`;
+    }
 
-    // Build 5 God compact horizontal pill tabs (colored dot + uppercase name + tiny Lv chip)
+    // Build God compact horizontal pill tabs (colored dot + uppercase name + lock/Lv chip)
     const rosterEl = document.getElementById('god-roster-list');
     rosterEl.innerHTML = '';
     for (const id of GOD_IDS) {
       const god = GODS_DATA[id];
       const prog = save.getGodProgress(id);
+      const unlocked = save.isGodUnlocked(id);
       const btn = document.createElement('button');
-      btn.className = `god-tab-btn ${id === selectedId ? 'selected' : ''}`;
+      btn.className = `god-tab-btn ${id === selectedId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'}`;
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', id === selectedId ? 'true' : 'false');
       const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
       btn.innerHTML = `
         <span class="god-tab-dot" style="background:${god.accentColor}"></span>
-        <span class="god-tab-name">${god.name}</span>
-        ${prog.level > 1 || prog.weaponUpgraded || prog.ascended ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
+        <span class="god-tab-name">${unlocked ? god.name : `🔒 ${god.name}`}</span>
+        ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
       `;
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
@@ -345,11 +365,13 @@ export class ScreenManager {
     const st = cfg.stats;
     const starterW = getStarterWeapon(selectedId, prog.weaponUpgraded);
 
-    document.getElementById('stage-god-name').textContent = cfg.name;
-    document.getElementById('stage-god-role').textContent = cfg.role;
+    document.getElementById('stage-god-name').textContent = isSelectedUnlocked ? cfg.name : `🔒 ${cfg.name}`;
+    document.getElementById('stage-god-role').textContent = isSelectedUnlocked
+      ? cfg.role
+      : `${cfg.role} · Bloqueado (Bioma Tier 4)`;
     const lvEl = document.getElementById('stage-god-level');
-    lvEl.textContent = prog.ascended ? '5 👑' : `${prog.level} / 5`;
-    lvEl.parentElement.classList.toggle('ascended', prog.ascended);
+    lvEl.textContent = !isSelectedUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
+    lvEl.parentElement.classList.toggle('ascended', isSelectedUnlocked && prog.ascended);
 
     // Crisp horizontal stat bars (Mint base -> Radiant Gold when Ascended!)
     const statsEl = document.getElementById('inspector-stats');
@@ -373,92 +395,132 @@ export class ScreenManager {
       )
       .join('');
 
-    // Progression Milestones (Lv 1-5 + Supreme Form)
-    document.getElementById('prog-tier-tag').textContent = prog.ascended
-      ? `👑 ${cfg.ascension.title}`
-      : prog.weaponUpgraded
-      ? 'Nv.5 + Arma Forjada ★'
-      : prog.level >= 4
-      ? `Nv.${prog.level} · Habilidad Mejorada`
-      : `Nivel ${prog.level}`;
-
+    // Progression Strip vs Secret God Lock Checklist
+    const lockPanel = document.getElementById('god-lock-panel');
+    const lockList = document.getElementById('god-lock-checklist');
     const milestonesEl = document.getElementById('prog-milestones');
-    const pips = [
-      { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
-      { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
-      { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
-      { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
-      { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
-      { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
-    ];
-    milestonesEl.innerHTML = pips
-      .map((p) => `<div class="milestone-pip ${p.cls} ${p.reached ? 'reached' : ''}">${p.lbl}</div>`)
-      .join('');
-
-    // Upgrade God Button
+    const progActionsEl = document.querySelector('.prog-actions');
     const btnUp = document.getElementById('btn-upgrade-god');
-    const nextCost = save.getNextLevelCost(selectedId);
-    if (nextCost === null) {
-      btnUp.disabled = true;
-      document.getElementById('upgrade-god-text').textContent = 'Nivel Máximo';
-      document.getElementById('upgrade-god-cost').textContent = 'MÁX';
-    } else {
-      btnUp.disabled = !save.canUpgradeGod(selectedId);
-      const nextLv = prog.level + 1;
-      const hint = nextLv === 4 ? ' (Hab+)' : nextLv === 5 ? ' (Forja)' : '';
-      document.getElementById('upgrade-god-text').textContent = `Subir Nv.${nextLv}${hint}`;
-      document.getElementById('upgrade-god-cost').textContent = `◈ ${nextCost}`;
-    }
-
-    // Level 5 Additional Weapon Forge Button
     const btnForge = document.getElementById('btn-upgrade-weapon');
-    if (prog.weaponUpgraded) {
-      btnForge.disabled = true;
-      document.getElementById('upgrade-weapon-text').textContent = '★ Arma Forjada';
-      document.getElementById('upgrade-weapon-cost').textContent = 'ACTIVA';
-    } else if (prog.level < 5) {
-      btnForge.disabled = true;
-      document.getElementById('upgrade-weapon-text').textContent = 'Forjar Nv.5';
-      document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
-    } else {
-      btnForge.disabled = !save.canForgeWeapon(selectedId);
-      document.getElementById('upgrade-weapon-text').textContent = '★ Forjar Arma';
-      document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
-    }
-
-    // Supreme God Ascension Button (Strictly requires Lv.5 Forged Weapon!)
     const btnAsc = document.getElementById('btn-ascend-god');
     const ascText = document.getElementById('ascend-god-text');
     const ascCost = document.getElementById('ascend-god-cost');
     const ascDesc = document.getElementById('ascend-god-desc');
     const ascTitle = cfg.ascension?.title || 'Forma Suprema';
 
-    if (prog.level < 5) {
+    if (!isSelectedUnlocked) {
+      document.getElementById('prog-tier-tag').textContent = '🔒 Bloqueado';
+      milestonesEl.classList.add('hidden');
+      if (progActionsEl) progActionsEl.classList.add('hidden');
+      btnUp.disabled = true;
+      btnForge.disabled = true;
       btnAsc.classList.add('hidden');
+      btnAsc.disabled = true;
       ascDesc.classList.add('hidden');
-    } else if (!prog.weaponUpgraded) {
-      btnAsc.classList.remove('hidden', 'ascended-active');
-      btnAsc.classList.add('locked');
-      btnAsc.disabled = true;
-      ascText.textContent = '🔒 Forma Suprema (Requiere Arma Nv.5)';
-      ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
-      ascDesc.classList.remove('hidden');
-      ascDesc.textContent = 'Forja el Arma Nv.5 para desbloquear la Forma Suprema del dios, sus estadísticas extra y efectos mejorados.';
-    } else if (!prog.ascended) {
-      btnAsc.classList.remove('hidden', 'locked', 'ascended-active');
-      btnAsc.disabled = !save.canAscendGod(selectedId);
-      ascText.textContent = `✦ Ascender: ${ascTitle}`;
-      ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
-      ascDesc.classList.remove('hidden');
-      ascDesc.textContent = cfg.ascension.desc;
+
+      if (lockPanel && lockList) {
+        const pr = save.data.progression || {};
+        const steps = [
+          { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en modo Normal (3-3)' },
+          { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en modo Difícil (3-3)' },
+          {
+            done: Boolean(pr.tier4Cleared),
+            label: tier4Unlocked
+              ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
+              : 'Desbloquea el portal Tier 4 y vence a Prisma-Alchemos (4-3)',
+          },
+        ];
+        lockList.innerHTML = steps
+          .map(
+            (s) =>
+              `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
+          )
+          .join('');
+        lockPanel.classList.remove('hidden');
+      }
     } else {
-      btnAsc.classList.remove('hidden', 'locked');
-      btnAsc.classList.add('ascended-active');
-      btnAsc.disabled = true;
-      ascText.textContent = `👑 Suprema: ${ascTitle}`;
-      ascCost.textContent = 'ACTIVA';
-      ascDesc.classList.remove('hidden');
-      ascDesc.textContent = `✓ ${cfg.ascension.desc}`;
+      milestonesEl.classList.remove('hidden');
+      if (progActionsEl) progActionsEl.classList.remove('hidden');
+      if (lockPanel) lockPanel.classList.add('hidden');
+
+      // Progression Milestones (Lv 1-5 + Supreme Form)
+      document.getElementById('prog-tier-tag').textContent = prog.ascended
+        ? `👑 ${cfg.ascension.title}`
+        : prog.weaponUpgraded
+        ? 'Nv.5 + Arma Forjada ★'
+        : prog.level >= 4
+        ? `Nv.${prog.level} · Habilidad Mejorada`
+        : `Nivel ${prog.level}`;
+
+      const pips = [
+        { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
+        { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
+        { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
+        { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
+        { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
+        { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
+      ];
+      milestonesEl.innerHTML = pips
+        .map((p) => `<div class="milestone-pip ${p.cls} ${p.reached ? 'reached' : ''}">${p.lbl}</div>`)
+        .join('');
+
+      // Upgrade God Button
+      const nextCost = save.getNextLevelCost(selectedId);
+      if (nextCost === null) {
+        btnUp.disabled = true;
+        document.getElementById('upgrade-god-text').textContent = 'Nivel Máximo';
+        document.getElementById('upgrade-god-cost').textContent = 'MÁX';
+      } else {
+        btnUp.disabled = !save.canUpgradeGod(selectedId);
+        const nextLv = prog.level + 1;
+        const hint = nextLv === 4 ? ' (Hab+)' : nextLv === 5 ? ' (Forja)' : '';
+        document.getElementById('upgrade-god-text').textContent = `Subir Nv.${nextLv}${hint}`;
+        document.getElementById('upgrade-god-cost').textContent = `◈ ${nextCost}`;
+      }
+
+      // Level 5 Additional Weapon Forge Button
+      if (prog.weaponUpgraded) {
+        btnForge.disabled = true;
+        document.getElementById('upgrade-weapon-text').textContent = '★ Arma Forjada';
+        document.getElementById('upgrade-weapon-cost').textContent = 'ACTIVA';
+      } else if (prog.level < 5) {
+        btnForge.disabled = true;
+        document.getElementById('upgrade-weapon-text').textContent = 'Forjar Nv.5';
+        document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
+      } else {
+        btnForge.disabled = !save.canForgeWeapon(selectedId);
+        document.getElementById('upgrade-weapon-text').textContent = '★ Forjar Arma';
+        document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
+      }
+
+      // Supreme God Ascension Button (Strictly requires Lv.5 Forged Weapon!)
+      if (prog.level < 5) {
+        btnAsc.classList.add('hidden');
+        ascDesc.classList.add('hidden');
+      } else if (!prog.weaponUpgraded) {
+        btnAsc.classList.remove('hidden', 'ascended-active');
+        btnAsc.classList.add('locked');
+        btnAsc.disabled = true;
+        ascText.textContent = '🔒 Forma Suprema (Requiere Arma Nv.5)';
+        ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
+        ascDesc.classList.remove('hidden');
+        ascDesc.textContent = 'Forja el Arma Nv.5 para desbloquear la Forma Suprema del dios, sus estadísticas extra y efectos mejorados.';
+      } else if (!prog.ascended) {
+        btnAsc.classList.remove('hidden', 'locked', 'ascended-active');
+        btnAsc.disabled = !save.canAscendGod(selectedId);
+        ascText.textContent = `✦ Ascender: ${ascTitle}`;
+        ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
+        ascDesc.classList.remove('hidden');
+        ascDesc.textContent = cfg.ascension.desc;
+      } else {
+        btnAsc.classList.remove('hidden', 'locked');
+        btnAsc.classList.add('ascended-active');
+        btnAsc.disabled = true;
+        ascText.textContent = `👑 Suprema: ${ascTitle}`;
+        ascCost.textContent = 'ACTIVA';
+        ascDesc.classList.remove('hidden');
+        ascDesc.textContent = `✓ ${cfg.ascension.desc}`;
+      }
     }
 
     // Kit Descriptions
@@ -683,6 +745,10 @@ export class ScreenManager {
   // ==================== VICTORY / DEFEAT SUMMARY ====================
   showEndgame({
     victory,
+    tier4Victory = false,
+    enteredTier4 = false,
+    newlyUnlockedTier4 = false,
+    newlyUnlockedAlchemion = false,
     runMode = RUN_MODES.CAMPAIGN,
     towerFloor = 1,
     newTowerRecord = false,
@@ -707,30 +773,62 @@ export class ScreenManager {
         ? `🗼 NUEVO RÉCORD · PISO ${towerFloor}${tTag}`
         : `🗼 TORRE INFINITA · PISO ${towerFloor}${tTag}`;
       badge.className = `endgame-badge ${newTowerRecord ? 'victory' : 'defeat'}`;
+    } else if (tier4Victory) {
+      badge.textContent = `👑 VICTORIA SUPREMA DEL CRISOL${tTag}`;
+      badge.className = 'endgame-badge victory tier4-supreme';
     } else {
-      badge.textContent = victory ? `VICTORIA DIVINA${tTag}` : `DERROTA EN LA INCURSIÓN${tTag}`;
+      badge.textContent = victory
+        ? `VICTORIA DIVINA${tTag}`
+        : enteredTier4
+        ? `DERROTA EN EL CRISOL TIER 4${tTag}`
+        : `DERROTA EN LA INCURSIÓN${tTag}`;
       badge.className = `endgame-badge ${victory ? 'victory' : 'defeat'}`;
     }
 
     document.getElementById('endgame-title').textContent = isTower
       ? `${godName} ALCANZÓ EL PISO ${towerFloor}`
+      : tier4Victory
+      ? `¡${godName} DOMINÓ EL CRISOL FRACTURADO!`
       : victory
       ? `¡${godName} HA ASCENDIDO!`
       : `${godName} HA CAÍDO`;
 
     document.getElementById('endgame-subtitle').textContent = isTower
       ? `Tu récord en la Torre Infinita es el Piso ${this.game.save.data.stats.bestTowerFloor || towerFloor}.`
+      : tier4Victory
+      ? 'Sobreviviste a las 4 Runas Inestables, a los Minijefes y derrotaste a Prisma-Alchemos.'
       : victory
       ? 'Has purgado los 3 Reinos Míticos y vencido a todos los Titanes.'
+      : enteredTier4
+      ? `Arriesgaste tu victoria en ${biomeReached}. Conservas toda tu Esencia acumulada para el Santuario.`
       : `Alcanzaste ${biomeReached}. Usa tu Esencia Divina en el Santuario para ascender.`;
+
+    const unlockBanner = document.getElementById('endgame-unlock-banner');
+    if (unlockBanner) {
+      const unlockMsgs = [];
+      if (newlyUnlockedAlchemion) {
+        unlockMsgs.push('⚗️ <strong>¡NUEVO DIOS DESBLOQUEADO: ALCHEMION!</strong> — Ya puedes seleccionarlo y mejorarlo en el Santuario.');
+      }
+      if (newlyUnlockedTier4) {
+        unlockMsgs.push('🌀 <strong>¡BIOMA SECRETO TIER 4 DESBLOQUEADO!</strong> — La Grieta del Crisol se abre tras 3-3 y en la Torre Infinita.');
+      }
+      if (unlockMsgs.length > 0) {
+        unlockBanner.innerHTML = unlockMsgs.join('<br />');
+        unlockBanner.classList.remove('hidden');
+      } else {
+        unlockBanner.innerHTML = '';
+        unlockBanner.classList.add('hidden');
+      }
+    }
 
     const mins = Math.floor(durationSec / 60);
     const secs = Math.floor(durationSec % 60).toString().padStart(2, '0');
+    const bossLabel = isTower ? `${bossesDefeated}` : enteredTier4 ? `${bossesDefeated} / 6` : `${bossesDefeated} / 3`;
 
     document.getElementById('endgame-stats').innerHTML = `
       <div class="end-stat"><span>${isTower ? 'Piso Alcanzado' : 'Salas Completadas'}</span><strong>${isTower ? `Piso ${towerFloor}` : roomsCleared}</strong></div>
       <div class="end-stat"><span>Enemigos Derrotados</span><strong>${enemiesSlain}</strong></div>
-      <div class="end-stat"><span>Jefes Vencidos</span><strong>${isTower ? bossesDefeated : `${bossesDefeated} / 3`}</strong></div>
+      <div class="end-stat"><span>Jefes Vencidos</span><strong>${bossLabel}</strong></div>
       <div class="end-stat"><span>Bendiciones · Tiempo</span><strong>✦${blessingsCount} · ${mins}:${secs}</strong></div>
     `;
 
@@ -755,7 +853,7 @@ export class ScreenManager {
       }
       if (b.bossesDefeated > 0) {
         rows.push({
-          label: `Jefes Titanes (${b.bossesDefeated} × 75)`,
+          label: `Jefes y Minijefes (${b.bossesDefeated} × 75)`,
           val: `+${b.bossPts} ◈`,
         });
       }
@@ -763,6 +861,12 @@ export class ScreenManager {
         rows.push({
           label: b.modeBonusLabel,
           val: `+${b.modeBonusPts} ◈`,
+        });
+      }
+      if (b.tier4BonusPts > 0) {
+        rows.push({
+          label: '⚗️ Bono Bioma Tier 4 (El Crisol Fracturado)',
+          val: `+${b.tier4BonusPts} ◈`,
         });
       }
 

@@ -23,8 +23,9 @@ Al morir o lograr la victoria, el juego presenta el **desglose transparente** en
 | **Salas de Combate / Portal despejadas** (`combatRoomsCleared`) | **`× 12 ◈`** por sala |
 | **Salas de Desafío de Sangre superadas** (`challengeRoomsCleared`) | **`× 28 ◈`** por desafío |
 | **Cámaras de Élites superadas** (`eliteRoomsCleared`) | **`× 24 ◈`** por cámara |
-| **Jefes Titanes vencidos** (`bossesDefeated`) | **`× 75 ◈`** por jefe |
+| **Jefes Titanes y Minijefes vencidos** (`bossesDefeated`) | **`× 75 ◈`** por jefe/minijefe |
 | **Bono de Victoria (Campaña)** / **Torre Infinita** | **`+120 ◈`** (Victoria) / **`Piso × 15 ◈`** (Torre) |
+| **⚗️ Bono Bioma Tier 4 (*El Crisol Fracturado*)** | **`+250 ◈`** adicionales al vencer `4-3` (*Prisma-Alchemos*) |
 
 El subtotal base se multiplica por el producto acumulado de modificadores activos:
 `Total ◈ = round(Subtotal × Dificultad (×1.0 / ×1.5) × Tormento (×1.0–3.5) × Torre (1 + (piso - 1) × 0.12) × Sifón de Almas (×1.25))`

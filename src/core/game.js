@@ -15,6 +15,7 @@ import {
   PLAYER_CONFIG,
   LEVELS_PER_BIOME,
   TOTAL_BIOMES,
+  TIER4_BIOME_INDEX,
   ROOM_TYPES,
   OPPOSITE_DIR,
 } from './constants.js';
@@ -236,6 +237,12 @@ export class GameEngine {
   }
 
   startNewRun() {
+    const godId = this.save.data.selectedGod;
+    if (!this.save.isGodUnlocked(godId)) {
+      this.sound.playUiClick();
+      return false;
+    }
+
     this._cleanupActiveRunWorld();
     this.sanctuary.group.visible = false;
 
@@ -263,8 +270,11 @@ export class GameEngine {
     this.prevWaveEnemyCount = 0;
     this.pendingEndgameTimer = 0;
     this.pendingVictory = false;
+    this.tier4Victory = false;
+    this.enteredTier4 = false;
+    this.newlyUnlockedTier4 = false;
+    this.newlyUnlockedAlchemion = false;
 
-    const godId = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(godId);
 
     // Dynamically roll 1 biome per Floor Tier (2x2x2 = 8 possible routes per run!)
@@ -272,6 +282,7 @@ export class GameEngine {
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
     this.setState(GAME_STATES.PLAYING);
+    return true;
   }
 
   setRunBiomes(biomeIds) {
@@ -281,27 +292,29 @@ export class GameEngine {
 
   /**
    * Rolls progressive wave counts (1–4 for COMBAT/PORTAL, 2–4 for CHALLENGE, 1–2 for ELITE_TRAP) scaled by biome & Tower cycle:
-   * - COMBAT & PORTAL: Biome 1 -> 1–2 | Biome 2 -> 1–3 | Biome 3 or Tower Cycle 2+ -> 2–4
-   * - CHALLENGE:       Biome 1 -> 2–3 | Biome 2 -> 2–4 | Biome 3 or Tower Cycle 2+ -> 3–4
-   * - ELITE_TRAP:      1–2 waves of strictly 100% Elite enemies + dense traps
+   * - COMBAT & PORTAL: Biome 1 -> 1–2 | Biome 2 -> 1–3 | Biome 3 or Tower Cycle 2+ -> 2–4 | Tier 4 Crucible -> 3–4
+   * - CHALLENGE:       Biome 1 -> 2–3 | Biome 2 -> 2–4 | Biome 3+ or Tower Cycle 2+ -> 3–4
+   * - ELITE_TRAP:      1–2 waves (guaranteed 2 waves in Tier 4 Crucible!)
    */
   rollRoomWaveCount(roomType) {
     const isHighTower = this.runMode === RUN_MODES.TOWER && this.towerCycle >= 1;
+    const isTier4 = this.biomeIndex >= TIER4_BIOME_INDEX;
     if (roomType === ROOM_TYPES.ELITE_TRAP) {
-      return randInt(1, 2);
+      return isTier4 ? 2 : randInt(1, 2);
     }
     if (roomType === ROOM_TYPES.CHALLENGE) {
-      if (isHighTower || this.biomeIndex >= 2) return randInt(3, 4);
+      if (isTier4 || isHighTower || this.biomeIndex >= 2) return randInt(3, 4);
       if (this.biomeIndex === 1) return randInt(2, 4);
       return randInt(2, 3);
     }
+    if (isTier4) return randInt(3, 4);
     if (isHighTower || this.biomeIndex >= 2) return randInt(2, 4);
     if (this.biomeIndex === 1) return randInt(1, 3);
     return randInt(1, 2);
   }
 
   /**
-   * Generates a brand-new random connected multi-room floor map (e.g. 1-1, 1-2, 1-3 or Tower P1, P2...)
+   * Generates a brand-new random connected multi-room floor map (e.g. 1-1, 1-2, 1-3, Tier 4 4-1..4-3 or Tower P1, P2...)
    * and places the player inside its safe START room.
    */
   _startFloor(biomeIdx, levelIdx, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
@@ -328,11 +341,21 @@ export class GameEngine {
 
     const tDef = this.getTormentConfig();
     const tormentTag = tDef.level > 0 ? ` · TORMENTO ${tDef.roman}` : '';
-    const hint = this.floorMap.isBossLevel ? 'NIVEL DE JEFE' : 'ENCUENTRA EL PORTAL';
+    const isTier4 = biomeIdx === TIER4_BIOME_INDEX;
+    const hint = isTier4
+      ? levelIdx < LEVELS_PER_BIOME - 1
+        ? 'MINIJEFE RÚNICO'
+        : 'JEFE FINAL DEL CRISOL'
+      : this.floorMap.isBossLevel
+      ? 'NIVEL DE JEFE'
+      : 'ENCUENTRA EL PORTAL';
 
     if (this.runMode === RUN_MODES.TOWER) {
       const cycleTag = this.towerCycle > 0 ? ` (CICLO ${this.towerCycle + 1})` : '';
       this.showAnnouncement(`🗼 TORRE PISO ${this.towerFloor}${cycleTag} · ${biome.shortName.toUpperCase()}${tormentTag}`, 2.5);
+    } else if (isTier4) {
+      const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
+      this.showAnnouncement(`⚗️ ${biome.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.7);
     } else {
       const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
       this.showAnnouncement(`${biome.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.3);
@@ -396,7 +419,7 @@ export class GameEngine {
       this.dungeon.setDoorsLocked(true);
 
       if (roomNode.type === ROOM_TYPES.BOSS) {
-        const boss = this.bossController.spawnBoss(this.biomeIndex, this.dungeon, combatCfg);
+        const boss = this.bossController.spawnBoss(this.biomeIndex, this.dungeon, combatCfg, this.levelIndex);
         this.sound.setMusicMode('boss');
         const cycleMark = this.runMode === RUN_MODES.TOWER && this.towerCycle > 0 ? ` · CICLO ${this.towerCycle + 1}` : '';
         this.showAnnouncement(`⚠ ${boss.def.name}${cycleMark}`, 2.5);
@@ -525,17 +548,21 @@ export class GameEngine {
     const towerBulletMult = isTower ? 1 + Math.floor(floorOffset / 3) * 0.03 : 1.0;
     const towerEssenceMult = isTower ? 1 + floorOffset * 0.12 : 1.0;
 
+    const isTier4 = this.biomeIndex >= TIER4_BIOME_INDEX;
+    const t4FireMult = isTier4 ? 1.14 : 1.0;
+    const t4BulletMult = isTier4 ? 1.08 : 1.0;
+
     return {
       label: t.level > 0 ? `${diff.label} · T-${t.roman}` : diff.label,
       enemyHpMult: diff.enemyHpMult * t.enemyHpMult * towerHpMult,
-      enemyFireRateMult: Math.min(2.15, diff.enemyFireRateMult * t.enemyFireRateMult * towerFireMult),
-      bulletSpeedMult: Math.min(1.65, diff.bulletSpeedMult * t.bulletSpeedMult * towerBulletMult),
+      enemyFireRateMult: Math.min(2.25, diff.enemyFireRateMult * t.enemyFireRateMult * towerFireMult * t4FireMult),
+      bulletSpeedMult: Math.min(1.72, diff.bulletSpeedMult * t.bulletSpeedMult * towerBulletMult * t4BulletMult),
       essenceMult: diff.essenceMult * t.essenceBonusMult * towerEssenceMult,
       extraEnemies: (diff.extraEnemies || 0) + (t.extraEnemies || 0) + Math.min(3, cycle),
       extraTraps: (t.extraTraps || 0) + (cycle >= 1 ? 1 : 0),
-      eliteWeightMult: (t.eliteWeightMult || 1.0) + cycle * 0.35,
+      eliteWeightMult: (t.eliteWeightMult || 1.0) + cycle * 0.35 + (isTier4 ? 0.45 : 0),
       shieldDelayBonus: t.shieldDelayBonus || 0,
-      bossBlessingMinRarity: t.level >= 5 || cycle >= 1 ? 'epic' : 'rare',
+      bossBlessingMinRarity: t.level >= 5 || cycle >= 1 || (isTier4 && this.levelIndex >= 1) ? 'epic' : 'rare',
     };
   }
 
@@ -621,10 +648,12 @@ export class GameEngine {
   }
 
   /**
-   * End-of-level Blessing Altars appear strictly 5 times per 9-floor run (or 9-floor Tower cycle):
-   * Levels 1-2, 1-3, 2-2, 2-3, and 3-2. Levels 1-1, 2-1, 3-1, and 3-3 do NOT spawn an end-of-level altar.
+   * End-of-level Blessing Altars appear on 1-2, 1-3, 2-2, 2-3, 3-2, AND on Tier 4 miniboss levels 4-1 & 4-2!
    */
   shouldSpawnEndOfLevelBlessingAltar() {
+    if (this.biomeIndex === TIER4_BIOME_INDEX) {
+      return this.levelIndex < LEVELS_PER_BIOME - 1;
+    }
     return this.levelIndex === 1 || (this.levelIndex === 2 && this.biomeIndex < TOTAL_BIOMES - 1);
   }
 
@@ -733,8 +762,10 @@ export class GameEngine {
       ? 'Bono de Victoria'
       : '';
     const modeBonusPts = isTower ? this.towerFloor * 15 : victory ? 120 : 0;
+    const tier4BonusPts = victory && this.tier4Victory ? 250 : 0;
 
-    const baseSubtotal = enemiesPts + combatPts + challengePts + elitePts + bossPts + modeBonusPts;
+    const baseSubtotal =
+      enemiesPts + combatPts + challengePts + elitePts + bossPts + modeBonusPts + tier4BonusPts;
     const combatMult = this.getCombatSettings().essenceMult;
     const siphonMult = this.player && this.player.hasBlessing('soul_siphon') ? 1.25 : 1.0;
     const totalMult = combatMult * siphonMult;
@@ -753,6 +784,7 @@ export class GameEngine {
       bossPts,
       modeBonusLabel,
       modeBonusPts,
+      tier4BonusPts,
       baseSubtotal,
       totalMult,
       totalEssence,
@@ -887,15 +919,61 @@ export class GameEngine {
     }
 
     if (this.runMode === RUN_MODES.TOWER) {
+      if (boss.def.isTier4FinalBoss) {
+        const t4Res = this.save.markTier4Cleared();
+        if (t4Res.newlyUnlockedAlchemion) this.newlyUnlockedAlchemion = true;
+      }
       this.showAnnouncement(
-        `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
-        2.7
+        boss.def.isTier4FinalBoss && this.newlyUnlockedAlchemion
+          ? `👑 ¡${boss.def.name} DERROTADO! · ¡ALCHEMION DESBLOQUEADO!`
+          : `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
+        2.8
       );
       this.sound.setMusicMode('sanctuary');
+    } else if (this.biomeIndex === TIER4_BIOME_INDEX) {
+      if (this.levelIndex < LEVELS_PER_BIOME - 1) {
+        // Tier 4 Miniboss (4-1 Ignis-Glacies or 4-2 Veno-Volt) defeated -> unlock portal to next Tier 4 floor!
+        this.showAnnouncement(
+          `⚗️ ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
+          2.8
+        );
+        this.sound.setMusicMode('sanctuary');
+      } else {
+        // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + PERMANENT ALCHEMION UNLOCK!
+        this.tier4Victory = true;
+        const t4Res = this.save.markTier4Cleared();
+        if (t4Res.newlyUnlockedAlchemion) this.newlyUnlockedAlchemion = true;
+        this.showAnnouncement(
+          t4Res.newlyUnlockedAlchemion
+            ? '👑 ¡EL CRISOL FRACTURADO HA CAÍDO! · ¡ALCHEMION DESBLOQUEADO!'
+            : '👑 ¡VICTORIA SUPREMA DEL CRISOL FRACTURADO!',
+          3.1
+        );
+        this.pendingVictory = true;
+        this.pendingEndgameTimer = 2.6;
+      }
     } else if (this.biomeIndex >= TOTAL_BIOMES - 1) {
-      this.showAnnouncement('¡TODOS LOS TITANES HAN CAÍDO!', 2.6);
-      this.pendingVictory = true;
-      this.pendingEndgameTimer = 2.4;
+      // Campaign 3-3 Final Titan defeated: record difficulty clear & check Tier 4 unlock!
+      const currentDiff = this.save.data.difficulty || 'normal';
+      const progRes = this.save.markCampaignDifficultyCleared(currentDiff);
+      if (progRes.newlyUnlockedTier4) this.newlyUnlockedTier4 = true;
+
+      if (this.save.isTier4Unlocked()) {
+        // Spawn BOTH Portals side by side: Left = Golden Victory Portal, Right = Crucible Tier 4 Rift!
+        this.dungeon.spawnDualEndPortals();
+        this.sound.setMusicMode('sanctuary');
+        this.showAnnouncement(
+          progRes.newlyUnlockedTier4
+            ? '⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL'
+            : '✨ ¡DOS PORTALES ABIERTOS! VICTORIA NORMAL O CRISOL TIER 4',
+          3.4
+        );
+      } else {
+        const missingDiff = currentDiff === 'normal' ? 'DIFÍCIL' : 'NORMAL';
+        this.showAnnouncement(`¡TODOS LOS TITANES HAN CAÍDO! · VENCE ${missingDiff} PARA TIER 4`, 2.8);
+        this.pendingVictory = true;
+        this.pendingEndgameTimer = 2.4;
+      }
     } else {
       this.showAnnouncement(
         spawnAltar
@@ -934,6 +1012,10 @@ export class GameEngine {
 
     this.screens.showEndgame({
       victory,
+      tier4Victory: Boolean(victory && this.tier4Victory),
+      enteredTier4: Boolean(this.enteredTier4),
+      newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
+      newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
       runMode: this.runMode,
       towerFloor: this.towerFloor,
       newTowerRecord: rec.newTowerRecord,
@@ -1115,13 +1197,33 @@ export class GameEngine {
       }
     }
 
-    // 5) Level Advance Portal
+    // 5a) Secret Tier 4 Crucible Rift Portal (Right portal in 3-3 once Tier 4 is unlocked)
+    if (this.dungeon.tier4Portal && this.dungeon.tier4Portal.active) {
+      const t4p = this.dungeon.tier4Portal;
+      if (dist2D(p.x, p.z, t4p.x, t4p.z) <= rad + 0.4) {
+        return {
+          type: 'tier4_portal',
+          target: t4p,
+          label: '⚗️ Grieta del Crisol — Bioma Tier 4 (¡Riesgo Extremo!)',
+        };
+      }
+    }
+
+    // 5b) Level Advance / Victory Portal
     if (this.dungeon.portal && this.dungeon.portal.active) {
       const pt = this.dungeon.portal;
-      if (dist2D(p.x, p.z, pt.x, pt.z) <= rad + 0.35) {
+      if (dist2D(p.x, p.z, pt.x, pt.z) <= rad + 0.4) {
+        if (pt.kind === 'victory') {
+          return {
+            type: 'victory_portal',
+            target: pt,
+            label: '✨ Portal de Ascensión — Salir con Victoria',
+          };
+        }
         if (this.runMode === RUN_MODES.TOWER) {
           const nextFloor = this.towerFloor + 1;
-          const nextCycle = Math.floor((nextFloor - 1) / (LEVELS_PER_BIOME * TOTAL_BIOMES));
+          const towerStrata = this.save.isTier4Unlocked() ? 4 : TOTAL_BIOMES;
+          const nextCycle = Math.floor((nextFloor - 1) / (LEVELS_PER_BIOME * towerStrata));
           const cycleHint = nextCycle > this.towerCycle ? ` · Ciclo ${nextCycle + 1}` : '';
           return {
             type: 'portal',
@@ -1200,6 +1302,16 @@ export class GameEngine {
       this.sound.playHeal();
       this.combat.spawnShockwave(hs.x, hs.z, 3.2, 0x42f59b, 0.45);
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 VIDA · +80 ✦', 'heal');
+    } else if (interactable.type === 'victory_portal') {
+      this._finishRun(true);
+    } else if (interactable.type === 'tier4_portal') {
+      this.sound.playAbilityCast();
+      this.enteredTier4 = true;
+      // Grant a heroic recovery surge before braving the extreme Tier 4 Crucible!
+      this.player.healHp(2);
+      this.player.shield = this.player.maxShield;
+      this.player.addMana(Math.round(this.player.maxMana * 0.5));
+      this._startFloor(TIER4_BIOME_INDEX, 0, false);
     } else if (interactable.type === 'portal') {
       this.sound.playAbilityCast();
       // Refill shield & some mana between levels
@@ -1212,10 +1324,11 @@ export class GameEngine {
           this.player.healHp(1);
         }
         this.towerFloor += 1;
-        const totalCycleFloors = LEVELS_PER_BIOME * TOTAL_BIOMES;
+        const towerStrata = this.save.isTier4Unlocked() ? 4 : TOTAL_BIOMES;
+        const totalCycleFloors = LEVELS_PER_BIOME * towerStrata;
         const nextCycle = Math.floor((this.towerFloor - 1) / totalCycleFloors);
         if (nextCycle > this.towerCycle) {
-          // Entering a new 9-floor Tower cycle -> re-roll all 3 tier biomes randomly!
+          // Entering a new Tower cycle -> re-roll all 3 base tier biomes randomly!
           this.runBiomeIds = rollRunBiomes();
         }
         this.towerCycle = nextCycle;

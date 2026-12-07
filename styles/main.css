@@ -1466,7 +1466,7 @@ kbd {
 
 /* Boss HP Bar */
 .boss-bar {
-  width: min(390px, 50vw);
+  width: min(440px, 56vw);
   padding: 5px 11px 7px;
   border-radius: 11px;
   background: var(--panel-hud);
@@ -1478,6 +1478,7 @@ kbd {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 5px;
   font-size: 0.78rem;
 }
@@ -1496,6 +1497,8 @@ kbd {
   color: #ffffff;
   font-size: 0.66rem;
   font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 1.5px solid var(--ink);
 }
 
@@ -2664,6 +2667,115 @@ kbd {
 .touch-btn.touch-interact {
   background: var(--gold);
   color: var(--ink);
+}
+
+/* ==================== TIER 4 CRUCIBLE & SECRET GOD LOCK UI ==================== */
+
+.god-tab-btn.locked-god {
+  opacity: 0.78;
+  border-style: dashed;
+}
+
+.god-tab-btn.locked-god.selected {
+  opacity: 1;
+  border-style: solid;
+  border-color: #f4cc6e;
+}
+
+.god-lock-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 29, 36, 0.9);
+  border: 2.5px solid #e8b648;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.god-lock-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffe08a;
+  margin-bottom: 4px;
+}
+
+.god-lock-sub {
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: var(--cream-soft);
+  margin: 0 0 8px;
+}
+
+.god-lock-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lock-req-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.72rem;
+  line-height: 1.28;
+  color: #b7c8ce;
+}
+
+.lock-req-item.done {
+  color: #63f0be;
+  font-weight: 800;
+}
+
+.lock-req-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 900;
+  margin-top: 1px;
+}
+
+.btn-launch.locked-cta {
+  background: #33434c;
+  color: #d0dfe4;
+  border-color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: not-allowed;
+  opacity: 0.92;
+}
+
+.btn-launch.locked-cta:hover {
+  transform: none;
+  background: #33434c;
+}
+
+.endgame-badge.tier4-supreme {
+  background: linear-gradient(135deg, #3ef0be 0%, #f4cc6e 100%);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.endgame-unlock-banner {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(62, 240, 190, 0.2), rgba(244, 204, 110, 0.22));
+  border: 2.5px solid #3ef0be;
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--cream);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  text-align: center;
 }
 
 /* ==================== RESPONSIVE FALLBACK ==================== */

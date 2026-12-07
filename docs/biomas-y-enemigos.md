@@ -6,18 +6,22 @@
 
 ## 1. Estructura de una Incursión y Rutas Dinámicas (`rollRunBiomes`)
 
-Una incursión de campaña recorre **3 Estratos (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`). El juego cuenta con **6 biomas completos (2 biomas alternos por cada estrato)**:
+Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`), más un **Bioma Secreto Tier 4** opcional de **3 niveles adicionales (`4-1` a `4-3`)** tras vencer `3-3`. El juego cuenta con **7 biomas completos** (6 biomas alternos en los Pisos 1–3 + 1 Bioma Secreto Tier 4):
 
 | Estrato / Piso | Bioma Opción A | Bioma Opción B *(Alterno)* |
 |---|---|---|
 | **Piso 1 (`1-1` a `1-3`)** | **Ruinas del Olimpo Solar** (`olympus`) | **Cumbres Glaciares de Bóreas** (`boreas_peaks`) |
 | **Piso 2 (`2-1` a `2-3`)** | **Bosque de Esporas Élficas** (`sporewood`) | **Necrópolis de las Almas** (`soul_necropolis`) |
 | **Piso 3 (`3-1` a `3-3`)** | **Forja de Obsidiana Abisal** (`obsidian_forge`) | **Nexo Cibernético** (`cyber_nexus`) |
+| **Piso 4 Secreto — Tier 4 (`4-1` a `4-3`)** | **⚗️ El Crisol Fracturado** (`unstable_crucible`) — *Desbloqueado tras completar Campaña en Normal y Difícil* | *(Bioma único secreto inspirado en las 4 Runas Inestables)* |
 
 - **Rutas cambiantes por incursión (`2 × 2 × 2 = 8` combinaciones)**: al comenzar cada nueva run (`GameEngine.startNewRun()`), `rollRunBiomes()` sortea al azar 1 de los 2 biomas para el Piso 1, 1 de los 2 para el Piso 2 y 1 de los 2 para el Piso 3. El portal de fin de estrato muestra el nombre del siguiente bioma sorteado (p. ej. `Portal a Necrópolis (2-1)` o `Portal a Nexo Cibernético (3-1)`).
-- **Re-sorteo por ciclo en la Torre Infinita**: al Ascender al menos un dios, los 9 pisos rotan indefinidamente en la **Torre Infinita**; cada vez que completas un ciclo de 9 pisos y pasas al siguiente (`Piso 10`, `Piso 19`, `Piso 28`…), `rollRunBiomes()` vuelve a sortear los 3 biomas del nuevo ciclo (ver [`endgame-y-game-feel.md`](./endgame-y-game-feel.md)).
-- **Niveles `X-1` y `X-2` (Exploración + Portal)**: grafo aleatorio de **8 a 10 salas** conectadas. El objetivo es explorar las secciones, despejar salas y encontrar la **Sala del Portal** en el extremo más lejano para avanzar al siguiente nivel. Los niveles **`1-2`**, **`2-2`** y **`3-2`** invocan además un **Altar de Bendiciones** junto al portal (`1-1`, `2-1` y `3-1` no generan altar de fin de nivel).
-- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 a 9 salas** que culmina en la **Arena del Jefe** (`21×15` casillas) con el **Jefe Titán exclusivo del bioma activo**. La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca siempre un Cofre de Jefe y — en los niveles **`1-3`** y **`2-3`** — un **Altar de Bendiciones (Rara+ / Épica+)**, sumando **exactamente 5 Altares de Bendiciones de fin de nivel por incursión** (`1-2`, `1-3`, `2-2`, `2-3`, `3-2`).
+- **Doble Portal tras vencer `3-3` (Bioma Tier 4 desbloqueado)**: una vez superada la campaña completa tanto en **Normal** (`normalCleared`) como en **Difícil** (`hardCleared`), derrotar al Titán de `3-3` en cualquier run de Campaña abre **dos portales simultáneos**:
+  1. **✨ Portal de Ascensión (`victory_portal`, izquierda)**: concluye la partida con Victoria Normal/Difícil.
+  2. **⚗️ Grieta del Crisol (`tier4_portal`, derecha)**: recupera `+2 ♥`, escudo completo y `+50%` maná, y te transporta al **Bioma Secreto Tier 4 (`4-1` → `4-2` → `4-3`)**. **Regla de alto riesgo**: morir dentro de Tier 4 cuenta como **Derrota** (conservas la Esencia acumulada, pero sin Bono de Victoria); derrotar al Jefe Final `4-3` otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea permanentemente a ALCHEMION**.
+- **Rotación ampliada en la Torre Infinita (`9` → `12` pisos por ciclo)**: antes de desbloquear Tier 4, cada ciclo de Torre recorre 9 pisos (`3 estratos × 3`). Al desbloquear **El Crisol Fracturado**, el bioma Tier 4 entra en la rotación y cada ciclo pasa a **12 pisos (`4 estratos × 3`)**, ubicando *El Crisol Fracturado* en los **Pisos `10–12`**, `22–24`, etc. (con re-sorteo de los 3 primeros estratos al iniciar cada nuevo ciclo).
+- **Niveles `X-1` y `X-2` (Exploración + Portal / Minijefe en Tier 4)**: grafo aleatorio de **8 a 10 salas** conectadas. En los Pisos 1–3 el objetivo es llegar a la **Sala del Portal**; en el **Bioma Tier 4 (`4-1`, `4-2`, `4-3`)**, **todos los pisos culminan en una Arena de Jefe** (2 Minijefes totalmente distintos en `4-1` y `4-2` + Jefe Final en `4-3`) y garantizan Sala del Tesoro con Fuente Sagrada y **Altar de Bendiciones** tras vencer cada Minijefe.
+- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 a 9 salas** que culmina en la **Arena del Jefe** (`21×15` casillas) con el **Jefe Titán exclusivo del bioma activo**. La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca siempre un Cofre de Jefe y — en `1-3`, `2-3`, `4-1` y `4-2` — un **Altar de Bendiciones (Rara+ / Épica+)**.
 
 ---
 
@@ -70,11 +74,11 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ---
 
-## 3. Definición de los 6 Biomas (`ALL_BIOMES` / `BIOME_TIERS`)
+## 3. Definición de los 7 Biomas (`ALL_BIOMES` / `BIOME_TIERS` / `TIER4_BIOMES`)
 
-> **Arquetipos por bioma (`8` por bioma — `48` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **4 Élites** (*Élite Melee*, *Élite Arquero/Caster*, **Élite Thrower** con **salva simultánea de 3 bombas parabólicas**, y **Élite Saltador** que libera un **anillo radial de 6–8 proyectiles elementales al aterrizar**). Además, los Saltadores (normales y Élites) de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan (`hitsAll`); los **4 Saltadores Élites Portarrunas** portan una **Runa Inestable Sobrecargada** (doble anillo dorado giratorio) cuya detonación suprema dispara **8 pinchos de hielo (`45°`)**, o genera zonas más amplias y duraderas (`3.6m / 7.0s` fuego, `4.2m / 6.5s` nube tóxica, `5.4m / 5.0s` tormenta de rayos más rápida).
+> **Arquetipos por bioma (`8` por bioma — `56` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **4 Élites** (*Élite Melee*, *Élite Arquero/Caster*, **Élite Thrower** con **salva simultánea de 3 bombas parabólicas**, y **Élite Saltador** que libera un **anillo radial de 6–8 proyectiles elementales al aterrizar**). Además, los Saltadores (normales y Élites) de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) y los **Portarrunas Prismáticos** de **El Crisol Fracturado (Tier 4)** llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan (`hitsAll`); las versiones Élites portan una **Runa Inestable Sobrecargada** (doble anillo dorado giratorio) cuya detonación suprema dispara **8 pinchos de hielo (`45°`)**, o genera zonas más amplias y duraderas (`3.6m / 7.0s` fuego, `4.2m / 6.5s` nube tóxica, `5.4m / 5.0s` tormenta de rayos más rápida).
 >
-> **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los 6 Jefes Titanes garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
+> **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los 9 Jefes y Minijefes garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono + Bono Tier 4 (+250)`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
 
 ---
 
@@ -198,6 +202,29 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ---
 
+### Piso 4 Secreto (Tier 4) — ⚗️ El Crisol Fracturado (`unstable_crucible`, `tierIndex: 3`)
+- **Requisito de desbloqueo**: haber completado la Campaña (`3-3`) tanto en **Normal** como en **Difícil**. Aparece como **2.º portal opcional (`⚗️ Grieta del Crisol`)** tras vencer `3-3` y entra en la rotación de la **Torre Infinita** (Pisos `10–12` de cada ciclo de 12 pisos).
+- **Paleta**: losas de obsidiana-esmeralda pulida con filigranas de latón dorado (`#25233c` / `#3ef0be` / `#e8b648`), muros de obsidiana dorada, fosas de **Éter Inestable** turquesa-amatista y cúmulos de cristales prismáticos luminosos.
+- **Cantidad base de enemigos por oleada**: **`8–11`** en **`3–4` oleadas** por sala (`2` oleadas garantizadas en *Cámara de Élites*), con escalado élite (`+34%` HP por estrato, `×1.14` cadencia, `×1.08` vel. balas y `+0.45` peso de Élites).
+- **Trampas exclusivas + alta densidad de Runas**: *Pilar Catalizador de Runas* (`rune_catalyst_pillar`) y *Fisura de Flujo Elemental* (`elemental_flux_rift`), acompañadas de **`3–4` Runas Inestables por sala** (`2` en arenas de Minijefe/Jefe).
+
+| Enemigo | Categoría | HP base | Velocidad | Comportamiento | Drops (`🪙` / `✦`) |
+|---|---|---:|---:|---|---:|
+| **Homúnculo de Crisol** | Melee *(Prismático)* | 142 | 4.55 | Embestida rápida que aplica un **estado elemental aleatorio** (🔥/❄️/☠️/⚡) al golpear | `0–4` / `0–4` |
+| **Destilador Arcano** | Arquero *(Prismático)* | 118 | 3.7 | Dispara frascos arcanos con elemento aleatorio en cada disparo | `0–4` / `0–4` |
+| **Mortero Rúnico** | Thrower *(Prismático)* | 126 | 3.45 | Lanza bombas parabólicas sobre muros (`2.05m`) rotando entre los 4 elementos | `0–4` / `0–4` |
+| **Portarruna Prismático** | Saltador *(🌈 Runa Prismática)* | 148 | 4.5 | **Cambia de elemento en cada salto largo (`9.4m`)**, aplica su elemento al caer y **detona la Runa Inestable de su elemento activo tras `0.55s` al morir** | `0–4` / `0–4` |
+| **Gólem de Crisol Dorado** | Élite Melee *(Prismático)* | 255 | 4.1 | Embestida pesada elemental + anillo radial de 6 proyectiles del elemento sorteado | `0–7` / `0–7` |
+| **Alquimista Corrupto** | Élite Caster *(Prismático)* | 225 | 3.7 | Abanico triple (`28°`) con 3 proyectiles de elementos distintos en cada ráfaga | `0–7` / `0–7` |
+| **Artillero del Crisol** | Élite Thrower *(Prismático)* | 230 | 3.65 | **Salva de 3 bombas parabólicas (`2.25m`) de elementos distintos** (con chispas `+` si toca Trueno) | `0–7` / `0–7` |
+| **Soberano Prismático** | Élite Saltador *(🌈 Runa Sobrecargada)* | 270 | 4.65 | Cambia de elemento al saltar (`9.8m`), suelta **anillo de 8 proyectiles elementales** al aterrizar y **detona una Runa Inestable Suprema Sobrecargada** de su elemento activo al morir | `0–7` / `0–7` |
+
+- **Minijefe `4-1` — 🔥❄️ IGNIS-GLACIES, Gemelo Termo-Rúnico** (`miniboss_ignis_glacies`, `1560 HP` base, 2 fases `≤50%`): coloso escindido mitad magma volcánico y mitad cristal glaciar con 4 esquirlas alternas orbitantes. Patrones: `thermo_rune_toss` *(planta Runas Inestables vivas de 🔥 y ❄️ + abanicos alternos)*, `cryo_nova_ring` *(estrellas de escarcha `+1 ❄️`)*, `magma_hail_barrage` *(bombas parabólicas alternas de magma y granizo `+2 ❄️`)* y `thermo_dash` *(embestida con telegraph que dispara Fuego a la izquierda y Hielo a la derecha)*. Al caer otorga Cofre de Jefe + Altar de Bendiciones (Rara+) y abre el portal a `4-2`.
+- **Minijefe `4-2` — ☠️⚡ VENO-VOLT, Quimera Tormentosa** (`miniboss_veno_volt`, `1760 HP` base, 2 fases `≤50%`): quimera bio-eléctrica con cubas tóxicas y bobinas Tesla gemelas. Patrones: `toxic_storm_field` *(invoca simultáneamente una Nube Venenosa `3.4m` y una Tormenta Eléctrica `4.2m`)*, `venom_volt_spiral` *(doble espiral contrarrotatoria de ☠️ Veneno y ⚡ Trueno)*, `rune_cage_toss` *(planta Runas Inestables vivas de ☠️ y ⚡ rodeando al jugador)* y `summon_prismatic` *(invoca 2 Portarrunas Prismáticos + anillo de 12 rayos)*. Al caer otorga Cofre de Jefe + Altar de Bendiciones (**Épica+**) y abre el portal a `4-3`.
+- **Jefe Final `4-3` — ⚗️👑 PRISMA-ALCHEMOS, Arquitecto del Crisol** (`boss_prisma_alchemos`, `2480 HP` base, **3 fases** `≤65%` / `≤30%`): archiconstructo dorado de la Piedra Filosofal custodiado por **4 monolitos elementales gigantes orbitantes (🔥❄️☠️⚡)**. Patrones: `crucible_rune_ring` *(planta 3–4 Runas Inestables vivas de los 4 elementos + fuego cruzado en cadena)*, `dual_transmutation` *(alterna espiral doble 🔥/❄️ y abanicos dirigidos ☠️/⚡)*, `philosopher_barrage` *(lluvia de 5–7 bombas parabólicas ciclando los 4 elementos)*, `prism_cataclysm` *(cataclismo de 3 oleadas: estrella de 12 pinchos ❄️ → charco 🔥 + nube ☠️ → tormenta ⚡ + anillo dorado de 14 orbes)* y `summon_crucible_guard` *(invoca guardia del Crisol + anillo prismático de 16 orbes)*. Derrotarlo otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea permanentemente a ALCHEMION**.
+
+---
+
 ## 4. Escalado de dificultad y fases de Jefes
 
 ### Modificadores de Dificultad (`DIFFICULTY_SETTINGS`)
@@ -207,13 +234,13 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Normal** | `×1.00` | `×1.00` | `×1.00` | `+0` | `×1.00` |
 | **Difícil** | `×1.38` | `×1.22` | `×1.15` | `+2` | **`×1.50` (+50% ◈)** |
 
-Además, el HP de los enemigos normales escala por estrato mediante `1 + biomeIndex × 0.28`, y se acumula con los modificadores de **Tormento I–V** y **Torre Infinita** (ver [`endgame-y-game-feel.md`](./endgame-y-game-feel.md)).
+Además, el HP de los enemigos normales escala por estrato mediante `1 + biomeIndex × 0.28` (`1 + biomeIndex × 0.34` en Tier 4), y se acumula con los modificadores de **Tormento I–V**, **Bono Tier 4** y **Torre Infinita** (ver [`endgame-y-game-feel.md`](./endgame-y-game-feel.md)).
 
-### Fases de Jefes (`bossAI.js`)
-Cada uno de los 6 jefes atraviesa **3 fases** marcadas visualmente al **60%** y **30%** en la barra superior de vida del jefe, con explosión visual, cámara en *zoom punch* y aumento de intensidad *bullet hell*:
-- **Fase I** (`100% – 61% HP`): cadencia estándar.
-- **Fase II** (`≤ 60% HP`): anuncio `¡FASE II!`, mayor ritmo de patrones.
-- **Fase III** (`≤ 30% HP`): anuncio `¡FURIA FINAL!`, ráfagas aceleradas y presión constante.
-- **Resistencia a control**: los jefes reducen la duración de aturdimiento al `35%` y de ralentización al `50%` para evitar bloqueos permanentes. Al morir, limpian balas enemigas, activan cámara lenta dramática (`1.25s`, reiniciada automáticamente al pasar al siguiente piso), desbloquean el portal, liberan `80–120 ✦` de maná y `25–45 🪙` monedas, generan siempre un **Cofre de Jefe con arma garantizada** y — en los pisos **`1-3`** y **`2-3`** — invocan un **Altar de Bendiciones (Rara+/Épica+)**.
+### Fases de Jefes y Minijefes (`bossAI.js`)
+Los **6 Jefes Titanes** de los Pisos 1–3 y **PRISMA-ALCHEMOS (`4-3`)** atraviesan **3 fases** (`≤60%/65%` y `≤30%`), mientras que los **2 Minijefes Tier 4 (`4-1` y `4-2`)** atraviesan **2 fases intensas (`≤50% · ¡SOBRECARGA RÚNICA!`)**:
+- **Fase I**: cadencia estándar.
+- **Fase II**: anuncio `¡FASE II!` / `¡SOBRECARGA RÚNICA!` / `¡RESONANCIA PRISMÁTICA!`, mayor ritmo de patrones.
+- **Fase III** *(Jefes principales)*: anuncio `¡FURIA FINAL!` / `¡CATACLISMO DEL CRISOL!` (Prisma-Alchemos planta además 2 Runas Inestables vivas al instante).
+- **Resistencia a control**: los jefes y minijefes reducen la duración de aturdimiento al `35%` y de ralentización al `55%` para evitar bloqueos permanentes. Al morir, limpian balas enemigas, activan cámara lenta dramática (`1.25s`), desbloquean el portal (o los **dos portales** tras `3-3` cuando Tier 4 está desbloqueado), liberan `80–120 ✦` de maná y `25–45 🪙` monedas, generan siempre un **Cofre de Jefe con arma garantizada** y — en `1-3`, `2-3`, `4-1` y `4-2` — invocan un **Altar de Bendiciones (Rara+/Épica+)**.
 
 

@@ -6,11 +6,19 @@ Este documento especifica el contenido **Endgame** pensado para exprimir el pode
 
 ---
 
-## 1. Requisito de desbloqueo Endgame
+## 1. Requisitos de desbloqueo Endgame y Bioma Secreto Tier 4
 
+### A) Torre Infinita y Tormento I–V
 - Tanto la **Torre Infinita (`RUN_MODES.TOWER`)** como el selector de **Niveles de Tormento (`TORMENT_LEVELS`, I–V)** se desbloquean automáticamente en el Santuario en cuanto el jugador asciende **al menos 1 Dios** a su Forma Suprema (`save.hasAnyAscendedGod() === true`).
 - Antes de ascender un dios, el botón de Torre Infinita se muestra bloqueado (`🔒 Torre Infinita`) con pista informativa y los controles de Tormento permanecen ocultos.
-- Una vez desbloqueado, cualquier dios del panteón puede entrar en Torre Infinita o activar Tormento I–V.
+- Una vez desbloqueado, cualquier dios desbloqueado del panteón puede entrar en Torre Infinita o activar Tormento I–V.
+
+### B) Bioma Secreto Tier 4 (*El Crisol Fracturado*) y Desbloqueo de ALCHEMION
+- **Desbloqueo del Bioma Tier 4 (`save.isTier4Unlocked()`)**: requiere haber completado la Campaña estándar (`3-3`) tanto en **Normal** (`progression.normalCleared`) como en **Difícil** (`progression.hardCleared`).
+- **Doble Portal tras `3-3` en Campaña (Normal o Difícil)**: una vez desbloqueado Tier 4, vencer al Titán de `3-3` invoca dos portales simultáneos:
+  - **✨ Portal de Ascensión (`victory_portal`, izquierda)**: termina la incursión de forma segura con Victoria Normal/Difícil.
+  - **⚗️ Grieta del Crisol (`tier4_portal`, derecha)**: otorga un impulso de recuperación (`+2 ♥`, escudo al máximo y `+50%` maná) y te adentra en **El Crisol Fracturado (`4-1` → `4-2` → `4-3`)** con tu build actual.
+- **Regla de alto riesgo y recompensa suprema**: entrar a Tier 4 **arriesga tu victoria** — morir dentro del Crisol cuenta como **Derrota** (conservas la Esencia acumulada, pero sin Bono de Victoria ni desbloqueo). Vencer a los 2 Minijefes (*Ignis-Glacies* en `4-1` y *Veno-Volt* en `4-2`) y derrotar al Jefe Final **PRISMA-ALCHEMOS (`4-3`)** otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base de Esencia y **desbloquea permanentemente a ALCHEMION (`progression.alchemionUnlocked = true`)**.
 
 ---
 
@@ -18,28 +26,30 @@ Este documento especifica el contenido **Endgame** pensado para exprimir el pode
 
 Modo de escalada sin fin donde el objetivo es alcanzar el piso más alto posible (`save.data.stats.bestTowerFloor`) acumulando bendiciones, armas y grandes recompensas de Esencia.
 
-### Rotación cíclica y re-sorteo dinámico de biomas y jefes
-- Cada **Ciclo completo** recorre 9 pisos (`3 estratos × 3 niveles`) sorteando al azar **1 de los 2 biomas disponibles por estrato** (`rollRunBiomes()`):
+### Rotación cíclica y re-sorteo dinámico de biomas y jefes (`9` o `12` pisos por ciclo)
+- **Antes de desbloquear Tier 4 (`9` pisos por ciclo = `3 estratos × 3`)**:
   - Pisos `1–3`: *Ruinas del Olimpo Solar* (**HELIOS-REX**) **o** *Cumbres Glaciares de Bóreas* (**BÓREAS-KRON**).
   - Pisos `4–6`: *Bosque de Esporas Élficas* (**MYCELIA**) **o** *Necrópolis de las Almas* (**THANATOS-REX**).
   - Pisos `7–9`: *Forja de Obsidiana Abisal* (**IGNIS-VORTEX**) **o** *Nexo Cibernético* (**OMEGA-PRIME**).
-  - Piso `10+` (`Ciclo 2`, `Piso 19` = `Ciclo 3`, etc.): al iniciar cada nuevo ciclo de 9 pisos (`nextCycle > towerCycle`), **`rollRunBiomes()` vuelve a sortear al azar los 3 biomas del nuevo ciclo**, garantizando rutas siempre frescas con escalado acumulado (`towerCycle = floor((towerFloor - 1) / 9)`).
+- **Con Bioma Tier 4 desbloqueado (`12` pisos por ciclo = `4 estratos × 3`)**:
+  - **Pisos `10–12`** *(y `22–24`, `34–36`…)*: **⚗️ El Crisol Fracturado** con **IGNIS-GLACIES** (Piso 10), **VENO-VOLT** (Piso 11) y **PRISMA-ALCHEMOS** (Piso 12 — derrotarlo en la Torre también desbloquea a **ALCHEMION** si aún estaba bloqueado).
+- Al iniciar cada nuevo ciclo (`nextCycle > towerCycle`), **`rollRunBiomes()` vuelve a sortear al azar los 3 primeros estratos**, garantizando rutas siempre frescas con escalado acumulado.
 - Al derrotar a un Jefe en la Torre, el portal nunca termina la partida: cura **`+1 ♥`** como alivio táctico y abre paso al piso `towerFloor + 1`.
 - Al finalizar la run (por derrota), el desglose de Esencia incluye el bono de progresión `towerFloor × 15 ◈` multiplicado por el multiplicador efectivo de dificultad/tormento/torre, y se guarda el récord personal (`NUEVO RÉCORD` en el resumen final y en el Santuario).
 
 ### Fórmulas de escalado por piso y ciclo (`getCombatSettings()` en `src/core/game.js`)
 Siendo `floorOffset = max(0, towerFloor - 1)` y `cycle = towerCycle`:
 
-| Parámetro | Fórmula en Torre Infinita |
+| Parámetro | Fórmula en Torre Infinita / Bono Tier 4 |
 |---|---|
-| **HP de enemigos y jefes** | `× (1 + floorOffset × 0.065 + cycle × 0.15)` |
-| **Cadencia enemiga** | `× (1 + floor(floorOffset / 3) × 0.04)` *(tope global `×2.15`)* |
-| **Velocidad de proyectiles enemigos** | `× (1 + floor(floorOffset / 3) × 0.03)` *(tope global `×1.65`)* |
+| **HP de enemigos y jefes** | `× (1 + floorOffset × 0.065 + cycle × 0.15)` *(en Tier 4 los enemigos escalan además con `1 + biomeIndex × 0.34`)* |
+| **Cadencia enemiga** | `× (1 + floor(floorOffset / 3) × 0.04)` *(+`×1.14` dentro de Tier 4; tope global `×2.25`)* |
+| **Velocidad de proyectiles enemigos** | `× (1 + floor(floorOffset / 3) × 0.03)` *(+`×1.08` dentro de Tier 4; tope global `×1.72`)* |
 | **Multiplicador de Esencia** | `× (1 + floorOffset × 0.12)` |
 | **Enemigos extra por sala** | `+min(3, cycle)` |
 | **Trampas extra por sala** | `+1` a partir del Ciclo 2 (`cycle >= 1`) |
-| **Peso de aparición de Élites** | `+cycle × 0.35` |
-| **Rareza mínima de Bendición de Jefe** | `epic` (Épica+) a partir del Ciclo 2 (`cycle >= 1`) o Tormento V |
+| **Peso de aparición de Élites** | `+cycle × 0.35` *(+`0.45` adicional en Tier 4)* |
+| **Rareza mínima de Bendición de Jefe** | `epic` (Épica+) a partir del Ciclo 2 (`cycle >= 1`), Tormento V o Minijefe `4-2` |
 
 ---
 

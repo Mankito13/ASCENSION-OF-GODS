@@ -1,6 +1,6 @@
 # Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
 
-> Este compendio narra el universo, la cosmología, los **8 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **48 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
+> Este compendio narra el universo, la cosmología, los **8 Dioses jugables**, los **7 Biomas** (6 en los **3 Estratos Cósmicos** + el **Bioma Secreto Tier 4: El Crisol Fracturado**), sus **56 Enemigos**, los **6 Jefes Titanes**, los **2 Minijefes y el Jefe Final de Tier 4**, las reliquias y el misterio de la **Torre Infinita**.
 
 ---
 
@@ -179,11 +179,23 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
 
 ---
 
+### Estrato IV Secreto (Tier 4) — ⚗️ El Crisol Fracturado (`unstable_crucible`, *Pisos 4-1 a 4-3*)
+
+Más allá de la caída de los Titanes de `3-3` — accesible únicamente a quienes demostraron su dominio venciendo la campaña tanto en **Normal** como en **Difícil** — se rasga la **Grieta del Crisol**. Este laboratorio primordial flotante de obsidiana, latón alquímico y fosas de **Éter Inestable** fue el taller original donde las **4 Runas Inestables** fueron destiladas por primera vez… y la prisión donde **ALCHEMION** quedó sellado tras intentar contener la ruptura del Crisol.
+
+- **Peligros del entorno**: salas saturadas de Runas Inestables, *Pilares Catalizadores de Runas* que detonan en cadena toda runa en `5.5 m` y *Fisuras de Flujo Elemental* que ciclan sin cesar entre Fuego, Hielo, Veneno y Trueno.
+- **Legión del Crisol**: *Homúnculos de Crisol*, *Destiladores Arcanos*, *Morteros Rúnicos*, *Portarrunas Prismáticos* (que mutan de elemento en cada salto largo y detonan su runa activa al morir), *Gólems de Crisol Dorado*, *Alquimistas Corruptos*, *Artilleros del Crisol* y *Soberanos Prismáticos* portadores de Runas Supremas Sobrecargadas.
+- **Minijefe `4-1` — 🔥❄️ IGNIS-GLACIES, Gemelo Termo-Rúnico**: dos entidades opuestas fundidas en un mismo coloso volcánico-glaciar por un fallo de transmutación; planta runas de Fuego y Hielo y carga dividiendo la arena entre brasas y escarcha.
+- **Minijefe `4-2` — ☠️⚡ VENO-VOLT, Quimera Tormentosa**: bestia bio-eléctrica nacida de cubas tóxicas y bobinas Tesla sobrecargadas; siembra simultáneamente nubes de Fuego Amigo y tormentas de rayos que inmovilizan al descuidado.
+- **Jefe Final `4-3` — ⚗️👑 PRISMA-ALCHEMOS, Arquitecto del Crisol**: el constructo soberano de la Piedra Filosofal que tomó el control del taller y mantuvo cautivo a Alchemion. Escoltado por cuatro monolitos elementales gigantes (🔥❄️☠️⚡), desata cataclismos combinados y anillos de runas vivas. Solo al destruirlo se quiebra el sello y **ALCHEMION** se une finalmente al Panteón en el Santuario.
+
+---
+
 ## 4. Lugares Singulares, Reliquias y la Torre Infinita
 
 - **El Mercader del Olimpo**: viajero encapuchado de casco alado que cruza las grietas entre estratos vendiendo armas divinas, frascos y bendiciones selladas a cambio de `🪙 Oro Efímero`. Nunca pelea, pero siempre llega antes que nadie a las cámaras más profundas.
-- **Los Cinco Altares de Bendiciones**: ecos intactos del antiguo Pilar del Olimpo que solo resuenan en puntos precisos de la escalada (`1-2`, `1-3`, `2-2`, `2-3` y `3-2`), permitiendo al dios absorber hasta 3 fragmentos de poder a elegir.
+- **Los Altares de Bendiciones**: ecos intactos del antiguo Pilar del Olimpo que resuenan en puntos precisos de la escalada (`1-2`, `1-3`, `2-2`, `2-3`, `3-2` y tras vencer los minijefes `4-1` y `4-2`), permitiendo al dios absorber hasta 3 fragmentos de poder a elegir.
 - **El Altar de Riesgo**: cáliz de obsidiana tallado por entidades anteriores al Panteón. Aceptar su *Pacto de Sangre* arranca de forma permanente un fragmento de vitalidad máxima del dios (`-1 ♥` irrecuperable) a cambio de reliquias inmensas… o de un silencio cruel.
 - **Sala del Desafío de Sangre y Cámara de Élites**: coliseos de prueba sellados en los confines de cada estrato. El primero mide la resistencia frente a oleadas sucesivas; el segundo concentra a los campeones de élite del bioma entre un campo denso de trampas.
 - **Cámaras de Maná y de Oro**: bóvedas ocultas donde cristales arcanos y estatuas áureas condensan la riqueza dispersa del estrato para quien logre quebrar su coraza.
-- **La Torre Infinita y los Niveles de Tormento (I–V)**: cuando un dios alcanza su **Forma Suprema Ascendida**, descubre que la derrota de un triunvirato de Titanes no es el final del viaje. Más allá del último portal se alza la **Torre Infinita**, una espiral sin techo donde cada **Ciclo de 9 pisos** vuelve a barajar las **Bifurcaciones del Destino** y endurece la realidad bajo los sellos del **Tormento**, poniendo a prueba hasta dónde puede ascender realmente una deidad.
+- **La Torre Infinita y los Niveles de Tormento (I–V)**: cuando un dios alcanza su **Forma Suprema Ascendida**, descubre que la derrota de un triunvirato de Titanes no es el final del viaje. Más allá del último portal se alza la **Torre Infinita**, una espiral sin techo donde cada **Ciclo de 9 pisos** (o **12 pisos** una vez desbloqueado *El Crisol Fracturado*, incorporando los Pisos `10–12` de cada ciclo) vuelve a barajar las **Bifurcaciones del Destino** y endurece la realidad bajo los sellos del **Tormento**, poniendo a prueba hasta dónde puede ascender realmente una deidad.

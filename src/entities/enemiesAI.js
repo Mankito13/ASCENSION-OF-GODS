@@ -8,6 +8,14 @@ import { createEnemyModel, setHitFlash } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { dist2D, angleBetween, randRange, randInt, pickRandom } from '../core/math.js';
 
+const PRISMATIC_ELEMENTS = ['fire', 'ice', 'poison', 'thunder'];
+const PRISMATIC_PALETTE = {
+  fire: { main: 0xff5a20, em: 0xff3b00, ring: 0xffb740 },
+  ice: { main: 0x7ef5ff, em: 0x26c6ff, ring: 0xd6fbff },
+  poison: { main: 0x56f07a, em: 0x1fc44d, ring: 0xb75cff },
+  thunder: { main: 0x4ceeff, em: 0xffe57f, ring: 0xffe57f },
+};
+
 export class Enemy {
   constructor(def, x, z, diffSettings, biomeIndex, scene) {
     this.def = def;
@@ -17,7 +25,7 @@ export class Enemy {
     this.radius = def.radius;
     this.isBoss = false;
 
-    const biomeScale = 1 + this.biomeIndex * 0.28;
+    const biomeScale = this.biomeIndex >= 3 ? 1 + this.biomeIndex * 0.34 : 1 + this.biomeIndex * 0.28;
     this.maxHp = Math.round(def.hp * biomeScale * diffSettings.enemyHpMult);
     this.hp = this.maxHp;
     this.alive = true;
@@ -29,13 +37,14 @@ export class Enemy {
     this.lungeDirZ = 0;
     this.lungeHitDone = false;
 
-    // Long-jump Leaper arc state
+    // Long-jump Leaper arc state & Prismatic Rune-Bearer active element
     this.leapStartX = x;
     this.leapStartZ = z;
     this.leapEndX = x;
     this.leapEndZ = z;
     this.leapProgress = 0;
     this.leapHeight = 0;
+    this.prismaticElement = def.unstableRune === 'prismatic' ? pickRandom(PRISMATIC_ELEMENTS) : null;
 
     this.stunTimer = 0;
     this.slowTimer = 0;
@@ -118,6 +127,39 @@ export class Enemy {
       this.landingMarker = { grp, ring, fill, ringMat, fillMat };
     } else {
       this.landingMarker = null;
+    }
+
+    if (this.prismaticElement) {
+      this._syncPrismaticCoreVisuals();
+    }
+  }
+
+  _syncPrismaticCoreVisuals() {
+    const pal = PRISMATIC_PALETTE[this.prismaticElement] || PRISMATIC_PALETTE.fire;
+    const rc = this.model?.runeCoreGroup;
+    if (rc?.userData?.crystalMat) {
+      rc.userData.crystalMat.color.setHex(pal.main);
+      if (rc.userData.crystalMat.emissive) {
+        rc.userData.crystalMat.emissive.setHex(pal.em);
+      }
+    }
+    if (rc?.userData?.ringMat) {
+      rc.userData.ringMat.color.setHex(pal.ring);
+    }
+    if (this.landingMarker) {
+      this.landingMarker.ringMat.color.setHex(pal.main);
+      this.landingMarker.fillMat.color.setHex(pal.main);
+    }
+  }
+
+  _shiftPrismaticRune(game = null) {
+    if (this.def.unstableRune !== 'prismatic') return;
+    const others = PRISMATIC_ELEMENTS.filter((e) => e !== this.prismaticElement);
+    this.prismaticElement = pickRandom(others);
+    this._syncPrismaticCoreVisuals();
+    if (game) {
+      const pal = PRISMATIC_PALETTE[this.prismaticElement];
+      game.combat.spawnParticles(this.x, 0.9, this.z, pal.main, 8, 4.4, 0.85);
     }
   }
 
@@ -244,10 +286,12 @@ export class Enemy {
 
     if (this.hp <= 0) {
       this.alive = false;
-      // Rune-Bearer Leapers (and Overcharged Elite Rune-Bearers!) drop a 0.55s blinking Unstable Rune core that detonates!
+      // Rune-Bearer Leapers (including Prismatic & Overcharged Elite Rune-Bearers!) drop a 0.55s blinking Unstable Rune core that detonates!
       if (this.def.unstableRune && game?.combat) {
+        const runeElem =
+          this.def.unstableRune === 'prismatic' ? this.prismaticElement || 'fire' : this.def.unstableRune;
         game.combat.spawnPendingRuneDetonation(
-          this.def.unstableRune,
+          runeElem,
           this.x,
           this.z,
           this.biomeIndex,
@@ -546,10 +590,18 @@ export class Enemy {
           game.combat.damageClone(target, 1);
         } else if (player.alive && dist2D(this.x, this.z, player.x, player.z) <= this.radius + player.radius + 0.35) {
           this.lungeHitDone = true;
-          player.takeHit(game);
-          if (this.def.id?.startsWith('boreas_')) player.applyFrost(1, {}, game);
-          else if (this.def.id?.startsWith('forest_')) player.applyPoison(5.0, game);
-          else if (this.def.id?.startsWith('forge_')) player.applyBurn(3.2, game);
+          const hitRes = player.takeHit(game);
+          if (hitRes.type !== 'ignored') {
+            if (this.def.randomElementalHit) {
+              const el = pickRandom(PRISMATIC_ELEMENTS);
+              if (el === 'fire') player.applyBurn(3.2, game);
+              else if (el === 'ice') player.applyFrost(1, {}, game);
+              else if (el === 'poison') player.applyPoison(5.0, game);
+              else if (el === 'thunder') player.applyShock(1, {}, game);
+            } else if (this.def.id?.startsWith('boreas_')) player.applyFrost(1, {}, game);
+            else if (this.def.id?.startsWith('forest_')) player.applyPoison(5.0, game);
+            else if (this.def.id?.startsWith('forge_')) player.applyBurn(3.2, game);
+          }
         } else if (game.combat && game.combat.clones.length > 0) {
           for (const c of game.combat.getLivingClones()) {
             if (dist2D(this.x, this.z, c.x, c.z) <= this.radius + c.radius + 0.35) {
@@ -564,8 +616,10 @@ export class Enemy {
       if (this.stateTimer <= 0) {
         // Elite Guardian emits small shockwave ring at end of slam
         if (this.def.shockwaveRing) {
-          const ringCol = this.def.projectileColor || this.def.accent || 0xffbe0b;
-          const trailCol = this.def.accent || 0xff5a1f;
+          const ringElem = this.def.randomElementalHit ? pickRandom(PRISMATIC_ELEMENTS) : null;
+          const ringPal = ringElem ? PRISMATIC_PALETTE[ringElem] : null;
+          const ringCol = ringPal ? ringPal.main : this.def.projectileColor || this.def.accent || 0xffbe0b;
+          const trailCol = ringPal ? ringPal.ring : this.def.accent || 0xff5a1f;
           const poisonedShot = this.poisonTimer > 0;
           game.combat.spawnShockwave(this.x, this.z, 2.3, ringCol, 0.3);
           for (let k = 0; k < 6; k++) {
@@ -581,6 +635,10 @@ export class Enemy {
               hitsEnemies: poisonedShot,
               shooterRef: this,
               damage: Math.max(15, Math.round(this.maxHp * 0.18)),
+              leavesEmbers: ringElem === 'fire',
+              frostStacks: ringElem === 'ice' ? 1 : 0,
+              poisonDuration: ringElem === 'poison' ? 4.5 : 0,
+              shockStacks: ringElem === 'thunder' ? 1 : 0,
               color: poisonedShot ? 0x56f07a : ringCol,
               trailColor: trailCol,
             });
@@ -650,59 +708,82 @@ export class Enemy {
     const isBurnShot = this.def.id?.startsWith('forge_');
     const isShockShot = this.def.id?.startsWith('cyber_');
 
-    const baseCfg = {
-      fromPlayer: false,
-      hitsEnemies: poisonedShot,
-      shooterRef: this,
-      damage: ffDmg,
-      frostStacks: isFrostShot ? 1 : 0,
-      leavesEmbers: isBurnShot,
-      shockStacks: isShockShot ? 1 : 0,
-      color: col,
+    const makeShotCfg = (elemOverride = null) => {
+      if (elemOverride) {
+        const pal = PRISMATIC_PALETTE[elemOverride] || PRISMATIC_PALETTE.fire;
+        return {
+          fromPlayer: false,
+          hitsEnemies: poisonedShot,
+          shooterRef: this,
+          damage: ffDmg,
+          leavesEmbers: elemOverride === 'fire',
+          frostStacks: elemOverride === 'ice' ? 1 : 0,
+          poisonDuration: elemOverride === 'poison' ? 4.5 : 0,
+          shockStacks: elemOverride === 'thunder' ? 1 : 0,
+          color: poisonedShot ? 0x56f07a : pal.main,
+          trailColor: pal.ring,
+        };
+      }
+      return {
+        fromPlayer: false,
+        hitsEnemies: poisonedShot,
+        shooterRef: this,
+        damage: ffDmg,
+        frostStacks: isFrostShot ? 1 : 0,
+        leavesEmbers: isBurnShot,
+        shockStacks: isShockShot ? 1 : 0,
+        color: col,
+      };
     };
 
     if (this.def.ringBurstCount) {
       // Ember Caster radial ring + aimed shot
       for (let i = 0; i < this.def.ringBurstCount; i++) {
         const a = this.facingAngle + (i / this.def.ringBurstCount) * Math.PI * 2;
+        const elem = this.def.randomElementalShot ? PRISMATIC_ELEMENTS[i % PRISMATIC_ELEMENTS.length] : null;
         game.combat.spawnProjectile({
-          ...baseCfg,
+          ...makeShotCfg(elem),
           x: this.x,
           z: this.z,
           vx: Math.cos(a) * spd * 0.85,
           vz: Math.sin(a) * spd * 0.85,
           radius: 0.25,
           life: 2.0,
-          trailColor: 0xffd15c,
+          trailColor: elem ? PRISMATIC_PALETTE[elem].ring : 0xffd15c,
         });
       }
     } else if (this.def.fanCount) {
       const spreadRad = ((this.def.fanSpreadDeg || 24) * Math.PI) / 180;
+      const startEl = randInt(0, PRISMATIC_ELEMENTS.length - 1);
       for (let i = 0; i < this.def.fanCount; i++) {
         const off = (i / (this.def.fanCount - 1) - 0.5) * spreadRad;
         const a = this.facingAngle + off;
+        const elem = this.def.randomElementalShot
+          ? PRISMATIC_ELEMENTS[(startEl + i) % PRISMATIC_ELEMENTS.length]
+          : null;
         game.combat.spawnProjectile({
-          ...baseCfg,
+          ...makeShotCfg(elem),
           x: this.x + Math.cos(a) * 0.6,
           z: this.z + Math.sin(a) * 0.6,
           vx: Math.cos(a) * spd,
           vz: Math.sin(a) * spd,
           radius: 0.24,
           life: 2.2,
-          trailColor: 0xffffff,
+          trailColor: elem ? PRISMATIC_PALETTE[elem].ring : 0xffffff,
         });
       }
     } else {
-      // Crisp basic archer arrow
+      // Crisp basic archer arrow (or random elemental bolt for crucible_archer!)
+      const elem = this.def.randomElementalShot ? pickRandom(PRISMATIC_ELEMENTS) : null;
       game.combat.spawnProjectile({
-        ...baseCfg,
+        ...makeShotCfg(elem),
         x: this.x + Math.cos(this.facingAngle) * 0.6,
         z: this.z + Math.sin(this.facingAngle) * 0.6,
         vx: Math.cos(this.facingAngle) * spd,
         vz: Math.sin(this.facingAngle) * spd,
         radius: 0.24,
         life: 2.3,
-        trailColor: 0xffe08a,
+        trailColor: elem ? PRISMATIC_PALETTE[elem].ring : 0xffe08a,
       });
     }
     game.sound.playBow();
@@ -765,6 +846,7 @@ export class Enemy {
     const fwdZ = Math.sin(aimAng);
     const sideSpread = this.def.bombSpread || 2.4;
 
+    const startEl = randInt(0, PRISMATIC_ELEMENTS.length - 1);
     for (let i = 0; i < bombCount; i++) {
       const offsetIdx = i - (bombCount - 1) / 2; // e.g. -1, 0, +1 for 3-bomb Elite barrage
       let rawX;
@@ -784,6 +866,11 @@ export class Enemy {
       const tx = Math.max(-halfW, Math.min(halfW, rawX));
       const tz = Math.max(-halfH, Math.min(halfH, rawZ));
 
+      const bombElem = this.def.randomElementalBomb
+        ? PRISMATIC_ELEMENTS[(startEl + i) % PRISMATIC_ELEMENTS.length]
+        : null;
+      const bombPal = bombElem ? PRISMATIC_PALETTE[bombElem] : null;
+
       game.combat.launchParabolicBomb({
         startX: this.x,
         startZ: this.z,
@@ -793,19 +880,23 @@ export class Enemy {
         radius: this.def.blastRadius || 1.9,
         flightTime: baseFlight + Math.abs(offsetIdx) * 0.08,
         arcHeight: bombCount > 1 ? 4.4 : 4.1,
-        color: poisoned ? 0x56f07a : (this.def.projectileColor || this.def.accent || 0xff6b2b),
-        telegraphColor: poisoned ? 0x56f07a : 0xff2244,
+        color: poisoned
+          ? 0x56f07a
+          : bombPal
+          ? bombPal.main
+          : this.def.projectileColor || this.def.accent || 0xff6b2b,
+        telegraphColor: poisoned ? 0x56f07a : bombPal ? bombPal.ring : 0xff2244,
         isEnemy: true,
         hitsAll: poisoned,
         shooterRef: this,
         destroyCrates: false,
-        leavesEmbers: Boolean(this.def.leavesEmbers),
+        leavesEmbers: Boolean(this.def.leavesEmbers || bombElem === 'fire'),
         emberDuration: this.def.isElite ? 3.2 : 2.6,
-        applyBurnDuration: this.def.applyBurnDuration || 0,
-        applyFrostStacks: this.def.applyFrostStacks || 0,
-        applyPoisonDuration: this.def.applyPoisonDuration || 0,
-        applyShockStacks: this.def.applyShockStacks || 0,
-        crossSparks: this.def.crossSparks || 0,
+        applyBurnDuration: this.def.applyBurnDuration || (bombElem === 'fire' ? 3.2 : 0),
+        applyFrostStacks: this.def.applyFrostStacks || (bombElem === 'ice' ? 1 : 0),
+        applyPoisonDuration: this.def.applyPoisonDuration || (bombElem === 'poison' ? 5.2 : 0),
+        applyShockStacks: this.def.applyShockStacks || (bombElem === 'thunder' ? 1 : 0),
+        crossSparks: this.def.crossSparks || (bombElem === 'thunder' && this.def.isElite ? 4 : 0),
       });
     }
     game.sound.playMortarLaunch ? game.sound.playMortarLaunch() : game.sound.playBow();
@@ -912,6 +1003,9 @@ export class Enemy {
         this.leapStartZ = this.z;
         this.leapProgress = 0;
         this.leapHeight = 0;
+        if (this.def.unstableRune === 'prismatic') {
+          this._shiftPrismaticRune(game);
+        }
         game.combat.spawnParticles(this.x, 0.25, this.z, this.def.accent || 0xffd15c, 7, 4.0, 0.85);
       }
     } else if (this.state === 'leap') {
@@ -946,8 +1040,15 @@ export class Enemy {
 
   _performLeapSlam(dungeon, diffSettings, game) {
     const r = this.def.slamRadius || 1.65;
-    const col = this.def.projectileColor || this.def.accent || 0xffbe0b;
+    const prismEl = this.prismaticElement;
+    const prismPal = prismEl ? PRISMATIC_PALETTE[prismEl] : null;
+    const col = prismPal ? prismPal.main : this.def.projectileColor || this.def.accent || 0xffbe0b;
     const poisoned = this.poisonTimer > 0;
+
+    const effBurn = this.def.slamBurnDuration || (prismEl === 'fire' ? 3.2 : 0);
+    const effFrost = this.def.slamFrostStacks || (prismEl === 'ice' ? (this.def.isElite ? 2 : 1) : 0);
+    const effPoison = this.def.slamPoisonDuration || (prismEl === 'poison' ? 5.2 : 0);
+    const effShock = this.def.slamShockStacks || (prismEl === 'thunder' ? (this.def.isElite ? 2 : 1) : 0);
 
     game.combat.spawnShockwave(this.x, this.z, r, poisoned ? 0x56f07a : col, 0.34);
     game.combat.spawnParticles(this.x, 0.35, this.z, poisoned ? 0x56f07a : col, this.def.isElite ? 16 : 12, 5.6, 1.05);
@@ -964,10 +1065,10 @@ export class Enemy {
           player.z += Math.sin(ang) * this.def.slamKnockback;
           dungeon.resolveEntityCollision(player, player.radius);
         }
-        if (this.def.slamBurnDuration > 0) player.applyBurn(this.def.slamBurnDuration, game);
-        if (this.def.slamFrostStacks > 0) player.applyFrost(this.def.slamFrostStacks, {}, game);
-        if (this.def.slamPoisonDuration > 0) player.applyPoison(this.def.slamPoisonDuration, game);
-        if (this.def.slamShockStacks > 0) player.applyShock(this.def.slamShockStacks, {}, game);
+        if (effBurn > 0) player.applyBurn(effBurn, game);
+        if (effFrost > 0) player.applyFrost(effFrost, {}, game);
+        if (effPoison > 0) player.applyPoison(effPoison, game);
+        if (effShock > 0) player.applyShock(effShock, {}, game);
         if (this.def.slamSlowDuration > 0) player.applySlow(this.def.slamSlowDuration);
       }
     }
@@ -978,10 +1079,10 @@ export class Enemy {
         if (dist2D(this.x, this.z, c.x, c.z) <= r + c.radius * 0.75) {
           game.combat.damageClone(c, 1);
           if (c.alive) {
-            if (this.def.slamBurnDuration > 0 && c.applyBurn) c.applyBurn(this.def.slamBurnDuration, game);
-            if (this.def.slamFrostStacks > 0 && c.applyFrost) c.applyFrost(this.def.slamFrostStacks, {}, game);
-            if (this.def.slamPoisonDuration > 0 && c.applyPoison) c.applyPoison(this.def.slamPoisonDuration, game);
-            if (this.def.slamShockStacks > 0 && c.applyShock) c.applyShock(this.def.slamShockStacks, {}, game);
+            if (effBurn > 0 && c.applyBurn) c.applyBurn(effBurn, game);
+            if (effFrost > 0 && c.applyFrost) c.applyFrost(effFrost, {}, game);
+            if (effPoison > 0 && c.applyPoison) c.applyPoison(effPoison, game);
+            if (effShock > 0 && c.applyShock) c.applyShock(effShock, {}, game);
           }
         }
       }
@@ -1021,13 +1122,13 @@ export class Enemy {
           hitsEnemies: poisoned,
           shooterRef: this,
           damage: ringDmg,
-          frostStacks: this.def.slamFrostStacks ? 1 : 0,
-          poisonDuration: this.def.slamPoisonDuration ? 5.0 : 0,
-          leavesEmbers: Boolean(this.def.slamBurnDuration),
-          shockStacks: this.def.slamShockStacks ? 1 : 0,
+          frostStacks: effFrost ? 1 : 0,
+          poisonDuration: effPoison ? 5.0 : 0,
+          leavesEmbers: Boolean(effBurn),
+          shockStacks: effShock ? 1 : 0,
           slowDuration: this.def.slamSlowDuration ? 1.8 : 0,
           color: poisoned ? 0x56f07a : col,
-          trailColor: this.def.accent || 0xffe066,
+          trailColor: prismPal ? prismPal.ring : this.def.accent || 0xffe066,
         });
       }
     }

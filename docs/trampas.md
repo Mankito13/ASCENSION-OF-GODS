@@ -6,22 +6,22 @@
 
 ## 1. Principios de diseño del sistema
 
-1. **Táctica bidireccional (Jugador + Enemigos + Clones)**: las **19 trampas** afectan y dañan tanto al jugador (y los clones de Nyxario) como a los enemigos (los jefes reciben el `50%` del daño de trampa con enfriamientos por impacto para mantener el equilibrio), integradas con los **4 Estados Elementales unificados** (*Quemadura*, *Escarcha/Congelación*, *Envenenamiento + Fuego Amigo* y *Electrocución/Rooteo*).
+1. **Táctica bidireccional (Jugador + Enemigos + Clones)**: las **21 trampas** afectan y dañan tanto al jugador (y los clones de Nyxario) como a los enemigos (los jefes reciben el `50%` del daño de trampa con enfriamientos por impacto para mantener el equilibrio), integradas con los **4 Estados Elementales unificados** (*Quemadura*, *Escarcha/Congelación*, *Envenenamiento + Fuego Amigo* y *Electrocución/Rooteo*).
 2. **Persistencia selectiva tras despejar la sala**:
    - Las **trampas mecánicas, explosivas, Runas Inestables o ambientales** permanecen activas incluso después de limpiar la sala (`persistsAfterClear: true`), obligando a moverse con cuidado.
-   - Las **trampas energéticas, espectrales o de maquinaria pesada** se apagan automáticamente al abrirse las puertas (`persistsAfterClear: false`).
-3. **Trampas destructibles y Runas Inestables activadas solo por daño**: **12 tipos de trampas** reciben daño de proyectiles, golpes cuerpo a cuerpo, haces astrales y explosiones. Al recibir daño muestran una mini barra de vida flotante, se destruyen al llegar a `0 HP` (soltando 1–2 orbes de maná o detonando a distancia) y su estado destruido/detonado se guarda en `roomNode.trapsData` si sales y regresas a la sala. En particular, las **4 Runas Inestables** (*Fuego*, *Hielo*, *Veneno* y *Trueno*) **NUNCA se activan por proximidad ni al caminar encima**: solo estallan cuando reciben daño hasta `0 HP` (por disparos, melee, explosiones en cadena o fuego enemigo).
+   - Las **trampas energéticas, espectrales, catalizadoras o de maquinaria pesada** se apagan automáticamente al abrirse las puertas (`persistsAfterClear: false`).
+3. **Trampas destructibles y Runas Inestables activadas solo por daño**: **13 tipos de trampas** reciben daño de proyectiles, golpes cuerpo a cuerpo, haces astrales y explosiones. Al recibir daño muestran una mini barra de vida flotante, se destruyen al llegar a `0 HP` (soltando 1–2 orbes de maná o detonando a distancia) y su estado destruido/detonado se guarda en `roomNode.trapsData` si sales y regresas a la sala. En particular, las **4 Runas Inestables** (*Fuego*, *Hielo*, *Veneno* y *Trueno*) **NUNCA se activan por proximidad ni al caminar encima**: solo estallan cuando reciben daño hasta `0 HP` (por disparos, melee, explosiones en cadena, pulsos del *Pilar Catalizador de Runas* o fuego enemigo).
 4. **Invulnerabilidad respetada**: el *Salto de Impacto* de Kronar y la *Embestida de Viento* de Zephyrion cruzan trampas de forma segura.
 5. **Zonas seguras garantizadas**: nunca aparecen trampas en salas `START`, `TREASURE`, `SHOP`, `ALTAR`, `MANA_ROOM` ni `GOLD_ROOM`, nunca a menos de `3.3 m` de una puerta activa, nunca en el centro (`2.55 m` para no solapar cofres ni portales) y nunca sobre muros, pozos o cajas.
 
 ---
 
-## 2. Tabla comparativa de las 19 Trampas
+## 2. Tabla comparativa de las 21 Trampas
 
 | ID | Nombre | Bioma / Alcance | Daña Enemigos / Estado | Tras Limpiar Sala | ¿Destructible? | HP Base | Colisión Sólida |
 |---|---|---|---|---|---|---:|---|
 | `spikes` | **Baldosas de Pinchos** | General | ✅ Daño + empuje | **Sigue activa** | ❌ No | — | No |
-| `dart_totem` | **Tótem Lanzadardos** | General *(6 paletas)* | ✅ Dardos (`hitsEnemies`) | Se desactiva | ✅ **Sí** (+1 orbe maná) | `78` | Sí |
+| `dart_totem` | **Tótem Lanzadardos** | General *(7 paletas)* | ✅ Dardos (`hitsEnemies`) | Se desactiva | ✅ **Sí** (+1 orbe maná) | `78` | Sí |
 | `explosive_rune` | **Runa Explosiva** | General | ✅ Explosión (`hitsAll`) | **Sigue armada** | ✅ **Sí** (detona al disparo) | `22` | No |
 | `unstable_fire_rune` | **Runa Inestable de Fuego** | General *(todos los biomas)* | ✅ Empuje + 🔥 Quemadura + Charco `6.0s` | **Sigue armada** | ✅ **Solo por daño** | `26` | No |
 | `unstable_ice_rune` | **Runa Inestable de Hielo** | General *(todos los biomas)* | ✅ 🧊 Congela cerca + 6 pinchos ❄️ (`60°`) | **Sigue armada** | ✅ **Solo por daño** | `26` | No |
@@ -39,6 +39,8 @@
 | `obsidian_saw` | **Sierra de Obsidiana** | Forja Abisal (3A) | ✅ Corte + empuje | Se desactiva (frena) | ❌ No | — | No |
 | `dual_laser_turret` | **Emisor Láser Dual** | Nexo Cibernético (3B) | ✅ 2 haces opuestos | Se desactiva | ✅ **Sí** (+2 orbes maná) | `102` | Sí |
 | `emp_mine` | **Mina de Pulso EMP** | Nexo Cibernético (3B) | ✅ Explosión + aturd. `1.25s` + **+2 ⚡ Cargas** | **Sigue armada** | ✅ **Sí** (detona al disparo) | `24` | No |
+| `rune_catalyst_pillar` | **Pilar Catalizador de Runas** | **El Crisol Fracturado (Tier 4)** | ✅ **Detona todas las Runas Inestables en `5.5m`** + pulso cercano `2.15m` | Se desactiva | ✅ **Sí** (+2 orbes maná) | `110` | Sí |
+| `elemental_flux_rift` | **Fisura de Flujo Elemental** | **El Crisol Fracturado (Tier 4)** | ✅ Rota 🔥 → ❄️ → ☠️ → ⚡ (`2.55m`, aplica estado activo) | **Sigue activa** | ❌ No | — | No |
 
 > El HP de las trampas destructibles escala por estrato con la fórmula `baseHp × (1 + biomeIndex × 0.25)`.
 
@@ -152,12 +154,24 @@
 
 ---
 
+### Piso 4 Secreto (Tier 4) — El Crisol Fracturado
+
+#### 20) Pilar Catalizador de Runas (`rune_catalyst_pillar`)
+- **Constitución 3D**: monolito octagonal de obsidiana y latón dorado con 4 aletas resonadoras, prisma esmeralda levitante dentro de un halo dorado y doble anillo en el suelo (disco interior `2.1 m` y **anillo exterior de alcance catalizador `5.5 m`**).
+- **Estados**: `idle` (`2.65s`) → `windup` (`0.85s`, giro acelerado y expansión del disco interior) → `pulse`: emite una onda prismática de **`5.5 m`** que **detona automáticamente todas las Runas Inestables vivas dentro de su alcance** (desencadenando reacciones en cadena elementales por toda la sala!) y golpea/empuja a cualquier entidad pegada al pilar (`2.15 m`, `26` daño a enemigos / 1 hit al jugador). Destructible (`110 HP` base, suelta 2 orbes de maná) y se apaga al despejar la sala.
+
+#### 21) Fisura de Flujo Elemental (`elemental_flux_rift`)
+- **Constitución 3D**: grieta octagonal de obsidiana con 4 muescas cardinales de latón, cristal central levitante y anillo de erupción (`2.55 m`) cuyo color cambia dinámicamente al elemento activo.
+- **Estados**: `idle` (`2.15s`) → `windup` (`0.95s`, disco de carga teñido del elemento activo) → `burst` (`2.55 m`, 1 hit al jugador / `34` daño a enemigos) aplicando el estado completo del elemento cargado (**🔥 Quemadura `3.2s`**, **`+2 ❄️` Escarcha**, **☠️ Envenenamiento `6.0s` + Fuego Amigo** o **`+2 ⚡` Electrocución**) y rotando de inmediato al siguiente elemento en el ciclo `Fuego → Hielo → Veneno → Trueno`. Permanece activa tras despejar la sala.
+
+---
+
 ## 4. Distribución inicial por tipo de sala (`_generateSpecs`)
 
 - **Salas `START`, `TREASURE`, `SHOP`, `ALTAR`, `CHALLENGE`, `MANA_ROOM` y `GOLD_ROOM`**: `0` trampas iniciales al entrar (en `CHALLENGE`, pueden aparecer trampas destructibles y Runas Inestables durante las oleadas 2–4).
-- **Salas `COMBAT` y `PORTAL`**: `4` a `5` trampas (+ trampas extra en Tormento/Ciclo 2+) combinando las **2 trampas signature del bioma activo**, **al menos `1` Runa Inestable elemental garantizada** y `1–2` trampas generales/del bioma, respetando separación mínima de `2.8 m` entre trampas.
-- **Cámara de Élites (`ELITE_TRAP`)**: **alta densidad** con **`6` a `7` trampas iniciales** (+ `extraTraps` de Tormento/Ciclo 2+) combinando las 2 trampas exclusivas del bioma activo, trampas clásicas y **`2` Runas Inestables elementales garantizadas** con espaciado compacto (`2.35 m`).
-- **Salas `BOSS`**: `2` trampas temáticas del bioma activo + **`1` Runa Inestable táctica** (+ hasta `2` extra en Tormento) colocadas en los flancos exteriores (nunca en el centro del jefe ni en las puertas).
+- **Salas `COMBAT` y `PORTAL`**: `4` a `5` trampas en Pisos 1–3 (`1` Runa Inestable garantizada + ambas trampas del bioma). En **Tier 4 (*El Crisol Fracturado*)** se despliegan ambas trampas signature (`rune_catalyst_pillar` + `elemental_flux_rift`) junto a **`3–4` Runas Inestables elementales** con espaciado compacto (`2.45 m`).
+- **Cámara de Élites (`ELITE_TRAP`)**: **alta densidad** con **`6` a `7` trampas iniciales** (`8` en Tier 4, con **`4` Runas Inestables** garantizadas) + `extraTraps` de Tormento/Ciclo 2+.
+- **Salas `BOSS`**: `2` trampas temáticas del bioma activo + **`1` Runa Inestable táctica** (**`2`** en Arenas de Minijefe/Jefe Tier 4, además de las Runas Inestables vivas que plantan *Ignis-Glacies*, *Veno-Volt* y *Prisma-Alchemos* durante el combate).
 
 ---
 
@@ -167,13 +181,14 @@ Al comenzar cada nueva oleada (**Oleada 2, 3 o 4**) dentro de una sala de **Comb
 
 - **Probabilidad y cantidad**: **65% de probabilidad** por oleada nueva de generar **`1` o `2` trampas destructibles al azar** (hasta un tope máximo de `6` trampas destructibles vivas en salas estándar, o **`8`** dentro de una **Cámara de Élites**).
 - **Catálogo elegible por bioma**:
-  - **En los 6 biomas (Runas Inestables generales)**: `unstable_fire_rune`, `unstable_ice_rune`, `unstable_poison_rune`, `unstable_thunder_rune`, además de `dart_totem` y `explosive_rune`.
+  - **En los 7 biomas (Runas Inestables generales)**: `unstable_fire_rune`, `unstable_ice_rune`, `unstable_poison_rune`, `unstable_thunder_rune`, además de `dart_totem` y `explosive_rune`.
   - **Olimpo Solar (1A)**: + `solar_obelisk`.
   - **Cumbres Glaciares (1B)**: + `blizzard_crystal`.
   - **Bosque Élfico (2A)**: + `spore_pod`.
   - **Necrópolis (2B)**: + `cursed_tombstone`.
   - **Forja Abisal (3A)**: pool general + las 4 Runas Inestables.
   - **Nexo Cibernético (3B)**: + `dual_laser_turret`, `emp_mine`.
+  - **El Crisol Fracturado (Tier 4)**: + `rune_catalyst_pillar` y todas las Runas Inestables.
 - **Seguridad y materialización justa**:
   - Siempre se colocan a **`≥ 3.4 m` del jugador**, `≥ 2.4 m` de otras trampas vivas y fuera de puertas, centro y cajas.
   - Al aparecer ejecutan una animación de materialización (`spawnWarmup = 0.78 s`) con onda de choque, partículas y aviso flotante `¡TRAMPA!`, durante la cual no infligen daño (tanto `solar_obelisk` como `dual_laser_turret` inician sus haces apuntando fuera de la posición del jugador).

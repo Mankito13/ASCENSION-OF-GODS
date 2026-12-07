@@ -1,4 +1,4 @@
-// Procedural Biome & General Trap System for "ASCENSION OF GODS" (19 Total Traps)
+// Procedural Biome & General Trap System for "ASCENSION OF GODS" (21 Total Traps)
 // Low-poly faceted cartoon traps with dark navy outlines, clear telegraphs,
 // enemy + player damage/status interactions, destructible traps, and selective persistence after room clear.
 //
@@ -34,6 +34,10 @@
 // TIER 2B — NEXO CIBERNÉTICO:
 //   - dual_laser_turret: Rotating futuristic turret projecting 2 opposite plasma beams (deactivates on clear, DESTRUCTIBLE)
 //   - emp_mine:          Proximity/shootable cyber EMP mine blasting & shocking enemies (persists until detonated, DESTRUCTIBLE)
+//
+// TIER 4 SECRETO — EL CRISOL FRACTURADO:
+//   - rune_catalyst_pillar: Periodic prismatic catalyst monolith emitting a 5.5m wave that chain-detonates Unstable Runes! (deactivates on clear, DESTRUCTIBLE)
+//   - elemental_flux_rift:  Shifting floor fissure cycling Fire → Ice → Poison → Thunder elemental eruptions (persists after clear, non-destructible)
 
 import * as THREE from 'three';
 import { TILE_SIZE, TILE_TYPES, ROOM_TYPES } from '../core/constants.js';
@@ -221,6 +225,23 @@ export const TRAP_DEFS = {
     solid: false,
     radius: 0.84,
     baseHp: 24,
+  },
+  rune_catalyst_pillar: {
+    id: 'rune_catalyst_pillar',
+    label: 'Pilar Catalizador de Runas',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.68,
+    baseHp: 110,
+  },
+  elemental_flux_rift: {
+    id: 'elemental_flux_rift',
+    label: 'Fisura de Flujo Elemental',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 0.96,
   },
 };
 
@@ -1184,6 +1205,116 @@ function buildUnstableRuneMesh(element) {
   return { root, body, crystalGroup, orbitRing, auraRing, auraMat, scorch, hpBg, hpFill };
 }
 
+const FLUX_ELEMENTS = ['fire', 'ice', 'poison', 'thunder'];
+const FLUX_PALETTES = {
+  fire: { main: 0xff6224, em: 0xff3b00, ring: 0xffb740, label: '🔥 ¡FLUJO ÍGNEO!' },
+  ice: { main: 0x7ef5ff, em: 0x26c6ff, ring: 0xd6fbff, label: '❄️ ¡FLUJO GLACIAL!' },
+  poison: { main: 0x56f07a, em: 0x1fc44d, ring: 0xb75cff, label: '☠️ ¡FLUJO TÓXICO!' },
+  thunder: { main: 0x4ceeff, em: 0xffe57f, ring: 0xffe57f, label: '⚡ ¡FLUJO VOLTAICO!' },
+};
+
+function buildRuneCatalystPillarMesh() {
+  const root = new THREE.Group();
+  const baseGeo = cachedGeometry('trap_catalyst_pillar_base_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x222036, p: [0, 0.22, 0], s: [0.68, 0.44, 0.68] },
+      { g: PRIM.cyl(8), c: 0xd9a84e, p: [0, 0.48, 0], s: [0.56, 0.12, 0.56] },
+      { g: PRIM.cyl(6), c: 0x2e2a4a, p: [0, 1.06, 0], s: [0.38, 1.08, 0.38] },
+      { g: PRIM.cyl(6), c: 0xd9a84e, p: [0, 1.62, 0], s: [0.46, 0.14, 0.46] },
+      // 4 brass tuning fins around shaft
+      { g: PRIM.box(), c: 0xf4cc6e, p: [0.36, 1.04, 0], s: [0.1, 0.68, 0.14] },
+      { g: PRIM.box(), c: 0xf4cc6e, p: [-0.36, 1.04, 0], s: [0.1, 0.68, 0.14] },
+      { g: PRIM.box(), c: 0xf4cc6e, p: [0, 1.04, 0.36], s: [0.14, 0.68, 0.1] },
+      { g: PRIM.box(), c: 0xf4cc6e, p: [0, 1.04, -0.36], s: [0.14, 0.68, 0.1] },
+    ])
+  );
+  const pillarMesh = addOutline(new THREE.Mesh(baseGeo, createVertexToonMat(0x1f1930, 0.15)), 0.042, INK_HEX);
+
+  const prismGroup = new THREE.Group();
+  prismGroup.position.set(0, 2.22, 0);
+  const prismMat = createToonMat(0x52f2c8, 0x35d49f, 0.55);
+  const prismMesh = addOutline(new THREE.Mesh(PRIM.octa(), prismMat), 0.042, INK_HEX);
+  prismMesh.scale.set(0.46, 0.78, 0.46);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xf4cc6e });
+  const haloRing = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 5, 14), haloMat), 0.024, INK_HEX);
+  haloRing.rotation.x = Math.PI / 2.6;
+  prismGroup.add(prismMesh, haloRing);
+
+  // Outer 5.5m catalyst reach indicator ring (shows which Unstable Runes will chain-detonate!)
+  const reachMat = new THREE.MeshBasicMaterial({
+    color: 0x52f2c8,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const reachRing = new THREE.Mesh(new THREE.RingGeometry(5.32, 5.5, 32), reachMat);
+  reachRing.rotation.x = -Math.PI / 2;
+  reachRing.position.y = 0.06;
+
+  // Inner pulse fill disc that expands during windup
+  const pulseFillMat = new THREE.MeshBasicMaterial({
+    color: 0xf4cc6e,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pulseFill = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), pulseFillMat);
+  pulseFill.rotation.x = -Math.PI / 2;
+  pulseFill.position.y = 0.08;
+
+  const { hpBg, hpFill } = createTrapHpBar(2.96);
+  root.add(pillarMesh, prismGroup, reachRing, pulseFill, hpBg);
+  return { root, prismGroup, prismMat, haloRing, reachRing, reachMat, pulseFill, pulseFillMat, hpBg, hpFill };
+}
+
+function buildElementalFluxRiftMesh() {
+  const root = new THREE.Group();
+  const frameGeo = cachedGeometry('trap_flux_rift_frame_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8), c: 0x1a172b, p: [0, 0.05, 0], s: [0.96, 0.1, 0.96] },
+      { g: PRIM.cyl(8), c: 0x2e2847, p: [0, 0.09, 0], s: [0.84, 0.06, 0.84] },
+      // 4 brass elemental notches N/S/E/W
+      { g: PRIM.box(), c: 0xd9a84e, p: [0.78, 0.14, 0], s: [0.24, 0.12, 0.16] },
+      { g: PRIM.box(), c: 0xd9a84e, p: [-0.78, 0.14, 0], s: [0.24, 0.12, 0.16] },
+      { g: PRIM.box(), c: 0xd9a84e, p: [0, 0.14, 0.78], s: [0.16, 0.12, 0.24] },
+      { g: PRIM.box(), c: 0xd9a84e, p: [0, 0.14, -0.78], s: [0.16, 0.12, 0.24] },
+    ])
+  );
+  const frameMesh = addOutline(new THREE.Mesh(frameGeo, createVertexToonMat(0x161224, 0.12)), 0.035, INK_HEX);
+
+  const coreMat = createToonMat(0xff6224, 0xff3b00, 0.65);
+  const coreCrystal = addOutline(new THREE.Mesh(PRIM.octa(), coreMat), 0.036, INK_HEX);
+  coreCrystal.position.set(0, 0.36, 0);
+  coreCrystal.scale.set(0.36, 0.56, 0.36);
+
+  const outerRimMat = new THREE.MeshBasicMaterial({
+    color: 0xffb740,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const outerRim = new THREE.Mesh(new THREE.RingGeometry(2.38, 2.56, 24), outerRimMat);
+  outerRim.rotation.x = -Math.PI / 2;
+  outerRim.position.y = 0.07;
+
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: 0xff6224,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const fillDisc = new THREE.Mesh(new THREE.CircleGeometry(2.45, 24), fillMat);
+  fillDisc.rotation.x = -Math.PI / 2;
+  fillDisc.position.y = 0.06;
+
+  root.add(frameMesh, coreCrystal, outerRim, fillDisc);
+  return { root, coreCrystal, coreMat, outerRim, outerRimMat, fillDisc, fillMat };
+}
+
 // ==================== TRAP MANAGER ====================
 
 export class TrapManager {
@@ -1403,10 +1534,14 @@ export class TrapManager {
     };
 
     if (roomNode.type === ROOM_TYPES.BOSS) {
-      // Boss Arena: 2 signature biome traps + 1 tactical Unstable Rune (+ extraTraps at Torment II/IV/V)
+      // Boss Arena: 2 signature biome traps + tactical Unstable Runes (+ extraTraps at Torment II/IV/V)
       placeByType(biomeTraps[0]);
       placeByType(biomeTraps[1]);
       placeByType(pickRandom(UNSTABLE_RUNE_TYPES));
+      if (biomeIndex >= 3) {
+        // Tier 4 Crucible Boss/Miniboss arenas start with 2 Unstable Runes for immediate chain tactics!
+        placeByType(pickRandom(UNSTABLE_RUNE_TYPES), 2.5);
+      }
       for (let e = 0; e < Math.min(2, extraTraps); e++) {
         placeByType(e % 2 === 0 ? pickRandom(generalTraps) : pickRandom(biomeTraps));
       }
@@ -1414,7 +1549,7 @@ export class TrapManager {
     }
 
     if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
-      // Cámara de Élites: dense trap gauntlet combining biome traps, classic traps & 2 Unstable Runes!
+      // Cámara de Élites: dense trap gauntlet combining biome traps, classic traps & Unstable Runes!
       const denseList = [
         biomeTraps[0],
         biomeTraps[1],
@@ -1423,7 +1558,9 @@ export class TrapManager {
         pickRandom(UNSTABLE_RUNE_TYPES),
         pickRandom(UNSTABLE_RUNE_TYPES),
       ];
-      if (biomeIndex >= 1 || Math.random() < 0.65) {
+      if (biomeIndex >= 3) {
+        denseList.push(pickRandom(UNSTABLE_RUNE_TYPES), pickRandom(UNSTABLE_RUNE_TYPES));
+      } else if (biomeIndex >= 1 || Math.random() < 0.65) {
         denseList.push(pickRandom([...generalTraps, ...biomeTraps]));
       }
       for (let e = 0; e < extraTraps; e++) {
@@ -1435,14 +1572,24 @@ export class TrapManager {
       return specs;
     }
 
-    // Combat / Portal Room: 3 to 5 traps mixing BOTH biome traps + general traps + guaranteed Unstable Rune!
-    const desiredList = [
-      biomeTraps[0],
-      biomeTraps[1],
-      pickRandom(UNSTABLE_RUNE_TYPES),
-      pickRandom(generalTraps),
-    ];
-    if (biomeIndex >= 1 || Math.random() < 0.55) {
+    // Combat / Portal Room: Tier 4 Crucible deploys BOTH signature traps + 3–4 Unstable Runes!
+    const desiredList =
+      biomeIndex >= 3
+        ? [
+            biomeTraps[0],
+            biomeTraps[1],
+            UNSTABLE_RUNE_TYPES[randInt(0, 3)],
+            UNSTABLE_RUNE_TYPES[randInt(0, 3)],
+            UNSTABLE_RUNE_TYPES[randInt(0, 3)],
+            Math.random() < 0.65 ? pickRandom(UNSTABLE_RUNE_TYPES) : pickRandom(biomeTraps),
+          ]
+        : [
+            biomeTraps[0],
+            biomeTraps[1],
+            pickRandom(UNSTABLE_RUNE_TYPES),
+            pickRandom(generalTraps),
+          ];
+    if (biomeIndex < 3 && (biomeIndex >= 1 || Math.random() < 0.55)) {
       desiredList.push(Math.random() < 0.5 ? pickRandom(biomeTraps) : pickRandom(generalTraps));
     }
     for (let e = 0; e < extraTraps; e++) {
@@ -1450,7 +1597,7 @@ export class TrapManager {
     }
 
     for (const type of desiredList) {
-      placeByType(type);
+      placeByType(type, biomeIndex >= 3 ? 2.45 : 3.0);
     }
     return specs;
   }
@@ -1460,6 +1607,8 @@ export class TrapManager {
     if (!def) return null;
 
     const maxHp = def.baseHp ? Math.round(def.baseHp * (1 + biomeIndex * 0.25)) : 0;
+    const initialFluxIdx =
+      spec.fluxIndex !== undefined ? spec.fluxIndex % FLUX_ELEMENTS.length : Math.floor(Math.random() * FLUX_ELEMENTS.length);
     const trap = {
       type: spec.type,
       def,
@@ -1483,6 +1632,8 @@ export class TrapManager {
       crossDiag: false,
       bladeOffset: 0,
       bladeDir: 1,
+      fluxIndex: initialFluxIdx,
+      fluxElement: FLUX_ELEMENTS[initialFluxIdx],
       hitSet: new Set(),
       enemyCooldowns: new Map(),
       playerCloudExposure: 0,
@@ -1510,11 +1661,21 @@ export class TrapManager {
     else if (spec.type === 'obsidian_saw') parts = buildObsidianSawMesh(trap.axis, trap.railHalfLen);
     else if (spec.type === 'dual_laser_turret') parts = buildDualLaserTurretMesh();
     else if (spec.type === 'emp_mine') parts = buildEmpMineMesh();
+    else if (spec.type === 'rune_catalyst_pillar') parts = buildRuneCatalystPillarMesh();
+    else if (spec.type === 'elemental_flux_rift') parts = buildElementalFluxRiftMesh();
     else return null;
 
     trap.parts = parts;
     trap.mesh = parts.root;
     trap.mesh.position.set(trap.x, 0, trap.z);
+
+    if (spec.type === 'elemental_flux_rift') {
+      const pal = FLUX_PALETTES[trap.fluxElement] || FLUX_PALETTES.fire;
+      parts.coreMat.color.setHex(pal.main);
+      parts.coreMat.emissive.setHex(pal.em);
+      parts.outerRimMat.color.setHex(pal.ring);
+      parts.fillMat.color.setHex(pal.main);
+    }
 
     // Restore destroyed / spent visual state cleanly
     if (!trap.alive) {
@@ -1532,6 +1693,67 @@ export class TrapManager {
     }
 
     this.roomGroup.add(trap.mesh);
+    return trap;
+  }
+
+  /**
+   * Dynamically spawns a live trap (primarily Unstable Runes planted by Tier 4 bosses/minibosses)
+   * safely clamped inside the dungeon floor and keeping a minimum gap from the player.
+   */
+  spawnLiveTrap(type, x, z, dungeon, biomeIndex = this.biomeIndex, game = null, minPlayerDist = 1.65) {
+    if (!TRAP_DEFS[type] || !dungeon) return null;
+    // Cap active unstable runes in a boss arena so screens stay readable and responsive
+    const livingUnstable = this.traps.filter((t) => t.alive && t.type.startsWith('unstable_')).length;
+    if (type.startsWith('unstable_') && livingUnstable >= 7) return null;
+
+    const halfW = ((dungeon.cols - 4) * TILE_SIZE) / 2;
+    const halfH = ((dungeon.rows - 4) * TILE_SIZE) / 2;
+    let tx = Math.max(-halfW, Math.min(halfW, x));
+    let tz = Math.max(-halfH, Math.min(halfH, z));
+
+    // Nudge away from player if too close, then resolve cleanly out of walls/pits/crates
+    const player = game?.player;
+    if (player && dist2D(tx, tz, player.x, player.z) < minPlayerDist) {
+      const ang = angleBetween(player.x, player.z, tx, tz) || Math.random() * Math.PI * 2;
+      tx = Math.max(-halfW, Math.min(halfW, player.x + Math.cos(ang) * (minPlayerDist + 0.5)));
+      tz = Math.max(-halfH, Math.min(halfH, player.z + Math.sin(ang) * (minPlayerDist + 0.5)));
+    }
+    const probe = { x: tx, z: tz };
+    if (dungeon.resolveEntityCollision) {
+      dungeon.resolveEntityCollision(probe, 0.72);
+      dungeon.resolveEntityCollision(probe, 0.72);
+    }
+    tx = Math.max(-halfW, Math.min(halfW, probe.x));
+    tz = Math.max(-halfH, Math.min(halfH, probe.z));
+
+    const spec = {
+      type,
+      x: tx,
+      z: tz,
+      phase: Math.random() * Math.PI * 2,
+      alive: true,
+      spent: false,
+    };
+    const trap = this._instantiateTrap(spec, biomeIndex, false);
+    if (!trap) return null;
+    trap.spawnWarmup = 0.45;
+    trap.mesh.scale.setScalar(0.3);
+    this.traps.push(trap);
+
+    if (game) {
+      const fxCol =
+        type === 'unstable_fire_rune'
+          ? 0xff5a36
+          : type === 'unstable_ice_rune'
+          ? 0x7ef5ff
+          : type === 'unstable_poison_rune'
+          ? 0x56f07a
+          : type === 'unstable_thunder_rune'
+          ? 0x4ceeff
+          : 0x52f2c8;
+      game.combat.spawnShockwave(tx, tz, 1.75, fxCol, 0.34);
+      game.combat.spawnParticles(tx, 0.55, tz, fxCol, 8, 4.4, 0.85);
+    }
     return trap;
   }
 
@@ -1694,6 +1916,8 @@ export class TrapManager {
             ? 0x56f07a
             : type === 'explosive_rune' || type === 'unstable_fire_rune'
             ? 0xff5a36
+            : type === 'rune_catalyst_pillar'
+            ? 0x52f2c8
             : 0xffb740;
         game.combat.spawnShockwave(trap.x, trap.z, 2.1, fxCol, 0.42);
         game.combat.spawnParticles(trap.x, 0.7, trap.z, fxCol, 10, 5.0, 1.0);
@@ -1735,6 +1959,11 @@ export class TrapManager {
       p.headMat.emissive.setHex(0x000000);
     } else if (trap.type === 'obsidian_saw') {
       trap.state = 'parked';
+    } else if (trap.type === 'rune_catalyst_pillar') {
+      p.pulseFillMat.opacity = 0;
+      p.reachMat.opacity = 0.08;
+      p.prismMat.color.setHex(0x636c7a);
+      p.prismMat.emissive.setHex(0x000000);
     }
   }
 
@@ -2049,6 +2278,12 @@ export class TrapManager {
           break;
         case 'emp_mine':
           this._updateEmpMine(tr, dt, time, player, targets, game);
+          break;
+        case 'rune_catalyst_pillar':
+          this._updateRuneCatalystPillar(tr, dt, time, player, targets, game);
+          break;
+        case 'elemental_flux_rift':
+          this._updateElementalFluxRift(tr, dt, time, player, targets, game);
           break;
       }
     }
@@ -2959,6 +3194,149 @@ export class TrapManager {
       p.core.position.y = 0.28 + blink * 0.14;
       if (tr.timer <= 0) {
         this._detonateEmpMine(tr, game);
+      }
+    }
+  }
+
+  /**
+   * Tier 4 Signature Trap #1 — Pilar Catalizador de Runas:
+   * Emits a periodic 5.5m prismatic catalyst pulse that AUTOMATICALLY detonates any
+   * living Unstable Runes within reach (chain-reacting the room!), and blasts close targets (2.1m).
+   */
+  _updateRuneCatalystPillar(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    const isWindup = tr.state === 'windup';
+    p.prismGroup.rotation.y += dt * (isWindup ? 7.5 : 2.1);
+    p.haloRing.rotation.z += dt * (isWindup ? 8.2 : 2.4);
+    p.prismGroup.position.y = 2.22 + Math.sin(time * (isWindup ? 14 : 3.2) + tr.phase) * 0.1;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.pulseFillMat.opacity = 0;
+      p.reachMat.opacity = 0.14 + Math.sin(time * 3.4 + tr.phase) * 0.06;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.85;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.85);
+      p.pulseFillMat.opacity = 0.2 + prog * 0.45;
+      p.pulseFill.scale.setScalar(0.35 + prog * 0.7);
+      p.reachMat.opacity = 0.25 + prog * 0.55;
+      if (tr.timer <= 0) {
+        // Trigger catalyst wave: detonate ALL living Unstable Runes within 5.5m!
+        const reachR = 5.5;
+        const closeR = 2.15;
+        game.combat.spawnShockwave(tr.x, tr.z, reachR, 0x52f2c8, 0.48);
+        game.combat.spawnShockwave(tr.x, tr.z, closeR, 0xf4cc6e, 0.34);
+        game.combat.spawnParticles(tr.x, 1.4, tr.z, 0x52f2c8, 16, 7.2, 1.0);
+        game.sound.playZap();
+
+        let detonatedCount = 0;
+        const snapshot = [...this.traps];
+        for (const other of snapshot) {
+          if (!other.alive || other === tr) continue;
+          if (!other.type.startsWith('unstable_')) continue;
+          if (dist2D(tr.x, tr.z, other.x, other.z) <= reachR + 0.35) {
+            this.damageTrap(other, 999, game);
+            detonatedCount++;
+          }
+        }
+        if (detonatedCount > 0) {
+          game.spawnFloatingText(tr.x, 2.6, tr.z, `⚗️ ¡CATÁLISIS x${detonatedCount}!`, 'info');
+        }
+
+        // Close shock pulse damages & pushes entities hugging the pillar
+        if (player.alive && !player.leapState && dist2D(tr.x, tr.z, player.x, player.z) <= closeR + player.radius * 0.5) {
+          player.takeHit(game, true);
+          const ang = angleBetween(tr.x, tr.z, player.x, player.z);
+          player.x += Math.cos(ang) * 0.8;
+          player.z += Math.sin(ang) * 0.8;
+        }
+        this._hurtClonesInRadius(tr.x, tr.z, closeR, game);
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= closeR + t.radius) {
+            this._hurtEnemy(t, 26, game, 0x52f2c8, tr.x, tr.z);
+          }
+        }
+
+        tr.state = 'idle';
+        tr.timer = 2.65;
+        p.pulseFillMat.opacity = 0;
+        p.pulseFill.scale.setScalar(1);
+      }
+    }
+  }
+
+  /**
+   * Tier 4 Signature Trap #2 — Fisura de Flujo Elemental:
+   * Continuously rotates through all 4 Unstable Rune elements (Fire → Ice → Poison → Thunder),
+   * telegraphing the active element color before erupting in a 2.55m blast with full status effects!
+   */
+  _updateElementalFluxRift(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    const pal = FLUX_PALETTES[tr.fluxElement] || FLUX_PALETTES.fire;
+    p.coreCrystal.rotation.y += dt * (tr.state === 'windup' ? 9.5 : 2.6);
+    p.coreCrystal.position.y = 0.36 + Math.sin(time * (tr.state === 'windup' ? 16 : 4.2) + tr.phase) * 0.08;
+
+    if (tr.state === 'idle') {
+      tr.timer -= dt;
+      p.fillMat.opacity = 0;
+      p.outerRimMat.opacity = 0.28 + Math.sin(time * 4.2 + tr.phase) * 0.14;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.95;
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.95);
+      p.fillMat.opacity = 0.16 + prog * 0.48;
+      p.fillDisc.scale.setScalar(0.25 + prog * 0.78);
+      p.outerRimMat.opacity = 0.55 + Math.abs(Math.sin(time * 24)) * 0.45;
+      if (tr.timer <= 0) {
+        const blastR = 2.55;
+        const elem = tr.fluxElement;
+        game.combat.spawnShockwave(tr.x, tr.z, blastR, pal.main, 0.42);
+        game.combat.spawnParticles(tr.x, 0.65, tr.z, pal.main, 16, 6.2, 0.95);
+        if (elem === 'thunder') game.sound.playZap();
+        else game.sound.playExplosion(false);
+
+        const applyStatus = (ent) => {
+          if (!ent || !ent.alive) return;
+          if (elem === 'fire' && ent.applyBurn) ent.applyBurn(3.2, game);
+          else if (elem === 'ice' && ent.applyFrost) ent.applyFrost(2, {}, game);
+          else if (elem === 'poison' && ent.applyPoison) ent.applyPoison(6.0, game);
+          else if (elem === 'thunder' && ent.applyShock) ent.applyShock(2, {}, game);
+        };
+
+        if (player.alive && !player.leapState && dist2D(tr.x, tr.z, player.x, player.z) <= blastR + player.radius * 0.45) {
+          const res = player.takeHit(game, true);
+          if (res.type !== 'ignored') applyStatus(player);
+        }
+        this._hurtClonesInRadius(tr.x, tr.z, blastR, game, (c) => applyStatus(c));
+        for (const t of targets) {
+          if (dist2D(tr.x, tr.z, t.x, t.z) <= blastR + t.radius * 0.5) {
+            this._hurtEnemy(t, 34, game, pal.main, tr.x, tr.z);
+            applyStatus(t);
+          }
+        }
+
+        // Rotate to the next element for the next cycle!
+        tr.fluxIndex = (tr.fluxIndex + 1) % FLUX_ELEMENTS.length;
+        tr.fluxElement = FLUX_ELEMENTS[tr.fluxIndex];
+        const nextPal = FLUX_PALETTES[tr.fluxElement];
+        p.coreMat.color.setHex(nextPal.main);
+        p.coreMat.emissive.setHex(nextPal.em);
+        p.outerRimMat.color.setHex(nextPal.ring);
+        p.fillMat.color.setHex(nextPal.main);
+
+        tr.state = 'idle';
+        tr.timer = 2.15;
+        p.fillMat.opacity = 0;
+        p.fillDisc.scale.setScalar(1);
       }
     }
   }

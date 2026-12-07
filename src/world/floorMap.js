@@ -1,7 +1,7 @@
 // Procedural Multi-Room Dungeon Floor Generator (Connected Graph + Fog of War + Room Persistence)
 // Each Biome has 3 Levels: X-1, X-2 (5-6 random rooms + Portal), and X-3 (4-5 random rooms + Boss Arena).
 
-import { ROOM_TYPES, LEVELS_PER_BIOME } from '../core/constants.js';
+import { ROOM_TYPES, LEVELS_PER_BIOME, TIER4_BIOME_INDEX } from '../core/constants.js';
 import { randInt, pickRandom } from '../core/math.js';
 
 const DIR_DELTAS = [
@@ -14,7 +14,7 @@ const DIR_DELTAS = [
 export class FloorMap {
   constructor() {
     this.biomeIndex = 0;
-    this.levelIndex = 0; // 0, 1, 2 (0 & 1 = portal floors, 2 = boss floor)
+    this.levelIndex = 0; // 0, 1, 2 (0 & 1 = portal floors, 2 = boss floor; Tier 4 has minibosses on 0 & 1 + boss on 2)
     this.isBossLevel = false;
     this.rooms = new Map(); // key "gx,gy" -> roomNode
     this.startKey = '0,0';
@@ -28,7 +28,7 @@ export class FloorMap {
   generate(biomeIndex, levelIndex) {
     this.biomeIndex = biomeIndex;
     this.levelIndex = levelIndex;
-    this.isBossLevel = levelIndex === LEVELS_PER_BIOME - 1;
+    this.isBossLevel = levelIndex === LEVELS_PER_BIOME - 1 || biomeIndex === TIER4_BIOME_INDEX;
     this.rooms.clear();
 
     const targetRoomCount = this.isBossLevel ? randInt(7, 9) : randInt(8, 10);

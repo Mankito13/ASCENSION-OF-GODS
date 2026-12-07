@@ -15,9 +15,9 @@
 | Carpeta | Módulos | Responsabilidad |
 |---|---|---|
 | `core/` | `constants.js`, `game.js`, `geometry.js`, `input.js`, `math.js`, `pool.js`, `storage.js`, `textures.js` | Configuración global, máquina de estados y bucle fijo (`60 Hz`), fusión de geometrías low-poly, controles ratón/teclado/táctil, utilidades matemáticas, *object pooling*, guardado `localStorage` y texturas procedurales. |
-| `data/` | `gods.js`, `weapons.js`, `enemies.js`, `blessings.js` | Definiciones de datos puros: curvas de los **8 dioses** y Ascensión Suprema, catálogo de armas (8 iniciales + 64 de cofre), 48 enemigos/6 jefes y 12 bendiciones. |
-| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js`, `statusEffects.js` | Constructores de modelos 3D low-poly (incluyendo clones de sombra de Nyxario y Runas Forjadas de Alchemion), entidad jugador (movimiento, doble apuntado, habilidades, pasivas), combate con *pooling*, IA de enemigos/clones, jefes de 3 fases y sistema unificado de 4 Estados Elementales. |
-| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `sanctuary.js` | Paletas de los 6 biomas, grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de **19 trampas** (incluyendo las 4 Runas Inestables elementales) y diorama 3D del Santuario del Olimpo. |
+| `data/` | `gods.js`, `weapons.js`, `enemies.js`, `blessings.js` | Definiciones de datos puros: curvas de los **8 dioses** (7 iniciales + **Alchemion** desbloqueable en Tier 4) y Ascensión Suprema, catálogo de armas (8 iniciales + 64 de cofre), **56 enemigos / 9 jefes y minijefes** y 12 bendiciones. |
+| `entities/` | `models.js`, `player.js`, `combat.js`, `enemiesAI.js`, `bossAI.js`, `statusEffects.js` | Constructores de modelos 3D low-poly (incluyendo clones de sombra de Nyxario, Runas Forjadas de Alchemion y doble portal `victory`/`tier4`), entidad jugador (movimiento, doble apuntado, habilidades, pasivas), combate con *pooling*, IA de enemigos/clones, jefes/minijefes multifase y sistema unificado de 4 Estados Elementales. |
+| `world/` | `biomes.js`, `floorMap.js`, `dungeon.js`, `traps.js`, `sanctuary.js` | Paletas de los **7 biomas** (6 en Pisos 1–3 + Bioma Secreto Tier 4 *El Crisol Fracturado*), grafo de salas conectadas, construcción de arenas y persistencia de salas, sistema de **21 trampas** (7 generales incluyendo las 4 Runas Inestables + 2 exclusivas por bioma) y diorama 3D del Santuario del Olimpo. |
 | `ui/` | `screens.js`, `hud.js`, `touchControls.js` | Pantallas de título/Santuario, modales de cofres/pausa/victoria, HUD en partida con minimapa con niebla de guerra y controles táctiles virtuales. |
 | `audio/` | `soundEngine.js` | Síntesis Web Audio API (SFX de armas, impactos, habilidades, trampas y secuenciador musical dinámico por estado). |
 
@@ -103,8 +103,9 @@ Clave: `ascension_of_gods_save_v1`
     "nyxario":   { "level": 1, "weaponUpgraded": false, "ascended": false },
     "alchemion": { "level": 1, "weaponUpgraded": false, "ascended": false }
   },
+  "progression": { "normalCleared": false, "hardCleared": false, "tier4Cleared": false, "alchemionUnlocked": false },
   "stats": { "runsPlayed": 0, "victories": 0, "bossesDefeated": 0, "enemiesSlain": 0, "bestTowerFloor": 0, "highestTormentVictory": 0 }
 }
 ```
 
-La hidratación en `SaveManager.load()` valida de forma segura partidas antiguas aplicando los invariantes `level ∈ [1..5]`, `weaponUpgraded ⇒ level >= 5` y `ascended ⇒ weaponUpgraded`.
+La hidratación en `SaveManager.load()` valida de forma segura partidas antiguas aplicando los invariantes `level ∈ [1..5]`, `weaponUpgraded ⇒ level >= 5`, `ascended ⇒ weaponUpgraded`, y vuelve automáticamente a `selectedGod = "kronar"` si `alchemion` aún está bloqueado (`!progression.alchemionUnlocked`).

@@ -181,6 +181,7 @@ export const UPGRADE_COSTS = {
 
 export const LEVELS_PER_BIOME = 3; // e.g. 1-1, 1-2 (exploration + Portal), 1-3 (exploration + Boss)
 export const TOTAL_BIOMES = 3;
+export const TIER4_BIOME_INDEX = 3; // Secret Tier 4 Biome (4-1, 4-2 Minibosses + 4-3 Final Boss)
 
 export const ROOM_TYPES = {
   START: 'start',

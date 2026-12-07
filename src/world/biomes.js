@@ -322,20 +322,85 @@ export const ALL_BIOMES = [
       { id: 'cyber_elite_leaper', weight: 9 },
     ],
   },
+
+  // ==================== PISO 4 (TIER 4 SECRETO) — EL CRISOL FRACTURADO ====================
+  {
+    id: 'unstable_crucible',
+    index: 3,
+    tierIndex: 3,
+    isTier4: true,
+    name: 'EL CRISOL FRACTURADO',
+    shortName: 'Crisol Fracturado',
+    bossId: 'boss_prisma_alchemos',
+    minibossIds: ['miniboss_ignis_glacies', 'miniboss_veno_volt'],
+    signatureTraps: ['rune_catalyst_pillar', 'elemental_flux_rift'],
+    waveDestructibleTraps: [
+      'rune_catalyst_pillar',
+      'unstable_fire_rune',
+      'unstable_ice_rune',
+      'unstable_poison_rune',
+      'unstable_thunder_rune',
+    ],
+    totemPalette: { stone: 0x3a4f54, dark: 0x19262c, accent: 0x3ef0be },
+    skyHex: 0x0f1c24,
+    fogHex: 0x0f1c24,
+    ambientHex: 0xe6fff7,
+    hemiGroundHex: 0x3d665b,
+    sunHex: 0xfff4d4,
+    // Obsidian-slate alchemical floor inlaid with emerald seams & Philosopher's gold diamonds
+    floorBase: '#2c3c47',
+    floorAccent: '#25343e',
+    floorGrout: '#1d7567',
+    floorDiamond: '#e8b648',
+    // Ancient jade-obsidian beveled sanctuary walls trimmed with alchemical brass-gold
+    wallTopHex: 0x2c5953,
+    wallSideHex: 0x1b3738,
+    wallTrimHex: 0xe8b648,
+    wallTop: '#2c5953',
+    wallBrick: '#1b3738',
+    wallTrim: '#e8b648',
+    cliffTopHex: 0x214542,
+    cliffSideHex: 0x112529,
+    // Iridescent unstable alchemical aether trench (emerald-turquoise + violet shimmer + gold sparkles)
+    hazardLabel: 'Éter Inestable',
+    hazardA: '#1ec4a4',
+    hazardB: '#9e52ff',
+    hazardHi: 'rgba(255, 240, 175, 0.92)',
+    hazardEmissive: 0x176961,
+    hazardRimHex: 0xd9a841,
+    // Prismatic crystalline cover clusters (emerald, amethyst, philosopher's gold)
+    bushColor: 0x3ef0be,
+    bushShades: [0x26b394, 0x9e52ff, 0xffd15c],
+    enemyCountRange: [8, 11],
+    enemyPool: [
+      { id: 'crucible_melee', weight: 15 },
+      { id: 'crucible_archer', weight: 14 },
+      { id: 'crucible_thrower', weight: 13 },
+      { id: 'crucible_leaper', weight: 14 },
+      { id: 'crucible_elite_melee', weight: 11 },
+      { id: 'crucible_elite_caster', weight: 11 },
+      { id: 'crucible_elite_thrower', weight: 11 },
+      { id: 'crucible_elite_leaper', weight: 11 },
+    ],
+  },
 ];
 
-// Grouped by Floor Tier (0 = Piso 1, 1 = Piso 2, 2 = Piso 3)
+// Standard 3-tier routes (0 = Piso 1, 1 = Piso 2, 2 = Piso 3)
 export const BIOME_TIERS = [
   ALL_BIOMES.filter((b) => b.tierIndex === 0),
   ALL_BIOMES.filter((b) => b.tierIndex === 1),
   ALL_BIOMES.filter((b) => b.tierIndex === 2),
 ];
 
-// Active 3-tier route for the current run / current Infinite Tower cycle (mutated in-place by rollRunBiomes)
+// Tier 4 Secret Biome category (unlocked after clearing both Normal & Hard Campaign)
+export const TIER4_BIOMES = ALL_BIOMES.filter((b) => b.tierIndex === 3);
+
+// Active route for the current run / Infinite Tower cycle (0..2 rolled dynamically; 3 = Tier 4 Secret Biome!)
 export const BIOMES = [
   BIOME_TIERS[0][0],
   BIOME_TIERS[1][0],
   BIOME_TIERS[2][0],
+  TIER4_BIOMES[0],
 ];
 
 export function getBiomeById(id) {
@@ -343,8 +408,8 @@ export function getBiomeById(id) {
 }
 
 /**
- * Randomly selects 1 biome for each Floor Tier (2 x 2 x 2 = 8 possible routes)
- * and updates the active `BIOMES` array in-place.
+ * Randomly selects 1 biome for each standard Floor Tier (2 x 2 x 2 = 8 possible routes)
+ * and rolls the active Tier 4 biome at slot 3. Updates the active `BIOMES` array in-place.
  */
 export function rollRunBiomes() {
   for (let tier = 0; tier < BIOME_TIERS.length; tier++) {
@@ -352,11 +417,14 @@ export function rollRunBiomes() {
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     BIOMES[tier] = chosen;
   }
-  return BIOMES.map((b) => b.id);
+  if (TIER4_BIOMES.length > 0) {
+    BIOMES[3] = TIER4_BIOMES[Math.floor(Math.random() * TIER4_BIOMES.length)];
+  }
+  return BIOMES.slice(0, 3).map((b) => b.id);
 }
 
 /**
- * Explicitly assigns the active biomes for Tiers 0..2 by biome ID (useful for deterministic QA & previews).
+ * Explicitly assigns the active biomes for Tiers 0..3 by biome ID (useful for deterministic QA & previews).
  */
 export function setRunBiomes(biomeIds = []) {
   for (let tier = 0; tier < BIOME_TIERS.length; tier++) {
@@ -365,12 +433,16 @@ export function setRunBiomes(biomeIds = []) {
     const found = getBiomeById(id);
     if (found) BIOMES[tier] = found;
   }
+  if (biomeIds[3]) {
+    const t4 = getBiomeById(biomeIds[3]);
+    if (t4) BIOMES[3] = t4;
+  }
   return BIOMES.map((b) => b.id);
 }
 
 /**
- * Resolves either a floor tier index (0, 1, 2 -> active rolled biome for that tier)
- * or a direct string biome ID (e.g. 'boreas_peaks', 'soul_necropolis', 'cyber_nexus').
+ * Resolves either a floor tier index (0, 1, 2 -> standard rolled biome; 3 -> Tier 4 Secret Biome)
+ * or a direct string biome ID (e.g. 'boreas_peaks', 'soul_necropolis', 'cyber_nexus', 'unstable_crucible').
  */
 export function getBiome(indexOrId) {
   if (typeof indexOrId === 'string') {
