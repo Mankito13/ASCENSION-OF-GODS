@@ -350,6 +350,38 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.cone(4), c: violet, p: [0.28, 0.04, 0.86], r: [Math.PI / 2, Math.PI / 4, -0.32], s: [0.16, 0.44, 0.11] },
     ];
     g.add(buildPartMesh(parts, 0.038, true, 0x2ce8c2, 0.24));
+  } else if (weaponId === 'starter_alchemion_lv5') {
+    // EVOLVED Nv.5 ALCHEMION — Crisol Filosofal +★: gilded crucible emitter + Philosopher's Stone + 4 elemental gems!
+    const emerald = 0x26b394;
+    const brass = 0xd99b2e;
+    const parts = [
+      // Gilded crucible chassis & handle
+      { g: PRIM.cyl(6), c: DARK_NAVY_HEX, p: [0, 0, 0.16], r: [Math.PI / 2, 0, 0], s: [0.26, 0.40, 0.26] },
+      { g: PRIM.cyl(8, 0.36, 0.28), c: brass, p: [0, 0.04, 0.56], r: [Math.PI / 2, 0, 0], s: [0.46, 0.44, 0.46] },
+      { g: PRIM.cyl(8, 0.44, 0.36), c: brightGold, p: [0, 0.04, 0.86], r: [Math.PI / 2, 0, 0], s: [0.54, 0.24, 0.54] },
+      // Levitating Philosopher's Stone prism + dual golden transmutation rings
+      { g: PRIM.octa(), c: 0xffd15c, p: [0, 0.06, 1.16], s: [0.34, 0.38, 0.34] },
+      { g: PRIM.torus(10, 0.10), c: emerald, p: [0, 0.06, 1.06], r: [0.3, 0, 0], s: [0.58, 0.58, 0.58] },
+      // 4 Elemental Rune Micro-Crystals framing the crucible mouth (Fire, Ice, Poison, Thunder!)
+      { g: PRIM.octa(), c: 0xff5400, p: [0, 0.36, 0.96], s: [0.16, 0.18, 0.16] },
+      { g: PRIM.octa(), c: 0x7ef5ff, p: [0.34, 0.06, 0.96], s: [0.16, 0.18, 0.16] },
+      { g: PRIM.octa(), c: 0x56f07a, p: [0, -0.24, 0.96], s: [0.16, 0.18, 0.16] },
+      { g: PRIM.octa(), c: 0xffe57f, p: [-0.34, 0.06, 0.96], s: [0.16, 0.18, 0.16] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0xffd15c, 0.30));
+  } else if (weaponId === 'starter_alchemion') {
+    // BASE ALCHEMION — Vial Destilador: brass-rimmed glass distillation launcher + luminous emerald flask
+    const emerald = 0x3ef0be;
+    const brass = 0xe8b648;
+    const parts = [
+      { g: PRIM.cyl(6), c: DARK_NAVY_HEX, p: [0, -0.02, 0.18], r: [Math.PI / 2, 0, 0], s: [0.22, 0.42, 0.22] },
+      { g: PRIM.cyl(7, 0.26, 0.34), c: brass, p: [0, 0.02, 0.54], r: [Math.PI / 2, 0, 0], s: [0.40, 0.36, 0.40] },
+      // Glowing faceted alchemy bulb + pouring spout
+      { g: PRIM.dodeca(), c: emerald, p: [0, 0.06, 0.90], s: [0.44, 0.44, 0.44] },
+      { g: PRIM.torus(8, 0.10), c: brass, p: [0, 0.06, 0.90], r: [Math.PI / 2, 0, 0], s: [0.50, 0.50, 0.50] },
+      { g: PRIM.cone(6), c: 0xffe066, p: [0, 0.06, 1.20], r: [Math.PI / 2, 0, 0], s: [0.20, 0.28, 0.20] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x3ef0be, 0.24));
   } else if (weaponType === 'pistol') {
     // Pistola (`pistol`): Compact Tactical Sidearm / Revolver / Desert Eagle / Dual Gold Eagles
     const isHigh = rarity === 'epic' || rarity === 'legendary';
@@ -715,6 +747,7 @@ export function createGodModel(godId, ascended = false) {
   bodyGroup.add(leftLeg, rightLeg);
 
   let ascendedHalo = null;
+  let runeOrbGroup = null;
 
   // Chunky compact torso + left armored arm + distinct faceted mythic head (Base vs Supreme Ascended!)
   if (godId === 'kronar') {
@@ -1283,6 +1316,150 @@ export function createGodModel(godId, ascended = false) {
       const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
       bodyGroup.add(torso, head, visor);
     }
+  } else if (godId === 'alchemion') {
+    const emerald = 0x26b394;
+    const deepJade = 0x1a7f6b;
+    const slate = 0x283645;
+    const brass = 0xe8b648;
+    const amberLens = 0xffd15c;
+
+    if (ascended) {
+      // ASCENDED ALCHEMION — GRAN ARQUIMAGO DEL CRISOL: gilded emerald-gold archmage coat, Philosopher's Stone crown,
+      // glowing brass alchemist goggles, & rotating golden transmutation halo with ALL 4 Elemental Rune Crystals!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: slate, p: [0, 0.56, 0], s: [0.86, 0.34, 0.64] },
+          { g: PRIM.cyl(8, 0.44, 0.52), c: emerald, p: [0, 0.82, 0], s: [0.92, 0.46, 0.68] },
+          // Gilded belt & Philosopher's Stone chest medallion
+          { g: PRIM.box(), c: brightGold, p: [0, 0.62, 0.32], s: [0.68, 0.14, 0.12] },
+          { g: PRIM.octa(), c: 0xff5400, p: [0, 0.86, 0.37], s: [0.24, 0.32, 0.14] },
+          // Diagonal gilded bandolier vials (Fire, Ice, Poison, Thunder!)
+          { g: PRIM.cyl(6), c: 0xff6b2b, p: [-0.26, 0.90, 0.33], r: [0, 0, -0.35], s: [0.11, 0.22, 0.11] },
+          { g: PRIM.cyl(6), c: 0x7ef5ff, p: [0.26, 0.90, 0.33], r: [0, 0, 0.35], s: [0.11, 0.22, 0.11] },
+          // Gilded archmage mantle pauldrons
+          { g: PRIM.box(), c: gold, p: [-0.55, 0.96, 0], r: [0, 0, 0.30], s: [0.36, 0.24, 0.46] },
+          { g: PRIM.box(), c: gold, p: [0.55, 0.96, 0], r: [0, 0, -0.30], s: [0.36, 0.24, 0.46] },
+          { g: PRIM.octa(), c: 0x3ef0be, p: [-0.66, 1.12, 0], s: [0.18, 0.24, 0.18] },
+          { g: PRIM.octa(), c: 0x3ef0be, p: [0.66, 1.12, 0], s: [0.18, 0.24, 0.18] },
+          // Gilded back crucible tank
+          { g: PRIM.cyl(8, 0.30, 0.34), c: brass, p: [0, 0.82, -0.44], s: [0.56, 0.56, 0.44] },
+          { g: PRIM.octa(), c: 0x3ef0be, p: [0, 1.16, -0.44], s: [0.30, 0.32, 0.30] },
+          // Left armored alchemist gauntlet
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.52, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+          { g: PRIM.box(), c: gold, p: [-0.52, 0.72, 0.28], s: [0.28, 0.14, 0.12] },
+        ],
+        0.046,
+        true,
+        0x3ef0be,
+        0.16
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: deepJade, p: [0, 1.42, -0.02], s: [1.14, 1.04, 1.10] },
+          // Wide gilded archmage hat brim + tall pointed scholar cap
+          { g: PRIM.cyl(8, 0.72, 0.78), c: emerald, p: [0, 1.78, -0.04], s: [1.28, 0.14, 1.24] },
+          { g: PRIM.cyl(8, 0.54, 0.58), c: brightGold, p: [0, 1.88, -0.04], s: [0.88, 0.12, 0.88] },
+          { g: PRIM.cone(6), c: deepJade, p: [0, 2.22, -0.14], r: [-0.26, 0, 0], s: [0.68, 0.72, 0.68] },
+          // Radiant brass alchemist goggles perched on brow
+          { g: PRIM.torus(8, 0.18), c: brightGold, p: [-0.22, 1.66, 0.48], s: [0.28, 0.28, 0.26] },
+          { g: PRIM.torus(8, 0.18), c: brightGold, p: [0.22, 1.66, 0.48], s: [0.28, 0.28, 0.26] },
+          { g: PRIM.cyl(6), c: 0x3ef0be, p: [-0.22, 1.66, 0.52], r: [Math.PI / 2, 0, 0], s: [0.20, 0.08, 0.20] },
+          { g: PRIM.cyl(6), c: 0x3ef0be, p: [0.22, 1.66, 0.52], r: [Math.PI / 2, 0, 0], s: [0.20, 0.08, 0.20] },
+          // Philosopher's Stone crown crest atop the brim!
+          { g: PRIM.cone(4), c: brightGold, p: [-0.42, 2.08, 0.14], r: [0.15, 0, 0.35], s: [0.18, 0.44, 0.18] },
+          { g: PRIM.cone(4), c: brightGold, p: [0.42, 2.08, 0.14], r: [0.15, 0, -0.35], s: [0.18, 0.44, 0.18] },
+          { g: PRIM.octa(), c: 0xffd15c, p: [0, 2.26, 0.22], s: [0.30, 0.38, 0.26] },
+        ],
+        0.048,
+        true,
+        0xffe57f,
+        0.18
+      );
+      const visor = buildVisorGroup(1.36, 0.47, 0.66, 0.34);
+
+      // Rotating Alchemical Transmutation Halo carrying ALL 4 Elemental Unstable Rune Crystals!
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.50, -0.64);
+      ascendedHalo.add(
+        buildPartMesh(
+          [
+            { g: PRIM.torus(12, 0.095), c: brightGold, s: [1.62, 1.62, 1.62] },
+            { g: PRIM.torus(8, 0.05), c: 0x3ef0be, s: [1.22, 1.22, 1.22] },
+            // 4 Elemental Crystals: Fire (top), Ice (right), Poison (bottom), Thunder (left)
+            { g: PRIM.octa(), c: 0xff5400, p: [0, 0.84, 0], s: [0.28, 0.38, 0.24] },
+            { g: PRIM.octa(), c: 0x7ef5ff, p: [0.84, 0, 0], s: [0.38, 0.28, 0.24] },
+            { g: PRIM.dodeca(), c: 0x56f07a, p: [0, -0.84, 0], s: [0.30, 0.30, 0.26] },
+            { g: PRIM.octa(), c: 0xffe57f, p: [-0.84, 0, 0], s: [0.38, 0.28, 0.24] },
+          ],
+          0.036,
+          false,
+          0x3ef0be,
+          0.34
+        )
+      );
+      bodyGroup.add(torso, head, visor, ascendedHalo);
+    } else {
+      // BASE ALCHEMION — ALQUIMISTA RÚNICO: emerald-jade coat, brass goggles, chest vials, back alembic & live shoulder crystal!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: slate, p: [0, 0.56, 0], s: [0.84, 0.34, 0.62] },
+          { g: PRIM.cyl(8, 0.42, 0.50), c: emerald, p: [0, 0.80, 0], s: [0.88, 0.44, 0.64] },
+          // Brass belt & 3 colorful alchemy reagent vials across the chest
+          { g: PRIM.box(), c: brass, p: [0, 0.62, 0.30], s: [0.64, 0.12, 0.10] },
+          { g: PRIM.cyl(6), c: 0xff6b2b, p: [-0.22, 0.86, 0.32], r: [0, 0, -0.22], s: [0.10, 0.20, 0.10] },
+          { g: PRIM.cyl(6), c: 0x7ef5ff, p: [0.0, 0.88, 0.34], s: [0.10, 0.22, 0.10] },
+          { g: PRIM.cyl(6), c: 0x56f07a, p: [0.22, 0.86, 0.32], r: [0, 0, 0.22], s: [0.10, 0.20, 0.10] },
+          // Brass-trimmed scholar shoulder pads
+          { g: PRIM.box(), c: deepJade, p: [-0.50, 0.90, 0], r: [0, 0, 0.24], s: [0.30, 0.20, 0.42] },
+          { g: PRIM.box(), c: deepJade, p: [0.50, 0.90, 0], r: [0, 0, -0.24], s: [0.30, 0.20, 0.42] },
+          // Glass alembic flask pack on back
+          { g: PRIM.cyl(7, 0.26, 0.32), c: brass, p: [0, 0.78, -0.42], s: [0.50, 0.48, 0.40] },
+          { g: PRIM.dodeca(), c: 0x3ef0be, p: [0, 1.06, -0.42], s: [0.34, 0.34, 0.34] },
+          // Left hand
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.48, 0.70, 0.14], s: [0.24, 0.32, 0.30] },
+        ],
+        0.046,
+        true,
+        0x3ef0be,
+        0.10
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: deepJade, p: [0, 1.40, -0.02], s: [1.12, 1.02, 1.08] },
+          // Alchemist brimmed scholar hat + brass buckle band
+          { g: PRIM.cyl(8, 0.68, 0.74), c: emerald, p: [0, 1.74, -0.04], s: [1.20, 0.13, 1.16] },
+          { g: PRIM.cyl(8, 0.50, 0.54), c: brass, p: [0, 1.84, -0.04], s: [0.82, 0.11, 0.82] },
+          { g: PRIM.cone(6), c: deepJade, p: [0, 2.16, -0.14], r: [-0.28, 0, 0], s: [0.64, 0.66, 0.64] },
+          // Iconic brass alchemist goggles with glowing amber lenses!
+          { g: PRIM.torus(8, 0.18), c: brass, p: [-0.22, 1.64, 0.46], s: [0.27, 0.27, 0.24] },
+          { g: PRIM.torus(8, 0.18), c: brass, p: [0.22, 1.64, 0.46], s: [0.27, 0.27, 0.24] },
+          { g: PRIM.cyl(6), c: amberLens, p: [-0.22, 1.64, 0.50], r: [Math.PI / 2, 0, 0], s: [0.19, 0.08, 0.19] },
+          { g: PRIM.cyl(6), c: amberLens, p: [0.22, 1.64, 0.50], r: [Math.PI / 2, 0, 0], s: [0.19, 0.08, 0.19] },
+        ],
+        0.048,
+        true,
+        0x3ef0be,
+        0.12
+      );
+      const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
+      bodyGroup.add(torso, head, visor);
+    }
+
+    // Live floating Elemental Rune Indicator hovering over Alchemion's left shoulder!
+    // Dynamically recolored in Player._updateVisuals to show the currently loaded random Rune (🔥/❄️/☠️/⚡).
+    runeOrbGroup = new THREE.Group();
+    const crystalMat = new THREE.MeshBasicMaterial({ color: 0xff5400 });
+    const crystal = addOutline(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), crystalMat), 0.028, INK_HEX);
+    const orbRingMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+    const orbRing = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 5, 10), orbRingMat), 0.018, INK_HEX);
+    orbRing.rotation.x = Math.PI / 3;
+    runeOrbGroup.add(crystal, orbRing);
+    runeOrbGroup.position.set(-0.98, 1.48, 0.28);
+    runeOrbGroup.userData.baseY = 1.48;
+    runeOrbGroup.userData.crystalMat = crystalMat;
+    runeOrbGroup.userData.ringMat = orbRingMat;
+    runeOrbGroup.userData.ring = orbRing;
+    bodyGroup.add(runeOrbGroup);
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -1375,6 +1552,7 @@ export function createGodModel(godId, ascended = false) {
     auraRing,
     shadowBlob,
     ascendedHalo,
+    runeOrbGroup,
   };
 }
 

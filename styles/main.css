@@ -963,8 +963,8 @@ kbd {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 26px 14px;
+  gap: 12px;
+  padding: 0 22px 14px;
   pointer-events: none;
 }
 
@@ -972,23 +972,23 @@ kbd {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   pointer-events: auto;
 }
 
 .god-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 9px;
   border: 2px solid var(--ink);
   background: rgba(24, 52, 57, 0.92);
   color: #cfe4df;
   font-family: var(--font-ui);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ink);
@@ -1009,16 +1009,16 @@ kbd {
 }
 
 .god-tab-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   border: 1.5px solid var(--ink);
   flex-shrink: 0;
 }
 
 .god-tab-lv {
-  font-size: 0.66rem;
-  padding: 1px 5px;
+  font-size: 0.62rem;
+  padding: 1px 4px;
   border-radius: 5px;
   background: rgba(18, 33, 41, 0.25);
 }

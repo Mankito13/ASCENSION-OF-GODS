@@ -6,7 +6,7 @@
 
 ## 1. Sistema de progresión de un Dios
 
-Cada uno de los 7 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
+Cada uno de los 8 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
 
 ### Costes en Esencia Divina (`UPGRADE_COSTS`)
 
@@ -34,7 +34,7 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 
 ---
 
-## 3. Definición detallada de los 7 Dioses
+## 3. Definición detallada de los 8 Dioses
 
 ### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
 - **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
@@ -175,3 +175,27 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 | Nv. 4 | 5 | 5 | 225 | 7.8 m/s | +14% | 2 | 4 ♥ | 13.0 s | 75% (0 ✦) | 7.5 s |
 | Nv. 5 | 6 | 5 | 245 | 8.0 m/s | +17% | 2 | 4 ♥ | 13.5 s | 75% (0 ✦) | 7.1 s |
 | **Nv. 5 Suprema** | **7** | **7** | **290** | **8.4 m/s** | **+24%** | **2** | **5 ♥** | **15.0 s** | **75% (0 ✦)** | **6.4 s** |
+
+---
+
+### 8) ALCHEMION — *Alquimista Rúnico* (`alchemion`)
+- **Identidad visual**: estratega elemental de abrigo alquímico verde-jade (`#26b394`) con ribetes de latón dorado (`#e8b648`), bandolera con tres viales luminosos en el pecho, alambique de vidrio turquesa a la espalda, sombrero ancho de erudito, gafas brillantes de latón y un **cristal elemental flotante en el hombro (`runeOrbGroup`)** que cambia dinámicamente de color según el siguiente elemento aleatorio cargado (🔥 Naranja, ❄️ Cian, ☠️ Verde tóxico, ⚡ Amarillo-cian). En **Forma Suprema**, viste manto dorado de *Gran Arquimago del Crisol*, **Corona de Piedra Filosofal** con prisma levitante y un **halo dorsal giratorio con los 4 cristales elementales (🔥❄️☠️⚡)**.
+- **Arma inicial**: *Vial Destilador* (`type: 'projectile'`, `0 ✦`, `2.30/s` · `0.43s`, `21` dmg, `14%` crít, `13.0m`): frascos alquímicos con mini-salpicadura (`1.25m`) teñidos con el elemento cargado en el cristal de hombro que aplican el estado elemental ligero correspondiente (`🔥 Quemadura 2.4s`, `+1 ❄️ Escarcha`, `☠️ Veneno 3.5s` o `+1 ⚡ Electrocución`) y detonan tus Runas Forjadas.
+  - *Forja Nv. 5 (*Crisol Filosofal +★*, **`3 ✦`**, `2.10/s` · `0.48s`, `30` dmg, `22%` crít, `14.5m`, `pierce: 1`)*: crisol dorado con prisma filosofal y 4 gemas elementales; amplía la salpicadura a **`1.85m`** y, al golpear un objetivo que ya posea **otro estado elemental distinto**, detona una **Chispa de Transmutación** (`+45%` de daño extra en explosión elemental y **`-0.4s` de recarga** en la habilidad).
+- **Habilidad Divina — Runa Forjada** (`38 ✦`, Opción A con ciclo aleatorio): planta en el campo de batalla una **Runa Inestable Alquímica aliada** (reconocible por su aro esmeralda-oro de seguridad) del **elemento aleatorio cargado** (🔥 Fuego, ❄️ Hielo, ☠️ Veneno o ⚡ Trueno) y sortea al instante el siguiente elemento aleatorio visible tanto en el cristal del hombro como en el botón de habilidad del HUD (`Runa: Fuego/Hielo/Veneno/Trueno`). La runa **detona inmediatamente cuando recibe impacto** de cualquier ataque (disparos, melee, explosiones, láseres, rayos o proyectiles enemigos) o **estalla automáticamente** al expirar su temporizador (`5.5–6.2s`).
+  - *Nv. 4*: planta **2 Runas Forjadas simultáneas** en abanico (`±1.45m`: la 1ª del elemento cargado y la 2ª de elemento aleatorio); **detonar una runa con tus propios ataques amplifica `+35%` su daño y radio** (*¡CATALIZADA +35%!*), y la recarga desciende a **`6.5s`** (`6.2s` en Nv. 5).
+  - *Ascendido*: planta **2 Runas Supremas Sobrecargadas** con doble aro dorado (**8 pinchos de hielo** en `45°`, charco ígneo `3.6m / 7.0s`, nube tóxica `4.2m / 6.5s` o tormenta eléctrica `5.4m / 5.0s` más veloz), desencadena **Reacción en Cadena** detonando cualquier Runa Forjada o Runa Inestable salvaje en un radio de **`4.8m`**, y restaura **`+1` Escudo** al abatir un enemigo con la detonación de una runa (`1.5s` CD interno).
+- **Pasiva — Catalizador Rúnico**:
+  - **Inmunidad selectiva**: Alchemion (y sus aliados/clones) es **100% inmune a sus propias Runas Forjadas** (explosiones, pinchos, charcos de fuego, nubes venenosas y rayos de sus propias runas nunca lo dañan ni le aplican estados). Las **Runas Inestables salvajes de la mazmorra y los Saltadores Portarrunas SÍ lo afectan con normalidad**.
+  - **Sobrecarga Alquímica**: los enemigos que sufran **`2 o más` estados elementales activos** simultáneamente reciben **`+25%` de daño adicional** de Alchemion.
+  - **Resonancia Rúnica**: cada vez que detona **cualquier** Runa Inestable en la sala (propia, trampa salvaje de mazmorra o Saltador Portarrunas), Alchemion recupera **`+15 ✦` de Maná** y gana **`+18%` de velocidad de movimiento durante `2.5s`**.
+- **Ascensión Suprema — Gran Arquimago del Crisol ★**: `+1` Vida, `+2` Escudo, `+50` Maná, `+0.4 m/s` Velocidad, `+7%` Crítico, `×1.20` multiplicador adicional de daño rúnico (`×1.70` total), `-0.6s` recarga (`5.6s`), Runas Supremas Sobrecargadas, Reacción en Cadena (`4.8m`) y `+1` Escudo al matar con una runa.
+
+| Nivel | Vida | Escudo | Maná | Velocidad | Bono Crít. | Runas | Duración | Mult. Runa | Catalizador | Recarga |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nv. 1 | 5 | 4 | 170 | 7.3 m/s | +7% | 1 | 5.5 s | ×1.00 | ×1.00 | 8.2 s |
+| Nv. 2 | 5 | 5 | 185 | 7.5 m/s | +9% | 1 | 5.5 s | ×1.12 | ×1.00 | 7.9 s |
+| Nv. 3 | 6 | 5 | 200 | 7.7 m/s | +11% | 1 | 5.8 s | ×1.24 | ×1.00 | 7.5 s |
+| Nv. 4 | 6 | 6 | 220 | 7.8 m/s | +13% | 2 | 6.0 s | ×1.32 | **+35%** | 6.5 s |
+| Nv. 5 | 7 | 6 | 240 | 8.0 m/s | +15% | 2 | 6.2 s | ×1.42 | **+35%** | 6.2 s |
+| **Nv. 5 Suprema** | **8** | **8** | **290** | **8.4 m/s** | **+22%** | **2 Supremas** | **6.2 s** | **×1.70** | **+35% + Cadena** | **5.6 s** |

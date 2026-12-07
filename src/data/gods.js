@@ -305,9 +305,52 @@ export const GODS_DATA = {
       abilityCdDelta: -0.7,
     },
   },
+
+  alchemion: {
+    id: 'alchemion',
+    name: 'ALCHEMION',
+    role: 'Alquimista Rúnico',
+    icon: '⚗️',
+    accentColor: '#2bbf9f',
+    primaryHex: 0x26b394,
+    secondaryHex: 0x283645,
+    trimHex: 0xe8b648,
+    auraHex: 0x3ef0be,
+    levels: [
+      { hp: 5, shield: 4, mana: 170, speed: 7.3, critBonus: 0.07, runeCount: 1, runeLife: 5.5, runeDmgMult: 1.0, catalystBoost: 1.0, abilityCd: 8.2 },
+      { hp: 5, shield: 5, mana: 185, speed: 7.5, critBonus: 0.09, runeCount: 1, runeLife: 5.5, runeDmgMult: 1.12, catalystBoost: 1.0, abilityCd: 7.9 },
+      { hp: 6, shield: 5, mana: 200, speed: 7.7, critBonus: 0.11, runeCount: 1, runeLife: 5.8, runeDmgMult: 1.24, catalystBoost: 1.0, abilityCd: 7.5 },
+      { hp: 6, shield: 6, mana: 220, speed: 7.8, critBonus: 0.13, runeCount: 2, runeLife: 6.0, runeDmgMult: 1.32, catalystBoost: 1.35, abilityCd: 6.5 }, // Lv4 Ability Upgrade!
+      { hp: 7, shield: 6, mana: 240, speed: 8.0, critBonus: 0.15, runeCount: 2, runeLife: 6.2, runeDmgMult: 1.42, catalystBoost: 1.35, abilityCd: 6.2 },
+    ],
+    ability: {
+      name: 'Runa Forjada',
+      icon: '⚗️',
+      manaCost: 38,
+      desc: 'Planta una Runa Inestable Alquímica de elemento aleatorio (🔥/❄️/☠️/⚡) inmune para ti. Dispara a la runa para detonarla al instante (o estalla sola tras 5.5s).',
+      lv4Desc: 'Nv.4: Lanza 2 Runas simultáneas; detonarlas con tus propios ataques amplifica +35% su daño y radio, y la recarga baja a 6.5s.',
+    },
+    passive: {
+      name: 'Catalizador Rúnico',
+      desc: 'Eres inmune a tus propias Runas Forjadas (las salvajes sí te afectan). Enemigos con 2+ estados sufren +25% daño; cualquier Runa Inestable detonada te otorga +15 ✦ Maná y +18% velocidad (2.5s).',
+    },
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Crisol Filosofal +★ amplía la salpicadura y al golpear enemigos con otro estado distinto detona una Chispa de Transmutación (+45% daño extra y -0.4s recarga).',
+    ascension: {
+      title: 'Gran Arquimago del Crisol',
+      desc: 'Forma Suprema: Corona de Piedra Filosofal con 4 cristales elementales, +1 Vida, +2 Escudo, +50 Maná, +7% Crít, 2 Runas Supremas Sobrecargadas con Reacción en Cadena y +1 Escudo al matar con una runa.',
+      abilitySummary: '👑 Forma Suprema: 2 Runas Supremas Sobrecargadas (8 pinchos de hielo / zonas ampliadas), +35% al detonarlas tú, Reacción en Cadena y +1 Escudo al matar.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 50,
+      speedBonus: 0.4,
+      critBonus: 0.07,
+      runeDmgMult: 1.2,
+      abilityCdDelta: -0.6,
+    },
+  },
 };
 
-export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion', 'nyxario'];
+export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion', 'nyxario', 'alchemion'];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
   const god = GODS_DATA[godId] || GODS_DATA.kronar;
@@ -323,6 +366,9 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     baseStats.critBonus = Number((baseStats.critBonus + (asc.critBonus || 0)).toFixed(3));
     if (baseStats.abilityDmg !== undefined && asc.abilityDmgMult) {
       baseStats.abilityDmg = Math.round(baseStats.abilityDmg * asc.abilityDmgMult);
+    }
+    if (baseStats.runeDmgMult !== undefined && asc.runeDmgMult) {
+      baseStats.runeDmgMult = Number((baseStats.runeDmgMult * asc.runeDmgMult).toFixed(2));
     }
     if (baseStats.abilityRadius !== undefined && asc.abilityRadiusBonus) {
       baseStats.abilityRadius = Number((baseStats.abilityRadius + asc.abilityRadiusBonus).toFixed(2));

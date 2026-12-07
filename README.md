@@ -4,7 +4,7 @@
 
 ## Características principales
 
-- **7 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion*, *Sylvana*, *Aetherion* (*Señor del Trueno*) y **Nyxario** (*Tejedor de Sombras*, invocador de clones autónomos que copian tus armas sin gastar maná y te escoltan entre salas), cada uno con arma inicial gratuita en Nv. 1–4 (`0 ✦`), habilidad divina y pasiva propia, exhibidos en un **Santuario del Olimpo flotante** interactivo (arrastrable para rotar en 3D).
+- **8 Dioses jugables únicos**: *Kronar*, *Seleneira*, *Vulkanox*, *Zephyrion*, *Sylvana*, *Aetherion* (*Señor del Trueno*), *Nyxario* (*Tejedor de Sombras*, invocador de clones autónomos) y **Alchemion** (*Alquimista Rúnico*, estratega elemental que planta **Runas Inestables Forjadas** aleatorias 🔥/❄️/☠️/⚡ inmunes para sí mismo y las detona a tiros para amplificarlas), cada uno con arma inicial gratuita en Nv. 1–4 (`0 ✦`), habilidad divina y pasiva propia, exhibidos en un **Santuario del Olimpo flotante** interactivo (arrastrable para rotar en 3D).
 - **Progresión completa: Niveles 1–5 + Forja de Arma Nv. 5 + Ascensión Suprema**:
   - Sube de nivel con **Esencia Divina (`◈`)** (el Nivel 4 potencia la Habilidad Divina).
   - En Nivel 5 puedes **Forjar el Arma Especial**, evolucionando su rendimiento, modelo 3D exclusivo y pasándola a coste equilibrado de **`2–4 ✦` de maná** por disparo.

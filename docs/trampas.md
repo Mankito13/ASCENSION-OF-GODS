@@ -76,6 +76,8 @@
 - **Constitución 3D**: pedestal tormentoso con rayo cristalino cian-dorado levitando y anillo orbital eléctrico (`26 HP` base). **Solo se activa al ser dañada hasta `0 HP`**.
 - **Mecánica al estallar**: desata un **campo de tormenta eléctrica (`radio 4.6 m`, duración `4.2s`)** que invoca repetidamente **rayos verticales desde el cielo** (con anillos de aviso de `0.42s`, `hitsAll: true`) dentro del área. Cada impacto suma **`+1` carga de ⚡ Electrocución**; alcanzar **4 cargas rootea** al objetivo durante un instante (impidiendo moverse o usar dash/salto, aunque puede seguir disparando desde su posición).
 
+> **Sinergia con ALCHEMION (*Alquimista Rúnico*)**: las **Runas Forjadas** plantadas por la habilidad de Alchemion llevan un sello aliado esmeralda-oro y **no dañan ni aplican estados a Alchemion ni a sus aliados**, mientras que las **Runas Inestables salvajes de la mazmorra** (y las de los Saltadores Portarrunas) **sí lo afectan normalmente**. Sin embargo, su pasiva *Catalizador Rúnico* se activa al detonar **cualquier** Runa Inestable (propia, salvaje o de enemigo), otorgándole `+15 ✦` Maná y `+18%` velocidad (`2.5s`).
+
 ---
 
 ### Piso 1A — Olimpo Solar

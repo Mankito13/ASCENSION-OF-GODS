@@ -64,6 +64,7 @@ Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`** (gratis). Al forjarlas en Niv
 | **Sylvana** | *Vara de Esporas* (`21` dmg, `1.95/s` · `0.51s`, `0 ✦`) | *Vara de Esporas +★* (`29` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
 | **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s` · `0.77s`, `0 ✦`, `+1 ⚡`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s` · `0.91s`, **`3 ✦`**, `+1 ⚡`) | `lightning_strike` | Rayo vertical desde el cielo (`radio 3.15m`) que aplica **+1 carga ⚡** y dispersa arcos hacia hasta 2 enemigos cercanos (`6.4m`). |
 | **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `1.90/s` · `0.53s`, `0 ✦`) | *Grimorio del Eclipse +★* (`15×5` dmg, `1.65/s` · `0.61s`, **`3 ✦`**) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
+| **Alchemion** | *Vial Destilador* (`21` dmg, `2.30/s` · `0.43s`, `0 ✦`, salpicadura `1.25m`) | *Crisol Filosofal +★* (`30` dmg, `2.10/s` · `0.48s`, **`3 ✦`**, `pierce: 1`, salpicadura `1.85m`) | `projectile` | Aplica el elemento cargado del cristal (🔥/❄️/☠️/⚡), detona Runas Forjadas y en Nv. 5 activa **Chispa de Transmutación** al combinar 2 estados distintos (`+45%` daño extra y `-0.4s` recarga). |
 
 ---
 

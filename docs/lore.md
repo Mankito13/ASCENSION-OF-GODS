@@ -1,12 +1,12 @@
 # Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
 
-> Este compendio narra el universo, la cosmología, los **7 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **36 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
+> Este compendio narra el universo, la cosmología, los **8 Dioses jugables**, los **6 Biomas** agrupados en **3 Estratos Cósmicos**, sus **48 Enemigos**, los **6 Jefes Titanes**, las reliquias y el misterio de la **Torre Infinita**.
 
 ---
 
 ## 1. Cosmología: La Fractura del Panteón y las Bifurcaciones del Destino
 
-En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde siete deidades mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida, la tormenta y el velo entre reflejos. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
+En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde ocho deidades mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida, la tormenta, el velo entre reflejos y la alquimia rúnica que sellaba los elementos primordiales. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
 
 Cuando los Titanes rompieron el Pilar, el universo se partió en **tres Estratos Cósmicos** suspendidos sobre el vacío astral, dejando aislado en la cima al **Santuario del Olimpo**, último bastión de los dioses:
 
@@ -23,7 +23,7 @@ La fractura dejó los portales en resonancia inestable. Cada vez que un dios des
 
 ---
 
-## 2. Los Siete Dioses del Panteón
+## 2. Los Ocho Dioses del Panteón
 
 ### 🪨 KRONAR — *Vanguardia de Piedra* → **Titán Sísmico**
 Nacido del núcleo tectónico sobre el que se alzó el primer templo del Olimpo, Kronar es el escudo inquebrantable del Panteón. Cuando las columnas del Olimpo cayeron, él sostuvo la bóveda celeste con los hombros desnudos hasta que los demás dioses cruzaron hacia el Santuario.
@@ -66,6 +66,12 @@ Guardián secreto del umbral crepuscular que alguna vez existió entre la luz so
 - **Reliquia inicial**: *Fragmentos del Velo* → **Grimorio del Eclipse +★** *(Forja Nv. 5)*, un tomo levitante de obsidiana y oro cuyas cinco esquirlas perforantes graban la **Marca Umbría** sobre el objetivo para multiplicar la ofensiva de sus clones.
 - **Don divino**: *Reflejo Umbrío* y *Eco del Velo* — invoca primero un reflejo de su arma activa y, al evolucionar, dos clones simultáneos (uno por cada arma equipada), acelerando al dios mientras siguen en pie y devolviendo maná al estallar.
 - **Ascensión Suprema**: proclamado **Soberano del Eclipse**, porta la Corona del Eclipse dorada y un halo giratorio de espejos astrales, invocando reflejos dorados de mayor resistencia y duración.
+
+### ⚗️ ALCHEMION — *Alquimista Rúnico* → **Gran Arquimago del Crisol**
+Erudito excéntrico y maestro destilador que regentaba el laboratorio subterráneo del Pilar del Olimpo. Antes de la Fractura, Alchemion logró comprimir los cuatro elementos primordiales — Fuego, Hielo, Veneno y Trueno — dentro de sellos cristalinos portátiles; cuando los Titanes destrozaron el Pilar, cientos de aquellos prototipos sin estabilizar cayeron por todos los estratos, originando las **Runas Inestables salvajes** y fusionándose con bestias como los **Saltadores Portarrunas**. Armado ahora con su alambique dorsal y un cristal de hombro que muta al azar entre los cuatro elementos, desciende a reclamar su propia obra: sus **Runas Forjadas** llevan un sello esmeralda-oro que lo vuelve completamente inmune a sus propias detonaciones, aunque las runas salvajes que perdió en la Fractura siguen siendo tan letales para él como para cualquier otro dios.
+- **Reliquia inicial**: *Vial Destilador* → **Crisol Filosofal +★** *(Forja Nv. 5)*, un crisol áureo coronado por un prisma filosofal cuya salpicadura elemental desata **Chispas de Transmutación** al mezclar dos estados distintos sobre el mismo enemigo.
+- **Don divino**: *Runa Forjada* y *Catalizador Rúnico* — planta Runas Inestables aliadas aleatorias (🔥/❄️/☠️/⚡) que detona a tiros para amplificarlas (`+35%` desde Nv. 4), castiga con `+25%` de daño a enemigos bajo 2+ estados y absorbe Maná (`+15 ✦`) y velocidad (`+18%`) cada vez que estalla cualquier Runa Inestable en la sala.
+- **Ascensión Suprema**: coronado como **Gran Arquimago del Crisol**, alza la Corona de Piedra Filosofal y un halo giratorio con los cuatro cristales elementales (🔥❄️☠️⚡), plantando **2 Runas Supremas Sobrecargadas** capaces de encadenar detonaciones con otras runas cercanas y regenerar Escudo al abatir enemigos.
 
 ---
 
@@ -169,7 +175,7 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
   - **Artillería Orbital EMP** *(Élite Thrower)*: dron de bombardeo táctico con hombreras doradas que satura el terreno con salvas triples de granadas electromagnéticas.
   - **Exoesqueleto Saltador Volt-X** *(Élite Saltador · ⚡ Runa Sobrecargada)*: prototipo experimental coronado con una **Runa Suprema de Trueno** de doble núcleo; cada salto descarga seis arcos eléctricos y al destruirse desata una tormenta de rayos de alta frecuencia.
 - **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
-  Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los siete dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
+  Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los ocho dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
 
 ---
 

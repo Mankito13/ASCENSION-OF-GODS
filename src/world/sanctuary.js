@@ -360,6 +360,12 @@ export class SanctuaryScene {
       if (this.currentGodModel.ascendedHalo) {
         this.currentGodModel.ascendedHalo.rotation.z += dt * 0.95;
       }
+      if (this.currentGodModel.runeOrbGroup) {
+        const ro = this.currentGodModel.runeOrbGroup;
+        ro.rotation.y += dt * 2.8;
+        if (ro.userData.ring) ro.userData.ring.rotation.z += dt * 3.6;
+        ro.position.y = (ro.userData.baseY ?? 1.56) + Math.sin(this.time * 4.2) * 0.08;
+      }
     }
   }
 }

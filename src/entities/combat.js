@@ -27,6 +27,7 @@ export class CombatSystem {
     this.embers = [];
     this.hazardZones = []; // Persistent elemental zones from Unstable Runes (fire pool, poison cloud, thunder storm)
     this.pendingRuneBlasts = []; // 0.55s blinking warning blasts dropped by dying Rune-Bearer Leapers
+    this.alchemionRunes = []; // Allied Forged Unstable Runes planted by Alchemion (safe for player!)
     this.trees = [];
     this.clones = [];
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
@@ -133,6 +134,9 @@ export class CombatSystem {
           frostStacks: 0,
           poisonDuration: 0,
           shockStacks: 0,
+          alchemionElem: null,
+          splashRadius: 0,
+          transmuteReaction: false,
           weaponRef: null,
           hitIds: new Set(),
         };
@@ -168,6 +172,9 @@ export class CombatSystem {
         p.frostStacks = cfg.frostStacks ?? 0;
         p.poisonDuration = cfg.poisonDuration ?? 0;
         p.shockStacks = cfg.shockStacks ?? 0;
+        p.alchemionElem = cfg.alchemionElem || null;
+        p.splashRadius = cfg.splashRadius ?? 0;
+        p.transmuteReaction = Boolean(cfg.transmuteReaction);
         p.ascendedFx = Boolean(cfg.ascendedFx);
         p.weaponRef = cfg.weaponRef || null;
         p.hitIds.clear();
@@ -368,6 +375,13 @@ export class CombatSystem {
     }
     this.pendingRuneBlasts.length = 0;
 
+    for (const ar of this.alchemionRunes) {
+      ar.alive = false;
+      this.scene.remove(ar.mesh);
+      this._disposeObject(ar.mesh);
+    }
+    this.alchemionRunes.length = 0;
+
     for (const tr of this.trees) {
       this.scene.remove(tr.mesh);
       this._disposeObject(tr.mesh);
@@ -383,6 +397,12 @@ export class CombatSystem {
     if (!keepClones) {
       this.clearClones();
     }
+  }
+
+  getActiveAlchemionRuneCount() {
+    let n = 0;
+    for (const ar of this.alchemionRunes) if (ar.alive) n++;
+    return n;
   }
 
   clearClones() {
@@ -566,11 +586,21 @@ export class CombatSystem {
       }
       this.game.sound.playBow();
     } else {
-      // Standard projectile or spore_bounce (with bespoke Ascended visuals for Seleneira & Sylvana!)
+      // Standard projectile or spore_bounce (with bespoke Ascended & Alchemion elemental visuals!)
       const isSeleneiraAsc = ascFx && player.godId === 'seleneira';
       const isSylvanaAsc = ascFx && player.godId === 'sylvana';
-      const primaryColor = isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
-      const primaryTrail = isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
+      const isAlchVial = Boolean(weapon.alchemionElemental);
+      const alchElem = isAlchVial ? (player.alchemionNextRune || 'fire') : null;
+      const alchPal =
+        alchElem === 'ice'
+          ? { core: 0x7ef5ff, trail: 0xd9fbff }
+          : alchElem === 'poison'
+          ? { core: 0x56f07a, trail: 0xc77dff }
+          : alchElem === 'thunder'
+          ? { core: 0x38d9ff, trail: 0xffe57f }
+          : { core: 0xff5400, trail: 0xffe066 };
+      const primaryColor = isAlchVial ? alchPal.core : isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
+      const primaryTrail = isAlchVial ? (ascFx ? 0xffe57f : alchPal.trail) : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
       const primarySize = (weapon.projectileSize || 0.25) * (ascFx ? 1.18 : 1.0);
       this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : primaryColor);
 
@@ -593,6 +623,9 @@ export class CombatSystem {
         frostStacks: weapon.frostStacks || 0,
         poisonDuration: weapon.poisonDuration || 0,
         shockStacks: weapon.shockStacks || 0,
+        alchemionElem: alchElem,
+        splashRadius: isAlchVial ? (weapon.splashRadius || 1.25) : 0,
+        transmuteReaction: Boolean(weapon.transmuteReaction),
         color: primaryColor,
         trailColor: primaryTrail,
         ascendedFx: ascFx,
@@ -721,6 +754,7 @@ export class CombatSystem {
         this.game.dungeon.trapManager.damageTrap(tr, dmg, this.game);
       }
     }
+    this.hitAlchemionRunesInCone(player.x, player.z, aimAngle, range, halfArc, true);
 
     const st = this.game.dungeon.destructibleStructure;
     if (st && st.alive && isPointInCone(player.x, player.z, aimAngle, range, halfArc, st.x, st.z, st.radius)) {
@@ -857,6 +891,7 @@ export class CombatSystem {
         this.game.dungeon.trapManager.damageTrap(tr, baseMeleeDmg, this.game);
       }
     }
+    this.hitAlchemionRunesInCone(player.x, player.z, aimAngle, range, halfArc, !fromClone);
 
     // Hit destructible Mana Crystal / Gold Statue structure inside cone
     const st = this.game.dungeon.destructibleStructure;
@@ -1049,6 +1084,7 @@ export class CombatSystem {
         this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
       }
     }
+    this.hitAlchemionRunesOnSegment(ox, oz, endX, endZ, width * 0.5, !fromClone);
 
     const beamSt = this.game.dungeon.destructibleStructure;
     if (beamSt && beamSt.alive) {
@@ -1346,6 +1382,7 @@ export class CombatSystem {
           dungeon.trapManager.damageTrap(tr, segDmg, this.game);
         }
       }
+      this.hitAlchemionRunesOnSegment(curX, curZ, endX, endZ, width * 0.5, !fromClone);
       const st = dungeon.destructibleStructure;
       if (st && st.alive && pointToSegmentDistSq(st.x, st.z, curX, curZ, endX, endZ) <= (width * 0.5 + st.radius) ** 2) {
         this.damageStructure(st, segDmg);
@@ -1485,6 +1522,7 @@ export class CombatSystem {
         dungeon.trapManager.damageTrap(tr, damage, this.game);
       }
     }
+    this.hitAlchemionRunesOnSegment(ox, oz, endX, endZ, width * 0.55, !fromClone);
     const st = dungeon.destructibleStructure;
     if (st && st.alive && pointToSegmentDistSq(st.x, st.z, ox, oz, endX, endZ) <= (width * 0.55 + st.radius) ** 2) {
       this.damageStructure(st, damage);
@@ -1666,6 +1704,7 @@ export class CombatSystem {
     weaponRef = null,
     ascendedFx = false,
     fromClone = false,
+    triggerAlchemionRunes = true,
   }) {
     this.spawnShockwave(x, z, radius, color, 0.38);
     this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
@@ -1734,12 +1773,15 @@ export class CombatSystem {
       }
     }
 
+    let killedCount = 0;
     for (const t of this._getAllLivingTargets()) {
       if (shooterRef && t === shooterRef) continue;
       if (dist2D(x, z, t.x, t.z) <= radius + t.radius) {
         if (damage > 0) {
           const effDmg = isEnemy && t.isBoss ? Math.max(1, Math.round(damage * 0.5)) : damage;
-          this.damageTarget(t, effDmg, isEnemy ? 0 : critChance, critMult, weaponRef, 1.0, fromClone);
+          if (this.damageTarget(t, effDmg, isEnemy ? 0 : critChance, critMult, weaponRef, 1.0, fromClone)) {
+            killedCount++;
+          }
         }
         if (t.alive) {
           if (stunDuration > 0 && t.applyStun) t.applyStun(stunDuration);
@@ -1776,55 +1818,112 @@ export class CombatSystem {
       }
     }
 
+    if (triggerAlchemionRunes) {
+      this.hitAlchemionRunesInRadius(x, z, radius, !isEnemy && !fromClone);
+    }
+
     if (leavesEmbers) {
       this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx, Boolean(isEnemy), Boolean(hitsAll));
     }
+
+    return killedCount;
   }
 
   /**
-   * Unified detonation effect for ALL 4 Unstable Runes (floor Traps, Rune-Bearer Leapers, & Overcharged Elite Rune-Bearers!):
+   * Unified detonation effect for ALL 4 Unstable Runes (floor Traps, Rune-Bearer Leapers, Overcharged Elites, & Alchemion's Forged Runes!):
    * - 'fire':    knockback + Burn blast (3.1m / 3.7m OC) + Fire Pool (3.0m 6.0s / 3.6m 7.0s OC)
    * - 'ice':     instant close Freeze blast (2.85m / 3.4m OC) + 6 Ice Shards (60°) or 8 Ice Shards (45° OC)
    * - 'poison':  instant Poison (3.6m / 4.2m OC, 6.0s) + Poison Cloud (3.5m 5.5s / 4.2m 6.5s OC)
    * - 'thunder': Thunder Storm (4.6m 4.2s @ 0.38s / 5.4m 5.0s @ 0.28s OC) calling sky-lightning bolts (+1 Shock, 4 = Rooted!)
+   * When `opts.safeForPlayer === true` (Alchemion's Forged Runes), player & clones are 100% immune!
    */
-  detonateUnstableRuneEffect(element, x, z, biomeIdx = 0, overcharged = false) {
+  detonateUnstableRuneEffect(element, x, z, biomeIdx = 0, overcharged = false, opts = {}) {
     const g = this.game;
+    const {
+      safeForPlayer = false,
+      dmgMult = 1.0,
+      radiusMult = 1.0,
+      critChance = 0.12,
+      ascended = false,
+    } = opts;
+
+    // Alchemion Passive ("Catalizador Rúnico"): ANY Unstable Rune detonation (own, dungeon trap, or Rune-Bearer)
+    // restores +15 Mana & grants +18% movement speed for 2.5s!
+    if (g.player && g.player.alive && g.player.godId === 'alchemion') {
+      g.player.onUnstableRuneDetonated(g);
+    }
+
+    let killedCount = 0;
+
     if (element === 'fire') {
       g.sound.playExplosion(true);
-      g.spawnFloatingText(x, 2.2, z, overcharged ? '🔥 ¡RUNA SUPREMA DE FUEGO!' : '🔥 ¡RUNA DE FUEGO!', 'player-dmg');
-      this.explodeArea({
+      g.spawnFloatingText(
+        x,
+        2.2,
+        z,
+        safeForPlayer
+          ? overcharged
+            ? '⚗️🔥 ¡RUNA SUPREMA DE FUEGO!'
+            : '⚗️🔥 ¡RUNA DE FUEGO!'
+          : overcharged
+          ? '🔥 ¡RUNA SUPREMA DE FUEGO!'
+          : '🔥 ¡RUNA DE FUEGO!',
+        'player-dmg'
+      );
+      killedCount += this.explodeArea({
         x,
         z,
-        radius: overcharged ? 3.7 : 3.1,
-        damage: (overcharged ? 56 : 46) + biomeIdx * (overcharged ? 16 : 14),
+        radius: (overcharged ? 3.7 : 3.1) * radiusMult,
+        damage: Math.round(((overcharged ? 56 : 46) + biomeIdx * (overcharged ? 16 : 14)) * dmgMult),
         color: 0xff5400,
         destroyCrates: true,
-        hitsAll: true,
+        hitsAll: !safeForPlayer,
+        isEnemy: false,
+        ascendedFx: ascended,
+        triggerAlchemionRunes: Boolean(ascended),
         applyBurnDuration: overcharged ? 4.2 : 3.5,
         knockback: overcharged ? 2.55 : 2.15,
-        critChance: 0.12,
-        critMult: 1.5,
+        critChance,
+        critMult: 1.55,
       });
-      this.spawnHazardZone('fire', x, z, overcharged ? 3.6 : 3.0, overcharged ? 7.0 : 6.0);
+      this.spawnHazardZone('fire', x, z, (overcharged ? 3.6 : 3.0) * radiusMult, overcharged ? 7.0 : 6.0, {
+        safeForPlayer,
+        ascendedFx: ascended,
+        dmgMult,
+      });
     } else if (element === 'ice') {
       g.sound.playFreeze();
-      g.spawnFloatingText(x, 2.2, z, overcharged ? '❄️ ¡RUNA SUPREMA DE HIELO!' : '❄️ ¡RUNA DE HIELO!', 'shield');
-      this.explodeArea({
+      g.spawnFloatingText(
+        x,
+        2.2,
+        z,
+        safeForPlayer
+          ? overcharged
+            ? '⚗️❄️ ¡RUNA SUPREMA DE HIELO!'
+            : '⚗️❄️ ¡RUNA DE HIELO!'
+          : overcharged
+          ? '❄️ ¡RUNA SUPREMA DE HIELO!'
+          : '❄️ ¡RUNA DE HIELO!',
+        'shield'
+      );
+      killedCount += this.explodeArea({
         x,
         z,
-        radius: overcharged ? 3.4 : 2.85,
-        damage: (overcharged ? 36 : 28) + biomeIdx * (overcharged ? 12 : 10),
+        radius: (overcharged ? 3.4 : 2.85) * radiusMult,
+        damage: Math.round(((overcharged ? 36 : 28) + biomeIdx * (overcharged ? 12 : 10)) * dmgMult),
         color: 0x7ef5ff,
         destroyCrates: true,
-        hitsAll: true,
+        hitsAll: !safeForPlayer,
+        isEnemy: false,
+        ascendedFx: ascended,
+        triggerAlchemionRunes: Boolean(ascended),
         forceFreeze: true,
-        critChance: 0.12,
-        critMult: 1.5,
+        critChance,
+        critMult: 1.55,
       });
       const shardCount = overcharged ? 8 : 6;
-      const shardSpeed = overcharged ? 13.4 : 12.6;
-      const shardDmg = (overcharged ? 32 : 26) + biomeIdx * 8;
+      const shardSpeed = overcharged ? 13.8 : 12.8;
+      const shardDmg = Math.round(((overcharged ? 32 : 26) + biomeIdx * 8) * dmgMult);
       for (let i = 0; i < shardCount; i++) {
         const ang = (i / shardCount) * Math.PI * 2;
         this.spawnProjectile({
@@ -1834,54 +1933,116 @@ export class CombatSystem {
           vz: Math.sin(ang) * shardSpeed,
           radius: overcharged ? 0.29 : 0.27,
           life: overcharged ? 2.1 : 1.9,
-          fromPlayer: false,
-          hitsAll: true,
+          fromPlayer: safeForPlayer,
+          hitsAll: !safeForPlayer,
           hitsEnemies: true,
           damage: shardDmg,
+          critChance: safeForPlayer ? critChance : 0,
           slowDuration: 2.6,
           frostStacks: 1,
           color: 0x7ef5ff,
-          trailColor: 0xd9fbff,
+          trailColor: ascended ? 0xffe57f : 0xd9fbff,
+          ascendedFx: ascended,
         });
       }
     } else if (element === 'poison') {
       g.sound.playPoison();
-      g.spawnFloatingText(x, 2.2, z, overcharged ? '☠️ ¡RUNA SUPREMA DE VENENO!' : '☠️ ¡RUNA DE VENENO!', 'heal');
-      const blastR = overcharged ? 4.2 : 3.6;
+      g.spawnFloatingText(
+        x,
+        2.2,
+        z,
+        safeForPlayer
+          ? overcharged
+            ? '⚗️☠️ ¡RUNA SUPREMA DE VENENO!'
+            : '⚗️☠️ ¡RUNA DE VENENO!'
+          : overcharged
+          ? '☠️ ¡RUNA SUPREMA DE VENENO!'
+          : '☠️ ¡RUNA DE VENENO!',
+        'heal'
+      );
+      const blastR = (overcharged ? 4.2 : 3.6) * radiusMult;
       this.spawnShockwave(x, z, blastR, 0x56f07a, 0.44);
       this.spawnParticles(x, 0.9, z, 0x56f07a, overcharged ? 22 : 18, 6.6, 1.2);
       this.spawnParticles(x, 1.1, z, 0xb75cff, overcharged ? 16 : 12, 5.8, 1.05);
-      const player = g.player;
-      if (player && player.alive && dist2D(x, z, player.x, player.z) <= blastR) {
-        player.applyPoison(6.0, g);
-      }
-      for (const c of this.getLivingClones()) {
-        if (dist2D(x, z, c.x, c.z) <= blastR && c.applyPoison) {
-          c.applyPoison(6.0, g);
+      if (!safeForPlayer) {
+        const player = g.player;
+        if (player && player.alive && dist2D(x, z, player.x, player.z) <= blastR) {
+          player.applyPoison(6.0, g);
+        }
+        for (const c of this.getLivingClones()) {
+          if (dist2D(x, z, c.x, c.z) <= blastR && c.applyPoison) {
+            c.applyPoison(6.0, g);
+          }
         }
       }
+      const instantPoisonDmg = safeForPlayer ? Math.round((22 + biomeIdx * 8) * dmgMult) : 0;
       for (const e of g.enemyManager.enemies) {
-        if (e.alive && dist2D(x, z, e.x, e.z) <= blastR + e.radius && e.applyPoison) {
-          e.applyPoison(6.0, g);
+        if (e.alive && dist2D(x, z, e.x, e.z) <= blastR + e.radius) {
+          if (instantPoisonDmg > 0 && this.damageTarget(e, instantPoisonDmg, critChance, 1.5, null)) {
+            killedCount++;
+          }
+          if (e.alive && e.applyPoison) e.applyPoison(6.0, g);
         }
       }
       if (g.bossController.boss && g.bossController.boss.alive) {
         const b = g.bossController.boss;
-        if (dist2D(x, z, b.x, b.z) <= blastR + b.radius && b.applyPoison) {
-          b.applyPoison(6.0, g);
+        if (dist2D(x, z, b.x, b.z) <= blastR + b.radius) {
+          if (instantPoisonDmg > 0 && this.damageTarget(b, instantPoisonDmg, critChance, 1.5, null)) {
+            killedCount++;
+          }
+          if (b.alive && b.applyPoison) b.applyPoison(6.0, g);
         }
       }
-      this.spawnHazardZone('poison', x, z, overcharged ? 4.2 : 3.5, overcharged ? 6.5 : 5.5);
+      this.spawnHazardZone('poison', x, z, (overcharged ? 4.2 : 3.5) * radiusMult, overcharged ? 6.5 : 5.5, {
+        safeForPlayer,
+        ascendedFx: ascended,
+        dmgMult,
+      });
     } else if (element === 'thunder') {
       g.sound.playThunderStrike(true);
-      g.spawnFloatingText(x, 2.2, z, overcharged ? '⚡ ¡RUNA SUPREMA DE TRUENO!' : '⚡ ¡RUNA DE TRUENO!', 'info');
-      const stormR = overcharged ? 5.4 : 4.6;
+      g.spawnFloatingText(
+        x,
+        2.2,
+        z,
+        safeForPlayer
+          ? overcharged
+            ? '⚗️⚡ ¡RUNA SUPREMA DE TRUENO!'
+            : '⚗️⚡ ¡RUNA DE TRUENO!'
+          : overcharged
+          ? '⚡ ¡RUNA SUPREMA DE TRUENO!'
+          : '⚡ ¡RUNA DE TRUENO!',
+        'info'
+      );
+      const stormR = (overcharged ? 5.4 : 4.6) * radiusMult;
       this.spawnShockwave(x, z, stormR, 0x38d9ff, 0.46);
       this.spawnParticles(x, 1.0, z, 0xffe57f, overcharged ? 22 : 18, 7.2, 1.2);
+      if (safeForPlayer) {
+        // Immediate opening sky-bolt burst at center for crisp impact feel when Alchemion triggers a Thunder Rune!
+        killedCount += this.explodeArea({
+          x,
+          z,
+          radius: 2.6 * radiusMult,
+          damage: Math.round(((overcharged ? 36 : 26) + biomeIdx * 8) * dmgMult),
+          color: 0x38d9ff,
+          destroyCrates: true,
+          hitsAll: false,
+          isEnemy: false,
+          ascendedFx: ascended,
+          triggerAlchemionRunes: Boolean(ascended),
+          applyShockStacks: 1,
+          critChance,
+          critMult: 1.55,
+        });
+      }
       this.spawnHazardZone('thunder', x, z, stormR, overcharged ? 5.0 : 4.2, {
         strikeInterval: overcharged ? 0.28 : 0.38,
+        safeForPlayer,
+        ascendedFx: ascended,
+        dmgMult,
       });
     }
+
+    return killedCount;
   }
 
   /**
@@ -1993,6 +2154,281 @@ export class CombatSystem {
     });
   }
 
+  // ==================== ALCHEMION FORGED UNSTABLE RUNES (ALLIED, SAFE FOR PLAYER!) ====================
+
+  /**
+   * Plants an allied Forged Unstable Rune created by ALCHEMION's Runa Forjada ability.
+   * Detonates immediately when hit by ANY player or enemy attack, or auto-detonates after `life` seconds.
+   * Always safe for the player & allied clones (wild dungeon runes still affect Alchemion normally!).
+   */
+  spawnAlchemionRune({
+    element = 'fire',
+    x,
+    z,
+    life = 5.5,
+    dmgMult = 1.0,
+    catalystBoost = 1.0,
+    overcharged = false,
+    ascended = false,
+    critChance = 0.14,
+  }) {
+    const dungeon = this.game.dungeon;
+    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+    const pos = {
+      x: Math.max(-halfW, Math.min(halfW, x)),
+      z: Math.max(-halfH, Math.min(halfH, z)),
+    };
+    dungeon.resolveEntityCollision(pos, 0.72);
+    dungeon.resolveEntityCollision(pos, 0.72);
+
+    const pal =
+      element === 'ice'
+        ? { core: 0x7ef5ff, ring: 0xd9fbff, icon: '❄️', name: 'Hielo', style: 'shield' }
+        : element === 'poison'
+        ? { core: 0x56f07a, ring: 0xc77dff, icon: '☠️', name: 'Veneno', style: 'heal' }
+        : element === 'thunder'
+        ? { core: 0x38d9ff, ring: 0xffe57f, icon: '⚡', name: 'Trueno', style: 'info' }
+        : { core: 0xff5400, ring: 0xffe066, icon: '🔥', name: 'Fuego', style: 'player-dmg' };
+
+    const grp = new THREE.Group();
+
+    // Allied emerald-gold octagonal pedestal distinguishing Forged Runes from wild dungeon traps!
+    const ped = addOutline(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.80, 0.20, 8),
+        new THREE.MeshBasicMaterial({ color: ascended ? 0xe8b648 : 0x1a7f6b })
+      ),
+      0.032,
+      INK_HEX
+    );
+    ped.position.y = 0.10;
+
+    // Bright allied emerald/gold outer safety halo on ground
+    const safeRingMat = new THREE.MeshBasicMaterial({
+      color: ascended ? 0xffe57f : 0x3ef0be,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const safeRing = new THREE.Mesh(new THREE.RingGeometry(0.90, 1.06, 24), safeRingMat);
+    safeRing.rotation.x = -Math.PI / 2;
+    safeRing.position.y = 0.06;
+
+    // Shrinking fuse fill showing remaining auto-detonation time
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: pal.core,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.90, 20), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 0.05;
+
+    // Floating outlined elemental rune crystal
+    const crystalGeo =
+      element === 'poison'
+        ? new THREE.DodecahedronGeometry(overcharged ? 0.44 : 0.38, 0)
+        : new THREE.OctahedronGeometry(overcharged ? 0.48 : 0.40, 0);
+    const crystal = addOutline(
+      new THREE.Mesh(crystalGeo, new THREE.MeshBasicMaterial({ color: pal.core })),
+      0.038,
+      INK_HEX
+    );
+    crystal.position.y = 0.82;
+
+    const ring = addOutline(
+      new THREE.Mesh(
+        new THREE.TorusGeometry(overcharged ? 0.54 : 0.48, 0.048, 5, 12),
+        new THREE.MeshBasicMaterial({ color: pal.ring })
+      ),
+      0.022,
+      INK_HEX
+    );
+    ring.position.y = 0.82;
+    ring.rotation.x = Math.PI / 3;
+
+    let ring2 = null;
+    if (overcharged || ascended) {
+      ring2 = addOutline(
+        new THREE.Mesh(
+          new THREE.TorusGeometry(0.64, 0.045, 5, 14),
+          new THREE.MeshBasicMaterial({ color: 0xffd15c })
+        ),
+        0.022,
+        INK_HEX
+      );
+      ring2.position.y = 0.82;
+      ring2.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+      grp.add(ring2);
+    }
+
+    grp.add(ped, safeRing, fill, crystal, ring);
+    grp.position.set(pos.x, 0, pos.z);
+    this.scene.add(grp);
+
+    this.spawnShockwave(pos.x, pos.z, 1.5, ascended ? 0xffe57f : pal.core, 0.24);
+    this.spawnParticles(pos.x, 0.7, pos.z, pal.core, 10, 4.6, 0.9);
+    this.game.spawnFloatingText(pos.x, 2.0, pos.z, `⚗️ ${pal.icon} Runa ${pal.name}`, pal.style);
+
+    const rune = {
+      alive: true,
+      element,
+      x: pos.x,
+      z: pos.z,
+      radius: 0.94,
+      life,
+      maxLife: life,
+      dmgMult,
+      catalystBoost,
+      overcharged: Boolean(overcharged),
+      ascended: Boolean(ascended),
+      critChance,
+      mesh: grp,
+      crystal,
+      ring,
+      ring2,
+      fill,
+      safeRingMat,
+      fillMat,
+      animTime: 0,
+    };
+    this.alchemionRunes.push(rune);
+    return rune;
+  }
+
+  damageAlchemionRune(rune, dmg = 1, fromPlayer = true) {
+    if (!rune || !rune.alive) return false;
+    rune.alive = false;
+    const idx = this.alchemionRunes.indexOf(rune);
+    if (idx !== -1) this.alchemionRunes.splice(idx, 1);
+    this.scene.remove(rune.mesh);
+    this._disposeObject(rune.mesh);
+    this._detonateAlchemionRune(rune, fromPlayer);
+    return true;
+  }
+
+  _detonateAlchemionRune(rune, fromPlayer = false) {
+    if (rune.detonated) return;
+    rune.detonated = true;
+    rune.alive = false;
+    const rIdx = this.alchemionRunes.indexOf(rune);
+    if (rIdx !== -1) this.alchemionRunes.splice(rIdx, 1);
+
+    const g = this.game;
+    const player = g.player;
+    const boosted = fromPlayer && rune.catalystBoost > 1.01;
+    const effDmgMult = rune.dmgMult * (boosted ? rune.catalystBoost : 1.0);
+    const effRadiusMult = boosted ? rune.catalystBoost : 1.0;
+
+    if (boosted) {
+      g.spawnFloatingText(rune.x, 2.55, rune.z, '✨ ¡CATALIZADA +35%!', 'crit');
+      this.spawnShockwave(rune.x, rune.z, 2.4, 0xffe57f, 0.28);
+    }
+
+    const kills = this.detonateUnstableRuneEffect(
+      rune.element,
+      rune.x,
+      rune.z,
+      g.biomeIndex || 0,
+      rune.overcharged,
+      {
+        safeForPlayer: true,
+        dmgMult: effDmgMult,
+        radiusMult: effRadiusMult,
+        critChance: rune.critChance,
+        ascended: rune.ascended,
+      }
+    );
+
+    // Supreme Ascension: Reacción en Cadena (triggers nearby Forged & Wild Unstable Runes within 4.8m!)
+    // + restores +1 Shield if the detonation slew an enemy!
+    if (rune.ascended) {
+      for (const other of [...this.alchemionRunes]) {
+        if (other.alive && dist2D(rune.x, rune.z, other.x, other.z) <= 4.8) {
+          this.damageAlchemionRune(other, 1, fromPlayer);
+        }
+      }
+      for (const tr of g.dungeon.trapManager.getDestructibleTraps()) {
+        if (tr.alive && tr.type?.startsWith('unstable_') && tr.type?.endsWith('_rune') && dist2D(rune.x, rune.z, tr.x, tr.z) <= 4.8) {
+          g.dungeon.trapManager.damageTrap(tr, 999, g);
+        }
+      }
+      if (kills > 0 && player && player.alive && player.alchemionShieldKillCd <= 0) {
+        if (player.healShield(1) > 0) {
+          player.alchemionShieldKillCd = 1.5;
+          g.sound.playShieldRegen();
+          g.spawnFloatingText(player.x, 2.35, player.z, '+1 ESCUDO ⚗️', 'shield');
+        }
+      }
+    }
+  }
+
+  hitAlchemionRunesInCone(ox, oz, aimAngle, range, halfArc, fromPlayer = true) {
+    if (this.alchemionRunes.length === 0) return;
+    for (const ar of [...this.alchemionRunes]) {
+      if (!ar.alive) continue;
+      if (isPointInCone(ox, oz, aimAngle, range, halfArc, ar.x, ar.z, ar.radius)) {
+        this.damageAlchemionRune(ar, 1, fromPlayer);
+      }
+    }
+  }
+
+  hitAlchemionRunesOnSegment(x1, z1, x2, z2, pad, fromPlayer = true) {
+    if (this.alchemionRunes.length === 0) return;
+    for (const ar of [...this.alchemionRunes]) {
+      if (!ar.alive) continue;
+      if (pointToSegmentDistSq(ar.x, ar.z, x1, z1, x2, z2) <= (pad + ar.radius) ** 2) {
+        this.damageAlchemionRune(ar, 1, fromPlayer);
+      }
+    }
+  }
+
+  hitAlchemionRunesInRadius(cx, cz, radius, fromPlayer = true) {
+    if (this.alchemionRunes.length === 0) return;
+    for (const ar of [...this.alchemionRunes]) {
+      if (!ar.alive) continue;
+      if (dist2D(cx, cz, ar.x, ar.z) <= radius + ar.radius) {
+        this.damageAlchemionRune(ar, 1, fromPlayer);
+      }
+    }
+  }
+
+  _updateAlchemionRunes(dt) {
+    if (this.alchemionRunes.length === 0) return;
+    for (let i = this.alchemionRunes.length - 1; i >= 0; i--) {
+      const ar = this.alchemionRunes[i];
+      if (!ar.alive) {
+        this.alchemionRunes.splice(i, 1);
+        continue;
+      }
+      ar.life -= dt;
+      ar.animTime += dt;
+      const urgent = ar.life <= 1.25;
+      const spinMult = urgent ? 3.2 : 1.0;
+      ar.crystal.rotation.y += dt * 3.2 * spinMult;
+      ar.crystal.position.y = 0.82 + Math.sin(ar.animTime * (urgent ? 14 : 5)) * 0.10;
+      ar.ring.rotation.z += dt * 4.0 * spinMult;
+      if (ar.ring2) ar.ring2.rotation.x -= dt * 4.8 * spinMult;
+
+      const ratio = Math.max(0.08, ar.life / ar.maxLife);
+      ar.fill.scale.setScalar(ratio);
+      ar.safeRingMat.opacity = urgent ? 0.45 + Math.abs(Math.sin(ar.animTime * 22)) * 0.55 : 0.85;
+
+      if (ar.life <= 0) {
+        ar.alive = false;
+        this.alchemionRunes.splice(i, 1);
+        this.scene.remove(ar.mesh);
+        this._disposeObject(ar.mesh);
+        // Auto-detonates at timer expiry (without Lv.4 manual-shot catalyst bonus)
+        this._detonateAlchemionRune(ar, false);
+      }
+    }
+  }
+
   _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false) {
     let mesh;
     if (ascendedFx) {
@@ -2048,8 +2484,11 @@ export class CombatSystem {
    */
   spawnHazardZone(kind, x, z, radius, duration, opts = {}) {
     const g = new THREE.Group();
+    const safeForPlayer = Boolean(opts.safeForPlayer);
+    const ascendedFx = Boolean(opts.ascendedFx);
     const fillHex = kind === 'fire' ? 0xff5400 : kind === 'poison' ? 0x3bd66a : 0x38c9ff;
     const rimHex = kind === 'fire' ? 0xffe066 : kind === 'poison' ? 0xc77dff : 0xffe57f;
+    const innerHex = safeForPlayer ? (ascendedFx ? 0xffe57f : 0x3ef0be) : rimHex;
     const baseFillOp = kind === 'fire' ? 0.48 : kind === 'poison' ? 0.36 : 0.24;
     const baseRimOp = kind === 'fire' ? 0.85 : kind === 'poison' ? 0.78 : 0.82;
 
@@ -2065,7 +2504,7 @@ export class CombatSystem {
     fill.rotation.x = -Math.PI / 2;
 
     const rimMat = new THREE.MeshBasicMaterial({
-      color: rimHex,
+      color: safeForPlayer ? innerHex : rimHex,
       transparent: true,
       opacity: baseRimOp,
       side: THREE.DoubleSide,
@@ -2077,13 +2516,13 @@ export class CombatSystem {
     rim.position.y = 0.025;
 
     const innerRingMat = new THREE.MeshBasicMaterial({
-      color: rimHex,
+      color: innerHex,
       transparent: true,
-      opacity: 0.45,
+      opacity: safeForPlayer ? 0.65 : 0.45,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    innerRingMat.userData.baseOpacity = 0.45;
+    innerRingMat.userData.baseOpacity = safeForPlayer ? 0.65 : 0.45;
     const innerRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.42, radius * 0.50, 12), innerRingMat);
     innerRing.rotation.x = -Math.PI / 2;
     innerRing.position.y = 0.03;
@@ -2124,6 +2563,9 @@ export class CombatSystem {
       tickTimer: 0.05,
       boltTimer: kind === 'thunder' ? 0.14 : 99,
       strikeInterval: opts.strikeInterval || 0.38,
+      safeForPlayer,
+      ascendedFx,
+      dmgMult: opts.dmgMult || 1.0,
       animTime: 0,
       mesh: g,
       rim,
@@ -2192,13 +2634,15 @@ export class CombatSystem {
 
       if (hz.kind === 'fire' && hz.tickTimer <= 0) {
         hz.tickTimer = 0.32;
-        // Continuously refresh Burn while standing inside fire pool (keeps remaining burn ticks after stepping out!)
-        if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
-          player.applyBurn(3.5, this.game);
-        }
-        for (const c of clones) {
-          if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
-            if (c.applyBurn) c.applyBurn(3.5, this.game);
+        // Continuously refresh Burn while standing inside fire pool (skipped for player/clones if safeForPlayer!)
+        if (!hz.safeForPlayer) {
+          if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
+            player.applyBurn(3.5, this.game);
+          }
+          for (const c of clones) {
+            if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
+              if (c.applyBurn) c.applyBurn(3.5, this.game);
+            }
           }
         }
         for (const t of targets) {
@@ -2208,13 +2652,15 @@ export class CombatSystem {
         }
       } else if (hz.kind === 'poison' && hz.tickTimer <= 0) {
         hz.tickTimer = 0.30;
-        // Apply 6.0s Poison (DoT + Friendly Fire!) to everyone inside/entering the toxic cloud
-        if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
-          player.applyPoison(6.0, this.game);
-        }
-        for (const c of clones) {
-          if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
-            if (c.applyPoison) c.applyPoison(6.0, this.game);
+        // Apply 6.0s Poison (DoT + Friendly Fire!) to everyone inside/entering the toxic cloud (safe for player if Alchemion!)
+        if (!hz.safeForPlayer) {
+          if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius + player.radius * 0.5) {
+            player.applyPoison(6.0, this.game);
+          }
+          for (const c of clones) {
+            if (c.alive && dist2D(hz.x, hz.z, c.x, c.z) <= hz.radius + c.radius * 0.5) {
+              if (c.applyPoison) c.applyPoison(6.0, this.game);
+            }
           }
         }
         for (const t of targets) {
@@ -2230,16 +2676,16 @@ export class CombatSystem {
           let bx;
           let bz;
           const insideVictims = [];
-          if (player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius) {
+          if (!hz.safeForPlayer && player && player.alive && dist2D(hz.x, hz.z, player.x, player.z) <= hz.radius) {
             insideVictims.push(player);
           }
           for (const t of targets) {
             if (t.alive && dist2D(hz.x, hz.z, t.x, t.z) <= hz.radius) insideVictims.push(t);
           }
-          if (insideVictims.length > 0 && Math.random() < 0.55) {
+          if (insideVictims.length > 0 && Math.random() < (hz.safeForPlayer ? 0.72 : 0.55)) {
             const pick = insideVictims[Math.floor(Math.random() * insideVictims.length)];
-            bx = pick.x + randRange(-1.1, 1.1);
-            bz = pick.z + randRange(-1.1, 1.1);
+            bx = pick.x + randRange(-0.8, 0.8);
+            bz = pick.z + randRange(-0.8, 0.8);
           } else {
             const a = Math.random() * Math.PI * 2;
             const r = Math.sqrt(Math.random()) * (hz.radius - 0.55);
@@ -2250,13 +2696,14 @@ export class CombatSystem {
           this.launchLightningStrike({
             targetX: bx,
             targetZ: bz,
-            damage: 28 + biomeIdx * 10,
+            damage: Math.round((28 + biomeIdx * 10) * (hz.dmgMult || 1.0)),
             radius: 1.55,
             delay: 0.42,
-            hitsAll: true,
+            hitsAll: !hz.safeForPlayer,
+            ascendedFx: Boolean(hz.ascendedFx),
             shockStacks: 1,
-            color: 0x38d9ff,
-            critChance: 0.1,
+            color: hz.ascendedFx ? 0xffe57f : 0x38d9ff,
+            critChance: hz.safeForPlayer ? 0.14 : 0.1,
             critMult: 1.5,
           });
         }
@@ -2287,6 +2734,82 @@ export class CombatSystem {
     });
   }
 
+  _countActiveStatuses(target) {
+    if (!target) return 0;
+    let c = 0;
+    if ((target.burnTimer || 0) > 0) c++;
+    if ((target.frostStacks || 0) > 0 || (target.freezeTimer || 0) > 0) c++;
+    if ((target.poisonTimer || 0) > 0) c++;
+    if ((target.shockStacks || 0) > 0 || (target.rootTimer || 0) > 0) c++;
+    return c;
+  }
+
+  _hasDifferentStatusThan(target, elem) {
+    if (!target) return false;
+    if (elem !== 'fire' && (target.burnTimer || 0) > 0) return true;
+    if (elem !== 'ice' && ((target.frostStacks || 0) > 0 || (target.freezeTimer || 0) > 0)) return true;
+    if (elem !== 'poison' && (target.poisonTimer || 0) > 0) return true;
+    if (elem !== 'thunder' && ((target.shockStacks || 0) > 0 || (target.rootTimer || 0) > 0)) return true;
+    return false;
+  }
+
+  /**
+   * Alchemion starter Vial Destilador & Lv.5 Crisol Filosofal +★ elemental splash + Chispa de Transmutación!
+   */
+  _triggerAlchemionVialSplash(p, hitX, hitZ, directTarget = null) {
+    const elem = p.alchemionElem;
+    const rad = p.splashRadius || 1.25;
+    if (!elem || rad <= 0) return;
+
+    const pal =
+      elem === 'ice'
+        ? 0x7ef5ff
+        : elem === 'poison'
+        ? 0x56f07a
+        : elem === 'thunder'
+        ? 0x38d9ff
+        : 0xff5400;
+
+    this.spawnShockwave(hitX, hitZ, rad, pal, 0.22);
+    this.spawnParticles(hitX, 0.85, hitZ, pal, 8, 4.8, 0.88);
+
+    const player = this.game.player;
+    let transmuted = false;
+    const splashDmg = Math.max(4, Math.round(p.damage * 0.45));
+
+    for (const t of this._getAllLivingTargets()) {
+      if (!t.alive) continue;
+      if (t !== directTarget && dist2D(hitX, hitZ, t.x, t.z) > rad + t.radius) continue;
+
+      // Check Lv.5 Chispa de Transmutación BEFORE applying new status so we detect combining 2 distinct elements!
+      const hadOtherStatus = p.transmuteReaction && this._hasDifferentStatusThan(t, elem);
+
+      if (t !== directTarget) {
+        this.damageTarget(t, splashDmg, p.critChance * 0.65, p.critMult, p.weaponRef, 1.0, Boolean(p.fromClone));
+      }
+
+      if (t.alive) {
+        if (elem === 'fire' && t.applyBurn) t.applyBurn(2.4, this.game);
+        else if (elem === 'ice' && t.applyFrost) t.applyFrost(1, {}, this.game);
+        else if (elem === 'poison' && t.applyPoison) t.applyPoison(3.5, this.game);
+        else if (elem === 'thunder' && t.applyShock) t.applyShock(1, {}, this.game);
+
+        // Crisol Filosofal +★: combining 2 different elemental statuses triggers Chispa de Transmutación!
+        if (hadOtherStatus && !transmuted) {
+          transmuted = true;
+          const bonusDmg = Math.max(8, Math.round(p.damage * 0.45));
+          this.damageTarget(t, bonusDmg, 1.0, 1.35, p.weaponRef, 1.0, Boolean(p.fromClone));
+          this.spawnShockwave(t.x, t.z, 1.95, 0xffe57f, 0.26);
+          this.spawnParticles(t.x, 1.15, t.z, 0xffe57f, 10, 5.8, 1.0);
+          this.game.spawnFloatingText(t.x, 2.35, t.z, '⚗️ ¡TRANSMUTACIÓN!', 'crit');
+          if (player && player.alive && !p.fromClone) {
+            player.abilityCooldown = Math.max(0, player.abilityCooldown - 0.4);
+          }
+        }
+      }
+    }
+  }
+
   // ==================== DAMAGE & EXTENSIBLE CRITICAL SYSTEM ====================
   /**
    * Central damage & critical hit resolver.
@@ -2305,6 +2828,11 @@ export class CombatSystem {
 
     if (fromClone && target.shadowMarkTimer > 0) {
       finalDmg *= 1.2;
+    }
+
+    // Alchemion Passive ("Sobrecarga Alquímica"): enemies with 2+ active elemental statuses take +25% bonus damage!
+    if (this.game.player?.godId === 'alchemion' && this._countActiveStatuses(target) >= 2) {
+      finalDmg *= 1.25;
     }
 
     if (isCrit) {
@@ -2807,6 +3335,7 @@ export class CombatSystem {
         this.game.dungeon.trapManager.damageTrap(tr, damage, this.game);
       }
     }
+    this.hitAlchemionRunesInRadius(x, z, radius, !fromClone && !hitsAll);
     const st = this.game.dungeon.destructibleStructure;
     if (st && st.alive && dist2D(x, z, st.x, st.z) <= radius + st.radius) {
       this.damageStructure(st, damage);
@@ -3760,6 +4289,7 @@ export class CombatSystem {
     this._updateEmbers(dt);
     this._updateHazardZones(dt);
     this._updatePendingRuneBlasts(dt);
+    this._updateAlchemionRunes(dt);
     this._updateSacredTrees(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
@@ -3835,6 +4365,9 @@ export class CombatSystem {
         if (p.fromPlayer && p.explosiveRadius > 0) {
           this._detonateRocket(p);
         } else {
+          if (p.fromPlayer && p.alchemionElem) {
+            this._triggerAlchemionVialSplash(p, p.x, p.z, null);
+          }
           this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
           if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
         }
@@ -3850,7 +4383,10 @@ export class CombatSystem {
           if (p.fromPlayer && p.explosiveRadius > 0) {
             this._detonateRocket(p);
           } else {
-            if (p.fromPlayer) this.damageCrate(cr, p.damage);
+            if (p.fromPlayer) {
+              this.damageCrate(cr, p.damage);
+              if (p.alchemionElem) this._triggerAlchemionVialSplash(p, cr.x, cr.z, null);
+            }
             this.spawnParticles(p.x, 0.85, p.z, 0xb4743b, 4, 3.5, 0.8);
           }
           destroyedByCrate = true;
@@ -3878,6 +4414,33 @@ export class CombatSystem {
           if (p.pierce > 0) {
             p.pierce -= 1;
           } else {
+            this.projectilePool.releaseAt(i);
+            continue;
+          }
+        }
+
+        // Player shots vs Alchemion Forged Unstable Runes (instant detonation + Lv.4 +35% Catalyst Boost!)
+        if (this.alchemionRunes.length > 0) {
+          for (const ar of [...this.alchemionRunes]) {
+            if (!ar.alive || p.hitIds.has(ar)) continue;
+            if (dist2D(p.x, p.z, ar.x, ar.z) <= p.radius + ar.radius) {
+              p.hitIds.add(ar);
+              if (p.explosiveRadius > 0) {
+                this._detonateRocket(p);
+                consume = true;
+                break;
+              }
+              this.damageAlchemionRune(ar, p.damage, !p.fromClone);
+              this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4.2, 0.85);
+              if (p.pierce > 0) {
+                p.pierce -= 1;
+              } else {
+                consume = true;
+                break;
+              }
+            }
+          }
+          if (consume) {
             this.projectilePool.releaseAt(i);
             continue;
           }
@@ -3976,6 +4539,10 @@ export class CombatSystem {
                 dungeon.resolveEntityCollision(t, t.radius);
               }
             }
+            // Alchemion Vial Destilador / Crisol Filosofal +★ elemental splash & Chispa de Transmutación!
+            if (p.alchemionElem) {
+              this._triggerAlchemionVialSplash(p, t.x, t.z, t);
+            }
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
             if (p.ascendedFx) {
               this.spawnParticles(p.x, 1.05, p.z, 0xffe57f, 4, 5.2, 0.9);
@@ -4020,6 +4587,17 @@ export class CombatSystem {
             if (p.shockStacks > 0) player.applyShock(p.shockStacks, {}, this.game);
             if (p.slowDuration > 0 && player.applySlow) player.applySlow(p.slowDuration);
             consumed = true;
+          }
+        }
+        // Enemy/Boss bullet vs Alchemion Forged Runes (enemies accidentally shooting a rune detonate it!)
+        if (!consumed && this.alchemionRunes.length > 0) {
+          for (const ar of [...this.alchemionRunes]) {
+            if (!ar.alive) continue;
+            if (dist2D(p.x, p.z, ar.x, ar.z) <= p.radius + ar.radius) {
+              this.damageAlchemionRune(ar, 1, false);
+              consumed = true;
+              break;
+            }
           }
         }
         // Enemy/Boss/Trap bullet vs Shadow Clones (clones can absorb shots as decoys!)

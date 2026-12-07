@@ -396,8 +396,28 @@ export class HUDManager {
 
     // Divine Ability Indicator (Ready / Cooldown Seconds / Mana Cost)
     const ab = player.godConfig.ability;
-    this.elAbilityIcon.textContent = ab.icon;
-    this.elAbilityName.textContent = ab.name;
+    let abIcon = ab.icon;
+    let abName = ab.name;
+    let extraSuffix = '';
+    if (player.godId === 'nyxario') {
+      const cloneCount = this.game.combat.getActiveCloneCount();
+      if (cloneCount > 0) extraSuffix = ` · 👥×${cloneCount}`;
+    } else if (player.godId === 'alchemion') {
+      const elMap = {
+        fire: { icon: '🔥', label: 'Fuego' },
+        ice: { icon: '❄️', label: 'Hielo' },
+        poison: { icon: '☠️', label: 'Veneno' },
+        thunder: { icon: '⚡', label: 'Trueno' },
+      };
+      const meta = elMap[player.alchemionNextRune] || elMap.fire;
+      abIcon = meta.icon;
+      abName = `Runa: ${meta.label}`;
+      const runeCount = this.game.combat.getActiveAlchemionRuneCount ? this.game.combat.getActiveAlchemionRuneCount() : 0;
+      if (runeCount > 0) extraSuffix = ` · ⚗️×${runeCount}`;
+    }
+
+    this.elAbilityIcon.textContent = abIcon;
+    this.elAbilityName.textContent = abName;
     const onCd = player.abilityCooldown > 0;
     const enoughMana = player.mana >= ab.manaCost;
 
@@ -405,19 +425,16 @@ export class HUDManager {
     this.elAbilityBtn.classList.toggle('cooldown', onCd);
     this.elAbilityBtn.classList.toggle('nomana', !onCd && !enoughMana);
 
-    const cloneCount = player.godId === 'nyxario' ? this.game.combat.getActiveCloneCount() : 0;
-    const cloneSuffix = cloneCount > 0 ? ` · 👥×${cloneCount}` : '';
-
     if (onCd) {
       const ratio = player.abilityCooldown / player.abilityMaxCooldown;
       this.elAbilityMask.style.transform = `scaleY(${Math.max(0, Math.min(1, ratio))})`;
-      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s${cloneSuffix}`;
+      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s${extraSuffix}`;
     } else if (!enoughMana) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)${cloneSuffix}`;
+      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)${extraSuffix}`;
     } else {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦${cloneSuffix}`;
+      this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦${extraSuffix}`;
     }
 
     // Interact prompt + Compact non-blocking bottom Weapon Summary Card
