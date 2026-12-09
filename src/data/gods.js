@@ -348,9 +348,66 @@ export const GODS_DATA = {
       abilityCdDelta: -0.6,
     },
   },
+
+  hefaestion: {
+    id: 'hefaestion',
+    name: 'HEFAESTION',
+    role: 'Maestro de Autómatas',
+    icon: '⚙️',
+    accentColor: '#e88b3a',
+    primaryHex: 0xd97a2b,
+    secondaryHex: 0x3b4858,
+    trimHex: 0xf4c44e,
+    auraHex: 0x45e8ff,
+    levels: [
+      { hp: 5, shield: 5, mana: 170, speed: 7.2, critBonus: 0.06, turretCount: 1, turretHp: 5, turretLife: 13.0, turretDmg: 18, turretFireRate: 2.3, turretRange: 11.5, turretHasRockets: false, turretRocketDmg: 0, turretRocketCd: 3.0, abilityCd: 9.0 },
+      { hp: 5, shield: 6, mana: 185, speed: 7.4, critBonus: 0.08, turretCount: 1, turretHp: 6, turretLife: 14.0, turretDmg: 21, turretFireRate: 2.5, turretRange: 12.0, turretHasRockets: false, turretRocketDmg: 0, turretRocketCd: 3.0, abilityCd: 8.5 },
+      { hp: 6, shield: 6, mana: 200, speed: 7.6, critBonus: 0.10, turretCount: 1, turretHp: 7, turretLife: 15.0, turretDmg: 24, turretFireRate: 2.7, turretRange: 12.5, turretHasRockets: false, turretRocketDmg: 0, turretRocketCd: 3.0, abilityCd: 8.0 },
+      { hp: 6, shield: 7, mana: 220, speed: 7.7, critBonus: 0.12, turretCount: 1, turretHp: 8, turretLife: 16.5, turretDmg: 28, turretFireRate: 2.95, turretRange: 13.5, turretHasRockets: true, turretRocketDmg: 42, turretRocketCd: 2.8, abilityCd: 7.2 }, // Lv4 Ability Upgrade!
+      { hp: 7, shield: 7, mana: 240, speed: 7.9, critBonus: 0.14, turretCount: 1, turretHp: 9, turretLife: 17.5, turretDmg: 32, turretFireRate: 3.15, turretRange: 14.0, turretHasRockets: true, turretRocketDmg: 48, turretRocketCd: 2.6, abilityCd: 6.8 },
+    ],
+    ability: {
+      name: 'Torreta Celestial',
+      icon: '⚙️',
+      manaCost: 35,
+      desc: 'Mantén oprimida para elegir dónde desplegar una Torreta Celestial autónoma (dispara plasma e intercepta balas). Dispárale con tu arma inicial para repararla y sobrecargarla.',
+      lv4Desc: 'Nv.4: Suma Mini-Cohetes explosivos cada 2.8s, alcance 13.5m, +1 HP y recarga 7.2s.',
+    },
+    passive: {
+      name: 'Sobremarcha Mecánica',
+      desc: 'Con al menos 1 Torreta activa: +15% cadencia y Escudo 35% más rápido.',
+    },
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Forjadora Automática +★ dispara 3 pernos perforantes; al golpear tus Torretas las repara (+2 HP), extiende duración y activa Sobremarcha (+50% cadencia).',
+    ascension: {
+      title: 'Arquitecto del Olimpo',
+      desc: 'Forma Suprema: Exotraje dorado con astrolabio giratorio, +1 Vida, +2 Escudo, +50 Maná, +6% Crít, hasta 2 Torretas de Plasma Dorado perforantes que explotan (3.6m) al destruirse o expirar.',
+      abilitySummary: '👑 Forma Suprema: Hasta 2 Torretas de Plasma Dorado (perforantes + mini-cohetes) con explosión de plasma (3.6m) al destruirse o expirar.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 50,
+      speedBonus: 0.35,
+      critBonus: 0.06,
+      turretCountBonus: 1,
+      turretHpBonus: 2,
+      turretLifeBonus: 2.5,
+      turretDmgMult: 1.22,
+      turretRocketDmgMult: 1.25,
+      abilityCdDelta: -1.4,
+    },
+  },
 };
 
-export const GOD_IDS = ['kronar', 'seleneira', 'vulkanox', 'zephyrion', 'sylvana', 'aetherion', 'nyxario', 'alchemion'];
+export const GOD_IDS = [
+  'kronar',
+  'seleneira',
+  'vulkanox',
+  'zephyrion',
+  'sylvana',
+  'aetherion',
+  'nyxario',
+  'alchemion',
+  'hefaestion',
+];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
   const god = GODS_DATA[godId] || GODS_DATA.kronar;
@@ -369,6 +426,21 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     }
     if (baseStats.runeDmgMult !== undefined && asc.runeDmgMult) {
       baseStats.runeDmgMult = Number((baseStats.runeDmgMult * asc.runeDmgMult).toFixed(2));
+    }
+    if (baseStats.turretCount !== undefined && asc.turretCountBonus) {
+      baseStats.turretCount += asc.turretCountBonus;
+    }
+    if (baseStats.turretHp !== undefined && asc.turretHpBonus) {
+      baseStats.turretHp += asc.turretHpBonus;
+    }
+    if (baseStats.turretLife !== undefined && asc.turretLifeBonus) {
+      baseStats.turretLife = Number((baseStats.turretLife + asc.turretLifeBonus).toFixed(2));
+    }
+    if (baseStats.turretDmg !== undefined && asc.turretDmgMult) {
+      baseStats.turretDmg = Math.round(baseStats.turretDmg * asc.turretDmgMult);
+    }
+    if (baseStats.turretRocketDmg !== undefined && asc.turretRocketDmgMult) {
+      baseStats.turretRocketDmg = Math.round(baseStats.turretRocketDmg * asc.turretRocketDmgMult);
     }
     if (baseStats.abilityRadius !== undefined && asc.abilityRadiusBonus) {
       baseStats.abilityRadius = Number((baseStats.abilityRadius + asc.abilityRadiusBonus).toFixed(2));

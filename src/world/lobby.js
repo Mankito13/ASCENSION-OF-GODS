@@ -16,6 +16,7 @@ import {
   createGodModel,
   createWeaponMesh,
   createShadowCloneModel,
+  createCelestialTurretModel,
   createOlympusColumnMesh,
   createBrokenColumnMesh,
   createTempleBrazierMesh,
@@ -119,6 +120,13 @@ export const LOBBY_GOD_SPOTS = {
     facing: -0.25,
     quote: 'Cuidado con las runas... salvo las mías.',
     boltColor: 0x4ff0b8,
+  },
+  hefaestion: {
+    x: 10.4,
+    z: 4.5,
+    facing: -0.95,
+    quote: 'Mis torretas cubrirán tu espalda en el abismo.',
+    boltColor: 0xf4a236,
   },
 };
 
@@ -568,6 +576,7 @@ export class PantheonLobby {
     this.merchantWares = []; // [{ index, x, z, weapon, cost, sold, pedestal, wMesh, sign, phase }]
     this.nyxClone = null;
     this.alchemionPropOrb = null;
+    this.hefaestionPropTurret = null;
 
     // Key station references
     this.campaignPortal = null;
@@ -832,6 +841,15 @@ export class PantheonLobby {
     alchRack.rotation.y = -0.35;
     this.group.add(alchRack);
     this.colliders.push({ x: 6.05, z: 6.1, r: 0.72 });
+
+    // Miniature resting Celestial Turret beside Hefaestion (11.65, 5.4)
+    const hefTurret = createCelestialTurretModel(true, false);
+    hefTurret.root.position.set(11.65, 0.04, 5.4);
+    hefTurret.root.scale.setScalar(0.76);
+    if (hefTurret.hpBg) hefTurret.hpBg.visible = false;
+    this.group.add(hefTurret.root);
+    this.colliders.push({ x: 11.65, z: 5.4, r: 0.62 });
+    this.hefaestionPropTurret = hefTurret;
 
     // Broken columns & mint crystal clusters around hall perimeter
     const broken1 = createBrokenColumnMesh(1.38);
@@ -2167,6 +2185,9 @@ export class PantheonLobby {
 
     if (this.nyxClone?.bodyGroup) {
       this.nyxClone.bodyGroup.position.y = Math.sin(t * 3.2 + 1.1) * 0.05;
+    }
+    if (this.hefaestionPropTurret?.headGroup) {
+      this.hefaestionPropTurret.headGroup.rotation.y = -0.95 + Math.sin(t * 1.15) * 0.55;
     }
 
     // 7) Animate ground weapons dropped by Prayer Statue

@@ -79,6 +79,8 @@ export class Player {
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
     this.alchemionAimHolding = false;
+    this.hasActiveTurrets = false;
+    this.hefaestionAimHolding = false;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
     this.burnTimer = 0;
@@ -268,6 +270,8 @@ export class Player {
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
     this.alchemionAimHolding = false;
+    this.hasActiveTurrets = false;
+    this.hefaestionAimHolding = false;
     this.shockWardHasteTimer = 0;
     this.petHasteTimer = 0;
     this.phoenixUsed = false;
@@ -495,6 +499,7 @@ export class Player {
     let m = this.hasBlessing('wind_strider') ? 1.2 : 1.0;
     if (this.staticHasteTimer > 0) m *= 1.15;
     if (this.hasActiveClones) m *= 1.10;
+    if (this.hasActiveTurrets) m *= 1.15;
     if (this.petHasteTimer > 0) m *= 1.22;
     return m;
   }
@@ -966,6 +971,7 @@ export class Player {
     if (this.previewCircle2) this.previewCircle2.visible = false;
     this.lockReticle.visible = false;
     this.alchemionAimHolding = false;
+    this.hefaestionAimHolding = false;
   }
 
   update(dt, input, dungeon, enemies, boss, game) {
@@ -1053,16 +1059,20 @@ export class Player {
       }
     }
 
+    // Hefaestion Passive ("Sobremarcha Mecánica"): track active turrets for +15% Fire Rate & 35% faster Shield Regen!
+    this.hasActiveTurrets = this.godId === 'hefaestion' && game.combat.getActiveTurretCount() > 0;
+
     // Shield Automatic Regeneration after delay without damage (respects Torment IV-V Sello de Sangre!)
     this.timeSinceDamage += dt;
     const aegisFactor = this.hasBlessing('aegis_plate') ? 0.75 : 1.0;
+    const mechShieldFactor = this.hasActiveTurrets ? 0.65 : 1.0;
     const tormentBonus = game.getCombatSettings ? (game.getCombatSettings().shieldDelayBonus || 0) : 0;
     const baseDelay =
       this.godId === 'kronar' && this.hp <= Math.ceil(this.maxHp * 0.5)
         ? PLAYER_CONFIG.SHIELD_REGEN_DELAY * 0.7
         : PLAYER_CONFIG.SHIELD_REGEN_DELAY;
-    const regenDelay = (baseDelay + tormentBonus) * aegisFactor;
-    const regenInterval = PLAYER_CONFIG.SHIELD_REGEN_INTERVAL * aegisFactor;
+    const regenDelay = (baseDelay + tormentBonus) * aegisFactor * mechShieldFactor;
+    const regenInterval = PLAYER_CONFIG.SHIELD_REGEN_INTERVAL * aegisFactor * mechShieldFactor;
 
     if (
       this.shield < this.maxShield &&
@@ -1075,7 +1085,7 @@ export class Player {
         this.shieldRegenAccum = 0;
         this.shield += 1;
         game.sound.playShieldRegen();
-        game.combat.spawnParticles(this.x, 1.0, this.z, 0x4cc9f0, 5, 2.8);
+        game.combat.spawnParticles(this.x, 1.0, this.z, this.hasActiveTurrets ? 0x45e8ff : 0x4cc9f0, 5, 2.8);
       }
     }
 
@@ -1149,14 +1159,15 @@ export class Player {
     let previewCanceled = false;
     let abilityPreview = null;
     const abCfg = this.godConfig?.ability;
-    const alchemionCanCast =
-      this.godId === 'alchemion' &&
+    const abilityReadyNow =
       !isFrozen &&
       !this.leapState &&
       !this.dashState &&
       this.abilityCooldown <= 0 &&
-      abCfg &&
+      Boolean(abCfg) &&
       this.mana >= abCfg.manaCost;
+    const alchemionCanCast = this.godId === 'alchemion' && abilityReadyNow;
+    const hefaestionCanCast = this.godId === 'hefaestion' && abilityReadyNow;
 
     if (input.isTouchDevice) {
       const ta = input.touchAim;
@@ -1172,8 +1183,9 @@ export class Player {
         this.aimTargetPos.z = abSpec.targetZ;
         abilityPreview = abSpec;
         previewCanceled = Boolean(abDrag.canceled);
-        this.alchemionAimHolding = this.godId === 'alchemion' && alchemionCanCast;
-      } else if (this.godId === 'alchemion' && abDrag.active && abDrag.heldTime >= 0.12 && alchemionCanCast) {
+        this.alchemionAimHolding = alchemionCanCast;
+        this.hefaestionAimHolding = hefaestionCanCast;
+      } else if (alchemionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Alchemion (before dragging far): immediately preview default landing circle(s)!
         const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 6.0;
         const defZ = nearestTarget ? nearestTarget.z : this.z + Math.sin(this.lastMoveAngle) * 6.0;
@@ -1184,8 +1196,26 @@ export class Player {
         abilityPreview = abSpec;
         previewCanceled = Boolean(abDrag.canceled);
         this.alchemionAimHolding = true;
+        this.hefaestionAimHolding = false;
+      } else if (hefaestionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
+        // Holding ⚡ on mobile with Hefaestion (before dragging far): preview default turret deployment spot + range!
+        const defAng = nearestTarget ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z) : this.lastMoveAngle;
+        const abSpec = this.computeHefaestionAimSpec(
+          this.x + Math.cos(defAng) * 2.6,
+          this.z + Math.sin(defAng) * 2.6,
+          defAng,
+          dungeon
+        );
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        abilityPreview = abSpec;
+        previewCanceled = Boolean(abDrag.canceled);
+        this.alchemionAimHolding = false;
+        this.hefaestionAimHolding = true;
       } else {
         this.alchemionAimHolding = false;
+        this.hefaestionAimHolding = false;
         if (ta.active && ta.isManualDrag) {
           // Dragging right attack stick manually: 360° angle + proportional ground target distance!
           const dragAng = Math.atan2(ta.z, ta.x);
@@ -1219,7 +1249,7 @@ export class Player {
           this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
         }
       }
-    } else if (this.godId === 'alchemion' && input.abilityHeld && alchemionCanCast) {
+    } else if (alchemionCanCast && input.abilityHeld) {
       // Desktop PC Alchemion Hold-to-Aim: holding Space or Right-Click lets you position the 1 or 2 elemental landing circles!
       const abSpec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
       this.aimAngle = abSpec.angle;
@@ -1228,8 +1258,20 @@ export class Player {
       abilityPreview = abSpec;
       showWeaponPreview = false;
       this.alchemionAimHolding = true;
+      this.hefaestionAimHolding = false;
+    } else if (hefaestionCanCast && input.abilityHeld) {
+      // Desktop PC Hefaestion Hold-to-Aim: holding Space or Right-Click lets you choose where to deploy the Celestial Turret!
+      const abSpec = this.computeHefaestionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+      this.aimAngle = abSpec.angle;
+      this.aimTargetPos.x = abSpec.targetX;
+      this.aimTargetPos.z = abSpec.targetZ;
+      abilityPreview = abSpec;
+      showWeaponPreview = false;
+      this.alchemionAimHolding = false;
+      this.hefaestionAimHolding = true;
     } else {
       this.alchemionAimHolding = false;
+      this.hefaestionAimHolding = false;
       // Desktop PC Dual-Aim (preserved 100% intact)
       const useManual = input.manualAimActive || !nearestTarget;
       if (useManual) {
@@ -1306,35 +1348,54 @@ export class Player {
 
     // Divine Ability Trigger (blocked while Frozen; movement abilities blocked while Rooted inside _tryCastAbility!)
     if (!isFrozen && !this.leapState && !this.dashState) {
-      if (this.godId === 'alchemion' && !input.isTouchDevice) {
-        // Alchemion PC Hold-to-Aim:
-        // - Holding Space / Right-Click aims with live elemental ground circle(s); releasing throws to the chosen spot!
-        // - Quick tap (< 0.12s) with a visible enemy auto-targets them; otherwise throws toward cursor.
+      if ((this.godId === 'alchemion' || this.godId === 'hefaestion') && !input.isTouchDevice) {
+        // Hold-to-Aim Abilities on PC (Alchemion Runes & Hefaestion Celestial Turret):
+        // - Holding Space / Right-Click aims with live ground preview; releasing casts at the chosen spot!
+        // - Quick tap (< 0.12s) uses smart default (nearest enemy for Alchemion, 2.5m forward for Hefaestion).
         // - Pressing while on cooldown / low mana shows immediate feedback once on press.
         // - One-shot programmatic / HUD button clicks (abilityPressed without abilityHeld) cast immediately!
         if (input.abilityPressed && !input.abilityHeld) {
           this._tryCastAbility(input, dungeon, game);
-        } else if (input.abilityPressed && input.abilityHeld && !alchemionCanCast) {
+        } else if (input.abilityPressed && input.abilityHeld && !abilityReadyNow) {
           this._tryCastAbility(input, dungeon, game);
         } else if (input.abilityJustReleased) {
-          if (alchemionCanCast) {
-            const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
-            if (usedHoldAim) {
-              const spec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
-              input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
-            } else {
-              const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
-              input.abilityAimOverride = { angle: ang, targetX: nearestTarget.x, targetZ: nearestTarget.z };
+          if (abilityReadyNow) {
+            if (this.godId === 'alchemion') {
+              const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
+              if (usedHoldAim) {
+                const spec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
+              } else {
+                const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+                input.abilityAimOverride = { angle: ang, targetX: nearestTarget.x, targetZ: nearestTarget.z };
+              }
+            } else if (this.godId === 'hefaestion') {
+              const usedHoldAim = input.abilityReleasedHoldTime >= 0.12;
+              if (usedHoldAim) {
+                const spec = this.computeHefaestionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
+              } else {
+                const ang = nearestTarget ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z) : this.aimAngle;
+                const spec = this.computeHefaestionAimSpec(
+                  this.x + Math.cos(ang) * 2.5,
+                  this.z + Math.sin(ang) * 2.5,
+                  ang,
+                  dungeon
+                );
+                input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
+              }
             }
             this._tryCastAbility(input, dungeon, game);
           }
           this.alchemionAimHolding = false;
+          this.hefaestionAimHolding = false;
         }
       } else if (input.abilityPressed) {
         this._tryCastAbility(input, dungeon, game);
       }
     } else {
       this.alchemionAimHolding = false;
+      this.hefaestionAimHolding = false;
     }
 
     // Procedural Character Animation + 3D Status VFX Rig
@@ -1402,6 +1463,45 @@ export class Player {
   }
 
   /**
+   * Computes wall-safe Celestial Turret deployment coordinates & firing-range preview for HEFAESTION.
+   */
+  computeHefaestionAimSpec(targetX, targetZ, fallbackAngle = this.aimAngle, dungeon = null) {
+    const st = this.godConfig?.stats || {};
+    const dx = targetX - this.x;
+    const dz = targetZ - this.z;
+    const rawDist = Math.hypot(dx, dz);
+    const dist = clamp(rawDist, 1.6, 7.5);
+    const angle = rawDist > 0.05 ? Math.atan2(dz, dx) : fallbackAngle;
+    const pos = {
+      x: this.x + Math.cos(angle) * dist,
+      z: this.z + Math.sin(angle) * dist,
+    };
+    if (dungeon) {
+      if (!dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+        const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+        const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+        pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+        pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+      }
+      dungeon.resolveEntityCollision?.(pos, 0.72);
+      dungeon.resolveEntityCollision?.(pos, 0.72);
+    }
+    const finalDx = pos.x - this.x;
+    const finalDz = pos.z - this.z;
+    return {
+      shape: 'hefaestion_turret',
+      angle: Math.hypot(finalDx, finalDz) > 0.05 ? Math.atan2(finalDz, finalDx) : angle,
+      dist: Math.hypot(finalDx, finalDz),
+      targetX: pos.x,
+      targetZ: pos.z,
+      radius: 1.05,
+      rangeRadius: Math.min(11.5, st.turretRange || 11.5),
+      color: this.ascended ? 0xffe27a : 0x45e8ff,
+      ringColor: this.ascended ? 0xfff5b8 : 0xf4c44e,
+    };
+  }
+
+  /**
    * Computes exact ground target coordinates, angle, and preview shape when dragging the ⚡ Ability button on mobile.
    */
   computeMobileAbilityAim(angle, mag, dungeon = null) {
@@ -1433,6 +1533,15 @@ export class Player {
     if (this.godId === 'alchemion') {
       const dist = 2.1 + pull * (9.8 - 2.1);
       return this.computeAlchemionAimSpec(
+        this.x + Math.cos(angle) * dist,
+        this.z + Math.sin(angle) * dist,
+        angle,
+        dungeon
+      );
+    }
+    if (this.godId === 'hefaestion') {
+      const dist = 1.6 + pull * (7.5 - 1.6);
+      return this.computeHefaestionAimSpec(
         this.x + Math.cos(angle) * dist,
         this.z + Math.sin(angle) * dist,
         angle,
@@ -1496,6 +1605,58 @@ export class Player {
   _updateAbilityGroundPreview(spec, canceled = false) {
     const col = canceled ? 0xff4d5a : spec.color || 0x63e6be;
     const ringCol = canceled ? 0xff8a92 : 0xffffff;
+    if (spec.shape === 'hefaestion_turret') {
+      const pulse = 1.0 + Math.sin(this.animTime * 9.0) * 0.05;
+
+      // Trajectory tether from Hefaestion to turret drop point
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.08, this.z);
+      this.previewGroup.rotation.y = -spec.angle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(Math.max(0.4, spec.dist || 2.5), 1, 1);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(canceled ? 0xff4d5a : col);
+        this.previewLine.material.opacity = 0.24;
+      }
+
+      // Inner turret footprint placement ring + pinpoint center dot
+      this.previewCircle.visible = true;
+      this.previewCircle.position.set(spec.targetX, 0.12, spec.targetZ);
+      this.previewCircle.scale.setScalar((spec.radius || 1.05) * pulse);
+      if (this.previewCircle.userData.fill) {
+        this.previewCircle.userData.fill.material.color.setHex(canceled ? 0xff4d5a : col);
+        this.previewCircle.userData.fill.material.opacity = 0.36;
+      }
+      if (this.previewCircle.userData.ring) {
+        this.previewCircle.userData.ring.material.color.setHex(canceled ? 0xff8a92 : spec.ringColor || 0xf4c44e);
+        this.previewCircle.userData.ring.material.opacity = 0.92;
+      }
+      if (this.previewCircle.userData.centerDot) {
+        this.previewCircle.userData.centerDot.visible = true;
+        this.previewCircle.userData.centerDot.material.color.setHex(canceled ? 0xff8a92 : spec.ringColor || 0xf4c44e);
+      }
+
+      // Subtle outer turret firing-range indicator ring!
+      if (this.previewCircle2) {
+        this.previewCircle2.visible = true;
+        this.previewCircle2.position.set(spec.targetX, 0.09, spec.targetZ);
+        this.previewCircle2.scale.setScalar(Math.min(7.5, (spec.rangeRadius || 11.5) * 0.55));
+        if (this.previewCircle2.userData.fill) {
+          this.previewCircle2.userData.fill.material.color.setHex(canceled ? 0xff4d5a : col);
+          this.previewCircle2.userData.fill.material.opacity = 0.06;
+        }
+        if (this.previewCircle2.userData.ring) {
+          this.previewCircle2.userData.ring.material.color.setHex(canceled ? 0xff8a92 : col);
+          this.previewCircle2.userData.ring.material.opacity = 0.34;
+        }
+        if (this.previewCircle2.userData.centerDot) {
+          this.previewCircle2.userData.centerDot.visible = false;
+        }
+      }
+      return;
+    }
+
     if (spec.shape === 'alchemion_dual' && Array.isArray(spec.points) && spec.points.length > 0) {
       const pulse = 1.0 + Math.sin(this.animTime * 9.5) * 0.045;
       const rad = (spec.radius || 1.55) * pulse;
@@ -1847,6 +2008,33 @@ export class Player {
       game.sound.playBombLaunch();
       // Roll the NEXT independent random shoulder rune(s) immediately so Alchemion's shoulders & HUD show the next combo!
       this.rollNextAlchemionRune();
+    } else if (this.godId === 'hefaestion') {
+      // Torreta Celestial: deploys an autonomous copper-cyan (Lv.1-3), mini-rocket (Lv.4-5), or dual golden plasma (Ascended) turret!
+      const tPos = ov
+        ? { x: ov.targetX, z: ov.targetZ }
+        : {
+            x: this.x + Math.cos(castAngle) * 2.5,
+            z: this.z + Math.sin(castAngle) * 2.5,
+          };
+      const spec = this.computeHefaestionAimSpec(tPos.x, tPos.z, castAngle, dungeon);
+      game.combat.spawnCelestialTurret(this, {
+        targetX: spec.targetX,
+        targetZ: spec.targetZ,
+        maxTurrets: st.turretCount || 1,
+        hp: st.turretHp || 5,
+        life: st.turretLife || 13.0,
+        damage: st.turretDmg || 18,
+        fireRate: st.turretFireRate || 2.3,
+        range: st.turretRange || 11.5,
+        hasRockets: Boolean(st.turretHasRockets),
+        rocketDmg: st.turretRocketDmg || 42,
+        rocketCd: st.turretRocketCd || 2.8,
+        critChance: 0.14 + st.critBonus + extraCrit,
+        upgraded: this.godConfig.abilityUpgraded,
+        ascended: this.ascended,
+      });
+      this.hasActiveTurrets = true;
+      game.sound.playUpgrade?.();
     }
   }
 

@@ -979,16 +979,16 @@ kbd {
 .god-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 8px;
+  gap: 4px;
+  padding: 5px 6px;
   border-radius: 9px;
   border: 2px solid var(--ink);
   background: rgba(24, 52, 57, 0.92);
   color: #cfe4df;
   font-family: var(--font-ui);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 900;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ink);

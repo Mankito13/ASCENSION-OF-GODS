@@ -382,6 +382,48 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.cone(6), c: 0xffe066, p: [0, 0.06, 1.20], r: [Math.PI / 2, 0, 0], s: [0.20, 0.28, 0.20] },
     ];
     g.add(buildPartMesh(parts, 0.038, true, 0x3ef0be, 0.24));
+  } else if (weaponId === 'starter_hefaestion_lv5') {
+    // EVOLVED Nv.5 HEFAESTION — Forjadora Automática +★: gilded tri-barrel plasma rivet-forger with brass gear drum & wrench claws!
+    const copper = 0xd97a2b;
+    const iron = 0x3b4858;
+    const cyan = 0x45e8ff;
+    const parts = [
+      // Reinforced grip & gunmetal chassis
+      { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.10, 0.14], r: [0.22, 0, 0], s: [0.20, 0.32, 0.22] },
+      { g: PRIM.box(), c: iron, p: [0, 0.06, 0.48], s: [0.34, 0.28, 0.68] },
+      { g: PRIM.box(), c: brightGold, p: [0, 0.19, 0.52], s: [0.38, 0.10, 0.58] },
+      // Brass side gear drum + luminous cyan plasma core!
+      { g: PRIM.cyl(8), c: copper, p: [0, 0.02, 0.44], r: [0, 0, Math.PI / 2], s: [0.30, 0.44, 0.30] },
+      { g: PRIM.torus(8, 0.12), c: brightGold, p: [0, 0.06, 0.78], s: [0.36, 0.36, 0.30] },
+      { g: PRIM.octa(), c: cyan, p: [0, 0.10, 0.56], s: [0.22, 0.22, 0.30] },
+      // Tri-barrel plasma rivet emitters
+      { g: PRIM.cyl(8), c: iron, p: [-0.11, 0.12, 1.00], r: [Math.PI / 2, 0, 0], s: [0.11, 0.46, 0.11] },
+      { g: PRIM.cyl(8), c: iron, p: [0.11, 0.12, 1.00], r: [Math.PI / 2, 0, 0], s: [0.11, 0.46, 0.11] },
+      { g: PRIM.cyl(8), c: brightGold, p: [0, 0.01, 1.06], r: [Math.PI / 2, 0, 0], s: [0.13, 0.52, 0.13] },
+      // Iconic golden wrench-claw arc prongs at muzzle
+      { g: PRIM.box(), c: brightGold, p: [-0.20, 0.06, 1.18], r: [0, 0.25, 0], s: [0.09, 0.14, 0.32] },
+      { g: PRIM.box(), c: brightGold, p: [0.20, 0.06, 1.18], r: [0, -0.25, 0], s: [0.09, 0.14, 0.32] },
+      { g: PRIM.ico0(), c: cyan, p: [0, 0.06, 1.24], s: [0.16, 0.16, 0.16] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x45e8ff, 0.28));
+  } else if (weaponId === 'starter_hefaestion') {
+    // BASE HEFAESTION — Llave de Engranajes: copper-iron plasma wrench-blaster with glowing cyan arc coil!
+    const copper = 0xd97a2b;
+    const iron = 0x3b4858;
+    const brass = 0xf4c44e;
+    const cyan = 0x45e8ff;
+    const parts = [
+      // Heavy tool grip & copper shaft
+      { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.06, 0.14], r: [0.18, 0, 0], s: [0.18, 0.28, 0.22] },
+      { g: PRIM.box(), c: iron, p: [0, 0.05, 0.48], s: [0.24, 0.22, 0.62] },
+      { g: PRIM.cyl(8), c: copper, p: [0, 0.06, 0.48], r: [0, 0, Math.PI / 2], s: [0.24, 0.32, 0.24] },
+      // Brass hexagonal open-jaw wrench head with cyan plasma spark coil inside!
+      { g: PRIM.box(), c: brass, p: [0, 0.06, 0.86], s: [0.40, 0.18, 0.22] },
+      { g: PRIM.box(), c: brass, p: [-0.18, 0.06, 1.08], r: [0, 0.14, 0], s: [0.12, 0.18, 0.34] },
+      { g: PRIM.box(), c: brass, p: [0.18, 0.06, 1.08], r: [0, -0.14, 0], s: [0.12, 0.18, 0.34] },
+      { g: PRIM.octa(), c: cyan, p: [0, 0.06, 1.04], s: [0.19, 0.19, 0.22] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x45e8ff, 0.22));
   } else if (weaponType === 'pistol') {
     // Pistola (`pistol`): Compact Tactical Sidearm / Revolver / Desert Eagle / Dual Gold Eagles
     const isHigh = rarity === 'epic' || rarity === 'legendary';
@@ -1477,6 +1519,136 @@ export function createGodModel(godId, ascended = false) {
     runeOrbGroup2.userData.ring = orbRing2;
     runeOrbGroup2.visible = false;
     bodyGroup.add(runeOrbGroup2);
+  } else if (godId === 'hefaestion') {
+    const copper = 0xd97a2b;
+    const bronze = 0xa8581d;
+    const iron = 0x3b4858;
+    const brass = 0xf4c44e;
+    const cyan = 0x45e8ff;
+
+    if (ascended) {
+      // ASCENDED HEFAESTION — ARQUITECTO DEL OLIMPO: gilded grand-artificer exosuit, twin turbine plasma pack,
+      // radiant crowned engineer helm, glowing cyan arc-core & rotating Golden Celestial Astrolabe Gear Halo!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: iron, p: [0, 0.56, 0], s: [0.92, 0.36, 0.68] },
+          { g: PRIM.box(), c: copper, p: [0, 0.84, 0], s: [0.98, 0.44, 0.70] },
+          // Gilded chestplate & glowing cyan arc reactor core!
+          { g: PRIM.box(), c: brightGold, p: [0, 0.64, 0.34], s: [0.76, 0.14, 0.12] },
+          { g: PRIM.torus(10, 0.16), c: brightGold, p: [0, 0.88, 0.37], s: [0.30, 0.30, 0.20] },
+          { g: PRIM.octa(), c: cyan, p: [0, 0.88, 0.39], s: [0.22, 0.22, 0.16] },
+          // Heavy gilded artificer pauldrons with brass gear crests
+          { g: PRIM.box(), c: brightGold, p: [-0.62, 0.98, 0], r: [0, 0, 0.22], s: [0.40, 0.30, 0.52] },
+          { g: PRIM.box(), c: brightGold, p: [0.62, 0.98, 0], r: [0, 0, -0.22], s: [0.40, 0.30, 0.52] },
+          { g: PRIM.cyl(8), c: cyan, p: [-0.74, 1.04, 0], r: [0, 0, Math.PI / 2], s: [0.24, 0.10, 0.24] },
+          { g: PRIM.cyl(8), c: cyan, p: [0.74, 1.04, 0], r: [0, 0, Math.PI / 2], s: [0.24, 0.10, 0.24] },
+          // Twin golden turbine plasma pack on back!
+          { g: PRIM.box(), c: iron, p: [0, 0.86, -0.44], s: [0.70, 0.56, 0.36] },
+          { g: PRIM.cyl(8), c: brightGold, p: [-0.26, 1.02, -0.50], s: [0.24, 0.62, 0.24] },
+          { g: PRIM.cyl(8), c: brightGold, p: [0.26, 1.02, -0.50], s: [0.24, 0.62, 0.24] },
+          { g: PRIM.cone(6), c: cyan, p: [-0.26, 1.38, -0.50], s: [0.16, 0.22, 0.16] },
+          { g: PRIM.cone(6), c: cyan, p: [0.26, 1.38, -0.50], s: [0.16, 0.22, 0.16] },
+          // Left armored gauntlet
+          { g: PRIM.box(), c: iron, p: [-0.56, 0.70, 0.14], s: [0.28, 0.36, 0.34] },
+          { g: PRIM.box(), c: brightGold, p: [-0.56, 0.74, 0.29], s: [0.30, 0.14, 0.12] },
+        ],
+        0.046,
+        true,
+        0x45e8ff,
+        0.16
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: copper, p: [0, 1.44, -0.02], s: [1.16, 1.06, 1.12] },
+          // Grand gilded weld-helmet dome + central golden gear mohawk crest
+          { g: PRIM.cyl(8, 0.60, 0.66), c: brightGold, p: [0, 1.72, -0.04], s: [1.12, 0.26, 1.10] },
+          { g: PRIM.box(), c: brightGold, p: [0, 2.02, -0.04], s: [0.18, 0.44, 0.88] },
+          { g: PRIM.octa(), c: cyan, p: [0, 2.26, 0.18], s: [0.24, 0.30, 0.24] },
+          // Radiant brass-cyan twin engineer goggles perched on brow!
+          { g: PRIM.torus(8, 0.19), c: brightGold, p: [-0.23, 1.66, 0.49], s: [0.28, 0.28, 0.24] },
+          { g: PRIM.torus(8, 0.19), c: brightGold, p: [0.23, 1.66, 0.49], s: [0.28, 0.28, 0.24] },
+          { g: PRIM.cyl(6), c: cyan, p: [-0.23, 1.66, 0.53], r: [Math.PI / 2, 0, 0], s: [0.21, 0.08, 0.21] },
+          { g: PRIM.cyl(6), c: cyan, p: [0.23, 1.66, 0.53], r: [Math.PI / 2, 0, 0], s: [0.21, 0.08, 0.21] },
+          // Side brass ear-pistons
+          { g: PRIM.cyl(6), c: iron, p: [-0.62, 1.46, 0], r: [0, 0, Math.PI / 2], s: [0.24, 0.16, 0.24] },
+          { g: PRIM.cyl(6), c: iron, p: [0.62, 1.46, 0], r: [0, 0, Math.PI / 2], s: [0.24, 0.16, 0.24] },
+        ],
+        0.048,
+        true,
+        0xffe57f,
+        0.18
+      );
+      const visor = buildVisorGroup(1.36, 0.48, 0.68, 0.34);
+
+      // Rotating Golden Celestial Astrolabe Gear Halo!
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.54, -0.66);
+      const gearParts = [
+        { g: PRIM.torus(12, 0.095), c: brightGold, s: [1.62, 1.62, 1.62] },
+        { g: PRIM.torus(8, 0.055), c: cyan, s: [1.14, 1.14, 1.14] },
+      ];
+      for (let t = 0; t < 8; t++) {
+        const ang = (t / 8) * Math.PI * 2;
+        gearParts.push({
+          g: PRIM.box(),
+          c: t % 2 === 0 ? brightGold : copper,
+          p: [Math.cos(ang) * 0.90, Math.sin(ang) * 0.90, 0],
+          r: [0, 0, ang],
+          s: [0.22, 0.16, 0.14],
+        });
+      }
+      ascendedHalo.add(buildPartMesh(gearParts, 0.036, false, 0x45e8ff, 0.30));
+      bodyGroup.add(torso, head, visor, ascendedHalo);
+    } else {
+      // BASE HEFAESTION — MAESTRO DE AUTÓMATAS: forged bronze & gunmetal engineer armor,
+      // glowing cyan arc chest core, twin brass exhaust steam-pack & engineer goggles!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: iron, p: [0, 0.56, 0], s: [0.88, 0.34, 0.64] },
+          { g: PRIM.box(), c: copper, p: [0, 0.82, 0], s: [0.92, 0.42, 0.66] },
+          // Leather-brass toolbelt & cyan chest core
+          { g: PRIM.box(), c: brass, p: [0, 0.62, 0.32], s: [0.70, 0.13, 0.10] },
+          { g: PRIM.torus(8, 0.16), c: brass, p: [0, 0.86, 0.35], s: [0.25, 0.25, 0.16] },
+          { g: PRIM.octa(), c: cyan, p: [0, 0.86, 0.37], s: [0.18, 0.18, 0.14] },
+          // Asymmetric sturdy bronze-iron engineer pauldrons
+          { g: PRIM.box(), c: bronze, p: [-0.56, 0.94, 0], r: [0, 0, 0.20], s: [0.34, 0.26, 0.46] },
+          { g: PRIM.box(), c: brass, p: [0.56, 0.94, 0], r: [0, 0, -0.20], s: [0.34, 0.26, 0.46] },
+          // Back steam-gear generator pack with twin brass pipes
+          { g: PRIM.box(), c: iron, p: [0, 0.82, -0.42], s: [0.60, 0.50, 0.34] },
+          { g: PRIM.cyl(6), c: brass, p: [-0.20, 1.06, -0.44], s: [0.16, 0.46, 0.16] },
+          { g: PRIM.cyl(6), c: brass, p: [0.20, 1.06, -0.44], s: [0.16, 0.46, 0.16] },
+          { g: PRIM.cyl(8), c: cyan, p: [0, 0.86, -0.58], s: [0.22, 0.34, 0.14] },
+          // Left heavy glove
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.52, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+        ],
+        0.046,
+        true,
+        0x45e8ff,
+        0.10
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: bronze, p: [0, 1.42, -0.02], s: [1.14, 1.02, 1.08] },
+          // Rounded bronze engineer hard-cap + brass ridge
+          { g: PRIM.cyl(8, 0.56, 0.62), c: copper, p: [0, 1.70, -0.04], s: [1.08, 0.24, 1.06] },
+          { g: PRIM.box(), c: brass, p: [0, 1.90, -0.04], s: [0.16, 0.22, 0.78] },
+          // Flip-up brass engineer goggles with glowing cyan lenses!
+          { g: PRIM.torus(8, 0.18), c: brass, p: [-0.22, 1.64, 0.47], s: [0.26, 0.26, 0.22] },
+          { g: PRIM.torus(8, 0.18), c: brass, p: [0.22, 1.64, 0.47], s: [0.26, 0.26, 0.22] },
+          { g: PRIM.cyl(6), c: cyan, p: [-0.22, 1.64, 0.51], r: [Math.PI / 2, 0, 0], s: [0.19, 0.08, 0.19] },
+          { g: PRIM.cyl(6), c: cyan, p: [0.22, 1.64, 0.51], r: [Math.PI / 2, 0, 0], s: [0.19, 0.08, 0.19] },
+          // Side brass bolts
+          { g: PRIM.cyl(6), c: iron, p: [-0.58, 1.44, 0], r: [0, 0, Math.PI / 2], s: [0.20, 0.14, 0.20] },
+          { g: PRIM.cyl(6), c: iron, p: [0.58, 1.44, 0], r: [0, 0, Math.PI / 2], s: [0.20, 0.14, 0.20] },
+        ],
+        0.048,
+        true,
+        0xf4c44e,
+        0.10
+      );
+      const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
+      bodyGroup.add(torso, head, visor);
+    }
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -1649,6 +1821,183 @@ export function createShadowCloneModel(weapon, ascended = false) {
 
   return {
     ...model,
+    hpBg,
+    hpFill,
+    durFill,
+  };
+}
+
+/**
+ * Builds Hefaestion's autonomous 3D Celestial Turret ("Torreta Celestial"):
+ * - Sturdy 3-legged bronze/gold tripod pedestal + glowing allied foot ring & Overcharge pulse ring
+ * - Independently rotating `headGroup` facing +Z with twin recoiling barrels & glowing targeting optic
+ * - Lv.4+ adds a top-mounted Brass Mini-Rocket Pod; Ascended adds Golden Plasma Rails & spinning Gear Halo
+ * - Overhead mini HP bar + remaining lifetime bar
+ */
+export function createCelestialTurretModel(upgraded = false, ascended = false) {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+
+  const copper = ascended ? 0xe09638 : 0xd97a2b;
+  const iron = 0x3b4858;
+  const brass = ascended ? 0xffe27a : 0xf4c44e;
+  const cyan = 0x45e8ff;
+  const rocketRed = 0xff5a2c;
+
+  // Allied foot shadow ring (distinct copper-cyan or radiant Olympic gold when Ascended)
+  const footRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 1.75),
+    new THREE.MeshBasicMaterial({
+      map: getFootRingTexture(ascended ? '#ffe27a' : '#45e8ff', '#1b2633'),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    })
+  );
+  footRing.rotation.x = -Math.PI / 2;
+  footRing.position.y = 0.03;
+  footRing.userData.noFlash = true;
+  root.add(footRing);
+
+  // Overcharge ring (lights up bright electric cyan-gold when Hefaestion repairs/supercharges the turret!)
+  const overchargeRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.76, 0.94, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x45e8ff,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  overchargeRing.rotation.x = -Math.PI / 2;
+  overchargeRing.position.y = 0.06;
+  overchargeRing.visible = false;
+  overchargeRing.userData.noFlash = true;
+  root.add(overchargeRing);
+
+  // Sturdy 3-legged tripod pedestal + central hydraulic column
+  const baseParts = [
+    { g: PRIM.cyl(8, 0.42, 0.50), c: iron, p: [0, 0.20, 0], s: [0.82, 0.24, 0.82] },
+    { g: PRIM.cyl(8, 0.26, 0.32), c: brass, p: [0, 0.56, 0], s: [0.56, 0.62, 0.56] },
+    { g: PRIM.torus(10, 0.14), c: ascended ? 0xffe27a : copper, p: [0, 0.86, 0], r: [Math.PI / 2, 0, 0], s: [0.52, 0.52, 0.34] },
+  ];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+    const lx = Math.cos(a) * 0.48;
+    const lz = Math.sin(a) * 0.48;
+    baseParts.push(
+      { g: PRIM.box(), c: iron, p: [lx * 0.8, 0.30, lz * 0.8], r: [0, -a, 0], s: [0.62, 0.16, 0.20] },
+      { g: PRIM.box(), c: brass, p: [lx * 1.15, 0.12, lz * 1.15], r: [0, -a, 0], s: [0.28, 0.22, 0.28] }
+    );
+  }
+  const tripod = buildPartMesh(baseParts, 0.04, ascended, 0xffe27a, ascended ? 0.14 : 0);
+  bodyGroup.add(tripod);
+
+  // Independently rotating Turret Head (points along +Z!)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.06, 0);
+  bodyGroup.add(headGroup);
+
+  const headParts = [
+    // Armored turret housing & cheek plates
+    { g: PRIM.box(), c: copper, p: [0, 0.08, -0.04], s: [0.74, 0.46, 0.78] },
+    { g: PRIM.box(), c: brass, p: [0, 0.30, -0.06], s: [0.64, 0.12, 0.68] },
+    { g: PRIM.box(), c: iron, p: [-0.40, 0.08, -0.02], s: [0.14, 0.36, 0.62] },
+    { g: PRIM.box(), c: iron, p: [0.40, 0.08, -0.02], s: [0.14, 0.36, 0.62] },
+    // Glowing front targeting optic eye
+    { g: PRIM.cyl(8), c: DARK_NAVY_HEX, p: [0, 0.14, 0.36], r: [Math.PI / 2, 0, 0], s: [0.28, 0.12, 0.28] },
+    { g: PRIM.ico0(), c: ascended ? 0xffe57f : cyan, p: [0, 0.14, 0.41], s: [0.22, 0.22, 0.16] },
+    // Rear glowing power core cylinder
+    { g: PRIM.cyl(8), c: cyan, p: [0, 0.10, -0.46], s: [0.24, 0.36, 0.24] },
+  ];
+
+  if (upgraded || ascended) {
+    // Lv.4+ Top-mounted Brass Mini-Rocket Pod with twin warhead tips!
+    headParts.push(
+      { g: PRIM.box(), c: iron, p: [0, 0.48, -0.08], s: [0.54, 0.26, 0.46] },
+      { g: PRIM.box(), c: brass, p: [0, 0.61, -0.08], s: [0.58, 0.08, 0.48] },
+      { g: PRIM.cyl(6), c: rocketRed, p: [-0.14, 0.48, 0.18], r: [Math.PI / 2, 0, 0], s: [0.14, 0.20, 0.14] },
+      { g: PRIM.cyl(6), c: rocketRed, p: [0.14, 0.48, 0.18], r: [Math.PI / 2, 0, 0], s: [0.14, 0.20, 0.14] }
+    );
+  }
+
+  const headMesh = buildPartMesh(headParts, 0.04, true, ascended ? 0xffe57f : cyan, ascended ? 0.18 : 0.10);
+  headGroup.add(headMesh);
+
+  // Twin Recoiling Cannon Barrels (animated backward on each shot!)
+  const barrelGroup = new THREE.Group();
+  const barrelParts = [
+    { g: PRIM.cyl(8), c: iron, p: [-0.24, 0.02, 0.62], r: [Math.PI / 2, 0, 0], s: [0.14, 0.68, 0.14] },
+    { g: PRIM.cyl(8), c: iron, p: [0.24, 0.02, 0.62], r: [Math.PI / 2, 0, 0], s: [0.14, 0.68, 0.14] },
+    { g: PRIM.cyl(8), c: brass, p: [-0.24, 0.02, 0.90], r: [Math.PI / 2, 0, 0], s: [0.18, 0.16, 0.18] },
+    { g: PRIM.cyl(8), c: brass, p: [0.24, 0.02, 0.90], r: [Math.PI / 2, 0, 0], s: [0.18, 0.16, 0.18] },
+  ];
+  if (ascended) {
+    // Gilded plasma accelerator rails flanking the twin cannons!
+    barrelParts.push(
+      { g: PRIM.box(), c: 0xffe27a, p: [-0.36, 0.02, 0.64], s: [0.06, 0.12, 0.68] },
+      { g: PRIM.box(), c: 0xffe27a, p: [0.36, 0.02, 0.64], s: [0.06, 0.12, 0.68] },
+      { g: PRIM.octa(), c: cyan, p: [0, 0.02, 0.84], s: [0.16, 0.16, 0.24] }
+    );
+  }
+  barrelGroup.add(buildPartMesh(barrelParts, 0.032, ascended, 0x45e8ff, ascended ? 0.24 : 0));
+  headGroup.add(barrelGroup);
+
+  // Ascended spinning Golden Gear Halo behind turret head!
+  let gearHalo = null;
+  if (ascended) {
+    gearHalo = new THREE.Group();
+    gearHalo.position.set(0, 0.22, -0.58);
+    const haloParts = [{ g: PRIM.torus(10, 0.10), c: 0xffe27a, s: [0.86, 0.86, 0.86] }];
+    for (let t = 0; t < 6; t++) {
+      const a = (t / 6) * Math.PI * 2;
+      haloParts.push({
+        g: PRIM.box(),
+        c: t % 2 === 0 ? 0xffe27a : 0x45e8ff,
+        p: [Math.cos(a) * 0.48, Math.sin(a) * 0.48, 0],
+        r: [0, 0, a],
+        s: [0.14, 0.10, 0.10],
+      });
+    }
+    gearHalo.add(buildPartMesh(haloParts, 0.028, false, 0xffe27a, 0.28));
+    headGroup.add(gearHalo);
+  }
+
+  // Compact overhead HP bar + slim Duration bar
+  const hpBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.04, 0.24),
+    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
+  );
+  hpBg.position.set(0, upgraded || ascended ? 2.18 : 1.95, 0);
+  hpBg.userData.noFlash = true;
+
+  const hpFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.105),
+    new THREE.MeshBasicMaterial({ color: ascended ? 0xffe27a : 0x45e8ff, side: THREE.DoubleSide })
+  );
+  hpFill.position.set(0, 0.042, 0.01);
+  hpFill.userData.noFlash = true;
+
+  const durFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.055),
+    new THREE.MeshBasicMaterial({ color: 0xf4a236, side: THREE.DoubleSide })
+  );
+  durFill.position.set(0, -0.062, 0.01);
+  durFill.userData.noFlash = true;
+
+  hpBg.add(hpFill, durFill);
+  root.add(hpBg);
+
+  return {
+    root,
+    bodyGroup,
+    headGroup,
+    barrelGroup,
+    gearHalo,
+    footRing,
+    overchargeRing,
     hpBg,
     hpFill,
     durFill,

@@ -27,6 +27,7 @@ const DEFAULT_SAVE = {
     aetherion: { level: 1, weaponUpgraded: false, ascended: false },
     nyxario: { level: 1, weaponUpgraded: false, ascended: false },
     alchemion: { level: 1, weaponUpgraded: false, ascended: false },
+    hefaestion: { level: 1, weaponUpgraded: false, ascended: false },
   },
   pets: {
     pyrophoenix: { unlocked: false, level: 1, treeAwakened: false },

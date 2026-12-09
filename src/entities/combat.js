@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG, TILE_SIZE, GAME_STATES } from '../core/constants.js';
-import { createSacredTreeMesh, createShadowCloneModel, addOutline, setHitFlash, INK_HEX } from './models.js';
+import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource } from '../core/geometry.js';
 import {
@@ -31,9 +31,11 @@ export class CombatSystem {
     this.alchemionRunes = []; // Allied Forged Unstable Runes planted by Alchemion (safe for player!)
     this.trees = [];
     this.clones = [];
+    this.turrets = []; // Autonomous Celestial Turrets deployed by HEFAESTION
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
     this._inStaticOverload = false;
     this._cloneNextId = 1;
+    this._turretNextId = 1;
 
     this._initPools();
   }
@@ -142,8 +144,11 @@ export class CombatSystem {
           alchemionElem: null,
           splashRadius: 0,
           transmuteReaction: false,
+          turretWrench: false,
+          turretSupercharge: false,
           weaponRef: null,
           hitIds: new Set(),
+          repairedTurretIds: new Set(),
         };
       },
       (p, cfg) => {
@@ -184,9 +189,12 @@ export class CombatSystem {
         p.alchemionElem = cfg.alchemionElem || null;
         p.splashRadius = cfg.splashRadius ?? 0;
         p.transmuteReaction = Boolean(cfg.transmuteReaction);
+        p.turretWrench = Boolean(cfg.turretWrench);
+        p.turretSupercharge = Boolean(cfg.turretSupercharge);
         p.ascendedFx = Boolean(cfg.ascendedFx);
         p.weaponRef = cfg.weaponRef || null;
         p.hitIds.clear();
+        p.repairedTurretIds.clear();
 
         const sc = p.radius / 0.28;
         p.mesh.scale.setScalar(sc);
@@ -418,6 +426,7 @@ export class CombatSystem {
     if (!keepClones) {
       this.clearClones();
     }
+    this.clearTurrets();
   }
 
   getActiveAlchemionRuneCount() {
@@ -447,6 +456,27 @@ export class CombatSystem {
     let count = 0;
     for (const c of this.clones) {
       if (c.alive) count += 1;
+    }
+    return count;
+  }
+
+  clearTurrets() {
+    for (const tr of this.turrets) {
+      tr.alive = false;
+      this.scene.remove(tr.model.root);
+      this._disposeObject(tr.model.root);
+    }
+    this.turrets.length = 0;
+  }
+
+  getLivingTurrets() {
+    return this.turrets.filter((t) => t.alive);
+  }
+
+  getActiveTurretCount() {
+    let count = 0;
+    for (const t of this.turrets) {
+      if (t.alive) count += 1;
     }
     return count;
   }
@@ -602,6 +632,8 @@ export class CombatSystem {
           frostStacks: weapon.frostStacks || 0,
           poisonDuration: weapon.poisonDuration || 0,
           shockStacks: weapon.shockStacks || 0,
+          turretWrench: Boolean(weapon.turretWrench),
+          turretSupercharge: Boolean(weapon.turretSupercharge),
           color: weapon.color,
           trailColor: weapon.trailColor,
           ascendedFx: ascFx,
@@ -4687,9 +4719,359 @@ export class CombatSystem {
     }
   }
 
+  // ==================== HEFAESTION CELESTIAL TURRETS (AUTONOMOUS AUTOMATA) ====================
+
+  /**
+   * Deploys an autonomous Celestial Turret ("Torreta Celestial") at (targetX, targetZ).
+   * - Lv.1-3: 1 Turret firing rapid cyan-copper plasma bolts & intercepting enemy bullets.
+   * - Lv.4-5: Adds a top-mounted Mini-Rocket Pod firing explosive rockets periodically.
+   * - Ascended: Up to 2 simultaneous Golden Plasma Turrets (piercing bolts + rockets + 3.6m AoE blast on destruction/expiry!).
+   */
+  spawnCelestialTurret(player, opts = {}) {
+    const {
+      targetX = player.x + Math.cos(player.aimAngle) * 2.4,
+      targetZ = player.z + Math.sin(player.aimAngle) * 2.4,
+      maxTurrets = 1,
+      hp = 5,
+      life = 13.0,
+      damage = 18,
+      fireRate = 2.3,
+      range = 11.5,
+      hasRockets = false,
+      rocketDmg = 42,
+      rocketCd = 2.8,
+      critChance = 0.14,
+      upgraded = false,
+      ascended = false,
+    } = opts;
+
+    const dungeon = this._getArena();
+    const pos = { x: targetX, z: targetZ };
+    if (dungeon) {
+      if (!dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+        const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+        const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+        pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+        pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+      }
+      dungeon.resolveEntityCollision?.(pos, 0.72);
+      dungeon.resolveEntityCollision?.(pos, 0.72);
+    }
+
+    // Respect max simultaneous turret count (1 base, 2 when Ascended); replacing an Ascended turret triggers its blast!
+    const living = this.getLivingTurrets();
+    if (living.length >= maxTurrets) {
+      const oldest = living[0];
+      this._destroyTurret(oldest, Boolean(oldest.ascended));
+    }
+
+    const model = createCelestialTurretModel(Boolean(upgraded || hasRockets), Boolean(ascended));
+    model.root.position.set(pos.x, 0, pos.z);
+    model.bodyGroup.position.y = 2.4;
+    model.headGroup.rotation.y = Math.PI / 2 - player.facingAngle;
+    this.scene.add(model.root);
+
+    const turret = {
+      id: this._turretNextId++,
+      isTurret: true,
+      alive: true,
+      x: pos.x,
+      z: pos.z,
+      radius: 0.68,
+      aimAngle: player.facingAngle,
+      maxHp: hp,
+      hp,
+      maxLife: life,
+      life,
+      damage,
+      fireRate,
+      range,
+      hasRockets: Boolean(hasRockets),
+      rocketDmg: rocketDmg || 42,
+      rocketCdMax: rocketCd || 2.8,
+      rocketCooldown: Math.min(1.1, (rocketCd || 2.8) * 0.45),
+      critChance,
+      upgraded: Boolean(upgraded || hasRockets),
+      ascended: Boolean(ascended),
+      fireCooldown: 0.28,
+      barrelSide: 1,
+      recoilTimer: 0,
+      dropT: 0,
+      overchargeTimer: 0,
+      overchargeMult: 1.0,
+      repairIcd: 0,
+      invulnTimer: 0.24,
+      hitFlashTimer: 0,
+      animTime: 0,
+      model,
+    };
+
+    this.turrets.push(turret);
+    const fxCol = ascended ? 0xffe27a : 0x45e8ff;
+    this.spawnShockwave(pos.x, pos.z, ascended ? 2.4 : 1.9, fxCol, 0.34);
+    this.spawnParticles(pos.x, 0.85, pos.z, fxCol, 14, 5.8, 1.05);
+    this.game.spawnFloatingText(
+      pos.x,
+      2.25,
+      pos.z,
+      ascended ? '⚙️👑 ¡TORRETA DE PLASMA!' : hasRockets ? '⚙️🚀 ¡TORRETA ARTILLERA!' : '⚙️ ¡TORRETA DESPLEGADA!',
+      ascended ? 'crit' : 'info'
+    );
+    return turret;
+  }
+
+  damageTurret(turret, hits = 1) {
+    if (!turret || !turret.alive || turret.invulnTimer > 0) return false;
+    turret.hp = Math.max(0, turret.hp - hits);
+    turret.invulnTimer = 0.22;
+    turret.hitFlashTimer = 0.11;
+    setHitFlash(turret.model.bodyGroup, true);
+    this.spawnParticles(turret.x, 1.0, turret.z, 0xf4c44e, 6, 4.4, 0.85);
+    this.game.sound.playShieldDamage?.();
+
+    if (turret.hp <= 0) {
+      this._destroyTurret(turret, Boolean(turret.ascended));
+    }
+    return true;
+  }
+
+  repairTurret(turret, supercharged = false) {
+    if (!turret || !turret.alive || turret.repairIcd > 0) return false;
+    turret.repairIcd = 0.72;
+    const healAmt = supercharged ? 2 : 1;
+    const prevHp = turret.hp;
+    turret.hp = Math.min(turret.maxHp, turret.hp + healAmt);
+    const healed = turret.hp - prevHp;
+
+    turret.overchargeTimer = Math.max(turret.overchargeTimer, supercharged ? 3.5 : 2.5);
+    turret.overchargeMult = Math.max(turret.overchargeMult, supercharged ? 1.5 : 1.25);
+
+    if (supercharged) {
+      turret.life = Math.min(turret.maxLife, turret.life + 2.5);
+      if (turret.hasRockets) {
+        turret.rocketCooldown = Math.max(0.12, turret.rocketCooldown - 0.6);
+      }
+    }
+
+    this.game.sound.playManaPickup?.();
+    this.spawnShockwave(turret.x, turret.z, supercharged ? 1.9 : 1.45, supercharged ? 0xffe27a : 0x45e8ff, 0.24);
+    this.spawnParticles(turret.x, 1.15, turret.z, supercharged ? 0xffe27a : 0x45e8ff, supercharged ? 12 : 8, 5.2, 0.9);
+
+    const msg =
+      healed > 0
+        ? supercharged
+          ? `🔧 +${healed} HP · ¡SOBREMARCHA!`
+          : `🔧 +${healed} HP · BOOST`
+        : supercharged
+        ? '🔧 ¡SOBREMARCHA +50%!'
+        : '🔧 ¡BOOST +25%!';
+    this.game.spawnFloatingText(turret.x, 2.2, turret.z, msg, supercharged ? 'crit' : 'shield');
+    return true;
+  }
+
+  _destroyTurret(turret, triggerAscendedBlast = false) {
+    if (!turret) return;
+    turret.alive = false;
+    const idx = this.turrets.indexOf(turret);
+    if (idx !== -1) this.turrets.splice(idx, 1);
+
+    this.scene.remove(turret.model.root);
+    this._disposeObject(turret.model.root);
+
+    const fxHex = turret.ascended ? 0xffe27a : 0xf4a236;
+    this.spawnParticles(turret.x, 0.95, turret.z, fxHex, 14, 6.2, 1.05);
+
+    if (triggerAscendedBlast) {
+      const player = this.game.player;
+      const dmgMult = player ? player.getDamageMult() : 1.0;
+      this.game.sound.playExplosion(true);
+      this.game.addShake(0.36);
+      this.explodeArea({
+        x: turret.x,
+        z: turret.z,
+        radius: 3.6,
+        damage: Math.round(turret.damage * 2.4 * dmgMult),
+        stunDuration: 0.45,
+        knockback: 3.4,
+        color: 0xffe27a,
+        destroyCrates: true,
+        ascendedFx: true,
+        critChance: turret.critChance + 0.1,
+        critMult: 1.85,
+      });
+      this.game.spawnFloatingText(turret.x, 2.25, turret.z, '💥 ¡SOBRECARGA FINAL!', 'crit');
+    } else {
+      this.spawnShockwave(turret.x, turret.z, 1.55, 0xf4a236, 0.25);
+    }
+  }
+
+  _updateTurrets(dt) {
+    if (this.turrets.length === 0) return;
+    const dungeon = this._getArena();
+    const player = this.game.player;
+    const dmgMult = player ? player.getDamageMult() : 1.0;
+    const targets = this._getAllLivingTargets();
+
+    for (let i = this.turrets.length - 1; i >= 0; i--) {
+      const t = this.turrets[i];
+      if (!t.alive) {
+        this.turrets.splice(i, 1);
+        continue;
+      }
+
+      t.animTime += dt;
+      t.life -= dt;
+      if (t.invulnTimer > 0) t.invulnTimer = Math.max(0, t.invulnTimer - dt);
+      if (t.repairIcd > 0) t.repairIcd = Math.max(0, t.repairIcd - dt);
+      if (t.recoilTimer > 0) t.recoilTimer = Math.max(0, t.recoilTimer - dt);
+      if (t.overchargeTimer > 0) {
+        t.overchargeTimer = Math.max(0, t.overchargeTimer - dt);
+        if (t.overchargeTimer === 0) t.overchargeMult = 1.0;
+      }
+      if (t.hitFlashTimer > 0) {
+        t.hitFlashTimer -= dt;
+        if (t.hitFlashTimer <= 0) setHitFlash(t.model.bodyGroup, false);
+      }
+
+      if (t.life <= 0) {
+        this._destroyTurret(t, Boolean(t.ascended));
+        continue;
+      }
+
+      // Crisp mechanical drop-in animation
+      if (t.dropT < 1) {
+        t.dropT = Math.min(1, t.dropT + dt * 6.5);
+        const ease = 1 - (1 - t.dropT) * (1 - t.dropT);
+        t.model.bodyGroup.position.y = (1 - ease) * 2.4;
+      } else {
+        t.model.bodyGroup.position.y = 0;
+      }
+
+      // Sync overhead HP + Lifetime billboard bars facing camera
+      if (t.model.hpBg && this.game.camera) {
+        t.model.hpBg.lookAt(this.game.camera.position);
+        const hpRatio = Math.max(0.001, t.hp / Math.max(1, t.maxHp));
+        t.model.hpFill.scale.x = hpRatio;
+        t.model.hpFill.position.x = -(1 - hpRatio) * 0.47;
+        const durRatio = Math.max(0.001, t.life / Math.max(0.1, t.maxLife));
+        t.model.durFill.scale.x = durRatio;
+        t.model.durFill.position.x = -(1 - durRatio) * 0.47;
+      }
+
+      // Overcharge pulse ring & Ascended gear halo animation
+      if (t.model.overchargeRing) {
+        const oc = t.overchargeTimer > 0;
+        t.model.overchargeRing.visible = oc;
+        if (oc) {
+          const pulse = 1.0 + Math.sin(t.animTime * 14) * 0.1;
+          t.model.overchargeRing.scale.setScalar(pulse);
+          t.model.overchargeRing.rotation.z += dt * 4.2;
+        }
+      }
+      if (t.model.gearHalo) {
+        t.model.gearHalo.rotation.z += dt * (t.overchargeTimer > 0 ? 3.8 : 1.75);
+      }
+
+      // Acquire nearest visible target within range
+      let bestTarget = null;
+      let bestDistSq = t.range * t.range;
+      for (const e of targets) {
+        if (!e.alive) continue;
+        const d2 = (e.x - t.x) ** 2 + (e.z - t.z) ** 2;
+        if (d2 < bestDistSq && (!dungeon || dungeon.hasLineOfSight(t.x, t.z, e.x, e.z))) {
+          bestTarget = e;
+          bestDistSq = d2;
+        }
+      }
+
+      if (bestTarget && t.dropT >= 0.85) {
+        const targetAng = angleBetween(t.x, t.z, bestTarget.x, bestTarget.z);
+        t.aimAngle += angleDiff(t.aimAngle, targetAng) * Math.min(1, dt * 15);
+
+        const rateMult = t.overchargeTimer > 0 ? t.overchargeMult : 1.0;
+        t.fireCooldown -= dt * rateMult;
+        if (t.fireCooldown <= 0) {
+          t.fireCooldown = 1 / Math.max(0.5, t.fireRate);
+          t.barrelSide = -t.barrelSide;
+          t.recoilTimer = 0.11;
+
+          const perpX = -Math.sin(t.aimAngle);
+          const perpZ = Math.cos(t.aimAngle);
+          const muzzleX = t.x + Math.cos(t.aimAngle) * 0.92 + perpX * (t.barrelSide * 0.24);
+          const muzzleZ = t.z + Math.sin(t.aimAngle) * 0.92 + perpZ * (t.barrelSide * 0.24);
+          const boltSpd = t.ascended ? 25.5 : 22.0;
+
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, t.ascended ? 0xffe27a : 0x45e8ff);
+          this.spawnProjectile({
+            x: muzzleX,
+            z: muzzleZ,
+            vx: Math.cos(t.aimAngle) * boltSpd,
+            vz: Math.sin(t.aimAngle) * boltSpd,
+            radius: t.ascended ? 0.23 : 0.19,
+            life: (t.range + 2.0) / boltSpd,
+            fromPlayer: true,
+            fromClone: true,
+            damage: Math.max(1, Math.round(t.damage * dmgMult)),
+            critChance: t.critChance,
+            critMult: t.ascended ? 1.9 : 1.7,
+            pierce: t.ascended ? 1 : 0,
+            color: t.ascended ? 0xffe27a : 0x45e8ff,
+            trailColor: t.ascended ? 0x45e8ff : 0xf4c44e,
+            ascendedFx: t.ascended,
+            ascendedRingColor: 0xffe27a,
+          });
+          this.game.sound.playLaserShot?.();
+        }
+
+        // Lv.4+ / Ascended: Periodic Explosive Mini-Rocket!
+        if (t.hasRockets) {
+          t.rocketCooldown -= dt * rateMult;
+          if (t.rocketCooldown <= 0) {
+            t.rocketCooldown = t.rocketCdMax;
+            t.recoilTimer = 0.16;
+            const rSpd = 17.5;
+            const rx = t.x + Math.cos(t.aimAngle) * 0.85;
+            const rz = t.z + Math.sin(t.aimAngle) * 0.85;
+            this.spawnMuzzleFlash(rx, rz, 0xff7b29);
+            this.spawnProjectile({
+              x: rx,
+              z: rz,
+              vx: Math.cos(t.aimAngle) * rSpd,
+              vz: Math.sin(t.aimAngle) * rSpd,
+              radius: 0.27,
+              life: (t.range + 3.0) / rSpd,
+              fromPlayer: true,
+              fromClone: true,
+              damage: Math.max(1, Math.round(t.rocketDmg * dmgMult)),
+              critChance: t.critChance + 0.05,
+              critMult: 1.85,
+              isRocket: true,
+              explosiveRadius: t.ascended ? 2.6 : 2.2,
+              blastKnockback: 2.4,
+              homingTurnRate: 3.4,
+              color: t.ascended ? 0xffd15c : 0xff6b2b,
+              trailColor: 0xffe066,
+              ascendedFx: t.ascended,
+            });
+            this.game.sound.playBombLaunch?.();
+          }
+        }
+      } else {
+        // Idle gentle radar sweep when no enemy is in range
+        t.aimAngle += Math.sin(t.animTime * 1.4 + t.id) * dt * 0.55;
+      }
+
+      t.model.headGroup.rotation.y = Math.PI / 2 - t.aimAngle;
+      if (t.model.barrelGroup) {
+        t.model.barrelGroup.position.z = t.recoilTimer > 0 ? -(t.recoilTimer / 0.16) * 0.22 : 0;
+      }
+    }
+  }
+
   // ==================== UPDATE LOOP ====================
   update(dt) {
     this._updateClones(dt);
+    this._updateTurrets(dt);
     this._updateProjectiles(dt);
     this._updateBombs(dt);
     this._updateLightningStrikes(dt);
@@ -4889,6 +5271,17 @@ export class CombatSystem {
           }
         }
 
+        // Player wrench shots vs Hefaestion's Celestial Turrets (repairs & overcharges WITHOUT stopping the bolt!)
+        if (p.turretWrench && !p.fromClone && this.turrets.length > 0) {
+          for (const tr of this.getLivingTurrets()) {
+            if (p.repairedTurretIds.has(tr.id)) continue;
+            if (dist2D(p.x, p.z, tr.x, tr.z) <= p.radius + tr.radius + 0.12) {
+              p.repairedTurretIds.add(tr.id);
+              this.repairTurret(tr, Boolean(p.turretSupercharge));
+            }
+          }
+        }
+
         // Player shots vs Destructible Traps (Totems, Obelisks, Spore Pods, Explosive & Unstable Runes)
         for (const tr of dungeon.trapManager.getDestructibleTraps()) {
           if (p.hitIds.has(tr)) continue;
@@ -5059,6 +5452,17 @@ export class CombatSystem {
                   if (p.poisonDuration > 0 && c.applyPoison) c.applyPoison(p.poisonDuration, this.game);
                   if (p.shockStacks > 0 && c.applyShock) c.applyShock(p.shockStacks, {}, this.game);
                 }
+                consumed = true;
+                break;
+              }
+            }
+          }
+        }
+        // Enemy/Boss/Trap bullet vs Hefaestion's Celestial Turrets (turrets absorb shots as tactical cover!)
+        if (!consumed && this.turrets.length > 0) {
+          for (const tr of this.getLivingTurrets()) {
+            if (dist2D(p.x, p.z, tr.x, tr.z) <= p.radius + tr.radius * 0.9) {
+              if (this.damageTurret(tr, 1)) {
                 consumed = true;
                 break;
               }

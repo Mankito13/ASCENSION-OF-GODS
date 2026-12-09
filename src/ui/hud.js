@@ -440,6 +440,10 @@ export class HUDManager {
       }
       const runeCount = this.game.combat.getActiveAlchemionRuneCount ? this.game.combat.getActiveAlchemionRuneCount() : 0;
       if (runeCount > 0) extraSuffix = ` · ⚗️×${runeCount}`;
+    } else if (player.godId === 'hefaestion') {
+      const turretCount = this.game.combat.getActiveTurretCount ? this.game.combat.getActiveTurretCount() : 0;
+      const maxTurrets = player.godConfig?.stats?.turretCount || 1;
+      if (turretCount > 0) extraSuffix = ` · ⚙️×${turretCount}/${maxTurrets}`;
     }
 
     this.elAbilityIcon.classList.toggle('dual-icon', isDualIcon);
@@ -448,7 +452,7 @@ export class HUDManager {
     const onCd = player.abilityCooldown > 0;
     const enoughMana = player.mana >= ab.manaCost;
 
-    const isAimingAbility = Boolean(player.alchemionAimHolding && !onCd && enoughMana);
+    const isAimingAbility = Boolean((player.alchemionAimHolding || player.hefaestionAimHolding) && !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('ready', !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('aiming', isAimingAbility);
     this.elAbilityBtn.classList.toggle('cooldown', onCd);
