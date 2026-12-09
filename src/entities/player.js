@@ -33,6 +33,7 @@ export class Player {
     this.radius = PLAYER_CONFIG.RADIUS;
     this.facingAngle = -Math.PI / 2;
     this.aimAngle = -Math.PI / 2;
+    this.lastMoveAngle = -Math.PI / 2;
     this.aimTargetPos = { x: 0, z: 0 };
 
     // Discrete Hit Resources
@@ -209,6 +210,7 @@ export class Player {
     this.z = spawnPos.z;
     this.facingAngle = -Math.PI / 2;
     this.aimAngle = -Math.PI / 2;
+    this.lastMoveAngle = -Math.PI / 2;
 
     this.timeSinceDamage = 99;
     this.shieldRegenAccum = 0;
@@ -1101,36 +1103,93 @@ export class Player {
         this.z += moveVec.z * speed * dt;
         dungeon.resolveEntityCollision(this, this.radius);
         this.walkCycle += dt * speed * 1.6;
+        if (Math.hypot(moveVec.x, moveVec.z) > 0.08) {
+          this.lastMoveAngle = Math.atan2(moveVec.z, moveVec.x);
+        }
       } else {
         this.walkCycle = 0;
       }
     }
 
-    // Dual-Aim Logic: Manual aim when holding LMB/touch-stick, Auto-aim at nearest visible enemy on quick tap
+    // Dual-Aim Logic:
+    // - PC: Manual cursor aim when holding LMB (or no target), Auto-aim on quick tap
+    // - Mobile: Smart Facing (follows walk direction when idle/no enemy, NEVER stale mouseWorld!),
+    //   Auto-Aim on tap/center-hold, 360° manual twin-stick with proportional distance on drag,
+    //   and Brawl-Stars-style drag-to-aim on Divine Ability (⚡)!
     const activeWeapon = this.getActiveWeapon();
     const ignoresWalls = activeWeapon?.type === 'lightning_strike';
     const nearestTarget = this._findNearestVisibleTarget(dungeon, enemies, boss, ignoresWalls, activeWeapon?.range || 22);
 
-    let useManual = input.manualAimActive || !nearestTarget;
-    if (input.isTouchDevice && input.touchAim.active) {
-      useManual = true;
-      this.aimAngle = Math.atan2(input.touchAim.z, input.touchAim.x);
-      this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * Math.min(activeWeapon.range, 8.5);
-      this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * Math.min(activeWeapon.range, 8.5);
-    } else if (useManual) {
-      this.aimAngle = angleBetween(this.x, this.z, input.mouseWorld.x, input.mouseWorld.z);
-      const distToMouse = Math.hypot(input.mouseWorld.x - this.x, input.mouseWorld.z - this.z);
-      const clampedDist = Math.min(activeWeapon.range, Math.max(1.2, distToMouse));
-      this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * clampedDist;
-      this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * clampedDist;
+    let showWeaponPreview = false;
+    let previewCanceled = false;
+    let mobileAbilityPreview = null;
+
+    if (input.isTouchDevice) {
+      const ta = input.touchAim;
+      const abDrag = input.touchAbility;
+      const wRange = Math.min(activeWeapon?.range || 12, 14.5);
+
+      if (abDrag.active && abDrag.isManualDrag) {
+        // Dragging ⚡ Divine Ability stick: show live 3D ability ground telegraph & turn toward target!
+        const abAngle = Math.atan2(abDrag.z, abDrag.x);
+        const abSpec = this.computeMobileAbilityAim(abAngle, abDrag.mag);
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        mobileAbilityPreview = abSpec;
+        previewCanceled = Boolean(abDrag.canceled);
+      } else if (ta.active && ta.isManualDrag) {
+        // Dragging right attack stick manually: 360° angle + proportional ground target distance!
+        const dragAng = Math.atan2(ta.z, ta.x);
+        const normPull = clamp((ta.mag - 0.24) / 0.76, 0, 1);
+        const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
+        const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
+        this.aimAngle = dragAng;
+        this.aimTargetPos.x = this.x + Math.cos(dragAng) * targetDist;
+        this.aimTargetPos.z = this.z + Math.sin(dragAng) * targetDist;
+        showWeaponPreview = true;
+        previewCanceled = Boolean(ta.canceled);
+      } else if (ta.justReleased && ta.releaseWasManual && !ta.releaseCanceled) {
+        // Precision / Ground-Targeted weapon release shot: preserve exact released angle & distance!
+        const relAng = ta.releaseAngle;
+        const normPull = clamp((ta.releaseMag - 0.24) / 0.76, 0, 1);
+        const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
+        const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
+        this.aimAngle = relAng;
+        this.aimTargetPos.x = this.x + Math.cos(relAng) * targetDist;
+        this.aimTargetPos.z = this.z + Math.sin(relAng) * targetDist;
+      } else if (nearestTarget) {
+        // Auto-Aim Lock onto nearest visible target!
+        this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+        this.aimTargetPos.x = nearestTarget.x;
+        this.aimTargetPos.z = nearestTarget.z;
+      } else {
+        // Smart Mobile Facing: look in the direction you are walking / last faced (NEVER stale mouseWorld!)
+        this.aimAngle = this.lastMoveAngle;
+        const fwdDist = Math.min(wRange, 7.5);
+        this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * fwdDist;
+        this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
+      }
     } else {
-      this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
-      this.aimTargetPos.x = nearestTarget.x;
-      this.aimTargetPos.z = nearestTarget.z;
+      // Desktop PC Dual-Aim (preserved 100% intact)
+      const useManual = input.manualAimActive || !nearestTarget;
+      if (useManual) {
+        this.aimAngle = angleBetween(this.x, this.z, input.mouseWorld.x, input.mouseWorld.z);
+        const distToMouse = Math.hypot(input.mouseWorld.x - this.x, input.mouseWorld.z - this.z);
+        const clampedDist = Math.min(activeWeapon ? activeWeapon.range : 12, Math.max(1.2, distToMouse));
+        this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * clampedDist;
+        this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * clampedDist;
+      } else {
+        this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+        this.aimTargetPos.x = nearestTarget.x;
+        this.aimTargetPos.z = nearestTarget.z;
+      }
+      showWeaponPreview = input.manualAimActive;
     }
 
     // Update Upgraded Dual-Ring Auto-Aim Reticle & Manual Ground Preview
-    if (nearestTarget && !input.manualAimActive) {
+    const showAutoLock = Boolean(nearestTarget && !showWeaponPreview && !mobileAbilityPreview);
+    if (showAutoLock) {
       this.lockReticle.visible = true;
       this.lockReticle.position.set(nearestTarget.x, 0.12, nearestTarget.z);
       const pulse = (nearestTarget.isBoss ? 1.65 : 1.0) * (1.0 + Math.sin(this.animTime * 8) * 0.08);
@@ -1142,7 +1201,11 @@ export class Player {
       this.lockReticle.visible = false;
     }
 
-    this._updateGroundPreview(input.manualAimActive && !isFrozen, activeWeapon);
+    if (mobileAbilityPreview && !isFrozen) {
+      this._updateAbilityGroundPreview(mobileAbilityPreview, previewCanceled);
+    } else {
+      this._updateGroundPreview(showWeaponPreview && !isFrozen, activeWeapon, previewCanceled);
+    }
 
     // Smoothly turn character toward aimAngle (still allowed while Rooted; locked while Frozen!)
     if (!isFrozen) {
@@ -1161,7 +1224,7 @@ export class Player {
 
     // Attack Trigger: BLOCKED while Frozen; ALLOWED while Rooted!
     const fireWeapon = this.getActiveWeapon();
-    if (!isFrozen && !this.leapState && !this.dashState && input.isFiring() && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
+    if (!isFrozen && !this.leapState && !this.dashState && input.isFiring(fireWeapon) && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
       const fireResult = game.combat.firePlayerWeapon(this, fireWeapon, this.aimAngle, this.aimTargetPos);
       if (fireResult === 'weapon') {
         const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
@@ -1189,6 +1252,129 @@ export class Player {
 
     // Procedural Character Animation + 3D Status VFX Rig
     this._updateVisuals(dt);
+  }
+
+  /**
+   * Computes exact ground target coordinates, angle, and preview shape when dragging the ⚡ Ability button on mobile.
+   */
+  computeMobileAbilityAim(angle, mag) {
+    const st = this.godConfig?.stats || {};
+    const pull = clamp((mag - 0.24) / 0.76, 0, 1);
+
+    if (this.godId === 'kronar') {
+      const dist = 1.6 + pull * (8.5 - 1.6);
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x + Math.cos(angle) * dist,
+        targetZ: this.z + Math.sin(angle) * dist,
+        radius: st.abilityRadius || 3.4,
+        color: this.ascended ? 0xffe27a : 0x62efff,
+      };
+    }
+    if (this.godId === 'vulkanox') {
+      const dist = 1.8 + pull * (13.0 - 1.8);
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x + Math.cos(angle) * dist,
+        targetZ: this.z + Math.sin(angle) * dist,
+        radius: st.abilityRadius || 3.6,
+        color: this.ascended ? 0xffbe0b : 0xff6b2b,
+      };
+    }
+    if (this.godId === 'alchemion') {
+      const dist = 2.1 + pull * (9.8 - 2.1);
+      const elemColors = { fire: 0xff5a20, ice: 0x7ef5ff, poison: 0x56f07a, thunder: 0xffe57f };
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x + Math.cos(angle) * dist,
+        targetZ: this.z + Math.sin(angle) * dist,
+        radius: 2.6,
+        color: elemColors[this.alchemionNextRune] || 0x3ef0be,
+      };
+    }
+    if (this.godId === 'aetherion') {
+      const dist = 1.6 + pull * (10.5 - 1.6);
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x + Math.cos(angle) * dist,
+        targetZ: this.z + Math.sin(angle) * dist,
+        radius: 2.8,
+        color: this.ascended ? 0xffe57f : 0x38d9ff,
+      };
+    }
+    if (this.godId === 'seleneira') {
+      const len = 14.5;
+      return {
+        shape: 'line',
+        angle,
+        targetX: this.x + Math.cos(angle) * len,
+        targetZ: this.z + Math.sin(angle) * len,
+        length: len,
+        color: this.ascended ? 0xffe57f : 0x7ef5ff,
+      };
+    }
+    if (this.godId === 'zephyrion') {
+      const len = st.abilityDist || 7.5;
+      return {
+        shape: 'line',
+        angle,
+        targetX: this.x + Math.cos(angle) * len,
+        targetZ: this.z + Math.sin(angle) * len,
+        length: len,
+        color: this.ascended ? 0xffe57f : 0x63e6be,
+      };
+    }
+    if (this.godId === 'sylvana') {
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x,
+        targetZ: this.z,
+        radius: st.treeRadius || 4.8,
+        color: this.ascended ? 0xffe57f : 0x63e6be,
+      };
+    }
+    // Nyxario (self-summon clones)
+    return {
+      shape: 'circle',
+      angle,
+      targetX: this.x,
+      targetZ: this.z,
+      radius: 2.1,
+      color: this.ascended ? 0xffe57f : 0xc77dff,
+    };
+  }
+
+  _updateAbilityGroundPreview(spec, canceled = false) {
+    const col = canceled ? 0xff4d5a : spec.color || 0x63e6be;
+    const ringCol = canceled ? 0xff8a92 : 0xffffff;
+    if (spec.shape === 'circle') {
+      this.previewGroup.visible = false;
+      this.previewCircle.visible = true;
+      this.previewCircle.position.set(spec.targetX, 0.11, spec.targetZ);
+      this.previewCircle.scale.setScalar(spec.radius || 2.8);
+      if (this.previewCircle.userData.fill) {
+        this.previewCircle.userData.fill.material.color.setHex(col);
+      }
+      if (this.previewCircle.userData.ring) {
+        this.previewCircle.userData.ring.material.color.setHex(ringCol);
+      }
+    } else {
+      this.previewCircle.visible = false;
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.1, this.z);
+      this.previewGroup.rotation.y = -spec.angle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(Math.min(15, spec.length || 10), 1, 1);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(col);
+      }
+    }
   }
 
   _findNearestVisibleTarget(dungeon, enemies, boss, ignoreWalls = false, maxRange = 22) {
@@ -1224,7 +1410,7 @@ export class Player {
     return best;
   }
 
-  _updateGroundPreview(show, weapon) {
+  _updateGroundPreview(show, weapon, canceled = false) {
     if (!show || !weapon) {
       this.previewGroup.visible = false;
       this.previewCircle.visible = false;
@@ -1240,12 +1426,12 @@ export class Player {
       const isBolt = weapon.type === 'lightning_strike';
       if (this.previewCircle.userData.fill) {
         this.previewCircle.userData.fill.material.color.setHex(
-          isBolt ? (this.ascended && weapon.isStarter ? 0xffe57f : 0x38c9ff) : 0x62efff
+          canceled ? 0xff4d5a : isBolt ? (this.ascended && weapon.isStarter ? 0xffe57f : 0x38c9ff) : 0x62efff
         );
       }
       if (this.previewCircle.userData.ring) {
         this.previewCircle.userData.ring.material.color.setHex(
-          isBolt ? (this.ascended && weapon.isStarter ? 0xfff5b8 : 0x9cfcff) : 0xffffff
+          canceled ? 0xff8a92 : isBolt ? (this.ascended && weapon.isStarter ? 0xfff5b8 : 0x9cfcff) : 0xffffff
         );
       }
     } else if (weapon.previewShape === 'cone') {
@@ -1256,6 +1442,9 @@ export class Player {
       this.previewLine.visible = false;
       this.previewCone.visible = true;
       this.previewCone.scale.setScalar(weapon.range || 3.6);
+      if (this.previewCone.material) {
+        this.previewCone.material.color.setHex(canceled ? 0xff4d5a : 0x62efff);
+      }
     } else {
       this.previewCircle.visible = false;
       this.previewGroup.visible = true;
@@ -1264,6 +1453,9 @@ export class Player {
       this.previewCone.visible = false;
       this.previewLine.visible = true;
       this.previewLine.scale.set(Math.min(14, weapon.range || 12), 1, 1);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(canceled ? 0xff4d5a : 0x62efff);
+      }
     }
   }
 
@@ -1294,14 +1486,26 @@ export class Player {
     const dmgMult = this.getDamageMult();
     const extraCrit = this.getCritBonus();
 
+    // Respect exact mobile ⚡ drag-to-aim override when present; otherwise use smart aimTargetPos / aimAngle!
+    const ov = input.abilityAimOverride;
+    const castAngle = ov ? ov.angle : this.aimAngle;
+    const resolveTarget = () => {
+      if (ov) return { x: ov.targetX, z: ov.targetZ };
+      if (input.manualAimActive && !input.isTouchDevice) return { x: input.mouseWorld.x, z: input.mouseWorld.z };
+      return { x: this.aimTargetPos.x, z: this.aimTargetPos.z };
+    };
+    if (ov) {
+      this.aimAngle = ov.angle;
+      this.facingAngle = ov.angle;
+    }
+
     if (this.godId === 'kronar') {
-      // Leap to aim target (mouse when manual, nearest enemy when auto-aiming, or touch aim)
-      const tx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
-      const tz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
-      const dx = tx - this.x;
-      const dz = tz - this.z;
+      // Leap to aim target (mouse when manual, nearest enemy when auto-aiming, or mobile ⚡ drag aim)
+      const tPos = resolveTarget();
+      const dx = tPos.x - this.x;
+      const dz = tPos.z - this.z;
       const dist = clamp(Math.hypot(dx, dz), 1.5, 8.5);
-      const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
+      const ang = dist > 0.1 ? Math.atan2(dz, dx) : castAngle;
       if (this.ascended) {
         game.combat.spawnShockwave(this.x, this.z, 2.4, 0xffe27a, 0.28);
       }
@@ -1318,7 +1522,7 @@ export class Player {
       game.combat.fireAstralBeam(
         this.x,
         this.z,
-        this.aimAngle,
+        castAngle,
         24,
         st.abilityWidth,
         Math.round(st.abilityDmg * dmgMult),
@@ -1331,12 +1535,11 @@ export class Player {
       game.addShake(this.ascended ? 0.52 : 0.38);
     } else if (this.godId === 'vulkanox') {
       // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended!)
-      const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
-      const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
-      const dx = rawTx - this.x;
-      const dz = rawTz - this.z;
+      const tPos = resolveTarget();
+      const dx = tPos.x - this.x;
+      const dz = tPos.z - this.z;
       const dist = clamp(Math.hypot(dx, dz), 1.5, 13.0);
-      const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
+      const ang = dist > 0.1 ? Math.atan2(dz, dx) : castAngle;
       const tx = this.x + Math.cos(ang) * dist;
       const tz = this.z + Math.sin(ang) * dist;
       game.combat.launchParabolicBomb({
@@ -1363,8 +1566,8 @@ export class Player {
         game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.28);
       }
       this.dashState = {
-        vx: Math.cos(this.aimAngle) * (st.abilityDist / 0.22),
-        vz: Math.sin(this.aimAngle) * (st.abilityDist / 0.22),
+        vx: Math.cos(castAngle) * (st.abilityDist / 0.22),
+        vz: Math.sin(castAngle) * (st.abilityDist / 0.22),
         remaining: 0.22,
         hitSet: new Set(),
         damage: Math.round(st.abilityDmg * dmgMult),
@@ -1386,9 +1589,8 @@ export class Player {
       game.sound.playHeal();
     } else if (this.godId === 'aetherion') {
       // Cadena del Trueno: high-voltage chain lightning jumping across multiple enemies (+ golden sky-bolts when Ascended!)
-      const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
-      const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
-      game.combat.castChainLightning(this, { x: rawTx, z: rawTz }, this.aimAngle, {
+      const tPos = resolveTarget();
+      game.combat.castChainLightning(this, { x: tPos.x, z: tPos.z }, castAngle, {
         damage: Math.round(st.abilityDmg * dmgMult),
         maxChains: st.abilityChains || 4,
         chainRadius: st.abilityChainRadius || 7.2,
@@ -1410,12 +1612,11 @@ export class Player {
     } else if (this.godId === 'alchemion') {
       // Runa Forjada (Opción A — Parabolic Thrower Throw!):
       // Lobs 1 (Lv.1-3) or 2 (Lv.4+/Ascended) Forged Unstable Runes through the air over obstacles; they plant cleanly on landing!
-      const rawTx = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.x : this.aimTargetPos.x;
-      const rawTz = input.manualAimActive && !input.isTouchDevice ? input.mouseWorld.z : this.aimTargetPos.z;
-      const dx = rawTx - this.x;
-      const dz = rawTz - this.z;
+      const tPos = resolveTarget();
+      const dx = tPos.x - this.x;
+      const dz = tPos.z - this.z;
       const dist = clamp(Math.hypot(dx, dz), 2.1, 9.8);
-      const ang = dist > 0.1 ? Math.atan2(dz, dx) : this.aimAngle;
+      const ang = dist > 0.1 ? Math.atan2(dz, dx) : castAngle;
       const centerX = this.x + Math.cos(ang) * dist;
       const centerZ = this.z + Math.sin(ang) * dist;
       const count = st.runeCount || 1;

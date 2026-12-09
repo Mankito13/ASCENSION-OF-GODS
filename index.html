@@ -2,10 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#132a30" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261207h" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261208c" />
   <script type="importmap">
     {
       "imports": {
@@ -528,6 +532,14 @@
               <button id="pause-diff-hard" class="diff-btn" data-diff="hard">Difícil</button>
             </div>
           </div>
+          <div class="setting-row">
+            <span>Controles</span>
+            <div class="difficulty-toggle small control-mode-toggle">
+              <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto">Auto</button>
+              <button id="pause-ctrl-touch" class="ctrl-mode-btn" data-ctrl-mode="touch">📱 Táctil</button>
+              <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop">🖱️ PC</button>
+            </div>
+          </div>
         </div>
         <div class="pause-actions">
           <button id="btn-pause-resume" class="btn btn-primary">Continuar [Esc]</button>
@@ -862,22 +874,59 @@
       </div>
     </div>
 
-    <!-- ADAPTIVE TOUCH CONTROLS (shown only on touch devices) -->
+    <!-- ADAPTIVE MOBILE TWIN-STICK & CONTEXTUAL CONTROLS (shown on touch devices in gameplay / lobby roaming) -->
     <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
       <div id="touch-move-zone" class="touch-stick-zone left">
-        <div class="stick-base"><div id="touch-move-knob" class="stick-knob"></div></div>
+        <div id="touch-move-base" class="stick-base move">
+          <div id="touch-move-knob" class="stick-knob"></div>
+        </div>
       </div>
-      <div id="touch-aim-zone" class="touch-stick-zone right">
-        <div class="stick-base aim"><div id="touch-aim-knob" class="stick-knob aim"></div></div>
+
+      <div class="touch-right-cluster">
+        <button id="touch-btn-interact" class="touch-btn touch-interact hidden" type="button">
+          <span id="touch-interact-icon" class="touch-interact-icon">👆</span>
+          <span id="touch-interact-text" class="touch-interact-text">USAR</span>
+        </button>
+
+        <button id="touch-btn-swap" class="touch-btn touch-swap" type="button" aria-label="Cambiar arma">⇄</button>
+
+        <div id="touch-btn-ability" class="touch-ability-zone ready" role="button" aria-label="Habilidad Divina">
+          <div id="touch-ability-cd-mask" class="touch-ability-cd-mask"></div>
+          <div id="touch-ability-puck" class="touch-ability-puck">
+            <span id="touch-ability-icon" class="touch-ability-icon">⚡</span>
+          </div>
+          <span id="touch-ability-cd-text" class="touch-ability-cd-text hidden"></span>
+        </div>
+
+        <div id="touch-aim-zone" class="touch-stick-zone right">
+          <div id="touch-aim-base" class="stick-base aim">
+            <div id="touch-aim-knob" class="stick-knob aim">
+              <span id="touch-aim-icon" class="touch-aim-icon">⚔️</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="touch-action-cluster">
-        <button id="touch-btn-ability" class="touch-btn touch-ability">⚡</button>
-        <button id="touch-btn-swap" class="touch-btn touch-swap">⇄</button>
-        <button id="touch-btn-interact" class="touch-btn touch-interact hidden">E</button>
+    </div>
+
+    <!-- MOBILE PORTRAIT-TO-LANDSCAPE ROTATION GUARD -->
+    <div id="mobile-rotate-overlay" class="mobile-rotate-overlay hidden" aria-hidden="true">
+      <div class="mobile-rotate-card">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <span class="rotate-phone-body">📱</span>
+          <span class="rotate-arrow">↻</span>
+        </div>
+        <p class="rotate-eyebrow">✦ ASCENSION OF GODS · MODO MÓVIL ✦</p>
+        <h2>Gira tu teléfono a horizontal</h2>
+        <p class="rotate-desc">
+          El combate Twin-Stick y el Panteón 3D están diseñados en <strong>modo horizontal</strong> para darte visión completa de la arena y comodidad total para ambos pulgares.
+        </p>
+        <button id="btn-mobile-fullscreen" class="btn btn-primary rotate-fs-btn" type="button">
+          ⛶ Pantalla Completa Horizontal
+        </button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261208b"></script>
+  <script type="module" src="./src/main.js?v=20261208c"></script>
 </body>
 </html>

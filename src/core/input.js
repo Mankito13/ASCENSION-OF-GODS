@@ -1,7 +1,33 @@
-// Unified PC (Keyboard + Mouse) & Touch Input Manager with Dual Aiming
+// Unified PC (Keyboard + Mouse) & Adaptive Mobile Touch Input Manager
+// Supports PC dual-aim (tap auto-aim / hold manual cursor) AND Brawl Stars / Soul Knight
+// mobile hybrid controls (smart facing, auto-aim tap/hold, 360° manual drag with proportional
+// distance for Mortars/Lightning, and tap+drag Divine Ability targeting).
 
 import * as THREE from 'three';
 import { PLAYER_CONFIG } from './constants.js';
+
+export const PRECISION_RELEASE_WEAPON_TYPES = new Set([
+  'parabolic_bomb',
+  'lightning_strike',
+  'rocket_launcher',
+  'sniper',
+  'railgun',
+]);
+
+export function isPrecisionReleaseWeapon(weapon) {
+  return Boolean(weapon && PRECISION_RELEASE_WEAPON_TYPES.has(weapon.type));
+}
+
+export function detectMobileEnvironment() {
+  if (typeof window === 'undefined') return false;
+  const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const noHover = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '');
+  return uaMobile || (hasTouch && (coarse || noHover));
+}
+
+const CONTROL_MODE_STORAGE_KEY = 'aog_control_mode_v1';
 
 export class InputManager {
   constructor(canvas, camera) {
@@ -14,7 +40,7 @@ export class InputManager {
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-    // Attack button state (distinguishes quick tap auto-aim vs hold manual aim)
+    // Attack button state (PC: distinguishes quick tap auto-aim vs hold manual aim)
     this.fireHeld = false;
     this.fireHoldTime = 0;
     this.fireJustPressed = false;
@@ -23,19 +49,94 @@ export class InputManager {
 
     // One-shot action flags consumed each tick
     this.abilityPressed = false;
+    this.abilityAimOverride = null; // { angle, targetX, targetZ } when aimed via mobile ⚡ drag
     this.swapPressed = false;
     this.interactPressed = false;
     this.pausePressed = false;
+    this.requestSlot = null;
 
-    // Touch input overrides
-    this.isTouchDevice = false;
-    this.touchMove = { x: 0, z: 0 };
-    this.touchAim = { x: 0, z: 0, active: false, heldTime: 0 };
+    // Mobile / Touch state & mode ('auto' | 'touch' | 'desktop')
+    this.controlMode = this._loadControlMode();
+    this.isTouchDevice = this._resolveInitialTouchMode();
+    this.lastTouchTime = 0;
 
+    this.touchMove = { x: 0, z: 0, mag: 0 };
+    this.touchAim = {
+      x: 0,
+      z: 0,
+      mag: 0,
+      active: false,
+      isManualDrag: false,
+      canceled: false,
+      heldTime: 0,
+      justPressed: false,
+      justReleased: false,
+      releaseAngle: 0,
+      releaseMag: 0,
+      releaseWasManual: false,
+      releaseCanceled: false,
+    };
+    this.touchAbility = {
+      x: 0,
+      z: 0,
+      mag: 0,
+      active: false,
+      isManualDrag: false,
+      canceled: false,
+      heldTime: 0,
+    };
+
+    this._onTouchModeChange = null;
     this._bindEvents();
   }
 
+  _loadControlMode() {
+    try {
+      const saved = localStorage.getItem(CONTROL_MODE_STORAGE_KEY);
+      if (saved === 'auto' || saved === 'touch' || saved === 'desktop') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'auto';
+  }
+
+  _resolveInitialTouchMode() {
+    if (this.controlMode === 'touch') return true;
+    if (this.controlMode === 'desktop') return false;
+    return detectMobileEnvironment();
+  }
+
+  setControlMode(mode) {
+    if (mode !== 'auto' && mode !== 'touch' && mode !== 'desktop') return;
+    this.controlMode = mode;
+    try {
+      localStorage.setItem(CONTROL_MODE_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage errors
+    }
+    const nextTouch = this._resolveInitialTouchMode();
+    if (nextTouch !== this.isTouchDevice) {
+      this.isTouchDevice = nextTouch;
+      this.resetAll();
+    }
+    if (this._onTouchModeChange) this._onTouchModeChange(this.isTouchDevice, this.controlMode);
+  }
+
   _bindEvents() {
+    window.addEventListener(
+      'touchstart',
+      () => {
+        this.lastTouchTime = performance.now();
+        if (this.controlMode === 'auto' && !this.isTouchDevice) {
+          this.isTouchDevice = true;
+          this.fireHeld = false;
+          this.manualAimActive = false;
+          if (this._onTouchModeChange) this._onTouchModeChange(true, this.controlMode);
+        }
+      },
+      { passive: true }
+    );
+
     window.addEventListener('keydown', (e) => {
       const code = e.code;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
@@ -57,19 +158,20 @@ export class InputManager {
     });
 
     window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.fireHeld = false;
-      this.fireHoldTime = 0;
-      this.manualAimActive = false;
+      this.resetAll();
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
+      // Ignore synthetic mousemove fired right after a touch tap on mobile
+      if (this.isTouchDevice || performance.now() - this.lastTouchTime < 700) return;
       const rect = this.canvas.getBoundingClientRect();
       this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
+      // Prevent touch taps on canvas/UI from firing phantom desktop mouse attacks
+      if (this.isTouchDevice || performance.now() - this.lastTouchTime < 700) return;
       if (e.button === 0) {
         this.fireHeld = true;
         this.fireHoldTime = 0;
@@ -90,31 +192,45 @@ export class InputManager {
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    this.canvas.addEventListener('wheel', (e) => {
-      if (Math.abs(e.deltaY) > 4) {
-        this.swapPressed = true;
-      }
-    }, { passive: true });
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (Math.abs(e.deltaY) > 4) {
+          this.swapPressed = true;
+        }
+      },
+      { passive: true }
+    );
   }
 
   update(dt) {
-    // Update mouse projection on Y=0 ground plane
-    this.raycaster.setFromCamera(this.mouseNDC, this.camera);
-    this.raycaster.ray.intersectPlane(this.groundPlane, this.mouseWorld);
+    if (!this.isTouchDevice) {
+      // Desktop: update mouse cursor projection on Y=0 ground plane
+      this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+      this.raycaster.ray.intersectPlane(this.groundPlane, this.mouseWorld);
 
-    if (this.fireHeld) {
-      this.fireHoldTime += dt;
-      if (this.fireHoldTime >= PLAYER_CONFIG.HOLD_AIM_THRESHOLD) {
-        this.manualAimActive = true;
+      if (this.fireHeld) {
+        this.fireHoldTime += dt;
+        if (this.fireHoldTime >= PLAYER_CONFIG.HOLD_AIM_THRESHOLD) {
+          this.manualAimActive = true;
+        }
+      } else {
+        this.manualAimActive = false;
       }
-    } else if (this.touchAim.active) {
-      this.touchAim.heldTime += dt;
-      if (this.touchAim.heldTime >= PLAYER_CONFIG.HOLD_AIM_THRESHOLD) {
-        this.manualAimActive = true;
-      }
-    } else {
-      this.manualAimActive = false;
+      return;
     }
+
+    // Mobile Touch: manual aim activates ONLY when actually dragging right attack stick or ability stick!
+    if (this.touchAim.active) {
+      this.touchAim.heldTime += dt;
+    }
+    if (this.touchAbility.active) {
+      this.touchAbility.heldTime += dt;
+    }
+    this.manualAimActive = Boolean(
+      (this.touchAim.active && this.touchAim.isManualDrag) ||
+        (this.touchAbility.active && this.touchAbility.isManualDrag)
+    );
   }
 
   getMoveVector(out) {
@@ -125,7 +241,7 @@ export class InputManager {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
 
-    if (x === 0 && z === 0 && (Math.abs(this.touchMove.x) > 0.05 || Math.abs(this.touchMove.z) > 0.05)) {
+    if (x === 0 && z === 0 && (Math.abs(this.touchMove.x) > 0.06 || Math.abs(this.touchMove.z) > 0.06)) {
       x = this.touchMove.x;
       z = this.touchMove.z;
     }
@@ -141,18 +257,42 @@ export class InputManager {
     return out;
   }
 
-  isFiring() {
-    return this.fireHeld || this.fireJustPressed || this.touchAim.active;
+  isFiring(activeWeapon = null) {
+    if (!this.isTouchDevice) {
+      return this.fireHeld || this.fireJustPressed;
+    }
+    // Mobile Hybrid Brawl Stars / Soul Knight firing:
+    // - Precision / Ground-Targeted weapons (Mortar, Lightning, Rocket, Sniper, Railgun):
+    //   • Quick tap / center hold (!isManualDrag) -> fires Auto-Aim immediately
+    //   • Manual drag -> live ground/line preview while dragging, fires cleanly on release!
+    // - All continuous weapons (Melee, SMG, Rifle, Pistol, Shotgun, Beam, Laser, Spread, Spore, Projectile):
+    //   • Fires continuously on tap/hold auto-aim AND during manual 360° twin-stick drag!
+    if (isPrecisionReleaseWeapon(activeWeapon)) {
+      if (this.touchAim.justReleased && this.touchAim.releaseWasManual && !this.touchAim.releaseCanceled) {
+        return true;
+      }
+      if (this.touchAim.active && !this.touchAim.isManualDrag) {
+        return true;
+      }
+      return false;
+    }
+    return Boolean(this.touchAim.active && !this.touchAim.canceled);
   }
 
   consumeFrameFlags() {
     this.fireJustPressed = false;
     this.fireJustReleased = false;
     this.abilityPressed = false;
+    this.abilityAimOverride = null;
     this.swapPressed = false;
     this.interactPressed = false;
     this.pausePressed = false;
     this.requestSlot = null;
+
+    this.touchAim.justPressed = false;
+    this.touchAim.justReleased = false;
+    this.touchAim.releaseWasManual = false;
+    this.touchAim.releaseCanceled = false;
   }
 
   resetAll() {
@@ -160,9 +300,27 @@ export class InputManager {
     this.fireHeld = false;
     this.fireHoldTime = 0;
     this.manualAimActive = false;
+
     this.touchMove.x = 0;
     this.touchMove.z = 0;
+    this.touchMove.mag = 0;
+
+    this.touchAim.x = 0;
+    this.touchAim.z = 0;
+    this.touchAim.mag = 0;
     this.touchAim.active = false;
+    this.touchAim.isManualDrag = false;
+    this.touchAim.canceled = false;
+    this.touchAim.heldTime = 0;
+
+    this.touchAbility.x = 0;
+    this.touchAbility.z = 0;
+    this.touchAbility.mag = 0;
+    this.touchAbility.active = false;
+    this.touchAbility.isManualDrag = false;
+    this.touchAbility.canceled = false;
+    this.touchAbility.heldTime = 0;
+
     this.consumeFrameFlags();
   }
 }

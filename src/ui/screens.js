@@ -312,6 +312,23 @@ export class ScreenManager {
       this.game.enterLobby();
     });
 
+    // Control Mode selector (Auto / Táctil / PC) inside Pause modal
+    const ctrlBtns = [
+      document.getElementById('pause-ctrl-auto'),
+      document.getElementById('pause-ctrl-touch'),
+      document.getElementById('pause-ctrl-desktop'),
+    ].filter(Boolean);
+    for (const btn of ctrlBtns) {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.ctrlMode;
+        if (!mode) return;
+        this.game.sound.playUiClick();
+        this.game.input.setControlMode(mode);
+        this.syncControlModeUI(mode, this.game.input.isTouchDevice);
+      });
+    }
+    this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
+
     const sfxSlider = document.getElementById('pause-sfx-vol');
     const musicSlider = document.getElementById('pause-music-vol');
     sfxSlider.addEventListener('input', () => {
@@ -468,6 +485,18 @@ export class ScreenManager {
     }
   }
 
+  syncControlModeUI(mode, isTouch = false) {
+    document.querySelectorAll('.ctrl-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ctrlMode === mode);
+    });
+    const lobbyHint = document.querySelector('.lobby-overview-hint');
+    if (lobbyHint) {
+      lobbyHint.innerHTML = isTouch
+        ? '✨ Toca cualquier Dios en el Salón o elígelo abajo para caminar con él · 🕹️ Stick Mover · 👆 Interactuar'
+        : '✨ Haz clic sobre cualquier Dios en el Salón o elígelo abajo para caminar con él · <kbd>WASD</kbd> Mover · <kbd>E</kbd> Interactuar';
+    }
+  }
+
   syncPauseSettings() {
     const s = this.game.save.data.settings;
     const sfxPct = Math.round(s.sfxVolume * 100);
@@ -477,6 +506,7 @@ export class ScreenManager {
     document.getElementById('pause-music-vol').value = musPct;
     document.getElementById('pause-music-val').textContent = `${musPct}%`;
     this.syncDifficultyUI(this.game.save.data.difficulty);
+    this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
   }
 
   // ==================== SANCTUARY RENDERER ====================

@@ -128,6 +128,7 @@ export class GameEngine {
     // Sync initial UI state & Title showcase
     this.screens.syncMuteUI(this.sound.muted);
     this.screens.syncDifficultyUI(this.save.data.difficulty);
+    this._onResize();
     this.enterTitle();
 
     window.addEventListener('resize', () => this._onResize());
@@ -179,9 +180,15 @@ export class GameEngine {
 
   _onResize() {
     const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.camera.aspect = w / h;
+    const h = Math.max(1, window.innerHeight);
+    const aspect = w / h;
+    const isMobile = Boolean(this.input?.isTouchDevice);
+
+    const mobileFovBoost = isMobile && h < 520 ? (aspect > 1.9 ? 5.5 : 3.5) : 0;
+    this.camera.fov = CAMERA_CONFIG.BASE_FOV + mobileFovBoost;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     this.renderer.setSize(w, h);
   }
 
@@ -1984,7 +1991,16 @@ export class GameEngine {
       this.input.consumeFrameFlags();
     }
 
+    // Safely freeze gameplay simulation while phone is in Portrait orientation (rotate-to-landscape guard)
+    if (this.touchControls?.portraitLocked) {
+      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: this.lobbyPhase });
+      this.renderer.render(this.scene, this.camera);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
     if (this.state === GAME_STATES.TITLE || this.state === GAME_STATES.SANCTUARY) {
+      this.touchControls.syncVisibility(this.state, false);
       this.sanctuary.update(rawDt);
       this._updateMenuCamera(rawDt);
       this.renderer.render(this.scene, this.camera);
@@ -2033,6 +2049,9 @@ export class GameEngine {
       }
 
       this._updateGameplayCamera(rawDt);
+    } else {
+      // Modals (PAUSED, CHEST, BLESSING, ALTAR, ENDGAME): keep touch sticks hidden & released!
+      this.touchControls.syncVisibility(this.state, false);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -2151,7 +2170,9 @@ export class GameEngine {
       this.roomTotalWaves,
       near ? near.previewWeapon || null : null
     );
-    this.touchControls.syncVisibility(this.state, Boolean(near));
+    this.touchControls.syncVisibility(this.state, Boolean(near), {
+      interactLabel: near ? near.label : '',
+    });
 
     this.input.consumeFrameFlags();
   }
@@ -2159,12 +2180,13 @@ export class GameEngine {
   _updateMenuCamera(dt) {
     const t = performance.now() * 0.00032;
     const isTitle = this.state === GAME_STATES.TITLE;
-    const narrow = window.innerWidth < 900;
+    const narrow = window.innerWidth < 900 && window.innerHeight > window.innerWidth;
+    const shortLandscape = window.innerHeight < 500;
 
     // Frame the floating Olympus diorama cleanly on the right with headroom below the top bar!
     const targetX = narrow ? 0.0 : isTitle ? -2.35 + Math.sin(t) * 0.42 : -2.52;
-    const targetY = narrow ? 5.8 : isTitle ? 5.20 : 5.15;
-    const targetZ = narrow ? 11.0 : isTitle ? 9.75 : 9.60;
+    const targetY = narrow ? 5.8 : shortLandscape ? 5.6 : isTitle ? 5.20 : 5.15;
+    const targetZ = narrow ? 11.0 : shortLandscape ? 10.6 : isTitle ? 9.75 : 9.60;
     const lookX = narrow ? 0.0 : isTitle ? -2.25 : -2.42;
     const lookY = isTitle ? 1.35 : 1.36;
 
@@ -2178,8 +2200,10 @@ export class GameEngine {
     this.zoomOffset = damp(this.zoomOffset, 0, CAMERA_CONFIG.ZOOM_SMOOTH, dt);
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.4);
 
-    const leadX = Math.cos(this.player.aimAngle) * CAMERA_CONFIG.AIM_LEAD;
-    const leadZ = Math.sin(this.player.aimAngle) * CAMERA_CONFIG.AIM_LEAD;
+    const isMobile = Boolean(this.input?.isTouchDevice);
+    const aimLead = CAMERA_CONFIG.AIM_LEAD * (isMobile ? 0.55 : 1.0);
+    const leadX = Math.cos(this.player.aimAngle) * aimLead;
+    const leadZ = Math.sin(this.player.aimAngle) * aimLead;
 
     const desiredLookX = this.player.x + leadX;
     const desiredLookZ = this.player.z + leadZ;
@@ -2188,12 +2212,13 @@ export class GameEngine {
     this.camLook.z = damp(this.camLook.z, desiredLookZ, CAMERA_CONFIG.FOLLOW_SMOOTH, dt);
 
     const bossZoom = this.dungeon.isBossRoom ? 2.4 : 0;
-    const targetHeight = CAMERA_CONFIG.HEIGHT + bossZoom + this.zoomOffset;
-    const targetDepth = CAMERA_CONFIG.DEPTH_OFFSET + bossZoom * 0.72 + this.zoomOffset * 0.65;
+    const mobileLift = isMobile && window.innerHeight < 520 ? 1.55 : 0;
+    const targetHeight = CAMERA_CONFIG.HEIGHT + bossZoom + mobileLift + this.zoomOffset;
+    const targetDepth = CAMERA_CONFIG.DEPTH_OFFSET + bossZoom * 0.72 + mobileLift * 0.58 + this.zoomOffset * 0.65;
 
     this.camPos.x = damp(this.camPos.x, this.camLook.x, CAMERA_CONFIG.FOLLOW_SMOOTH, dt);
     this.camPos.y = damp(this.camPos.y, targetHeight, CAMERA_CONFIG.ZOOM_SMOOTH, dt);
-    this.camPos.z = damp(this.camPos.z, this.camLook.z + targetDepth, CAMERA_CONFIG.ZOOM_SMOOTH, dt);
+    this.camPos.z = damp(this.camPos.z, this.camLook.z + targetDepth, CAMERA_CONFIG.FOLLOW_SMOOTH, dt);
 
     const shakeX = (Math.random() - 0.5) * this.shakeIntensity * 0.9;
     const shakeZ = (Math.random() - 0.5) * this.shakeIntensity * 0.9;
@@ -2221,6 +2246,7 @@ export class GameEngine {
     };
 
     this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
       if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') {
         if (this.lobby) this.lobby.hoveredGodId = null;
         this.canvas.style.cursor = '';
@@ -2233,7 +2259,7 @@ export class GameEngine {
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.pointerType !== 'touch' && e.button !== 0) return;
       if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') return;
       updatePointer(e);
       const hitId = pickGodId();
@@ -2241,7 +2267,7 @@ export class GameEngine {
         this.sound.ensureContext();
         this.sound.playUiClick();
         if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
-          // Second click on already-focused God confirms immediately!
+          // Second click/tap on already-focused God confirms immediately!
           this.sound.playUpgrade();
           this.confirmLobbyGodSelection(hitId);
         } else {
@@ -2927,6 +2953,7 @@ export class GameEngine {
       this.combat.update(dt);
       this.lobby.update(dt, this, true);
       this.hud.update(dt, this.player, this.lobby, [], null, null, this.getCombatSettings().label, 0, 0, 0, null);
+      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'cinematic' });
       this.input.consumeFrameFlags();
       return;
     }
@@ -2934,15 +2961,17 @@ export class GameEngine {
     if (this.lobbyPhase === 'overview' || this.state === GAME_STATES.LOBBY_MODAL) {
       this.lobby.update(dt, this, false);
       this.combat.update(dt);
+      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: this.lobbyPhase });
       this.input.consumeFrameFlags();
       return;
     }
 
-    // Roaming mode: full WASD movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & [E] interact!
+    // Roaming mode: full WASD/Stick movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & interact!
     if (this.lobbyInspectedGodId) {
       // Pause movement while inspecting a God card
       this.lobby.update(dt, this, false);
       this.combat.update(dt);
+      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
       this.input.consumeFrameFlags();
       return;
     }
@@ -2987,7 +3016,7 @@ export class GameEngine {
       near = this._findNearestLobbyInteractable();
     }
 
-    // Reuse HUD bottom bar (weapons, cooldowns, divine ability, comparison card, [E] prompt)
+    // Reuse HUD bottom bar (weapons, cooldowns, divine ability, comparison card, interact prompt)
     this.hud.update(
       dt,
       this.player,
@@ -3001,7 +3030,10 @@ export class GameEngine {
       0,
       near ? near.previewWeapon || null : null
     );
-    this.touchControls.syncVisibility(GAME_STATES.PLAYING, Boolean(near));
+    this.touchControls.syncVisibility(GAME_STATES.LOBBY, Boolean(near), {
+      lobbyPhase: 'roaming',
+      interactLabel: near ? near.label : '',
+    });
     this.input.consumeFrameFlags();
   }
 

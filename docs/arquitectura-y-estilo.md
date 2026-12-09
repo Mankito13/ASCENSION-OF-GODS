@@ -73,7 +73,7 @@ Generadas sobre `<canvas>` en memoria y cacheadas por clave:
 
 - **Toque rápido (Clic Izq `< 0.16s`)**: activa autoapuntado hacia el enemigo visible más cercano (resaltado con retícula giratoria `lockReticle`).
 - **Mantener pulsado (Clic Izq `≥ 0.16s`)**: cambia a apuntado manual con previsualización en el suelo adaptada al arma (`line`, `cone` o `circle` para morteros parabólicos y rayos celestiales).
-- **Soporte táctil (`src/ui/touchControls.js`)**: detecta dispositivos táctiles y muestra joystick de movimiento, apuntado y botones de habilidad/cambio/interacción.
+- **Adaptación móvil nativa (`src/core/input.js`, `src/ui/touchControls.js`, `src/entities/player.js`)**: detección automática móvil (`pointer: coarse` / UA / primer toque) con selector `Auto / Táctil / PC` en Pausa, guarda obligatoria de **orientación horizontal** con auto-pausa segura en vertical (`#mobile-rotate-overlay`), mirada inteligente por dirección de movimiento sin depender de `mouseWorld`, joystick izquierdo flotante, stick derecho híbrido (Auto-Aim al tocar / apuntado manual 360° con control de distancia en `parabolic_bomb` y `lightning_strike` y disparo al soltar en armas de precisión), habilidad divina (`⚡`) con tap inteligente o arrastrar para apuntar con telégrafo 3D (y cancelación al volver al centro), cámara adaptativa con *pixelRatio* optimizado (`≤ 1.5`) y botón contextual de interacción.
 
 ---
 

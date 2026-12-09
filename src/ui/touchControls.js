@@ -1,6 +1,65 @@
-// Adaptive Virtual Twin-Stick & Action Buttons (enabled automatically on touch screens)
+// Adaptive Native-Feel Mobile Touch Controls ("Brawl Stars / Soul Knight" Hybrid Twin-Stick)
+// - Floating left movement joystick in generous bottom-left thumb capture zone
+// - Hybrid right Attack stick: tap/hold = Auto-Aim, drag > deadzone = 360° Manual Aim + distance control
+// - Tap + Drag Divine Ability stick (⚡): tap = smart auto-cast, drag = live 3D ground telegraph & cast on release
+// - Drag-back-to-center cancel (✕) for precision weapons and aimed abilities
+// - Contextual Interact button with dynamic icon + short Spanish verb (never shows PC "[E]")
+// - Mandatory Landscape orientation guard with clean animated Rotate-Phone overlay
 
 import { GAME_STATES } from '../core/constants.js';
+import { isPrecisionReleaseWeapon } from '../core/input.js';
+
+const DRAG_DEADZONE = 0.24;
+const CANCEL_HOLD_TIME = 0.36;
+const CANCEL_CENTER_MAG = 0.21;
+
+function getShortInteractVerb(label) {
+  if (!label) return { icon: '👆', text: 'USAR' };
+  const up = label.toUpperCase();
+  if (up.includes('PORTAL') || up.includes('GRIETA') || up.includes('TORRE')) return { icon: '✨', text: 'PORTAL' };
+  if (up.includes('COFRE')) return { icon: '📦', text: 'ABRIR' };
+  if (up.includes('CAMBIAR') || up.includes('EQUIP') || up.includes('INTERCAMB') || up.includes('RECOGER')) {
+    return { icon: '⚔️', text: 'EQUIPAR' };
+  }
+  if (up.includes('COMPRAR') || up.includes('MERCADER')) return { icon: '🪙', text: 'TIENDA' };
+  if (up.includes('FORJADOR') || up.includes('FORJA') || up.includes('YUNQUE')) return { icon: '🔨', text: 'FORJAR' };
+  if (up.includes('PLEGARIA') || up.includes('REZAR')) return { icon: '🙏', text: 'REZAR' };
+  if (up.includes('CÓDICE') || up.includes('LIBRO')) return { icon: '📖', text: 'CÓDICE' };
+  if (up.includes('MASCOTA') || up.includes('DESPERTAR') || up.includes('ÁRBOL') || up.includes('JARDÍN')) {
+    return { icon: '🐾', text: 'MASCOTA' };
+  }
+  if (up.includes('BENDIC') || up.includes('ALTAR') || up.includes('PACTO') || up.includes('FUENTE')) {
+    return { icon: '✦', text: 'ALTAR' };
+  }
+  if (up.includes('DIFICULTAD') || up.includes('TORMENTO')) return { icon: '🔥', text: 'MODO' };
+  if (up.includes('CRÓNICAS') || up.includes('TABLERO')) return { icon: '📜', text: 'VER' };
+  if (up.includes('ALCHEMION') || up.includes('INSPECCIONAR')) return { icon: '🗿', text: 'VER' };
+  if (up.includes('HABLAR') || up.includes('CONSEJO')) return { icon: '💬', text: 'HABLAR' };
+  return { icon: '👆', text: 'USAR' };
+}
+
+function getWeaponAttackIcon(weapon) {
+  if (!weapon) return '👊';
+  switch (weapon.type) {
+    case 'melee_cone':
+    case 'melee_fan':
+      return '⚔️';
+    case 'parabolic_bomb':
+      return '💣';
+    case 'lightning_strike':
+      return '⚡';
+    case 'rocket_launcher':
+      return '🚀';
+    case 'sniper':
+    case 'railgun':
+      return '🎯';
+    case 'beam':
+    case 'laser_gun':
+      return '🔆';
+    default:
+      return '🔥';
+  }
+}
 
 export class TouchControls {
   constructor(game, input) {
@@ -9,49 +68,183 @@ export class TouchControls {
 
     this.root = document.getElementById('touch-controls');
     this.moveZone = document.getElementById('touch-move-zone');
+    this.moveBase = document.getElementById('touch-move-base');
     this.moveKnob = document.getElementById('touch-move-knob');
+
     this.aimZone = document.getElementById('touch-aim-zone');
+    this.aimBase = document.getElementById('touch-aim-base');
     this.aimKnob = document.getElementById('touch-aim-knob');
+    this.aimIcon = document.getElementById('touch-aim-icon');
+
     this.btnAbility = document.getElementById('touch-btn-ability');
+    this.abilityPuck = document.getElementById('touch-ability-puck');
+    this.abilityIconEl = document.getElementById('touch-ability-icon');
+    this.abilityCdMask = document.getElementById('touch-ability-cd-mask');
+    this.abilityCdText = document.getElementById('touch-ability-cd-text');
+
     this.btnSwap = document.getElementById('touch-btn-swap');
     this.btnInteract = document.getElementById('touch-btn-interact');
+    this.interactIconEl = document.getElementById('touch-interact-icon');
+    this.interactTextEl = document.getElementById('touch-interact-text');
+
+    this.rotateOverlay = document.getElementById('mobile-rotate-overlay');
+    this.btnFullscreenLandscape = document.getElementById('btn-mobile-fullscreen');
 
     this.moveTouchId = null;
+    this.moveOrigin = { x: 0, y: 0 };
     this.aimTouchId = null;
+    this.aimOrigin = { x: 0, y: 0 };
+    this.abilityTouchId = null;
+    this.abilityOrigin = { x: 0, y: 0 };
 
-    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    this.enabled = isTouch;
-    if (isTouch) {
-      this.input.isTouchDevice = true;
+    this.enabled = Boolean(this.input.isTouchDevice);
+    this.portraitLocked = false;
+    this._bound = false;
+    this._lastInteractLabel = '';
+
+    this.input._onTouchModeChange = (isTouch) => {
+      this.enabled = Boolean(isTouch);
+      if (this.enabled && !this._bound) this._bindTouch();
+      this.syncBodyClasses();
+      this.game._onResize();
+      if (this.game.screens?.syncControlModeUI) {
+        this.game.screens.syncControlModeUI(this.input.controlMode, this.enabled);
+      }
+    };
+
+    if (this.enabled) {
       this._bindTouch();
+    }
+    this._bindRotateOverlay();
+    this.syncBodyClasses();
+
+    window.addEventListener('resize', () => this.syncBodyClasses());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.syncBodyClasses(), 80);
+    });
+  }
+
+  _bindRotateOverlay() {
+    if (!this.btnFullscreenLandscape) return;
+    this.btnFullscreenLandscape.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch {
+        // iOS Safari or browsers without orientation lock simply ignore and let user rotate physically
+      }
+      this.syncBodyClasses();
+    });
+  }
+
+  syncBodyClasses() {
+    const isMobile = Boolean(this.enabled);
+    const isPortrait = window.innerHeight > window.innerWidth * 1.02;
+    this.portraitLocked = isMobile && isPortrait;
+
+    document.body.classList.toggle('is-mobile', isMobile);
+    document.body.classList.toggle('is-portrait-lock', this.portraitLocked);
+
+    if (this.rotateOverlay) {
+      this.rotateOverlay.classList.toggle('hidden', !this.portraitLocked);
+      this.rotateOverlay.setAttribute('aria-hidden', String(!this.portraitLocked));
+    }
+
+    if (!isMobile || this.portraitLocked) {
+      this._releaseAllSticks();
+      if (this.root) this.root.classList.add('hidden');
     }
   }
 
+  _releaseAllSticks() {
+    this.moveTouchId = null;
+    this.aimTouchId = null;
+    this.abilityTouchId = null;
+
+    this.input.touchMove.x = 0;
+    this.input.touchMove.z = 0;
+    this.input.touchMove.mag = 0;
+
+    this.input.touchAim.x = 0;
+    this.input.touchAim.z = 0;
+    this.input.touchAim.mag = 0;
+    this.input.touchAim.active = false;
+    this.input.touchAim.isManualDrag = false;
+    this.input.touchAim.canceled = false;
+    this.input.touchAim.heldTime = 0;
+
+    this.input.touchAbility.x = 0;
+    this.input.touchAbility.z = 0;
+    this.input.touchAbility.mag = 0;
+    this.input.touchAbility.active = false;
+    this.input.touchAbility.isManualDrag = false;
+    this.input.touchAbility.canceled = false;
+    this.input.touchAbility.heldTime = 0;
+
+    if (this.moveBase) {
+      this.moveBase.style.transform = 'translate(0px, 0px)';
+      this.moveBase.classList.remove('active');
+    }
+    if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
+    if (this.aimBase) this.aimBase.classList.remove('active', 'manual-drag', 'canceled');
+    if (this.aimKnob) this.aimKnob.style.transform = 'translate(0px, 0px)';
+    if (this.btnAbility) this.btnAbility.classList.remove('dragging', 'canceled');
+    if (this.abilityPuck) this.abilityPuck.style.transform = 'translate(0px, 0px)';
+  }
+
   _bindTouch() {
-    const maxR = 42;
+    if (this._bound) return;
+    this._bound = true;
 
-    this.moveZone.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (this.moveTouchId !== null) return;
-      const t = e.changedTouches[0];
-      this.moveTouchId = t.identifier;
-      this._updateStick(t, this.moveZone, this.moveKnob, maxR, (nx, nz) => {
-        this.input.touchMove.x = nx;
-        this.input.touchMove.z = nz;
-      });
-    }, { passive: false });
+    const moveMaxR = 46;
+    const aimMaxR = 46;
+    const abilityMaxR = 52;
 
-    this.moveZone.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === this.moveTouchId) {
-          this._updateStick(t, this.moveZone, this.moveKnob, maxR, (nx, nz) => {
-            this.input.touchMove.x = nx;
-            this.input.touchMove.z = nz;
-          });
+    // ==================== 1) FLOATING LEFT MOVEMENT JOYSTICK ====================
+    this.moveZone.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.input.lastTouchTime = performance.now();
+        this.game.sound.ensureContext();
+        if (this.moveTouchId !== null) return;
+        const t = e.changedTouches[0];
+        this.moveTouchId = t.identifier;
+
+        // Dynamic floating origin inside the left capture zone
+        const rect = this.moveZone.getBoundingClientRect();
+        const defCx = rect.left + rect.width * 0.5;
+        const defCy = rect.top + rect.height * 0.5;
+        const offX = Math.max(-42, Math.min(42, t.clientX - defCx));
+        const offY = Math.max(-36, Math.min(36, t.clientY - defCy));
+        this.moveOrigin.x = defCx + offX;
+        this.moveOrigin.y = defCy + offY;
+
+        if (this.moveBase) {
+          this.moveBase.style.transform = `translate(${offX}px, ${offY}px)`;
+          this.moveBase.classList.add('active');
         }
-      }
-    }, { passive: false });
+        this._applyMoveStick(t.clientX, t.clientY, moveMaxR);
+      },
+      { passive: false }
+    );
+
+    this.moveZone.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.moveTouchId) {
+            this._applyMoveStick(t.clientX, t.clientY, moveMaxR);
+          }
+        }
+      },
+      { passive: false }
+    );
 
     const endMove = (e) => {
       for (const t of e.changedTouches) {
@@ -59,87 +252,335 @@ export class TouchControls {
           this.moveTouchId = null;
           this.input.touchMove.x = 0;
           this.input.touchMove.z = 0;
-          this.moveKnob.style.transform = 'translate(0px, 0px)';
+          this.input.touchMove.mag = 0;
+          if (this.moveBase) {
+            this.moveBase.style.transform = 'translate(0px, 0px)';
+            this.moveBase.classList.remove('active');
+          }
+          if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
         }
       }
     };
     this.moveZone.addEventListener('touchend', endMove);
     this.moveZone.addEventListener('touchcancel', endMove);
 
-    // Right stick: aim + fire
-    this.aimZone.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (this.aimTouchId !== null) return;
-      const t = e.changedTouches[0];
-      this.aimTouchId = t.identifier;
-      this.input.touchAim.active = true;
-      this.input.touchAim.heldTime = 0;
-      this._updateStick(t, this.aimZone, this.aimKnob, maxR, (nx, nz) => {
-        this.input.touchAim.x = nx;
-        this.input.touchAim.z = nz;
-      });
-    }, { passive: false });
+    // ==================== 2) HYBRID RIGHT ATTACK STICK (AUTO-AIM TAP + 360° DRAG) ====================
+    this.aimZone.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.input.lastTouchTime = performance.now();
+        this.game.sound.ensureContext();
+        if (this.aimTouchId !== null) return;
+        const t = e.changedTouches[0];
+        this.aimTouchId = t.identifier;
 
-    this.aimZone.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === this.aimTouchId) {
-          this._updateStick(t, this.aimZone, this.aimKnob, maxR, (nx, nz) => {
-            this.input.touchAim.x = nx;
-            this.input.touchAim.z = nz;
-          });
+        // Origin starts at touch point so a quick tap ALWAYS has mag === 0 -> clean Auto-Aim!
+        this.aimOrigin.x = t.clientX;
+        this.aimOrigin.y = t.clientY;
+
+        this.input.touchAim.active = true;
+        this.input.touchAim.justPressed = true;
+        this.input.touchAim.heldTime = 0;
+        this.input.touchAim.isManualDrag = false;
+        this.input.touchAim.canceled = false;
+        this.input.touchAim.x = 0;
+        this.input.touchAim.z = 0;
+        this.input.touchAim.mag = 0;
+
+        if (this.aimBase) this.aimBase.classList.add('active');
+        if (this.aimKnob) this.aimKnob.style.transform = 'translate(0px, 0px)';
+      },
+      { passive: false }
+    );
+
+    this.aimZone.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.aimTouchId) {
+            this._applyAimStick(t.clientX, t.clientY, aimMaxR);
+          }
         }
-      }
-    }, { passive: false });
+      },
+      { passive: false }
+    );
 
     const endAim = (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === this.aimTouchId) {
+          const ta = this.input.touchAim;
+          const wasManual = ta.isManualDrag;
+          const wasCanceled = ta.canceled;
+          const relAng = Math.atan2(ta.z, ta.x);
+          const relMag = ta.mag;
+
           this.aimTouchId = null;
-          this.input.touchAim.active = false;
-          this.input.touchAim.heldTime = 0;
-          this.aimKnob.style.transform = 'translate(0px, 0px)';
+          ta.active = false;
+          ta.heldTime = 0;
+          ta.isManualDrag = false;
+          ta.canceled = false;
+          ta.justReleased = true;
+          ta.releaseWasManual = wasManual;
+          ta.releaseCanceled = wasCanceled;
+          ta.releaseAngle = relAng;
+          ta.releaseMag = relMag;
+
+          if (this.aimBase) this.aimBase.classList.remove('active', 'manual-drag', 'canceled');
+          if (this.aimKnob) this.aimKnob.style.transform = 'translate(0px, 0px)';
         }
       }
     };
     this.aimZone.addEventListener('touchend', endAim);
     this.aimZone.addEventListener('touchcancel', endAim);
 
-    this.btnAbility.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      this.input.abilityPressed = true;
-    }, { passive: false });
+    // ==================== 3) TAP + DRAG DIVINE ABILITY STICK (⚡) ====================
+    this.btnAbility.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.input.lastTouchTime = performance.now();
+        this.game.sound.ensureContext();
+        if (this.abilityTouchId !== null) return;
+        const t = e.changedTouches[0];
+        this.abilityTouchId = t.identifier;
+        this.abilityOrigin.x = t.clientX;
+        this.abilityOrigin.y = t.clientY;
 
-    this.btnSwap.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      this.input.swapPressed = true;
-    }, { passive: false });
+        const ab = this.input.touchAbility;
+        ab.active = true;
+        ab.heldTime = 0;
+        ab.isManualDrag = false;
+        ab.canceled = false;
+        ab.x = 0;
+        ab.z = 0;
+        ab.mag = 0;
 
-    this.btnInteract.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      this.input.interactPressed = true;
-    }, { passive: false });
+        this.btnAbility.classList.add('dragging');
+      },
+      { passive: false }
+    );
+
+    this.btnAbility.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.abilityTouchId) {
+            this._applyAbilityStick(t.clientX, t.clientY, abilityMaxR);
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const endAbility = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === this.abilityTouchId) {
+          const ab = this.input.touchAbility;
+          const wasManual = ab.isManualDrag;
+          const wasCanceled = ab.canceled;
+          const finalX = ab.x;
+          const finalZ = ab.z;
+          const finalMag = ab.mag;
+
+          this.abilityTouchId = null;
+          ab.active = false;
+          ab.heldTime = 0;
+          ab.isManualDrag = false;
+          ab.canceled = false;
+
+          this.btnAbility.classList.remove('dragging', 'canceled');
+          if (this.abilityPuck) this.abilityPuck.style.transform = 'translate(0px, 0px)';
+
+          if (!wasCanceled) {
+            if (wasManual) {
+              const player = this.game.player;
+              const aimSpec = player.computeMobileAbilityAim(Math.atan2(finalZ, finalX), finalMag);
+              this.input.abilityAimOverride = aimSpec;
+            } else {
+              this.input.abilityAimOverride = null;
+            }
+            this.input.abilityPressed = true;
+          }
+        }
+      }
+    };
+    this.btnAbility.addEventListener('touchend', endAbility);
+    this.btnAbility.addEventListener('touchcancel', endAbility);
+
+    // ==================== 4) SWAP & CONTEXTUAL INTERACT BUTTONS ====================
+    this.btnSwap.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.input.lastTouchTime = performance.now();
+        this.input.swapPressed = true;
+      },
+      { passive: false }
+    );
+
+    this.btnInteract.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.input.lastTouchTime = performance.now();
+        this.input.interactPressed = true;
+      },
+      { passive: false }
+    );
   }
 
-  _updateStick(touch, zone, knob, maxR, onDir) {
-    const rect = zone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = touch.clientX - cx;
-    const dy = touch.clientY - cy;
+  _applyMoveStick(clientX, clientY, maxR) {
+    const dx = clientX - this.moveOrigin.x;
+    const dy = clientY - this.moveOrigin.y;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(maxR, dist);
     const ang = Math.atan2(dy, dx);
-    const kx = Math.cos(ang) * clamped;
-    const ky = Math.sin(ang) * clamped;
-    knob.style.transform = `translate(${kx}px, ${ky}px)`;
-    onDir(kx / maxR, ky / maxR);
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    if (this.moveKnob) this.moveKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+    this.input.touchMove.x = kx / maxR;
+    this.input.touchMove.z = ky / maxR;
+    this.input.touchMove.mag = clamped / maxR;
   }
 
-  syncVisibility(state, hasInteract) {
-    if (!this.enabled) return;
-    const active = state === GAME_STATES.PLAYING;
+  _applyAimStick(clientX, clientY, maxR) {
+    const dx = clientX - this.aimOrigin.x;
+    const dy = clientY - this.aimOrigin.y;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(maxR, dist);
+    const mag = clamped / maxR;
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    if (this.aimKnob) this.aimKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+
+    const ta = this.input.touchAim;
+    const activeWeapon = this.game.player?.getActiveWeapon?.();
+    const isPrecision = isPrecisionReleaseWeapon(activeWeapon);
+
+    if (mag >= DRAG_DEADZONE) {
+      ta.isManualDrag = true;
+      ta.canceled = false;
+      ta.x = Math.cos(ang) * mag;
+      ta.z = Math.sin(ang) * mag;
+      ta.mag = mag;
+    } else if (ta.isManualDrag) {
+      // Returning thumb back into center after dragging a precision weapon cancels cleanly!
+      ta.mag = mag;
+      ta.canceled = isPrecision && ta.heldTime >= CANCEL_HOLD_TIME && mag < CANCEL_CENTER_MAG;
+    }
+
+    if (this.aimBase) {
+      this.aimBase.classList.toggle('manual-drag', ta.isManualDrag && !ta.canceled);
+      this.aimBase.classList.toggle('canceled', ta.canceled);
+    }
+  }
+
+  _applyAbilityStick(clientX, clientY, maxR) {
+    const dx = clientX - this.abilityOrigin.x;
+    const dy = clientY - this.abilityOrigin.y;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(maxR, dist);
+    const mag = clamped / maxR;
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    if (this.abilityPuck) this.abilityPuck.style.transform = `translate(${kx * 0.52}px, ${ky * 0.52}px)`;
+
+    const ab = this.input.touchAbility;
+    if (mag >= DRAG_DEADZONE) {
+      ab.isManualDrag = true;
+      ab.canceled = false;
+      ab.x = Math.cos(ang) * mag;
+      ab.z = Math.sin(ang) * mag;
+      ab.mag = mag;
+    } else if (ab.isManualDrag) {
+      ab.mag = mag;
+      ab.canceled = ab.heldTime >= CANCEL_HOLD_TIME && mag < CANCEL_CENTER_MAG;
+    }
+    this.btnAbility.classList.toggle('canceled', ab.canceled);
+  }
+
+  syncVisibility(state, hasInteract, options = {}) {
+    if (!this.root) return;
+    if (!this.enabled || this.portraitLocked) {
+      this.root.classList.add('hidden');
+      this.root.setAttribute('aria-hidden', 'true');
+      return;
+    }
+
+    const lobbyRoaming = state === GAME_STATES.LOBBY && options.lobbyPhase === 'roaming';
+    const active = state === GAME_STATES.PLAYING || lobbyRoaming;
+    const wasHidden = this.root.classList.contains('hidden');
     this.root.classList.toggle('hidden', !active);
+    this.root.setAttribute('aria-hidden', String(!active));
+
+    if (!active) {
+      if (!wasHidden) this._releaseAllSticks();
+      return;
+    }
+
+    // Update contextual Interact button (verb + icon)
     this.btnInteract.classList.toggle('hidden', !hasInteract);
+    if (hasInteract) {
+      const lbl = options.interactLabel || '';
+      if (lbl !== this._lastInteractLabel) {
+        this._lastInteractLabel = lbl;
+        const verb = getShortInteractVerb(lbl);
+        if (this.interactIconEl) this.interactIconEl.textContent = verb.icon;
+        if (this.interactTextEl) this.interactTextEl.textContent = verb.text;
+      }
+    }
+
+    // Sync weapon icon on Attack stick & live Divine Ability icon + cooldown on ⚡ button
+    const player = this.game.player;
+    if (player && player.godConfig) {
+      const activeWeapon = player.getActiveWeapon();
+      if (this.aimIcon) {
+        this.aimIcon.textContent = this.input.touchAim.canceled ? '✕' : getWeaponAttackIcon(activeWeapon);
+      }
+
+      const ab = player.godConfig.ability;
+      let icon = ab.icon;
+      if (player.godId === 'alchemion') {
+        const elIcons = { fire: '🔥', ice: '❄️', poison: '☠️', thunder: '⚡' };
+        const i1 = elIcons[player.alchemionNextRune] || '🔥';
+        if ((player.godConfig.stats?.runeCount || 1) >= 2) {
+          const i2 = elIcons[player.alchemionNextRune2] || '❄️';
+          icon = `${i1}${i2}`;
+        } else {
+          icon = i1;
+        }
+      }
+
+      if (this.abilityIconEl) {
+        this.abilityIconEl.textContent = this.input.touchAbility.canceled ? '✕' : icon;
+      }
+
+      const onCd = player.abilityCooldown > 0.05;
+      const enoughMana = player.mana >= ab.manaCost;
+      this.btnAbility.classList.toggle('ready', !onCd && enoughMana);
+      this.btnAbility.classList.toggle('cooldown', onCd);
+      this.btnAbility.classList.toggle('nomana', !onCd && !enoughMana);
+
+      if (this.abilityCdMask) {
+        const ratio = onCd ? Math.max(0, Math.min(1, player.abilityCooldown / Math.max(0.1, player.abilityMaxCooldown))) : 0;
+        this.abilityCdMask.style.transform = `scaleY(${ratio.toFixed(3)})`;
+      }
+      if (this.abilityCdText) {
+        if (onCd) {
+          this.abilityCdText.textContent = `${player.abilityCooldown.toFixed(1)}s`;
+          this.abilityCdText.classList.remove('hidden');
+        } else if (!enoughMana) {
+          this.abilityCdText.textContent = `${ab.manaCost}✦`;
+          this.abilityCdText.classList.remove('hidden');
+        } else {
+          this.abilityCdText.classList.add('hidden');
+        }
+      }
+    }
   }
 }

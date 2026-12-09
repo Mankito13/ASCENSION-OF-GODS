@@ -106,6 +106,13 @@ export class HUDManager {
     document.getElementById('btn-hud-mute').addEventListener('click', () => {
       this.game.toggleMute();
     });
+    if (this.elInteract) {
+      this.elInteract.addEventListener('click', () => {
+        if (!this.elInteract.classList.contains('hidden')) {
+          this.game.input.interactPressed = true;
+        }
+      });
+    }
   }
 
   setVisible(vis) {
