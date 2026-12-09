@@ -94,7 +94,7 @@ export function getSanctuaryBackdropTexture() {
  * Texture covers 2x2 tiles (each tile = 128px on a 256px canvas).
  */
 export function getFloorTexture(biomeId, baseHex, accentHex, groutHex, diamondHex = '#9c6b35') {
-  const key = `floor_${biomeId}_v2`;
+  const key = `floor_${biomeId}_v3`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const size = 256;
@@ -117,20 +117,48 @@ export function getFloorTexture(biomeId, baseHex, accentHex, groutHex, diamondHe
     }
   }
 
-  // Minimal tiny surface pebbles / grain dashes inside tiles (organic warmth)
-  ctx.fillStyle = groutHex;
-  ctx.globalAlpha = 0.28;
-  const dots = [
-    [32, 46, 6, 4], [92, 82, 5, 4], [174, 38, 7, 4],
-    [216, 98, 5, 4], [54, 178, 6, 4], [104, 214, 5, 3],
-    [164, 166, 6, 4], [224, 218, 5, 4],
-  ];
-  for (const [dx, dy, dw, dh] of dots) {
-    ctx.beginPath();
-    ctx.roundRect(dx, dy, dw, dh, 2);
-    ctx.fill();
+  if (biomeId === 'olympus') {
+    // Delicate classical Carrara marble veining + subtle Olympic gold inner frieze frame
+    ctx.strokeStyle = groutHex;
+    ctx.globalAlpha = 0.24;
+    ctx.lineWidth = 2.0;
+    const veins = [
+      [18, 28, 62, 54, 108, 42],
+      [148, 86, 186, 56, 236, 74],
+      [24, 198, 72, 168, 114, 184],
+      [152, 160, 196, 196, 238, 178],
+    ];
+    for (const [x0, y0, x1, y1, x2, y2] of veins) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x1, y1, x2, y2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = diamondHex;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 1.6;
+    for (let y = 0; y < tiles; y++) {
+      for (let x = 0; x < tiles; x++) {
+        ctx.strokeRect(x * step + 10, y * step + 10, step - 20, step - 20);
+      }
+    }
+    ctx.globalAlpha = 1.0;
+  } else {
+    // Minimal tiny surface pebbles / grain dashes inside tiles (organic warmth)
+    ctx.fillStyle = groutHex;
+    ctx.globalAlpha = 0.28;
+    const dots = [
+      [32, 46, 6, 4], [92, 82, 5, 4], [174, 38, 7, 4],
+      [216, 98, 5, 4], [54, 178, 6, 4], [104, 214, 5, 3],
+      [164, 166, 6, 4], [224, 218, 5, 4],
+    ];
+    for (const [dx, dy, dw, dh] of dots) {
+      ctx.beginPath();
+      ctx.roundRect(dx, dy, dw, dh, 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
   }
-  ctx.globalAlpha = 1.0;
 
   // Clean subtle seam lines along tile boundaries (x = 0, 128; y = 0, 128)
   ctx.strokeStyle = groutHex;

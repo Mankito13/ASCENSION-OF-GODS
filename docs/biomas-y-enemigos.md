@@ -84,7 +84,7 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 ---
 
 ### Piso 1A — Ruinas del Olimpo Solar (`olympus`, `tierIndex: 0`)
-- **Paleta**: suelo de arena dorada cálida (`#f0be74`), bloques de arenisca/terracota (`#e8a566` / `#b67241`), pozo de **Agua Sagrada** turquesa (`#43b3b8`), arbustos verde bosque (`#4ea04b`).
+- **Paleta y Arquitectura**: suelo de **mármol marfil de Carrara** (`#f3ebd8`) con vetas cálidas y rombos de **oro olímpico** (`#e8a825`), muros de mármol blanco-crema (`#f7f1e3` / `#cabaa0`) con cornisas doradas, columnas dóricas acanaladas, braseros solares encendidos, nubes celestiales flotantes, pozo de **Agua Sagrada** celeste (`#2ca9c4` con borde dorado) y laureles mediterráneos con puntas doradas (`#459e5a` / `#e5c454`).
 - **Cantidad base de enemigos por oleada**: **`5–7`** (+2 en Difícil, +Tormento/Torre).
 - **Trampas exclusivas**: *Obelisco Solar Giratorio* y *Sello de Rayo Celestial*.
 

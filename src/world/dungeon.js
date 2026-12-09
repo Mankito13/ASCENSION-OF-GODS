@@ -25,6 +25,10 @@ import {
   createEliteChamberSealMesh,
   createManaStructureMesh,
   createGoldStatueMesh,
+  createOlympusColumnMesh,
+  createBrokenColumnMesh,
+  createTempleBrazierMesh,
+  createCloudClusterMesh,
   createToonMat,
   createVertexToonMat,
   addOutline,
@@ -139,7 +143,7 @@ function createHazardBasin(w, d, rimHex, hazardMat) {
  * matching reference Image 4! Cached per biome for blazing 60 FPS rendering.
  */
 function createSawtoothBushMesh(biome) {
-  const key = `bush_sawtooth_${biome.id}_v2`;
+  const key = `bush_sawtooth_${biome.id}_v3`;
   const geo = cachedGeometry(key, () => {
     const shades = biome.bushShades || [0x3d853e, 0x52a34c, 0x6ec05f];
     const parts = [];
@@ -170,6 +174,7 @@ function createSawtoothBushMesh(biome) {
   const isCyber = biome.id === 'cyber_nexus';
   const isAtlantis = biome.id === 'atlantis_depths';
   const isJapan = biome.id === 'crimson_shrine';
+  const isOlympus = biome.id === 'olympus';
   const mesh = new THREE.Mesh(
     geo,
     isCyber
@@ -178,6 +183,8 @@ function createSawtoothBushMesh(biome) {
       ? createVertexToonMat(0x2ad9c5, 0.14)
       : isJapan
       ? createVertexToonMat(0xf28db2, 0.08)
+      : isOlympus
+      ? createVertexToonMat(0xf2c14e, 0.06)
       : createVertexToonMat()
   );
   mesh.castShadow = true;
@@ -259,6 +266,8 @@ export class DungeonRoom {
     this.hazardMaterial = null;
     this.spawnPoints = [];
     this.playerSpawn = { x: 0, z: 0 };
+    this.olympusFlames = [];
+    this.olympusClouds = [];
     this.trapManager = new TrapManager(this.group);
   }
 
@@ -370,6 +379,8 @@ export class DungeonRoom {
     this.spawnPoints = [];
     this.cleared = false;
     this.hazardMaterial = null;
+    this.olympusFlames = [];
+    this.olympusClouds = [];
   }
 
   gridToWorld(col, row) {
@@ -578,15 +589,130 @@ export class DungeonRoom {
       const isPerimeter =
         rect.r === 0 || rect.r + rect.h === this.rows || rect.c === 0 || rect.c + rect.w === this.cols;
       const wallH = isPerimeter ? 1.85 : 1.48;
+      const slabW = rect.w * TILE_SIZE - 0.06;
+      const slabD = rect.h * TILE_SIZE - 0.06;
       const slab = createBeveledWallSlab(
-        rect.w * TILE_SIZE - 0.06,
+        slabW,
         wallH,
-        rect.h * TILE_SIZE - 0.06,
+        slabD,
         biome.wallTopHex,
         biome.wallSideHex
       );
       slab.position.set(cx, 0, cz);
       this.group.add(slab);
+
+      // Solar Olympus interior marble cover blocks get a sleek inlaid Olympic gold frieze cap + warm flame brazier on North blocks!
+      if (biome.id === 'olympus' && !isPerimeter) {
+        const trimGeo = new THREE.BoxGeometry(Math.max(0.4, slabW - 0.72), 0.07, Math.max(0.4, slabD - 0.72));
+        const trimMesh = new THREE.Mesh(trimGeo, createToonMat(biome.wallTrimHex, 0xd4961a, 0.14));
+        trimMesh.position.set(cx, wallH + 0.035, cz);
+        addOutline(trimMesh, 0.036, INK_HEX);
+        this.group.add(trimMesh);
+
+        // Place a sacred golden Olympic fire brazier atop interior marble slabs in the upper half of the room!
+        if (cz <= 0.5) {
+          const innerBrazier = createTempleBrazierMesh(0.68);
+          innerBrazier.position.set(cx, wallH + 0.05, cz);
+          this.group.add(innerBrazier);
+          if (innerBrazier.userData.flame) {
+            this.olympusFlames.push({ mesh: innerBrazier.userData.flame, phase: cx * 0.7 + cz * 0.4 });
+          }
+        }
+      }
+    }
+
+    // 3b) Bespoke Solar Olympus Acropolis Architecture (fluted Doric columns, golden braziers, sunburst floor mosaic & sky clouds!)
+    if (biome.id === 'olympus') {
+      const wallTopY = 1.80;
+      const midC = Math.floor(this.cols / 2);
+
+      // Gleaming inlaid Olympic Sunburst Mosaic Medallion at the center of the marble plaza floor!
+      const sunGroup = new THREE.Group();
+      sunGroup.position.set(0, 0.015, 0);
+      const goldMat = new THREE.MeshBasicMaterial({
+        color: 0xe8a825,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      });
+      const outerRing = new THREE.Mesh(new THREE.RingGeometry(2.35, 2.65, 32), goldMat);
+      outerRing.rotation.x = -Math.PI / 2;
+      const innerRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.38, 24), goldMat);
+      innerRing.rotation.x = -Math.PI / 2;
+      sunGroup.add(outerRing, innerRing);
+      const rayGeo = new THREE.ConeGeometry(0.28, 1.05, 3);
+      rayGeo.rotateX(-Math.PI / 2);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const ray = new THREE.Mesh(rayGeo, goldMat);
+        ray.position.set(Math.cos(a) * 1.85, 0, Math.sin(a) * 1.85);
+        ray.rotation.y = -a + Math.PI / 2;
+        sunGroup.add(ray);
+      }
+      this.group.add(sunGroup);
+
+      // Fluted marble Doric columns on NW/NE corners & framing North temple wall (height tuned so golden capitals stay inside viewport!)
+      const colCoords = [
+        [0, 0, 1.72],
+        [this.cols - 1, 0, 1.72],
+        [4, 0, 1.55],
+        [this.cols - 5, 0, 1.55],
+      ];
+      for (const [cc, cr, ch] of colCoords) {
+        const p = this.gridToWorld(cc, cr);
+        const colMesh = createOlympusColumnMesh(ch);
+        colMesh.position.set(p.x, wallTopY, p.z);
+        this.group.add(colMesh);
+      }
+
+      // Fractured marble ruin columns along upper West/East perimeter masonry
+      const brokenCoords = [
+        [0, 3, 1.15],
+        [this.cols - 1, 3, 1.15],
+      ];
+      for (const [bc, br, bh] of brokenCoords) {
+        const p = this.gridToWorld(bc, br);
+        const broken = createBrokenColumnMesh(bh);
+        broken.position.set(p.x, wallTopY, p.z);
+        broken.rotation.y = bc === 0 ? 0.5 : -0.7;
+        this.group.add(broken);
+      }
+
+      // Sacred Olympic Golden Fire Braziers flanking North doorway & anchoring South corners (low profile!)
+      const brazierCoords = [
+        [midC - 2, 0, 0.84],
+        [midC + 2, 0, 0.84],
+        [0, this.rows - 1, 0.78],
+        [this.cols - 1, this.rows - 1, 0.78],
+      ];
+      brazierCoords.forEach(([zc, zr, sc], idx) => {
+        const p = this.gridToWorld(zc, zr);
+        const brazier = createTempleBrazierMesh(sc);
+        brazier.position.set(p.x, wallTopY, p.z);
+        this.group.add(brazier);
+        if (brazier.userData.flame) {
+          this.olympusFlames.push({ mesh: brazier.userData.flame, phase: idx * 1.45 });
+        }
+      });
+
+      // Fluffy sunlit low-poly celestial clouds drifting peacefully outside the floating Acropolis island!
+      const hw = floorW * 0.5;
+      const hh = floorH * 0.5;
+      const cloudSpots = [
+        [-hw - 3.6, -1.6, -hh - 1.4, 1.45],
+        [hw + 3.8, -1.5, -hh - 1.2, 1.38],
+        [-hw - 4.4, -1.9, 1.5, 1.52],
+        [hw + 4.4, -1.8, 2.2, 1.48],
+        [-hw - 3.2, -1.7, hh + 2.4, 1.32],
+        [hw + 3.2, -1.7, hh + 2.6, 1.36],
+      ];
+      cloudSpots.forEach(([cx, cy, cz, sc], idx) => {
+        const cloud = createCloudClusterMesh(sc);
+        cloud.position.set(cx, cy, cz);
+        cloud.rotation.y = idx * 0.9;
+        this.group.add(cloud);
+        this.olympusClouds.push({ mesh: cloud, baseY: cy, baseX: cx, phase: idx * 1.15 });
+      });
     }
 
     // 4) Greedy-merged Recessed Turquoise / Spore / Magma Basins
@@ -1356,6 +1482,15 @@ export class DungeonRoom {
     if (this.hazardMaterial && this.hazardMaterial.map) {
       this.hazardMaterial.map.offset.x = (time * 0.08) % 1;
       this.hazardMaterial.map.offset.y = Math.sin(time * 0.6) * 0.025;
+    }
+    for (const fl of this.olympusFlames) {
+      fl.mesh.rotation.y += dt * 1.8;
+      const s = 0.92 + Math.sin(time * 8.5 + fl.phase) * 0.12;
+      fl.mesh.scale.set(1 + (1 - s) * 0.35, s * 1.08, 1 + (1 - s) * 0.35);
+    }
+    for (const cl of this.olympusClouds) {
+      cl.mesh.position.y = cl.baseY + Math.sin(time * 0.75 + cl.phase) * 0.24;
+      cl.mesh.position.x = cl.baseX + Math.cos(time * 0.42 + cl.phase) * 0.35;
     }
     if (this.portal && this.portal.active) {
       this.portal.mesh.userData.vortex.rotation.z += dt * 2.2;

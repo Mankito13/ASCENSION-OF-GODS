@@ -80,7 +80,7 @@ Erudito excéntrico y maestro destilador que regentaba el laboratorio subterrán
 ### Estrato I — El Umbral de los Elementos *(Pisos 1-1 a 1-3)*
 
 #### ☀️ 1A. Ruinas del Olimpo Solar (`olympus`)
-Antiguas terrazas de arenisca dorada, canales de **Agua Sagrada** turquesa y patios de entrenamiento abandonados tras la caída del Pilar. Aunque el sol todavía brilla con calidez sobre sus losas romboidales, sus defensas automáticas y centinelas ahora sirven únicamente al coloso que se proclamó nuevo rey del cielo.
+Antiguas terrazas celestiales de **mármol marfil** incrustado en oro olímpico, columnas dóricas acanaladas, braseros sagrados encendidos entre nubes flotantes y canales de **Agua Sagrada** celeste abandonados tras la caída del Pilar. Aunque el sol todavía brilla con esplendor sobre sus losas romboidales doradas, sus defensas automáticas y centinelas ahora sirven únicamente al coloso que se proclamó nuevo rey del cielo.
 - **Peligros del entorno**: *Obeliscos Solares Giratorios* que barroen el patio con luz concentrada y *Sellos de Rayo Celestial* grabados por antiguos sacerdotes.
 - **Legión del Olimpo**:
   - **Hoplita Solar**: infantería de bronce juramentada para expulsar a los "falsos dioses" que regresan del Santuario.

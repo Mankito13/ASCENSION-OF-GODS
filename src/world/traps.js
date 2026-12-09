@@ -511,11 +511,12 @@ function buildExplosiveRuneMesh() {
 function buildSolarObeliskMesh() {
   const root = new THREE.Group();
 
-  const pedGeo = cachedGeometry('trap_solar_obelisk_v2', () =>
+  const pedGeo = cachedGeometry('trap_solar_obelisk_v3', () =>
     mergeParts([
-      { g: PRIM.cyl(8), c: 0xd9c293, p: [0, 0.14, 0], s: [1.26, 0.28, 1.26] },
+      { g: PRIM.cyl(8), c: 0xa66b24, p: [0, 0.14, 0], s: [1.30, 0.28, 1.30] },
       { g: PRIM.cyl(8), c: 0xf4eddc, p: [0, 0.72, 0], s: [0.86, 0.96, 0.86] },
-      { g: PRIM.cyl(8), c: 0xf2c14e, p: [0, 1.24, 0], s: [1.04, 0.18, 1.04] },
+      { g: PRIM.cyl(8), c: 0xc93b2b, p: [0, 0.72, 0], s: [0.92, 0.20, 0.92] },
+      { g: PRIM.cyl(8), c: 0xf2c14e, p: [0, 1.24, 0], s: [1.08, 0.20, 1.08] },
     ])
   );
   const body = new THREE.Group();
