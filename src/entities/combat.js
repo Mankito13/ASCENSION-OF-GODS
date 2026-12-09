@@ -2336,12 +2336,13 @@ export class CombatSystem {
     critChance = 0.14,
   }) {
     const dungeon = this._getArena();
-    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
-    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
-    const pos = {
-      x: Math.max(-halfW, Math.min(halfW, targetX)),
-      z: Math.max(-halfH, Math.min(halfH, targetZ)),
-    };
+    const pos = { x: targetX, z: targetZ };
+    if (!dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+      const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+      const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+      pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+      pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+    }
     dungeon.resolveEntityCollision(pos, 0.72);
     dungeon.resolveEntityCollision(pos, 0.72);
 
@@ -2511,12 +2512,13 @@ export class CombatSystem {
     critChance = 0.14,
   }) {
     const dungeon = this._getArena();
-    const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
-    const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
-    const pos = {
-      x: Math.max(-halfW, Math.min(halfW, x)),
-      z: Math.max(-halfH, Math.min(halfH, z)),
-    };
+    const pos = { x, z };
+    if (!dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+      const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+      const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+      pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+      pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+    }
     dungeon.resolveEntityCollision(pos, 0.72);
     dungeon.resolveEntityCollision(pos, 0.72);
 

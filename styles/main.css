@@ -1919,6 +1919,13 @@ kbd {
   border-color: var(--mint);
 }
 
+.ability-dock.aiming {
+  background: #235e54;
+  border-color: var(--gold);
+  box-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 212, 82, 0.55);
+  transform: translateY(-2px);
+}
+
 .ability-dock.cooldown,
 .ability-dock.nomana {
   opacity: 0.78;

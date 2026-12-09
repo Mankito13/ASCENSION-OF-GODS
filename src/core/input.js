@@ -49,7 +49,11 @@ export class InputManager {
 
     // One-shot action flags consumed each tick
     this.abilityPressed = false;
-    this.abilityAimOverride = null; // { angle, targetX, targetZ } when aimed via mobile ⚡ drag
+    this.abilityHeld = false;
+    this.abilityHoldTime = 0;
+    this.abilityJustReleased = false;
+    this.abilityReleasedHoldTime = 0;
+    this.abilityAimOverride = null; // { angle, targetX, targetZ } when aimed via mobile ⚡ drag or PC hold
     this.swapPressed = false;
     this.interactPressed = false;
     this.pausePressed = false;
@@ -143,7 +147,11 @@ export class InputManager {
         e.preventDefault();
       }
       if (!this.keys.has(code)) {
-        if (code === 'Space') this.abilityPressed = true;
+        if (code === 'Space') {
+          this.abilityPressed = true;
+          this.abilityHeld = true;
+          this.abilityHoldTime = 0;
+        }
         if (code === 'KeyQ' || code === 'Tab') this.swapPressed = true;
         if (code === 'Digit1') this.requestSlot = 0;
         if (code === 'Digit2') this.requestSlot = 1;
@@ -155,6 +163,12 @@ export class InputManager {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'Space' && this.abilityHeld) {
+        this.abilityHeld = false;
+        this.abilityJustReleased = true;
+        this.abilityReleasedHoldTime = this.abilityHoldTime;
+        this.abilityHoldTime = 0;
+      }
     });
 
     window.addEventListener('blur', () => {
@@ -178,6 +192,8 @@ export class InputManager {
         this.fireJustPressed = true;
       } else if (e.button === 2) {
         this.abilityPressed = true;
+        this.abilityHeld = true;
+        this.abilityHoldTime = 0;
       }
     });
 
@@ -187,6 +203,11 @@ export class InputManager {
         this.fireJustReleased = true;
         this.manualAimActive = false;
         this.fireHoldTime = 0;
+      } else if (e.button === 2 && this.abilityHeld) {
+        this.abilityHeld = false;
+        this.abilityJustReleased = true;
+        this.abilityReleasedHoldTime = this.abilityHoldTime;
+        this.abilityHoldTime = 0;
       }
     });
 
@@ -208,6 +229,10 @@ export class InputManager {
       // Desktop: update mouse cursor projection on Y=0 ground plane
       this.raycaster.setFromCamera(this.mouseNDC, this.camera);
       this.raycaster.ray.intersectPlane(this.groundPlane, this.mouseWorld);
+
+      if (this.abilityHeld) {
+        this.abilityHoldTime += dt;
+      }
 
       if (this.fireHeld) {
         this.fireHoldTime += dt;
@@ -283,6 +308,8 @@ export class InputManager {
     this.fireJustPressed = false;
     this.fireJustReleased = false;
     this.abilityPressed = false;
+    this.abilityJustReleased = false;
+    this.abilityReleasedHoldTime = 0;
     this.abilityAimOverride = null;
     this.swapPressed = false;
     this.interactPressed = false;
@@ -299,6 +326,8 @@ export class InputManager {
     this.keys.clear();
     this.fireHeld = false;
     this.fireHoldTime = 0;
+    this.abilityHeld = false;
+    this.abilityHoldTime = 0;
     this.manualAimActive = false;
 
     this.touchMove.x = 0;

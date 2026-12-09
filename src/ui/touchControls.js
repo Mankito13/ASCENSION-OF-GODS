@@ -397,7 +397,8 @@ export class TouchControls {
           if (!wasCanceled) {
             if (wasManual) {
               const player = this.game.player;
-              const aimSpec = player.computeMobileAbilityAim(Math.atan2(finalZ, finalX), finalMag);
+              const arena = this.game.state === GAME_STATES.LOBBY ? this.game.lobby : this.game.dungeon;
+              const aimSpec = player.computeMobileAbilityAim(Math.atan2(finalZ, finalX), finalMag, arena);
               this.input.abilityAimOverride = aimSpec;
             } else {
               this.input.abilityAimOverride = null;

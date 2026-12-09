@@ -448,7 +448,9 @@ export class HUDManager {
     const onCd = player.abilityCooldown > 0;
     const enoughMana = player.mana >= ab.manaCost;
 
+    const isAimingAbility = Boolean(player.alchemionAimHolding && !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('ready', !onCd && enoughMana);
+    this.elAbilityBtn.classList.toggle('aiming', isAimingAbility);
     this.elAbilityBtn.classList.toggle('cooldown', onCd);
     this.elAbilityBtn.classList.toggle('nomana', !onCd && !enoughMana);
 
@@ -459,6 +461,9 @@ export class HUDManager {
     } else if (!enoughMana) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
       this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)${extraSuffix}`;
+    } else if (isAimingAbility) {
+      this.elAbilityMask.style.transform = 'scaleY(0)';
+      this.elAbilityState.textContent = `🎯 APUNTANDO`;
     } else {
       this.elAbilityMask.style.transform = 'scaleY(0)';
       this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦${extraSuffix}`;

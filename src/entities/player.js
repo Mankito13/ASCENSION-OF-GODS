@@ -2,7 +2,7 @@
 // All 5 Gods' Passives, Procedural Animations, and Dual-Aim Ground Preview.
 
 import * as THREE from 'three';
-import { PLAYER_CONFIG } from '../core/constants.js';
+import { PLAYER_CONFIG, TILE_SIZE } from '../core/constants.js';
 import { getGodStatsAtLevel } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
@@ -78,6 +78,7 @@ export class Player {
     this.alchemionShieldKillCd = 0;
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
+    this.alchemionAimHolding = false;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
     this.burnTimer = 0;
@@ -178,17 +179,38 @@ export class Player {
     this.previewCone.rotation.x = -Math.PI / 2;
     this.previewGroup.add(this.previewCone);
 
-    // Parabolic / Sky-Lightning Circle preview (placed at mouse target position)
-    this.previewCircle = new THREE.Group();
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 28), mat.clone());
-    fill.rotation.x = -Math.PI / 2;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 28), edgeMat);
-    ring.rotation.x = -Math.PI / 2;
-    this.previewCircle.add(fill, ring);
-    this.previewCircle.userData.fill = fill;
-    this.previewCircle.userData.ring = ring;
-    this.previewCircle.visible = false;
-    this.scene.add(this.previewCircle);
+    const makeCirclePreview = () => {
+      const grp = new THREE.Group();
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 28), mat.clone());
+      fill.rotation.x = -Math.PI / 2;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.90, 1.0, 28), edgeMat.clone());
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.01;
+      const centerDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.16, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      centerDot.rotation.x = -Math.PI / 2;
+      centerDot.position.y = 0.02;
+      centerDot.visible = false;
+      grp.add(fill, ring, centerDot);
+      grp.userData.fill = fill;
+      grp.userData.ring = ring;
+      grp.userData.centerDot = centerDot;
+      grp.visible = false;
+      this.scene.add(grp);
+      return grp;
+    };
+
+    // Parabolic / Sky-Lightning / Elemental Rune Circle previews (primary + secondary for Alchemion Lv.4+/Ascended!)
+    this.previewCircle = makeCirclePreview();
+    this.previewCircle2 = makeCirclePreview();
   }
 
   initForRun(godId, level, weaponUpgraded, spawnPos, ascended = false) {
@@ -245,6 +267,7 @@ export class Player {
     this.alchemionShieldKillCd = 0;
     this.alchemionPassiveNoticeCd = 0;
     this.alchemionTransmuteCd = 0;
+    this.alchemionAimHolding = false;
     this.shockWardHasteTimer = 0;
     this.petHasteTimer = 0;
     this.phoenixUsed = false;
@@ -940,7 +963,9 @@ export class Player {
   hidePreviews() {
     this.previewGroup.visible = false;
     this.previewCircle.visible = false;
+    if (this.previewCircle2) this.previewCircle2.visible = false;
     this.lockReticle.visible = false;
+    this.alchemionAimHolding = false;
   }
 
   update(dt, input, dungeon, enemies, boss, game) {
@@ -1122,7 +1147,16 @@ export class Player {
 
     let showWeaponPreview = false;
     let previewCanceled = false;
-    let mobileAbilityPreview = null;
+    let abilityPreview = null;
+    const abCfg = this.godConfig?.ability;
+    const alchemionCanCast =
+      this.godId === 'alchemion' &&
+      !isFrozen &&
+      !this.leapState &&
+      !this.dashState &&
+      this.abilityCooldown <= 0 &&
+      abCfg &&
+      this.mana >= abCfg.manaCost;
 
     if (input.isTouchDevice) {
       const ta = input.touchAim;
@@ -1132,45 +1166,70 @@ export class Player {
       if (abDrag.active && abDrag.isManualDrag) {
         // Dragging ⚡ Divine Ability stick: show live 3D ability ground telegraph & turn toward target!
         const abAngle = Math.atan2(abDrag.z, abDrag.x);
-        const abSpec = this.computeMobileAbilityAim(abAngle, abDrag.mag);
+        const abSpec = this.computeMobileAbilityAim(abAngle, abDrag.mag, dungeon);
         this.aimAngle = abSpec.angle;
         this.aimTargetPos.x = abSpec.targetX;
         this.aimTargetPos.z = abSpec.targetZ;
-        mobileAbilityPreview = abSpec;
+        abilityPreview = abSpec;
         previewCanceled = Boolean(abDrag.canceled);
-      } else if (ta.active && ta.isManualDrag) {
-        // Dragging right attack stick manually: 360° angle + proportional ground target distance!
-        const dragAng = Math.atan2(ta.z, ta.x);
-        const normPull = clamp((ta.mag - 0.24) / 0.76, 0, 1);
-        const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
-        const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
-        this.aimAngle = dragAng;
-        this.aimTargetPos.x = this.x + Math.cos(dragAng) * targetDist;
-        this.aimTargetPos.z = this.z + Math.sin(dragAng) * targetDist;
-        showWeaponPreview = true;
-        previewCanceled = Boolean(ta.canceled);
-      } else if (ta.justReleased && ta.releaseWasManual && !ta.releaseCanceled) {
-        // Precision / Ground-Targeted weapon release shot: preserve exact released angle & distance!
-        const relAng = ta.releaseAngle;
-        const normPull = clamp((ta.releaseMag - 0.24) / 0.76, 0, 1);
-        const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
-        const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
-        this.aimAngle = relAng;
-        this.aimTargetPos.x = this.x + Math.cos(relAng) * targetDist;
-        this.aimTargetPos.z = this.z + Math.sin(relAng) * targetDist;
-      } else if (nearestTarget) {
-        // Auto-Aim Lock onto nearest visible target!
-        this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
-        this.aimTargetPos.x = nearestTarget.x;
-        this.aimTargetPos.z = nearestTarget.z;
+        this.alchemionAimHolding = this.godId === 'alchemion' && alchemionCanCast;
+      } else if (this.godId === 'alchemion' && abDrag.active && abDrag.heldTime >= 0.12 && alchemionCanCast) {
+        // Holding ⚡ on mobile with Alchemion (before dragging far): immediately preview default landing circle(s)!
+        const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 6.0;
+        const defZ = nearestTarget ? nearestTarget.z : this.z + Math.sin(this.lastMoveAngle) * 6.0;
+        const abSpec = this.computeAlchemionAimSpec(defX, defZ, this.lastMoveAngle, dungeon);
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        abilityPreview = abSpec;
+        previewCanceled = Boolean(abDrag.canceled);
+        this.alchemionAimHolding = true;
       } else {
-        // Smart Mobile Facing: look in the direction you are walking / last faced (NEVER stale mouseWorld!)
-        this.aimAngle = this.lastMoveAngle;
-        const fwdDist = Math.min(wRange, 7.5);
-        this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * fwdDist;
-        this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
+        this.alchemionAimHolding = false;
+        if (ta.active && ta.isManualDrag) {
+          // Dragging right attack stick manually: 360° angle + proportional ground target distance!
+          const dragAng = Math.atan2(ta.z, ta.x);
+          const normPull = clamp((ta.mag - 0.24) / 0.76, 0, 1);
+          const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
+          const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
+          this.aimAngle = dragAng;
+          this.aimTargetPos.x = this.x + Math.cos(dragAng) * targetDist;
+          this.aimTargetPos.z = this.z + Math.sin(dragAng) * targetDist;
+          showWeaponPreview = true;
+          previewCanceled = Boolean(ta.canceled);
+        } else if (ta.justReleased && ta.releaseWasManual && !ta.releaseCanceled) {
+          // Precision / Ground-Targeted weapon release shot: preserve exact released angle & distance!
+          const relAng = ta.releaseAngle;
+          const normPull = clamp((ta.releaseMag - 0.24) / 0.76, 0, 1);
+          const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
+          const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
+          this.aimAngle = relAng;
+          this.aimTargetPos.x = this.x + Math.cos(relAng) * targetDist;
+          this.aimTargetPos.z = this.z + Math.sin(relAng) * targetDist;
+        } else if (nearestTarget) {
+          // Auto-Aim Lock onto nearest visible target!
+          this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+          this.aimTargetPos.x = nearestTarget.x;
+          this.aimTargetPos.z = nearestTarget.z;
+        } else {
+          // Smart Mobile Facing: look in the direction you are walking / last faced (NEVER stale mouseWorld!)
+          this.aimAngle = this.lastMoveAngle;
+          const fwdDist = Math.min(wRange, 7.5);
+          this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * fwdDist;
+          this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
+        }
       }
+    } else if (this.godId === 'alchemion' && input.abilityHeld && alchemionCanCast) {
+      // Desktop PC Alchemion Hold-to-Aim: holding Space or Right-Click lets you position the 1 or 2 elemental landing circles!
+      const abSpec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+      this.aimAngle = abSpec.angle;
+      this.aimTargetPos.x = abSpec.targetX;
+      this.aimTargetPos.z = abSpec.targetZ;
+      abilityPreview = abSpec;
+      showWeaponPreview = false;
+      this.alchemionAimHolding = true;
     } else {
+      this.alchemionAimHolding = false;
       // Desktop PC Dual-Aim (preserved 100% intact)
       const useManual = input.manualAimActive || !nearestTarget;
       if (useManual) {
@@ -1188,7 +1247,7 @@ export class Player {
     }
 
     // Update Upgraded Dual-Ring Auto-Aim Reticle & Manual Ground Preview
-    const showAutoLock = Boolean(nearestTarget && !showWeaponPreview && !mobileAbilityPreview);
+    const showAutoLock = Boolean(nearestTarget && !showWeaponPreview && !abilityPreview);
     if (showAutoLock) {
       this.lockReticle.visible = true;
       this.lockReticle.position.set(nearestTarget.x, 0.12, nearestTarget.z);
@@ -1201,8 +1260,8 @@ export class Player {
       this.lockReticle.visible = false;
     }
 
-    if (mobileAbilityPreview && !isFrozen) {
-      this._updateAbilityGroundPreview(mobileAbilityPreview, previewCanceled);
+    if (abilityPreview && !isFrozen) {
+      this._updateAbilityGroundPreview(abilityPreview, previewCanceled);
     } else {
       this._updateGroundPreview(showWeaponPreview && !isFrozen, activeWeapon, previewCanceled);
     }
@@ -1246,8 +1305,36 @@ export class Player {
     }
 
     // Divine Ability Trigger (blocked while Frozen; movement abilities blocked while Rooted inside _tryCastAbility!)
-    if (!isFrozen && !this.leapState && !this.dashState && input.abilityPressed) {
-      this._tryCastAbility(input, dungeon, game);
+    if (!isFrozen && !this.leapState && !this.dashState) {
+      if (this.godId === 'alchemion' && !input.isTouchDevice) {
+        // Alchemion PC Hold-to-Aim:
+        // - Holding Space / Right-Click aims with live elemental ground circle(s); releasing throws to the chosen spot!
+        // - Quick tap (< 0.12s) with a visible enemy auto-targets them; otherwise throws toward cursor.
+        // - Pressing while on cooldown / low mana shows immediate feedback once on press.
+        // - One-shot programmatic / HUD button clicks (abilityPressed without abilityHeld) cast immediately!
+        if (input.abilityPressed && !input.abilityHeld) {
+          this._tryCastAbility(input, dungeon, game);
+        } else if (input.abilityPressed && input.abilityHeld && !alchemionCanCast) {
+          this._tryCastAbility(input, dungeon, game);
+        } else if (input.abilityJustReleased) {
+          if (alchemionCanCast) {
+            const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
+            if (usedHoldAim) {
+              const spec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+              input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
+            } else {
+              const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+              input.abilityAimOverride = { angle: ang, targetX: nearestTarget.x, targetZ: nearestTarget.z };
+            }
+            this._tryCastAbility(input, dungeon, game);
+          }
+          this.alchemionAimHolding = false;
+        }
+      } else if (input.abilityPressed) {
+        this._tryCastAbility(input, dungeon, game);
+      }
+    } else {
+      this.alchemionAimHolding = false;
     }
 
     // Procedural Character Animation + 3D Status VFX Rig
@@ -1255,9 +1342,69 @@ export class Player {
   }
 
   /**
+   * Computes exact 1-rune (Lv.1-3) or 2-rune (Lv.4+/Ascended) Forged Rune landing positions & elemental colors
+   * matching launchAlchemionRune() 1:1 (including dungeon/lobby collision clamping).
+   */
+  computeAlchemionAimSpec(targetX, targetZ, fallbackAngle = this.aimAngle, dungeon = null) {
+    const st = this.godConfig?.stats || {};
+    const dx = targetX - this.x;
+    const dz = targetZ - this.z;
+    const rawDist = Math.hypot(dx, dz);
+    const dist = clamp(rawDist, 2.1, 9.8);
+    const angle = rawDist > 0.05 ? Math.atan2(dz, dx) : fallbackAngle;
+    const centerX = this.x + Math.cos(angle) * dist;
+    const centerZ = this.z + Math.sin(angle) * dist;
+
+    const count = st.runeCount || 1;
+    const elem1 = this.alchemionNextRune || ALCHEMION_ELEMENTS[0];
+    const elem2 = this.alchemionNextRune2 || ALCHEMION_ELEMENTS[1];
+    const perpX = -Math.sin(angle);
+    const perpZ = Math.cos(angle);
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+      const offset = count === 1 ? 0 : (i === 0 ? -1.55 : 1.55);
+      const elem = i === 0 ? elem1 : elem2;
+      const meta = ALCHEMION_ELEMENT_META[elem] || ALCHEMION_ELEMENT_META.fire;
+      const pos = {
+        x: centerX + perpX * offset,
+        z: centerZ + perpZ * offset,
+      };
+      if (dungeon) {
+        if (!dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+          const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+          const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.9;
+          pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+          pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+        }
+        dungeon.resolveEntityCollision?.(pos, 0.72);
+        dungeon.resolveEntityCollision?.(pos, 0.72);
+      }
+      points.push({
+        x: pos.x,
+        z: pos.z,
+        element: elem,
+        color: meta.core,
+        ringColor: this.ascended ? 0xffe57f : meta.ring,
+      });
+    }
+
+    return {
+      shape: 'alchemion_dual',
+      angle,
+      dist,
+      targetX: centerX,
+      targetZ: centerZ,
+      radius: count >= 2 ? 1.42 : 1.65,
+      color: points[0].color,
+      points,
+    };
+  }
+
+  /**
    * Computes exact ground target coordinates, angle, and preview shape when dragging the ⚡ Ability button on mobile.
    */
-  computeMobileAbilityAim(angle, mag) {
+  computeMobileAbilityAim(angle, mag, dungeon = null) {
     const st = this.godConfig?.stats || {};
     const pull = clamp((mag - 0.24) / 0.76, 0, 1);
 
@@ -1285,15 +1432,12 @@ export class Player {
     }
     if (this.godId === 'alchemion') {
       const dist = 2.1 + pull * (9.8 - 2.1);
-      const elemColors = { fire: 0xff5a20, ice: 0x7ef5ff, poison: 0x56f07a, thunder: 0xffe57f };
-      return {
-        shape: 'circle',
+      return this.computeAlchemionAimSpec(
+        this.x + Math.cos(angle) * dist,
+        this.z + Math.sin(angle) * dist,
         angle,
-        targetX: this.x + Math.cos(angle) * dist,
-        targetZ: this.z + Math.sin(angle) * dist,
-        radius: 2.6,
-        color: elemColors[this.alchemionNextRune] || 0x3ef0be,
-      };
+        dungeon
+      );
     }
     if (this.godId === 'aetherion') {
       const dist = 1.6 + pull * (10.5 - 1.6);
@@ -1352,6 +1496,55 @@ export class Player {
   _updateAbilityGroundPreview(spec, canceled = false) {
     const col = canceled ? 0xff4d5a : spec.color || 0x63e6be;
     const ringCol = canceled ? 0xff8a92 : 0xffffff;
+    if (spec.shape === 'alchemion_dual' && Array.isArray(spec.points) && spec.points.length > 0) {
+      const pulse = 1.0 + Math.sin(this.animTime * 9.5) * 0.045;
+      const rad = (spec.radius || 1.55) * pulse;
+
+      // Subtle throw trajectory tether from Alchemion to aim center
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.08, this.z);
+      this.previewGroup.rotation.y = -spec.angle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(Math.max(0.5, spec.dist || 4), 1, 1);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(canceled ? 0xff4d5a : this.ascended ? 0xffe57f : col);
+        this.previewLine.material.opacity = 0.22;
+      }
+
+      const applyCircle = (circleObj, pt) => {
+        circleObj.visible = true;
+        circleObj.position.set(pt.x, 0.11, pt.z);
+        circleObj.scale.setScalar(rad);
+        if (circleObj.userData.fill) {
+          circleObj.userData.fill.material.color.setHex(canceled ? 0xff4d5a : pt.color);
+          circleObj.userData.fill.material.opacity = 0.34;
+        }
+        if (circleObj.userData.ring) {
+          circleObj.userData.ring.material.color.setHex(canceled ? 0xff8a92 : pt.ringColor);
+          circleObj.userData.ring.material.opacity = 0.88;
+        }
+        if (circleObj.userData.centerDot) {
+          circleObj.userData.centerDot.visible = true;
+          circleObj.userData.centerDot.material.color.setHex(canceled ? 0xff8a92 : pt.ringColor);
+        }
+      };
+
+      applyCircle(this.previewCircle, spec.points[0]);
+      if (spec.points.length >= 2 && this.previewCircle2) {
+        applyCircle(this.previewCircle2, spec.points[1]);
+      } else if (this.previewCircle2) {
+        this.previewCircle2.visible = false;
+      }
+      return;
+    }
+
+    if (this.previewCircle2) this.previewCircle2.visible = false;
+    if (this.previewCircle.userData.centerDot) this.previewCircle.userData.centerDot.visible = false;
+    if (this.previewCircle.userData.fill) this.previewCircle.userData.fill.material.opacity = 0.28;
+    if (this.previewCircle.userData.ring) this.previewCircle.userData.ring.material.opacity = 0.65;
+    if (this.previewLine.material) this.previewLine.material.opacity = 0.28;
+
     if (spec.shape === 'circle') {
       this.previewGroup.visible = false;
       this.previewCircle.visible = true;
@@ -1411,6 +1604,12 @@ export class Player {
   }
 
   _updateGroundPreview(show, weapon, canceled = false) {
+    if (this.previewCircle2) this.previewCircle2.visible = false;
+    if (this.previewCircle.userData.centerDot) this.previewCircle.userData.centerDot.visible = false;
+    if (this.previewCircle.userData.fill) this.previewCircle.userData.fill.material.opacity = 0.28;
+    if (this.previewCircle.userData.ring) this.previewCircle.userData.ring.material.opacity = 0.65;
+    if (this.previewLine.material) this.previewLine.material.opacity = 0.28;
+
     if (!show || !weapon) {
       this.previewGroup.visible = false;
       this.previewCircle.visible = false;

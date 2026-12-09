@@ -327,7 +327,7 @@ export const GODS_DATA = {
       name: 'Runa Forjada',
       icon: '⚗️',
       manaCost: 38,
-      desc: 'Arroja por los aires (como un Thrower, sobre muros) una Runa Inestable Alquímica aleatoria (🔥/❄️/☠️/⚡) que se planta al caer y es inmune para ti. Dispárale para detonarla al instante (o estalla sola tras 5.5s).',
+      desc: 'Mantén oprimida la habilidad para apuntar dónde caerán las Runas (suelta para lanzar). Arroja por los aires una Runa Inestable Alquímica aleatoria (🔥/❄️/☠️/⚡) que se planta al caer y es inmune para ti; dispárale para detonarla al instante (o estalla sola tras 5.5s).',
       lv4Desc: 'Nv.4: Muestra una 2ª runa aleatoria en el otro hombro y arroja ambas Runas simultáneamente; detonarlas con tus ataques amplifica +35% su daño y radio (recarga 6.5s).',
     },
     passive: {
