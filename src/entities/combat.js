@@ -138,6 +138,7 @@ export class CombatSystem {
           frostStacks: 0,
           poisonDuration: 0,
           shockStacks: 0,
+          homingTurnRate: 0,
           alchemionElem: null,
           splashRadius: 0,
           transmuteReaction: false,
@@ -179,6 +180,7 @@ export class CombatSystem {
         p.frostStacks = cfg.frostStacks ?? 0;
         p.poisonDuration = cfg.poisonDuration ?? 0;
         p.shockStacks = cfg.shockStacks ?? 0;
+        p.homingTurnRate = cfg.homingTurnRate ?? 0;
         p.alchemionElem = cfg.alchemionElem || null;
         p.splashRadius = cfg.splashRadius ?? 0;
         p.transmuteReaction = Boolean(cfg.transmuteReaction);
@@ -229,6 +231,7 @@ export class CombatSystem {
         p.frostStacks = 0;
         p.poisonDuration = 0;
         p.shockStacks = 0;
+        p.homingTurnRate = 0;
         p.hitIds.clear();
         p.weaponRef = null;
       },
@@ -4736,6 +4739,41 @@ export class CombatSystem {
         if (p.fromPlayer && p.explosiveRadius > 0) this._detonateRocket(p);
         this.projectilePool.releaseAt(i);
         continue;
+      }
+
+      if (p.homingTurnRate > 0) {
+        let tgt = null;
+        let bestD = 14.0;
+        if (!p.fromPlayer && player && player.alive) {
+          const dp = dist2D(p.x, p.z, player.x, player.z);
+          if (dp < bestD) {
+            bestD = dp;
+            tgt = player;
+          }
+        }
+        if (p.fromPlayer || p.hitsEnemies) {
+          for (const t of targets) {
+            if (!t.alive || (p.shooterRef && t === p.shooterRef)) continue;
+            const d = dist2D(p.x, p.z, t.x, t.z);
+            if (d < bestD) {
+              bestD = d;
+              tgt = t;
+            }
+          }
+        }
+        if (tgt) {
+          const spd = Math.hypot(p.vx, p.vz);
+          if (spd > 0.1) {
+            const curAng = Math.atan2(p.vz, p.vx);
+            const desAng = angleBetween(p.x, p.z, tgt.x, tgt.z);
+            const diff = angleDiff(curAng, desAng);
+            const step = Math.max(-p.homingTurnRate * dt, Math.min(p.homingTurnRate * dt, diff));
+            const nextAng = curAng + step;
+            p.vx = Math.cos(nextAng) * spd;
+            p.vz = Math.sin(nextAng) * spd;
+            p.mesh.rotation.y = Math.PI / 2 - nextAng;
+          }
+        }
       }
 
       p.x += p.vx * dt;

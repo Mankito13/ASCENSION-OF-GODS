@@ -859,9 +859,9 @@ export class Enemy {
     const poisonedShot = this.poisonTimer > 0;
     const col = poisonedShot ? 0x56f07a : this.def.projectileColor || 0xff7b29;
     const ffDmg = Math.max(15, Math.round(this.maxHp * 0.20));
-    const isFrostShot = this.def.id?.startsWith('boreas_');
-    const isBurnShot = this.def.id?.startsWith('forge_');
-    const isShockShot = this.def.id?.startsWith('cyber_');
+    const isFrostShot = Boolean(this.def.shotFrost) || this.def.id?.startsWith('boreas_');
+    const isBurnShot = Boolean(this.def.shotBurn) || this.def.id?.startsWith('forge_');
+    const isShockShot = Boolean(this.def.shotShock) || this.def.id?.startsWith('cyber_');
 
     const makeShotCfg = (elemOverride = null) => {
       if (elemOverride) {

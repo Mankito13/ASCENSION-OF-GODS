@@ -1,6 +1,7 @@
-// Bullet-Hell Boss Controller: 9 Unique Multi-Phase Mythic, Cosmic & Crucible Bosses/Minibosses
+// Bullet-Hell Boss Controller: 13 Unique Multi-Phase Mythic, Cosmic, Imperial & Crucible Bosses/Minibosses
 
 import * as THREE from 'three';
+import { TILE_SIZE } from '../core/constants.js';
 import { getBossDefinitionForBiome } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
@@ -20,6 +21,16 @@ export class BossController {
     this.boss = null;
   }
 
+  _disposeLeapTelegraph(b) {
+    if (!b || !b.leapTelegraph) return;
+    this.scene.remove(b.leapTelegraph.grp);
+    b.leapTelegraph.ring.geometry.dispose();
+    b.leapTelegraph.ringMat.dispose();
+    b.leapTelegraph.fill.geometry.dispose();
+    b.leapTelegraph.fillMat.dispose();
+    b.leapTelegraph = null;
+  }
+
   clear() {
     if (this.boss) {
       if (this.boss.statusRig) {
@@ -32,14 +43,15 @@ export class BossController {
         this.boss.dashTelegraph.geometry.dispose();
         this.boss.dashTelegraph.material.dispose();
       }
+      this._disposeLeapTelegraph(this.boss);
       this.boss = null;
     }
   }
 
-  spawnBoss(biomeIndex, dungeon, diffSettings, levelIndex = 2) {
+  spawnBoss(biomeIndex, dungeon, diffSettings, levelIndex = 2, forcedBossId = null) {
     this.clear();
     const biome = getBiome(biomeIndex);
-    const def = getBossDefinitionForBiome(biome?.id, biomeIndex, levelIndex);
+    const def = getBossDefinitionForBiome(biome?.id, biomeIndex, levelIndex, forcedBossId);
     const model = createBossModel(def);
     const startX = 0;
     const startZ = 0;
@@ -48,7 +60,7 @@ export class BossController {
     model.root.add(statusRig.root);
     this.scene.add(model.root);
 
-    // Readable glowing floor trajectory lane before solar_dash / infernal_dash / thermo_dash!
+    // Readable glowing floor trajectory lane before boss charge dashes!
     const laneGeo = new THREE.PlaneGeometry(11.5, def.radius * 1.45);
     laneGeo.rotateX(-Math.PI / 2);
     laneGeo.translate(5.75, 0, 0);
@@ -64,6 +76,33 @@ export class BossController {
     dashTelegraph.visible = false;
     this.scene.add(dashTelegraph);
 
+    // Readable glowing landing ring for parabolic boss slams (e.g., Komainu-Jade's jade_guardian_leap!)
+    const leapGrp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: def.accentHex || 0x7effc4,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const leapRing = new THREE.Mesh(new THREE.RingGeometry(3.15, 3.48, 32), ringMat);
+    leapRing.rotation.x = -Math.PI / 2;
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: def.primaryHex || 0x28b87a,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const leapFill = new THREE.Mesh(new THREE.CircleGeometry(3.38, 32), fillMat);
+    leapFill.rotation.x = -Math.PI / 2;
+    leapFill.position.y = -0.01;
+    leapGrp.add(leapRing, leapFill);
+    leapGrp.position.set(startX, 0.11, startZ);
+    leapGrp.visible = false;
+    this.scene.add(leapGrp);
+    const leapTelegraph = { grp: leapGrp, ring: leapRing, ringMat, fill: leapFill, fillMat };
+
     const maxHp = Math.round(def.hp * diffSettings.enemyHpMult);
 
     this.boss = {
@@ -71,6 +110,7 @@ export class BossController {
       model,
       statusRig,
       dashTelegraph,
+      leapTelegraph,
       isBoss: true,
       alive: true,
       x: startX,
@@ -87,6 +127,7 @@ export class BossController {
       dashVec: null,
       dashWindup: 0,
       dashRemaining: 0,
+      leapState: null,
       hitFlashTimer: 0,
       hitPopTimer: 0,
       stunTimer: 0,
@@ -111,7 +152,7 @@ export class BossController {
 
       applyKnockback(dirX, dirZ, distance, dungeon) {
         // Bosses & Minibosses heavily resist knockback: only massive AoE blasts (>= 2.0m) budge them slightly (14%, max 0.65m)
-        if (!this.alive || distance < 2.0 || this.dashRemaining > 0 || this.rootTimer > 0) return 0;
+        if (!this.alive || distance < 2.0 || this.dashRemaining > 0 || this.leapState || this.rootTimer > 0) return 0;
         const len = Math.hypot(dirX, dirZ);
         if (len < 0.0001) return 0;
         const nx = dirX / len;
@@ -160,8 +201,10 @@ export class BossController {
           this.freezeTimer = Math.max(this.freezeTimer, Math.min(1.15, freezeDuration));
           this.freezeImmuneTimer = this.freezeTimer + 3.4;
           if (this.dashTelegraph) this.dashTelegraph.visible = false;
+          if (this.leapTelegraph) this.leapTelegraph.grp.visible = false;
           this.dashWindup = 0;
           this.dashRemaining = 0;
+          this.leapState = null;
           if (game) {
             game.sound.playFreeze();
             game.combat.spawnShockwave(this.x, this.z, 3.2, 0x7ef5ff, 0.34);
@@ -198,8 +241,10 @@ export class BossController {
           this.rootTimer = Math.max(this.rootTimer, Math.min(1.0, rootDuration));
           this.rootImmuneTimer = this.rootTimer + 3.0;
           if (this.dashTelegraph) this.dashTelegraph.visible = false;
+          if (this.leapTelegraph) this.leapTelegraph.grp.visible = false;
           this.dashWindup = 0;
           this.dashRemaining = 0;
+          this.leapState = null;
           if (game) {
             game.sound.playRoot();
             game.combat.spawnShockwave(this.x, this.z, 3.2, 0x4ceeff, 0.34);
@@ -274,6 +319,8 @@ export class BossController {
     if (b.hp <= 0) {
       b.alive = false;
       if (b.dashTelegraph) b.dashTelegraph.visible = false;
+      if (b.leapTelegraph) b.leapTelegraph.grp.visible = false;
+      b.leapState = null;
       game.onBossDefeated(b);
       if (b.statusRig) {
         disposeStatusVfxRig(b.statusRig);
@@ -286,6 +333,7 @@ export class BossController {
         b.dashTelegraph.material.dispose();
         b.dashTelegraph = null;
       }
+      this._disposeLeapTelegraph(b);
       return true;
     }
     return false;
@@ -372,9 +420,23 @@ export class BossController {
       return;
     }
 
-    // Orbiters & hover animation
+    // Orbiters, Dragon Serpentine Undulation & hover animation
     b.model.orbiters.rotation.y += dt * (1.2 + b.phase * 0.65);
     b.model.body.position.y = Math.sin(b.animTime * 2.8) * 0.14;
+    if (b.model.dragonSegments) {
+      for (const seg of b.model.dragonSegments) {
+        const s = seg.userData.index || 0;
+        seg.position.x = Math.sin(b.animTime * 4.2 - s * 0.78) * (0.48 + s * 0.14);
+        seg.position.y = seg.userData.baseY + Math.cos(b.animTime * 3.4 - s * 0.65) * 0.22;
+        seg.rotation.y = Math.cos(b.animTime * 4.2 - s * 0.78) * 0.24;
+      }
+    }
+    if (b.model.dragonPearl) {
+      b.model.dragonPearl.rotation.y += dt * 3.2;
+      b.model.dragonPearl.rotation.x += dt * 1.8;
+      b.model.dragonPearl.position.x = Math.sin(b.animTime * 2.2) * 0.78;
+      b.model.dragonPearl.position.y = 2.35 + Math.sin(b.animTime * 3.5) * 0.24;
+    }
 
     if (b.stunTimer > 0) {
       b.stunTimer -= dt;
@@ -390,6 +452,107 @@ export class BossController {
     const phaseSpeed = 1 + (b.phase - 1) * 0.22;
     const angleToPlayer = angleBetween(b.x, b.z, player.x, player.z);
     b.model.body.rotation.y = Math.PI / 2 - angleToPlayer;
+
+    // Parabolic Boss Leap (Komainu-Jade's jade_guardian_leap: windup crouch -> high jump arc -> seismic jade slam!)
+    if (b.leapState) {
+      const ls = b.leapState;
+      const halfW = ((dungeon.cols - 3) * TILE_SIZE) * 0.5;
+      const halfH = ((dungeon.rows - 3) * TILE_SIZE) * 0.5;
+      if (ls.phase === 'windup') {
+        if (isRooted) {
+          b.leapState = null;
+          if (b.leapTelegraph) b.leapTelegraph.grp.visible = false;
+          b.model.body.scale.setScalar(1);
+        } else {
+          ls.timer -= dt;
+          if (ls.timer > 0.28) {
+            const land = {
+              x: Math.max(-halfW, Math.min(halfW, player.x)),
+              z: Math.max(-halfH, Math.min(halfH, player.z)),
+            };
+            dungeon.resolveEntityCollision(land, b.radius);
+            ls.endX = land.x;
+            ls.endZ = land.z;
+          }
+          const prog = 1 - Math.max(0, ls.timer / ls.windupMax);
+          b.model.body.scale.set(1 + prog * 0.14, 1 - prog * 0.18, 1 + prog * 0.14);
+          if (b.leapTelegraph) {
+            b.leapTelegraph.grp.visible = true;
+            b.leapTelegraph.grp.position.set(ls.endX, 0.11, ls.endZ);
+            b.leapTelegraph.ringMat.opacity = 0.55 + Math.abs(Math.sin(b.animTime * 26)) * 0.42;
+            b.leapTelegraph.fill.scale.setScalar(0.22 + prog * 0.42);
+            b.leapTelegraph.fillMat.opacity = 0.2 + prog * 0.25;
+          }
+          if (ls.timer <= 0) {
+            ls.phase = 'air';
+            ls.startX = b.x;
+            ls.startZ = b.z;
+            ls.progress = 0;
+            b.model.body.scale.setScalar(1);
+            game.sound.playMelee(true);
+            game.combat.spawnShockwave(b.x, b.z, 2.8, 0x7effc4, 0.28);
+            game.combat.spawnParticles(b.x, 0.6, b.z, 0xf2c14e, 12, 5.5, 1.0);
+          }
+          b.model.root.position.set(b.x, 0, b.z);
+          return;
+        }
+      } else if (ls.phase === 'air') {
+        ls.progress = Math.min(1, ls.progress + dt / ls.airDur);
+        const p = ls.progress;
+        b.x = ls.startX + (ls.endX - ls.startX) * p;
+        b.z = ls.startZ + (ls.endZ - ls.startZ) * p;
+        const arcY = Math.sin(p * Math.PI) * 4.6;
+        b.model.root.position.set(b.x, 0, b.z);
+        b.model.body.position.y = arcY;
+        if (b.leapTelegraph) {
+          b.leapTelegraph.grp.visible = true;
+          b.leapTelegraph.grp.position.set(ls.endX, 0.11, ls.endZ);
+          b.leapTelegraph.fill.scale.setScalar(0.64 + p * 0.36);
+          b.leapTelegraph.fillMat.opacity = 0.32 + p * 0.38;
+        }
+        if (p >= 1) {
+          b.x = ls.endX;
+          b.z = ls.endZ;
+          dungeon.resolveEntityCollision(b, b.radius);
+          b.model.body.position.y = 0;
+          b.model.root.position.set(b.x, 0, b.z);
+          if (b.leapTelegraph) b.leapTelegraph.grp.visible = false;
+          b.leapState = null;
+
+          // Massive Jade Seismic Slam on Landing!
+          const slamR = 3.45;
+          game.sound.playExplosion(true);
+          game.addShake(0.48);
+          game.combat.spawnShockwave(b.x, b.z, slamR + 0.55, 0x28b87a, 0.44);
+          game.combat.spawnShockwave(b.x, b.z, slamR * 0.72, 0xf2c14e, 0.32);
+          game.combat.spawnParticles(b.x, 0.9, b.z, 0x7effc4, 22, 8.2, 1.25);
+          game.spawnFloatingText(b.x, 3.6, b.z, '🦁 ¡SALTO SÍSMICO DE JADE!', 'dmg');
+
+          if (player.alive && !player.leapState && dist2D(b.x, b.z, player.x, player.z) <= slamR + player.radius * 0.5) {
+            player.takeHit(game);
+            const pushAng = angleBetween(b.x, b.z, player.x, player.z) || 0;
+            player.x += Math.cos(pushAng) * 2.1;
+            player.z += Math.sin(pushAng) * 2.1;
+            dungeon.resolveEntityCollision(player, player.radius);
+          }
+          if (game.combat && game.combat.clones.length > 0) {
+            for (const c of game.combat.getLivingClones()) {
+              if (dist2D(b.x, b.z, c.x, c.z) <= slamR + c.radius * 0.6) {
+                game.combat.damageClone(c, 2);
+              }
+            }
+          }
+          const shardCount = 12 + b.phase * 2;
+          const bSpd = diffSettings.bulletSpeedMult || 1;
+          for (let i = 0; i < shardCount; i++) {
+            const a = b.spiralAngle + (i / shardCount) * Math.PI * 2;
+            const col = i % 2 === 0 ? 0x52f2a8 : 0xf2c14e;
+            this._spawnBossBullet(b, a, (9.4 + b.phase * 0.6) * bSpd, game, col);
+          }
+        }
+        return;
+      }
+    }
 
     // Contact damage if player or Shadow Clones touch boss directly
     if (player.alive && dist2D(b.x, b.z, player.x, player.z) <= b.radius + player.radius * 0.7) {
@@ -432,15 +595,19 @@ export class BossController {
       b.z += b.dashVec.z * dt * slowMult;
       dungeon.resolveEntityCollision(b, b.radius);
 
-      // Leave bullet trail during dash (thermo_dash fires Fire on left flank & Ice on right flank!)
+      // Leave elemental bullet trail during dash!
       b.attackSubTimer -= dt;
       if (b.attackSubTimer <= 0) {
         b.attackSubTimer = 0.13;
         const perp = Math.atan2(b.dashVec.z, b.dashVec.x) + Math.PI / 2;
         const isThermoDash = b.activePattern === 'thermo_dash';
+        const isDragonDash = b.activePattern === 'dragon_sweep_dash';
+        const isKrakenDash = b.activePattern === 'kraken_dash';
+        const isJackalDash = b.activePattern === 'jackal_dash';
         for (const s of [-1, 1]) {
-          const isFireSide = isThermoDash && s === -1;
-          const isIceSide = isThermoDash && s === 1;
+          const isFireSide = (isThermoDash && s === -1) || (isDragonDash && s === -1) || (isJackalDash && b.phase >= 2);
+          const isIceSide = (isThermoDash && s === 1) || isKrakenDash;
+          const isShockSide = isDragonDash && s === 1;
           game.combat.spawnProjectile({
             x: b.x,
             z: b.z,
@@ -453,8 +620,21 @@ export class BossController {
             shooterRef: b,
             leavesEmbers: isFireSide,
             frostStacks: isIceSide ? 1 : 0,
-            color: isFireSide ? 0xff5a20 : isIceSide ? 0x7ef5ff : b.def.bulletColor,
-            trailColor: isFireSide ? 0xffd15c : isIceSide ? 0xd6fbff : b.def.accentHex,
+            shockStacks: isShockSide ? 1 : 0,
+            color: isFireSide
+              ? 0xff5a20
+              : isIceSide
+              ? 0x63f5d0
+              : isShockSide
+              ? 0x4ceeff
+              : b.def.bulletColor,
+            trailColor: isFireSide
+              ? 0xffd15c
+              : isIceSide
+              ? 0xd6fbff
+              : isShockSide
+              ? 0xffe57f
+              : b.def.accentHex,
           });
         }
       }
@@ -497,36 +677,109 @@ export class BossController {
     // Visual windup shockwave telegraph before each boss pattern
     game.combat.spawnShockwave(b.x, b.z, 2.8, b.def.accentHex, 0.28);
 
-    if (pat === 'solar_spiral' || pat === 'frost_spiral' || pat === 'double_spiral' || pat === 'nova_spiral') {
+    if (
+      pat === 'solar_spiral' ||
+      pat === 'frost_spiral' ||
+      pat === 'double_spiral' ||
+      pat === 'nova_spiral' ||
+      pat === 'sandstorm_spiral' ||
+      pat === 'tidal_spiral' ||
+      pat === 'jade_spiral' ||
+      pat === 'typhoon_helix'
+    ) {
       b.subTicksLeft = 9 + b.phase * 3;
       b.attackSubTimer = 0.16;
       b.patternTimer = 2.0;
-    } else if (pat === 'sunburst_ring' || pat === 'toxic_ring' || pat === 'blizzard_ring' || pat === 'spectral_ring') {
+    } else if (
+      pat === 'sunburst_ring' ||
+      pat === 'toxic_ring' ||
+      pat === 'blizzard_ring' ||
+      pat === 'spectral_ring' ||
+      pat === 'pyramid_ring' ||
+      pat === 'maelstrom_ring'
+    ) {
       b.subTicksLeft = 2 + b.phase;
       b.attackSubTimer = 0.42;
       b.patternTimer = 2.1;
-    } else if (pat === 'sweeping_fan' || pat === 'petal_waves') {
+    } else if (
+      pat === 'sweeping_fan' ||
+      pat === 'petal_waves' ||
+      pat === 'imperial_roar' ||
+      pat === 'dragon_pearl_breath'
+    ) {
       b.subTicksLeft = 4 + b.phase;
-      b.attackSubTimer = 0.34;
-      b.patternTimer = 1.9;
+      b.attackSubTimer = pat === 'dragon_pearl_breath' ? 0.28 : 0.34;
+      b.patternTimer = 1.95;
+      if (pat === 'imperial_roar') {
+        game.sound.playExplosion(false);
+        game.addShake(0.32);
+        game.combat.spawnShockwave(b.x, b.z, 3.6, 0xf2c14e, 0.36);
+        game.spawnFloatingText(b.x, 3.5, b.z, '🦁 ¡RUGIDO IMPERIAL!', 'dmg');
+        if (player.alive && dist2D(b.x, b.z, player.x, player.z) <= 3.35) {
+          const pushAng = angleBetween(b.x, b.z, player.x, player.z) || 0;
+          player.x += Math.cos(pushAng) * 1.85;
+          player.z += Math.sin(pushAng) * 1.85;
+          game.dungeon?.resolveEntityCollision(player, player.radius);
+        }
+      } else if (pat === 'dragon_pearl_breath') {
+        game.sound.playZap();
+        game.spawnFloatingText(b.x, 3.6, b.z, '🐉 ¡ALIENTO DE LA PERLA!', 'dmg');
+      }
     } else if (pat === 'crossfire_curtain') {
       b.subTicksLeft = 10 + b.phase * 2;
       b.attackSubTimer = 0.18;
       b.patternTimer = 2.2;
-    } else if (pat === 'meteor_barrage' || pat === 'plasma_barrage') {
+    } else if (pat === 'meteor_barrage' || pat === 'plasma_barrage' || pat === 'abyssal_barrage') {
       b.subTicksLeft = 4 + b.phase * 2;
       b.attackSubTimer = 0.32;
       b.patternTimer = 2.3;
+    } else if (pat === 'jade_guardian_leap') {
+      // KOMAINU-JADE: Signature high parabolic leap toward player landing in a massive seismic jade slam!
+      b.leapState = {
+        phase: 'windup',
+        timer: 0.62,
+        windupMax: 0.62,
+        airDur: 0.54,
+        progress: 0,
+        startX: b.x,
+        startZ: b.z,
+        endX: player.x,
+        endZ: player.z,
+      };
+      b.patternTimer = 2.05;
+      game.sound.playTrapWarning();
+    } else if (pat === 'cloud_lightning_judgment') {
+      // RYŪJIN-KAZE: Calls down sky-lightning storm fields around the arena + Dragon Pearl radial bursts!
+      const stormCount = b.phase >= 2 ? 2 : 1;
+      for (let i = 0; i < stormCount; i++) {
+        const sx = player.x + (i === 0 ? randRange(-1.2, 1.2) : randRange(-3.8, 3.8));
+        const sz = player.z + (i === 0 ? randRange(-1.2, 1.2) : randRange(-3.8, 3.8));
+        game.combat.spawnHazardZone('thunder', sx, sz, 4.3, 3.8, {
+          enemyDmg: 22,
+          boltInterval: 0.62,
+        });
+      }
+      game.sound.playZap();
+      game.addShake(0.32);
+      game.combat.spawnShockwave(b.x, b.z, 4.4, 0x63f5d0, 0.42);
+      game.spawnFloatingText(b.x, 3.6, b.z, '🐉⚡ ¡JUICIO DEL RELÁMPAGO!', 'info');
+      b.subTicksLeft = 2 + b.phase;
+      b.attackSubTimer = 0.42;
+      b.patternTimer = 2.35;
     } else if (
       pat === 'solar_dash' ||
       pat === 'infernal_dash' ||
       pat === 'glacial_dash' ||
       pat === 'shadow_dash' ||
       pat === 'plasma_dash' ||
-      pat === 'thermo_dash'
+      pat === 'thermo_dash' ||
+      pat === 'jackal_dash' ||
+      pat === 'kraken_dash' ||
+      pat === 'sanctuary_dash' ||
+      pat === 'dragon_sweep_dash'
     ) {
       const ang = angleBetween(b.x, b.z, player.x, player.z);
-      const spd = (pat === 'thermo_dash' ? 16.0 : 14.5) + b.phase * 1.5;
+      const spd = (pat === 'thermo_dash' || pat === 'dragon_sweep_dash' ? 16.2 : 14.8) + b.phase * 1.5;
       b.dashVec = { x: Math.cos(ang) * spd, z: Math.sin(ang) * spd };
       b.dashWindup = 0.42;
       b.dashRemaining = 0;
@@ -942,6 +1195,170 @@ export class BossController {
         }
         game.sound.playZap();
       }
+    } else if (pat === 'sandstorm_spiral') {
+      // ANUBIS-KHEP: 3–4 arm golden-amber sandstorm spiral with alternating Burn embers!
+      b.attackSubTimer = 0.13;
+      const arms = b.phase >= 2 ? 4 : 3;
+      b.spiralAngle += 0.34;
+      for (let i = 0; i < arms; i++) {
+        const a = b.spiralAngle + (i / arms) * Math.PI * 2;
+        const isFire = i % 2 === 0 && b.phase >= 2;
+        this._spawnBossBullet(
+          b,
+          a,
+          (9.8 + b.phase * 0.5) * bSpd,
+          game,
+          i % 2 === 0 ? 0xffc83b : 0x38c9ff,
+          isFire ? 'fire' : null
+        );
+      }
+    } else if (pat === 'pyramid_ring') {
+      // ANUBIS-KHEP: Geometric staggered golden & lapis-turquoise rings!
+      b.attackSubTimer = 0.44;
+      const count = 12 + b.phase * 3;
+      const offset = b.subTicksLeft * 0.22;
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        const isCorner = i % 3 === 0;
+        this._spawnBossBullet(
+          b,
+          a,
+          (isCorner ? 10.2 : 8.4) * bSpd,
+          game,
+          isCorner ? 0x38c9ff : 0xffc83b
+        );
+      }
+      game.sound.playBow();
+    } else if (pat === 'tidal_spiral') {
+      // THALASSOS-KRAKEN: Counter-rotating aquamarine & golden Frost double spiral!
+      b.attackSubTimer = 0.14;
+      b.spiralAngle += 0.3;
+      const arms = b.phase >= 2 ? 3 : 2;
+      for (let i = 0; i < arms; i++) {
+        const a1 = b.spiralAngle + (i / arms) * Math.PI * 2;
+        const a2 = -b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(b, a1, 9.6 * bSpd, game, 0x63f5d0, 'ice');
+        this._spawnBossBullet(b, a2, 8.4 * bSpd, game, 0xf2c14e);
+      }
+    } else if (pat === 'maelstrom_ring') {
+      // THALASSOS-KRAKEN: Expanding bioluminescent Frost tidal rings!
+      b.attackSubTimer = 0.42;
+      const count = 12 + b.phase * 3;
+      const offset = b.subTicksLeft * 0.24;
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        this._spawnBossBullet(
+          b,
+          a,
+          (9.0 + b.phase * 0.7) * bSpd,
+          game,
+          i % 2 === 0 ? 0x63f5d0 : 0x8ef7ff,
+          'ice'
+        );
+      }
+      game.sound.playBow();
+    } else if (pat === 'abyssal_barrage') {
+      // THALASSOS-KRAKEN: Parabolic bio-jellyfish & tidal bombs alternating Frost + Shock!
+      b.attackSubTimer = 0.30;
+      const isShock = b.subTicksLeft % 2 === 0;
+      const tx = player.x + randRange(-3.1, 3.1);
+      const tz = player.z + randRange(-3.1, 3.1);
+      game.combat.launchParabolicBomb({
+        startX: b.x,
+        startZ: b.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: 1,
+        radius: 2.35,
+        flightTime: 0.78,
+        color: isShock ? 0xff75a0 : 0x63f5d0,
+        telegraphColor: isShock ? 0x4ceeff : 0x8ef7ff,
+        isEnemy: true,
+        applyFrostStacks: isShock ? 0 : 2,
+        applyShockStacks: isShock ? 1 : 0,
+      });
+      game.sound.playBombLaunch();
+    } else if (pat === 'imperial_roar') {
+      // KOMAINU-JADE: Wide golden-jade sonic cone roar fan!
+      b.attackSubTimer = 0.32;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const count = 6 + b.phase;
+      const spread = 1.28;
+      for (let i = 0; i < count; i++) {
+        const off = (i / (count - 1) - 0.5) * spread;
+        this._spawnBossBullet(
+          b,
+          aimed + off,
+          (11.0 + b.phase * 0.5) * bSpd,
+          game,
+          i % 2 === 0 ? 0x52f2a8 : 0xf2c14e
+        );
+      }
+      game.sound.playBow();
+    } else if (pat === 'jade_spiral') {
+      // KOMAINU-JADE: Fierce 4–6 arm emerald & imperial-gold spirit spiral!
+      b.attackSubTimer = 0.12;
+      b.spiralAngle += 0.35;
+      const arms = 4 + (b.phase >= 3 ? 2 : 0);
+      for (let i = 0; i < arms; i++) {
+        const a = b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(
+          b,
+          a,
+          10.4 * bSpd,
+          game,
+          i % 2 === 0 ? 0x52f2a8 : 0xf2c14e
+        );
+      }
+    } else if (pat === 'dragon_pearl_breath') {
+      // RYŪJIN-KAZE: Wide sweeping twin-element Celestial Fire + Lightning dragon breath!
+      b.attackSubTimer = 0.28;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const sweepOff = Math.sin(b.subTicksLeft * 0.85) * 0.24;
+      const count = 6 + b.phase;
+      const spread = 1.22;
+      for (let i = 0; i < count; i++) {
+        const off = (i / (count - 1) - 0.5) * spread + sweepOff;
+        const el = i % 2 === 0 ? 'fire' : 'thunder';
+        this._spawnBossBullet(
+          b,
+          aimed + off,
+          (11.2 + b.phase * 0.5) * bSpd,
+          game,
+          el === 'fire' ? 0xff5a36 : 0x63f5d0,
+          el
+        );
+      }
+      game.sound.playBow();
+    } else if (pat === 'typhoon_helix') {
+      // RYŪJIN-KAZE: Counter-rotating crimson-fire & turquoise-thunder double helix!
+      b.attackSubTimer = 0.13;
+      b.spiralAngle += 0.32;
+      const arms = 2 + b.phase;
+      for (let i = 0; i < arms; i++) {
+        const a1 = b.spiralAngle + (i / arms) * Math.PI * 2;
+        const a2 = -b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(b, a1, 10.2 * bSpd, game, 0xff5a36, 'fire');
+        this._spawnBossBullet(b, a2, 10.8 * bSpd, game, 0x63f5d0, 'thunder');
+      }
+    } else if (pat === 'cloud_lightning_judgment') {
+      // RYŪJIN-KAZE: Dragon Pearl radiant turquoise & gold radial bursts during sky-lightning storm!
+      b.attackSubTimer = 0.42;
+      const count = 12 + b.phase * 2;
+      const offset = b.subTicksLeft * 0.26;
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        const isVolt = i % 2 === 0;
+        this._spawnBossBullet(
+          b,
+          a,
+          (9.8 + b.phase * 0.6) * bSpd,
+          game,
+          isVolt ? 0x63f5d0 : 0xffe57f,
+          isVolt ? 'thunder' : null
+        );
+      }
+      game.sound.playZap();
     }
   }
 
@@ -955,9 +1372,22 @@ export class BossController {
   _spawnBossBullet(b, angle, speed, game, overrideColor = null, elemOverride = null) {
     const pat = b.activePattern;
     const leavesEmbers = elemOverride === 'fire';
-    const frostStacks = elemOverride === 'ice' || pat === 'frost_spiral' || pat === 'blizzard_ring' ? 1 : 0;
+    const frostStacks =
+      elemOverride === 'ice' ||
+      pat === 'frost_spiral' ||
+      pat === 'blizzard_ring' ||
+      pat === 'tidal_spiral' ||
+      pat === 'maelstrom_ring'
+        ? 1
+        : 0;
     const poisonDuration = elemOverride === 'poison' || pat === 'toxic_ring' ? 4.8 : 0;
-    const shockStacks = elemOverride === 'thunder' || pat === 'nova_spiral' || pat === 'crossfire_curtain' ? 1 : 0;
+    const shockStacks =
+      elemOverride === 'thunder' ||
+      pat === 'nova_spiral' ||
+      pat === 'crossfire_curtain' ||
+      pat === 'cloud_lightning_judgment'
+        ? 1
+        : 0;
     const elemPal = elemOverride ? BOSS_ELEM_COLORS[elemOverride] : null;
     game.combat.spawnProjectile({
       x: b.x + Math.cos(angle) * 1.1,

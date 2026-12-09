@@ -168,9 +168,17 @@ function createSawtoothBushMesh(biome) {
   });
 
   const isCyber = biome.id === 'cyber_nexus';
+  const isAtlantis = biome.id === 'atlantis_depths';
+  const isJapan = biome.id === 'crimson_shrine';
   const mesh = new THREE.Mesh(
     geo,
-    isCyber ? createVertexToonMat(0x2eb8e6, 0.18) : createVertexToonMat()
+    isCyber
+      ? createVertexToonMat(0x2eb8e6, 0.18)
+      : isAtlantis
+      ? createVertexToonMat(0x2ad9c5, 0.14)
+      : isJapan
+      ? createVertexToonMat(0xf28db2, 0.08)
+      : createVertexToonMat()
   );
   mesh.castShadow = true;
   mesh.receiveShadow = true;

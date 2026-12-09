@@ -6,22 +6,23 @@
 
 ## 1. Estructura de una Incursión y Rutas Dinámicas (`rollRunBiomes`)
 
-Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`), más un **Bioma Secreto Tier 4** opcional de **3 niveles adicionales (`4-1` a `4-3`)** tras vencer `3-3`. El juego cuenta con **7 biomas completos** (6 biomas alternos en los Pisos 1–3 + 1 Bioma Secreto Tier 4):
+Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`), más un **Bioma Secreto Tier 4** opcional de **3 niveles adicionales (`4-1` a `4-3`)** tras vencer `3-3`. El juego cuenta con **10 biomas completos** (9 biomas alternos en los Pisos 1–3 + 1 Bioma Secreto Tier 4):
 
-| Estrato / Piso | Bioma Opción A | Bioma Opción B *(Alterno)* |
-|---|---|---|
-| **Piso 1 (`1-1` a `1-3`)** | **Ruinas del Olimpo Solar** (`olympus`) | **Cumbres Glaciares de Bóreas** (`boreas_peaks`) |
-| **Piso 2 (`2-1` a `2-3`)** | **Bosque de Esporas Élficas** (`sporewood`) | **Necrópolis de las Almas** (`soul_necropolis`) |
-| **Piso 3 (`3-1` a `3-3`)** | **Forja de Obsidiana Abisal** (`obsidian_forge`) | **Nexo Cibernético** (`cyber_nexus`) |
-| **Piso 4 Secreto — Tier 4 (`4-1` a `4-3`)** | **⚗️ El Crisol Fracturado** (`unstable_crucible`) — *Desbloqueado tras completar Campaña en Normal y Difícil* | *(Bioma único secreto inspirado en las 4 Runas Inestables)* |
+| Estrato / Piso | Bioma Opción A | Bioma Opción B *(Alterno)* | Bioma Opción C *(Alterno)* |
+|---|---|---|---|
+| **Piso 1 (`1-1` a `1-3`)** | **Ruinas del Olimpo Solar** (`olympus`) | **Cumbres Glaciares de Bóreas** (`boreas_peaks`) | **🏜️ Dunas y Pirámides de Anubis** (`anubis_dunes`) |
+| **Piso 2 (`2-1` a `2-3`)** | **Bosque de Esporas Élficas** (`sporewood`) | **Necrópolis de las Almas** (`soul_necropolis`) | **🔱 Abismo de Atlántida** (`atlantis_depths`) |
+| **Piso 3 (`3-1` a `3-3`)** | **Forja de Obsidiana Abisal** (`obsidian_forge`) | **Nexo Cibernético** (`cyber_nexus`) | **⛩️ Santuario de la Luna Carmesí** (`crimson_shrine`, *2 jefes aleatorios*) |
+| **Piso 4 Secreto — Tier 4 (`4-1` a `4-3`)** | **⚗️ El Crisol Fracturado** (`unstable_crucible`) — *Desbloqueado tras completar Campaña en Normal y Difícil* | *(Bioma único secreto inspirado en las 4 Runas Inestables)* | — |
 
-- **Rutas cambiantes por incursión (`2 × 2 × 2 = 8` combinaciones)**: al comenzar cada nueva run (`GameEngine.startNewRun()`), `rollRunBiomes()` sortea al azar 1 de los 2 biomas para el Piso 1, 1 de los 2 para el Piso 2 y 1 de los 2 para el Piso 3. El portal de fin de estrato muestra el nombre del siguiente bioma sorteado (p. ej. `Portal a Necrópolis (2-1)` o `Portal a Nexo Cibernético (3-1)`).
+- **Rutas cambiantes por incursión (`3 × 3 × 3 = 27` combinaciones)**: al comenzar cada nueva run (`GameEngine.startNewRun()`), `rollRunBiomes()` sortea al azar 1 de los 3 biomas para el Piso 1, 1 de los 3 para el Piso 2 y 1 de los 3 para el Piso 3. El portal de fin de estrato muestra el nombre del siguiente bioma sorteado (p. ej. `Portal a Atlántida (2-1)` o `Portal a Santuario Carmesí (3-1)`).
+- **Primer Bioma con Doble Jefe Final Aleatorio (`crimson_shrine`, `50% / 50%`)**: al entrar en la Arena de Jefe de **Santuario de la Luna Carmesí** (`3-3` en Campaña o piso de jefe de Piso 3 en Torre Infinita), `getBossDefinitionForBiome()` sortea aleatoriamente `50% / 50%` entre **🦁 KOMAINU-JADE, León Guardián** (`boss_jade_lion`) y **🐉 RYŪJIN-KAZE, Dragón Imperial** (`boss_imperial_dragon`).
 - **Doble Portal tras vencer `3-3` (Bioma Tier 4 desbloqueado)**: una vez superada la campaña completa tanto en **Normal** (`normalCleared`) como en **Difícil** (`hardCleared`), derrotar al Titán de `3-3` en cualquier run de Campaña abre **dos portales simultáneos**:
   1. **✨ Portal de Ascensión (`victory_portal`, izquierda)**: concluye la partida con Victoria Normal/Difícil.
   2. **⚗️ Grieta del Crisol (`tier4_portal`, derecha)**: recupera `+2 ♥`, escudo completo y `+50%` maná, y te transporta al **Bioma Secreto Tier 4 (`4-1` → `4-2` → `4-3`)**. **Regla de alto riesgo**: morir dentro de Tier 4 cuenta como **Derrota** (conservas la Esencia acumulada, pero sin Bono de Victoria); derrotar al Jefe Final `4-3` otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea permanentemente a ALCHEMION**.
-- **Rotación ampliada en la Torre Infinita (`9` → `12` pisos por ciclo)**: antes de desbloquear Tier 4, cada ciclo de Torre recorre 9 pisos (`3 estratos × 3`). Al desbloquear **El Crisol Fracturado**, el bioma Tier 4 entra en la rotación y cada ciclo pasa a **12 pisos (`4 estratos × 3`)**, ubicando *El Crisol Fracturado* en los **Pisos `10–12`**, `22–24`, etc. (con re-sorteo de los 3 primeros estratos al iniciar cada nuevo ciclo).
+- **Rotación ampliada en la Torre Infinita (`9` → `12` pisos por ciclo)**: antes de desbloquear Tier 4, cada ciclo de Torre recorre 9 pisos (`3 estratos × 3`, sorteando entre los **9 biomas estándar**, incluidos *Dunas de Anubis*, *Abismo de Atlántida* y *Santuario de la Luna Carmesí* con su doble jefe aleatorio). Al desbloquear **El Crisol Fracturado**, el bioma Tier 4 entra en la rotación y cada ciclo pasa a **12 pisos (`4 estratos × 3`)**, ubicando *El Crisol Fracturado* en los **Pisos `10–12`**, `22–24`, etc. (con re-sorteo de los 3 primeros estratos al iniciar cada nuevo ciclo).
 - **Niveles `X-1` y `X-2` (Exploración + Portal / Minijefe en Tier 4)**: grafo aleatorio de **8 a 10 salas** conectadas. En los Pisos 1–3 el objetivo es llegar a la **Sala del Portal**; en el **Bioma Tier 4 (`4-1`, `4-2`, `4-3`)**, **todos los pisos culminan en una Arena de Jefe** (2 Minijefes totalmente distintos en `4-1` y `4-2` + Jefe Final en `4-3`) y garantizan Sala del Tesoro con Fuente Sagrada y **Altar de Bendiciones** tras vencer cada Minijefe.
-- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 a 9 salas** que culmina en la **Arena del Jefe** (`21×15` casillas) con el **Jefe Titán exclusivo del bioma activo**. La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca siempre un Cofre de Jefe y — en `1-3`, `2-3`, `4-1` y `4-2` — un **Altar de Bendiciones (Rara+ / Épica+)**.
+- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 a 9 salas** que culmina en la **Arena del Jefe** (`21×15` casillas) con el **Jefe Titán exclusivo del bioma activo** (o uno de los 2 jefes aleatorios en *Santuario de la Luna Carmesí*). La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca siempre un Cofre de Jefe y — en `1-3`, `2-3`, `4-1` y `4-2` — un **Altar de Bendiciones (Rara+ / Épica+)**.
 
 ---
 
@@ -50,8 +51,8 @@ Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, ca
 - **Tipos de casilla (`TILE_TYPES`)**:
   - `FLOOR (0)`: suelo transitable.
   - `WALL (1)`: bloque biselado sólido (detiene movimiento y proyectiles).
-  - `WATER (2)`: pozo empotrado temático (*Agua Sagrada*, *Lago Glacial*, *Abismo de Esporas*, *Niebla Espectral*, *Río de Magma* o *Reactor de Plasma*); bloquea el paso, pero los proyectiles vuelan por encima.
-  - `BUSH (3)`: coberturas de conos facetados en sierra adaptadas al bioma (hojas, pinos helados, matorrales de cripta o prismas holográficos neón); otorga velocidad extra a Zephyrion y activa detección táctica de Seleneira.
+  - `WATER (2)`: pozo empotrado temático (*Agua Sagrada*, *Lago Glacial*, *Arenas Movedizas*, *Abismo de Esporas*, *Niebla Espectral*, *Fosa Abisal*, *Río de Magma*, *Reactor de Plasma*, *Estanque Koi Espiritual* o *Éter Inestable*); bloquea el paso, pero los proyectiles vuelan por encima.
+  - `BUSH (3)`: coberturas de conos facetados en sierra adaptadas al bioma (hojas, pinos helados, palmas/agaves de oasis, corales bioluminiscentes, zarzas de cripta, cerezos Sakura y bambú, prismas holográficos neón); otorga velocidad extra a Zephyrion y activa detección táctica de Seleneira.
 - **Bloqueo de combate y persistencia**: al entrar en una sala sin despejar (`COMBAT`, `PORTAL`, `BOSS`, `CHALLENGE` o `ELITE_TRAP`), las barreras de puerta coral-rojo se cierran (`setDoorsLocked(true)`) hasta derrotar a todas las oleadas de la sala. Al salir y regresar a una sala ya visitada, `saveStateToNode()` preserva cajas rotas, cofres abiertos, pociones, armas dejadas en el suelo, trampas destruidas/detonadas (incluidas las aparecidas durante oleadas), artículos comprados al Mercader, el estado de altares/desafíos/cámaras de élites y estructuras de Maná/Oro destruidas (`structureData`).
 
 ---
@@ -60,7 +61,7 @@ Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, ca
 
 Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **Desafío de Sangre (`CHALLENGE`)** o **Cámara de Élites (`ELITE_TRAP`)**, el motor determina progresivamente entre **1 y 4 rondas (oleadas)** dentro de la misma sala:
 
-| Tipo de sala | Piso 1 *(Olimpo / Bóreas)* | Piso 2 *(Bosque / Necrópolis)* | Piso 3 *(Forja / Nexo)* / Torre Ciclo 2+ |
+| Tipo de sala | Piso 1 *(Olimpo / Bóreas / Anubis)* | Piso 2 *(Bosque / Necrópolis / Atlántida)* | Piso 3 *(Forja / Nexo / Carmesí)* / Torre Ciclo 2+ |
 |---|---:|---:|---:|
 | **Combate (`COMBAT`) y Portal (`PORTAL`)** | **`1 – 2`** oleadas | **`1 – 3`** oleadas | **`2 – 4`** oleadas |
 | **Desafío de Sangre (`CHALLENGE`)** | **`2 – 3`** oleadas élite | **`2 – 4`** oleadas élite | **`3 – 4`** oleadas élite |
@@ -74,11 +75,11 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ---
 
-## 3. Definición de los 7 Biomas (`ALL_BIOMES` / `BIOME_TIERS` / `TIER4_BIOMES`)
+## 3. Definición de los 10 Biomas (`ALL_BIOMES` / `BIOME_TIERS` / `TIER4_BIOMES`)
 
-> **Arquetipos por bioma (`8` por bioma — `56` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **4 Élites** (*Élite Melee*, *Élite Arquero/Caster*, **Élite Thrower** con **salva simultánea de 3 bombas parabólicas**, y **Élite Saltador** que libera un **anillo radial de 6–8 proyectiles elementales al aterrizar**). Además, los Saltadores (normales y Élites) de los 4 biomas elementales (*Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal* y *Nexo Cibernético*) y los **Portarrunas Prismáticos** de **El Crisol Fracturado (Tier 4)** llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan (`hitsAll`); las versiones Élites portan una **Runa Inestable Sobrecargada** (doble anillo dorado giratorio) cuya detonación suprema dispara **8 pinchos de hielo (`45°`)**, o genera zonas más amplias y duraderas (`3.6m / 7.0s` fuego, `4.2m / 6.5s` nube tóxica, `5.4m / 5.0s` tormenta de rayos más rápida).
+> **Arquetipos por bioma (`8` por bioma — `80` enemigos totales)**: cada bioma despliega **4 enemigos normales** (*Melee*, *Arquero*, **Lanzador / Thrower parabólico** que dispara por encima de muros y cajas con telegraph en el suelo, y **Saltador / Leaper de saltos largos** que brinca en arco 3D por encima de cajas, pozos y muros interiores con círculo de aterrizaje) + **4 Élites** (*Élite Melee*, *Élite Arquero/Caster*, **Élite Thrower** con **salva simultánea de 3 bombas parabólicas**, y **Élite Saltador** que libera un **anillo radial de 6–8 proyectiles elementales al aterrizar**). Además, los Saltadores elementales (normales y Élites de *Cumbres Glaciares*, *Bosque de Esporas*, *Forja Abisal*, *Nexo Cibernético*, los campeones élites de *Dunas de Anubis*, *Atlántida* y *Santuario Carmesí*, y los **Portarrunas Prismáticos** de **El Crisol Fracturado**) llevan una **Runa Inestable incrustada**: al morir parpadean `0.55s` y detonan (`hitsAll`); las versiones Élites portan una **Runa Inestable Sobrecargada** (doble anillo dorado giratorio) cuya detonación suprema dispara **8 pinchos de hielo (`45°`)**, o genera zonas más amplias y duraderas (`3.6m / 7.0s` fuego, `4.2m / 6.5s` nube tóxica, `5.4m / 5.0s` tormenta de rayos más rápida).
 >
-> **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los 9 Jefes y Minijefes garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono + Bono Tier 4 (+250)`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
+> **Drops y Esencia**: durante el combate ningún enemigo ni jefe suelta Esencia (`◈`). Todos los enemigos normales sueltan `0–4 🪙` y `0–4 ✦` (independientes); los Élites sueltan `0–7 🪙` y `0–7 ✦`; y los **13 Jefes y Minijefes** garantizan **`80–120 ✦`** y **`25–45 🪙`**. La **Esencia Divina (`◈`)** se calcula al finalizar la partida (`Enemigos × 2 + Combate/Portal × 12 + Desafío × 28 + Cámaras de Élites × 24 + Jefes × 75 + Bono + Bono Tier 4 (+250)`; ver [`armas-y-botin.md`](./armas-y-botin.md)). Para el trasfondo narrativo de cada reino y sus habitantes, consulta [`lore.md`](./lore.md).
 
 ---
 
@@ -122,6 +123,26 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ---
 
+### Piso 1C — 🏜️ Dunas y Pirámides de Anubis (`anubis_dunes`, `tierIndex: 0`)
+- **Paleta**: arenisca faraónica dorada (`#e8b366` / `#dea554`) con rombos de lapislázuli turquesa (`#2889b0`), murallas piramidales talladas con filo turquesa (`#d99b43` / `#3cc7e8`), fosas de **Arenas Movedizas** ámbar (`#c47c2e` / `#e3a552`), oasis de palmas y agaves dorados (`#297546` / `#42a862` / `#d6b858`).
+- **Cantidad base de enemigos por oleada**: **`5–7`** (+2 en Difícil, +Tormento/Torre).
+- **Trampas exclusivas**: *Obelisco Escarabajo* (`scarab_obelisk`) y *Vórtice de Arena Movediza* (`quicksand_vortex`).
+
+| Enemigo | Categoría | HP base | Velocidad | Comportamiento | Drops (`🪙` / `✦`) |
+|---|---|---:|---:|---|---:|
+| **Guardián Chacal** | Melee *(Desert)* | 68 | 4.45 | Centinela de obsidiana con *khopesh* dorado y embestida ágil | `0–4` / `0–4` |
+| **Arquero del Nilo** | Arquero *(Desert)* | 54 | 3.65 | Tocado *nemes* rayado y disparos solares desde la retaguardia | `0–4` / `0–4` |
+| **Lanzador de Urnas** | Thrower *(Desert)* | 60 | 3.45 | Lanza urnas de aceite ardiente en arco (`1.88m`, deja brasas + 🔥 `3.0s`) | `0–4` / `0–4` |
+| **Escarabajo Saltador** | Saltador *(Desert)* | 74 | 4.55 | Escarabajo dorado de saltos largos (`8.3m`) + golpe de impacto con empuje | `0–4` / `0–4` |
+| **Coloso Esfinge** | Élite Melee *(Desert)* | 154 | 3.7 | Embestida masiva faraónica con onda de choque dorada | `0–7` / `0–7` |
+| **Sacerdote de Ra** | Élite Arquero *(Desert)* | 116 | 3.8 | Abanico de 3 rayos solares (`26°`) que aplican **🔥 Quemadura** | `0–7` / `0–7` |
+| **Catapulta de Arena** | Élite Thrower *(Desert)* | 126 | 3.45 | **Salva de 3 urnas incendiarias** (`2.08m`, deja brasas + 🔥 `3.5s`) | `0–7` / `0–7` |
+| **Campeón Anubita** | Élite Saltador *(🔥 Sobrecargada)* | 156 | 4.5 | Salto largo (`9.0m`, 🔥 `3.4s` + **anillo de 6 llamas**) + **🔥 Runa Suprema al morir** | `0–7` / `0–7` |
+
+- **Jefe — ANUBIS-KHEP, Faraón de las Dunas** (`boss_anubis`): `970 HP` base, faraón chacal de obsidiana y oro con tocado *nemes* lapislázuli, disco solar entre sus orejas y **4 mini-pirámides doradas orbitantes**; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `sandstorm_spiral`, `pyramid_ring`, `jackal_dash` *(con telegraph y rastro ígneo en Fase 2+)* y `summon_minions` (Guardianes Chacal).
+
+---
+
 ### Piso 2A — Bosque de Esporas Élficas (`sporewood`, `tierIndex: 1`)
 - **Paleta**: baldosas musgo-salvia (`#95cb96`), ruinas jade-caliza (`#73a885` / `#49785d`), pozo de **Abismo de Esporas** lavanda-amatista (`#7a5cd6`), follaje menta-esmeralda (`#3da873`).
 - **Cantidad base de enemigos por oleada**: **`6–8`** (+2 en Difícil, +Tormento/Torre).
@@ -159,6 +180,26 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 | **Alfa Espectral de la Cripta** | Élite Saltador *(Undead)* | 168 | 5.05 | Saltos feroces (`9.4m`) + ralentización `2.0s` + **anillo radial de 8 chispas espectrales** *(sin runa)* | `0–7` / `0–7` |
 
 - **Jefe — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`): `1240 HP` base, soberano flotante de manto fúnebre, costillar de marfil, cuernos óseos y 5 linternas de almas orbitantes; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `double_spiral`, `spectral_ring`, `shadow_dash` *(con telegraph)* y `summon_minions` (Esqueletos Segadores).
+
+---
+
+### Piso 2C — 🔱 Abismo de Atlántida (`atlantis_depths`, `tierIndex: 1`)
+- **Paleta**: mármol sumergido aguamarina (`#5bb4c4` / `#4ea6b8`) con rombos de oro atlante (`#f2c14e`), murallas jade-mar con espuma bioluminiscente (`#3b8ea5` / `#63f5d0`), **Fosa Abisal** luminosa (`#0d4e75` / `#1c86ba`), arrecifes de coral y anémonas brillantes (`#249ea0` / `#ff6b8b` / `#ffb76b`).
+- **Cantidad base de enemigos por oleada**: **`6–8`** (+2 en Difícil, +Tormento/Torre).
+- **Trampas exclusivas**: *Torreta de Perla Abisal* (`abyssal_pearl_turret`) y *Géiser Abisal* (`tidal_geyser`).
+
+| Enemigo | Categoría | HP base | Velocidad | Comportamiento | Drops (`🪙` / `✦`) |
+|---|---|---:|---:|---|---:|
+| **Tritón Lancero** | Melee *(Atlantis)* | 76 | 4.85 | Guerrero submarino con tridente dorado y embestida veloz | `0–4` / `0–4` |
+| **Sirena de Coral** | Arquero *(Atlantis)* | 62 | 3.9 | Dispara perlas gélidas que aplican **`+1 ❄️` Escarcha** | `0–4` / `0–4` |
+| **Mago de Medusas** | Thrower *(Atlantis)* | 68 | 3.6 | Lanza medusas bioeléctricas en parábola (`1.95m`, **`+1 ⚡` Carga**) | `0–4` / `0–4` |
+| **Cazador Mantarraya** | Saltador *(Atlantis)* | 82 | 4.8 | Mantarraya alada de saltos amplios (`8.9m`) + golpe gélido **`+1 ❄️`** | `0–4` / `0–4` |
+| **Coloso de Coral** | Élite Melee *(Atlantis)* | 176 | 3.85 | Titán acorazado de arrecife con onda de choque marina | `0–7` / `0–7` |
+| **Oráculo de Perlas** | Élite Arquero *(Atlantis)* | 136 | 3.95 | Abanico de 3 perlas abisales (`28°`) con **`+1 ❄️` Escarcha** | `0–7` / `0–7` |
+| **Leviatán Mortero** | Élite Thrower *(Atlantis)* | 144 | 3.6 | **Salva de 3 medusas bioeléctricas** (`2.15m`, **`+1 ⚡`** cada impacto) | `0–7` / `0–7` |
+| **Campeón Tritón Abisal** | Élite Saltador *(❄️ Sobrecargada)* | 174 | 4.65 | Salto (`9.5m`, **`+2 ❄️`** + **anillo de 6 orbes**) + **❄️ Runa Suprema al morir** | `0–7` / `0–7` |
+
+- **Jefe — THALASSOS-KRAKEN, Señor de Atlántida** (`boss_thalassos`): `1260 HP` base, monarca submarino con 6 tentáculos bioluminiscentes, hombreras de coral, corona tridente dorada y **5 Perlas Abisales orbitantes**; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `tidal_spiral`, `maelstrom_ring`, `abyssal_barrage` *(bombas parabólicas alternas de ❄️ y ⚡)*, `kraken_dash` *(rastro de Escarcha)* y `summon_minions` (Tritones Lanceros).
 
 ---
 
@@ -202,6 +243,28 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 ---
 
+### Piso 3C — ⛩️ Santuario de la Luna Carmesí — *Japón Mítico* (`crimson_shrine`, `tierIndex: 2`)
+- **Primer Bioma con Doble Jefe Final Aleatorio (`50% / 50%`)**: al entrar en la Arena de Jefe (`3-3` en Campaña y en cada ciclo de **Torre Infinita**), el Santuario convoca aleatoriamente a **🦁 KOMAINU-JADE, León Guardián** o a **🐉 RYŪJIN-KAZE, Dragón Imperial**.
+- **Paleta**: cielo crepuscular índigo-ciruela (`0x1f1429`), losas de templo pizarra-marfil legibles (`#b8ad9e` / `#aca091`) con rombos bermellón lacado (`#c83e4d`), murallas torii bermellón con filo de oro imperial (`#b83b4a` / `#f2c14e`), **Estanque Koi Espiritual** jade-turquesa con brillos sakura (`#1d6968` / `#2ea195`), cerezos Sakura y bambú jade (`#3da678` / `#f28db2` / `#ffc4db`).
+- **Cantidad base de enemigos por oleada**: **`7–10`** (+2 en Difícil, +Tormento/Torre).
+- **Trampas exclusivas**: *Linterna Kitsune* (`kitsune_lantern`) y *Sello de Shurikens* (`shuriken_seal`).
+
+| Enemigo | Categoría | HP base | Velocidad | Comportamiento | Drops (`🪙` / `✦`) |
+|---|---|---:|---:|---|---:|
+| **Ronin Ashigaru** | Melee *(Japan)* | 92 | 4.75 | Armadura samurái *kabuto* con cuernos dorados y estocada rápida de *katana* | `0–4` / `0–4` |
+| **Arquero Yumi** | Arquero *(Japan)* | 74 | 3.95 | Sombrero *kasa* de bambú y flechas de largo alcance veloces | `0–4` / `0–4` |
+| **Tengu Bombardero** | Thrower *(Japan)* | 82 | 3.8 | Tengu alado que lanza bombas de pólvora negra (`2.0m`, brasas + 🔥 `3.2s`) | `0–4` / `0–4` |
+| **Shinobi Sombra** | Saltador *(Japan)* | 94 | 5.05 | Saltos ágiles sobre obstáculos (`9.2m`) liberando **4 kunais en cruz** al caer | `0–4` / `0–4` |
+| **Shōgun Carmesí** | Élite Melee *(Japan)* | 210 | 4.05 | Embestida imperial de *kabuto* dorado con onda de choque carmesí | `0–7` / `0–7` |
+| **Onmyōji de Talismanes** | Élite Caster *(Japan)* | 164 | 3.7 | Ráfaga radial de 8 talismanes *ofuda* (`ringBurstCount: 8`) que aplican **`+1 ⚡`** | `0–7` / `0–7` |
+| **Gran Tengu de Tormenta** | Élite Thrower *(Japan)* | 168 | 3.75 | **Salva de 3 bombas de fuego y trueno** (`2.2m`, brasas + 🔥 `3.4s` + **`+1 ⚡`**) | `0–7` / `0–7` |
+| **Kunoichi Sakura** | Élite Saltador *(🔥 Sobrecargada)* | 200 | 4.95 | Saltos larguísimos (`9.8m`, 🔥 `3.4s` + **anillo de 6 pétalos-filo**) + **🔥 Runa Suprema al morir** | `0–7` / `0–7` |
+
+- **Jefe Final Aleatorio A (`50%`) — 🦁 KOMAINU-JADE, León Guardián** (`boss_jade_lion`): `1640 HP` base, colosal león guardián de jade esmeralda con melena escultórica dorada de 10 puntas, collar bermellón de templo, zarpas de jade y **4 Sellos de Jade orbitantes**; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `jade_guardian_leap` *(salto parabólico de jefe con anillo esmeralda en el suelo que aterriza en un impacto sísmico `3.45m` con empuje + anillo de 14–18 esquirlas de jade)*, `imperial_roar` *(rugido sónico cercano con empuje + abanico ancho)*, `sanctuary_dash` y `jade_spiral`.
+- **Jefe Final Aleatorio B (`50%`) — 🐉 RYŪJIN-KAZE, Dragón Imperial** (`boss_imperial_dragon`): `1660 HP` base, dragón serpentino oriental flotante de laca carmesí y oro imperial con astas ramificadas, bigotes dorados, **6 segmentos corporales articulados en ondulación continua** con crestas turquesa y su **Perla del Dragón luminosa orbitante**; drops `80–120 ✦` + `25–45 🪙` *(+75 ◈ al cierre)*. Patrones: `dragon_pearl_breath` *(amplio abanico barriendo Fuego Celestial 🔥 y Relámpago ⚡)*, `typhoon_helix` *(doble hélice contrarrotatoria carmesí/turquesa)*, `cloud_lightning_judgment` *(invoca tormentas de rayos desde el cielo + ráfagas radiales de la Perla)* y `dragon_sweep_dash` *(embestida aérea con flancos de 🔥 y ⚡)*.
+
+---
+
 ### Piso 4 Secreto (Tier 4) — ⚗️ El Crisol Fracturado (`unstable_crucible`, `tierIndex: 3`)
 - **Requisito de desbloqueo**: haber completado la Campaña (`3-3`) tanto en **Normal** como en **Difícil**. Aparece como **2.º portal opcional (`⚗️ Grieta del Crisol`)** tras vencer `3-3` y entra en la rotación de la **Torre Infinita** (Pisos `10–12` de cada ciclo de 12 pisos).
 - **Paleta**: losas de obsidiana-esmeralda pulida con filigranas de latón dorado (`#25233c` / `#3ef0be` / `#e8b648`), muros de obsidiana dorada, fosas de **Éter Inestable** turquesa-amatista y cúmulos de cristales prismáticos luminosos.
@@ -237,7 +300,7 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 Además, el HP de los enemigos normales escala por estrato mediante `1 + biomeIndex × 0.28` (`1 + biomeIndex × 0.34` en Tier 4), y se acumula con los modificadores de **Tormento I–V**, **Bono Tier 4** y **Torre Infinita** (ver [`endgame-y-game-feel.md`](./endgame-y-game-feel.md)).
 
 ### Fases de Jefes y Minijefes (`bossAI.js`)
-Los **6 Jefes Titanes** de los Pisos 1–3 y **PRISMA-ALCHEMOS (`4-3`)** atraviesan **3 fases** (`≤60%/65%` y `≤30%`), mientras que los **2 Minijefes Tier 4 (`4-1` y `4-2`)** atraviesan **2 fases intensas (`≤50% · ¡SOBRECARGA RÚNICA!`)**:
+Los **10 Jefes Titanes** de los Pisos 1–3 y **PRISMA-ALCHEMOS (`4-3`)** atraviesan **3 fases** (`≤60%/65%` y `≤30%`), mientras que los **2 Minijefes Tier 4 (`4-1` y `4-2`)** atraviesan **2 fases intensas (`≤50% · ¡SOBRECARGA RÚNICA!`)**:
 - **Fase I**: cadencia estándar.
 - **Fase II**: anuncio `¡FASE II!` / `¡SOBRECARGA RÚNICA!` / `¡RESONANCIA PRISMÁTICA!`, mayor ritmo de patrones.
 - **Fase III** *(Jefes principales)*: anuncio `¡FURIA FINAL!` / `¡CATACLISMO DEL CRISOL!` (Prisma-Alchemos planta además 2 Runas Inestables vivas al instante).

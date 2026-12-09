@@ -1991,6 +1991,121 @@ export function createEnemyModel(enemyDef) {
       );
       heldOrb.add(vial);
       body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id.startsWith('desert_')) {
+      // Lanzador de Urnas / Catapulta de Arena: pharaonic linen-gold wrap, sandstone back urn & blazing oil urn heldOrb!
+      const gold = 0xf2c14e;
+      const lapis = 0x2889b0;
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.42, 0.52), c: pri, p: [0, 0.56, 0], s: [0.84, 0.60, 0.72] },
+          { g: PRIM.box(), c: gold, p: [0, 0.80, 0], s: [0.90, 0.14, 0.74] },
+          { g: PRIM.box(), c: lapis, p: [0, 0.42, 0], s: [0.86, 0.14, 0.72] },
+          // Painted desert urn strapped to back
+          { g: PRIM.cyl(7, 0.24, 0.36), c: 0xd99b43, p: [0, 0.74, -0.42], s: [0.58, 0.58, 0.58] },
+          { g: PRIM.torus(8, 0.12), c: lapis, p: [0, 0.78, -0.42], r: [Math.PI / 2, 0, 0], s: [0.46, 0.46, 0.46] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: 0xe8c479, p: [0, 1.16, 0], s: [0.88, 0.82, 0.86] },
+          // Striped pharaonic nemes headcloth wings
+          { g: PRIM.box(), c: lapis, p: [-0.46, 1.06, -0.06], r: [0, 0, 0.26], s: [0.22, 0.62, 0.46] },
+          { g: PRIM.box(), c: lapis, p: [0.46, 1.06, -0.06], r: [0, 0, -0.26], s: [0.22, 0.62, 0.46] },
+          { g: PRIM.box(), c: gold, p: [0, 1.50, 0.04], s: [0.76, 0.18, 0.68] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.13, 0.39, 0.54, 0.25, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.54, 1.08, 0.30);
+      const oilUrn = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.22, 0.32), c: 0xff6b2b, p: [0, 0, 0], s: [0.46, 0.50, 0.46] },
+          { g: PRIM.cone(5), c: 0xffe066, p: [0, 0.32, 0], s: [0.28, 0.32, 0.28] },
+        ],
+        0.032,
+        true,
+        0xff7b29,
+        0.42
+      );
+      heldOrb.add(oilUrn);
+      body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id.startsWith('atlantis_')) {
+      // Mago de Medusas / Leviatán Mortero: coral-plated deep sea caster with floating glowing jellyfish heldOrb!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.40, 0.56), c: pri, p: [0, 0.56, 0], s: [0.84, 0.62, 0.72] },
+          { g: PRIM.cone(4), c: 0x63f5d0, p: [-0.48, 0.86, 0], r: [0, 0, 0.48], s: [0.24, 0.44, 0.36] },
+          { g: PRIM.cone(4), c: 0x63f5d0, p: [0.48, 0.86, 0], r: [0, 0, -0.48], s: [0.24, 0.44, 0.36] },
+          // Coral backpack reef
+          { g: PRIM.cone(5), c: 0xff6b8b, p: [-0.14, 0.92, -0.42], r: [-0.35, 0, 0.25], s: [0.24, 0.52, 0.24] },
+          { g: PRIM.cone(5), c: 0xffb76b, p: [0.18, 0.88, -0.40], r: [-0.35, 0, -0.25], s: [0.22, 0.46, 0.22] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.90, 0.84, 0.86] },
+          { g: PRIM.cone(5), c: acc, p: [0, 1.62, -0.04], r: [-0.25, 0, 0], s: [0.56, 0.52, 0.68] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.14, 0.39, 0.54, 0.26, 0.85);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.54, 1.10, 0.30);
+      const jelly = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: 0x63f5d0, p: [0, 0.08, 0], s: [0.48, 0.36, 0.48] },
+          { g: PRIM.cyl(5), c: 0xff75a0, p: [-0.12, -0.18, 0], s: [0.08, 0.30, 0.08] },
+          { g: PRIM.cyl(5), c: 0xff75a0, p: [0.12, -0.18, 0], s: [0.08, 0.30, 0.08] },
+        ],
+        0.032,
+        true,
+        0x63f5d0,
+        0.44
+      );
+      heldOrb.add(jelly);
+      body.add(torso, head, visor, heldOrb);
+    } else if (enemyDef.id.startsWith('japan_')) {
+      // Tengu Bombardero / Gran Tengu de Tormenta: crimson Tengu mask nose, feathered dark wings, golden yamabushi pillbox cap & ember bomb!
+      const gold = 0xf2c14e;
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(7, 0.42, 0.52), c: 0xebe3d5, p: [0, 0.56, 0], s: [0.84, 0.60, 0.72] },
+          { g: PRIM.box(), c: pri, p: [0, 0.64, 0.06], s: [0.86, 0.44, 0.66] },
+          { g: PRIM.box(), c: gold, p: [0, 0.42, 0], s: [0.88, 0.14, 0.70] },
+          // Sweeping dark raven-tengu wings on back!
+          { g: PRIM.cone(4), c: 0x241926, p: [-0.56, 0.94, -0.34], r: [-0.55, 0, 0.68], s: [0.28, 0.92, 0.16] },
+          { g: PRIM.cone(4), c: 0x241926, p: [0.56, 0.94, -0.34], r: [-0.55, 0, -0.68], s: [0.28, 0.92, 0.16] },
+        ],
+        0.042
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.88, 0.82, 0.86] },
+          // Iconic long red Tengu mask nose + tiny tokin cap!
+          { g: PRIM.cone(5), c: 0xd93644, p: [0, 1.08, 0.54], r: [Math.PI / 2, 0, 0], s: [0.22, 0.44, 0.22] },
+          { g: PRIM.cyl(6), c: 0x241926, p: [0, 1.62, 0.08], s: [0.34, 0.24, 0.34] },
+          { g: PRIM.torus(6, 0.12), c: gold, p: [0, 1.54, 0.08], r: [Math.PI / 2, 0, 0], s: [0.36, 0.36, 0.36] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.18, 0.39, 0.54, 0.24, 0.84);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.54, 1.08, 0.30);
+      const powderBomb = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: 0x241926, p: [0, 0, 0], s: [0.46, 0.46, 0.46] },
+          { g: PRIM.octa(), c: 0xff6b2b, p: [0, 0.28, 0], s: [0.26, 0.30, 0.26] },
+        ],
+        0.032,
+        true,
+        0xff5a36,
+        0.44
+      );
+      heldOrb.add(powderBomb);
+      body.add(torso, head, visor, heldOrb);
     } else {
       // cyber_thrower / cyber_elite_thrower: hovering armored mortar drone + twin plasma tubes
       const titanium = 0x525e85;
@@ -2235,6 +2350,124 @@ export function createEnemyModel(enemyDef) {
       runeCoreGroup = buildEmbeddedRuneCore('fire', overcharged);
       runeCoreGroup.position.set(0, 1.18, -0.34);
       body.add(imp, visor, runeCoreGroup);
+    } else if (enemyDef.id.startsWith('desert_')) {
+      if (enemyDef.isElite) {
+        // Campeón Anubita: obsidian jackal-eared champion + gilded nemes + overcharged 🔥 Fire Rune!
+        const gold = 0xf2c14e;
+        const lapis = 0x2889b0;
+        const anubite = buildPartMesh(
+          [
+            { g: PRIM.box(), c: 0x1a1829, p: [-0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.28] },
+            { g: PRIM.box(), c: 0x1a1829, p: [0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.28] },
+            { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.22, 0, 0], s: [0.86, 0.56, 0.62] },
+            { g: PRIM.box(), c: gold, p: [0, 0.80, 0.16], s: [0.90, 0.18, 0.56] },
+            { g: PRIM.box(), c: lapis, p: [0, 0.62, 0.38], s: [0.44, 0.18, 0.10] },
+            // Jackal head + tall pointed obsidian jackal ears
+            { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0.12], s: [0.84, 0.78, 0.88] },
+            { g: PRIM.box(), c: pri, p: [0, 1.06, 0.52], s: [0.36, 0.26, 0.34] },
+            { g: PRIM.cone(4), c: pri, p: [-0.28, 1.72, 0.02], r: [-0.15, 0, 0.14], s: [0.20, 0.62, 0.18] },
+            { g: PRIM.cone(4), c: pri, p: [0.28, 1.72, 0.02], r: [-0.15, 0, -0.14], s: [0.20, 0.62, 0.18] },
+            { g: PRIM.box(), c: gold, p: [-0.46, 1.08, 0.02], r: [0, 0, 0.24], s: [0.18, 0.58, 0.38] },
+            { g: PRIM.box(), c: gold, p: [0.46, 1.08, 0.02], r: [0, 0, -0.24], s: [0.18, 0.58, 0.38] },
+          ],
+          0.042
+        );
+        const visor = buildVisorGroup(1.16, 0.52, 0.54, 0.24, 0.86);
+        runeCoreGroup = buildEmbeddedRuneCore('fire', overcharged);
+        runeCoreGroup.position.set(0, 1.48, -0.36);
+        body.add(anubite, visor, runeCoreGroup);
+      } else {
+        // Escarabajo Saltador: armored lapis-gold scarab beetle with splayed wing shells & solar horn!
+        const gold = 0xf2c14e;
+        const scarab = buildPartMesh(
+          [
+            { g: PRIM.dodeca(), c: pri, p: [0, 0.54, 0.02], s: [0.98, 0.60, 1.04] },
+            { g: PRIM.box(), c: gold, p: [-0.46, 0.68, -0.10], r: [0.15, 0.22, 0.35], s: [0.38, 0.24, 0.88] },
+            { g: PRIM.box(), c: gold, p: [0.46, 0.68, -0.10], r: [0.15, -0.22, -0.35], s: [0.38, 0.24, 0.88] },
+            // 6 sturdy beetle legs
+            { g: PRIM.box(), c: 0x1a2633, p: [-0.56, 0.20, 0.28], r: [0, 0, 0.35], s: [0.30, 0.14, 0.16] },
+            { g: PRIM.box(), c: 0x1a2633, p: [0.56, 0.20, 0.28], r: [0, 0, -0.35], s: [0.30, 0.14, 0.16] },
+            { g: PRIM.box(), c: 0x1a2633, p: [-0.58, 0.22, -0.22], r: [0, 0, 0.35], s: [0.32, 0.14, 0.16] },
+            { g: PRIM.box(), c: 0x1a2633, p: [0.58, 0.22, -0.22], r: [0, 0, -0.35], s: [0.32, 0.14, 0.16] },
+            // Solar mandibles & glowing forehead gem
+            { g: PRIM.cone(4), c: gold, p: [-0.24, 0.56, 0.66], r: [Math.PI / 2 - 0.2, 0, 0.25], s: [0.18, 0.44, 0.18] },
+            { g: PRIM.cone(4), c: gold, p: [0.24, 0.56, 0.66], r: [Math.PI / 2 - 0.2, 0, -0.25], s: [0.18, 0.44, 0.18] },
+            { g: PRIM.octa(), c: 0x38c9ff, p: [0, 0.90, 0.26], s: [0.30, 0.28, 0.30] },
+          ],
+          0.042
+        );
+        const visor = buildVisorGroup(0.62, 0.54, 0.48, 0.20, 0.82);
+        body.add(scarab, visor);
+      }
+    } else if (enemyDef.id.startsWith('atlantis_')) {
+      if (enemyDef.isElite) {
+        // Campeón Tritón Abisal: gilded sea-fin warrior + Overcharged ❄️ Ice Rune!
+        const gold = 0xf2c14e;
+        const triton = buildPartMesh(
+          [
+            { g: PRIM.box(), c: 0x0e3447, p: [-0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.28] },
+            { g: PRIM.box(), c: 0x0e3447, p: [0.26, 0.22, -0.04], r: [0.25, 0, 0], s: [0.24, 0.42, 0.28] },
+            { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.22, 0, 0], s: [0.88, 0.56, 0.62] },
+            { g: PRIM.cone(4), c: 0x63f5d0, p: [-0.54, 0.88, 0.04], r: [0, 0, 0.55], s: [0.24, 0.56, 0.32] },
+            { g: PRIM.cone(4), c: 0x63f5d0, p: [0.54, 0.88, 0.04], r: [0, 0, -0.55], s: [0.24, 0.56, 0.32] },
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0.10], s: [0.86, 0.80, 0.84] },
+            { g: PRIM.cone(4), c: gold, p: [0, 1.66, 0.06], s: [0.24, 0.56, 0.52] },
+          ],
+          0.042
+        );
+        const visor = buildVisorGroup(1.16, 0.48, 0.56, 0.24, 0.86);
+        runeCoreGroup = buildEmbeddedRuneCore('ice', overcharged);
+        runeCoreGroup.position.set(0, 1.48, -0.36);
+        body.add(triton, visor, runeCoreGroup);
+      } else {
+        // Cazador Mantarraya: sleek wide-winged aquatic Manta Ray diver with bioluminescent aqua stripes!
+        const manta = buildPartMesh(
+          [
+            { g: PRIM.dodeca(), c: pri, p: [0, 0.58, 0.06], s: [0.96, 0.44, 1.04] },
+            // Wide sweeping triangular manta ray pectoral wings!
+            { g: PRIM.cone(3), c: pri, p: [-0.82, 0.56, 0.04], r: [0, 0, Math.PI / 2 - 0.14], s: [0.40, 1.05, 0.88] },
+            { g: PRIM.cone(3), c: pri, p: [0.82, 0.56, 0.04], r: [0, 0, -Math.PI / 2 + 0.14], s: [0.40, 1.05, 0.88] },
+            { g: PRIM.box(), c: acc, p: [-0.56, 0.68, 0.12], r: [0, 0.22, 0.12], s: [0.64, 0.08, 0.18] },
+            { g: PRIM.box(), c: acc, p: [0.56, 0.68, 0.12], r: [0, -0.22, -0.12], s: [0.64, 0.08, 0.18] },
+            // Whipping tail spine behind
+            { g: PRIM.cone(4), c: 0x0e384d, p: [0, 0.52, -0.78], r: [-Math.PI / 2 + 0.18, 0, 0], s: [0.22, 0.84, 0.22] },
+            // Cephalic manta horns in front
+            { g: PRIM.cone(4), c: acc, p: [-0.26, 0.62, 0.64], r: [Math.PI / 2, 0, 0.22], s: [0.16, 0.36, 0.16] },
+            { g: PRIM.cone(4), c: acc, p: [0.26, 0.62, 0.64], r: [Math.PI / 2, 0, -0.22], s: [0.16, 0.36, 0.16] },
+          ],
+          0.042
+        );
+        const visor = buildVisorGroup(0.68, 0.54, 0.48, 0.20, 0.82);
+        body.add(manta, visor);
+      }
+    } else if (enemyDef.id.startsWith('japan_')) {
+      // Shinobi Sombra / Kunoichi Sakura: agile midnight ninja with fluttering scarf, dual kunai & (for Elite) Overcharged 🔥 Fire Rune!
+      const steel = 0xdbe6ef;
+      const shinobi = buildPartMesh(
+        [
+          { g: PRIM.box(), c: 0x181324, p: [-0.24, 0.22, -0.04], r: [0.26, 0, 0], s: [0.22, 0.42, 0.26] },
+          { g: PRIM.box(), c: 0x181324, p: [0.24, 0.22, -0.04], r: [0.26, 0, 0], s: [0.22, 0.42, 0.26] },
+          { g: PRIM.box(), c: pri, p: [0, 0.66, 0.06], r: [0.24, 0, 0], s: [0.78, 0.54, 0.56] },
+          // Fluttering crimson/sakura shinobi scarf & trailing ribbon!
+          { g: PRIM.torus(8, 0.14), c: acc, p: [0, 0.94, 0.06], r: [Math.PI / 2, 0, 0], s: [0.58, 0.58, 0.58] },
+          { g: PRIM.box(), c: acc, p: [0, 0.82, -0.52], r: [0.42, 0, 0], s: [0.26, 0.12, 0.72] },
+          // Dual steel kunai blades held forward
+          { g: PRIM.cone(4), c: steel, p: [-0.50, 0.58, 0.44], r: [Math.PI / 2, 0, 0.18], s: [0.16, 0.56, 0.12] },
+          { g: PRIM.cone(4), c: steel, p: [0.50, 0.58, 0.44], r: [Math.PI / 2, 0, -0.18], s: [0.16, 0.56, 0.12] },
+          // Hooded shinobi head + steel forehead hitai-ate plate
+          { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0.10], s: [0.84, 0.78, 0.82] },
+          { g: PRIM.box(), c: steel, p: [0, 1.38, 0.46], s: [0.46, 0.14, 0.10] },
+        ],
+        0.042
+      );
+      const visor = buildVisorGroup(1.16, 0.48, 0.54, 0.24, 0.84);
+      if (enemyDef.unstableRune) {
+        runeCoreGroup = buildEmbeddedRuneCore(enemyDef.unstableRune, overcharged);
+        runeCoreGroup.position.set(0, 1.50, -0.36);
+        body.add(shinobi, visor, runeCoreGroup);
+      } else {
+        body.add(shinobi, visor);
+      }
     } else {
       // cyber_leaper / cyber_elite_leaper: sleek cyber-jumper with twin jump-jet thrusters + ⚡ Thunder Rune!
       const titanium = 0x525e85;
@@ -2535,6 +2768,238 @@ export function createEnemyModel(enemyDef) {
         );
         body.add(torso, head, visor, blade);
       }
+    } else if (theme === 'desert') {
+      const gold = 0xf2c14e;
+      const lapis = 0x2889b0;
+      if (isArcher) {
+        // Arquero del Nilo / Sacerdote de Ra: striped gold-lapis nemes headdress + sun-disk bow/staff!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.40, 0.52), c: pri, p: [0, 0.56, 0], s: [0.80, 0.60, 0.68] },
+            { g: PRIM.box(), c: gold, p: [0, 0.80, 0.02], s: [0.88, 0.16, 0.70] },
+            { g: PRIM.box(), c: lapis, p: [0, 0.42, 0], s: [0.82, 0.14, 0.66] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: 0xd99b43, p: [0, 1.16, 0], s: [0.88, 0.82, 0.86] },
+            { g: PRIM.box(), c: lapis, p: [-0.46, 1.06, -0.04], r: [0, 0, 0.24], s: [0.22, 0.62, 0.46] },
+            { g: PRIM.box(), c: lapis, p: [0.46, 1.06, -0.04], r: [0, 0, -0.24], s: [0.22, 0.62, 0.46] },
+            { g: PRIM.box(), c: gold, p: [0, 1.52, 0.04], s: [0.80, 0.18, 0.70] },
+            // Solar sun-disk crest atop priest headdress
+            { g: PRIM.cyl(8), c: acc, p: [0, 1.82, 0.04], r: [Math.PI / 2, 0, 0], s: [0.42, 0.12, 0.42] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.13, 0.39, 0.54, 0.26, 0.85);
+        const sunStaff = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: gold, p: [0.48, 0.76, 0.30], r: [Math.PI / 2 - 0.25, 0, 0], s: [0.12, 0.96, 0.12] },
+            { g: PRIM.octa(), c: acc, p: [0.48, 0.90, 0.76], s: [0.34, 0.38, 0.34] },
+          ],
+          0.036,
+          true,
+          acc,
+          0.26
+        );
+        body.add(torso, head, visor, sunStaff);
+      } else {
+        // Guardián Chacal / Coloso Esfinge: obsidian jackal-eared pharaoh guard + curved golden khopesh + lapis buckler!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.84, 0.58, 0.64] },
+            { g: PRIM.box(), c: gold, p: [0, 0.80, 0.02], s: [0.92, 0.18, 0.68] },
+            { g: PRIM.box(), c: lapis, p: [0, 0.40, 0], s: [0.86, 0.16, 0.66] },
+            { g: PRIM.cyl(6), c: gold, p: [-0.50, 0.62, 0.16], r: [0, 0, Math.PI / 2], s: [0.48, 0.14, 0.48] },
+            { g: PRIM.octa(), c: lapis, p: [-0.56, 0.62, 0.16], s: [0.14, 0.22, 0.22] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.92, 0.84, 0.90] },
+            // Tall pointed jackal ears + gold nemes flaps
+            { g: PRIM.cone(4), c: pri, p: [-0.28, 1.76, -0.02], r: [-0.14, 0, 0.12], s: [0.22, 0.66, 0.20] },
+            { g: PRIM.cone(4), c: pri, p: [0.28, 1.76, -0.02], r: [-0.14, 0, -0.12], s: [0.22, 0.66, 0.20] },
+            { g: PRIM.box(), c: gold, p: [-0.48, 1.08, -0.04], r: [0, 0, 0.22], s: [0.18, 0.56, 0.42] },
+            { g: PRIM.box(), c: gold, p: [0.48, 1.08, -0.04], r: [0, 0, -0.22], s: [0.18, 0.56, 0.42] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.15, 0.41, 0.56, 0.26, 0.88);
+        // Curved golden Egyptian khopesh blade!
+        const khopesh = buildPartMesh(
+          [
+            { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0.52, 0.62, 0.16], s: [0.14, 0.16, 0.34] },
+            { g: PRIM.box(), c: gold, p: [0.52, 0.64, 0.56], s: [0.14, 0.24, 0.54] },
+            { g: PRIM.cone(4), c: acc, p: [0.42, 0.66, 0.88], r: [Math.PI / 2, 0, 0.55], s: [0.24, 0.46, 0.16] },
+          ],
+          0.036
+        );
+        body.add(torso, head, visor, khopesh);
+      }
+    } else if (theme === 'atlantis') {
+      const gold = 0xf2c14e;
+      if (isArcher) {
+        // Sirena de Coral / Oráculo de Perlas: coral fin crown + sea-jade mantle + luminous pearl orb staff!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.38, 0.56), c: pri, p: [0, 0.56, 0], s: [0.80, 0.62, 0.68] },
+            { g: PRIM.box(), c: gold, p: [0, 0.78, 0.02], s: [0.86, 0.14, 0.68] },
+            { g: PRIM.cone(4), c: acc, p: [-0.46, 0.84, -0.08], r: [-0.25, 0, 0.52], s: [0.20, 0.44, 0.30] },
+            { g: PRIM.cone(4), c: acc, p: [0.46, 0.84, -0.08], r: [-0.25, 0, -0.52], s: [0.20, 0.44, 0.30] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.90, 0.84, 0.86] },
+            // Coral tiara spikes
+            { g: PRIM.cone(4), c: 0xff6b8b, p: [-0.28, 1.64, 0.06], r: [0, 0, 0.38], s: [0.18, 0.46, 0.18] },
+            { g: PRIM.cone(4), c: 0xff6b8b, p: [0.28, 1.64, 0.06], r: [0, 0, -0.38], s: [0.18, 0.46, 0.18] },
+            { g: PRIM.octa(), c: acc, p: [0, 1.72, 0.12], s: [0.24, 0.28, 0.24] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.14, 0.39, 0.54, 0.26, 0.85);
+        const pearlStaff = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: gold, p: [0.48, 0.68, 0.30], r: [Math.PI / 2, 0, 0], s: [0.12, 0.86, 0.12] },
+            { g: PRIM.ico1(), c: 0x8ef7ff, p: [0.48, 0.70, 0.78], s: [0.36, 0.36, 0.36] },
+          ],
+          0.036,
+          true,
+          0x63f5d0,
+          0.28
+        );
+        body.add(torso, head, visor, pearlStaff);
+      } else {
+        // Tritón Lancero / Coloso de Coral: aquamarine finned helm + coral-gold pauldrons + three-pronged golden trident!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.84, 0.58, 0.64] },
+            { g: PRIM.box(), c: gold, p: [0, 0.42, 0], s: [0.86, 0.14, 0.66] },
+            { g: PRIM.cone(4), c: 0xff6b8b, p: [-0.52, 0.86, 0], r: [0, 0, 0.48], s: [0.26, 0.46, 0.34] },
+            { g: PRIM.cone(4), c: 0xff6b8b, p: [0.52, 0.86, 0], r: [0, 0, -0.48], s: [0.26, 0.46, 0.34] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.94, 0.86, 0.88] },
+            // Dorsal ocean fin crest atop helmet
+            { g: PRIM.cone(4), c: 0x63f5d0, p: [0, 1.66, -0.04], r: [-0.24, 0, 0], s: [0.22, 0.52, 0.62] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.15, 0.40, 0.58, 0.27, 0.88);
+        // Three-pronged golden Atlantean trident!
+        const trident = buildPartMesh(
+          [
+            { g: PRIM.cyl(6), c: gold, p: [0.52, 0.64, 0.34], r: [Math.PI / 2, 0, 0], s: [0.12, 0.96, 0.12] },
+            { g: PRIM.box(), c: gold, p: [0.52, 0.64, 0.80], s: [0.46, 0.12, 0.12] },
+            { g: PRIM.cone(4), c: 0x63f5d0, p: [0.52, 0.64, 1.04], r: [Math.PI / 2, 0, 0], s: [0.16, 0.42, 0.16] },
+            { g: PRIM.cone(4), c: gold, p: [0.34, 0.64, 0.98], r: [Math.PI / 2, 0, 0], s: [0.12, 0.32, 0.12] },
+            { g: PRIM.cone(4), c: gold, p: [0.70, 0.64, 0.98], r: [Math.PI / 2, 0, 0], s: [0.12, 0.32, 0.12] },
+          ],
+          0.034,
+          true,
+          0x63f5d0,
+          0.2
+        );
+        body.add(torso, head, visor, trident);
+      }
+    } else if (theme === 'japan') {
+      const gold = 0xf2c14e;
+      const steel = 0xeef5fc;
+      if (isArcher) {
+        // Arquero Yumi / Onmyōji de Talismanes: wide straw kasa / tall eboshi spirit cap + yumi bow or glowing ofuda talisman staff!
+        const isCaster = Boolean(enemyDef.ringBurstCount);
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.cyl(7, 0.40, 0.56), c: pri, p: [0, 0.56, 0], s: [0.84, 0.62, 0.70] },
+            { g: PRIM.box(), c: acc, p: [0, 0.44, 0], s: [0.86, 0.16, 0.72] },
+            { g: PRIM.box(), c: gold, p: [0, 0.66, 0.34], s: [0.26, 0.44, 0.08] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          isCaster
+            ? [
+                { g: PRIM.ico1(), c: pri, p: [0, 1.18, 0], s: [0.88, 0.82, 0.86] },
+                // Tall lacquered black-and-gold Onmyōji eboshi hat + floating ofuda talisman!
+                { g: PRIM.box(), c: 0x241926, p: [0, 1.72, -0.04], r: [-0.14, 0, 0], s: [0.44, 0.68, 0.48] },
+                { g: PRIM.box(), c: gold, p: [0, 1.54, 0.22], s: [0.46, 0.12, 0.10] },
+              ]
+            : [
+                { g: PRIM.ico1(), c: pri, p: [0, 1.16, 0], s: [0.88, 0.80, 0.84] },
+                // Iconic wide conical Japanese Kasa bamboo hat!
+                { g: PRIM.cone(8), c: 0xd9b36c, p: [0, 1.62, 0], s: [1.56, 0.46, 1.56] },
+                { g: PRIM.cyl(8), c: acc, p: [0, 1.46, 0], s: [0.86, 0.10, 0.86] },
+              ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.13, 0.39, 0.54, 0.25, 0.85);
+        const weapon = isCaster
+          ? buildPartMesh(
+              [
+                { g: PRIM.cyl(6), c: 0x3b2c38, p: [0.50, 0.84, 0.32], r: [0.22, 0, 0], s: [0.11, 1.18, 0.11] },
+                { g: PRIM.box(), c: 0x63f5d0, p: [0.50, 1.44, 0.44], s: [0.28, 0.42, 0.08] },
+                { g: PRIM.box(), c: gold, p: [0.50, 1.44, 0.48], s: [0.16, 0.22, 0.06] },
+              ],
+              0.034,
+              true,
+              0x63f5d0,
+              0.3
+            )
+          : buildPartMesh(
+              [
+                // Tall asymmetrical Japanese Yumi longbow!
+                { g: PRIM.cyl(6), c: 0x6b3a24, p: [0.50, 0.78, 0.42], s: [0.10, 1.32, 0.10] },
+                { g: PRIM.box(), c: acc, p: [0.50, 0.70, 0.56], s: [0.10, 0.10, 0.64] },
+              ],
+              0.034
+            );
+        body.add(torso, head, visor, weapon);
+      } else {
+        // Ronin Ashigaru / Shōgun Carmesí: lacquered samurai dō armor + kabuto helmet with sweeping golden kuwagata crescent horns + katana!
+        const torso = buildPartMesh(
+          [
+            { g: PRIM.box(), c: pri, p: [0, 0.58, 0], s: [0.86, 0.58, 0.64] },
+            { g: PRIM.box(), c: 0x241926, p: [0, 0.40, 0], s: [0.90, 0.16, 0.68] },
+            // Layered samurai sode shoulder plates!
+            { g: PRIM.box(), c: pri, p: [-0.54, 0.76, 0], r: [0, 0, 0.24], s: [0.28, 0.40, 0.52] },
+            { g: PRIM.box(), c: pri, p: [0.54, 0.76, 0], r: [0, 0, -0.24], s: [0.28, 0.40, 0.52] },
+            { g: PRIM.box(), c: gold, p: [-0.56, 0.88, 0], r: [0, 0, 0.24], s: [0.30, 0.10, 0.54] },
+            { g: PRIM.box(), c: gold, p: [0.56, 0.88, 0], r: [0, 0, -0.24], s: [0.30, 0.10, 0.54] },
+          ],
+          0.042
+        );
+        const head = buildPartMesh(
+          [
+            { g: PRIM.ico1(), c: 0x241926, p: [0, 1.18, 0], s: [0.92, 0.84, 0.88] },
+            // Samurai kabuto dome & flared neck guard (shikoro)
+            { g: PRIM.cyl(8, 0.58, 0.48), c: pri, p: [0, 1.38, -0.06], s: [1.14, 0.36, 1.14] },
+            // Iconic sweeping golden crescent Kuwagata horns on kabuto front!
+            { g: PRIM.cone(4), c: gold, p: [-0.34, 1.78, 0.28], r: [0.18, 0, 0.46], s: [0.18, 0.62, 0.14] },
+            { g: PRIM.cone(4), c: gold, p: [0.34, 1.78, 0.28], r: [0.18, 0, -0.46], s: [0.18, 0.62, 0.14] },
+            { g: PRIM.cyl(6), c: gold, p: [0, 1.56, 0.42], r: [Math.PI / 2, 0, 0], s: [0.22, 0.08, 0.22] },
+          ],
+          0.044
+        );
+        const visor = buildVisorGroup(1.14, 0.40, 0.58, 0.26, 0.88);
+        // Gleaming long samurai Katana with golden tsuba handguard!
+        const katana = buildPartMesh(
+          [
+            { g: PRIM.cyl(5), c: 0x241926, p: [0.54, 0.62, 0.10], r: [Math.PI / 2, 0, 0], s: [0.10, 0.32, 0.10] },
+            { g: PRIM.cyl(8), c: gold, p: [0.54, 0.62, 0.28], r: [Math.PI / 2, 0, 0], s: [0.26, 0.08, 0.26] },
+            { g: PRIM.box(), c: steel, p: [0.54, 0.65, 0.78], s: [0.09, 0.16, 0.96] },
+          ],
+          0.034
+        );
+        body.add(torso, head, visor, katana);
+      }
     } else if (isArcher) {
       // Chunky Hooded Ranger + Oversized Crossbow/Bow
       const torso = buildPartMesh(
@@ -2717,6 +3182,9 @@ export function createBossModel(bossDef) {
 
   const orbiters = new THREE.Group();
   body.add(orbiters);
+
+  let dragonSegments = null;
+  let dragonPearl = null;
 
   const pri = bossDef.primaryHex;
   const sec = bossDef.secondaryHex;
@@ -3112,6 +3580,352 @@ export function createBossModel(bossDef) {
       mono.position.set(Math.cos(a) * 2.85, 2.25, Math.sin(a) * 2.85);
       orbiters.add(mono);
     }
+  } else if (bossDef.id === 'boss_anubis') {
+    // ANUBIS-KHEP, Faraón de las Dunas: Obsidian-and-Gold Jackal Pharaoh with striped lapis-gold nemes, Sun-Disk crown & 4 orbiting golden mini-pyramids!
+    const gold = 0xf2c14e;
+    const brightGold = 0xffe57f;
+    const lapis = 0x2889b0;
+    const obsidian = 0x222036;
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: obsidian, p: [-0.64, 0.36, 0], s: [0.68, 0.64, 0.80] },
+        { g: PRIM.box(), c: obsidian, p: [0.64, 0.36, 0], s: [0.68, 0.64, 0.80] },
+        { g: PRIM.cyl(8, 0.48, 0.56), c: obsidian, p: [0, 1.40, 0], s: [2.10, 1.56, 1.72] },
+        // Broad pharaonic gold-lapis pectoral collar + glowing Ankh chest seal
+        { g: PRIM.cyl(8, 0.66, 0.58), c: gold, p: [0, 1.92, 0.04], s: [2.25, 0.36, 1.85] },
+        { g: PRIM.cyl(8, 0.62, 0.54), c: lapis, p: [0, 1.70, 0.06], s: [2.16, 0.22, 1.78] },
+        { g: PRIM.box(), c: brightGold, p: [0, 1.32, 0.88], s: [0.24, 0.78, 0.16] },
+        { g: PRIM.box(), c: brightGold, p: [0, 1.52, 0.88], s: [0.66, 0.20, 0.16] },
+        { g: PRIM.torus(8, 0.14), c: acc, p: [0, 1.82, 0.90], s: [0.36, 0.42, 0.36] },
+        // Stepped golden sandstone pauldrons
+        { g: PRIM.box(), c: gold, p: [-1.42, 1.98, 0], r: [0, 0, 0.24], s: [0.88, 0.66, 1.02] },
+        { g: PRIM.box(), c: gold, p: [1.42, 1.98, 0], r: [0, 0, -0.24], s: [0.88, 0.66, 1.02] },
+        { g: PRIM.cone(4), c: acc, p: [-1.62, 2.52, 0], r: [0, 0, 0.36], s: [0.46, 0.68, 0.46] },
+        { g: PRIM.cone(4), c: acc, p: [1.62, 2.52, 0], r: [0, 0, -0.36], s: [0.46, 0.68, 0.46] },
+      ],
+      0.075
+    );
+    const head = buildPartMesh(
+      [
+        // Sculpted obsidian jackal head + projecting snout
+        { g: PRIM.ico1(), c: obsidian, p: [0, 2.86, 0], s: [1.72, 1.52, 1.78] },
+        { g: PRIM.box(), c: obsidian, p: [0, 2.66, 0.94], s: [0.78, 0.56, 0.74] },
+        // Sweeping striped gold & lapis pharaonic Nemes headdress wings!
+        { g: PRIM.box(), c: gold, p: [-1.14, 2.56, -0.06], r: [0, 0, 0.24], s: [0.48, 1.48, 0.94] },
+        { g: PRIM.box(), c: gold, p: [1.14, 2.56, -0.06], r: [0, 0, -0.24], s: [0.48, 1.48, 0.94] },
+        { g: PRIM.box(), c: lapis, p: [-1.18, 2.68, 0.02], r: [0, 0, 0.24], s: [0.52, 0.28, 0.98] },
+        { g: PRIM.box(), c: lapis, p: [1.18, 2.68, 0.02], r: [0, 0, -0.24], s: [0.52, 0.28, 0.98] },
+        // Towering pointed Anubis jackal ears
+        { g: PRIM.cone(4), c: obsidian, p: [-0.56, 4.10, -0.04], r: [-0.14, 0, 0.14], s: [0.46, 1.56, 0.42] },
+        { g: PRIM.cone(4), c: obsidian, p: [0.56, 4.10, -0.04], r: [-0.14, 0, -0.14], s: [0.46, 1.56, 0.42] },
+        { g: PRIM.cone(4), c: gold, p: [-0.56, 4.02, 0.14], r: [-0.14, 0, 0.14], s: [0.22, 1.05, 0.16] },
+        { g: PRIM.cone(4), c: gold, p: [0.56, 4.02, 0.14], r: [-0.14, 0, -0.14], s: [0.22, 1.05, 0.16] },
+        // Blazing Sun-Disk crown suspended between jackal ears!
+        { g: PRIM.cyl(10), c: brightGold, p: [0, 4.08, 0.12], r: [Math.PI / 2, 0, 0], s: [0.96, 0.26, 0.96] },
+        { g: PRIM.octa(), c: acc, p: [0, 3.50, 0.72], s: [0.36, 0.42, 0.24] },
+      ],
+      0.075,
+      true,
+      0xffb740,
+      0.12
+    );
+    const visor = buildVisorGroup(2.82, 0.88, 1.18, 0.46, 1.32, 2);
+    body.add(torso, head, visor);
+
+    // 4 Orbiting Golden Mini-Pyramids with glowing lapis capstones!
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const pyr = buildPartMesh(
+        [
+          { g: PRIM.cone(4), c: gold, p: [0, 0, 0], r: [0, Math.PI / 4, 0], s: [0.76, 0.84, 0.76] },
+          { g: PRIM.cone(4), c: acc, p: [0, 0.34, 0], r: [0, Math.PI / 4, 0], s: [0.34, 0.34, 0.34] },
+        ],
+        0.048,
+        true,
+        0xffc83b,
+        0.22
+      );
+      pyr.position.set(Math.cos(a) * 2.45, 2.05, Math.sin(a) * 2.45);
+      orbiters.add(pyr);
+    }
+  } else if (bossDef.id === 'boss_thalassos') {
+    // THALASSOS-KRAKEN, Señor de Atlántida: Deep-Sea Kraken Sea-King with sweeping bioluminescent tentacles, coral shoulders, trident crown & 5 Abyssal Pearls!
+    const gold = 0xf2c14e;
+    const coral = 0xff6b8b;
+    const aqua = 0x63f5d0;
+    const tentacleParts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const tx = Math.cos(a) * 1.18;
+      const tz = Math.sin(a) * 1.18;
+      tentacleParts.push(
+        {
+          g: PRIM.cone(6),
+          c: i % 2 === 0 ? pri : 0x114f69,
+          p: [tx, 0.44, tz],
+          r: [Math.sin(a) * 0.82, -a, -Math.cos(a) * 0.82],
+          s: [0.64, 1.56, 0.64],
+        },
+        {
+          g: PRIM.ico0(),
+          c: aqua,
+          p: [Math.cos(a) * 1.62, 0.24, Math.sin(a) * 1.62],
+          s: [0.34, 0.28, 0.34],
+        }
+      );
+    }
+    const torso = buildPartMesh(
+      [
+        ...tentacleParts,
+        { g: PRIM.cyl(8, 0.56, 0.68), c: pri, p: [0, 1.52, 0], s: [2.25, 1.64, 1.88] },
+        // Glowing golden Atlantean Trident chest plate + bioluminescent core
+        { g: PRIM.box(), c: gold, p: [0, 1.54, 0.92], s: [0.22, 1.05, 0.18] },
+        { g: PRIM.box(), c: gold, p: [0, 1.72, 0.92], s: [0.96, 0.18, 0.18] },
+        { g: PRIM.cone(4), c: aqua, p: [0, 2.08, 0.96], s: [0.34, 0.52, 0.24] },
+        { g: PRIM.cone(4), c: gold, p: [-0.46, 1.98, 0.94], s: [0.22, 0.42, 0.18] },
+        { g: PRIM.cone(4), c: gold, p: [0.46, 1.98, 0.94], s: [0.22, 0.42, 0.18] },
+        // Vibrant coral reef spiked pauldrons!
+        { g: PRIM.dodeca(), c: coral, p: [-1.42, 2.02, 0], s: [0.98, 0.88, 0.94] },
+        { g: PRIM.dodeca(), c: coral, p: [1.42, 2.02, 0], s: [0.98, 0.88, 0.94] },
+        { g: PRIM.cone(5), c: 0xffb76b, p: [-1.72, 2.58, 0.10], r: [0, 0, 0.45], s: [0.44, 0.96, 0.44] },
+        { g: PRIM.cone(5), c: 0xffb76b, p: [1.72, 2.58, 0.10], r: [0, 0, -0.45], s: [0.44, 0.96, 0.44] },
+      ],
+      0.076,
+      true,
+      0x1c86ba,
+      0.14
+    );
+    const head = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: pri, p: [0, 2.94, 0], s: [1.94, 1.64, 1.82] },
+        // Sweeping kraken cheek-fins
+        { g: PRIM.cone(4), c: aqua, p: [-1.14, 2.82, -0.06], r: [0, 0, 0.95], s: [0.42, 1.05, 0.34] },
+        { g: PRIM.cone(4), c: aqua, p: [1.14, 2.82, -0.06], r: [0, 0, -0.95], s: [0.42, 1.05, 0.34] },
+        // Tall gilded Atlantean Trident Crown!
+        { g: PRIM.torus(8, 0.12), c: gold, p: [0, 3.62, 0], r: [Math.PI / 2, 0, 0], s: [1.45, 1.45, 1.45] },
+        { g: PRIM.cone(4), c: gold, p: [0, 4.30, 0.16], s: [0.46, 1.38, 0.46] },
+        { g: PRIM.cone(4), c: gold, p: [-0.68, 4.00, 0.12], r: [0, 0, 0.32], s: [0.34, 1.02, 0.34] },
+        { g: PRIM.cone(4), c: gold, p: [0.68, 4.00, 0.12], r: [0, 0, -0.32], s: [0.34, 1.02, 0.34] },
+        { g: PRIM.ico1(), c: 0xd6fbff, p: [0, 3.84, 0.44], s: [0.46, 0.46, 0.46] },
+      ],
+      0.076,
+      true,
+      aqua,
+      0.16
+    );
+    const visor = buildVisorGroup(2.86, 0.88, 1.28, 0.50, 1.36, 3);
+    body.add(torso, head, visor);
+
+    // 5 Orbiting Luminous Abyssal Pearls framed in golden Atlantean rings!
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const pearl = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: i % 2 === 0 ? 0x8ef7ff : aqua, s: [0.62, 0.62, 0.62] },
+          { g: PRIM.torus(8, 0.11), c: gold, r: [Math.PI / 3, 0, 0], s: [0.76, 0.76, 0.76] },
+        ],
+        0.048,
+        true,
+        aqua,
+        0.3
+      );
+      pearl.position.set(Math.cos(a) * 2.65, 2.05, Math.sin(a) * 2.65);
+      orbiters.add(pearl);
+    }
+  } else if (bossDef.id === 'boss_jade_lion') {
+    // KOMAINU-JADE, León Guardián: Colossal Faceted Emerald-Jade Guardian Lion with blazing 10-spike sculptural golden mane, crimson temple collar, muscular jade paws & 4 orbiting Jade Seals!
+    const jade = 0x28b87a;
+    const jadeDark = 0x16704c;
+    const jadeGlow = 0x7effc4;
+    const gold = 0xf2c14e;
+    const brightGold = 0xffe57f;
+    const crimson = 0xc83e4d;
+
+    const maneParts = [];
+    // 10 radiant sculptural golden lion-mane spikes encircling the Komainu head!
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      maneParts.push({
+        g: PRIM.cone(4),
+        c: i % 2 === 0 ? gold : brightGold,
+        p: [Math.cos(a) * 1.18, 2.94 + Math.sin(a) * 0.98, 0.10],
+        r: [0, 0, a - Math.PI / 2],
+        s: [0.56, 1.04, 0.48],
+      });
+    }
+
+    const torso = buildPartMesh(
+      [
+        // Massive planted emerald-jade lion paws & golden claws!
+        { g: PRIM.box(), c: jadeDark, p: [-0.88, 0.42, 0.42], s: [0.84, 0.78, 1.06] },
+        { g: PRIM.box(), c: jadeDark, p: [0.88, 0.42, 0.42], s: [0.84, 0.78, 1.06] },
+        { g: PRIM.cone(4), c: brightGold, p: [-1.06, 0.24, 1.02], r: [Math.PI / 2, 0, 0], s: [0.22, 0.44, 0.22] },
+        { g: PRIM.cone(4), c: brightGold, p: [-0.70, 0.24, 1.02], r: [Math.PI / 2, 0, 0], s: [0.22, 0.44, 0.22] },
+        { g: PRIM.cone(4), c: brightGold, p: [0.70, 0.24, 1.02], r: [Math.PI / 2, 0, 0], s: [0.22, 0.44, 0.22] },
+        { g: PRIM.cone(4), c: brightGold, p: [1.06, 0.24, 1.02], r: [Math.PI / 2, 0, 0], s: [0.22, 0.44, 0.22] },
+        // Muscular carved jade guardian lion chest & haunches
+        { g: PRIM.dodeca(), c: jade, p: [0, 1.48, 0.14], s: [2.46, 1.64, 2.10] },
+        { g: PRIM.dodeca(), c: jadeDark, p: [0, 1.18, -0.78], s: [1.86, 1.24, 1.54] },
+        // Crimson shrine collar + golden temple bell & prayer beads!
+        { g: PRIM.torus(10, 0.14), c: crimson, p: [0, 2.18, 0.26], r: [Math.PI / 2 + 0.22, 0, 0], s: [1.66, 1.66, 1.66] },
+        { g: PRIM.ico1(), c: brightGold, p: [0, 1.88, 1.26], s: [0.64, 0.64, 0.64] },
+        // Massive golden-trimmed lion shoulder crests
+        { g: PRIM.dodeca(), c: jade, p: [-1.42, 1.92, 0.24], s: [1.02, 0.94, 1.02] },
+        { g: PRIM.dodeca(), c: jade, p: [1.42, 1.92, 0.24], s: [1.02, 0.94, 1.02] },
+        { g: PRIM.cone(4), c: gold, p: [-1.66, 2.46, 0.24], r: [0, 0, 0.42], s: [0.48, 0.82, 0.48] },
+        { g: PRIM.cone(4), c: gold, p: [1.66, 2.46, 0.24], r: [0, 0, -0.42], s: [0.48, 0.82, 0.48] },
+        // Sweeping curled Komainu flame-jade tail behind!
+        { g: PRIM.cyl(6), c: jade, p: [0, 1.72, -1.58], r: [-0.62, 0, 0], s: [0.56, 1.38, 0.56] },
+        { g: PRIM.ico0(), c: gold, p: [0, 2.52, -1.96], s: [0.88, 0.96, 0.88] },
+        { g: PRIM.cone(5), c: jadeGlow, p: [0, 3.16, -2.02], s: [0.54, 0.94, 0.54] },
+      ],
+      0.078,
+      true,
+      0x28b87a,
+      0.16
+    );
+    const head = buildPartMesh(
+      [
+        ...maneParts,
+        // Majestic lion cranium, wide snout, fangs & tufted guardian ears!
+        { g: PRIM.ico1(), c: jade, p: [0, 2.94, 0.34], s: [1.88, 1.62, 1.76] },
+        { g: PRIM.box(), c: jade, p: [0, 2.62, 1.18], s: [1.14, 0.64, 0.72] },
+        { g: PRIM.box(), c: crimson, p: [0, 2.40, 1.24], s: [0.76, 0.22, 0.52] },
+        { g: PRIM.cone(4), c: 0xfff8e6, p: [-0.30, 2.46, 1.48], r: [Math.PI, 0, 0], s: [0.18, 0.36, 0.18] },
+        { g: PRIM.cone(4), c: 0xfff8e6, p: [0.30, 2.46, 1.48], r: [Math.PI, 0, 0], s: [0.18, 0.36, 0.18] },
+        // Fierce tufted lion ears & jade forehead jewel
+        { g: PRIM.cone(4), c: jadeDark, p: [-0.78, 3.84, 0.32], r: [0, 0, 0.32], s: [0.42, 0.72, 0.38] },
+        { g: PRIM.cone(4), c: jadeDark, p: [0.78, 3.84, 0.32], r: [0, 0, -0.32], s: [0.42, 0.72, 0.38] },
+        { g: PRIM.octa(), c: jadeGlow, p: [0, 3.44, 1.18], s: [0.44, 0.52, 0.28] },
+      ],
+      0.078,
+      true,
+      jadeGlow,
+      0.14
+    );
+    const visor = buildVisorGroup(2.96, 1.16, 1.26, 0.46, 1.38, 2);
+    body.add(torso, head, visor);
+
+    // 4 Orbiting Glowing Jade Spirit Seals (Magatama / Shrine Tablets)!
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const seal = buildPartMesh(
+        [
+          { g: PRIM.octa(), c: i % 2 === 0 ? jadeGlow : jade, s: [0.64, 0.92, 0.42] },
+          { g: PRIM.torus(8, 0.11), c: gold, r: [Math.PI / 3, 0, 0], s: [0.78, 0.78, 0.78] },
+        ],
+        0.048,
+        true,
+        jadeGlow,
+        0.32
+      );
+      seal.position.set(Math.cos(a) * 2.75, 2.1, Math.sin(a) * 2.75);
+      orbiters.add(seal);
+    }
+  } else if (bossDef.id === 'boss_imperial_dragon') {
+    // RYŪJIN-KAZE, Dragón Imperial: Floating Eastern Serpentine Crimson-Lacquer & Imperial-Gold Dragon with golden antlers, whiskers, 6 undulating body segments (`dragonSegments`) & glowing orbiting `dragonPearl`!
+    const crimson = 0xc82b3d;
+    const deepCrimson = 0x7d1828;
+    const gold = 0xf2c14e;
+    const brightGold = 0xffe57f;
+    const aqua = 0x63f5d0;
+
+    // Coiled upright chest & majestic horned Eastern Dragon Head!
+    const headAndNeck = buildPartMesh(
+      [
+        // Upright crimson-gold scaled chest & coiled shoulders
+        { g: PRIM.cyl(8, 0.62, 0.74), c: crimson, p: [0, 1.56, 0.16], s: [1.85, 1.52, 1.72] },
+        { g: PRIM.box(), c: gold, p: [0, 1.54, 0.96], s: [0.96, 1.36, 0.24] },
+        { g: PRIM.box(), c: deepCrimson, p: [0, 1.88, 1.02], s: [0.98, 0.14, 0.26] },
+        { g: PRIM.box(), c: deepCrimson, p: [0, 1.46, 1.02], s: [0.98, 0.14, 0.26] },
+        // Four-clawed gilded dragon foreclaws grasping celestial wind!
+        { g: PRIM.box(), c: crimson, p: [-1.24, 1.62, 0.62], r: [0.3, -0.35, 0.25], s: [0.64, 0.56, 0.88] },
+        { g: PRIM.box(), c: crimson, p: [1.24, 1.62, 0.62], r: [0.3, 0.35, -0.25], s: [0.64, 0.56, 0.88] },
+        { g: PRIM.cone(4), c: brightGold, p: [-1.32, 1.48, 1.18], r: [Math.PI / 2, 0, 0], s: [0.22, 0.48, 0.22] },
+        { g: PRIM.cone(4), c: brightGold, p: [1.32, 1.48, 1.18], r: [Math.PI / 2, 0, 0], s: [0.22, 0.48, 0.22] },
+        // Majestic Eastern Dragon Head & elongated fierce snout!
+        { g: PRIM.ico1(), c: crimson, p: [0, 2.94, 0.32], s: [1.76, 1.42, 1.94] },
+        { g: PRIM.box(), c: crimson, p: [0, 2.74, 1.42], s: [1.06, 0.64, 1.06] },
+        { g: PRIM.box(), c: gold, p: [0, 2.44, 1.38], s: [0.92, 0.22, 0.94] },
+        // Gleaming dragon fangs
+        { g: PRIM.cone(4), c: 0xfff8e6, p: [-0.34, 2.52, 1.82], r: [Math.PI, 0, 0], s: [0.16, 0.38, 0.16] },
+        { g: PRIM.cone(4), c: 0xfff8e6, p: [0.34, 2.52, 1.82], r: [Math.PI, 0, 0], s: [0.16, 0.38, 0.16] },
+        // Long sweeping golden Eastern Dragon Whiskers!
+        { g: PRIM.box(), c: brightGold, p: [-1.18, 2.66, 1.56], r: [0, -0.32, -0.24], s: [1.52, 0.14, 0.14] },
+        { g: PRIM.box(), c: brightGold, p: [1.18, 2.66, 1.56], r: [0, 0.32, 0.24], s: [1.52, 0.14, 0.14] },
+        // Branching Imperial Golden Dragon Antlers & glowing turquoise dorsal crown!
+        { g: PRIM.cone(5), c: gold, p: [-0.62, 4.18, -0.02], r: [-0.42, 0, 0.32], s: [0.34, 1.72, 0.34] },
+        { g: PRIM.cone(5), c: gold, p: [0.62, 4.18, -0.02], r: [-0.42, 0, -0.32], s: [0.34, 1.72, 0.34] },
+        { g: PRIM.cone(4), c: brightGold, p: [-0.94, 4.38, 0.16], r: [-0.2, 0, 0.72], s: [0.22, 0.76, 0.22] },
+        { g: PRIM.cone(4), c: brightGold, p: [0.94, 4.38, 0.16], r: [-0.2, 0, -0.72], s: [0.22, 0.76, 0.22] },
+        { g: PRIM.cone(4), c: aqua, p: [0, 3.74, 0.44], r: [-0.25, 0, 0], s: [0.42, 0.92, 0.62] },
+        { g: PRIM.cone(4), c: aqua, p: [0, 3.36, -0.34], r: [-0.55, 0, 0], s: [0.36, 0.84, 0.56] },
+      ],
+      0.076,
+      true,
+      0xc82b3d,
+      0.16
+    );
+    const visor = buildVisorGroup(3.04, 1.24, 1.24, 0.42, 1.38, 2);
+    body.add(headAndNeck, visor);
+
+    // Articulated Undulating Serpentine Dragon Tail Segments (`dragonSegments`) animated in bossAI.js!
+    dragonSegments = [];
+    for (let s = 0; s < 6; s++) {
+      const t = s / 5;
+      const segScale = 1.0 - t * 0.52;
+      const segGroup = new THREE.Group();
+      const segParts = [
+        { g: PRIM.dodeca(), c: s % 2 === 0 ? crimson : deepCrimson, p: [0, 0, 0], s: [1.34 * segScale, 1.12 * segScale, 1.26 * segScale] },
+        { g: PRIM.box(), c: gold, p: [0, -0.38 * segScale, 0], s: [0.84 * segScale, 0.26 * segScale, 0.94 * segScale] },
+        // Glowing turquoise crystal dorsal ridge fin!
+        { g: PRIM.cone(4), c: s === 5 ? brightGold : aqua, p: [0, 0.78 * segScale, -0.04], r: [-0.35, 0, 0], s: [0.36 * segScale, 0.92 * segScale, 0.52 * segScale] },
+      ];
+      if (s === 5) {
+        // Blazing golden tail-flame fan at tip of serpentine dragon tail!
+        segParts.push({ g: PRIM.cone(5), c: crimson, p: [0, 0.16, -0.78], r: [-Math.PI / 2, 0, 0], s: [0.76, 1.28, 0.54] });
+      }
+      const segMesh = buildPartMesh(segParts, 0.056, true, aqua, 0.14);
+      segGroup.add(segMesh);
+      segGroup.userData.baseZ = -1.15 - s * 0.82;
+      segGroup.userData.baseY = 1.35 + Math.sin(s * 0.9) * 0.48 + t * 0.65;
+      segGroup.userData.index = s;
+      segGroup.position.set(Math.sin(s * 0.95) * 0.68, segGroup.userData.baseY, segGroup.userData.baseZ);
+      body.add(segGroup);
+      dragonSegments.push(segGroup);
+    }
+
+    // Luminous Floating Imperial Dragon Pearl (`dragonPearl`) orbiting in front/around the dragon!
+    dragonPearl = buildPartMesh(
+      [
+        { g: PRIM.ico1(), c: 0xd6fbff, s: [0.82, 0.82, 0.82] },
+        { g: PRIM.torus(10, 0.10), c: brightGold, r: [Math.PI / 3, 0, 0], s: [1.14, 1.14, 1.14] },
+        { g: PRIM.torus(10, 0.08), c: aqua, r: [-Math.PI / 3, Math.PI / 4, 0], s: [1.28, 1.28, 1.28] },
+      ],
+      0.048,
+      true,
+      aqua,
+      0.48
+    );
+    dragonPearl.position.set(0, 2.35, 2.35);
+    body.add(dragonPearl);
+
+    // 4 Orbiting Celestial Golden Cloud-Orbs
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const orb = buildPartMesh(
+        [
+          { g: PRIM.ico0(), c: i % 2 === 0 ? brightGold : aqua, s: [0.56, 0.56, 0.56] },
+          { g: PRIM.torus(8, 0.10), c: crimson, r: [Math.PI / 2, 0, 0], s: [0.68, 0.68, 0.68] },
+        ],
+        0.046,
+        true,
+        gold,
+        0.28
+      );
+      orb.position.set(Math.cos(a) * 2.85, 2.25, Math.sin(a) * 2.85);
+      orbiters.add(orb);
+    }
   } else {
     // IGNIS-VORTEX: Giant Chunky Obsidian Forge Titan with massive horns & blazing furnace core
     const torso = buildPartMesh(
@@ -3151,7 +3965,7 @@ export function createBossModel(bossDef) {
     }
   }
 
-  return { root, body, orbiters };
+  return { root, body, orbiters, dragonSegments, dragonPearl };
 }
 
 // ==================== ICONIC LOW-POLY PROPS & INTERACTABLES ====================

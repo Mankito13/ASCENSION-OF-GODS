@@ -1,21 +1,21 @@
 # Crónicas del Panteón — Lore Oficial de ASCENSION OF GODS
 
-> Este compendio narra el universo, la cosmología, los **8 Dioses jugables**, los **7 Biomas** (6 en los **3 Estratos Cósmicos** + el **Bioma Secreto Tier 4: El Crisol Fracturado**), sus **56 Enemigos**, los **6 Jefes Titanes**, los **2 Minijefes y el Jefe Final de Tier 4**, las reliquias y el misterio de la **Torre Infinita**.
+> Este compendio narra el universo, la cosmología, los **8 Dioses jugables**, los **10 Biomas** (9 en los **3 Estratos Cósmicos** + el **Bioma Secreto Tier 4: El Crisol Fracturado**), sus **80 Enemigos**, los **10 Jefes Titanes**, los **2 Minijefes y el Jefe Final de Tier 4**, las reliquias y el misterio de la **Torre Infinita**.
 
 ---
 
 ## 1. Cosmología: La Fractura del Panteón y las Bifurcaciones del Destino
 
-En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde ocho deidades mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida, la tormenta, el velo entre reflejos y la alquimia rúnica que sellaba los elementos primordiales. Sin embargo, los seis **Titanes Primordiales** — guardianes colosales encargados de custodiar las fronteras de la realidad — fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio elemento.
+En la Era Primera, el cosmos descansaba sobre un único eje luminoso llamado el **Pilar del Olimpo**, donde ocho deidades mantenían en equilibrio la piedra, las estrellas, el fuego, el viento, la vida, la tormenta, el velo entre reflejos y la alquimia rúnica que sellaba los elementos primordiales. Sin embargo, los antiguos **Titanes y Guardianes Primordiales** encargados de custodiar las fronteras de la realidad fueron corrompidos por una ambición común: sustituir la armonía divina por el dominio absoluto de su propio reino.
 
 Cuando los Titanes rompieron el Pilar, el universo se partió en **tres Estratos Cósmicos** suspendidos sobre el vacío astral, dejando aislado en la cima al **Santuario del Olimpo**, último bastión de los dioses:
 
-- **Estrato I — El Umbral de los Elementos**: donde chocan la radiación solar y el invierno eterno (*Ruinas del Olimpo Solar* y *Cumbres Glaciares de Bóreas*).
-- **Estrato II — El Ciclo de Vida y Muerte**: donde la flora bioluminiscente desbordada y las criptas de almas errantes se disputan el paso del espíritu (*Bosque de Esporas Élficas* y *Necrópolis de las Almas*).
-- **Estrato III — El Crisol del Destino**: donde el pasado volcánico primordial y la singularidad tecnológica del fin de los tiempos libran una guerra silenciosa (*Forja de Obsidiana Abisal* y *Nexo Cibernético*).
+- **Estrato I — El Umbral de los Elementos**: donde chocan la radiación solar, el invierno eterno y las arenas faraónicas (*Ruinas del Olimpo Solar*, *Cumbres Glaciares de Bóreas* y *Dunas y Pirámides de Anubis*).
+- **Estrato II — El Ciclo de Vida, Muerte y Abismo**: donde la flora bioluminiscente desbordada, las criptas de almas errantes y los reinos hundidos se disputan el paso del espíritu (*Bosque de Esporas Élficas*, *Necrópolis de las Almas* y *Abismo de Atlántida*).
+- **Estrato III — El Crisol del Destino**: donde el pasado volcánico primordial, la singularidad tecnológica del fin de los tiempos y el santuario sagrado de la luna carmesí libran una guerra silenciosa (*Forja de Obsidiana Abisal*, *Nexo Cibernético* y *Santuario de la Luna Carmesí*).
 
 ### ¿Por qué cambia cada Incursión?
-La fractura dejó los portales en resonancia inestable. Cada vez que un dios desciende desde el Santuario — o cruza un nuevo **Ciclo de 9 pisos en la Torre Infinita** — las **Bifurcaciones del Destino** alinean al azar uno de los dos reinos de cada estrato, generando **8 rutas posibles** (`2 × 2 × 2`). Ningún descenso sigue exactamente la misma geografía ni enfrenta el mismo triunvirato de Titanes.
+La fractura dejó los portales en resonancia inestable. Cada vez que un dios desciende desde el Santuario — o cruza un nuevo **Ciclo en la Torre Infinita** — las **Bifurcaciones del Destino** alinean al azar uno de los tres reinos de cada estrato, generando **27 rutas posibles** (`3 × 3 × 3`), e incluso el santuario oriental de la Luna Carmesí alterna al azar cuál de sus dos guardianes supremos despierta al final. Ningún descenso sigue exactamente la misma geografía ni enfrenta el mismo triunvirato de Titanes.
 
 ### Las Dos Monedas del Cosmos
 - **Monedas de Incursión (`🪙 Oro Efímero`)**: metal acuñado dentro de los estratos fracturados. El **Mercader del Olimpo** lo acepta para intercambiar armas, pociones y bendiciones selladas, pero este oro pertenece al plano inferior y se desvanece en ceniza al morir o regresar al Santuario.
@@ -75,7 +75,7 @@ Erudito excéntrico y maestro destilador que regentaba el laboratorio subterrán
 
 ---
 
-## 3. Los Seis Biomas, sus Legiones y los Seis Jefes Titanes
+## 3. Los Nueve Biomas, sus Legiones y sus Jefes Titanes
 
 ### Estrato I — El Umbral de los Elementos *(Pisos 1-1 a 1-3)*
 
@@ -108,6 +108,21 @@ Picos de mármol helado, acantilados de zafiro y fosas de **Lago Glacial** que r
   - **Titán Yeti Portarruna** *(Élite Saltador · ❄️ Runa Sobrecargada)*: patriarca de los glaciares en cuyo lomo gira una **Runa Suprema de Hielo** de doble halo dorado; al caer libera ocho pinchos criogénicos en `45°`.
 - **Jefe Titán — BÓREAS-KRON, Titán del Invierno** (`boss_boreas`):
   Hermano mayor de los vientos del norte y antiguo rival de Helios-Rex. Mientras Helios pretende quemar el cosmos, Bóreas-Kron desea congelarlo en una perfección inmóvil y silenciosa. Su corona de cinco agujas glaciares y sus prismas orbitantes desatan espirales de ventisca, anillos helados, cargas glaciares y refuerzos de su guardia boreal.
+
+#### 🏜️ 1C. Dunas y Pirámides de Anubis (`anubis_dunes`)
+Mar de arenisca ocre, obeliscos labrados en lapislázuli y fosas de **Arenas Movedizas** doradas que rodean las necrópolis piramidales del desierto astral. Antaño custodiaban las balanzas del juicio divino bajo la mirada del dios chacal, pero al quebrarse el Pilar las arenas sepultaron los santuarios y despertaron a la guardia faraónica para reclamar el trono solar.
+- **Peligros del entorno**: *Obeliscos del Escarabajo* coronados de lapislázuli que disparan ráfagas solares en cruz alternante (`+` y `×`) con Quemadura y *Remolinos de Arena* que succionan hacia su centro a quien pisa el remolino.
+- **Legión del Desierto**:
+  - **Guardián Chacal**: guerreros anubitas de orejas erguidas y kopesh áureos que embisten a través de las dunas.
+  - **Arquero del Nilo**: centinelas de las murallas piramidales equipados con arcos compuestos dorados.
+  - **Lanzador de Urnas** *(Thrower)*: portadores de ánforas funerarias rellenas de aceite ardiente que incendian el suelo sobre los parapetos.
+  - **Escarabajo Saltador** *(Saltador)*: insectos acorazados de caparazón turquesa y oro que saltan en arco para embestir y empujar a sus presas.
+  - **Coloso Esfinge** *(Élite)*: guardián monumental de arenisca y lapislázuli cuya carga desata ondas sísmicas doradas.
+  - **Sacerdote de Ra** *(Élite)*: sumo clérigo del disco solar que canaliza abanicos triples de rayos abrasadores.
+  - **Catapulta de Arena** *(Élite Thrower)*: máquina de asedio faraónica que bombardea con tres urnas incendiarias simultáneas.
+  - **Campeón Anubita** *(Élite Saltador · 🔥 Runa Sobrecargada)*: paladín chacal en cuyo dorso arde una **Runa Suprema de Fuego**; cada salto estalla en anillo de llamas y su derrota incinera el contorno.
+- **Jefe Titán — ANUBIS-KHEP, Faraón de las Dunas** (`boss_anubis`):
+  Soberano momificado de rostro chacal, corona faraónica y báculo Ankh, escoltado por cinco minipirámides levitantes de lapislázuli y oro. Convencido de que ningún dios es digno de ascender sin superar el pesaje de las arenas, somete la cámara a espirales de tormenta solar, anillos piramidales de 14 proyectiles, embestidas de chacal y refuerzos de su guardia.
 
 ---
 
@@ -143,6 +158,21 @@ Camposanto monumental de pizarra lunar, murallas de cripta forjadas en hierro ve
 - **Jefe Titán — THANATOS-REX, Señor de la Cripta** (`boss_thanatos`):
   Antiguo psicopompo encargado de escoltar las almas hacia el descanso eterno. Al quedar atrapado entre estratos rotos, Thanatos-Rex concluyó que el mayor favor que puede hacerse a un dios es darle reposo definitivo. Flotando sin tocar el suelo bajo su manto fúnebre y rodeado por cinco linternas de almas, combina dobles espirales espectrales, anillos turquesa, embestidas sombrías y legiones de segadores.
 
+#### 🔱 2C. Abismo de Atlántida (`atlantis_depths`)
+Ciudadela sumergida de mármol aguamarina, calzadas incrustadas en oro atlante, arrecifes bioluminiscentes y simas de **Fosa Abisal** donde la luz solar jamás alcanza el fondo. Cuando la Fractura hundió el reino marino hacia el Estrato II, sus templos de coral quedaron sellados bajo una presión eterna y su corte oceánica juró ahogar a todo dios terrestre que profanara sus salones.
+- **Peligros del entorno**: *Torretas de Perla Abisal* (almejas gigantes) que disparan abanicos dirigidos de 3 orbes de Escarcha y *Géiseres de Marea* que estallan en columnas de agua helada capaces de empujar y escarchar a cualquier intruso.
+- **Legión de Atlántida**:
+  - **Tritón Lancero**: guardia real armada con tridentes áureos que embiste entre los pilares de coral.
+  - **Sirena de Coral**: cantoras abisales que disparan virotes de agua helada capaces de escarchar a la presa.
+  - **Mago de Medusas** *(Thrower)*: conjuradores del arrecife que arrojan medusas bioeléctricas por encima de los muros para electrocutar al objetivo.
+  - **Cazador Mantarraya** *(Saltador)*: depredadores planeadores de aletas turquesa que surcan la sala en saltos largos helando el suelo al caer.
+  - **Coloso de Coral** *(Élite)*: guardián viviente formado por arrecife carmesí y oro cuyas cargas liberan ondas de choque marinas.
+  - **Oráculo de Perlas** *(Élite)*: sacerdotisa abisal que canaliza triples abanicos criogénicos desde su corona perlada.
+  - **Leviatán Mortero** *(Élite Thrower)*: artillero abisal coronado que satura el terreno con salvas triples de medusas voltaicas.
+  - **Campeón Tritón Abisal** *(Élite Saltador · ❄️ Runa Sobrecargada)*: general marino portador de una **Runa Suprema de Hielo** en su espalda; su salto despliega un anillo helado y su caída cristaliza la sala.
+- **Jefe Titán — THALASSOS-KRAKEN, Señor de Atlántida** (`boss_thalassos`):
+  Monarca abisal de rostro cefalópodo, seis tentáculos articulados y cinco **Perlas Abisales** que orbitan su corona áurea. Empuñando el gran tridente atlante, desata dobles espirales de marea, anillos de vorágine escarchados, cortinas de perlas abisales, cargas de kraken y escuadrones de tritones.
+
 ---
 
 ### Estrato III — El Crisol del Destino *(Pisos 3-1 a 3-3)*
@@ -176,6 +206,22 @@ Ciudadela atemporal de titanio cepillado, circuitos luminiscentes de cian eléct
   - **Exoesqueleto Saltador Volt-X** *(Élite Saltador · ⚡ Runa Sobrecargada)*: prototipo experimental coronado con una **Runa Suprema de Trueno** de doble núcleo; cada salto descarga seis arcos eléctricos y al destruirse desata una tormenta de rayos de alta frecuencia.
 - **Jefe Titán — OMEGA-PRIME, Arquitecto del Nexo** (`boss_omega`):
   Inteligencia soberana suspendida sobre exo-alas de titanio y escoltada por cuatro drones holográficos de plasma. Omega-Prime no actúa por odio ni venganza, sino por cálculo frío: considera a los ocho dioses anomalías que deben ser depuradas. Combina cortinas de fuego cruzado neón, bombardeos de plasma, cargas vectoriales, espirales de sobrecarga y despliegue táctico de drones cuchilla.
+
+#### ⛩️ 3C. Santuario de la Luna Carmesí (`crimson_shrine`)
+Claustro imperial bañado por una luna perpetua color bermellón, muros lacados de templo torii con remates de oro, bosquecillos de cerezos en flor, bambú esmeralda y espejos de **Estanque Koi Espiritual**. A diferencia de todos los demás estratos, el Santuario no obedece a un único soberano: su pórtico final es custodiado por **dos bestias míticas ancestrales que se turnan al azar (`50% / 50%`)** en cada incursión — tanto en el piso `3-3` de la Campaña como en cada ciclo de la **Torre Infinita**.
+- **Peligros del entorno**: *Linternas Kitsune* destructibles que invocan orbes de fuego fatuo perseguidores (y detonan en llamas al ser destruidas) y *Sellos Shuriken* empotrados en el suelo que giran soltando ráfagas en cruz de estrellas metálicas.
+- **Legión del Santuario**:
+  - **Ronin Ashigaru**: samuráis errantes de armadura lacada y katana que cruzan los patios en estocadas relámpago.
+  - **Arquero Yumi**: tiradores de sombrero cónico *kasa* armados con arcos largos de ceremonia.
+  - **Tengu Bombardero** *(Thrower)*: espíritus alados de máscara carmesí que lanzan bombas incendiarias por encima de los muros del santuario.
+  - **Shinobi Sombra** *(Saltador)*: asesinos nocturnos que saltan desde las sombras y dispersan cuatro shurikens en anillo al aterrizar.
+  - **Shōgun Carmesí** *(Élite)*: señor feudal con casco *kabuto* de astas doradas cuya embestida parte la arena con ondas imperiales.
+  - **Onmyōji de Talismanes** *(Élite)*: hechicero de túnica marfil que recita sellos *ofuda* liberando anillos de 8 descargas eléctricas.
+  - **Gran Tengu de Tormenta** *(Élite Thrower)*: maestro alado que bombardea con triples granadas que incendian y electrifican el patio.
+  - **Kunoichi Sakura** *(Élite Saltador · 🔥 Runa Sobrecargada)*: maestra acróbata escoltada por pétalos y una **Runa Suprema de Fuego**; sus aterrizajes incendian el suelo entre ráfagas radiales.
+- **Doble Jefe Titán Aleatorio (`50% / 50%`)**:
+  - **🦁 KOMAINU-JADE, León Guardián** (`boss_jade_lion`): colosal león guardián esculpido en jade vivo y oro imperial, de melena flameante y garras esmeralda. Combina saltos parabólicos sísmicos (*Salto del Guardián* con telégrafo esmeralda en el suelo y estallido de 14–18 esquirlas de jade), rugidos imperiales, embestidas de santuario y espirales de jade.
+  - **🐉 RYŪJIN-KAZE, Dragón Imperial** (`boss_imperial_dragon`): dragón celestial oriental de escamas carmesí-oro, seis segmentos serpentinos ondulantes y una **Perla del Dragón** turquesa en órbita. Domina la cámara con alientos de perla ardiente, hélices de tifón dobles, juicios de relámpago celeste y barridos serpentinos.
 
 ---
 

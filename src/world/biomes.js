@@ -1,6 +1,6 @@
-// 6 Distinct Mythic & Cosmic Biomes across 3 Floor Tiers for "ASCENSION OF GODS"
-// Each floor tier (Piso 1, Piso 2, Piso 3) has 2 alternate realms that roll randomly
-// at the start of every run — and re-roll on every new 9-floor cycle of the Infinite Tower!
+// 10 Distinct Mythic, Cosmic & Secret Biomes across 3 Standard Floor Tiers (+ Tier 4 Secret Crucible) for "ASCENSION OF GODS"
+// Each standard floor tier (Piso 1, Piso 2, Piso 3) has 3 alternate realms (3 x 3 x 3 = 27 possible routes!)
+// that roll randomly at the start of every run — and re-roll on every new cycle of the Infinite Tower!
 // Unified flat low-poly pastel-vibrant aesthetic: crisp diamond-grid tiles,
 // beveled flat-top obstacles, bright recessed basins, and layered low-poly foliage cones.
 
@@ -111,6 +111,59 @@ export const ALL_BIOMES = [
     ],
   },
 
+  // ==================== PISO 1 (TIER 0) — OPCIÓN C: DUNAS Y PIRÁMIDES DE ANUBIS ====================
+  {
+    id: 'anubis_dunes',
+    index: 0,
+    tierIndex: 0,
+    name: 'DUNAS Y PIRÁMIDES DE ANUBIS',
+    shortName: 'Dunas de Anubis',
+    bossId: 'boss_anubis',
+    signatureTraps: ['scarab_obelisk', 'quicksand_vortex'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'scarab_obelisk'],
+    totemPalette: { stone: 0xe8c479, dark: 0x6e4722, accent: 0x38c9ff },
+    skyHex: 0x2b1e36,
+    fogHex: 0x2b1e36,
+    ambientHex: 0xfff3d9,
+    hemiGroundHex: 0xc98a47,
+    sunHex: 0xffebb8,
+    // Sun-baked pharaonic ochre sandstone tiles with lapis-turquoise diamond inlays
+    floorBase: '#e8b366',
+    floorAccent: '#dea554',
+    floorGrout: '#b57834',
+    floorDiamond: '#2889b0',
+    // Carved golden sandstone pyramid walls trimmed with lapis-turquoise band
+    wallTopHex: 0xd99b43,
+    wallSideHex: 0x9e6424,
+    wallTrimHex: 0x3cc7e8,
+    wallTop: '#d99b43',
+    wallBrick: '#9e6424',
+    wallTrim: '#3cc7e8',
+    cliffTopHex: 0xc78936,
+    cliffSideHex: 0x7a471b,
+    // Swirling golden desert quicksand basin
+    hazardLabel: 'Arenas Movedizas',
+    hazardA: '#c47c2e',
+    hazardB: '#e3a552',
+    hazardHi: 'rgba(255, 244, 198, 0.85)',
+    hazardEmissive: 0x7a4310,
+    hazardRimHex: 0xb87a35,
+    // Desert oasis palm & golden-tipped agave clusters
+    bushColor: 0x3e9e5c,
+    bushShades: [0x297546, 0x42a862, 0xd6b858],
+    enemyCountRange: [5, 7],
+    enemyPool: [
+      { id: 'desert_melee', weight: 24 },
+      { id: 'desert_archer', weight: 20 },
+      { id: 'desert_thrower', weight: 15 },
+      { id: 'desert_leaper', weight: 15 },
+      { id: 'desert_elite_melee', weight: 7 },
+      { id: 'desert_elite_archer', weight: 7 },
+      { id: 'desert_elite_thrower', weight: 6 },
+      { id: 'desert_elite_leaper', weight: 6 },
+    ],
+  },
+
   // ==================== PISO 2 (TIER 1) — OPCIÓN A: BOSQUE DE ESPORAS ÉLFICAS ====================
   {
     id: 'sporewood',
@@ -214,6 +267,59 @@ export const ALL_BIOMES = [
       { id: 'necro_elite_archer', weight: 8 },
       { id: 'necro_elite_thrower', weight: 7 },
       { id: 'necro_elite_leaper', weight: 7 },
+    ],
+  },
+
+  // ==================== PISO 2 (TIER 1) — OPCIÓN C: ABISMO DE ATLÁNTIDA ====================
+  {
+    id: 'atlantis_depths',
+    index: 1,
+    tierIndex: 1,
+    name: 'ABISMO DE ATLÁNTIDA',
+    shortName: 'Atlántida',
+    bossId: 'boss_thalassos',
+    signatureTraps: ['abyssal_pearl_turret', 'tidal_geyser'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'abyssal_pearl_turret'],
+    totemPalette: { stone: 0x62b8c9, dark: 0x1d4e66, accent: 0x63f5d0 },
+    skyHex: 0x0d283d,
+    fogHex: 0x0d283d,
+    ambientHex: 0xe6fbff,
+    hemiGroundHex: 0x2e758c,
+    sunHex: 0xebfcff,
+    // Sunken aquamarine-marble tiles inlaid with gleaming Atlantean gold diamonds
+    floorBase: '#5bb4c4',
+    floorAccent: '#4ea6b8',
+    floorGrout: '#2d768c',
+    floorDiamond: '#f2c14e',
+    // Beveled sea-jade temple walls trimmed with bioluminescent aqua foam
+    wallTopHex: 0x3b8ea5,
+    wallSideHex: 0x1e5970,
+    wallTrimHex: 0x63f5d0,
+    wallTop: '#3b8ea5',
+    wallBrick: '#1e5970',
+    wallTrim: '#63f5d0',
+    cliffTopHex: 0x2f768c,
+    cliffSideHex: 0x133b4f,
+    // Deep bioluminescent ocean trench
+    hazardLabel: 'Fosa Abisal',
+    hazardA: '#0d4e75',
+    hazardB: '#1c86ba',
+    hazardHi: 'rgba(182, 255, 250, 0.90)',
+    hazardEmissive: 0x0b4c6e,
+    hazardRimHex: 0x3b8ca3,
+    // Vibrant underwater coral reef & anemone clusters (sea-teal, coral pink, amber-gold)
+    bushColor: 0xff6b8b,
+    bushShades: [0x249ea0, 0xff6b8b, 0xffb76b],
+    enemyCountRange: [6, 8],
+    enemyPool: [
+      { id: 'atlantis_melee', weight: 21 },
+      { id: 'atlantis_archer', weight: 19 },
+      { id: 'atlantis_thrower', weight: 15 },
+      { id: 'atlantis_leaper', weight: 15 },
+      { id: 'atlantis_elite_melee', weight: 8 },
+      { id: 'atlantis_elite_archer', weight: 8 },
+      { id: 'atlantis_elite_thrower', weight: 7 },
+      { id: 'atlantis_elite_leaper', weight: 7 },
     ],
   },
 
@@ -323,6 +429,60 @@ export const ALL_BIOMES = [
     ],
   },
 
+  // ==================== PISO 3 (TIER 2) — OPCIÓN C: SANTUARIO DE LA LUNA CARMESÍ (JAPÓN MÍTICO) ====================
+  {
+    id: 'crimson_shrine',
+    index: 2,
+    tierIndex: 2,
+    name: 'SANTUARIO DE LA LUNA CARMESÍ',
+    shortName: 'Santuario Carmesí',
+    bossId: 'boss_jade_lion',
+    bossPool: ['boss_jade_lion', 'boss_imperial_dragon'],
+    signatureTraps: ['kitsune_lantern', 'shuriken_seal'],
+    waveDestructibleTraps: ['dart_totem', 'explosive_rune', 'kitsune_lantern'],
+    totemPalette: { stone: 0x3b2c38, dark: 0x241926, accent: 0xf2c14e },
+    skyHex: 0x1f1429,
+    fogHex: 0x1f1429,
+    ambientHex: 0xffeef2,
+    hemiGroundHex: 0x6b4b5c,
+    sunHex: 0xfff0d4,
+    // Moonlit warm slate-ivory temple flagstones inlaid with vermilion lacquer diamonds
+    floorBase: '#b8ad9e',
+    floorAccent: '#aca091',
+    floorGrout: '#7a6c66',
+    floorDiamond: '#c83e4d',
+    // Lacquered vermilion torii temple walls trimmed with imperial gold
+    wallTopHex: 0xb83b4a,
+    wallSideHex: 0x70202e,
+    wallTrimHex: 0xf2c14e,
+    wallTop: '#b83b4a',
+    wallBrick: '#70202e',
+    wallTrim: '#f2c14e',
+    cliffTopHex: 0x5c3e4c,
+    cliffSideHex: 0x2d1b2b,
+    // Spirit-lit twilight jade-teal Koi Pond with sakura-gold ripples
+    hazardLabel: 'Estanque Koi Espiritual',
+    hazardA: '#1d6968',
+    hazardB: '#2ea195',
+    hazardHi: 'rgba(255, 210, 224, 0.90)',
+    hazardEmissive: 0x12474a,
+    hazardRimHex: 0x8f7a6d,
+    // Fluffy Sakura cherry blossom & jade bamboo cover clusters
+    bushColor: 0xf28db2,
+    bushShades: [0x3da678, 0xf28db2, 0xffc4db],
+    enemyCountRange: [7, 10],
+    enemyPool: [
+      { id: 'japan_melee', weight: 18 },
+      { id: 'japan_archer', weight: 16 },
+      { id: 'japan_thrower', weight: 14 },
+      { id: 'japan_leaper', weight: 14 },
+      { id: 'japan_elite_melee', weight: 10 },
+      { id: 'japan_elite_caster', weight: 10 },
+      { id: 'japan_elite_thrower', weight: 9 },
+      { id: 'japan_elite_leaper', weight: 9 },
+    ],
+  },
+
   // ==================== PISO 4 (TIER 4 SECRETO) — EL CRISOL FRACTURADO ====================
   {
     id: 'unstable_crucible',
@@ -408,7 +568,7 @@ export function getBiomeById(id) {
 }
 
 /**
- * Randomly selects 1 biome for each standard Floor Tier (2 x 2 x 2 = 8 possible routes)
+ * Randomly selects 1 biome for each standard Floor Tier (3 x 3 x 3 = 27 possible routes)
  * and rolls the active Tier 4 biome at slot 3. Updates the active `BIOMES` array in-place.
  */
 export function rollRunBiomes() {
