@@ -542,6 +542,13 @@ export class BossController {
               }
             }
           }
+          if (game.combat && game.combat.turrets && game.combat.turrets.length > 0) {
+            for (const tr of game.combat.getLivingTurrets()) {
+              if (dist2D(b.x, b.z, tr.x, tr.z) <= slamR + tr.radius * 0.65) {
+                game.combat.damageTurret(tr, 2);
+              }
+            }
+          }
           const shardCount = 12 + b.phase * 2;
           const bSpd = diffSettings.bulletSpeedMult || 1;
           for (let i = 0; i < shardCount; i++) {
@@ -554,7 +561,7 @@ export class BossController {
       }
     }
 
-    // Contact damage if player or Shadow Clones touch boss directly
+    // Contact damage if player, Shadow Clones, or Celestial Turrets touch boss directly
     if (player.alive && dist2D(b.x, b.z, player.x, player.z) <= b.radius + player.radius * 0.7) {
       player.takeHit(game);
     }
@@ -562,6 +569,13 @@ export class BossController {
       for (const c of game.combat.getLivingClones()) {
         if (dist2D(b.x, b.z, c.x, c.z) <= b.radius + c.radius * 0.75) {
           game.combat.damageClone(c, 1);
+        }
+      }
+    }
+    if (game.combat && game.combat.turrets && game.combat.turrets.length > 0) {
+      for (const tr of game.combat.getLivingTurrets()) {
+        if (dist2D(b.x, b.z, tr.x, tr.z) <= b.radius + tr.radius * 0.8) {
+          game.combat.damageTurret(tr, 1);
         }
       }
     }

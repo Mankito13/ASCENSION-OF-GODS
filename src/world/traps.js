@@ -2756,22 +2756,42 @@ export class TrapManager {
   }
 
   _hurtClonesInRadius(x, z, radius, game, onHitClone = null) {
-    if (!game.combat || game.combat.clones.length === 0) return;
-    for (const c of game.combat.getLivingClones()) {
-      if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.45) {
-        game.combat.damageClone(c, 1);
-        if (c.alive && onHitClone) onHitClone(c);
+    if (!game.combat) return;
+    if (game.combat.clones.length > 0) {
+      for (const c of game.combat.getLivingClones()) {
+        if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.45) {
+          game.combat.damageClone(c, 1);
+          if (c.alive && onHitClone) onHitClone(c);
+        }
+      }
+    }
+    if (game.combat.turrets && game.combat.turrets.length > 0) {
+      for (const tr of game.combat.getLivingTurrets()) {
+        if (dist2D(x, z, tr.x, tr.z) <= radius + tr.radius * 0.55) {
+          game.combat.damageTurret(tr, 1);
+        }
       }
     }
   }
 
   _hurtClonesOnSegment(x1, z1, x2, z2, hitWidth, game) {
-    if (!game.combat || game.combat.clones.length === 0) return;
-    for (const c of game.combat.getLivingClones()) {
-      const d2 = pointToSegmentDistSq(c.x, c.z, x1, z1, x2, z2);
-      const hitR = hitWidth + c.radius * 0.75;
-      if (d2 <= hitR * hitR) {
-        game.combat.damageClone(c, 1);
+    if (!game.combat) return;
+    if (game.combat.clones.length > 0) {
+      for (const c of game.combat.getLivingClones()) {
+        const d2 = pointToSegmentDistSq(c.x, c.z, x1, z1, x2, z2);
+        const hitR = hitWidth + c.radius * 0.75;
+        if (d2 <= hitR * hitR) {
+          game.combat.damageClone(c, 1);
+        }
+      }
+    }
+    if (game.combat.turrets && game.combat.turrets.length > 0) {
+      for (const tr of game.combat.getLivingTurrets()) {
+        const d2 = pointToSegmentDistSq(tr.x, tr.z, x1, z1, x2, z2);
+        const hitR = hitWidth + tr.radius * 0.75;
+        if (d2 <= hitR * hitR) {
+          game.combat.damageTurret(tr, 1);
+        }
       }
     }
   }

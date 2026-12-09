@@ -1913,6 +1913,13 @@ export class CombatSystem {
           }
         }
       }
+      if (this.turrets && this.turrets.length > 0 && damage > 0) {
+        for (const tr of this.getLivingTurrets()) {
+          if (dist2D(x, z, tr.x, tr.z) <= radius + tr.radius * 0.85) {
+            this.damageTurret(tr, 1);
+          }
+        }
+      }
       const pet = this.game.pet;
       if (pet && pet.isTargetable() && damage > 0 && dist2D(x, z, pet.x, pet.z) <= radius + pet.radius * 0.85) {
         pet.takeHit(this.game, 1);
@@ -3716,6 +3723,13 @@ export class CombatSystem {
         if (dist2D(x, z, c.x, c.z) <= radius + c.radius * 0.7) {
           this.damageClone(c, 1);
           if (c.alive && effShock > 0 && c.applyShock) c.applyShock(effShock, {}, this.game);
+        }
+      }
+      if (this.turrets && this.turrets.length > 0) {
+        for (const tr of this.getLivingTurrets()) {
+          if (dist2D(x, z, tr.x, tr.z) <= radius + tr.radius * 0.75) {
+            this.damageTurret(tr, 1);
+          }
         }
       }
     } else if (playerPoisoned) {

@@ -631,12 +631,23 @@ export class Enemy {
         combatTarget = bestAlly;
         dist = bestAllyDist;
       }
-    } else if (game.combat && game.combat.clones.length > 0) {
-      for (const c of game.combat.getLivingClones()) {
-        const dc = dist2D(this.x, this.z, c.x, c.z);
-        if (dc < dist && dc <= 6.5) {
-          dist = dc;
-          combatTarget = c;
+    } else if (game.combat) {
+      if (game.combat.clones.length > 0) {
+        for (const c of game.combat.getLivingClones()) {
+          const dc = dist2D(this.x, this.z, c.x, c.z);
+          if (dc < dist && dc <= 6.5) {
+            dist = dc;
+            combatTarget = c;
+          }
+        }
+      }
+      if (game.combat.turrets && game.combat.turrets.length > 0) {
+        for (const tr of game.combat.getLivingTurrets()) {
+          const dtTur = dist2D(this.x, this.z, tr.x, tr.z);
+          if (dtTur < dist && dtTur <= 8.5) {
+            dist = dtTur;
+            combatTarget = tr;
+          }
         }
       }
     }
@@ -731,7 +742,7 @@ export class Enemy {
 
       if (!this.lungeHitDone) {
         const player = game.player;
-        const isAllyEnemy = target && target !== player && !target.isClone;
+        const isAllyEnemy = target && target !== player && !target.isClone && !target.isTurret;
         if (isAllyEnemy && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.45) {
           // Poisoned enemy mauls its own ally!
           this.lungeHitDone = true;
@@ -743,6 +754,9 @@ export class Enemy {
         } else if (target.isClone && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.35) {
           this.lungeHitDone = true;
           game.combat.damageClone(target, 1);
+        } else if (target.isTurret && target.alive && dist2D(this.x, this.z, target.x, target.z) <= this.radius + target.radius + 0.42) {
+          this.lungeHitDone = true;
+          game.combat.damageTurret(target, 1);
         } else if (player.alive && dist2D(this.x, this.z, player.x, player.z) <= this.radius + player.radius + 0.35) {
           this.lungeHitDone = true;
           const hitRes = player.takeHit(game);
@@ -757,12 +771,23 @@ export class Enemy {
             else if (this.def.id?.startsWith('forest_')) player.applyPoison(5.0, game);
             else if (this.def.id?.startsWith('forge_')) player.applyBurn(3.2, game);
           }
-        } else if (game.combat && game.combat.clones.length > 0) {
-          for (const c of game.combat.getLivingClones()) {
-            if (dist2D(this.x, this.z, c.x, c.z) <= this.radius + c.radius + 0.35) {
-              this.lungeHitDone = true;
-              game.combat.damageClone(c, 1);
-              break;
+        } else if (game.combat) {
+          if (game.combat.clones.length > 0) {
+            for (const c of game.combat.getLivingClones()) {
+              if (dist2D(this.x, this.z, c.x, c.z) <= this.radius + c.radius + 0.35) {
+                this.lungeHitDone = true;
+                game.combat.damageClone(c, 1);
+                break;
+              }
+            }
+          }
+          if (!this.lungeHitDone && game.combat.turrets && game.combat.turrets.length > 0) {
+            for (const tr of game.combat.getLivingTurrets()) {
+              if (dist2D(this.x, this.z, tr.x, tr.z) <= this.radius + tr.radius + 0.42) {
+                this.lungeHitDone = true;
+                game.combat.damageTurret(tr, 1);
+                break;
+              }
             }
           }
         }
@@ -1228,7 +1253,7 @@ export class Enemy {
       }
     }
 
-    // Hurt Shadow Clones caught in slam
+    // Hurt Shadow Clones & Celestial Turrets caught in slam
     if (game.combat && game.combat.clones.length > 0) {
       for (const c of game.combat.getLivingClones()) {
         if (dist2D(this.x, this.z, c.x, c.z) <= r + c.radius * 0.75) {
@@ -1239,6 +1264,13 @@ export class Enemy {
             if (effPoison > 0 && c.applyPoison) c.applyPoison(effPoison, game);
             if (effShock > 0 && c.applyShock) c.applyShock(effShock, {}, game);
           }
+        }
+      }
+    }
+    if (game.combat && game.combat.turrets && game.combat.turrets.length > 0) {
+      for (const tr of game.combat.getLivingTurrets()) {
+        if (dist2D(this.x, this.z, tr.x, tr.z) <= r + tr.radius * 0.8) {
+          game.combat.damageTurret(tr, 1);
         }
       }
     }
