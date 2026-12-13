@@ -1268,12 +1268,20 @@ export class ScreenManager {
     }
     if (footer) footer.classList.toggle('hidden', isRoaming || isCinematic);
 
-    // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Forger cinematic banners
+    // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Cinematic announcements
     if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
       this.game.hud.setVisible(isRoaming || isCinematic);
+      if (this.game.hud.overlay) {
+        this.game.hud.overlay.classList.toggle('cinematic-mode', isCinematic);
+      }
     }
 
-    // Build Panoramic 8-God Roster Tabs
+    // Keep 3D statue ready-to-buy auras & particles synced with live Essence (without breaking an active awakening cinematic!)
+    if (this.game.lobby && !this.game.awakenCinematic) {
+      this.game.lobby.syncAllGods(save, isRoaming ? this.game.player.godId : null);
+    }
+
+    // Build Panoramic 10-God Roster Tabs (locked Gods ready to awaken glow with ⚡!)
     const tabsEl = document.getElementById('lobby-god-tabs');
     if (tabsEl && !isRoaming) {
       tabsEl.innerHTML = '';
@@ -1281,13 +1289,14 @@ export class ScreenManager {
         const god = GODS_DATA[id];
         const prog = save.getGodProgress(id);
         const unlocked = save.isGodUnlocked(id);
+        const canBuyNow = !unlocked && save.canUnlockGod(id);
         const btn = document.createElement('button');
-        btn.className = `god-tab-btn ${id === this.game.lobbyInspectedGodId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'}`;
+        btn.className = `god-tab-btn ${id === this.game.lobbyInspectedGodId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'} ${canBuyNow ? 'ready-to-buy' : ''}`;
         btn.setAttribute('role', 'tab');
         const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
         btn.innerHTML = `
           <span class="god-tab-dot" style="background:${god.accentColor}"></span>
-          <span class="god-tab-name">${unlocked ? god.name : `🔒 ${god.name}`}</span>
+          <span class="god-tab-name">${unlocked ? god.name : canBuyNow ? `⚡ ${god.name}` : `🔒 ${god.name}`}</span>
           ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
         `;
         btn.addEventListener('click', () => {

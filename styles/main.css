@@ -2895,6 +2895,28 @@ kbd {
   border-color: #f4cc6e;
 }
 
+.god-tab-btn.locked-god.ready-to-buy {
+  opacity: 1;
+  border-style: solid;
+  border-color: #ffe066;
+  background: rgba(62, 54, 22, 0.92);
+  color: #fff2b2;
+  box-shadow: 0 3px 0 var(--ink), 0 0 10px rgba(255, 224, 102, 0.45);
+}
+
+.god-tab-btn.locked-god.ready-to-buy.selected {
+  background: linear-gradient(180deg, #ffe57f 0%, #f4b63d 100%);
+  color: var(--ink);
+}
+
+.hud-overlay.cinematic-mode .hud-top-left,
+.hud-overlay.cinematic-mode .hud-top-right,
+.hud-overlay.cinematic-mode .hud-bottom-bar,
+.hud-overlay.cinematic-mode .weapon-preview-card,
+.hud-overlay.cinematic-mode .interact-prompt {
+  display: none !important;
+}
+
 .god-lock-panel {
   margin-top: 8px;
   padding: 10px 12px;

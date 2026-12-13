@@ -532,7 +532,7 @@ export class CombatSystem {
   }
 
   // ==================== PLAYER WEAPON FIRING ====================
-  firePlayerWeapon(player, weapon, aimAngle, targetPos) {
+  firePlayerWeapon(player, weapon, aimAngle, targetPos, opts = null) {
     if (!weapon) return false;
 
     // Base starter weapons cost 0 mana; Lv.5 forged & chest weapons cost manaCost.
@@ -545,6 +545,29 @@ export class CombatSystem {
       player.mana -= weapon.manaCost;
     }
 
+    // Optional per-hand lateral firing origin (used by Aurelius "Furia Dual" so shots visibly emit from BOTH hands!)
+    const origX = player.x;
+    const origZ = player.z;
+    if (opts && opts.handSide) {
+      const side = opts.handSide > 0 ? 1 : -1;
+      const arena = this.game.getActiveArena ? this.game.getActiveArena() : null;
+      const fullOff = 0.68 * side;
+      let ox = origX + Math.sin(aimAngle) * fullOff;
+      let oz = origZ - Math.cos(aimAngle) * fullOff;
+      if (arena && arena.checkProjectileWallHit && arena.checkProjectileWallHit(ox, oz, 0.22)) {
+        const halfOff = 0.28 * side;
+        ox = origX + Math.sin(aimAngle) * halfOff;
+        oz = origZ - Math.cos(aimAngle) * halfOff;
+        if (arena.checkProjectileWallHit(ox, oz, 0.2)) {
+          ox = origX;
+          oz = origZ;
+        }
+      }
+      player.x = ox;
+      player.z = oz;
+    }
+
+    try {
     const totalCrit = weapon.critChance + player.godConfig.stats.critBonus + player.getCritBonus();
     const dmgMult = player.getDamageMult();
     const scaledDmg = Math.round(weapon.damage * dmgMult);
@@ -784,6 +807,10 @@ export class CombatSystem {
     }
 
     return 'weapon';
+    } finally {
+      player.x = origX;
+      player.z = origZ;
+    }
   }
 
   /**

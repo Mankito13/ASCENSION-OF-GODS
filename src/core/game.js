@@ -64,6 +64,7 @@ export class GameEngine {
     this.lobbyPrayerUsed = false; // Resets strictly upon launching a run (1 free prayer per run!)
     this.runDiscoveredWeapons = new Set(); // Ensures each weapon counts at most +1 per run in the Codex
     this.forgeCinematic = null;
+    this.awakenCinematic = null;
     this._lobbyRaycaster = new THREE.Raycaster();
     this._lobbyPointer = new THREE.Vector2();
 
@@ -250,6 +251,7 @@ export class GameEngine {
     this.lobbyPrayerUsed = false;
     this.lobbyInspectedGodId = null;
     this.forgeCinematic = null;
+    this.awakenCinematic = null;
     this.save.resetAllProgress();
     const st = this.save.data.settings;
     this.sound.setSfxVolume(st.sfxVolume);
@@ -279,6 +281,7 @@ export class GameEngine {
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
     this.forgeCinematic = null;
+    this.awakenCinematic = null;
     this.lobby.focusedGodId = null;
     this.lobby.hoveredGodId = null;
     this.lobby.syncWithSave(this.save, null);
@@ -395,6 +398,7 @@ export class GameEngine {
     this.lobby.clearGroundWeapons();
     this.lobbyPrayerUsed = false; // Launching a run recharges the 1x free Prayer for next visit!
     this.forgeCinematic = null;
+    this.awakenCinematic = null;
 
     const canEndgame = this.save.hasAnyAscendedGod();
     if (modeOverride && (modeOverride === RUN_MODES.CAMPAIGN || (modeOverride === RUN_MODES.TOWER && canEndgame))) {
@@ -2372,6 +2376,7 @@ export class GameEngine {
     this.sound.playUpgrade();
     const prog = this.save.getGodProgress(godId);
     const spot = LOBBY_GOD_SPOTS[godId];
+    const activeRoaming = this.lobbyPhase === 'roaming' ? this.player.godId : null;
 
     if (this.lobbyPhase === 'roaming' && this.player.godId === godId) {
       this.player.rebuildForProgress(prog.level, prog.weaponUpgraded, prog.ascended);
@@ -2379,17 +2384,20 @@ export class GameEngine {
       this.combat.spawnParticles(this.player.x, 1.2, this.player.z, 0xffe066, 16, 5.8, 1.05);
       this.spawnFloatingText(this.player.x, 2.35, this.player.z, `⬆ NIVEL ${prog.level}!`, 'crit');
     } else if (spot) {
-      this.lobby.syncAllGods(this.save, this.lobbyPhase === 'roaming' ? this.player.godId : null);
       this.combat.spawnShockwave(spot.x, spot.z, 2.5, 0x63e6be, 0.38);
       this.combat.spawnParticles(spot.x, 1.2, spot.z, 0xffe066, 16, 5.8, 1.05);
     }
+    // Always re-sync all statues too so ready-to-buy auras reflect updated Essence!
+    this.lobby.syncAllGods(this.save, activeRoaming);
     this.screens.renderLobby();
     return true;
   }
 
   /**
    * Awakens a locked God statue in the Pantheon Great Hall via Divine Essence (and completed task if required):
-   * strikes the stone statue with a sky lightning bolt, shatters stone dust & divine sparks, and brings the God to life!
+   * triggers a full Forge-style in-world Awakening Cinematic — if roaming, your current God walks right up
+   * before the statue; camera zooms in dramatically as the statue charges & trembles, then a massive sky bolt
+   * shatters the stone into the living God!
    */
   unlockGodInLobby(godId) {
     const def = GODS_DATA[godId];
@@ -2399,33 +2407,175 @@ export class GameEngine {
       return false;
     }
 
-    const activeRoaming = this.lobbyPhase === 'roaming' ? this.player.godId : null;
-    if (this.lobby) {
-      this.lobby.syncAllGods(this.save, activeRoaming);
-    }
-
     const boltColor = spot?.boltColor || def.auraHex || 0xffe066;
-    if (spot && this.lobby && this.state === GAME_STATES.LOBBY) {
-      this.lobby.spawnSkyBolt(spot.x, spot.z, boltColor, 1.42);
-      this.combat.spawnShockwave(spot.x, spot.z, 3.8, boltColor, 0.48);
-      this.combat.spawnShockwave(spot.x, spot.z, 2.3, 0xffe57f, 0.34);
-      // Stone-shatter debris + radiant divine sparks!
-      this.combat.spawnParticles(spot.x, 1.3, spot.z, 0x8e99a8, 18, 6.8, 1.15);
-      this.combat.spawnParticles(spot.x, 1.4, spot.z, boltColor, 24, 7.6, 1.25);
-      this.spawnFloatingText(spot.x, 2.6, spot.z, `⚡ ¡${def.name} DESPERTADO!`, 'crit');
-    }
-    this.sound.playDivineForgeBolt(true);
-    this.addShake(0.68);
-    this.showAnnouncement(`⚡ ¡${def.name} HA DESPERTADO EN EL GRAN SALÓN DEL PANTEÓN!`, 2.8);
 
-    if (this.state === GAME_STATES.SANCTUARY) {
-      const prog = this.save.getGodProgress(godId);
-      this.sanctuary.setGod(godId, prog.weaponUpgraded, prog.ascended, prog.level);
-      this.screens.renderSanctuary();
-    } else {
+    // Fallback instant unlock when triggered from Sanctuary diorama
+    if (this.state === GAME_STATES.SANCTUARY || !spot || !this.lobby) {
+      this.sound.playDivineForgeBolt(true);
+      this.addShake(0.68);
+      this.showAnnouncement(`⚡ ¡${def.name} HA DESPERTADO EN EL GRAN SALÓN DEL PANTEÓN!`, 2.8);
+      if (this.state === GAME_STATES.SANCTUARY) {
+        const prog = this.save.getGodProgress(godId);
+        this.sanctuary.setGod(godId, prog.weaponUpgraded, prog.ascended, prog.level);
+        this.screens.renderSanctuary();
+      }
+      return true;
+    }
+
+    // Enter dramatic Forge-style Awakening Cinematic inside the Pantheon Lobby!
+    const returnPhase = this.lobbyPhase === 'roaming' ? 'roaming' : 'overview';
+    const activeRoamingGodId = returnPhase === 'roaming' ? this.player.godId : null;
+
+    // Keep the target statue visually petrified until the lightning bolt shatters it mid-cinematic!
+    this.lobby.syncAllGods(this.save, activeRoamingGodId, godId);
+
+    // Compute a clean approach spot ~2.35m in front of the statue where the player's God stands to witness it!
+    const standPos = {
+      x: spot.x + Math.sin(spot.facing) * 2.35,
+      z: spot.z + Math.cos(spot.facing) * 2.35,
+    };
+    this.lobby.resolveEntityCollision(standPos, this.player.radius);
+
+    this.lobbyPhase = 'cinematic';
+    this.lobbyInspectedGodId = null;
+    this.lobby.focusedGodId = godId;
+    this.input.resetAll();
+    this.player.hidePreviews();
+
+    this.awakenCinematic = {
+      godId,
+      returnPhase,
+      activeRoamingGodId,
+      spotX: spot.x,
+      spotZ: spot.z,
+      boltColor,
+      walkStartX: this.player.x,
+      walkStartZ: this.player.z,
+      walkTargetX: standPos.x,
+      walkTargetZ: standPos.z,
+      timer: 0,
+      duration: 2.25,
+      chargeStarted: false,
+      boltFired: false,
+    };
+
+    this.sound.playTrapWarning();
+    this.screens.renderLobby();
+    return true;
+  }
+
+  _updateAwakenCinematic(dt) {
+    const ac = this.awakenCinematic;
+    if (!ac) return;
+    ac.timer += dt;
+
+    const isRoaming = ac.returnPhase === 'roaming';
+    const def = GODS_DATA[ac.godId];
+
+    // Phase 1 (0.0s -> 0.55s): If walking in the Hall, your active God walks smoothly up before the statue!
+    if (ac.timer < 0.55) {
+      if (isRoaming && this.player.model) {
+        const rawP = clamp(ac.timer / 0.55, 0, 1);
+        const ease = rawP * rawP * (3 - 2 * rawP);
+        this.player.x = ac.walkStartX + (ac.walkTargetX - ac.walkStartX) * ease;
+        this.player.z = ac.walkStartZ + (ac.walkTargetZ - ac.walkStartZ) * ease;
+        this.player.group.position.set(this.player.x, 0, this.player.z);
+
+        const lookAng = Math.atan2(ac.spotZ - this.player.z, ac.spotX - this.player.x);
+        this.player.facingAngle = lookAng;
+        this.player.model.root.rotation.y = Math.PI / 2 - lookAng;
+        const walkStep = ac.timer * 14.0;
+        this.player.model.bodyGroup.position.y = Math.abs(Math.sin(walkStep)) * 0.14;
+        this.player.model.leftLeg.rotation.x = Math.sin(walkStep) * 0.52;
+        this.player.model.rightLeg.rotation.x = -Math.sin(walkStep) * 0.52;
+      }
+      if (Math.random() < dt * 16) {
+        const a = Math.random() * Math.PI * 2;
+        this.combat.spawnParticles(
+          ac.spotX + Math.cos(a) * 1.1,
+          0.7 + Math.random() * 1.4,
+          ac.spotZ + Math.sin(a) * 1.1,
+          ac.boltColor,
+          1,
+          2.6,
+          0.8
+        );
+      }
+    } else if (!ac.boltFired && ac.timer < 0.96) {
+      // Phase 2 (0.55s -> 0.96s): Player faces the statue while divine energy surges & the stone trembles!
+      if (isRoaming && this.player.model) {
+        this.player.x = ac.walkTargetX;
+        this.player.z = ac.walkTargetZ;
+        this.player.group.position.set(this.player.x, 0, this.player.z);
+        const lookAng = Math.atan2(ac.spotZ - this.player.z, ac.spotX - this.player.x);
+        this.player.facingAngle = lookAng;
+        this.player.model.root.rotation.y = Math.PI / 2 - lookAng;
+        this.player.model.bodyGroup.position.y = 0;
+        this.player.model.leftLeg.rotation.x = 0;
+        this.player.model.rightLeg.rotation.x = 0;
+      }
+
+      if (!ac.chargeStarted) {
+        ac.chargeStarted = true;
+        this.combat.spawnShockwave(ac.spotX, ac.spotZ, 3.2, ac.boltColor, 0.38);
+        this.sound.playShieldRegen();
+      }
+      const chargeP = clamp((ac.timer - 0.55) / 0.41, 0, 1);
+      this.lobby.setStatueShake(ac.godId, 0.04 + chargeP * 0.15);
+      if (Math.random() < dt * 36) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 1.4 - chargeP * 0.8;
+        this.combat.spawnParticles(
+          ac.spotX + Math.cos(a) * r,
+          0.8 + Math.random() * 1.6,
+          ac.spotZ + Math.sin(a) * r,
+          Math.random() < 0.55 ? ac.boltColor : 0xffe57f,
+          2,
+          4.2,
+          0.95
+        );
+      }
+    }
+
+    // Phase 3 (0.96s): MASSIVE SKY LIGHTNING BOLT shatters the stone monument & awakens the living God!
+    if (!ac.boltFired && ac.timer >= 0.96) {
+      ac.boltFired = true;
+      this.lobby.setStatueShake(ac.godId, 0);
+      this.lobby.spawnSkyBolt(ac.spotX, ac.spotZ, ac.boltColor, 1.55);
+      this.sound.playDivineForgeBolt(true);
+      this.addShake(0.88);
+      this.triggerAbilityFlash();
+
+      // Shatter stone statue -> living God + re-evaluate ready-to-buy glows on all remaining statues!
+      this.lobby.syncAllGods(this.save, ac.activeRoamingGodId, null);
+      this.lobby.triggerGodCelebrate(ac.godId, 0.72);
+
+      // Dramatic stone-shatter debris + radiant divine sparks + dual shockwaves!
+      this.combat.spawnShockwave(ac.spotX, ac.spotZ, 4.8, ac.boltColor, 0.54);
+      this.combat.spawnShockwave(ac.spotX, ac.spotZ, 2.8, 0xffe57f, 0.36);
+      this.combat.spawnParticles(ac.spotX, 1.2, ac.spotZ, 0x8e99a8, 22, 7.6, 1.2);
+      this.combat.spawnParticles(ac.spotX, 1.1, ac.spotZ, 0x5c6572, 12, 6.2, 1.05);
+      this.combat.spawnParticles(ac.spotX, 1.5, ac.spotZ, ac.boltColor, 30, 8.6, 1.35);
+      this.combat.spawnParticles(ac.spotX, 1.7, ac.spotZ, 0xffffff, 16, 6.4, 1.1);
+
+      this.spawnFloatingText(ac.spotX, 2.75, ac.spotZ, `⚡ ¡${def?.name || 'DIOS'} DESPERTADO!`, 'crit');
+      this.showAnnouncement(`⚡ ¡${def?.name || 'DIOS'} HA DESPERTADO EN EL GRAN SALÓN DEL PANTEÓN!`, 3.0);
+    }
+
+    // Phase 4 (2.25s): End cinematic & return smoothly to roaming or overview (with newly awakened God focused!)
+    if (ac.timer >= ac.duration) {
+      const targetGod = ac.godId;
+      const returnPhase = ac.returnPhase;
+      this.awakenCinematic = null;
+      this.lobbyPhase = returnPhase;
+      if (returnPhase === 'overview') {
+        this.lobbyInspectedGodId = targetGod;
+        this.lobby.focusedGodId = targetGod;
+      } else {
+        this.lobby.focusedGodId = null;
+      }
       this.screens.renderLobby();
     }
-    return true;
   }
 
   // ==================== SUPREME FORGER ANVIL + SKY LIGHTNING EVOLUTION CINEMATIC ====================
@@ -3013,9 +3163,13 @@ export class GameEngine {
     this.elapsedTime += dt;
 
     if (this.lobbyPhase === 'cinematic') {
-      this._updateForgeCinematic(dt);
+      if (this.awakenCinematic) {
+        this._updateAwakenCinematic(dt);
+      } else {
+        this._updateForgeCinematic(dt);
+      }
       this.combat.update(dt);
-      this.lobby.update(dt, this, true);
+      this.lobby.update(dt, this, Boolean(this.forgeCinematic));
       this.hud.update(dt, this.player, this.lobby, [], null, null, this.getCombatSettings().label, 0, 0, 0, null);
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'cinematic' });
       this.input.consumeFrameFlags();
@@ -3111,15 +3265,38 @@ export class GameEngine {
     let targetPosZ = 18.8;
 
     if (this.lobbyPhase === 'cinematic') {
-      // Dramatic close-up framing BOTH the Supreme Forger's Anvil & our evolving God!
-      const midX = (this.lobby.forgerPos.x + this.player.x) * 0.5;
-      const midZ = (this.lobby.forgerPos.z + this.player.z) * 0.5;
-      targetLookX = midX;
-      targetLookY = 1.25;
-      targetLookZ = midZ;
-      targetPosX = midX + 2.2;
-      targetPosY = 7.4;
-      targetPosZ = midZ + 8.6;
+      if (this.awakenCinematic) {
+        const ac = this.awakenCinematic;
+        if (ac.returnPhase === 'roaming') {
+          // Dramatic Forge-style close-up framing BOTH your approaching God & the awakening Statue!
+          const midX = (ac.spotX + this.player.x) * 0.5;
+          const midZ = (ac.spotZ + this.player.z) * 0.5;
+          targetLookX = midX;
+          targetLookY = 1.25;
+          targetLookZ = midZ;
+          targetPosX = midX + 1.8;
+          targetPosY = 7.4;
+          targetPosZ = midZ + 8.6;
+        } else {
+          // Dramatic close-up zoom directly onto the awakening God Statue from panoramic overview!
+          targetLookX = ac.spotX;
+          targetLookY = 1.35;
+          targetLookZ = ac.spotZ;
+          targetPosX = ac.spotX + 1.6;
+          targetPosY = 7.2;
+          targetPosZ = ac.spotZ + 8.2;
+        }
+      } else {
+        // Dramatic close-up framing BOTH the Supreme Forger's Anvil & our evolving God!
+        const midX = (this.lobby.forgerPos.x + this.player.x) * 0.5;
+        const midZ = (this.lobby.forgerPos.z + this.player.z) * 0.5;
+        targetLookX = midX;
+        targetLookY = 1.25;
+        targetLookZ = midZ;
+        targetPosX = midX + 2.2;
+        targetPosY = 7.4;
+        targetPosZ = midZ + 8.6;
+      }
     } else if (this.lobbyPhase === 'overview') {
       if (this.lobbyInspectedGodId && LOBBY_GOD_SPOTS[this.lobbyInspectedGodId]) {
         const sp = LOBBY_GOD_SPOTS[this.lobbyInspectedGodId];

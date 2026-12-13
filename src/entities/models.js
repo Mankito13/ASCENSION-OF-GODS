@@ -1870,15 +1870,22 @@ export function createGodModel(godId, ascended = false) {
     }
   }
 
-  // Weapon pivot firmly seated on right side/hip
+  // Primary weapon pivot firmly seated on right side/hip
   const weaponPivot = new THREE.Group();
   weaponPivot.position.set(0.56, 0.74, 0.15);
   bodyGroup.add(weaponPivot);
+
+  // Secondary offhand weapon pivot (opposite hand — materialized dynamically during Aurelius "Furia Dual"!)
+  const offhandWeaponPivot = new THREE.Group();
+  offhandWeaponPivot.position.set(-0.56, 0.74, 0.15);
+  offhandWeaponPivot.visible = false;
+  bodyGroup.add(offhandWeaponPivot);
 
   return {
     root,
     bodyGroup,
     weaponPivot,
+    offhandWeaponPivot,
     leftLeg,
     rightLeg,
     auraRing,
@@ -6186,20 +6193,35 @@ function _getStoneGodMaterials() {
 /**
  * Carved Stone Statue Monument for ANY Locked God in the Pantheon Great Hall.
  * Reuses that God's exact 3D silhouette (and base weapon!) petrified into weathered marble-granite
- * atop an octagonal pedestal with a golden padlock seal & pulsing rune ring awaiting Awakening!
+ * atop an octagonal pedestal.
+ * Visual states:
+ *  - 'task_locked': quiet stone with dim seal ring
+ *  - 'task_met': stone with soft golden ring (task met / direct purchase, needs more Essence)
+ *  - 'ready_to_buy': vibrant awakening aura — glowing light pillar, dual counter-rotating rune rings,
+ *    subtle divine glow through the stone, and orbiting glowing motes in the God's distinctive color!
  */
-export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDef = null) {
+export function createLockedGodStatueMesh(
+  godId,
+  ringColor = '#ffd15c',
+  weaponDef = null,
+  readyState = 'task_locked'
+) {
   const g = new THREE.Group();
+  const godData = GODS_DATA[godId] || GODS_DATA.kronar;
+  const accentCss = godData?.accentColor || '#ffd15c';
+  const accentHex = godData?.auraHex || godData?.primaryHex || 0xffd15c;
+  const isReadyToBuy = readyState === 'ready_to_buy';
+  const isTaskMet = readyState === 'task_met';
 
   // Stepped carved octagonal stone pedestal + front golden padlock emblem
   const pedParts = [
-    { g: PRIM.cyl(8, 0.90, 1.02), c: 0x737d8b, p: [0, 0.14, 0], s: [1, 0.28, 1] },
-    { g: PRIM.cyl(8, 0.72, 0.78), c: 0x5c6572, p: [0, 0.34, 0], s: [1, 0.12, 1] },
-    // Golden seal padlock emblem on front of pedestal
-    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.21, 0.89], s: [0.24, 0.22, 0.09] },
-    { g: PRIM.torus(8, 0.032), c: 0xf2c14e, p: [0, 0.34, 0.89], s: [0.10, 0.10, 0.10] },
+    { g: PRIM.cyl(8, 0.90, 1.02), c: isReadyToBuy ? 0x85909e : 0x737d8b, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.72, 0.78), c: isReadyToBuy ? 0x6b7585 : 0x5c6572, p: [0, 0.34, 0], s: [1, 0.12, 1] },
+    // Golden seal padlock emblem on front of pedestal (glows bright gold when ready to awaken!)
+    { g: PRIM.box(), c: isReadyToBuy ? 0xffe57f : 0xf2c14e, p: [0, 0.21, 0.89], s: [0.24, 0.22, 0.09] },
+    { g: PRIM.torus(8, 0.032), c: isReadyToBuy ? 0xffe57f : 0xf2c14e, p: [0, 0.34, 0.89], s: [0.10, 0.10, 0.10] },
   ];
-  g.add(buildPartMesh(pedParts, 0.044));
+  g.add(buildPartMesh(pedParts, 0.044, false, isReadyToBuy ? accentHex : 0x000000, isReadyToBuy ? 0.14 : 0));
 
   // Petrified silhouette of the specific God + optional carved-stone starter weapon!
   const godModel = createGodModel(godId, false);
@@ -6207,6 +6229,7 @@ export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDe
   if (godModel.auraRing) godModel.auraRing.visible = false;
   if (godModel.runeOrbGroup) godModel.runeOrbGroup.visible = false;
   if (godModel.runeOrbGroup2) godModel.runeOrbGroup2.visible = false;
+  if (godModel.offhandWeaponPivot) godModel.offhandWeaponPivot.visible = false;
 
   if (weaponDef && godModel.weaponPivot) {
     const wMesh = createWeaponMesh(weaponDef.id, weaponDef.color, weaponDef.type, weaponDef.rarity);
@@ -6214,12 +6237,14 @@ export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDe
   }
 
   const mats = _getStoneGodMaterials();
+  const readyLightMat = isReadyToBuy ? createToonMat(0x8a95a6, accentHex, 0.22) : mats.light;
+  const readyDarkMat = isReadyToBuy ? createToonMat(0x5b6475, 0xffe066, 0.16) : mats.dark;
   godModel.root.traverse((obj) => {
     if (!obj.isMesh || obj.userData.isOutline) return;
     if (obj === godModel.shadowBlob || obj === godModel.auraRing) return;
     const oldMat = obj.material;
     const isDarkDetail = Boolean(obj.userData.noFlash || oldMat === EYE_MAT || oldMat === BORE_MAT);
-    obj.material = isDarkDetail ? mats.dark : mats.light;
+    obj.material = isDarkDetail ? readyDarkMat : readyLightMat;
     if (oldMat && !Array.isArray(oldMat) && !oldMat.userData?.shared) {
       oldMat.dispose();
     }
@@ -6229,11 +6254,11 @@ export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDe
   g.add(godModel.root);
 
   const sealRing = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.75, 2.75),
+    new THREE.PlaneGeometry(isReadyToBuy ? 3.05 : 2.75, isReadyToBuy ? 3.05 : 2.75),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture(ringColor),
+      map: getRuneRingTexture(isReadyToBuy ? '#ffe57f' : ringColor),
       transparent: true,
-      opacity: 0.48,
+      opacity: isReadyToBuy ? 0.88 : isTaskMet ? 0.46 : 0.34,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
@@ -6242,7 +6267,69 @@ export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDe
   sealRing.position.y = 0.05;
   g.add(sealRing);
 
+  let innerRing = null;
+  let lightPillar = null;
+  let readyOrbs = null;
+
+  if (isReadyToBuy) {
+    // Inner God-colored rune ring spinning opposite to the outer golden ring!
+    innerRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.25, 2.25),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture(accentCss),
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.065;
+    g.add(innerRing);
+
+    // Subtle translucent divine light beacon rising around the ready-to-buy statue
+    lightPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.82, 1.12, 3.6, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: accentHex,
+        transparent: true,
+        opacity: 0.19,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    lightPillar.position.y = 1.85;
+    g.add(lightPillar);
+
+    // 4 glowing floating crystals orbiting & ascending around the statue in the God's signature color + gold!
+    readyOrbs = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const orbColor = i % 2 === 0 ? accentHex : 0xffe57f;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.15, 0),
+        new THREE.MeshBasicMaterial({
+          color: orbColor,
+          transparent: true,
+          opacity: 0.92,
+        })
+      );
+      orb.position.set(Math.cos(ang) * 1.16, 0.85 + i * 0.45, Math.sin(ang) * 1.16);
+      orb.userData.baseAngle = ang;
+      orb.userData.phase = i * 1.55;
+      readyOrbs.add(orb);
+    }
+    g.add(readyOrbs);
+  }
+
   g.userData.sealRing = sealRing;
+  g.userData.innerRing = innerRing;
+  g.userData.lightPillar = lightPillar;
+  g.userData.readyOrbs = readyOrbs;
+  g.userData.readyState = readyState;
+  g.userData.accentHex = accentHex;
+  g.userData.statueRoot = godModel.root;
   return g;
 }
 
@@ -6250,7 +6337,7 @@ export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDe
  * Backward-compatible alias for sealed Alchemion statue.
  */
 export function createLockedAlchemionStatueMesh() {
-  return createLockedGodStatueMesh('alchemion', '#9e52ff', null);
+  return createLockedGodStatueMesh('alchemion', '#9e52ff', null, 'task_locked');
 }
 
 // =================================================================================================

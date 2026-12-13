@@ -113,12 +113,15 @@ export class Player {
     this.animTime = 0;
     this.walkCycle = 0;
     this.attackAnimTimer = 0;
+    this.offhandAttackAnimTimer = 0;
+    this.offhandPopTimer = 0;
     this.abilityAnimTimer = 0;
     this.alive = true;
     this.defeatAnimTimer = 0;
 
     this.model = null;
     this.weaponMesh = null;
+    this.offhandWeaponMesh = null;
 
     // Dual-Aim Ground Preview & Auto-Aim Reticle
     this.previewGroup = new THREE.Group();
@@ -532,6 +535,43 @@ export class Player {
       this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity);
       this.model.weaponPivot.add(this.weaponMesh);
     }
+    this._refreshOffhandWeaponVisual();
+  }
+
+  /**
+   * Materializes a matching twin copy of the currently equipped weapon in Aurelius's opposite hand
+   * while "Furia Dual" is active (automatically updates if the player swaps weapons mid-ability!).
+   */
+  _refreshOffhandWeaponVisual() {
+    if (!this.model?.offhandWeaponPivot) return;
+    const pivot = this.model.offhandWeaponPivot;
+    while (pivot.children.length > 0) {
+      pivot.remove(pivot.children[0]);
+    }
+    this.offhandWeaponMesh = null;
+
+    const w = this.getActiveWeapon();
+    const shouldShow = this.godId === 'aurelius' && this.dualWieldTimer > 0 && Boolean(w);
+    pivot.visible = shouldShow;
+    if (!shouldShow) return;
+
+    const mesh = createWeaponMesh(w.id, w.color, w.type, w.rarity);
+    // Luminous summoning halo ring around the offhand grip so Furia Dual reads unmistakably at a glance!
+    const glowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.044, 6, 14),
+      new THREE.MeshBasicMaterial({
+        color: this.ascended ? 0xffe57f : 0x62b4ff,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    glowRing.position.set(0, 0.04, 0.28);
+    glowRing.userData.isOffhandRing = true;
+    pivot.add(mesh, glowRing);
+    pivot.userData.glowRing = glowRing;
+    this.offhandWeaponMesh = mesh;
   }
 
   getActiveWeapon() {
@@ -1059,15 +1099,24 @@ export class Player {
           0.78
         );
       }
-      if (this.dualWieldTimer === 0 && this.godId === 'aurelius' && this.ascended) {
-        const gained = this.healShield(1);
-        game.sound.playShieldRegen();
-        game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.30);
-        game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
+      if (this.dualWieldTimer === 0) {
+        // Dismiss Aurelius's materialized offhand weapon cleanly with a burst at the opposite hand!
+        this._refreshOffhandWeaponVisual();
+        const offX = this.x - Math.sin(this.facingAngle) * 0.56;
+        const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
+        game.combat.spawnParticles(offX, 0.95, offZ, this.ascended ? 0xffe57f : 0x62b4ff, 8, 3.8, 0.85);
+        if (this.godId === 'aurelius' && this.ascended) {
+          const gained = this.healShield(1);
+          game.sound.playShieldRegen();
+          game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.30);
+          game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
+        }
       }
     }
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+    if (this.offhandAttackAnimTimer > 0) this.offhandAttackAnimTimer = Math.max(0, this.offhandAttackAnimTimer - dt);
+    if (this.offhandPopTimer > 0) this.offhandPopTimer = Math.max(0, this.offhandPopTimer - dt);
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
 
     // Unified 4 Elemental Status Timers & DoT Ticks
@@ -1384,26 +1433,38 @@ export class Player {
     // Attack Trigger: BLOCKED while Frozen; ALLOWED while Rooted!
     const fireWeapon = this.getActiveWeapon();
     if (!isFrozen && !this.leapState && !this.dashState && input.isFiring(fireWeapon) && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
-      const fireResult = game.combat.firePlayerWeapon(this, fireWeapon, this.aimAngle, this.aimTargetPos);
+      const dualActive = this.dualWieldTimer > 0;
+      const latX = Math.sin(this.aimAngle) * 0.68;
+      const latZ = -Math.cos(this.aimAngle) * 0.68;
+      const primaryTarget = dualActive
+        ? { x: this.aimTargetPos.x + latX * 0.85, z: this.aimTargetPos.z + latZ * 0.85 }
+        : this.aimTargetPos;
+      const fireResult = game.combat.firePlayerWeapon(
+        this,
+        fireWeapon,
+        this.aimAngle,
+        primaryTarget,
+        dualActive ? { handSide: 1 } : null
+      );
       if (fireResult === 'weapon') {
-        // Aurelius "Furia Dual": immediately unleashes a synchronized 2nd twin strike/shot of ANY equipped weapon at 0 extra Mana!
-        if (this.dualWieldTimer > 0) {
+        const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
+        // Aurelius "Furia Dual": immediately unleashes a synchronized 2nd twin strike/shot from his opposite hand at 0 extra Mana!
+        if (dualActive) {
           const isMeleeW = fireWeapon.type === 'melee_cone' || fireWeapon.type === 'melee_fan';
-          const twinAngle = this.aimAngle + (isMeleeW ? -0.14 : 0.055);
-          const perpX = -Math.sin(this.aimAngle);
-          const perpZ = Math.cos(this.aimAngle);
+          const twinAngle = this.aimAngle + (isMeleeW ? -0.12 : 0.0);
           const twinTarget = {
-            x: this.aimTargetPos.x + perpX * 0.72,
-            z: this.aimTargetPos.z + perpZ * 0.72,
+            x: this.aimTargetPos.x - latX * 0.85,
+            z: this.aimTargetPos.z - latZ * 0.85,
           };
           const freeTwinWeapon = { ...fireWeapon, manaCost: 0 };
-          game.combat.firePlayerWeapon(this, freeTwinWeapon, twinAngle, twinTarget);
-          // Ascended Aurelius ("Campeón del Panteón ★"): emits an extra piercing golden solar wave on every dual attack!
+          game.combat.firePlayerWeapon(this, freeTwinWeapon, twinAngle, twinTarget, { handSide: -1 });
+          this.offhandAttackAnimTimer = Math.min(0.2, cd * 0.55);
+          // Ascended Aurelius ("Campeón del Panteón ★"): emits an extra piercing golden solar wave down the center on every dual attack!
           if (this.ascended) {
             const solarDmg = Math.max(12, Math.round(16 * this.getDamageMult()));
             game.combat.spawnProjectile({
-              x: this.x + Math.cos(this.aimAngle) * 0.75,
-              z: this.z + Math.sin(this.aimAngle) * 0.75,
+              x: this.x + Math.cos(this.aimAngle) * 0.78,
+              z: this.z + Math.sin(this.aimAngle) * 0.78,
               vx: Math.cos(this.aimAngle) * 25.0,
               vz: Math.sin(this.aimAngle) * 25.0,
               damage: solarDmg,
@@ -1418,7 +1479,6 @@ export class Player {
             });
           }
         }
-        const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
         this.slotCooldowns[this.activeSlot] = cd;
         this.slotMaxCooldowns[this.activeSlot] = cd;
         this.attackAnimTimer = Math.min(0.2, cd * 0.55);
@@ -2136,13 +2196,18 @@ export class Player {
       this.hasActiveTurrets = true;
       game.sound.playUpgrade?.();
     } else if (this.godId === 'aurelius') {
-      // Furia Dual: temporarily doubles all strikes/shots of ANY equipped weapon at 0 extra Mana!
+      // Furia Dual: materializes a twin copy of the equipped weapon in Aurelius's opposite hand & doubles all attacks at 0 extra Mana!
       const dur = st.dualDuration || 4.5;
       this.dualWieldMaxDuration = dur;
       this.dualWieldTimer = dur;
+      this.offhandPopTimer = 0.26;
       this._dualParticleAccum = 0;
+      this._refreshOffhandWeaponVisual();
+      const offX = this.x - Math.sin(this.facingAngle) * 0.56;
+      const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
       game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.7, 0xffe066, 0.36);
       game.combat.spawnShockwave(this.x, this.z, 2.0, 0x62b4ff, 0.28);
+      game.combat.spawnParticles(offX, 1.0, offZ, 0xffe57f, 12, 4.8, 1.0);
       game.combat.spawnParticles(this.x, 1.15, this.z, this.ascended ? 0xffe57f : 0x62b4ff, 18, 6.2, 1.1);
       game.spawnFloatingText(
         this.x,
@@ -2307,20 +2372,57 @@ export class Player {
       }
     }
 
-    // Attack recoil / swing animation
+    // Attack recoil / swing animation (primary hand) + wider outstretched dual-wield stance during Furia Dual!
+    const activeW = this.getActiveWeapon();
+    const dualStance = this.dualWieldTimer > 0;
+    const baseHandX = dualStance ? 0.68 : 0.56;
+    const baseHandZ = dualStance ? 0.34 : 0.15;
+    this.model.weaponPivot.position.x = baseHandX;
     if (this.attackAnimTimer > 0) {
       const p = this.attackAnimTimer / 0.18;
-      const w = this.getActiveWeapon();
-      if (w && (w.type === 'melee_cone' || w.type === 'melee_fan')) {
+      if (activeW && (activeW.type === 'melee_cone' || activeW.type === 'melee_fan')) {
         this.model.weaponPivot.rotation.y = (p - 0.5) * 2.2;
-        this.model.weaponPivot.position.z = 0.35;
+        this.model.weaponPivot.position.z = baseHandZ + 0.2;
       } else {
-        this.model.weaponPivot.position.z = 0.15 - p * 0.28;
+        this.model.weaponPivot.position.z = baseHandZ - p * 0.24;
         this.model.weaponPivot.rotation.y = 0;
       }
     } else {
-      this.model.weaponPivot.position.z = 0.15;
+      this.model.weaponPivot.position.z = baseHandZ;
       this.model.weaponPivot.rotation.y = 0;
+    }
+
+    // Aurelius "Furia Dual" offhand weapon animation (pop-in scale, mirrored recoil/swing & luminous grip halo!)
+    if (this.model.offhandWeaponPivot && this.model.offhandWeaponPivot.visible) {
+      const op = this.model.offhandWeaponPivot;
+      op.position.x = -baseHandX;
+      if (this.offhandPopTimer > 0) {
+        const t = 1 - this.offhandPopTimer / 0.26;
+        const sc = 0.35 + 0.85 * Math.sin(Math.min(1, t) * Math.PI * 0.65) + 0.15 * t;
+        op.scale.setScalar(Math.min(1.18, sc));
+      } else {
+        op.scale.setScalar(1.0);
+      }
+
+      if (this.offhandAttackAnimTimer > 0) {
+        const p = this.offhandAttackAnimTimer / 0.18;
+        if (activeW && (activeW.type === 'melee_cone' || activeW.type === 'melee_fan')) {
+          op.rotation.y = -(p - 0.5) * 2.2;
+          op.position.z = baseHandZ + 0.2;
+        } else {
+          op.position.z = baseHandZ - p * 0.24;
+          op.rotation.y = 0;
+        }
+      } else {
+        op.position.z = baseHandZ;
+        op.rotation.y = 0;
+      }
+
+      if (op.userData.glowRing) {
+        op.userData.glowRing.rotation.z += dt * 5.2;
+        const gp = 0.94 + Math.sin(this.animTime * 9.0) * 0.12;
+        op.userData.glowRing.scale.setScalar(gp);
+      }
     }
 
     // Ability-ready glowing aura at feet (also glows rapidly while Aurelius Furia Dual is active!)

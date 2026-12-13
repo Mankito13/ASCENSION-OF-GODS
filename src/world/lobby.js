@@ -1647,16 +1647,22 @@ export class PantheonLobby {
     }
   }
 
-  syncAllGods(save, activeRoamingGodId = null) {
+  syncAllGods(save, activeRoamingGodId = null, keepStatueGodId = null) {
     this.raycastMeshes.length = 0;
 
     for (const godId of GOD_IDS) {
       const spot = LOBBY_GOD_SPOTS[godId];
       if (!spot) continue;
-      const unlocked = save.isGodUnlocked(godId);
-      const unlockSt = save.getGodUnlockStatus ? save.getGodUnlockStatus(godId) : { taskMet: true };
+      const forceStatue = keepStatueGodId === godId;
+      const unlocked = !forceStatue && save.isGodUnlocked(godId);
+      const unlockSt = save.getGodUnlockStatus ? save.getGodUnlockStatus(godId) : { taskMet: true, canPurchase: false };
+      const readyState = forceStatue || unlockSt.canPurchase
+        ? 'ready_to_buy'
+        : unlockSt.taskMet
+        ? 'task_met'
+        : 'task_locked';
       const prog = save.getGodProgress(godId);
-      const stateKey = `${unlocked ? 'U' : unlockSt.taskMet ? 'LR' : 'LT'}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
+      const stateKey = `${unlocked ? 'U' : readyState}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
 
       let entry = this.godNpcs.get(godId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -1671,8 +1677,15 @@ export class PantheonLobby {
         let model = null;
         if (!unlocked) {
           const baseW = getStarterWeapon(godId, false);
-          const sealCol = unlockSt.taskMet ? '#ffd15c' : godId === 'alchemion' ? '#9e52ff' : '#8ea0b8';
-          const statue = createLockedGodStatueMesh(godId, sealCol, baseW);
+          const sealCol =
+            readyState === 'ready_to_buy'
+              ? '#ffe57f'
+              : readyState === 'task_met'
+              ? '#ffd15c'
+              : godId === 'alchemion'
+              ? '#9e52ff'
+              : '#8ea0b8';
+          const statue = createLockedGodStatueMesh(godId, sealCol, baseW, readyState);
           statue.rotation.y = spot.facing;
           wrap.add(statue);
           model = { group: statue, root: statue, lockedStatue: true };
@@ -1693,9 +1706,11 @@ export class PantheonLobby {
         const hoverRing = new THREE.Mesh(
           new THREE.PlaneGeometry(2.5, 2.5),
           new THREE.MeshBasicMaterial({
-            map: getRuneRingTexture(unlocked ? '#ffd15c' : unlockSt.taskMet ? '#ffd15c' : '#9e52ff'),
+            map: getRuneRingTexture(
+              unlocked ? '#ffd15c' : readyState === 'ready_to_buy' ? '#ffe57f' : readyState === 'task_met' ? '#ffd15c' : '#9e52ff'
+            ),
             transparent: true,
-            opacity: 0.25,
+            opacity: readyState === 'ready_to_buy' && !unlocked ? 0.42 : 0.25,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
           })
@@ -1723,6 +1738,12 @@ export class PantheonLobby {
           hitMesh,
           stateKey,
           unlocked,
+          readyState,
+          readyToBuy: !unlocked && readyState === 'ready_to_buy',
+          accentHex: GODS_DATA[godId]?.auraHex || GODS_DATA[godId]?.primaryHex || 0xffd15c,
+          particleTimer: (GOD_IDS.indexOf(godId) % 5) * 0.09,
+          shakeIntensity: 0,
+          awakenCelebrateTimer: 0,
           phase: GOD_IDS.indexOf(godId) * 0.85,
         };
         this.godNpcs.set(godId, entry);
@@ -1738,11 +1759,26 @@ export class PantheonLobby {
 
     // Companion props in the Hall only materialize once their master God has been awakened!
     if (this.nyxClone?.root) {
-      this.nyxClone.root.visible = save.isGodUnlocked('nyxario');
+      this.nyxClone.root.visible = keepStatueGodId !== 'nyxario' && save.isGodUnlocked('nyxario');
     }
     if (this.hefaestionPropTurret?.root) {
-      this.hefaestionPropTurret.root.visible = save.isGodUnlocked('hefaestion');
+      this.hefaestionPropTurret.root.visible = keepStatueGodId !== 'hefaestion' && save.isGodUnlocked('hefaestion');
     }
+  }
+
+  setStatueShake(godId, intensity = 0) {
+    const entry = this.godNpcs.get(godId);
+    if (!entry) return;
+    entry.shakeIntensity = intensity;
+    if (intensity <= 0 && entry.model?.group?.userData?.statueRoot) {
+      entry.model.group.userData.statueRoot.position.x = 0;
+      entry.model.group.userData.statueRoot.position.z = 0;
+    }
+  }
+
+  triggerGodCelebrate(godId, duration = 0.72) {
+    const entry = this.godNpcs.get(godId);
+    if (entry) entry.awakenCelebrateTimer = duration;
   }
 
   syncPrayerStatue(save) {
@@ -2169,23 +2205,74 @@ export class PantheonLobby {
       }
     }
 
-    // 6) Animate all visible God NPCs in their Pantheon spots
+    // 6) Animate all visible God NPCs & Statues in their Pantheon spots
     for (const entry of this.godNpcs.values()) {
       if (!entry.group.visible) continue;
       const isHovered = this.hoveredGodId === entry.id || this.focusedGodId === entry.id;
       if (entry.hoverRing) {
-        entry.hoverRing.rotation.z = t * (isHovered ? 1.8 : 0.45);
-        entry.hoverRing.material.opacity = isHovered ? 0.92 : 0.26;
-        const sc = isHovered ? 1.15 + Math.sin(t * 6) * 0.06 : 1.0;
+        entry.hoverRing.rotation.z = t * (isHovered ? 1.8 : entry.readyToBuy ? 0.95 : 0.45);
+        entry.hoverRing.material.opacity = isHovered ? 0.92 : entry.readyToBuy ? 0.56 : 0.26;
+        const sc = isHovered
+          ? 1.15 + Math.sin(t * 6) * 0.06
+          : entry.readyToBuy
+          ? 1.04 + Math.sin(t * 4.2 + entry.phase) * 0.06
+          : 1.0;
         entry.hoverRing.scale.setScalar(sc);
       }
       if (entry.model.lockedStatue) {
-        if (entry.model.group.userData.sealRing) {
-          entry.model.group.userData.sealRing.rotation.z = -t * 0.55;
+        const su = entry.model.group.userData || {};
+        if (su.sealRing) {
+          su.sealRing.rotation.z = -t * (entry.readyToBuy ? 1.15 : 0.55);
+        }
+        if (su.innerRing) {
+          su.innerRing.rotation.z = t * 1.48;
+          const isc = 0.96 + Math.sin(t * 4.6 + entry.phase) * 0.06;
+          su.innerRing.scale.setScalar(isc);
+        }
+        if (su.lightPillar) {
+          su.lightPillar.material.opacity = 0.14 + Math.sin(t * 3.8 + entry.phase) * 0.07;
+          const psc = 0.96 + Math.sin(t * 3.0 + entry.phase) * 0.05;
+          su.lightPillar.scale.set(psc, 1.0, psc);
+        }
+        if (su.readyOrbs) {
+          su.readyOrbs.rotation.y = t * 1.65;
+          for (const orb of su.readyOrbs.children) {
+            const ph = orb.userData.phase || 0;
+            const cycle = ((t * 0.62 + ph * 0.2) % 1.0);
+            orb.position.y = 0.55 + cycle * 2.35;
+            const fade = Math.sin(cycle * Math.PI);
+            orb.scale.setScalar(0.55 + fade * 0.65);
+            orb.rotation.y = t * 3.2;
+            orb.rotation.x = t * 2.1;
+          }
+        }
+        // Distinctive rising divine sparkles on statues that are READY TO PURCHASE RIGHT NOW!
+        if (entry.readyToBuy && game?.combat && !isForgerCinematic) {
+          entry.particleTimer -= dt;
+          if (entry.particleTimer <= 0) {
+            entry.particleTimer = 0.26 + Math.random() * 0.14;
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 0.55 + Math.random() * 0.55;
+            const px = entry.spot.x + Math.cos(ang) * rad;
+            const pz = entry.spot.z + Math.sin(ang) * rad;
+            const col = Math.random() < 0.68 ? entry.accentHex : 0xffe57f;
+            game.combat.spawnParticles(px, 0.55 + Math.random() * 0.65, pz, col, 1, 1.5, 0.72);
+          }
+        }
+        // Pre-lightning tension tremor during Awakening Cinematic!
+        if (entry.shakeIntensity > 0 && su.statueRoot) {
+          su.statueRoot.position.x = (Math.random() - 0.5) * entry.shakeIntensity;
+          su.statueRoot.position.z = (Math.random() - 0.5) * entry.shakeIntensity;
         }
       } else {
+        let celebArcY = 0;
+        if (entry.awakenCelebrateTimer > 0) {
+          entry.awakenCelebrateTimer = Math.max(0, entry.awakenCelebrateTimer - dt);
+          const p = 1 - entry.awakenCelebrateTimer / 0.72;
+          celebArcY = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+        }
         if (entry.model.bodyGroup) {
-          entry.model.bodyGroup.position.y = Math.sin(t * 2.6 + entry.phase) * 0.045;
+          entry.model.bodyGroup.position.y = celebArcY + Math.sin(t * 2.6 + entry.phase) * 0.045;
         }
         if (entry.model.ascendedHalo) {
           entry.model.ascendedHalo.rotation.z = t * 1.4;
