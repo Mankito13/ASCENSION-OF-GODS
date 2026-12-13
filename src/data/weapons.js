@@ -27,6 +27,56 @@ export const WEAPON_TYPE_ORDER = Object.keys(WEAPON_TYPE_INFO);
 
 
 export const STARTER_WEAPONS = {
+  aurelius: {
+    base: {
+      id: 'starter_aurelius',
+      name: 'Espada-Bláster del Alba',
+      rarity: 'starter',
+      isStarter: true,
+      type: 'projectile',
+      damage: 21,
+      fireRate: 2.35, // 0.43s
+      manaCost: 0,
+      critChance: 0.16,
+      critMult: 1.85,
+      range: 15.5,
+      speed: 23.0,
+      projectileSize: 0.25,
+      pierce: 0,
+      recoil: 0.04,
+      color: 0x62b4ff,
+      trailColor: 0xffe57f,
+      previewShape: 'line',
+      specialEffect: 'Arma inicial equilibrada (0 ✦). Dispara proyectiles solares rápidos y precisos; letal con Furia Dual.',
+      critEffect: { kind: 'dawn_flash', targetType: 'melee', bonusMult: 1.2 },
+    },
+    upgraded: {
+      id: 'starter_aurelius_lv5',
+      name: 'Hoja Solar +★',
+      rarity: 'legendary',
+      isStarter: true,
+      isUpgraded: true,
+      type: 'spread',
+      damage: 25,
+      pellets: 2,
+      spreadDeg: 10,
+      fireRate: 2.55, // 0.39s
+      manaCost: 3,
+      critChance: 0.25,
+      critMult: 2.0,
+      range: 17.5,
+      speed: 25.5,
+      projectileSize: 0.28,
+      pierce: 1,
+      recoil: 0.07,
+      color: 0xffe066,
+      trailColor: 0xfff5c2,
+      previewShape: 'line',
+      specialEffect: 'Nv.5 (3 ✦): Lanza 2 arcos solares gemelos perforantes con alto crítico; arrasa durante Furia Dual.',
+      critEffect: { kind: 'dawn_flash', targetType: 'boss', bonusMult: 1.32 },
+    },
+  },
+
   kronar: {
     base: {
       id: 'starter_kronar',

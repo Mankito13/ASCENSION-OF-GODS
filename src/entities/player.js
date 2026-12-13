@@ -81,6 +81,10 @@ export class Player {
     this.alchemionAimHolding = false;
     this.hasActiveTurrets = false;
     this.hefaestionAimHolding = false;
+    this.dualWieldTimer = 0;
+    this.dualWieldMaxDuration = 4.5;
+    this.aureliusTemperTimer = 0;
+    this._dualParticleAccum = 0;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
     this.burnTimer = 0;
@@ -272,6 +276,10 @@ export class Player {
     this.alchemionAimHolding = false;
     this.hasActiveTurrets = false;
     this.hefaestionAimHolding = false;
+    this.dualWieldTimer = 0;
+    this.dualWieldMaxDuration = st.dualDuration || 4.5;
+    this.aureliusTemperTimer = 0;
+    this._dualParticleAccum = 0;
     this.shockWardHasteTimer = 0;
     this.petHasteTimer = 0;
     this.phoenixUsed = false;
@@ -330,6 +338,9 @@ export class Player {
     this.mana = st.mana;
     this.abilityMaxCooldown = st.abilityCd;
     this.abilityCooldown = 0;
+    this.dualWieldTimer = 0;
+    this.dualWieldMaxDuration = st.dualDuration || 4.5;
+    this.aureliusTemperTimer = 0;
 
     // Upgrade starter weapon slot in place if still equipped, preserving any Prayer Statue weapon in the other slot!
     const newStarter = getStarterWeapon(this.godId, this.weaponUpgraded);
@@ -732,6 +743,7 @@ export class Player {
           if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
           game.spawnFloatingText(this.x, 2.05, this.z, '☠️ ¡ESCUDO ROTO!', 'heal');
           this._triggerFrostWardNova(game);
+          this._triggerAureliusTemplanza(game);
         } else {
           game.sound.playShieldDamage();
           game.spawnFloatingText(this.x, 1.95, this.z, '☠️ -1 ESCUDO', 'heal');
@@ -758,6 +770,7 @@ export class Player {
         if (game.triggerShieldBreakFlash) game.triggerShieldBreakFlash();
         game.spawnFloatingText(this.x, 2.05, this.z, '🔥 ¡ESCUDO ROTO!', 'player-dmg');
         this._triggerFrostWardNova(game);
+        this._triggerAureliusTemplanza(game);
       } else {
         game.sound.playShieldDamage();
         game.spawnFloatingText(this.x, 1.95, this.z, '🔥 -1 ESCUDO', 'player-dmg');
@@ -783,6 +796,21 @@ export class Player {
       return { type: 'dead' };
     }
     return { type: 'hp' };
+  }
+
+  /**
+   * Aurelius Passive: Templanza del Novato — whenever Shield breaks to 0, grants +0.4s extra invulnerability
+   * and +15% movement speed for 2.0s!
+   */
+  _triggerAureliusTemplanza(game) {
+    if (this.godId !== 'aurelius') return;
+    this.invulnTimer = Math.max(this.invulnTimer + 0.4, 0.4);
+    this.aureliusTemperTimer = Math.max(this.aureliusTemperTimer, 2.0);
+    if (game) {
+      game.combat.spawnShockwave(this.x, this.z, 2.5, 0x62b4ff, 0.30);
+      game.combat.spawnParticles(this.x, 1.05, this.z, 0xffe066, 10, 5.0, 0.95);
+      game.spawnFloatingText(this.x, 2.35, this.z, '⚔️ TEMPLANZA (+VEL)', 'info');
+    }
   }
 
   /**
@@ -847,6 +875,12 @@ export class Player {
     let spd = this.godConfig.stats.speed;
     if (this.godId === 'zephyrion' && (inBush || this.zephyrBoostTimer > 0)) {
       spd *= 1.28;
+    }
+    if (this.aureliusTemperTimer > 0) {
+      spd *= 1.15;
+    }
+    if (this.dualWieldTimer > 0 && this.godConfig?.abilityUpgraded) {
+      spd *= 1.10;
     }
     if (this.hasActiveClones) {
       spd *= 1.12;
@@ -936,6 +970,7 @@ export class Player {
         game.combat.spawnShockwave(this.x, this.z, 2.8, 0x4cc9f0, 0.34);
         game.combat.spawnParticles(this.x, 1.0, this.z, 0x72efdd, 16, 6.8, 1.15);
         this._triggerFrostWardNova(game);
+        this._triggerAureliusTemplanza(game);
       } else {
         game.sound.playShieldDamage();
         game.addShake(0.32);
@@ -1008,6 +1043,29 @@ export class Player {
     if (this.shockWardHasteTimer > 0) this.shockWardHasteTimer = Math.max(0, this.shockWardHasteTimer - dt);
     if (this.petHasteTimer > 0) this.petHasteTimer = Math.max(0, this.petHasteTimer - dt);
     if (this.wardNoticeCd > 0) this.wardNoticeCd = Math.max(0, this.wardNoticeCd - dt);
+    if (this.aureliusTemperTimer > 0) this.aureliusTemperTimer = Math.max(0, this.aureliusTemperTimer - dt);
+    if (this.dualWieldTimer > 0) {
+      this.dualWieldTimer = Math.max(0, this.dualWieldTimer - dt);
+      this._dualParticleAccum += dt;
+      if (this._dualParticleAccum >= 0.16) {
+        this._dualParticleAccum = 0;
+        game.combat.spawnParticles(
+          this.x + (Math.random() - 0.5) * 0.7,
+          0.95,
+          this.z + (Math.random() - 0.5) * 0.7,
+          this.ascended ? 0xffe57f : 0x62b4ff,
+          2,
+          2.6,
+          0.78
+        );
+      }
+      if (this.dualWieldTimer === 0 && this.godId === 'aurelius' && this.ascended) {
+        const gained = this.healShield(1);
+        game.sound.playShieldRegen();
+        game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.30);
+        game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
+      }
+    }
     if (this.slowTimer > 0) this.slowTimer -= dt;
     if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
     if (this.abilityAnimTimer > 0) this.abilityAnimTimer -= dt;
@@ -1328,6 +1386,38 @@ export class Player {
     if (!isFrozen && !this.leapState && !this.dashState && input.isFiring(fireWeapon) && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
       const fireResult = game.combat.firePlayerWeapon(this, fireWeapon, this.aimAngle, this.aimTargetPos);
       if (fireResult === 'weapon') {
+        // Aurelius "Furia Dual": immediately unleashes a synchronized 2nd twin strike/shot of ANY equipped weapon at 0 extra Mana!
+        if (this.dualWieldTimer > 0) {
+          const isMeleeW = fireWeapon.type === 'melee_cone' || fireWeapon.type === 'melee_fan';
+          const twinAngle = this.aimAngle + (isMeleeW ? -0.14 : 0.055);
+          const perpX = -Math.sin(this.aimAngle);
+          const perpZ = Math.cos(this.aimAngle);
+          const twinTarget = {
+            x: this.aimTargetPos.x + perpX * 0.72,
+            z: this.aimTargetPos.z + perpZ * 0.72,
+          };
+          const freeTwinWeapon = { ...fireWeapon, manaCost: 0 };
+          game.combat.firePlayerWeapon(this, freeTwinWeapon, twinAngle, twinTarget);
+          // Ascended Aurelius ("Campeón del Panteón ★"): emits an extra piercing golden solar wave on every dual attack!
+          if (this.ascended) {
+            const solarDmg = Math.max(12, Math.round(16 * this.getDamageMult()));
+            game.combat.spawnProjectile({
+              x: this.x + Math.cos(this.aimAngle) * 0.75,
+              z: this.z + Math.sin(this.aimAngle) * 0.75,
+              vx: Math.cos(this.aimAngle) * 25.0,
+              vz: Math.sin(this.aimAngle) * 25.0,
+              damage: solarDmg,
+              critChance: 0.28 + this.godConfig.stats.critBonus + this.getCritBonus(),
+              critMult: 1.9,
+              radius: 0.30,
+              life: 0.72,
+              pierce: 1,
+              color: 0xffe57f,
+              fromPlayer: true,
+              friendlyFire: (this.poisonTimer || 0) > 0,
+            });
+          }
+        }
         const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
         this.slotCooldowns[this.activeSlot] = cd;
         this.slotMaxCooldowns[this.activeSlot] = cd;
@@ -1589,6 +1679,16 @@ export class Player {
         targetZ: this.z,
         radius: st.treeRadius || 4.8,
         color: this.ascended ? 0xffe57f : 0x63e6be,
+      };
+    }
+    if (this.godId === 'aurelius') {
+      return {
+        shape: 'circle',
+        angle,
+        targetX: this.x,
+        targetZ: this.z,
+        radius: 2.35,
+        color: this.ascended ? 0xffe57f : 0x62b4ff,
       };
     }
     // Nyxario (self-summon clones)
@@ -2035,6 +2135,24 @@ export class Player {
       });
       this.hasActiveTurrets = true;
       game.sound.playUpgrade?.();
+    } else if (this.godId === 'aurelius') {
+      // Furia Dual: temporarily doubles all strikes/shots of ANY equipped weapon at 0 extra Mana!
+      const dur = st.dualDuration || 4.5;
+      this.dualWieldMaxDuration = dur;
+      this.dualWieldTimer = dur;
+      this._dualParticleAccum = 0;
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.7, 0xffe066, 0.36);
+      game.combat.spawnShockwave(this.x, this.z, 2.0, 0x62b4ff, 0.28);
+      game.combat.spawnParticles(this.x, 1.15, this.z, this.ascended ? 0xffe57f : 0x62b4ff, 18, 6.2, 1.1);
+      game.spawnFloatingText(
+        this.x,
+        2.35,
+        this.z,
+        this.ascended ? '⚔️👑 ¡FURIA DUAL SUPREMA!' : '⚔️ ¡FURIA DUAL!',
+        'crit'
+      );
+      game.sound.playUpgrade?.();
+      game.addShake(this.ascended ? 0.34 : 0.22);
     }
   }
 
@@ -2205,10 +2323,15 @@ export class Player {
       this.model.weaponPivot.rotation.y = 0;
     }
 
-    // Ability-ready glowing aura at feet
+    // Ability-ready glowing aura at feet (also glows rapidly while Aurelius Furia Dual is active!)
     const ready = this.isAbilityReady();
-    this.model.auraRing.visible = ready;
-    if (ready) {
+    const dualActive = this.dualWieldTimer > 0;
+    this.model.auraRing.visible = ready || dualActive;
+    if (dualActive) {
+      this.model.auraRing.rotation.z += dt * 4.4;
+      const pulse = 1.15 + Math.sin(this.animTime * 11.0) * 0.14;
+      this.model.auraRing.scale.setScalar(pulse);
+    } else if (ready) {
       this.model.auraRing.rotation.z += dt * 1.8;
       const pulse = 0.95 + Math.sin(this.animTime * 5.0) * 0.1;
       this.model.auraRing.scale.setScalar(pulse);

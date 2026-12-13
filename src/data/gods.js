@@ -1,6 +1,49 @@
-// Definitions & 5-Level Progression Curves for all 7 Original Playable Gods
+// Definitions & 5-Level Progression Curves for all 10 Playable Gods (Free Starter AURELIUS + 9 Pantheon Gods)
 
 export const GODS_DATA = {
+  aurelius: {
+    id: 'aurelius',
+    name: 'AURELIUS',
+    role: 'Heraldo del Alba',
+    icon: '⚔️',
+    accentColor: '#4da3ff',
+    primaryHex: 0x3b82e6,
+    secondaryHex: 0xe6edf5,
+    trimHex: 0xffe066,
+    auraHex: 0x62b4ff,
+    levels: [
+      { hp: 6, shield: 5, mana: 160, speed: 7.4, critBonus: 0.06, dualDuration: 4.5, abilityCd: 8.5 },
+      { hp: 6, shield: 6, mana: 175, speed: 7.5, critBonus: 0.08, dualDuration: 4.8, abilityCd: 8.1 },
+      { hp: 7, shield: 6, mana: 190, speed: 7.7, critBonus: 0.10, dualDuration: 5.1, abilityCd: 7.7 },
+      { hp: 7, shield: 7, mana: 210, speed: 7.8, critBonus: 0.12, dualDuration: 6.0, abilityCd: 6.6 }, // Lv4 Ability Upgrade!
+      { hp: 8, shield: 7, mana: 230, speed: 8.0, critBonus: 0.15, dualDuration: 6.2, abilityCd: 6.3 },
+    ],
+    ability: {
+      name: 'Furia Dual',
+      icon: '⚔️',
+      manaCost: 30,
+      desc: 'Durante 4.5s duplica los ataques y disparos de cualquier arma equipada (el segundo golpe cuesta 0 Maná).',
+      lv4Desc: 'Nv.4: Dura 6.0s, recarga de 6.6s y otorga +10% velocidad mientras Furia Dual está activa.',
+    },
+    passive: {
+      name: 'Templanza del Novato',
+      desc: 'Al romperse tu Escudo a 0, obtienes +0.4s de invulnerabilidad extra y +15% velocidad durante 2.0s.',
+    },
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Hoja Solar +★ dispara arcos solares gemelos perforantes con alto crítico.',
+    ascension: {
+      title: 'Campeón del Panteón',
+      desc: 'Forma Suprema: Armadura solar paladina dorada, +2 Vida, +2 Escudo, +45 Maná, +7% Crít; Furia Dual dura 7.4s, emite ondas solares extra y restaura +1 Escudo al terminar.',
+      abilitySummary: '👑 Forma Suprema: Furia Dual dura 7.4s (recarga 5.6s), emite ondas solares extra en cada ataque doble y restaura +1 Escudo al terminar.',
+      hpBonus: 2,
+      shieldBonus: 2,
+      manaBonus: 45,
+      speedBonus: 0.4,
+      critBonus: 0.07,
+      dualDurationBonus: 1.2,
+      abilityCdDelta: -0.7,
+    },
+  },
+
   kronar: {
     id: 'kronar',
     name: 'KRONAR',
@@ -398,6 +441,7 @@ export const GODS_DATA = {
 };
 
 export const GOD_IDS = [
+  'aurelius',
   'kronar',
   'seleneira',
   'vulkanox',
@@ -410,7 +454,7 @@ export const GOD_IDS = [
 ];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
-  const god = GODS_DATA[godId] || GODS_DATA.kronar;
+  const god = GODS_DATA[godId] || GODS_DATA.aurelius;
   const idx = Math.max(0, Math.min(4, level - 1));
   const baseStats = { ...god.levels[idx] };
 
@@ -421,6 +465,9 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     baseStats.mana += asc.manaBonus || 0;
     baseStats.speed = Number((baseStats.speed + (asc.speedBonus || 0)).toFixed(2));
     baseStats.critBonus = Number((baseStats.critBonus + (asc.critBonus || 0)).toFixed(3));
+    if (baseStats.dualDuration !== undefined && asc.dualDurationBonus) {
+      baseStats.dualDuration = Number((baseStats.dualDuration + asc.dualDurationBonus).toFixed(2));
+    }
     if (baseStats.abilityDmg !== undefined && asc.abilityDmgMult) {
       baseStats.abilityDmg = Math.round(baseStats.abilityDmg * asc.abilityDmgMult);
     }

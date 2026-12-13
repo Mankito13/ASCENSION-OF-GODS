@@ -1,14 +1,22 @@
-// Persistent save system (localStorage) for Sanctuary progression & settings
+// Persistent save system (localStorage) for Sanctuary & Pantheon Lobby progression & settings
 
-import { UPGRADE_COSTS, RUN_MODES, TORMENT_LEVELS, PRAYER_STATUE_CONFIG, WEAPON_CODEX_MAX_DISCOVERIES } from './constants.js';
+import {
+  UPGRADE_COSTS,
+  GOD_UNLOCK_CONFIG,
+  RUN_MODES,
+  TORMENT_LEVELS,
+  PRAYER_STATUE_CONFIG,
+  WEAPON_CODEX_MAX_DISCOVERIES,
+} from './constants.js';
+import { GOD_IDS } from '../data/gods.js';
 import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
 const DEFAULT_SAVE = {
-  essence: 160, // Starter essence so players can test upgrades in Sanctuary immediately
-  selectedGod: 'kronar',
+  essence: 160, // Starter essence for early testing / Prayer Statue unlock
+  selectedGod: 'aurelius',
   selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito'
   difficulty: 'normal',
   runMode: RUN_MODES.CAMPAIGN,
@@ -18,7 +26,20 @@ const DEFAULT_SAVE = {
     musicVolume: 0.45,
     muted: false,
   },
+  unlockedGods: {
+    aurelius: true,
+    kronar: false,
+    seleneira: false,
+    vulkanox: false,
+    zephyrion: false,
+    sylvana: false,
+    aetherion: false,
+    nyxario: false,
+    alchemion: false,
+    hefaestion: false,
+  },
   gods: {
+    aurelius: { level: 1, weaponUpgraded: false, ascended: false },
     kronar: { level: 1, weaponUpgraded: false, ascended: false },
     seleneira: { level: 1, weaponUpgraded: false, ascended: false },
     vulkanox: { level: 1, weaponUpgraded: false, ascended: false },
@@ -52,7 +73,7 @@ const DEFAULT_SAVE = {
     normalCleared: false,      // Campaign completed on Normal (3-3 Titan defeated)
     hardCleared: false,        // Campaign completed on Hard (3-3 Titan defeated)
     tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
-    alchemionUnlocked: false,  // Unlocked strictly by completing Tier 4 Biome!
+    alchemionUnlocked: false,  // Synced with unlockedGods.alchemion for backward compatibility
   },
 };
 
@@ -113,14 +134,34 @@ export class SaveManager {
         merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
         merged.progression.hardCleared = Boolean(parsed.progression.hardCleared);
         merged.progression.tier4Cleared = Boolean(parsed.progression.tier4Cleared);
-        merged.progression.alchemionUnlocked = Boolean(
-          parsed.progression.alchemionUnlocked || merged.progression.tier4Cleared
-        );
       }
+
+      // Staged God Unlocks + Automatic Legacy Save Migration:
+      // - Saves with `unlockedGods` keep their exact unlock map (Aurelius always true).
+      // - Legacy saves (missing `unlockedGods`) unlock Aurelius AND preserve every God the player
+      //   already invested Essence in (level > 1, weaponUpgraded, ascended) or previously unlocked Alchemion!
+      if (parsed.unlockedGods && typeof parsed.unlockedGods === 'object') {
+        for (const id of GOD_IDS) {
+          merged.unlockedGods[id] = id === 'aurelius' ? true : Boolean(parsed.unlockedGods[id]);
+        }
+      } else {
+        merged.unlockedGods.aurelius = true;
+        for (const id of GOD_IDS) {
+          if (id === 'aurelius') continue;
+          const gp = merged.gods[id];
+          const invested = Boolean(gp && (gp.level > 1 || gp.weaponUpgraded || gp.ascended));
+          const legacyAlchemion = id === 'alchemion' && Boolean(parsed.progression?.alchemionUnlocked);
+          merged.unlockedGods[id] = invested || legacyAlchemion;
+        }
+      }
+      merged.unlockedGods.aurelius = true;
+      merged.progression.alchemionUnlocked = Boolean(merged.unlockedGods.alchemion);
+
       // Never start with a locked god selected
-      if (merged.selectedGod === 'alchemion' && !merged.progression.alchemionUnlocked) {
-        merged.selectedGod = 'kronar';
+      if (!merged.unlockedGods[merged.selectedGod]) {
+        merged.selectedGod = 'aurelius';
       }
+
       const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
       if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
         merged.runMode = parsed.runMode;
@@ -151,6 +192,17 @@ export class SaveManager {
     }
   }
 
+  resetAllProgress() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    this.data = deepClone(DEFAULT_SAVE);
+    this.save();
+    return true;
+  }
+
   getGodProgress(godId) {
     return this.data.gods[godId] || { level: 1, weaponUpgraded: false, ascended: false };
   }
@@ -165,10 +217,182 @@ export class SaveManager {
   }
 
   isGodUnlocked(godId) {
-    if (godId === 'alchemion') {
-      return Boolean(this.data.progression?.alchemionUnlocked);
+    if (godId === 'aurelius') return true;
+    return Boolean(this.data.unlockedGods?.[godId]);
+  }
+
+  getUnlockedGodCount() {
+    return GOD_IDS.filter((id) => this.isGodUnlocked(id)).length;
+  }
+
+  /**
+   * Evaluates full unlock state, task progress, checklist steps, and Essence purchase readiness for any God.
+   */
+  getGodUnlockStatus(godId) {
+    const cfg = GOD_UNLOCK_CONFIG[godId] || { cost: 0, taskType: 'free', taskLabel: '' };
+    const unlocked = this.isGodUnlocked(godId);
+    const cost = cfg.cost || 0;
+    const stats = this.data.stats || {};
+    const pr = this.data.progression || {};
+
+    let hasTask = false;
+    let taskMet = true;
+    let progressCurrent = 1;
+    let progressTarget = 1;
+    let steps = [];
+
+    if (cfg.taskType === 'free') {
+      hasTask = false;
+      taskMet = true;
+    } else if (cfg.taskType === 'direct') {
+      hasTask = false;
+      taskMet = true;
+      steps = [
+        {
+          done: true,
+          label: 'Sin hazaña previa — despierta su estatua directamente con Esencia Divina.',
+        },
+      ];
+    } else if (cfg.taskType === 'bosses_defeated') {
+      hasTask = true;
+      progressTarget = cfg.target || 3;
+      progressCurrent = Math.min(progressTarget, stats.bossesDefeated || 0);
+      taskMet = (stats.bossesDefeated || 0) >= progressTarget;
+      steps = [
+        {
+          done: taskMet,
+          label: `Derrotar ${progressTarget} Jefes de bioma (${progressCurrent} / ${progressTarget})`,
+        },
+      ];
+    } else if (cfg.taskType === 'enemies_slain') {
+      hasTask = true;
+      progressTarget = cfg.target || 150;
+      progressCurrent = Math.min(progressTarget, stats.enemiesSlain || 0);
+      taskMet = (stats.enemiesSlain || 0) >= progressTarget;
+      steps = [
+        {
+          done: taskMet,
+          label: `Eliminar ${progressTarget} enemigos en total (${progressCurrent} / ${progressTarget})`,
+        },
+      ];
+    } else if (cfg.taskType === 'normal_cleared') {
+      hasTask = true;
+      progressTarget = 1;
+      taskMet = Boolean(pr.normalCleared);
+      progressCurrent = taskMet ? 1 : 0;
+      steps = [
+        {
+          done: taskMet,
+          label: 'Completar 1 Incursión en modo Normal (vencer 3-3)',
+        },
+      ];
+    } else if (cfg.taskType === 'codex_discovered') {
+      hasTask = true;
+      progressTarget = cfg.target || 8;
+      const discovered = this.getWeaponCodexSummary().discovered;
+      progressCurrent = Math.min(progressTarget, discovered);
+      taskMet = discovered >= progressTarget;
+      steps = [
+        {
+          done: taskMet,
+          label: `Descubrir ${progressTarget} armas distintas en el Códice (${progressCurrent} / ${progressTarget})`,
+        },
+      ];
+    } else if (cfg.taskType === 'hard_cleared') {
+      hasTask = true;
+      progressTarget = 1;
+      taskMet = Boolean(pr.hardCleared);
+      progressCurrent = taskMet ? 1 : 0;
+      steps = [
+        {
+          done: taskMet,
+          label: 'Completar 1 Incursión en modo Difícil (vencer 3-3)',
+        },
+      ];
+    } else if (cfg.taskType === 'tier4_cleared') {
+      hasTask = true;
+      progressTarget = 1;
+      taskMet = Boolean(pr.tier4Cleared);
+      progressCurrent = taskMet ? 1 : 0;
+      const tier4Open = this.isTier4Unlocked();
+      steps = [
+        { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en modo Normal (3-3)' },
+        { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en modo Difícil (3-3)' },
+        {
+          done: taskMet,
+          label: tier4Open
+            ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
+            : 'Desbloquea el Bioma Tier 4 y vence a Prisma-Alchemos (4-3)',
+        },
+      ];
     }
-    return Boolean(this.data.gods[godId]);
+
+    const canPurchase = !unlocked && taskMet && this.data.essence >= cost;
+    return {
+      godId,
+      unlocked,
+      cost,
+      taskType: cfg.taskType,
+      taskLabel: cfg.taskLabel,
+      hasTask,
+      taskMet,
+      progressCurrent,
+      progressTarget,
+      canPurchase,
+      essenceNeeded: Math.max(0, cost - this.data.essence),
+      steps,
+    };
+  }
+
+  canUnlockGod(godId) {
+    return this.getGodUnlockStatus(godId).canPurchase;
+  }
+
+  unlockGod(godId) {
+    const st = this.getGodUnlockStatus(godId);
+    if (!st.canPurchase) return false;
+    this.data.essence -= st.cost;
+    if (!this.data.unlockedGods) this.data.unlockedGods = { aurelius: true };
+    this.data.unlockedGods[godId] = true;
+    if (godId === 'alchemion') {
+      if (!this.data.progression) this.data.progression = deepClone(DEFAULT_SAVE.progression);
+      this.data.progression.alchemionUnlocked = true;
+    }
+    this.save();
+    return true;
+  }
+
+  /**
+   * Captures a snapshot of which task-gated Gods had already met their unlock condition.
+   */
+  snapshotGodUnlockTasks() {
+    const snap = {};
+    for (const id of GOD_IDS) {
+      const st = this.getGodUnlockStatus(id);
+      snap[id] = { unlocked: st.unlocked, taskMet: st.taskMet };
+    }
+    return snap;
+  }
+
+  /**
+   * Compares current task states against a prior snapshot to list Gods whose awakening task
+   * was newly completed during the run!
+   */
+  getNewlyMetGodTasks(beforeSnapshot) {
+    if (!beforeSnapshot) return [];
+    const newlyReady = [];
+    for (const id of GOD_IDS) {
+      const st = this.getGodUnlockStatus(id);
+      const prev = beforeSnapshot[id];
+      if (!st.unlocked && st.hasTask && st.taskMet && prev && !prev.taskMet) {
+        newlyReady.push({
+          godId: id,
+          cost: st.cost,
+          taskLabel: st.taskLabel,
+        });
+      }
+    }
+    return newlyReady;
   }
 
   markCampaignDifficultyCleared(difficulty) {
@@ -187,11 +411,13 @@ export class SaveManager {
     if (!this.data.progression) {
       this.data.progression = deepClone(DEFAULT_SAVE.progression);
     }
-    const wasAlchemionUnlocked = Boolean(this.data.progression.alchemionUnlocked);
+    const wasTier4Cleared = Boolean(this.data.progression.tier4Cleared);
     this.data.progression.tier4Cleared = true;
-    this.data.progression.alchemionUnlocked = true;
     this.save();
-    return { newlyUnlockedAlchemion: !wasAlchemionUnlocked };
+    return {
+      newlyClearedTier4: !wasTier4Cleared,
+      newlyUnlockedAlchemion: !wasTier4Cleared && !this.isGodUnlocked('alchemion'),
+    };
   }
 
   addEssence(amount) {

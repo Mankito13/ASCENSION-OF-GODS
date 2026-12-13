@@ -234,15 +234,30 @@ export class GameEngine {
   enterTitle() {
     this._cleanupActiveRunWorld();
     this.lobby.group.visible = false;
-    // Title screen showcases a random unlocked God (preserving player's selectedGod in save!)
-    const unlockedIds = GOD_IDS.filter((id) => this.save.isGodUnlocked(id));
-    const showId = unlockedIds[Math.floor(Math.random() * unlockedIds.length)] || this.save.data.selectedGod;
-    const prog = this.save.getGodProgress(showId);
+    // Title screen showcases a random God from the full Pantheon (preserving player's selectedGod in save!)
+    const showId = GOD_IDS[Math.floor(Math.random() * GOD_IDS.length)] || this.save.data.selectedGod;
+    const isUnlocked = this.save.isGodUnlocked(showId);
+    const prog = isUnlocked ? this.save.getGodProgress(showId) : { level: 1, weaponUpgraded: false, ascended: false };
     this.sanctuary.setGod(showId, prog.weaponUpgraded, prog.ascended, prog.level);
     this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.TITLE);
+  }
+
+  // TEMPORARY: resets localStorage progression cleanly back to a fresh AURELIUS-only save for testing!
+  resetSaveProgress() {
+    this.lobbyPrayerUsed = false;
+    this.lobbyInspectedGodId = null;
+    this.forgeCinematic = null;
+    this.save.resetAllProgress();
+    const st = this.save.data.settings;
+    this.sound.setSfxVolume(st.sfxVolume);
+    this.sound.setMusicVolume(st.musicVolume);
+    this.sound.setMuted(st.muted);
+    this.screens.syncMuteUI(st.muted);
+    this.enterTitle();
+    return true;
   }
 
   enterSanctuary() {
@@ -374,6 +389,7 @@ export class GameEngine {
 
     this._cleanupActiveRunWorld();
     this.runDiscoveredWeapons.clear();
+    this.runStartGodTasks = this.save.snapshotGodUnlockTasks();
     this.sanctuary.group.visible = false;
     this.lobby.group.visible = false;
     this.lobby.clearGroundWeapons();
@@ -1104,7 +1120,7 @@ export class GameEngine {
       }
       this.showAnnouncement(
         boss.def.isTier4FinalBoss && this.newlyUnlockedAlchemion
-          ? `👑 ¡${boss.def.name} DERROTADO! · ¡ALCHEMION DESBLOQUEADO!`
+          ? `👑 ¡${boss.def.name} DERROTADO! · ¡ALCHEMION LISTO PARA DESPERTAR EN EL SALÓN!`
           : `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
         2.8
       );
@@ -1120,13 +1136,13 @@ export class GameEngine {
         );
         this.sound.setMusicMode('sanctuary');
       } else {
-        // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + PERMANENT ALCHEMION UNLOCK!
+        // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + ALCHEMION AWAKENING UNLOCKED!
         this.tier4Victory = true;
         const t4Res = this.save.markTier4Cleared();
         if (t4Res.newlyUnlockedAlchemion) this.newlyUnlockedAlchemion = true;
         this.showAnnouncement(
           t4Res.newlyUnlockedAlchemion
-            ? '👑 ¡EL CRISOL FRACTURADO HA CAÍDO! · ¡ALCHEMION DESBLOQUEADO!'
+            ? '👑 ¡EL CRISOL FRACTURADO HA CAÍDO! · ¡ALCHEMION LISTO PARA DESPERTAR!'
             : '👑 ¡VICTORIA SUPREMA DEL CRISOL FRACTURADO!',
           3.1
         );
@@ -1186,6 +1202,7 @@ export class GameEngine {
       towerFloor: isTower ? this.towerFloor : 0,
       tormentLevel: this.tormentLevel,
     });
+    const newlyReadyGods = this.save.getNewlyMetGodTasks(this.runStartGodTasks);
 
     if (victory || (isTower && rec.newTowerRecord)) this.sound.playVictory();
     else this.sound.playDefeat();
@@ -1197,6 +1214,7 @@ export class GameEngine {
       enteredTier4: Boolean(this.enteredTier4),
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
       newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
+      newlyReadyGods,
       runMode: this.runMode,
       towerFloor: this.towerFloor,
       newTowerRecord: rec.newTowerRecord,
@@ -2369,6 +2387,47 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * Awakens a locked God statue in the Pantheon Great Hall via Divine Essence (and completed task if required):
+   * strikes the stone statue with a sky lightning bolt, shatters stone dust & divine sparks, and brings the God to life!
+   */
+  unlockGodInLobby(godId) {
+    const def = GODS_DATA[godId];
+    const spot = LOBBY_GOD_SPOTS[godId];
+    if (!def || !this.save.unlockGod(godId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+
+    const activeRoaming = this.lobbyPhase === 'roaming' ? this.player.godId : null;
+    if (this.lobby) {
+      this.lobby.syncAllGods(this.save, activeRoaming);
+    }
+
+    const boltColor = spot?.boltColor || def.auraHex || 0xffe066;
+    if (spot && this.lobby && this.state === GAME_STATES.LOBBY) {
+      this.lobby.spawnSkyBolt(spot.x, spot.z, boltColor, 1.42);
+      this.combat.spawnShockwave(spot.x, spot.z, 3.8, boltColor, 0.48);
+      this.combat.spawnShockwave(spot.x, spot.z, 2.3, 0xffe57f, 0.34);
+      // Stone-shatter debris + radiant divine sparks!
+      this.combat.spawnParticles(spot.x, 1.3, spot.z, 0x8e99a8, 18, 6.8, 1.15);
+      this.combat.spawnParticles(spot.x, 1.4, spot.z, boltColor, 24, 7.6, 1.25);
+      this.spawnFloatingText(spot.x, 2.6, spot.z, `⚡ ¡${def.name} DESPERTADO!`, 'crit');
+    }
+    this.sound.playDivineForgeBolt(true);
+    this.addShake(0.68);
+    this.showAnnouncement(`⚡ ¡${def.name} HA DESPERTADO EN EL GRAN SALÓN DEL PANTEÓN!`, 2.8);
+
+    if (this.state === GAME_STATES.SANCTUARY) {
+      const prog = this.save.getGodProgress(godId);
+      this.sanctuary.setGod(godId, prog.weaponUpgraded, prog.ascended, prog.level);
+      this.screens.renderSanctuary();
+    } else {
+      this.screens.renderLobby();
+    }
+    return true;
+  }
+
   // ==================== SUPREME FORGER ANVIL + SKY LIGHTNING EVOLUTION CINEMATIC ====================
   triggerForgerEvolution(kind = 'weapon') {
     const godId = this.player.godId || this.save.data.selectedGod;
@@ -2763,19 +2822,24 @@ export class GameEngine {
       });
     }
 
-    // Add all other visible God NPCs in the Hall so you can talk/upgrade/switch with [E]!
+    // Add all other visible God NPCs / Statues in the Hall so you can talk/upgrade/awaken/switch with [E]!
     for (const entry of this.lobby.godNpcs.values()) {
       if (!entry.group.visible) continue;
       const gName = GODS_DATA[entry.id]?.name || entry.id;
+      let label = `✨ Hablar / Cambiar a ${gName}`;
+      if (!entry.unlocked) {
+        const ust = this.save.getGodUnlockStatus(entry.id);
+        label = ust.taskMet
+          ? `⚡ Despertar a ${gName} (◈ ${ust.cost})`
+          : `🔒 Estatua de ${gName} (Ver Hazaña · ◈ ${ust.cost})`;
+      }
       candidates.push({
         type: 'lobby_god',
         target: entry.id,
         x: entry.spot.x,
         z: entry.spot.z,
         r: 2.25,
-        label: entry.unlocked
-          ? `✨ Hablar / Cambiar a ${gName}`
-          : `🔒 Inspeccionar Estatua de ${gName}`,
+        label,
       });
     }
 

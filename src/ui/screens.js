@@ -93,6 +93,10 @@ export class ScreenManager {
       this.game.toggleMute();
     });
 
+    // TEMPORARY TEST BUTTON: 2-step confirmation to reset saved progress (Title + Pause)
+    this._bindResetSaveButton('btn-title-reset-save');
+    this._bindResetSaveButton('btn-pause-reset-save');
+
     // Pantheon Lobby Header & Panel Events
     document.getElementById('btn-lobby-back').addEventListener('click', () => {
       this.game.sound.playUiClick();
@@ -121,12 +125,25 @@ export class ScreenManager {
     });
     document.getElementById('btn-lobby-select-god').addEventListener('click', () => {
       const godId = this.game.lobbyInspectedGodId;
-      if (!godId || !this.game.save.isGodUnlocked(godId)) {
-        this.game.sound.playTrapWarning();
+      if (!godId) return;
+      if (!this.game.save.isGodUnlocked(godId)) {
+        if (this.game.save.canUnlockGod(godId)) {
+          this.game.unlockGodInLobby(godId);
+        } else {
+          this.game.sound.playTrapWarning();
+        }
         return;
       }
       this.game.sound.playUpgrade();
       this.game.confirmLobbyGodSelection(godId);
+    });
+    document.getElementById('btn-sanctuary-unlock-god')?.addEventListener('click', () => {
+      const godId = this.game.save.data.selectedGod;
+      if (godId && this.game.save.canUnlockGod(godId)) {
+        this.game.unlockGodInLobby(godId);
+      } else {
+        this.game.sound.playTrapWarning();
+      }
     });
 
     // Lobby Station Modal 1: Supreme Forger
@@ -413,6 +430,40 @@ export class ScreenManager {
     });
   }
 
+  // TEMPORARY TEST HELPER: 2-step confirmation before wiping localStorage save
+  _bindResetSaveButton(elId) {
+    const btn = document.getElementById(elId);
+    if (!btn) return;
+    const defaultText = '🔄 Reiniciar Partida';
+    let armed = false;
+    let revertTimer = null;
+
+    const disarm = () => {
+      armed = false;
+      btn.textContent = defaultText;
+      btn.classList.remove('confirming');
+      if (revertTimer) {
+        clearTimeout(revertTimer);
+        revertTimer = null;
+      }
+    };
+
+    btn.addEventListener('click', () => {
+      this.game.sound.ensureContext();
+      if (!armed) {
+        armed = true;
+        btn.textContent = '⚠️ ¿Seguro? Pulsa otra vez';
+        btn.classList.add('confirming');
+        this.game.sound.playTrapWarning();
+        revertTimer = setTimeout(disarm, 4500);
+        return;
+      }
+      disarm();
+      this.game.sound.playUiClick();
+      this.game.resetSaveProgress();
+    });
+  }
+
   syncState(state) {
     this.screenTitle.classList.toggle('active', state === GAME_STATES.TITLE);
     this.screenSanctuary.classList.toggle('active', state === GAME_STATES.SANCTUARY);
@@ -561,6 +612,7 @@ export class ScreenManager {
     }
 
     const isSelectedUnlocked = save.isGodUnlocked(selectedId);
+    const selectedUnlockSt = save.getGodUnlockStatus(selectedId);
 
     // Dynamic Launch CTA text & locked state
     const launchBtn = document.getElementById('btn-start-run');
@@ -569,7 +621,9 @@ export class ScreenManager {
     if (!isSelectedUnlocked) {
       launchBtn.disabled = true;
       launchBtn.classList.add('locked-cta');
-      launchLabel.textContent = '🔒 VENCE EL CRISOL (TIER 4)';
+      launchLabel.textContent = selectedUnlockSt.taskMet
+        ? `🔒 DESPIERTA CON ◈ ${selectedUnlockSt.cost}`
+        : `🔒 COMPLETA SU HAZAÑA (◈ ${selectedUnlockSt.cost})`;
     } else {
       launchBtn.disabled = false;
       launchBtn.classList.remove('locked-cta');
@@ -612,7 +666,9 @@ export class ScreenManager {
     document.getElementById('stage-god-name').textContent = isSelectedUnlocked ? cfg.name : `🔒 ${cfg.name}`;
     document.getElementById('stage-god-role').textContent = isSelectedUnlocked
       ? cfg.role
-      : `${cfg.role} · Bloqueado (Bioma Tier 4)`;
+      : selectedUnlockSt.taskMet
+      ? `${cfg.role} · Listo para despertar (◈ ${selectedUnlockSt.cost})`
+      : `${cfg.role} · Bloqueado (◈ ${selectedUnlockSt.cost})`;
     const lvEl = document.getElementById('stage-god-level');
     lvEl.textContent = !isSelectedUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
     lvEl.parentElement.classList.toggle('ascended', isSelectedUnlocked && prog.ascended);
@@ -639,9 +695,14 @@ export class ScreenManager {
       )
       .join('');
 
-    // Progression Strip vs Secret God Lock Checklist
+    // Progression Strip vs Unified God Lock & Awakening Panel
     const lockPanel = document.getElementById('god-lock-panel');
+    const lockTitle = document.getElementById('god-lock-title');
+    const lockSub = document.getElementById('god-lock-sub');
     const lockList = document.getElementById('god-lock-checklist');
+    const btnSanctUnlock = document.getElementById('btn-sanctuary-unlock-god');
+    const sanctUnlockTxt = document.getElementById('sanctuary-unlock-god-text');
+    const sanctUnlockCost = document.getElementById('sanctuary-unlock-god-cost');
     const milestonesEl = document.getElementById('prog-milestones');
     const progActionsEl = document.querySelector('.prog-actions');
     const btnUp = document.getElementById('btn-upgrade-god');
@@ -653,7 +714,9 @@ export class ScreenManager {
     const ascTitle = cfg.ascension?.title || 'Forma Suprema';
 
     if (!isSelectedUnlocked) {
-      document.getElementById('prog-tier-tag').textContent = '🔒 Bloqueado';
+      document.getElementById('prog-tier-tag').textContent = selectedUnlockSt.taskMet
+        ? `✨ Despertar · ◈ ${selectedUnlockSt.cost}`
+        : `🔒 Bloqueado · ◈ ${selectedUnlockSt.cost}`;
       milestonesEl.classList.add('hidden');
       if (progActionsEl) progActionsEl.classList.add('hidden');
       btnUp.disabled = true;
@@ -663,23 +726,36 @@ export class ScreenManager {
       ascDesc.classList.add('hidden');
 
       if (lockPanel && lockList) {
-        const pr = save.data.progression || {};
-        const steps = [
-          { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en modo Normal (3-3)' },
-          { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en modo Difícil (3-3)' },
-          {
-            done: Boolean(pr.tier4Cleared),
-            label: tier4Unlocked
-              ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
-              : 'Desbloquea el portal Tier 4 y vence a Prisma-Alchemos (4-3)',
-          },
-        ];
-        lockList.innerHTML = steps
+        if (lockTitle) {
+          lockTitle.textContent = selectedUnlockSt.taskMet
+            ? `⚡ LISTO PARA DESPERTAR A ${cfg.name}`
+            : `🔒 ${cfg.name} — BLOQUEADO`;
+        }
+        if (lockSub) {
+          lockSub.textContent = selectedUnlockSt.hasTask
+            ? selectedUnlockSt.taskMet
+              ? `¡Hazaña cumplida! Despierta a ${cfg.name} con Esencia Divina:`
+              : `Completa la hazaña para poder despertar a ${cfg.name}:`
+            : `Despierta la estatua de ${cfg.name} directamente con Esencia Divina:`;
+        }
+        lockList.innerHTML = selectedUnlockSt.steps
           .map(
             (s) =>
               `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
           )
           .join('');
+        if (btnSanctUnlock) {
+          btnSanctUnlock.classList.remove('hidden');
+          btnSanctUnlock.disabled = !selectedUnlockSt.canPurchase;
+          if (sanctUnlockTxt) {
+            sanctUnlockTxt.textContent = !selectedUnlockSt.taskMet
+              ? '🔒 Completa la hazaña primero'
+              : selectedUnlockSt.canPurchase
+              ? `⚡ Despertar a ${cfg.name}`
+              : `◈ Faltan ${selectedUnlockSt.essenceNeeded} Esencia`;
+          }
+          if (sanctUnlockCost) sanctUnlockCost.textContent = `◈ ${selectedUnlockSt.cost}`;
+        }
         lockPanel.classList.remove('hidden');
       }
     } else {
@@ -994,6 +1070,7 @@ export class ScreenManager {
     enteredTier4 = false,
     newlyUnlockedTier4 = false,
     newlyUnlockedAlchemion = false,
+    newlyReadyGods = [],
     runMode = RUN_MODES.CAMPAIGN,
     towerFloor = 1,
     newTowerRecord = false,
@@ -1051,8 +1128,20 @@ export class ScreenManager {
     const unlockBanner = document.getElementById('endgame-unlock-banner');
     if (unlockBanner) {
       const unlockMsgs = [];
-      if (newlyUnlockedAlchemion) {
-        unlockMsgs.push('⚗️ <strong>¡NUEVO DIOS DESBLOQUEADO: ALCHEMION!</strong> — Ya puedes seleccionarlo y caminar con él en el Salón del Panteón.');
+      const listedGodIds = new Set();
+      for (const item of newlyReadyGods || []) {
+        const gDef = GODS_DATA[item.godId];
+        if (!gDef) continue;
+        listedGodIds.add(item.godId);
+        unlockMsgs.push(
+          `${gDef.icon} <strong>¡HAZAÑA COMPLETADA!</strong> — Ya puedes despertar a <strong>${gDef.name}</strong> en el Salón del Panteón (<strong>◈ ${item.cost}</strong>).`
+        );
+      }
+      if (newlyUnlockedAlchemion && !listedGodIds.has('alchemion')) {
+        const aCost = this.game.save.getGodUnlockStatus('alchemion').cost;
+        unlockMsgs.push(
+          `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
+        );
       }
       if (newlyUnlockedTier4) {
         unlockMsgs.push('🌀 <strong>¡BIOMA SECRETO TIER 4 DESBLOQUEADO!</strong> — La Grieta del Crisol se abre tras 3-3 y en la Torre Infinita.');
@@ -1223,6 +1312,7 @@ export class ScreenManager {
   renderLobbyGodPanel(godId) {
     const save = this.game.save;
     const isUnlocked = save.isGodUnlocked(godId);
+    const unlockSt = save.getGodUnlockStatus(godId);
     const prog = save.getGodProgress(godId);
     const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
     const st = cfg.stats;
@@ -1233,13 +1323,17 @@ export class ScreenManager {
 
     document.getElementById('lobby-panel-eyebrow').textContent = isCurrentActive
       ? 'TU DIOS ACTIVO'
+      : !isUnlocked
+      ? 'ESTATUA SELLADA DEL PANTEÓN'
       : isRoaming
       ? 'DIOS DEL PANTEÓN'
       : 'SELECCIÓN DEL PANTEÓN';
     document.getElementById('lobby-god-name').textContent = isUnlocked ? cfg.name : `🔒 ${cfg.name}`;
     document.getElementById('lobby-god-role').textContent = isUnlocked
       ? cfg.role
-      : `${cfg.role} · Bloqueado (Bioma Tier 4)`;
+      : unlockSt.taskMet
+      ? `${cfg.role} · Listo para despertar (◈ ${unlockSt.cost})`
+      : `${cfg.role} · Bloqueado (◈ ${unlockSt.cost})`;
     document.getElementById('lobby-god-quote').textContent = spot ? `«${spot.quote}»` : '';
 
     const lvEl = document.getElementById('lobby-god-level');
@@ -1297,27 +1391,31 @@ export class ScreenManager {
     const upCost = document.getElementById('lobby-upgrade-god-cost');
     const forgerHint = document.getElementById('lobby-forger-hint');
     const lockPanel = document.getElementById('lobby-god-lock-panel');
+    const lockTitle = document.getElementById('lobby-god-lock-title');
+    const lockSub = document.getElementById('lobby-god-lock-sub');
     const lockList = document.getElementById('lobby-god-lock-checklist');
     const tierTag = document.getElementById('lobby-prog-tier-tag');
 
     if (!isUnlocked) {
-      tierTag.textContent = '🔒 Bloqueado';
+      tierTag.textContent = unlockSt.taskMet
+        ? `✨ Despertar · ◈ ${unlockSt.cost}`
+        : `🔒 Bloqueado · ◈ ${unlockSt.cost}`;
       milestonesEl.classList.add('hidden');
       btnUp.classList.add('hidden');
       forgerHint.classList.add('hidden');
-      const pr = save.data.progression || {};
-      const tier4Unlocked = save.isTier4Unlocked();
-      const steps = [
-        { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en Normal (3-3)' },
-        { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en Difícil (3-3)' },
-        {
-          done: Boolean(pr.tier4Cleared),
-          label: tier4Unlocked
-            ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
-            : 'Desbloquea el Bioma Tier 4 y vence a Prisma-Alchemos (4-3)',
-        },
-      ];
-      lockList.innerHTML = steps
+      if (lockTitle) {
+        lockTitle.textContent = unlockSt.taskMet
+          ? `⚡ ESTATUA LISTA PARA DESPERTAR`
+          : `🔒 ESTATUA SELLADA (${cfg.name})`;
+      }
+      if (lockSub) {
+        lockSub.textContent = unlockSt.hasTask
+          ? unlockSt.taskMet
+            ? `¡Hazaña cumplida! Invoca el rayo del Olimpo con ◈ ${unlockSt.cost} de Esencia Divina:`
+            : `Cumple la hazaña y despierta a ${cfg.name} con ◈ ${unlockSt.cost} de Esencia:`
+          : `Despierta a ${cfg.name} directamente en el Salón con ◈ ${unlockSt.cost} de Esencia Divina:`;
+      }
+      lockList.innerHTML = unlockSt.steps
         .map(
           (s) =>
             `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
@@ -1358,10 +1456,10 @@ export class ScreenManager {
         forgerHint.classList.remove('hidden');
         if (!prog.weaponUpgraded) {
           forgerHint.className = 'lobby-forger-hint';
-          forgerHint.textContent = '🔨 Visita al Forjador Supremo en el Salón para Forjar tu Arma Nv.5 (◈ 360).';
+          forgerHint.textContent = `🔨 Visita al Forjador Supremo en el Salón para Forjar tu Arma Nv.5 (◈ ${UPGRADE_COSTS.WEAPON_FORGE}).`;
         } else if (!prog.ascended) {
           forgerHint.className = 'lobby-forger-hint';
-          forgerHint.textContent = '🔨 Visita al Forjador Supremo en el Salón para forjar tu Armadura Suprema (◈ 520).';
+          forgerHint.textContent = `🔨 Visita al Forjador Supremo en el Salón para forjar tu Armadura Suprema (◈ ${UPGRADE_COSTS.GOD_ASCENSION}).`;
         } else {
           forgerHint.className = 'lobby-forger-hint ascended';
           forgerHint.textContent = `👑 ${cfg.ascension?.title || 'Forma Suprema'} forjada en el Yunque del Olimpo.`;
@@ -1369,12 +1467,21 @@ export class ScreenManager {
       }
     }
 
-    // Select / Walk / Switch CTA
+    // Select / Walk / Switch / Awaken CTA
     const selBtn = document.getElementById('btn-lobby-select-god');
     const selLabel = document.getElementById('lobby-select-god-label');
+    selBtn.classList.toggle('btn-awaken', !isUnlocked && unlockSt.canPurchase);
     if (!isUnlocked) {
-      selBtn.disabled = true;
-      selLabel.textContent = '🔒 VENCE EL CRISOL (TIER 4)';
+      if (unlockSt.canPurchase) {
+        selBtn.disabled = false;
+        selLabel.textContent = `⚡ DESPERTAR A ${cfg.name} (◈ ${unlockSt.cost})`;
+      } else if (unlockSt.taskMet) {
+        selBtn.disabled = true;
+        selLabel.textContent = `◈ FALTAN ${unlockSt.essenceNeeded} ESENCIA (◈ ${unlockSt.cost})`;
+      } else {
+        selBtn.disabled = true;
+        selLabel.textContent = `🔒 COMPLETA LA HAZAÑA (◈ ${unlockSt.cost})`;
+      }
     } else if (isCurrentActive) {
       selBtn.disabled = false;
       selLabel.textContent = '✓ CONTINUAR EN EL SALÓN';
@@ -1440,6 +1547,8 @@ export class ScreenManager {
     const descW = document.getElementById('forger-weapon-desc');
     const btnW = document.getElementById('btn-forger-weapon');
     const txtW = document.getElementById('btn-forger-weapon-text');
+    const costW = document.getElementById('forger-weapon-cost');
+    if (costW) costW.textContent = prog.weaponUpgraded ? '✓' : `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
     descW.textContent = `${baseW.name} → ${upgW.name} (${upgW.manaCost} ✦): ${upgW.specialEffect}`;
 
     if (prog.weaponUpgraded) {
@@ -1468,6 +1577,8 @@ export class ScreenManager {
     const descA = document.getElementById('forger-ascend-desc');
     const btnA = document.getElementById('btn-forger-ascend');
     const txtA = document.getElementById('btn-forger-ascend-text');
+    const costA = document.getElementById('forger-ascend-cost');
+    if (costA) costA.textContent = prog.ascended ? '✓' : `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
     descA.textContent = cfg.ascension
       ? `${cfg.ascension.title}: ${cfg.ascension.desc}`
       : 'Armadura divina suprema con corona/halo giratorio y estadísticas potenciadas.';
@@ -1601,6 +1712,8 @@ export class ScreenManager {
     const pr = save.data.progression || {};
     const statue = save.getPrayerStatueState();
     const ascendedCount = Object.values(save.data.gods).filter((g) => g.ascended).length;
+    const unlockedGodsCount = save.getUnlockedGodCount();
+    const cs = save.getWeaponCodexSummary();
 
     document.getElementById('chronicles-stats-grid').innerHTML = `
       <div class="end-stat"><span>Incursiones / Victorias</span><strong>${st.runsPlayed} / ${st.victories}</strong></div>
@@ -1610,18 +1723,33 @@ export class ScreenManager {
     `;
 
     const checks = [
-      `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3)`,
-      `${pr.hardCleared ? '✅' : '⬜'} Campaña Difícil completada (3-3)`,
-      `${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Secreto Tier 4 (El Crisol Fracturado) desbloqueado`,
-      `${pr.alchemionUnlocked ? '✅' : '⬜'} Dios Secreto ALCHEMION liberado (Vencer 4-3)`,
-      `👑 Dioses Ascendidos: ${ascendedCount} / ${GOD_IDS.length} · 🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'}`,
-      `🐾 Mascotas Despertadas: ${save.getUnlockedPetCount()} / ${PET_IDS.length} · 🌳 Despertar del Árbol: ${save.getTreeAwakenedPetCount()} / ${PET_IDS.length}`,
-      (() => {
-        const cs = save.getWeaponCodexSummary();
-        return `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} desbloqueadas (${cs.discovered} descubiertas)`;
-      })(),
+      `⚔️ Dioses Despertados: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascendidos: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
+      `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Difícil (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Tier 4`,
+      `🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'} · 🐾 Mascotas: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
+      `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} dominadas (${cs.discovered} descubiertas)`,
     ];
-    document.getElementById('chronicles-unlocks').innerHTML = checks.map((c) => `<div>${c}</div>`).join('');
+
+    const godTaskRows = [];
+    for (const id of GOD_IDS) {
+      if (id === 'aurelius') continue;
+      const g = GODS_DATA[id];
+      const ust = save.getGodUnlockStatus(id);
+      if (ust.unlocked) {
+        godTaskRows.push(`✅ <strong>${g.icon} ${g.name}</strong> — Despertado`);
+      } else if (ust.hasTask) {
+        const progStr = ust.progressTarget > 1 ? ` (${ust.progressCurrent}/${ust.progressTarget})` : '';
+        const icon = ust.taskMet ? '⚡' : '⬜';
+        const statusTail = ust.taskMet ? `Listo · <strong>◈ ${ust.cost}</strong>` : `${ust.taskLabel}${progStr} · ◈ ${ust.cost}`;
+        godTaskRows.push(`${icon} <strong>${g.icon} ${g.name}</strong> — ${statusTail}`);
+      } else {
+        godTaskRows.push(`⚡ <strong>${g.icon} ${g.name}</strong> — Desbloqueo directo · <strong>◈ ${ust.cost}</strong>`);
+      }
+    }
+
+    document.getElementById('chronicles-unlocks').innerHTML =
+      checks.map((c) => `<div>${c}</div>`).join('') +
+      `<div class="chronicles-god-tasks-head">🏛 HAZAÑAS DEL PANTEÓN</div>` +
+      `<div class="chronicles-god-tasks">${godTaskRows.map((r) => `<div>${r}</div>`).join('')}</div>`;
   }
 
   renderMerchantModal() {

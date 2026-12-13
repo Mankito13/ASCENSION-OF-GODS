@@ -424,6 +424,39 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.octa(), c: cyan, p: [0, 0.06, 1.04], s: [0.19, 0.19, 0.22] },
     ];
     g.add(buildPartMesh(parts, 0.038, true, 0x45e8ff, 0.22));
+  } else if (weaponId === 'starter_aurelius_lv5') {
+    // EVOLVED Nv.5 AURELIUS — Hoja Solar +★: radiant golden paladin sun-blade blaster with twin solar edge fins & bright core!
+    const azure = 0x3b82e6;
+    const ivory = 0xf4f7fc;
+    const parts = [
+      // Golden hilt & winged paladin crossguard
+      { g: PRIM.cyl(6), c: DARK_NAVY_HEX, p: [0, 0, 0.14], r: [Math.PI / 2, 0, 0], s: [0.18, 0.42, 0.18] },
+      { g: PRIM.octa(), c: brightGold, p: [0, 0, -0.10], s: [0.22, 0.22, 0.22] },
+      { g: PRIM.box(), c: brightGold, p: [0, 0.02, 0.38], s: [0.76, 0.16, 0.18] },
+      { g: PRIM.cone(4), c: azure, p: [-0.38, 0.02, 0.44], r: [Math.PI / 2, 0, 0.35], s: [0.14, 0.28, 0.14] },
+      { g: PRIM.cone(4), c: azure, p: [0.38, 0.02, 0.44], r: [Math.PI / 2, 0, -0.35], s: [0.14, 0.28, 0.14] },
+      // Broad radiant solar blade split around luminous white-gold energy core
+      { g: PRIM.box(), c: ivory, p: [-0.11, 0.02, 0.88], s: [0.12, 0.10, 0.90] },
+      { g: PRIM.box(), c: ivory, p: [0.11, 0.02, 0.88], s: [0.12, 0.10, 0.90] },
+      { g: PRIM.box(), c: brightGold, p: [0, 0.02, 0.84], s: [0.11, 0.14, 0.82] },
+      { g: PRIM.cone(4), c: brightGold, p: [0, 0.02, 1.50], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.38, 0.48, 0.16] },
+      { g: PRIM.octa(), c: 0xfff8cc, p: [0, 0.04, 0.56], s: [0.22, 0.22, 0.24] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0xffe066, 0.32));
+  } else if (weaponId === 'starter_aurelius') {
+    // BASE AURELIUS — Espada-Bláster del Alba: noble ivory-silver & royal-blue dawn knight blaster-blade with golden sun guard!
+    const azure = 0x3b82e6;
+    const steel = 0xdce6f2;
+    const parts = [
+      // Knightly grip & golden crossguard
+      { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.06, 0.12], r: [0.16, 0, 0], s: [0.17, 0.28, 0.22] },
+      { g: PRIM.box(), c: gold, p: [0, 0.04, 0.34], s: [0.56, 0.15, 0.15] },
+      // Dawn-steel & azure energy barrel-blade
+      { g: PRIM.box(), c: azure, p: [0, 0.04, 0.64], s: [0.24, 0.18, 0.56] },
+      { g: PRIM.cone(4), c: steel, p: [0, 0.04, 1.12], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.30, 0.68, 0.16] },
+      { g: PRIM.octa(), c: 0xffe57f, p: [0, 0.06, 0.88], s: [0.17, 0.17, 0.22] },
+    ];
+    g.add(buildPartMesh(parts, 0.038, true, 0x62b4ff, 0.20));
   } else if (weaponType === 'pistol') {
     // Pistola (`pistol`): Compact Tactical Sidearm / Revolver / Desert Eagle / Dual Gold Eagles
     const isHigh = rarity === 'epic' || rarity === 'legendary';
@@ -1645,6 +1678,116 @@ export function createGodModel(godId, ascended = false) {
         true,
         0xf4c44e,
         0.10
+      );
+      const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
+      bodyGroup.add(torso, head, visor);
+    }
+  } else if (godId === 'aurelius') {
+    const azure = 0x3b82e6;
+    const royalBlue = 0x245bb5;
+    const silverPlate = 0xe8eff8;
+    const dawnSteel = 0xc2d0e2;
+
+    if (ascended) {
+      // ASCENDED AURELIUS — CAMPEÓN DEL PANTEÓN: radiant golden-ivory paladin plate, winged gold pauldrons,
+      // royal azure cape with gold hem, winged sunburst helm-crown & rotating Solar Sunburst Halo!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: royalBlue, p: [0, 0.56, 0], s: [0.90, 0.36, 0.66] },
+          { g: PRIM.box(), c: silverPlate, p: [0, 0.84, 0], s: [0.96, 0.44, 0.68] },
+          // Gilded paladin breastplate sunburst emblem & belt
+          { g: PRIM.box(), c: brightGold, p: [0, 0.62, 0.33], s: [0.76, 0.14, 0.12] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 0.88, 0.37], s: [0.28, 0.34, 0.14] },
+          { g: PRIM.octa(), c: azure, p: [0, 0.88, 0.41], s: [0.16, 0.22, 0.10] },
+          // Winged gilded paladin pauldrons
+          { g: PRIM.box(), c: brightGold, p: [-0.60, 0.96, 0], r: [0, 0, 0.28], s: [0.38, 0.26, 0.50] },
+          { g: PRIM.box(), c: brightGold, p: [0.60, 0.96, 0], r: [0, 0, -0.28], s: [0.38, 0.26, 0.50] },
+          { g: PRIM.cone(4), c: silverPlate, p: [-0.74, 1.18, -0.04], r: [0, 0, 0.62], s: [0.20, 0.46, 0.18] },
+          { g: PRIM.cone(4), c: silverPlate, p: [0.74, 1.18, -0.04], r: [0, 0, -0.62], s: [0.20, 0.46, 0.18] },
+          // Flowing royal azure & gold heroic cape
+          { g: PRIM.box(), c: azure, p: [0, 0.72, -0.40], r: [0.20, 0, 0], s: [0.80, 0.78, 0.12] },
+          { g: PRIM.box(), c: brightGold, p: [0, 0.34, -0.48], r: [0.20, 0, 0], s: [0.82, 0.14, 0.13] },
+          // Left paladin gauntlet
+          { g: PRIM.box(), c: silverPlate, p: [-0.54, 0.70, 0.14], s: [0.28, 0.34, 0.34] },
+          { g: PRIM.box(), c: brightGold, p: [-0.54, 0.74, 0.29], s: [0.30, 0.14, 0.12] },
+        ],
+        0.046,
+        true,
+        0xffe57f,
+        0.18
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: silverPlate, p: [0, 1.44, -0.02], s: [1.16, 1.06, 1.12] },
+          // Gilded knight crown band & winged brow crest
+          { g: PRIM.cyl(8, 0.58, 0.62), c: brightGold, p: [0, 1.76, -0.02], s: [1.06, 0.22, 1.04] },
+          { g: PRIM.cone(4), c: brightGold, p: [-0.54, 1.98, 0.02], r: [0, 0, 0.58], s: [0.22, 0.52, 0.18] },
+          { g: PRIM.cone(4), c: brightGold, p: [0.54, 1.98, 0.02], r: [0, 0, -0.58], s: [0.22, 0.52, 0.18] },
+          // Radiant sweeping azure-and-gold hero plume!
+          { g: PRIM.box(), c: brightGold, p: [0, 2.02, -0.06], s: [0.20, 0.34, 0.76] },
+          { g: PRIM.cone(5), c: azure, p: [0, 2.16, -0.34], r: [-0.65, 0, 0], s: [0.34, 0.78, 0.32] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 2.04, 0.42], s: [0.20, 0.28, 0.16] },
+        ],
+        0.048,
+        true,
+        0xffe57f,
+        0.18
+      );
+      const visor = buildVisorGroup(1.36, 0.47, 0.66, 0.34);
+
+      // Rotating Golden Solar Sunburst Halo behind Aurelius!
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.52, -0.66);
+      const sunParts = [
+        { g: PRIM.torus(12, 0.095), c: brightGold, s: [1.62, 1.62, 1.62] },
+        { g: PRIM.torus(8, 0.05), c: azure, s: [1.14, 1.14, 1.14] },
+      ];
+      for (let r = 0; r < 8; r++) {
+        const ang = (r / 8) * Math.PI * 2;
+        sunParts.push({
+          g: PRIM.cone(4),
+          c: r % 2 === 0 ? brightGold : 0xfff3b0,
+          p: [Math.cos(ang) * 0.96, Math.sin(ang) * 0.96, 0],
+          r: [0, 0, ang - Math.PI / 2],
+          s: [0.20, 0.36, 0.14],
+        });
+      }
+      ascendedHalo.add(buildPartMesh(sunParts, 0.036, false, 0xffe57f, 0.34));
+      bodyGroup.add(torso, head, visor, ascendedHalo);
+    } else {
+      // BASE AURELIUS — HERALDO DEL ALBA: classic noble knight armor in ivory-silver & royal dawn-blue,
+      // golden sun chest emblem, heroic blue cape & plumed knight helm!
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.box(), c: royalBlue, p: [0, 0.56, 0], s: [0.86, 0.34, 0.62] },
+          { g: PRIM.box(), c: silverPlate, p: [0, 0.82, 0], s: [0.90, 0.42, 0.64] },
+          // Royal-blue tabard strip & golden sun emblem on chest
+          { g: PRIM.box(), c: azure, p: [0, 0.68, 0.31], s: [0.34, 0.42, 0.08] },
+          { g: PRIM.box(), c: gold, p: [0, 0.62, 0.32], s: [0.68, 0.11, 0.09] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 0.86, 0.36], s: [0.22, 0.26, 0.12] },
+          // Classic rounded knight pauldrons with gold rim
+          { g: PRIM.box(), c: dawnSteel, p: [-0.54, 0.92, 0], r: [0, 0, 0.22], s: [0.34, 0.24, 0.44] },
+          { g: PRIM.box(), c: dawnSteel, p: [0.54, 0.92, 0], r: [0, 0, -0.22], s: [0.34, 0.24, 0.44] },
+          { g: PRIM.box(), c: gold, p: [-0.54, 1.03, 0], r: [0, 0, 0.22], s: [0.30, 0.07, 0.40] },
+          { g: PRIM.box(), c: gold, p: [0.54, 1.03, 0], r: [0, 0, -0.22], s: [0.30, 0.07, 0.40] },
+          // Flowing dawn-blue heroic cape
+          { g: PRIM.box(), c: azure, p: [0, 0.72, -0.37], r: [0.18, 0, 0], s: [0.74, 0.72, 0.11] },
+          // Left armored gauntlet
+          { g: PRIM.box(), c: DARK_NAVY_HEX, p: [-0.50, 0.70, 0.14], s: [0.26, 0.34, 0.32] },
+        ],
+        0.046
+      );
+      const head = buildPartMesh(
+        [
+          { g: PRIM.ico1(), c: silverPlate, p: [0, 1.42, -0.02], s: [1.14, 1.02, 1.08] },
+          // Classic knight helmet brow trim & golden crest holder
+          { g: PRIM.cyl(8, 0.56, 0.60), c: dawnSteel, p: [0, 1.72, -0.03], s: [1.04, 0.20, 1.02] },
+          { g: PRIM.box(), c: gold, p: [0, 1.88, 0.02], s: [0.16, 0.22, 0.70] },
+          // Iconic vibrant royal-blue knight plume flowing back!
+          { g: PRIM.cone(5), c: azure, p: [0, 2.04, -0.28], r: [-0.72, 0, 0], s: [0.30, 0.70, 0.28] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 1.84, 0.42], s: [0.18, 0.24, 0.14] },
+        ],
+        0.048
       );
       const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
       bodyGroup.add(torso, head, visor);
@@ -6025,30 +6168,70 @@ export function createMerchantCounterMesh() {
   return g;
 }
 
+let _stoneGodMat = null;
+let _stoneGodDarkMat = null;
+
+function _getStoneGodMaterials() {
+  if (!_stoneGodMat) {
+    _stoneGodMat = createToonMat(0x7d8794);
+    _stoneGodMat.userData.shared = true;
+  }
+  if (!_stoneGodDarkMat) {
+    _stoneGodDarkMat = createToonMat(0x525b68);
+    _stoneGodDarkMat.userData.shared = true;
+  }
+  return { light: _stoneGodMat, dark: _stoneGodDarkMat };
+}
+
 /**
- * Sealed Stone Statue of ALCHEMION (shown in the Alchemical Corner while Tier 4 has not yet been cleared).
+ * Carved Stone Statue Monument for ANY Locked God in the Pantheon Great Hall.
+ * Reuses that God's exact 3D silhouette (and base weapon!) petrified into weathered marble-granite
+ * atop an octagonal pedestal with a golden padlock seal & pulsing rune ring awaiting Awakening!
  */
-export function createLockedAlchemionStatueMesh() {
+export function createLockedGodStatueMesh(godId, ringColor = '#ffd15c', weaponDef = null) {
   const g = new THREE.Group();
-  const parts = [
-    // Stepped stone pedestal
-    { g: PRIM.cyl(8, 0.92, 1.05), c: 0x747e8c, p: [0, 0.14, 0], s: [1, 0.28, 1] },
-    { g: PRIM.cyl(8, 0.72, 0.78), c: 0x5c6470, p: [0, 0.34, 0], s: [1, 0.12, 1] },
-    // Stone-petrified silhouette of Alchemion's cloak, hood & alchemical hat
-    { g: PRIM.cyl(6, 0.36, 0.52), c: 0x6f7987, p: [0, 0.88, 0], s: [1.08, 0.94, 1.0] },
-    { g: PRIM.box(), c: 0x7c8696, p: [0, 1.44, 0], s: [0.76, 0.60, 0.54] },
-    { g: PRIM.box(), c: 0x66707e, p: [0, 1.98, 0], s: [0.54, 0.52, 0.52] },
-    { g: PRIM.cone(6), c: 0x5b6573, p: [0, 2.48, -0.04], r: [-0.14, 0, 0], s: [0.58, 0.62, 0.58] },
-    // Glowing golden lock seal on chest
-    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.44, 0.31], s: [0.28, 0.26, 0.08] },
-    { g: PRIM.torus(8, 0.04), c: 0xf2c14e, p: [0, 1.60, 0.31], s: [0.12, 0.12, 0.12] },
+
+  // Stepped carved octagonal stone pedestal + front golden padlock emblem
+  const pedParts = [
+    { g: PRIM.cyl(8, 0.90, 1.02), c: 0x737d8b, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.72, 0.78), c: 0x5c6572, p: [0, 0.34, 0], s: [1, 0.12, 1] },
+    // Golden seal padlock emblem on front of pedestal
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.21, 0.89], s: [0.24, 0.22, 0.09] },
+    { g: PRIM.torus(8, 0.032), c: 0xf2c14e, p: [0, 0.34, 0.89], s: [0.10, 0.10, 0.10] },
   ];
-  g.add(buildPartMesh(parts, 0.048));
+  g.add(buildPartMesh(pedParts, 0.044));
+
+  // Petrified silhouette of the specific God + optional carved-stone starter weapon!
+  const godModel = createGodModel(godId, false);
+  if (godModel.shadowBlob) godModel.shadowBlob.visible = false;
+  if (godModel.auraRing) godModel.auraRing.visible = false;
+  if (godModel.runeOrbGroup) godModel.runeOrbGroup.visible = false;
+  if (godModel.runeOrbGroup2) godModel.runeOrbGroup2.visible = false;
+
+  if (weaponDef && godModel.weaponPivot) {
+    const wMesh = createWeaponMesh(weaponDef.id, weaponDef.color, weaponDef.type, weaponDef.rarity);
+    godModel.weaponPivot.add(wMesh);
+  }
+
+  const mats = _getStoneGodMaterials();
+  godModel.root.traverse((obj) => {
+    if (!obj.isMesh || obj.userData.isOutline) return;
+    if (obj === godModel.shadowBlob || obj === godModel.auraRing) return;
+    const oldMat = obj.material;
+    const isDarkDetail = Boolean(obj.userData.noFlash || oldMat === EYE_MAT || oldMat === BORE_MAT);
+    obj.material = isDarkDetail ? mats.dark : mats.light;
+    if (oldMat && !Array.isArray(oldMat) && !oldMat.userData?.shared) {
+      oldMat.dispose();
+    }
+  });
+
+  godModel.root.position.y = 0.39;
+  g.add(godModel.root);
 
   const sealRing = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.8, 2.8),
+    new THREE.PlaneGeometry(2.75, 2.75),
     new THREE.MeshBasicMaterial({
-      map: getRuneRingTexture('#9e52ff'),
+      map: getRuneRingTexture(ringColor),
       transparent: true,
       opacity: 0.48,
       depthWrite: false,
@@ -6061,6 +6244,13 @@ export function createLockedAlchemionStatueMesh() {
 
   g.userData.sealRing = sealRing;
   return g;
+}
+
+/**
+ * Backward-compatible alias for sealed Alchemion statue.
+ */
+export function createLockedAlchemionStatueMesh() {
+  return createLockedGodStatueMesh('alchemion', '#9e52ff', null);
 }
 
 // =================================================================================================

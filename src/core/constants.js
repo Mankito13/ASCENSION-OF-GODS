@@ -176,9 +176,69 @@ export const RARITY_INFO = {
 
 // Upgrade costs from Lv1->2, Lv2->3, Lv3->4, Lv4->5, Lv5 Weapon Forge, and Post-Forge Divine Ascension
 export const UPGRADE_COSTS = {
-  LEVELS: [0, 80, 140, 220, 320], // index = targetLevel - 1 (e.g. to reach Lv2 = index 1 = 80)
-  WEAPON_FORGE: 360,
-  GOD_ASCENSION: 520,
+  LEVELS: [0, 500, 1000, 1500, 2000], // index = targetLevel - 1 (Lv2=500, Lv3=1000, Lv4=1500, Lv5=2000)
+  WEAPON_FORGE: 4000,
+  GOD_ASCENSION: 4500,
+};
+
+// Staged Pantheon Unlock Progression (Free Starter + Direct Purchase 1000-1500 ◈ + Task-Gated Purchase 1800-4000 ◈)
+export const GOD_UNLOCK_CONFIG = {
+  aurelius: {
+    cost: 0,
+    taskType: 'free',
+    taskLabel: 'Gratuito desde el inicio',
+  },
+  kronar: {
+    cost: 1000,
+    taskType: 'direct',
+    taskLabel: 'Desbloqueo directo con Esencia Divina',
+  },
+  seleneira: {
+    cost: 1200,
+    taskType: 'direct',
+    taskLabel: 'Desbloqueo directo con Esencia Divina',
+  },
+  sylvana: {
+    cost: 1500,
+    taskType: 'direct',
+    taskLabel: 'Desbloqueo directo con Esencia Divina',
+  },
+  zephyrion: {
+    cost: 1800,
+    taskType: 'bosses_defeated',
+    target: 3,
+    taskLabel: 'Derrotar 3 Jefes de bioma en total',
+  },
+  vulkanox: {
+    cost: 2200,
+    taskType: 'enemies_slain',
+    target: 150,
+    taskLabel: 'Eliminar 150 enemigos en total',
+  },
+  aetherion: {
+    cost: 2600,
+    taskType: 'normal_cleared',
+    target: 1,
+    taskLabel: 'Completar 1 Incursión en modo Normal (3-3)',
+  },
+  hefaestion: {
+    cost: 3000,
+    taskType: 'codex_discovered',
+    target: 8,
+    taskLabel: 'Descubrir 8 armas distintas en el Códice',
+  },
+  nyxario: {
+    cost: 3500,
+    taskType: 'hard_cleared',
+    target: 1,
+    taskLabel: 'Completar 1 Incursión en modo Difícil (3-3)',
+  },
+  alchemion: {
+    cost: 4000,
+    taskType: 'tier4_cleared',
+    target: 1,
+    taskLabel: 'Superar el Bioma Secreto Tier 4 — El Crisol (4-3)',
+  },
 };
 
 export const LEVELS_PER_BIOME = 3; // e.g. 1-1, 1-2 (exploration + Portal), 1-3 (exploration + Boss)

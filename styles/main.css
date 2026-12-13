@@ -971,25 +971,33 @@ kbd {
 .god-roster-tabs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   pointer-events: auto;
+}
+.god-roster-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .god-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 6px;
-  border-radius: 9px;
+  gap: 3px;
+  padding: 4px 5px;
+  border-radius: 8px;
   border: 2px solid var(--ink);
   background: rgba(24, 52, 57, 0.92);
   color: #cfe4df;
   font-family: var(--font-ui);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 900;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ink);
   transition: transform 0.08s ease, background 0.12s ease, color 0.12s ease, box-shadow 0.08s ease;
@@ -2948,6 +2956,68 @@ kbd {
   font-size: 0.65rem;
   font-weight: 900;
   margin-top: 1px;
+}
+
+/* Radiant Olympic Gold Awaken God CTA */
+.btn.btn-awaken {
+  margin-top: 8px;
+  background: linear-gradient(180deg, #ffe57f 0%, #f4b63d 100%) !important;
+  color: var(--ink) !important;
+  border-color: var(--ink) !important;
+  box-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 214, 92, 0.45) !important;
+  font-weight: 900;
+}
+
+.btn.btn-awaken:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff0a8 0%, #ffc84d 100%) !important;
+  transform: translateY(-2px);
+}
+
+/* TEMPORARY TEST BUTTON: 2-step Reset Save confirmation */
+.btn-reset-save {
+  border-color: rgba(255, 118, 128, 0.55) !important;
+  color: #ffc2c7 !important;
+  font-size: 0.78rem !important;
+}
+
+.btn-reset-save:hover {
+  border-color: #ff6b78 !important;
+  color: #ffffff !important;
+  background: rgba(168, 34, 48, 0.45) !important;
+}
+
+.btn-reset-save.confirming {
+  background: linear-gradient(180deg, #ff5d6c 0%, #c92a3a 100%) !important;
+  border-color: #fff0f2 !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255, 93, 108, 0.55) !important;
+}
+
+/* Chronicles Modal — Pantheon God Unlock Tasks */
+.chronicles-god-tasks-head {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1.5px dashed rgba(242, 193, 78, 0.35);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffe08a;
+}
+
+.chronicles-god-tasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 720px) {
+  .chronicles-god-tasks {
+    grid-template-columns: 1fr;
+  }
 }
 
 .btn-launch.locked-cta {

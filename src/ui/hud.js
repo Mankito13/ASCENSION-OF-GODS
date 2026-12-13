@@ -444,6 +444,8 @@ export class HUDManager {
       const turretCount = this.game.combat.getActiveTurretCount ? this.game.combat.getActiveTurretCount() : 0;
       const maxTurrets = player.godConfig?.stats?.turretCount || 1;
       if (turretCount > 0) extraSuffix = ` · ⚙️×${turretCount}/${maxTurrets}`;
+    } else if (player.godId === 'aurelius') {
+      if (player.dualWieldTimer > 0) extraSuffix = ` · ⚔️×2 ${player.dualWieldTimer.toFixed(1)}s`;
     }
 
     this.elAbilityIcon.classList.toggle('dual-icon', isDualIcon);

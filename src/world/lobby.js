@@ -35,7 +35,7 @@ import {
   createLobbyArchwayMesh,
   createLobbyBanquetTableMesh,
   createMerchantCounterMesh,
-  createLockedAlchemionStatueMesh,
+  createLockedGodStatueMesh,
   createPetModel,
   createLockedPetStatueMesh,
   createMysticalGardenTreeMesh,
@@ -63,8 +63,15 @@ export const LOBBY_PET_SPOTS = {
   cerberito: { x: -32.2, z: -5.2, facing: -0.55, color: '#c77dff', hex: 0xc77dff },
 };
 
-// Thematic resting spots & dialogue lines for all 8 Gods in the Great Hall
+// Thematic resting spots & dialogue lines for all 10 Gods in the Great Hall
 export const LOBBY_GOD_SPOTS = {
+  aurelius: {
+    x: 0.0,
+    z: 4.4,
+    facing: 0.0,
+    quote: 'Todo mito comienza con un primer paso. ¡Vamos!',
+    boltColor: 0xffe27a,
+  },
   kronar: {
     x: -2.9,
     z: 0.85,
@@ -1647,8 +1654,9 @@ export class PantheonLobby {
       const spot = LOBBY_GOD_SPOTS[godId];
       if (!spot) continue;
       const unlocked = save.isGodUnlocked(godId);
+      const unlockSt = save.getGodUnlockStatus ? save.getGodUnlockStatus(godId) : { taskMet: true };
       const prog = save.getGodProgress(godId);
-      const stateKey = `${unlocked ? 'U' : 'L'}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
+      const stateKey = `${unlocked ? 'U' : unlockSt.taskMet ? 'LR' : 'LT'}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
 
       let entry = this.godNpcs.get(godId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -1661,8 +1669,10 @@ export class PantheonLobby {
         wrap.position.set(spot.x, 0.04, spot.z);
 
         let model = null;
-        if (!unlocked && godId === 'alchemion') {
-          const statue = createLockedAlchemionStatueMesh();
+        if (!unlocked) {
+          const baseW = getStarterWeapon(godId, false);
+          const sealCol = unlockSt.taskMet ? '#ffd15c' : godId === 'alchemion' ? '#9e52ff' : '#8ea0b8';
+          const statue = createLockedGodStatueMesh(godId, sealCol, baseW);
           statue.rotation.y = spot.facing;
           wrap.add(statue);
           model = { group: statue, root: statue, lockedStatue: true };
@@ -1679,11 +1689,11 @@ export class PantheonLobby {
           wrap.add(model.root);
         }
 
-        // Subtle golden hover/selection disc under each god
+        // Subtle golden hover/selection disc under each god (or gold/violet seal ring for locked statues)
         const hoverRing = new THREE.Mesh(
           new THREE.PlaneGeometry(2.5, 2.5),
           new THREE.MeshBasicMaterial({
-            map: getRuneRingTexture(unlocked ? '#ffd15c' : '#9e52ff'),
+            map: getRuneRingTexture(unlocked ? '#ffd15c' : unlockSt.taskMet ? '#ffd15c' : '#9e52ff'),
             transparent: true,
             opacity: 0.25,
             depthWrite: false,
@@ -1724,6 +1734,14 @@ export class PantheonLobby {
       if (!isRoamingThis) {
         this.raycastMeshes.push(entry.hitMesh);
       }
+    }
+
+    // Companion props in the Hall only materialize once their master God has been awakened!
+    if (this.nyxClone?.root) {
+      this.nyxClone.root.visible = save.isGodUnlocked('nyxario');
+    }
+    if (this.hefaestionPropTurret?.root) {
+      this.hefaestionPropTurret.root.visible = save.isGodUnlocked('hefaestion');
     }
   }
 
