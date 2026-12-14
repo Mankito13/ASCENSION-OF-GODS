@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { TILE_SIZE } from '../core/constants.js';
+import { disposeObjectResources } from '../core/geometry.js';
 import { getBossDefinitionForBiome } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
@@ -37,7 +38,10 @@ export class BossController {
         disposeStatusVfxRig(this.boss.statusRig);
         this.boss.statusRig = null;
       }
-      this.scene.remove(this.boss.model.root);
+      if (this.boss.model?.root) {
+        this.scene.remove(this.boss.model.root);
+        disposeObjectResources(this.boss.model.root);
+      }
       if (this.boss.dashTelegraph) {
         this.scene.remove(this.boss.dashTelegraph);
         this.boss.dashTelegraph.geometry.dispose();

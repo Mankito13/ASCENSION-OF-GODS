@@ -2,9 +2,10 @@
 
 import * as THREE from 'three';
 import { TILE_SIZE } from '../core/constants.js';
+import { cachedGeometry, isSharedResource, disposeObjectResources } from '../core/geometry.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
-import { createEnemyModel, setHitFlash } from './models.js';
+import { createEnemyModel, prewarmEnemyTemplates, setHitFlash } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { dist2D, angleBetween, randRange, randInt, pickRandom } from '../core/math.js';
 
@@ -82,12 +83,15 @@ export class Enemy {
     this.model.root.add(this.statusRig.root);
     this.scene.add(this.model.root);
 
-    // Visible laser sight telegraph line for archers
+    // Visible laser sight telegraph line for archers (reuses shared GPU PlaneGeometry!)
     const isArcher = def.category === 'archer' || def.behavior === 'archer';
     if (isArcher) {
-      const lineGeo = new THREE.PlaneGeometry(1, 0.14);
-      lineGeo.rotateX(-Math.PI / 2);
-      lineGeo.translate(0.5, 0, 0);
+      const lineGeo = cachedGeometry('enemy_archer_aim_line', () => {
+        const g = new THREE.PlaneGeometry(1, 0.14);
+        g.rotateX(-Math.PI / 2);
+        g.translate(0.5, 0, 0);
+        return g;
+      });
       const lineMat = new THREE.MeshBasicMaterial({
         color: 0xff3b5c,
         transparent: true,
@@ -102,7 +106,7 @@ export class Enemy {
       this.aimLine = null;
     }
 
-    // Ground landing telegraph circle for Long-Jump Leapers (normal & elite)
+    // Ground landing telegraph circle for Long-Jump Leapers (unit cached geometries scaled by slam radius!)
     if (def.category === 'leaper' || def.behavior === 'leaper') {
       const r = def.slamRadius || 1.65;
       const col = def.projectileColor || def.accent || 0xff3b54;
@@ -114,8 +118,12 @@ export class Enemy {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 24), ringMat);
-      ring.rotation.x = -Math.PI / 2;
+      const ringGeo = cachedGeometry('enemy_leaper_ring_unit', () => {
+        const g = new THREE.RingGeometry(0.82, 1.0, 24);
+        g.rotateX(-Math.PI / 2);
+        return g;
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
       const fillMat = new THREE.MeshBasicMaterial({
         color: col,
         transparent: true,
@@ -123,11 +131,16 @@ export class Enemy {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 24), fillMat);
-      fill.rotation.x = -Math.PI / 2;
+      const fillGeo = cachedGeometry('enemy_leaper_fill_unit', () => {
+        const g = new THREE.CircleGeometry(1.0, 24);
+        g.rotateX(-Math.PI / 2);
+        return g;
+      });
+      const fill = new THREE.Mesh(fillGeo, fillMat);
       fill.position.y = -0.01;
       fill.scale.setScalar(0.15);
       grp.add(ring, fill);
+      grp.scale.setScalar(r);
       grp.position.set(x, 0.08, z);
       grp.visible = false;
       this.scene.add(grp);
@@ -452,19 +465,30 @@ export class Enemy {
       disposeStatusVfxRig(this.statusRig);
       this.statusRig = null;
     }
-    this.scene.remove(this.model.root);
+    if (this.model?.root) {
+      this.scene.remove(this.model.root);
+      disposeObjectResources(this.model.root);
+    }
     if (this.aimLine) {
       this.scene.remove(this.aimLine);
-      this.aimLine.geometry.dispose();
-      this.aimLine.material.dispose();
+      if (this.aimLine.geometry && !isSharedResource(this.aimLine.geometry)) this.aimLine.geometry.dispose();
+      if (this.aimLine.material && !isSharedResource(this.aimLine.material)) this.aimLine.material.dispose();
       this.aimLine = null;
     }
     if (this.landingMarker) {
       this.scene.remove(this.landingMarker.grp);
-      this.landingMarker.ring.geometry.dispose();
-      this.landingMarker.ringMat.dispose();
-      this.landingMarker.fill.geometry.dispose();
-      this.landingMarker.fillMat.dispose();
+      if (this.landingMarker.ring.geometry && !isSharedResource(this.landingMarker.ring.geometry)) {
+        this.landingMarker.ring.geometry.dispose();
+      }
+      if (this.landingMarker.ringMat && !isSharedResource(this.landingMarker.ringMat)) {
+        this.landingMarker.ringMat.dispose();
+      }
+      if (this.landingMarker.fill.geometry && !isSharedResource(this.landingMarker.fill.geometry)) {
+        this.landingMarker.fill.geometry.dispose();
+      }
+      if (this.landingMarker.fillMat && !isSharedResource(this.landingMarker.fillMat)) {
+        this.landingMarker.fillMat.dispose();
+      }
       this.landingMarker = null;
     }
   }
@@ -1333,6 +1357,36 @@ export class EnemyManager {
       if (e.alive) e.dispose();
     }
     this.enemies.length = 0;
+  }
+
+  /**
+   * Pre-warms cached GPU geometries & materials for every enemy in a biome pool
+   * so waves spawn without first-frame geometry compilation hiccups.
+   */
+  prewarmBiome(biomeIndex) {
+    const biome = getBiome(biomeIndex);
+    const pool = biome?.enemyPool || [];
+    const defs = [];
+    for (const entry of pool) {
+      const id = typeof entry === 'string' ? entry : entry?.id || entry?.type;
+      const d = id ? ENEMY_TYPES[id] : null;
+      if (d) defs.push(d);
+    }
+    if (defs.length > 0) prewarmEnemyTemplates(defs);
+  }
+
+  /**
+   * Updates dynamic shadow-casting flags on currently living enemies when graphics quality changes live.
+   */
+  applyShadowQuality(castShadows) {
+    for (const e of this.enemies) {
+      if (!e.alive || !e.model?.body) continue;
+      e.model.body.traverse((obj) => {
+        if (obj.isMesh && !obj.userData?.isOutline) {
+          obj.castShadow = Boolean(castShadows);
+        }
+      });
+    }
   }
 
   _pointKey(pt) {

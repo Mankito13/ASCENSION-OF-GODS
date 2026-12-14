@@ -6,7 +6,7 @@ import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG, TILE_SIZE, GAME_STATES } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
-import { isSharedResource } from '../core/geometry.js';
+import { isSharedResource, cachedGeometry } from '../core/geometry.js';
 import {
   isPointInCone,
   pointToSegmentDistSq,
@@ -37,7 +37,62 @@ export class CombatSystem {
     this._cloneNextId = 1;
     this._turretNextId = 1;
 
+    // Adaptive VFX budget (controlled by Graphics Quality profile in Game)
+    this.particleScale = 1.0;
+    this.maxActiveParticles = 140;
+
     this._initPools();
+  }
+
+  setQualityProfile({ particleScale = 1.0, maxActiveParticles = 140 } = {}) {
+    this.particleScale = Math.max(0.25, Math.min(1.0, particleScale));
+    this.maxActiveParticles = Math.max(24, maxActiveParticles);
+  }
+
+  _getUnitBeamGeo() {
+    return cachedGeometry('combat_unit_beam_plane', () => {
+      const g = new THREE.PlaneGeometry(1, 1);
+      g.rotateX(-Math.PI / 2);
+      g.translate(0.5, 0, 0);
+      return g;
+    });
+  }
+
+  _getUnitBoxGeo() {
+    return cachedGeometry('combat_unit_box', () => new THREE.BoxGeometry(1, 1, 1));
+  }
+
+  _getUnitRing84Geo() {
+    return cachedGeometry('combat_unit_ring_84', () => {
+      const g = new THREE.RingGeometry(0.84, 1.0, 24);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    });
+  }
+
+  _getUnitCircleGeo() {
+    return cachedGeometry('combat_unit_circle', () => {
+      const g = new THREE.CircleGeometry(1.0, 24);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    });
+  }
+
+  _getUnitBombIcoGeo() {
+    return cachedGeometry('combat_unit_bomb_ico', () => new THREE.IcosahedronGeometry(1.0, 1));
+  }
+
+  _getUnitBombRingGeo() {
+    return cachedGeometry('combat_unit_bomb_ring', () => new THREE.TorusGeometry(1.48, 0.16, 5, 8));
+  }
+
+  _getMeleeArcGeo(innerFrac, halfArc, segments = 16) {
+    const key = `combat_arc_${innerFrac.toFixed(2)}_${halfArc.toFixed(3)}_${segments}`;
+    return cachedGeometry(key, () => {
+      const g = new THREE.RingGeometry(innerFrac, 1.0, segments, 1, -halfArc, halfArc * 2);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    });
   }
 
   _disposeObject(obj) {
@@ -482,7 +537,11 @@ export class CombatSystem {
   }
 
   spawnParticles(x, y, z, color, count = 8, speed = 5, scale = 1) {
-    for (let i = 0; i < count; i++) {
+    const activeCount = this.particlePool.active.length;
+    if (activeCount >= this.maxActiveParticles) return;
+    const scaledCount = this.particleScale < 0.99 ? Math.max(1, Math.round(count * this.particleScale)) : count;
+    const n = Math.min(scaledCount, this.maxActiveParticles - activeCount);
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = randRange(speed * 0.4, speed);
       this.particlePool.acquire(
@@ -514,7 +573,10 @@ export class CombatSystem {
 
   spawnMuzzleFlash(x, z, color = 0xffe57f) {
     this.shockwavePool.acquire(x, z, 0.82, color, 0.11);
-    for (let i = 0; i < 3; i++) {
+    const activeCount = this.particlePool.active.length;
+    if (activeCount >= this.maxActiveParticles) return;
+    const n = this.particleScale < 0.5 ? 1 : this.particleScale < 0.85 ? 2 : 3;
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       this.particlePool.acquire(
         x,
@@ -833,9 +895,8 @@ export class CombatSystem {
     const totalCrit = 0.08 + player.godConfig.stats.critBonus + player.getCritBonus();
     const knockback = 4.2;
 
-    // Crisp ivory-cream close slash crescent VFX
-    const arcGeo = new THREE.RingGeometry(range * 0.42, range, 14, 1, -halfArc, halfArc * 2);
-    arcGeo.rotateX(-Math.PI / 2);
+    // Crisp ivory-cream close slash crescent VFX (reuses cached unit arc geometry!)
+    const arcGeo = this._getMeleeArcGeo(0.42, halfArc, 14);
     const arcMat = new THREE.MeshBasicMaterial({
       color: 0xf7f2e4,
       transparent: true,
@@ -845,6 +906,7 @@ export class CombatSystem {
     });
     arcMat.userData.baseOpacity = 0.82;
     const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+    arcMesh.scale.setScalar(range);
     arcMesh.position.set(player.x, 0.9, player.z);
     arcMesh.rotation.y = -aimAngle;
     this.scene.add(arcMesh);
@@ -918,12 +980,11 @@ export class CombatSystem {
     const halfArc = ((weapon.arcDeg || 110) * Math.PI) / 360;
     const range = weapon.range || 3.5;
 
-    // Visual slash arc (Dual-Layer Golden Radiant Crescent when Ascended!)
+    // Visual slash arc (Dual-Layer Golden Radiant Crescent when Ascended — reuses cached arc geometries!)
     if (ascendedFx) {
       const arcGroup = new THREE.Group();
       const outerColor = isHeavy ? 0xffb740 : 0x68f0c2;
-      const outerGeo = new THREE.RingGeometry(range * 0.38, range * 1.06, 20, 1, -halfArc, halfArc * 2);
-      outerGeo.rotateX(-Math.PI / 2);
+      const outerGeo = this._getMeleeArcGeo(0.36, halfArc, 18);
       const outerMat = new THREE.MeshBasicMaterial({
         color: outerColor,
         transparent: true,
@@ -933,9 +994,9 @@ export class CombatSystem {
       });
       outerMat.userData.baseOpacity = 0.78;
       const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      outerMesh.scale.setScalar(range * 1.06);
 
-      const innerGeo = new THREE.RingGeometry(range * 0.64, range * 1.0, 20, 1, -halfArc * 0.92, halfArc * 1.84);
-      innerGeo.rotateX(-Math.PI / 2);
+      const innerGeo = this._getMeleeArcGeo(0.64, halfArc * 0.92, 18);
       const innerMat = new THREE.MeshBasicMaterial({
         color: 0xfff0a0,
         transparent: true,
@@ -945,6 +1006,7 @@ export class CombatSystem {
       });
       innerMat.userData.baseOpacity = 0.95;
       const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+      innerMesh.scale.setScalar(range);
       innerMesh.position.y = 0.06;
 
       arcGroup.add(outerMesh, innerMesh);
@@ -967,8 +1029,7 @@ export class CombatSystem {
         );
       }
     } else {
-      const arcGeo = new THREE.RingGeometry(range * 0.45, range, 18, 1, -halfArc, halfArc * 2);
-      arcGeo.rotateX(-Math.PI / 2);
+      const arcGeo = this._getMeleeArcGeo(0.45, halfArc, 18);
       const arcMat = new THREE.MeshBasicMaterial({
         color: weapon.trailColor || weapon.color,
         transparent: true,
@@ -978,6 +1039,7 @@ export class CombatSystem {
       });
       arcMat.userData.baseOpacity = 0.78;
       const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+      arcMesh.scale.setScalar(range);
       arcMesh.position.set(player.x, 0.9, player.z);
       arcMesh.rotation.y = -aimAngle;
       this.scene.add(arcMesh);
@@ -1134,13 +1196,11 @@ export class CombatSystem {
     const endX = ox + Math.cos(angle) * finalLen;
     const endZ = oz + Math.sin(angle) * finalLen;
 
-    // Beam visual (Tri-Layer Gilded Empress Beam when Ascended!)
+    // Beam visual (Tri-Layer Gilded Empress Beam when Ascended — reuses cached unit beam PlaneGeometry!)
+    const unitBeamGeo = this._getUnitBeamGeo();
     if (ascendedFx) {
       const beamGroup = new THREE.Group();
       const makeBand = (bandW, col, op, yOff) => {
-        const g = new THREE.PlaneGeometry(finalLen, bandW);
-        g.rotateX(-Math.PI / 2);
-        g.translate(finalLen * 0.5, yOff, 0);
         const m = new THREE.MeshBasicMaterial({
           color: col,
           transparent: true,
@@ -1149,7 +1209,10 @@ export class CombatSystem {
           depthWrite: false,
         });
         m.userData.baseOpacity = op;
-        return new THREE.Mesh(g, m);
+        const bMesh = new THREE.Mesh(unitBeamGeo, m);
+        bMesh.scale.set(finalLen, 1, bandW);
+        bMesh.position.y = yOff;
+        return bMesh;
       };
       beamGroup.add(
         makeBand(width * 1.28, 0xc48cff, 0.52, 0.0),
@@ -1159,7 +1222,7 @@ export class CombatSystem {
       beamGroup.position.set(ox, 0.95, oz);
       beamGroup.rotation.y = -angle;
       this.scene.add(beamGroup);
-      this.vfxTransient.push({ mesh: beamGroup, life: 0.38, maxLife: 0.38, type: 'beam' });
+      this.vfxTransient.push({ mesh: beamGroup, life: 0.38, maxLife: 0.38, type: 'beam', baseScaleZ: 1 });
 
       this.spawnShockwave(ox, oz, 2.3, 0xffe27a, 0.26);
       for (const frac of [0.25, 0.55, 0.85]) {
@@ -1168,9 +1231,6 @@ export class CombatSystem {
         this.spawnParticles(bx, 1.0, bz, 0xffe57f, 4, 4.5, 1.0);
       }
     } else {
-      const beamGeo = new THREE.PlaneGeometry(finalLen, width);
-      beamGeo.rotateX(-Math.PI / 2);
-      beamGeo.translate(finalLen * 0.5, 0, 0);
       const beamMat = new THREE.MeshBasicMaterial({
         color: weaponRef ? weaponRef.color : 0x62efff,
         transparent: true,
@@ -1179,11 +1239,12 @@ export class CombatSystem {
         depthWrite: false,
       });
       beamMat.userData.baseOpacity = 0.92;
-      const mesh = new THREE.Mesh(beamGeo, beamMat);
+      const mesh = new THREE.Mesh(unitBeamGeo, beamMat);
+      mesh.scale.set(finalLen, 1, width);
       mesh.position.set(ox, 0.95, oz);
       mesh.rotation.y = -angle;
       this.scene.add(mesh);
-      this.vfxTransient.push({ mesh, life: 0.28, maxLife: 0.28, type: 'beam' });
+      this.vfxTransient.push({ mesh, life: 0.28, maxLife: 0.28, type: 'beam', baseScaleZ: width });
     }
 
     let firstHit = true;
@@ -1476,12 +1537,10 @@ export class CombatSystem {
       const segAng = Math.atan2(endZ - curZ, endX - curX);
       segments.push({ startX: curX, startZ: curZ, endX, endZ, len: segLen, angle: segAng });
 
-      // Crisp dual-layer tactical laser visual (outer colored glow + white pinpoint core)
+      // Crisp dual-layer tactical laser visual (outer colored glow + white pinpoint core — shared unit beam!)
       const grp = new THREE.Group();
+      const unitBeamGeo = this._getUnitBeamGeo();
       const makeBand = (bw, col, op, yOff) => {
-        const g = new THREE.PlaneGeometry(segLen, bw);
-        g.rotateX(-Math.PI / 2);
-        g.translate(segLen * 0.5, yOff, 0);
         const m = new THREE.MeshBasicMaterial({
           color: col,
           transparent: true,
@@ -1490,13 +1549,16 @@ export class CombatSystem {
           depthWrite: false,
         });
         m.userData.baseOpacity = op;
-        return new THREE.Mesh(g, m);
+        const bMesh = new THREE.Mesh(unitBeamGeo, m);
+        bMesh.scale.set(segLen, 1, bw);
+        bMesh.position.y = yOff;
+        return bMesh;
       };
       grp.add(makeBand(width, beamHex, 0.72, 0.0), makeBand(width * 0.36, 0xffffff, 0.96, 0.03));
       grp.position.set(curX, 0.95, curZ);
       grp.rotation.y = -segAng;
       this.scene.add(grp);
-      this.vfxTransient.push({ mesh: grp, life: 0.22, maxLife: 0.22, type: 'beam' });
+      this.vfxTransient.push({ mesh: grp, life: 0.22, maxLife: 0.22, type: 'beam', baseScaleZ: 1 });
 
       // Segment hit detection (each wall bounce deals 85% compounding damage so ricochet shots feel rewarding!)
       const segDmg = Math.max(4, Math.round(damage * Math.pow(0.85, seg)));
@@ -1594,12 +1656,10 @@ export class CombatSystem {
     const endX = ox + Math.cos(angle) * finalLen;
     const endZ = oz + Math.sin(angle) * finalLen;
 
-    // Dramatic 3-layer electromagnetic rail beam
+    // Dramatic 3-layer electromagnetic rail beam (shared unit beam geometry!)
     const grp = new THREE.Group();
+    const unitBeamGeo = this._getUnitBeamGeo();
     const makeBand = (bw, col, op, yOff) => {
-      const g = new THREE.PlaneGeometry(finalLen, bw);
-      g.rotateX(-Math.PI / 2);
-      g.translate(finalLen * 0.5, yOff, 0);
       const m = new THREE.MeshBasicMaterial({
         color: col,
         transparent: true,
@@ -1608,7 +1668,10 @@ export class CombatSystem {
         depthWrite: false,
       });
       m.userData.baseOpacity = op;
-      return new THREE.Mesh(g, m);
+      const bMesh = new THREE.Mesh(unitBeamGeo, m);
+      bMesh.scale.set(finalLen, 1, bw);
+      bMesh.position.y = yOff;
+      return bMesh;
     };
     grp.add(
       makeBand(width * 1.45, railHex, 0.44, 0.0),
@@ -1618,7 +1681,7 @@ export class CombatSystem {
     grp.position.set(ox, 0.95, oz);
     grp.rotation.y = -angle;
     this.scene.add(grp);
-    this.vfxTransient.push({ mesh: grp, life: 0.36, maxLife: 0.36, type: 'beam' });
+    this.vfxTransient.push({ mesh: grp, life: 0.36, maxLife: 0.36, type: 'beam', baseScaleZ: 1 });
 
     // Crackling electromagnetic lightning arc running straight down the rail shot!
     this._spawnLightningBolt3D(
@@ -1786,10 +1849,11 @@ export class CombatSystem {
     const coreRad = cfg.isMega ? (ascFx ? 0.64 : 0.56) : (ascFx ? 0.40 : 0.36);
     const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
     const core = addOutline(
-      new THREE.Mesh(new THREE.IcosahedronGeometry(coreRad, 1), mat),
-      0.052,
+      new THREE.Mesh(this._getUnitBombIcoGeo(), mat),
+      0.052 / coreRad,
       INK_HEX
     );
+    core.scale.setScalar(coreRad);
 
     let mesh = core;
     if (ascFx) {
@@ -1797,10 +1861,11 @@ export class CombatSystem {
       const g = new THREE.Group();
       const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
       const ring = addOutline(
-        new THREE.Mesh(new THREE.TorusGeometry(coreRad * 1.48, coreRad * 0.16, 5, 8), ringMat),
-        0.04,
+        new THREE.Mesh(this._getUnitBombRingGeo(), ringMat),
+        0.04 / coreRad,
         INK_HEX
       );
+      ring.scale.setScalar(coreRad);
       ring.rotation.x = Math.PI / 3;
       g.add(core, ring);
       mesh = g;
@@ -1809,7 +1874,7 @@ export class CombatSystem {
     mesh.position.set(cfg.startX, 1.2, cfg.startZ);
     this.scene.add(mesh);
 
-    // Telegraph landing circle shadow on the ground!
+    // Telegraph landing circle shadow on the ground (shared unit ring & circle geometries!)
     const shadow = new THREE.Group();
     const teleCol = cfg.isEnemy ? (cfg.telegraphColor || 0xff2244) : ascFx ? 0xffc83b : 0xff7b1c;
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -1821,8 +1886,7 @@ export class CombatSystem {
     });
     const bmPreviewMult = !cfg.isEnemy && this.game.player?.hasBlessing('blast_mastery') ? 1.25 : 1.0;
     const visualRad = cfg.radius * bmPreviewMult;
-    const outerRing = new THREE.Mesh(new THREE.RingGeometry(visualRad * 0.84, visualRad, 28), shadowMat);
-    outerRing.rotation.x = -Math.PI / 2;
+    const outerRing = new THREE.Mesh(this._getUnitRing84Geo(), shadowMat);
     shadow.add(outerRing);
 
     let innerFill = null;
@@ -1834,13 +1898,13 @@ export class CombatSystem {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      innerFill = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 24), fillMat);
-      innerFill.rotation.x = -Math.PI / 2;
+      innerFill = new THREE.Mesh(this._getUnitCircleGeo(), fillMat);
       innerFill.position.y = -0.01;
       innerFill.scale.setScalar(0.12);
       shadow.add(innerFill);
     }
 
+    shadow.scale.setScalar(visualRad);
     shadow.position.set(cfg.targetX, 0.09, cfg.targetZ);
     this.scene.add(shadow);
 
@@ -3335,9 +3399,6 @@ export class CombatSystem {
     if (!best) return;
 
     const ang = angleBetween(sourceTarget.x, sourceTarget.z, best.x, best.z);
-    const boltGeo = new THREE.PlaneGeometry(bestDist, 0.32);
-    boltGeo.rotateX(-Math.PI / 2);
-    boltGeo.translate(bestDist * 0.5, 0, 0);
     const boltMat = new THREE.MeshBasicMaterial({
       color: 0xffe57f,
       transparent: true,
@@ -3346,11 +3407,12 @@ export class CombatSystem {
       depthWrite: false,
     });
     boltMat.userData.baseOpacity = 0.95;
-    const mesh = new THREE.Mesh(boltGeo, boltMat);
+    const mesh = new THREE.Mesh(this._getUnitBeamGeo(), boltMat);
+    mesh.scale.set(bestDist, 1, 0.32);
     mesh.position.set(sourceTarget.x, 1.05, sourceTarget.z);
     mesh.rotation.y = -ang;
     this.scene.add(mesh);
-    this.vfxTransient.push({ mesh, life: 0.18, maxLife: 0.18, type: 'beam' });
+    this.vfxTransient.push({ mesh, life: 0.18, maxLife: 0.18, type: 'beam', baseScaleZ: 0.32 });
 
     best.takeDamage(chainDmg, this.game);
     if (best.alive && best.applyShock) best.applyShock(1, {}, this.game);
@@ -3549,6 +3611,7 @@ export class CombatSystem {
     });
     glowMat.userData.baseOpacity = 0.68;
 
+    const unitBoxGeo = this._getUnitBoxGeo();
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
       const b = pts[i + 1];
@@ -3557,11 +3620,13 @@ export class CombatSystem {
       const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
       const quat = new THREE.Quaternion().setFromUnitVectors(upVec, segVec.clone().normalize());
 
-      const coreMesh = new THREE.Mesh(new THREE.BoxGeometry(coreWidth, segLen + 0.06, coreWidth), coreMat);
+      const coreMesh = new THREE.Mesh(unitBoxGeo, coreMat);
+      coreMesh.scale.set(coreWidth, segLen + 0.06, coreWidth);
       coreMesh.position.copy(mid);
       coreMesh.quaternion.copy(quat);
 
-      const glowMesh = new THREE.Mesh(new THREE.BoxGeometry(glowWidth, segLen + 0.08, glowWidth), glowMat);
+      const glowMesh = new THREE.Mesh(unitBoxGeo, glowMat);
+      glowMesh.scale.set(glowWidth, segLen + 0.08, glowWidth);
       glowMesh.position.copy(mid);
       glowMesh.quaternion.copy(quat);
 
@@ -5922,7 +5987,7 @@ export class CombatSystem {
           child.material.opacity = t * baseOp;
         }
       });
-      if (vf.type === 'beam') vf.mesh.scale.z = 0.35 + t * 0.65;
+      if (vf.type === 'beam') vf.mesh.scale.z = (vf.baseScaleZ || 1) * (0.35 + t * 0.65);
       if (vf.life <= 0) {
         this.scene.remove(vf.mesh);
         this._disposeObject(vf.mesh);

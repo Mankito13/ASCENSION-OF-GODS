@@ -398,4 +398,25 @@ export class SoundEngine {
       this.musicTimer = null;
     }
   }
+
+  /**
+   * Cleanly suspends WebAudio when the mobile browser/app is backgrounded or interrupted
+   * (prevents battery drain and audio stutter on resume).
+   */
+  suspendForBackground() {
+    this._bgSuspended = true;
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  /**
+   * Resumes WebAudio when the player returns to the foreground (unless muted).
+   */
+  resumeFromBackground() {
+    this._bgSuspended = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
+      this.ctx.resume().catch(() => {});
+    }
+  }
 }

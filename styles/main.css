@@ -105,7 +105,8 @@ body {
 
 .float-num {
   position: absolute;
-  transform: translate(-50%, -50%);
+  left: 0;
+  top: 0;
   font-family: var(--font-display);
   font-weight: 900;
   font-style: italic;
@@ -119,13 +120,7 @@ body {
     -2px  2px 0 var(--ink),
      2px  2px 0 var(--ink),
      0px  3px 0 var(--ink);
-  animation: floatPop 0.16s cubic-bezier(0.22, 1.4, 0.36, 1);
-  will-change: left, top, opacity, transform;
-}
-
-@keyframes floatPop {
-  0% { transform: translate(-50%, -50%) scale(0.62); }
-  100% { transform: translate(-50%, -50%) scale(1); }
+  will-change: transform, opacity;
 }
 
 .float-num.crit {
@@ -4727,6 +4722,95 @@ body.is-mobile .hud-announcement.shifted {
     font-size: 0.76rem;
   }
 }
+
+/* ==================== PERFORMANCE & GRAPHICS SETTINGS UI ==================== */
+.fps-counter {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  z-index: 95;
+  pointer-events: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(18, 33, 41, 0.86);
+  border: 2px solid var(--ink);
+  color: #63f5d0;
+  font-family: var(--font-ui, monospace);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 3px 0 rgba(18, 33, 41, 0.55);
+}
+
+.fps-counter.combat-pos {
+  top: 156px;
+  left: 16px;
+  right: auto;
+}
+
+@media (max-height: 500px) {
+  .fps-counter.combat-pos {
+    top: 112px;
+    left: 10px;
+    font-size: 0.64rem;
+    padding: 2px 8px;
+  }
+}
+
+.fps-counter[data-tier="warn"] {
+  color: #ffd15c;
+}
+
+.fps-counter[data-tier="low"] {
+  color: #ff6b6b;
+}
+
+.graphics-toggle {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.gfx-mode-btn {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: rgba(24, 50, 56, 0.85);
+  color: var(--cream);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.gfx-mode-btn:hover {
+  background: rgba(38, 74, 84, 0.95);
+}
+
+.gfx-mode-btn.active {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.fps-toggle-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: rgba(24, 50, 56, 0.85);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  min-width: 96px;
+}
+
+.fps-toggle-btn.active {
+  background: var(--mint);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
 
 
 

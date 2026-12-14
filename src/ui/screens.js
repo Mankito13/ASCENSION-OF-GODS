@@ -89,6 +89,10 @@ export class ScreenManager {
       this.game.enterLobby();
     });
 
+    document.getElementById('btn-title-settings')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openSettingsOverlay();
+    });
     document.getElementById('btn-title-mute').addEventListener('click', () => {
       this.game.toggleMute();
     });
@@ -101,6 +105,10 @@ export class ScreenManager {
     document.getElementById('btn-lobby-back').addEventListener('click', () => {
       this.game.sound.playUiClick();
       this.game.enterTitle();
+    });
+    document.getElementById('btn-lobby-settings')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openSettingsOverlay();
     });
     document.getElementById('btn-lobby-mute').addEventListener('click', () => {
       this.game.toggleMute();
@@ -329,6 +337,23 @@ export class ScreenManager {
       this.game.enterLobby();
     });
 
+    // Graphics Quality selector (Auto / Alto / Medio / Rendimiento)
+    document.querySelectorAll('.gfx-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const gfx = btn.dataset.gfx;
+        if (!gfx) return;
+        this.game.sound.playUiClick();
+        this.game.applyGraphicsQuality(gfx, true);
+      });
+    });
+
+    // FPS Counter toggle
+    document.getElementById('pause-fps-toggle')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      const next = !Boolean(this.game.save.data.settings.showFps);
+      this.game.setShowFps(next, true);
+    });
+
     // Control Mode selector (Auto / Táctil / PC) inside Pause modal
     const ctrlBtns = [
       document.getElementById('pause-ctrl-auto'),
@@ -502,10 +527,10 @@ export class ScreenManager {
       isLobbyHud;
     this.game.hud.setVisible(showHud);
     if (this.game.hud.overlay) {
-      this.game.hud.overlay.classList.toggle(
-        'lobby-mode',
-        state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL
-      );
+      const isLobbyState = state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL;
+      this.game.hud.overlay.classList.toggle('lobby-mode', isLobbyState);
+      const fpsEl = document.getElementById('fps-counter');
+      if (fpsEl) fpsEl.classList.toggle('combat-pos', showHud && !isLobbyState);
     }
 
     if (state === GAME_STATES.SANCTUARY) {
@@ -513,7 +538,31 @@ export class ScreenManager {
     } else if (state === GAME_STATES.LOBBY) {
       this.renderLobby();
     } else if (state === GAME_STATES.PAUSED) {
+      this._setPauseModalMode(false);
       this.syncPauseSettings();
+    }
+  }
+
+  _setPauseModalMode(settingsOnly = false) {
+    const titleEl = document.getElementById('pause-modal-title');
+    const resumeBtn = document.getElementById('btn-pause-resume');
+    const restartBtn = document.getElementById('btn-pause-restart');
+    const lobbyBtn = document.getElementById('btn-pause-sanctuary');
+    if (titleEl) titleEl.textContent = settingsOnly ? '⚙ AJUSTES' : 'PAUSA';
+    if (resumeBtn) resumeBtn.textContent = settingsOnly ? 'Cerrar [Esc]' : 'Continuar [Esc]';
+    if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly);
+    if (lobbyBtn) lobbyBtn.classList.toggle('hidden', settingsOnly);
+  }
+
+  openSettingsOverlay() {
+    this._setPauseModalMode(true);
+    this.syncPauseSettings();
+    this.modalPause.classList.remove('hidden');
+  }
+
+  closeSettingsOverlay() {
+    if (this.game.state !== GAME_STATES.PAUSED) {
+      this.modalPause.classList.add('hidden');
     }
   }
 
@@ -534,6 +583,24 @@ export class ScreenManager {
       this.renderLobby();
       if (this.activeLobbyModal === 'difficulty') this.renderDifficultyModal();
     }
+  }
+
+  syncGraphicsQualityUI(mode = 'auto', effective = 'high') {
+    document.querySelectorAll('.gfx-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.gfx === mode);
+    });
+    const autoBtn = document.getElementById('pause-gfx-auto');
+    if (autoBtn) {
+      const tag = effective === 'low' ? 'Rend.' : effective === 'medium' ? 'Medio' : 'Alto';
+      autoBtn.title = `Automático (actual: ${tag})`;
+    }
+  }
+
+  syncShowFpsUI(show = false) {
+    const btn = document.getElementById('pause-fps-toggle');
+    if (!btn) return;
+    btn.classList.toggle('active', Boolean(show));
+    btn.textContent = show ? 'ON · Visible' : 'OFF';
   }
 
   syncControlModeUI(mode, isTouch = false) {
@@ -558,6 +625,8 @@ export class ScreenManager {
     document.getElementById('pause-music-val').textContent = `${musPct}%`;
     this.syncDifficultyUI(this.game.save.data.difficulty);
     this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
+    this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
+    this.syncShowFpsUI(Boolean(s.showFps));
   }
 
   // ==================== SANCTUARY RENDERER ====================

@@ -9,7 +9,14 @@ import {
   getFootRingTexture,
   getBlessingIconTexture,
 } from '../core/textures.js';
-import { PRIM, mergeParts, ensureOutlineNormals, cachedGeometry } from '../core/geometry.js';
+import {
+  PRIM,
+  mergeParts,
+  cachedMergeParts,
+  ensureOutlineNormals,
+  cachedGeometry,
+  disposeObjectResources,
+} from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
 
 export const INK_HEX = 0x1b2633;
@@ -19,6 +26,19 @@ const BOOT_LEATHER_HEX = 0x7e5336;
 const DARK_NAVY_HEX = 0x263342;
 
 const OUTLINE_MAT_CACHE = new Map();
+const VERTEX_TOON_MAT_CACHE = new Map();
+const SPECTRAL_CLONE_MAT_CACHE = new Map();
+const MODEL_QUALITY_FLAGS = {
+  enemyCastShadow: true,
+};
+
+/**
+ * Configures runtime model shadow casting based on active graphics quality profile
+ * (on mobile/medium/low, enemies rely on their crisp ground disc shadow instead of dynamic shadow maps).
+ */
+export function setModelQualityFlags({ enemyCastShadow = true } = {}) {
+  MODEL_QUALITY_FLAGS.enemyCastShadow = Boolean(enemyCastShadow);
+}
 
 const FLASH_MAT = new THREE.MeshBasicMaterial({
   color: 0xffffff,
@@ -34,6 +54,52 @@ const BORE_MAT = new THREE.MeshBasicMaterial({
   color: 0x121922,
 });
 BORE_MAT.userData.shared = true;
+
+const HP_BG_MAT = new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide });
+HP_BG_MAT.userData.shared = true;
+const HP_TRACK_MAT = new THREE.MeshBasicMaterial({ color: 0x2f3b49, side: THREE.DoubleSide });
+HP_TRACK_MAT.userData.shared = true;
+const HP_FILL_NORMAL_MAT = new THREE.MeshBasicMaterial({ color: 0xff5a5f, side: THREE.DoubleSide });
+HP_FILL_NORMAL_MAT.userData.shared = true;
+const HP_FILL_ELITE_MAT = new THREE.MeshBasicMaterial({ color: 0xffbe3b, side: THREE.DoubleSide });
+HP_FILL_ELITE_MAT.userData.shared = true;
+
+let _sharedEnemyFootMat = null;
+function getSharedEnemyFootMat() {
+  if (!_sharedEnemyFootMat) {
+    _sharedEnemyFootMat = new THREE.MeshBasicMaterial({
+      map: getFootRingTexture('#f06458', '#1b2633'),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
+    _sharedEnemyFootMat.userData.shared = true;
+  }
+  return _sharedEnemyFootMat;
+}
+
+function getSpectralCloneMat(ascended = false) {
+  const key = ascended ? 'asc' : 'base';
+  let mat = SPECTRAL_CLONE_MAT_CACHE.get(key);
+  if (!mat) {
+    const tintHex = ascended ? 0xffe27a : 0x52ffd8;
+    const emissiveHex = ascended ? 0xffc83b : 0x2ce8c2;
+    const baseCol = new THREE.Color(0xffffff).lerp(new THREE.Color(tintHex), ascended ? 0.34 : 0.42);
+    mat = new THREE.MeshToonMaterial({
+      color: baseCol,
+      vertexColors: true,
+      gradientMap: getToonGradientMap(),
+      emissive: emissiveHex,
+      emissiveIntensity: ascended ? 0.42 : 0.36,
+      flatShading: true,
+      transparent: true,
+      opacity: ascended ? 0.84 : 0.78,
+    });
+    mat.userData.shared = true;
+    SPECTRAL_CLONE_MAT_CACHE.set(key, mat);
+  }
+  return mat;
+}
 
 /**
  * Returns a cached uniform-extrusion inverted-hull outline ShaderMaterial.
@@ -86,17 +152,25 @@ export function createToonMat(color, emissive = 0x000000, emissiveIntensity = 0)
 }
 
 /**
- * Creates a flat-shaded vertex-colored toon material for merged multi-part meshes.
+ * Returns a cached flat-shaded vertex-colored toon material for merged multi-part meshes.
+ * Shared across all instances with matching emissive parameters (0 material allocations per spawn!).
  */
 export function createVertexToonMat(emissive = 0x000000, emissiveIntensity = 0) {
-  return new THREE.MeshToonMaterial({
-    color: 0xffffff,
-    vertexColors: true,
-    gradientMap: getToonGradientMap(),
-    emissive,
-    emissiveIntensity,
-    flatShading: true,
-  });
+  const key = `${emissive}_${Number(emissiveIntensity).toFixed(3)}`;
+  let mat = VERTEX_TOON_MAT_CACHE.get(key);
+  if (!mat) {
+    mat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      gradientMap: getToonGradientMap(),
+      emissive,
+      emissiveIntensity,
+      flatShading: true,
+    });
+    mat.userData.shared = true;
+    VERTEX_TOON_MAT_CACHE.set(key, mat);
+  }
+  return mat;
 }
 
 /**
@@ -116,9 +190,10 @@ export function addOutline(mesh, thickness = 0.048, colorHex = INK_HEX) {
 
 /**
  * Helper: builds a merged vertex-colored faceted mesh with an optional uniform outline.
+ * Automatically reuses cached GPU BufferGeometry & shared vertex toon material across spawns!
  */
 function buildPartMesh(parts, thickness = 0.046, castShadow = true, emissive = 0x000000, emissiveIntensity = 0) {
-  const geo = mergeParts(parts);
+  const geo = cachedMergeParts(parts);
   const mat = createVertexToonMat(emissive, emissiveIntensity);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = castShadow;
@@ -1913,24 +1988,17 @@ export function createShadowCloneModel(weapon, ascended = false) {
     model.weaponPivot.add(wMesh);
   }
 
-  // Convert Nyxario body & copied weapon into unmistakable luminous translucent shadow form
+  // Convert Nyxario body & copied weapon into unmistakable luminous translucent shadow form (using shared spectral mat!)
+  const spectralMat = getSpectralCloneMat(ascended);
   model.bodyGroup.traverse((child) => {
     if (!child.isMesh) return;
     if (child.userData.isOutline) {
       child.material = getOutlineMaterial(0.04, outlineHex);
       return;
     }
-    if (child.userData.noFlash) return;
-    const mat = child.material;
-    if (mat && !mat.userData?.shared) {
-      mat.transparent = true;
-      mat.opacity = ascended ? 0.84 : 0.78;
-      if (mat.color) mat.color.lerp(new THREE.Color(tintHex), ascended ? 0.34 : 0.42);
-      if (mat.emissive) {
-        mat.emissive.setHex(emissiveHex);
-        mat.emissiveIntensity = ascended ? 0.42 : 0.36;
-      }
-      mat.needsUpdate = true;
+    if (child.userData.noFlash || child.material === EYE_MAT || child.material === BORE_MAT) return;
+    if (child.material && child.material.vertexColors) {
+      child.material = spectralMat;
     }
   });
 
@@ -2238,16 +2306,10 @@ export function createEnemyModel(enemyDef) {
   const root = new THREE.Group();
   const scale = enemyDef.scale || 1.0;
 
-  // Flat sticker enemy ground disc (warm coral-red ring with dark ink rim)
-  const footMat = new THREE.MeshBasicMaterial({
-    map: getFootRingTexture('#f06458', '#1b2633'),
-    transparent: true,
-    opacity: 0.78,
-    depthWrite: false,
-  });
+  // Flat sticker enemy ground disc (warm coral-red ring with dark ink rim — shared GPU material!)
   const shadow = new THREE.Mesh(
     cachedGeometry('enemy_foot_disc', () => new THREE.PlaneGeometry(1.26, 1.26)),
-    footMat
+    getSharedEnemyFootMat()
   );
   shadow.scale.setScalar(scale);
   shadow.rotation.x = -Math.PI / 2;
@@ -3730,32 +3792,54 @@ export function createEnemyModel(enemyDef) {
   detectRing.userData.noFlash = true;
   root.add(detectRing);
 
-  // Crisp outlined overhead HP bar (keeps exact width math for enemiesAI.js!)
+  // Crisp outlined overhead HP bar (keeps exact width math for enemiesAI.js with cached geometries & shared materials!)
+  const sKey = scale.toFixed(2);
   const hpBg = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.14 * scale, 0.17),
-    new THREE.MeshBasicMaterial({ color: INK_HEX, side: THREE.DoubleSide })
+    cachedGeometry(`enemy_hp_bg_${sKey}`, () => new THREE.PlaneGeometry(1.14 * scale, 0.17)),
+    HP_BG_MAT
   );
   hpBg.position.set(0, 2.02 * scale, 0);
   hpBg.userData.noFlash = true;
 
   const hpTrack = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.04 * scale, 0.10),
-    new THREE.MeshBasicMaterial({ color: 0x2f3b49, side: THREE.DoubleSide })
+    cachedGeometry(`enemy_hp_track_${sKey}`, () => new THREE.PlaneGeometry(1.04 * scale, 0.10)),
+    HP_TRACK_MAT
   );
   hpTrack.position.z = 0.005;
   hpTrack.userData.noFlash = true;
   hpBg.add(hpTrack);
 
   const hpFill = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.02 * scale, 0.095),
-    new THREE.MeshBasicMaterial({ color: enemyDef.isElite ? 0xffbe3b : 0xff5a5f, side: THREE.DoubleSide })
+    cachedGeometry(`enemy_hp_fill_${sKey}`, () => new THREE.PlaneGeometry(1.02 * scale, 0.095)),
+    enemyDef.isElite ? HP_FILL_ELITE_MAT : HP_FILL_NORMAL_MAT
   );
   hpFill.position.z = 0.012;
   hpFill.userData.noFlash = true;
   hpBg.add(hpFill);
   root.add(hpBg);
 
+  if (!MODEL_QUALITY_FLAGS.enemyCastShadow) {
+    body.traverse((obj) => {
+      if (obj.isMesh) obj.castShadow = false;
+    });
+  }
+
   return { root, body, shadow, telegraphRing, detectRing, hpBg, hpFill, runeCoreGroup, heldOrb };
+}
+
+const PREWARMED_ENEMY_IDS = new Set();
+
+/**
+ * Pre-builds and caches merged GPU geometries + shared materials for a biome's enemy pool
+ * during floor/room transitions so enemy waves spawn in <0.5ms with zero first-wave frame spikes.
+ */
+export function prewarmEnemyTemplates(enemyDefs = []) {
+  for (const def of enemyDefs) {
+    if (!def || !def.id || PREWARMED_ENEMY_IDS.has(def.id)) continue;
+    PREWARMED_ENEMY_IDS.add(def.id);
+    const tmp = createEnemyModel(def);
+    disposeObjectResources(tmp.root);
+  }
 }
 
 // ==================== 6 TOWERING CHUNKY LOW-POLY BOSSES ====================

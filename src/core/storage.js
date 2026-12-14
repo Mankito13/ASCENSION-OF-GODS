@@ -25,6 +25,8 @@ const DEFAULT_SAVE = {
     sfxVolume: 0.8,
     musicVolume: 0.45,
     muted: false,
+    graphicsQuality: 'auto', // 'auto' | 'high' | 'medium' | 'low'
+    showFps: false,
   },
   unlockedGods: {
     aurelius: true,

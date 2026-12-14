@@ -79,12 +79,17 @@ export class HUDManager {
     this._shieldBreakTimer = 0;
     this._abilityFlashTimer = 0;
 
-    // Pooled floating DOM numbers
+    // Pooled floating DOM numbers (GPU-composited via translate3d — zero layout reflow per frame!)
     this.floatPool = [];
     this.activeFloats = [];
+    this.maxActiveFloats = 24;
     this._projVec = new THREE.Vector3();
 
     this._bindClicks();
+  }
+
+  setMaxFloatingTexts(limit = 24) {
+    this.maxActiveFloats = Math.max(8, Math.min(36, Math.round(limit)));
   }
 
   _bindClicks() {
@@ -162,6 +167,17 @@ export class HUDManager {
   }
 
   spawnFloatingText(worldX, worldY, worldZ, text, kind = 'dmg') {
+    // Enforce adaptive mobile cap by recycling the oldest non-crit popup first
+    if (this.activeFloats.length >= this.maxActiveFloats) {
+      let recycleIdx = this.activeFloats.findIndex((item) => item.kind !== 'crit');
+      if (recycleIdx === -1) recycleIdx = 0;
+      const old = this.activeFloats.splice(recycleIdx, 1)[0];
+      if (old) {
+        old.el.style.display = 'none';
+        this.floatPool.push(old.el);
+      }
+    }
+
     let el = this.floatPool.pop();
     if (!el) {
       el = document.createElement('div');
@@ -172,14 +188,16 @@ export class HUDManager {
     el.style.opacity = '1';
     el.style.display = 'block';
 
+    const maxLife = kind === 'crit' ? 0.98 : 0.74;
     this.activeFloats.push({
       el,
+      kind,
       x: worldX + (Math.random() - 0.5) * 0.65,
       y: worldY,
       z: worldZ + (Math.random() - 0.5) * 0.25,
       vy: kind === 'crit' ? 2.55 : 1.75,
-      life: kind === 'crit' ? 0.98 : 0.74,
-      maxLife: kind === 'crit' ? 0.98 : 0.74,
+      life: maxLife,
+      maxLife,
     });
   }
 
@@ -235,7 +253,7 @@ export class HUDManager {
       this.elComboBadge.classList.add('hidden');
     }
 
-    // Floating text projection
+    // Floating text projection (GPU-composited transform: translate3d — zero layout reflow!)
     const w = window.innerWidth;
     const h = window.innerHeight;
     for (let i = this.activeFloats.length - 1; i >= 0; i--) {
@@ -249,11 +267,12 @@ export class HUDManager {
         continue;
       }
       this._projVec.set(f.x, f.y, f.z).project(this.game.camera);
-      const sx = (this._projVec.x * 0.5 + 0.5) * w;
-      const sy = (-this._projVec.y * 0.5 + 0.5) * h;
-      f.el.style.left = `${sx}px`;
-      f.el.style.top = `${sy}px`;
-      f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6)}`;
+      const sx = ((this._projVec.x * 0.5 + 0.5) * w) | 0;
+      const sy = ((-this._projVec.y * 0.5 + 0.5) * h) | 0;
+      const age = f.maxLife - f.life;
+      const pop = age < 0.14 ? 0.65 + (age / 0.14) * 0.35 : 1;
+      f.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(${pop.toFixed(2)})`;
+      f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6).toFixed(2)}`;
     }
 
     if (!player.godConfig) return;

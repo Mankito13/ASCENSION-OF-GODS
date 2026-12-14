@@ -41,6 +41,47 @@ import { BossController } from '../entities/bossAI.js';
 import { HUDManager } from '../ui/hud.js';
 import { ScreenManager } from '../ui/screens.js';
 import { TouchControls } from '../ui/touchControls.js';
+import { setModelQualityFlags } from '../entities/models.js';
+import { getGeometryCacheStats } from './geometry.js';
+
+const GRAPHICS_PROFILES = {
+  high: {
+    id: 'high',
+    label: 'Alto',
+    pixelRatioCap: 2.0,
+    shadows: true,
+    shadowMapSize: 1024,
+    shadowType: THREE.PCFSoftShadowMap,
+    enemyShadows: true,
+    particleScale: 1.0,
+    maxParticles: 140,
+    maxFloats: 28,
+  },
+  medium: {
+    id: 'medium',
+    label: 'Medio',
+    pixelRatioCap: 1.25,
+    shadows: true,
+    shadowMapSize: 512,
+    shadowType: THREE.BasicShadowMap,
+    enemyShadows: false,
+    particleScale: 0.65,
+    maxParticles: 85,
+    maxFloats: 16,
+  },
+  low: {
+    id: 'low',
+    label: 'Rendimiento',
+    pixelRatioCap: 1.0,
+    shadows: false,
+    shadowMapSize: 512,
+    shadowType: THREE.BasicShadowMap,
+    enemyShadows: false,
+    particleScale: 0.4,
+    maxParticles: 45,
+    maxFloats: 12,
+  },
+};
 
 export class GameEngine {
   constructor() {
@@ -102,6 +143,14 @@ export class GameEngine {
     this.elapsedTime = 0;
     this.accumulator = 0;
     this.lastFrameTime = performance.now();
+    this._appHidden = false;
+    this._webglContextLost = false;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._currentFps = 60;
+    this._fpsEl = document.getElementById('fps-counter');
+    this.effectiveGraphicsQuality = 'high';
+    this.settingsOverlayOpen = false;
 
     this._initThree();
 
@@ -125,8 +174,11 @@ export class GameEngine {
     this.touchControls = new TouchControls(this, this.input);
 
     this._bindLobbyCanvasPicking();
+    this._bindAppLifecycle();
 
-    // Sync initial UI state & Title showcase
+    // Sync initial UI state, Graphics Quality profile & Title showcase
+    this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'auto', false);
+    this.setShowFps(Boolean(this.save.data.settings.showFps), false);
     this.screens.syncMuteUI(this.sound.muted);
     this.screens.syncDifficultyUI(this.save.data.difficulty);
     this._onResize();
@@ -179,6 +231,139 @@ export class GameEngine {
     this.scene.add(this.sunLight);
   }
 
+  getEffectiveGraphicsQuality(mode = null) {
+    const chosen = mode || this.save?.data?.settings?.graphicsQuality || 'auto';
+    if (chosen === 'high' || chosen === 'medium' || chosen === 'low') return chosen;
+    const isMobile = Boolean(this.input?.isTouchDevice) || Math.min(window.innerWidth, window.innerHeight) <= 560;
+    return isMobile ? 'medium' : 'high';
+  }
+
+  applyGraphicsQuality(mode = null, persist = true) {
+    const validMode = ['auto', 'high', 'medium', 'low'].includes(mode) ? mode : 'auto';
+    if (persist && this.save) {
+      this.save.updateSettings({ graphicsQuality: validMode });
+    }
+    const effective = this.getEffectiveGraphicsQuality(validMode);
+    this.effectiveGraphicsQuality = effective;
+    const profile = GRAPHICS_PROFILES[effective] || GRAPHICS_PROFILES.high;
+
+    if (this.renderer) {
+      const targetRatio = Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap);
+      this.renderer.setPixelRatio(targetRatio);
+      const shadowChanged =
+        this.renderer.shadowMap.enabled !== profile.shadows ||
+        this.renderer.shadowMap.type !== profile.shadowType;
+      this.renderer.shadowMap.enabled = profile.shadows;
+      this.renderer.shadowMap.type = profile.shadowType;
+      if (this.sunLight) {
+        this.sunLight.castShadow = profile.shadows;
+        const sizeChanged =
+          this.sunLight.shadow.mapSize.width !== profile.shadowMapSize ||
+          this.sunLight.shadow.mapSize.height !== profile.shadowMapSize;
+        if (sizeChanged) {
+          this.sunLight.shadow.mapSize.set(profile.shadowMapSize, profile.shadowMapSize);
+          if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+          }
+        }
+      }
+      if (shadowChanged) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+
+    setModelQualityFlags({ enemyCastShadow: profile.enemyShadows });
+    if (this.enemyManager) this.enemyManager.applyShadowQuality(profile.enemyShadows);
+    if (this.combat) {
+      this.combat.setQualityProfile({
+        particleScale: profile.particleScale,
+        maxActiveParticles: profile.maxParticles,
+      });
+    }
+    if (this.hud) this.hud.setMaxFloatingTexts(profile.maxFloats);
+    if (this.screens?.syncGraphicsQualityUI) {
+      this.screens.syncGraphicsQualityUI(validMode, effective);
+    }
+    return { mode: validMode, effective, profile };
+  }
+
+  setShowFps(enabled, persist = true) {
+    const show = Boolean(enabled);
+    if (persist && this.save) {
+      this.save.updateSettings({ showFps: show });
+    }
+    if (this._fpsEl) {
+      this._fpsEl.classList.toggle('hidden', !show);
+    }
+    if (this.screens?.syncShowFpsUI) {
+      this.screens.syncShowFpsUI(show);
+    }
+  }
+
+  getPerformanceStats() {
+    return {
+      fps: this._currentFps,
+      graphicsMode: this.save?.data?.settings?.graphicsQuality || 'auto',
+      effectiveQuality: this.effectiveGraphicsQuality,
+      pixelRatio: this.renderer ? Number(this.renderer.getPixelRatio().toFixed(2)) : 1,
+      shadowsEnabled: Boolean(this.renderer?.shadowMap?.enabled),
+      geometryCache: getGeometryCacheStats(),
+      renderCalls: this.renderer?.info?.render?.calls ?? 0,
+      renderTriangles: this.renderer?.info?.render?.triangles ?? 0,
+      geometriesInGpu: this.renderer?.info?.memory?.geometries ?? 0,
+      texturesInGpu: this.renderer?.info?.memory?.textures ?? 0,
+      activeParticles: this.combat?.particlePool?.active?.length ?? 0,
+      activeFloats: this.hud?.activeFloats?.length ?? 0,
+    };
+  }
+
+  _bindAppLifecycle() {
+    const onHidden = () => {
+      this._appHidden = true;
+      this.input?.resetAll();
+      if (this.state === GAME_STATES.PLAYING) {
+        this.setState(GAME_STATES.PAUSED);
+      }
+      this.sound?.suspendForBackground();
+    };
+    const onVisible = () => {
+      this._appHidden = false;
+      this.lastFrameTime = performance.now();
+      this.accumulator = 0;
+      this.sound?.resumeFromBackground();
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) onHidden();
+      else onVisible();
+    });
+    window.addEventListener('pagehide', onHidden);
+    window.addEventListener('blur', () => {
+      if (this.input?.isTouchDevice && this.state === GAME_STATES.PLAYING) {
+        onHidden();
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (this._appHidden && !document.hidden) onVisible();
+    });
+
+    if (this.canvas) {
+      this.canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        this._webglContextLost = true;
+        if (this.state === GAME_STATES.PLAYING) {
+          this.setState(GAME_STATES.PAUSED);
+        }
+      });
+      this.canvas.addEventListener('webglcontextrestored', () => {
+        this._webglContextLost = false;
+        this.lastFrameTime = performance.now();
+        this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'auto', false);
+        this._onResize();
+      });
+    }
+  }
+
   _onResize() {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
@@ -189,7 +374,8 @@ export class GameEngine {
     this.camera.fov = CAMERA_CONFIG.BASE_FOV + mobileFovBoost;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    const profile = GRAPHICS_PROFILES[this.effectiveGraphicsQuality] || GRAPHICS_PROFILES.high;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap));
     this.renderer.setSize(w, h);
   }
 
@@ -202,6 +388,7 @@ export class GameEngine {
   }
 
   setState(newState) {
+    this.settingsOverlayOpen = false;
     this.state = newState;
     this.screens.syncState(newState);
     if (newState !== GAME_STATES.PLAYING && newState !== GAME_STATES.LOBBY) {
@@ -252,11 +439,14 @@ export class GameEngine {
     this.lobbyInspectedGodId = null;
     this.forgeCinematic = null;
     this.awakenCinematic = null;
+    this.settingsOverlayOpen = false;
     this.save.resetAllProgress();
     const st = this.save.data.settings;
     this.sound.setSfxVolume(st.sfxVolume);
     this.sound.setMusicVolume(st.musicVolume);
     this.sound.setMuted(st.muted);
+    this.applyGraphicsQuality(st.graphicsQuality || 'auto', false);
+    this.setShowFps(Boolean(st.showFps), false);
     this.screens.syncMuteUI(st.muted);
     this.enterTitle();
     return true;
@@ -511,6 +701,7 @@ export class GameEngine {
     this.sunLight.position.set(12, 26, 14);
 
     this.combat.clearClones(); // Advancing to a new floor/biome/Pantheon dismisses active shadow clones cleanly
+    this.enemyManager.prewarmBiome(biomeIdx); // Pre-cache merged enemy meshes for this biome before combat starts!
     this._enterRoomNode(startRoom, null, isRunStart, godId, level, weaponUpgraded, ascended);
 
     const tDef = this.getTormentConfig();
@@ -781,11 +972,30 @@ export class GameEngine {
   }
 
   togglePause() {
+    if (this.settingsOverlayOpen) {
+      this.closeSettingsOverlay();
+      return;
+    }
     if (this.state === GAME_STATES.PLAYING) {
       this.setState(GAME_STATES.PAUSED);
     } else if (this.state === GAME_STATES.PAUSED) {
       this.setState(GAME_STATES.PLAYING);
     }
+  }
+
+  openSettingsOverlay() {
+    if (this.state === GAME_STATES.PLAYING) {
+      this.togglePause();
+      return;
+    }
+    this.settingsOverlayOpen = true;
+    this.screens.openSettingsOverlay();
+  }
+
+  closeSettingsOverlay() {
+    if (!this.settingsOverlayOpen) return;
+    this.settingsOverlayOpen = false;
+    this.screens.closeSettingsOverlay();
   }
 
   addShake(amount) {
@@ -1986,12 +2196,33 @@ export class GameEngine {
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
 
+    if (this._appHidden || this._webglContextLost) {
+      this.lastFrameTime = now;
+      return;
+    }
+
     const rawDt = Math.min(MAX_FRAME_DT, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
+    // Lightweight FPS telemetry (updates DOM at most 2.5×/s and only when enabled!)
+    this._fpsFrames++;
+    this._fpsAccum += rawDt;
+    if (this._fpsAccum >= 0.4) {
+      this._currentFps = Math.round(this._fpsFrames / this._fpsAccum);
+      this._fpsFrames = 0;
+      this._fpsAccum = 0;
+      if (this._fpsEl && this.save?.data?.settings?.showFps) {
+        const qTag = this.effectiveGraphicsQuality === 'low' ? 'REND' : this.effectiveGraphicsQuality === 'medium' ? 'MED' : 'ALTO';
+        this._fpsEl.textContent = `${this._currentFps} FPS · ${qTag}`;
+        this._fpsEl.dataset.tier = this._currentFps >= 50 ? 'good' : this._currentFps >= 32 ? 'warn' : 'low';
+      }
+    }
+
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
-      if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
+      if (this.settingsOverlayOpen) {
+        this.closeSettingsOverlay();
+      } else if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
         this.togglePause();
       } else if (this.state === GAME_STATES.CHEST_MODAL) {
         this.screens.closeChestModal();
