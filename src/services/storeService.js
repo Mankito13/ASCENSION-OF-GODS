@@ -7,6 +7,13 @@
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
 import { GOD_UNLOCK_CONFIG } from '../core/constants.js';
 import { platformService, PLATFORMS } from './platform.js';
+import {
+  isNativeAndroid,
+  nativePurchasesInit,
+  nativePurchasesFetchProducts,
+  nativePurchasesBuy,
+  nativePurchasesRestore,
+} from './nativeBridge.js';
 import { isEnglish } from '../i18n/i18n.js';
 
 export const STORE_FEATURED_PRODUCTS = [
@@ -157,10 +164,35 @@ export class StoreService {
   constructor(saveManager, cloudSync) {
     this.save = saveManager;
     this.cloud = cloudSync;
+    this.nativeBillingReady = false;
+    this.nativePrices = {};
+  }
+
+  /**
+   * Initializes RevenueCat Google Play Billing on native Android and fetches real localized store prices.
+   */
+  async initNativeBilling() {
+    if (!isNativeAndroid() || !platformService.storeSupported()) return { ok: false };
+    const cfg = platformService.getRevenueCatConfig();
+    if (!cfg.configured) return { ok: false, reason: 'not_configured' };
+
+    const appUserID = this.save?.data?.meta?.playerId || null;
+    const initRes = await nativePurchasesInit({ apiKey: cfg.androidKey, appUserID });
+    if (!initRes?.ok) return initRes;
+
+    this.nativeBillingReady = true;
+    const skus = this.getAllProducts().map((p) => p.sku).filter(Boolean);
+    this.nativePrices = await nativePurchasesFetchProducts(skus);
+    return { ok: true, priceCount: Object.keys(this.nativePrices).length };
   }
 
   getAllProducts() {
-    return [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()];
+    const raw = [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()];
+    if (!this.nativeBillingReady || !Object.keys(this.nativePrices).length) return raw;
+    return raw.map((p) => {
+      const nativeInfo = this.nativePrices[p.sku];
+      return nativeInfo?.priceString ? { ...p, priceDisplay: nativeInfo.priceString } : p;
+    });
   }
 
   getProductById(productId) {
@@ -183,8 +215,8 @@ export class StoreService {
   /**
    * Executes a product purchase through the active Billing Adapter:
    * - Requires internet connection (clean offline guard!).
-   * - Android (Phase 3): Google Play Billing / RevenueCat plugin.
-   * - Web / Dev: local checkout simulator so every product & entitlement flow can be tested end-to-end.
+   * - Android (Phase 3): Google Play Billing via RevenueCat when `VITE_REVENUECAT_ANDROID_KEY` is configured.
+   * - Web / Dev / Unconfigured test APK: local checkout simulator so every flow can be verified end-to-end.
    */
   async purchaseProduct(productId) {
     const en = isEnglish();
@@ -209,17 +241,43 @@ export class StoreService {
       return { ok: false, error: en ? 'You already own this item on your account.' : 'Ya posees este artículo en tu cuenta.' };
     }
 
-    // Phase 3 Android Native Billing hook (RevenueCat / Google Play Billing)
-    if (platformService.platform === PLATFORMS.ANDROID && window.Capacitor?.Plugins?.Purchases) {
-      return {
-        ok: false,
-        error: en
-          ? 'Connect your RevenueCat / Google Play Billing credentials in Phase 3.'
-          : 'Conecta tus credenciales de RevenueCat / Google Play Billing en la Fase 3.',
-      };
+    // Phase 3 Android Native Google Play Billing via RevenueCat
+    if (platformService.platform === PLATFORMS.ANDROID && isNativeAndroid()) {
+      const cfg = platformService.getRevenueCatConfig();
+      if (cfg.configured) {
+        if (!this.nativeBillingReady) {
+          await this.initNativeBilling();
+        }
+        const res = await nativePurchasesBuy(product.sku);
+        if (!res.ok) {
+          if (res.cancelled) {
+            return {
+              ok: false,
+              cancelled: true,
+              error: en ? 'Purchase cancelled.' : 'Compra cancelada.',
+            };
+          }
+          return {
+            ok: false,
+            error: res.error || (en ? 'Google Play purchase failed.' : 'Error en la compra de Google Play.'),
+          };
+        }
+        const summary = this.grantRewardPayload(product.reward, {
+          productId: product.id,
+          receiptId: res.receiptId,
+          recordPurchase: true,
+        });
+        return {
+          ok: true,
+          nativePlayBilling: true,
+          product,
+          receiptId: res.receiptId,
+          summary,
+        };
+      }
     }
 
-    // Verified Checkout (Dev/Web Simulator)
+    // Verified Checkout (Web / Dev / Local Test APK without RevenueCat key yet)
     const txId = `sim_${product.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const summary = this.grantRewardPayload(product.reward, {
       productId: product.id,
@@ -249,11 +307,54 @@ export class StoreService {
           : '📡 Sin conexión. Conéctate para restaurar compras.',
       };
     }
+
+    let restoredItems = 0;
+
+    // 1. Restore from Google Play Billing / RevenueCat on Android when configured
+    if (platformService.platform === PLATFORMS.ANDROID && isNativeAndroid()) {
+      const cfg = platformService.getRevenueCatConfig();
+      if (cfg.configured) {
+        if (!this.nativeBillingReady) await this.initNativeBilling();
+        const rcRes = await nativePurchasesRestore();
+        if (rcRes.ok) {
+          const restoredIds = rcRes.purchasedProductIds || [];
+          const activeEnts = rcRes.activeEntitlements || [];
+          if (
+            (restoredIds.includes('aog_remove_ads_pass') || activeEnts.includes('remove_ads')) &&
+            !this.save.data.entitlements?.removeAds
+          ) {
+            this.save.grantEntitlement('removeAds', 'aog_remove_ads_pass', 'rc_restore_remove_ads');
+            restoredItems++;
+          }
+          if (
+            (restoredIds.includes('aog_starter_bundle') || activeEnts.includes('starter_bundle')) &&
+            !this.save.data.entitlements?.starterPackClaimed
+          ) {
+            this.save.grantEntitlement('starterPackClaimed', 'aog_starter_bundle', 'rc_restore_starter');
+            this.save.forceUnlockGod('kronar');
+            if (this.save.data.prayerStatue) this.save.data.prayerStatue.unlocked = true;
+            this.save.save();
+            restoredItems++;
+          }
+          for (const sku of restoredIds) {
+            if (sku.startsWith('aog_god_')) {
+              const gid = sku.replace('aog_god_', '');
+              if (!this.save.isGodUnlocked(gid)) {
+                this.save.forceUnlockGod(gid);
+                this.save.grantEntitlement(null, sku, `rc_restore_${sku}`);
+                restoredItems++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Sync & reconcile with Cloud Save
     if (this.cloud) {
       await this.cloud.syncNow({ silent: false });
     }
     const ent = this.save.data.entitlements || {};
-    let restoredItems = 0;
 
     if (ent.starterPackClaimed && !this.save.isGodUnlocked('kronar')) {
       this.save.forceUnlockGod('kronar');

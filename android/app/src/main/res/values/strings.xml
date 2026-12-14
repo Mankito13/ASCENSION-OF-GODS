@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ascension of Gods</string>
+    <string name="title_activity_main">Ascension of Gods</string>
+    <string name="package_name">com.dyltecgames.ascensionofgods</string>
+    <string name="custom_url_scheme">com.dyltecgames.ascensionofgods</string>
+</resources>

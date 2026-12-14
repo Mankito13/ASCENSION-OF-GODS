@@ -71,6 +71,35 @@ class PlatformService {
     };
   }
 
+  getAdMobConfig() {
+    const appId = safeGetEnv('VITE_ADMOB_APP_ID', '').trim();
+    const rewardedUnitId = safeGetEnv('VITE_ADMOB_REWARDED_UNIT_ID', '').trim();
+    const testingRaw = String(safeGetEnv('VITE_ADMOB_TESTING', 'true')).trim().toLowerCase();
+    const isTesting = testingRaw !== 'false' || !rewardedUnitId;
+    return {
+      configured: Boolean(rewardedUnitId),
+      appId,
+      rewardedUnitId,
+      isTesting,
+    };
+  }
+
+  getRevenueCatConfig() {
+    const androidKey = safeGetEnv('VITE_REVENUECAT_ANDROID_KEY', '').trim();
+    return {
+      configured: Boolean(androidKey),
+      androidKey,
+    };
+  }
+
+  getPlayGamesConfig() {
+    const appId = safeGetEnv('VITE_PLAY_GAMES_APP_ID', '').trim();
+    return {
+      configured: Boolean(appId && appId !== '000000000000'),
+      appId,
+    };
+  }
+
   /**
    * True on PC premium stores (Steam / Epic) where rewarded ads are disabled automatically.
    */

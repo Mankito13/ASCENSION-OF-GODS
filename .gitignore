@@ -6,8 +6,25 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Environment secrets (never commit real keys!)
+.env
+.env.local
+.env.*.local
+
 # Logs & temporary files
 *.log
 tmp/
 dist/
 node_modules/
+
+# Android Gradle build outputs & signing secrets
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/keystore.properties
+*.keystore
+*.jks
+*.aab
+*.apk

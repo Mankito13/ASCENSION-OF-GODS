@@ -11,6 +11,7 @@
 //   and Revive offers a fair offline Essence fallback (150 ◈) if desired.
 
 import { platformService, PLATFORMS } from './platform.js';
+import { isNativeAndroid, nativeAdMobInit, nativeAdMobShowRewarded } from './nativeBridge.js';
 
 export const AD_PLACEMENTS = {
   REVIVE_RUN: 'revive_run',
@@ -33,6 +34,18 @@ export class AdService {
     this.save = saveManager;
     this._activeAdPromise = null;
     this._onShowDevSimulator = null; // Injected by ScreenManager to render 3s interactive Dev Ad overlay
+    this.nativeReady = false;
+  }
+
+  async initNative() {
+    if (!isNativeAndroid() || !this.isSupportedOnPlatform()) return { ok: false };
+    const cfg = platformService.getAdMobConfig();
+    const res = await nativeAdMobInit({
+      rewardedUnitId: cfg.rewardedUnitId,
+      isTesting: cfg.isTesting,
+    });
+    this.nativeReady = Boolean(res?.ok);
+    return res;
   }
 
   setDevSimulatorHandler(fn) {
@@ -143,14 +156,17 @@ export class AdService {
 
     this._activeAdPromise = (async () => {
       try {
-        // Phase 3 Android AdMob native bridge hook
-        if (platformService.platform === PLATFORMS.ANDROID && window.Capacitor?.Plugins?.AdMob) {
-          const AdMob = window.Capacitor.Plugins.AdMob;
-          await AdMob.prepareRewardVideoAd({ adId: '' });
-          const res = await AdMob.showRewardVideoAd();
-          const ok = Boolean(res && res.type);
-          if (ok && AD_DAILY_LIMITS[placement]) this.save.incrementDailyAdCount(placement);
-          return { rewarded: ok, reason: ok ? 'admob_completed' : 'dismissed' };
+        // Phase 3 Android AdMob native bridge (automatically uses official Google Test Ad Unit until prod unit is set)
+        if (platformService.platform === PLATFORMS.ANDROID && isNativeAndroid()) {
+          const cfg = platformService.getAdMobConfig();
+          const res = await nativeAdMobShowRewarded({
+            rewardedUnitId: cfg.rewardedUnitId,
+            isTesting: cfg.isTesting,
+          });
+          if (res.rewarded && AD_DAILY_LIMITS[placement]) {
+            this.save.incrementDailyAdCount(placement);
+          }
+          return res;
         }
 
         // Interactive 3-second Dev/Web Rewarded Ad Simulator

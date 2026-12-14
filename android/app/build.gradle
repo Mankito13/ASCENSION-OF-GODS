@@ -1,0 +1,121 @@
+apply plugin: 'com.android.application'
+
+// Load optional root `.env.local` so AdMob & Play Games IDs stay synchronized in one place
+def dotEnv = new Properties()
+def envLocalFile = rootProject.file('../.env.local')
+if (envLocalFile.exists()) {
+    envLocalFile.eachLine('UTF-8') { line ->
+        def trimmed = line.trim()
+        if (trimmed && !trimmed.startsWith('#') && trimmed.contains('=')) {
+            def idx = trimmed.indexOf('=')
+            def k = trimmed.substring(0, idx).trim()
+            def v = trimmed.substring(idx + 1).trim().replaceAll('^["\']|["\']$', '')
+            if (k && v) dotEnv.setProperty(k, v)
+        }
+    }
+}
+
+def resolveConfig = { String key, String fallback ->
+    if (project.hasProperty(key) && project.property(key)) return project.property(key).toString().trim()
+    if (System.getenv(key)) return System.getenv(key).trim()
+    if (dotEnv.getProperty(key)) return dotEnv.getProperty(key).trim()
+    return fallback
+}
+
+// Defaults to Google's official AdMob Test App ID so early test APKs never violate AdMob policies
+def resolvedAdMobAppId = resolveConfig('VITE_ADMOB_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
+def resolvedPlayGamesAppId = resolveConfig('VITE_PLAY_GAMES_APP_ID', '000000000000')
+
+// Optional Play Store upload keystore config (`android/keystore.properties`, gitignored)
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+def hasReleaseSigning = false
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    hasReleaseSigning = Boolean.valueOf(
+        keystoreProps.getProperty('storeFile') &&
+        keystoreProps.getProperty('storePassword') &&
+        keystoreProps.getProperty('keyAlias') &&
+        keystoreProps.getProperty('keyPassword')
+    )
+}
+
+android {
+    namespace = "com.dyltecgames.ascensionofgods"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.dyltecgames.ascensionofgods"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders = [
+            admobAppId: resolvedAdMobAppId
+        ]
+        resValue "string", "play_games_app_id", resolvedPlayGamesAppId
+
+        aaptOptions {
+            // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ""
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "com.google.android.gms:play-services-games-v2:20.1.2"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch (Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied.")
+}

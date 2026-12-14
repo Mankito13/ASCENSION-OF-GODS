@@ -5,6 +5,7 @@
 // - Supports real Supabase Auth/PostgREST via native fetch (0 extra bundle bloat) OR local mock cloud for testing.
 
 import { platformService } from './platform.js';
+import { isNativeAndroid, nativePlayGamesSignIn } from './nativeBridge.js';
 import { isEnglish } from '../i18n/i18n.js';
 
 const SESSION_KEY = 'aog_cloud_session_v1';
@@ -353,7 +354,7 @@ export class CloudSyncService {
   }
 
   /**
-   * Placeholder hook for Phase 3 Capacitor Google Play Games / OAuth sign-in.
+   * Native Android Google Play Games Services v2 sign-in via custom PlayGamesPlugin.java.
    */
   async signInWithPlayGames() {
     const en = isEnglish();
@@ -365,21 +366,55 @@ export class CloudSyncService {
           : 'Requiere conexión a internet para conectar con Google Play Games.',
       };
     }
-    if (platformService.platform === 'android' && window.Capacitor?.Plugins?.PlayGames) {
-      // Phase 3 native bridge: exchange Play Games auth code with Supabase Edge Function
+
+    if (isNativeAndroid()) {
+      const res = await nativePlayGamesSignIn();
+      if (res?.ok && res.playerId) {
+        const displayName = res.displayName || 'Play Games Player';
+        this.session = {
+          userId: `gpgs_${res.playerId}`,
+          accessToken: this.session?.accessToken || '',
+          refreshToken: this.session?.refreshToken || '',
+          authMode: 'google',
+          email: displayName,
+          displayName,
+          playGamesPlayerId: res.playerId,
+        };
+        writeJson(SESSION_KEY, this.session);
+        this.save.setAccountMeta({ authMode: 'google', accountEmail: displayName });
+        await this.syncNow({ silent: false, checkConflict: true });
+        return {
+          ok: true,
+          message: en
+            ? `🎮 Connected with Google Play Games as ${displayName}!`
+            : `🎮 ¡Conectado con Google Play Games como ${displayName}!`,
+        };
+      }
+      if (res?.reason === 'not_configured') {
+        return {
+          ok: false,
+          info: true,
+          error: en
+            ? 'Configure VITE_PLAY_GAMES_APP_ID from Google Play Console to enable Play Games sign-in.'
+            : 'Configura tu VITE_PLAY_GAMES_APP_ID desde Google Play Console para activar el inicio con Play Games.',
+        };
+      }
       return {
         ok: false,
-        error: en
-          ? 'Connect the native Google Play Games plugin in Phase 3.'
-          : 'Conecta el plugin nativo de Google Play Games en la Fase 3.',
+        error:
+          res?.error ||
+          (en
+            ? 'Google Play Games sign-in was cancelled or unavailable on this device.'
+            : 'El inicio de sesión con Google Play Games fue cancelado o no está disponible en este dispositivo.'),
       };
     }
+
     return {
       ok: false,
       info: true,
       error: en
-        ? 'Google Play Games activates automatically in the Android APK/AAB (Phase 3). Meanwhile you can link your email.'
-        : 'Google Play Games se activará automáticamente en el APK/AAB de Android (Fase 3). Mientras tanto puedes vincular tu correo.',
+        ? 'Google Play Games works inside the Android APK/AAB build. On Web you can link your email.'
+        : 'Google Play Games funciona dentro del APK/AAB de Android. En Web puedes vincular tu correo.',
     };
   }
 

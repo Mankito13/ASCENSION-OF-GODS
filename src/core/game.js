@@ -69,6 +69,7 @@ import {
   locRarity,
 } from '../i18n/i18n.js';
 import { BrandIntroController } from '../ui/brandIntro.js';
+import { initNativeAndroidShell } from '../services/nativeBridge.js';
 
 const GRAPHICS_PROFILES = {
   high: {
@@ -266,6 +267,9 @@ export class GameEngine {
     // Launch minimalist 2.2s non-skippable DYLTEC Games studio intro after WebGL boot frame settles
     this.brandIntro.play('dark', { deferToPaint: true });
 
+    // Initialize native Android Capacitor shell, Preferences hydration, AdMob + UMP & RevenueCat Billing
+    this._initNativeAndroid();
+
     // Boot zero-friction anonymous/guest cloud sync silently
     this.cloud.initGuestSession().catch(() => {});
 
@@ -447,6 +451,110 @@ export class GameEngine {
         this._onResize();
       });
     }
+  }
+
+  _initNativeAndroid() {
+    initNativeAndroidShell({
+      onAppPause: () => {
+        this._appHidden = true;
+        this.input?.resetAll();
+        if (this.state === GAME_STATES.PLAYING) {
+          this.setState(GAME_STATES.PAUSED);
+        }
+        this.sound?.suspendForBackground();
+        this.cloud?.syncNow({ silent: true }).catch(() => {});
+      },
+      onAppResume: () => {
+        this._appHidden = false;
+        this.lastFrameTime = performance.now();
+        this.accumulator = 0;
+        this.sound?.resumeFromBackground();
+      },
+      onBackButton: () => this.handleAndroidBackButton(),
+    })
+      .then(async (isAndroid) => {
+        if (!isAndroid) return;
+        const hydrated = await this.save.hydrateFromNativePreferences();
+        if (hydrated) {
+          initI18n(this.save.data.settings?.language || 'auto');
+          applyDomTranslations();
+          this.screens.syncLanguageUI(getLanguage());
+          this.screens.syncStoreBadge();
+          this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
+          this.screens.refreshLocalizedUI();
+          this.lobby?.refreshLocalizedSigns(this.save);
+        }
+        await Promise.allSettled([
+          this.ads.initNative(),
+          this.store.initNativeBilling().then((res) => {
+            if (res?.ok && this.storeOverlayOpen) {
+              this.screens.renderStoreModal();
+            }
+          }),
+        ]);
+      })
+      .catch(() => {});
+  }
+
+  /**
+   * Handles Android Hardware / Gesture Back Button cleanly without losing run progress.
+   * Returns true if handled internally, or false to allow OS app minimize on Title Screen.
+   */
+  handleAndroidBackButton() {
+    // Strictly non-skippable during 2.2s DYLTEC Games studio intro
+    if (this.brandIntro?.active) return true;
+
+    if (this.storeOverlayOpen) {
+      this.closeStoreOverlay();
+      return true;
+    }
+    if (this.accountOverlayOpen) {
+      this.closeAccountOverlay();
+      return true;
+    }
+    if (this.settingsOverlayOpen) {
+      this.closeSettingsOverlay();
+      return true;
+    }
+    if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
+      this.togglePause();
+      return true;
+    }
+    if (this.state === GAME_STATES.CHEST_MODAL) {
+      this.screens.closeChestModal();
+      return true;
+    }
+    if (this.state === GAME_STATES.ALTAR_MODAL) {
+      this.screens.closeAltarModal();
+      return true;
+    }
+    if (this.state === GAME_STATES.LOBBY_MODAL) {
+      const detailEl = document.getElementById('codex-detail-overlay');
+      if (this.screens.activeLobbyModal === 'weapon_codex' && detailEl && !detailEl.classList.contains('hidden')) {
+        this.screens.closeWeaponCodexDetail();
+      } else {
+        this.screens.closeLobbyModal();
+      }
+      return true;
+    }
+    if (this.state === GAME_STATES.LOBBY) {
+      if (this.lobbyInspectedGodId) {
+        this.closeLobbyGodPanel();
+        return true;
+      }
+      if (this.lobbyPhase === 'roaming') {
+        this.setLobbyOverviewMode();
+        return true;
+      }
+      this.enterTitle();
+      return true;
+    }
+    if (this.state === GAME_STATES.SANCTUARY) {
+      this.enterTitle();
+      return true;
+    }
+    // On Title screen: let Android minimize the app smoothly
+    return false;
   }
 
   _onResize() {

@@ -28,6 +28,10 @@
 - **🛒 Tienda del Panteón, Web Shop Inbox y 4 Anuncios Recompensados con Política Offline (Fase 2)**:
   - **Catálogo comercial**: **🛡️ Pase Sin Anuncios** (`$3.99 USD`, +1,500 ◈ y reclamo instantáneo de las 4 ventajas **incluso 100% sin internet**), **⚔️ Paquete Iniciado** (`$1.99 USD`), **4 Paquetes de Esencia**, **desbloqueo directo opcional de los 9 dioses**, **📬 Buzón Web Shop** (entregas externas Wompi / MercadoPago / Stripe), **🎟️ Códigos Promocionales** (`PANTEON2026`, `AURELIUS`, `BIENVENIDO`) y **🔄 Restaurar Compras**.
   - **4 Anuncios Recompensados 100% Voluntarios**: *💫 Segunda Oportunidad* (`1×/run` con temporizador de 8s y alternativa limpia offline de `150 ◈`), *🎬 +50% Esencia Extra* (`3×/día` en resumen), *🗿 Plegaria Extra* (`2×/día` en la Estatua) y *🎁 Cofre Diario +250 ◈* (`1×/día` en la Tienda). En Web/QA incluye un **Simulador de Anuncio de 3 segundos** cancelable.
+- **🤖 Empaquetado Nativo Android — Google Play Store (Fase 3 · Capacitor 8)**:
+  - Proyecto Android listo para compilación en [`android/`](./android/) (`applicationId: com.dyltecgames.ascensionofgods`, `minSdk 24`, `targetSdk 36`), con bloqueo nativo horizontal (`sensorLandscape`), pantalla completa inmersiva *edge-to-edge* (`FLAG_KEEP_SCREEN_ON`), manejo del **botón físico Atrás**, ícono adaptable oficial de **Ascension of Gods** ([`assets/brand/app-icon/`](./assets/brand/app-icon/)) y *Splash* nativo `#0B0E14` enlazado sin parpadeo con la intro **DYLTEC Games**.
+  - Puentes nativos reales en [`src/services/nativeBridge.js`](./src/services/nativeBridge.js): **Google AdMob + UMP (GDPR)** (`@capacitor-community/admob`), **Google Play Billing vía RevenueCat** (`@revenuecat/purchases-capacitor`), espejo nativo persistente (`@capacitor/preferences`) y plugin nativo propio **`PlayGamesPlugin.java`** para **Google Play Games Services v2**.
+  - Compila APK y AAB directamente con `npm run android:apk` y `npm run android:aab`; consulta la guía completa en [`docs/ANDROID_RELEASE.md`](./docs/ANDROID_RELEASE.md).
 - **🌐 Localización Extensible (Español / English) e Intro Minimalista de Estudio (DYLTEC Games)**:
   - **Motor i18n modular (`src/i18n/`)**: autodetección automática del idioma del dispositivo (`ES` / `EN`) en el primer arranque, cambio instantáneo en vivo desde la pantalla de título o desde `⚙ Ajustes` (con persistencia en guardado local y nube) y traducción completa de menús, HUD, tienda, cuenta, 3D Lobby (carteles de estaciones), 10 Dioses, 84 Armas, 22 Bendiciones, 4 Mascotas, 10 Biomas, 13 Jefes y Tormento I–V. Preparado para sumar nuevos idiomas (`PT`, `FR`, `JA`, etc.) agregando solo archivos de catálogo.
   - **🎬 Intro Minimalista DYLTEC Games (`2.2 s`, SVG vectorial, no saltable)**: al abrir el juego se reproduce la secuencia oficial de estudio (emblema angular **DT** trazado en vector sobre Deep Void `#0B0E14`, palabra **DYLTEC GAMES**, reflejo titanio con destello cian/ámbar y *audio cue* minimalista sub-bass + eco metálico) con soporte de tema oscuro (`dark`) y claro (`light`), botón de repetición en `⚙ Ajustes` y repositorio de identidad de marca en [`assets/brand/dyltec/`](./assets/brand/dyltec/README.md).
@@ -49,6 +53,7 @@
 Toda la especificación detallada del juego está registrada en la carpeta [`docs/`](./docs/README.md):
 
 - [Índice de documentación (`docs/README.md`)](./docs/README.md)
+- [Guía de Empaquetado y Publicación Android / Google Play Store (`docs/ANDROID_RELEASE.md`)](./docs/ANDROID_RELEASE.md)
 - [Arquitectura Comercial, Supabase, Tiendas y Anuncios (`docs/BACKEND_AND_STORES.md`)](./docs/BACKEND_AND_STORES.md)
 - [Crónicas del Panteón — Lore Oficial (`docs/lore.md`)](./docs/lore.md)
 - [Dioses, progresión y Ascensión Suprema (`docs/dioses.md`)](./docs/dioses.md)
@@ -64,17 +69,21 @@ Toda la especificación detallada del juego está registrada en la carpeta [`doc
 ```text
 ASCENSION-OF-GODS/
 ├── .env.example
+├── capacitor.config.json
 ├── index.html
 ├── package.json
 ├── vite.config.js
 ├── README.md
+├── android/                 # Proyecto nativo Android (Capacitor 8, Gradle, PlayGamesPlugin.java)
 ├── assets/
 │   └── brand/
+│       ├── app-icon/        # Íconos maestros Play Store (playstore-512.png, icon-1024.png)
 │       └── dyltec/          # Logos oficiales DYLTEC Games (JPEGs + SVGs dark/light)
 ├── supabase/
 │   └── schema.sql
 ├── docs/
 │   ├── README.md
+│   ├── ANDROID_RELEASE.md
 │   ├── BACKEND_AND_STORES.md
 │   ├── arquitectura-y-estilo.md
 │   ├── armas-y-botin.md
@@ -122,6 +131,7 @@ ASCENSION-OF-GODS/
     ├── services/
     │   ├── adService.js
     │   ├── cloudSync.js
+    │   ├── nativeBridge.js
     │   ├── platform.js
     │   └── storeService.js
     ├── ui/
@@ -141,15 +151,23 @@ ASCENSION-OF-GODS/
 
 ## Cómo ejecutarlo y compilarlo en local
 
-### Opción recomendada (Vite — desarrollo y build 100% offline para Android/Web)
+### Web & Desarrollo (Vite — build 100% offline)
 ```bash
 npm install
-npm run dev      # Servidor de desarrollo con recarga en vivo
-npm run build    # Genera dist/ 100% offline sin CDNs externos
-npm run preview  # Sirve dist/ para verificación de producción
+npm run dev          # Servidor de desarrollo con recarga en vivo
+npm run build        # Genera dist/ 100% offline sin CDNs externos
+npm run preview      # Sirve dist/ para verificación de producción
 ```
 
-*(Opcional)* Para activar la nube real de Supabase, copia `.env.example` a `.env.local` y consulta [`docs/BACKEND_AND_STORES.md`](./docs/BACKEND_AND_STORES.md).
+### Android / Google Play Store (Capacitor 8)
+```bash
+npm run android:sync # Compila dist/ y sincroniza con android/
+npm run android:apk  # Compila APK de pruebas (android/app/build/outputs/apk/debug/app-debug.apk)
+npm run android:aab  # Compila App Bundle (.aab) para Google Play Console
+npm run android:open # Abre el proyecto en Android Studio
+```
+
+*(Opcional)* Copia `.env.example` a `.env.local` para activar Supabase, AdMob real, RevenueCat y Play Games Services; consulta [`docs/ANDROID_RELEASE.md`](./docs/ANDROID_RELEASE.md) y [`docs/BACKEND_AND_STORES.md`](./docs/BACKEND_AND_STORES.md).
 
 ### Opción alternativa (servidor estático rápido sin compilación)
 ```bash

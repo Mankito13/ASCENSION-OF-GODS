@@ -12,6 +12,7 @@ import { GOD_IDS } from '../data/gods.js';
 import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
 import { isEnglish, locUnlockTask } from '../i18n/i18n.js';
+import { nativePreferencesGet, nativePreferencesSet } from '../services/nativeBridge.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
@@ -324,14 +325,39 @@ export class SaveManager {
     try {
       const json = JSON.stringify(this.data);
       localStorage.setItem(STORAGE_KEY, json);
-      // Mirror to Capacitor native persistent storage when running inside Android APK/AAB (Phase 3)
-      if (typeof window !== 'undefined' && window.Capacitor?.Plugins?.Preferences?.set) {
-        window.Capacitor.Plugins.Preferences.set({ key: STORAGE_KEY, value: json }).catch(() => {});
-      }
+      // Mirror to Capacitor native SharedPreferences when running inside Android APK/AAB
+      nativePreferencesSet(STORAGE_KEY, json).catch(() => {});
     } catch {
       // Ignore storage quota errors in restricted browsers
     }
     if (!silent) this._emitChange();
+  }
+
+  /**
+   * Hydrates save from Android native SharedPreferences (`@capacitor/preferences`) if WebView
+   * localStorage was cleared by the OS or has an older save revision.
+   */
+  async hydrateFromNativePreferences() {
+    try {
+      const raw = await nativePreferencesGet(STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return false;
+      const nativeRev = Number(parsed.meta?.saveRevision || 0);
+      const localRev = Number(this.data?.meta?.saveRevision || 0);
+      const localRuns = Number(this.data?.stats?.runsPlayed || 0);
+      const nativeRuns = Number(parsed.stats?.runsPlayed || 0);
+      if (nativeRev > localRev || (localRuns === 0 && nativeRuns > 0)) {
+        const merged = this._normalizeSave(parsed);
+        this.data = merged;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+        this._emitChange();
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   }
 
   setAccountMeta({ authMode, accountEmail } = {}) {

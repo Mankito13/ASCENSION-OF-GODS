@@ -82,12 +82,13 @@ Para cumplir al 100% con las políticas de **Google Play Store**:
 
 ---
 
-## 6. Hoja de Ruta Fase 3 (Empaquetado Android APK/AAB)
+## 6. Fase 3 Implementada — Empaquetado Android APK/AAB (Google Play Store)
 
-1. Inicializar **Capacitor** (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) apuntando `webDir: "dist"` (generado 100% offline por `npm run build`).
-2. Instalar plugins nativos ya previstos en los hooks del código:
-   - `@capacitor/preferences` (ya espejado automáticamente en `src/core/storage.js`).
-   - `@capacitor-community/admob` + consentimiento UMP (conectado al hook de `src/services/adService.js`).
-   - `@revenuecat/purchases-capacitor` (conectado al hook de `src/services/storeService.js`).
-   - Plugin nativo de **Google Play Games Services** (conectado al hook `signInWithPlayGames()` de `src/services/cloudSync.js`).
-3. Firmar el **Android App Bundle (`.aab`)** en Android Studio y publicar en la pista de Pruebas Internas de Google Play Console.
+La infraestructura nativa Android ya está implementada y compilable en `android/` (`com.dyltecgames.ascensionofgods`, `minSdk 24`, `targetSdk 36`):
+1. **Capacitor 8** configurado en [`capacitor.config.json`](../capacitor.config.json) apuntando a `webDir: "dist"` (100% offline), con bloqueo nativo horizontal `sensorLandscape`, modo inmersivo *edge-to-edge*, botón físico Atrás y *Splash* `#0B0E14` enlazado a la intro **DYLTEC Games**.
+2. **Plugins nativos integrados** mediante [`src/services/nativeBridge.js`](../src/services/nativeBridge.js):
+   - `@capacitor/preferences` (espejo persistente + hidratación automática en `src/core/storage.js`).
+   - `@capacitor-community/admob` + consentimiento UMP (conectado en `src/services/adService.js`).
+   - `@revenuecat/purchases-capacitor` (conectado en `src/services/storeService.js` con precios locales reales y restauración).
+   - **`PlayGamesPlugin.java`** (plugin nativo propio para **Google Play Games Services v2** conectado a `signInWithPlayGames()` en `src/services/cloudSync.js`).
+3. Para generar `.apk` / `.aab` firmados y completar la subida en Google Play Console, sigue la guía detallada en [`docs/ANDROID_RELEASE.md`](./ANDROID_RELEASE.md).
