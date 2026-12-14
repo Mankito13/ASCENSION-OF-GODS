@@ -77,120 +77,416 @@ const DEFAULT_SAVE = {
     tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
     alchemionUnlocked: false,  // Synced with unlockedGods.alchemion for backward compatibility
   },
+  meta: {
+    schemaVersion: 2,
+    playerId: '',
+    saveRevision: 1,
+    updatedAt: 0,
+    lastCloudSyncAt: null,
+    pendingCloudSync: false,
+    authMode: 'guest', // 'guest' | 'email' | 'google'
+    accountEmail: null,
+  },
+  entitlements: {
+    removeAds: false,
+    starterPackClaimed: false,
+    purchasedProducts: [],
+    claimedReceipts: [],
+    redeemedCodes: [],
+  },
+  adLimits: {
+    date: '',
+    counts: {},
+  },
+  inbox: [],
 };
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+function generatePlayerId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const seg = (n) => {
+    let s = '';
+    for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  };
+  return `AOG-${seg(4)}-${seg(4)}`;
+}
+
+function getTodayDateKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function mergeEntitlementsUnion(targetEnt, sourceEnt) {
+  const t = targetEnt || deepClone(DEFAULT_SAVE.entitlements);
+  const s = sourceEnt || {};
+  t.removeAds = Boolean(t.removeAds || s.removeAds);
+  t.starterPackClaimed = Boolean(t.starterPackClaimed || s.starterPackClaimed);
+  const uniq = (a = [], b = []) => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
+  t.purchasedProducts = uniq(t.purchasedProducts, s.purchasedProducts);
+  t.claimedReceipts = uniq(t.claimedReceipts, s.claimedReceipts);
+  t.redeemedCodes = uniq(t.redeemedCodes, s.redeemedCodes);
+  return t;
+}
+
 export class SaveManager {
   constructor() {
+    this._changeListeners = new Set();
     this.data = this.load();
+    if (!this.data.meta.playerId) {
+      this.data.meta.playerId = generatePlayerId();
+      this.data.meta.updatedAt = Date.now();
+      this.save({ skipBump: true, silent: true });
+    }
+  }
+
+  onChange(cb) {
+    this._changeListeners.add(cb);
+    return () => this._changeListeners.delete(cb);
+  }
+
+  _emitChange() {
+    for (const cb of this._changeListeners) {
+      try {
+        cb(this.data);
+      } catch {
+        // Keep save listeners resilient
+      }
+    }
+  }
+
+  _normalizeSave(parsed) {
+    const merged = deepClone(DEFAULT_SAVE);
+    if (!parsed || typeof parsed !== 'object') {
+      merged.meta.playerId = generatePlayerId();
+      merged.meta.updatedAt = Date.now();
+      return merged;
+    }
+
+    if (typeof parsed.essence === 'number') merged.essence = Math.max(0, Math.floor(parsed.essence));
+    if (parsed.selectedGod && merged.gods[parsed.selectedGod]) merged.selectedGod = parsed.selectedGod;
+    if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') merged.difficulty = parsed.difficulty;
+    if (parsed.settings) {
+      Object.assign(merged.settings, parsed.settings);
+    }
+    if (parsed.gods) {
+      for (const id of Object.keys(merged.gods)) {
+        if (parsed.gods[id]) {
+          merged.gods[id].level = Math.min(5, Math.max(1, Math.floor(parsed.gods[id].level || 1)));
+          merged.gods[id].weaponUpgraded = Boolean(parsed.gods[id].weaponUpgraded && merged.gods[id].level >= 5);
+          merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
+        }
+      }
+    }
+    if (parsed.pets) {
+      for (const id of PET_IDS) {
+        if (parsed.pets[id]) {
+          const unlocked = Boolean(parsed.pets[id].unlocked);
+          const lvl = unlocked
+            ? Math.min(PET_MAX_LEVEL, Math.max(1, Math.floor(parsed.pets[id].level || 1)))
+            : 1;
+          const treeAwakened = Boolean(unlocked && lvl >= PET_MAX_LEVEL && parsed.pets[id].treeAwakened);
+          merged.pets[id] = { unlocked, level: lvl, treeAwakened };
+        }
+      }
+    }
+    if (parsed.selectedPet && merged.pets[parsed.selectedPet]?.unlocked) {
+      merged.selectedPet = parsed.selectedPet;
+    } else {
+      merged.selectedPet = null;
+    }
+    if (parsed.prayerStatue) {
+      merged.prayerStatue.unlocked = Boolean(parsed.prayerStatue.unlocked);
+      merged.prayerStatue.level = merged.prayerStatue.unlocked
+        ? Math.min(5, Math.max(0, Math.floor(parsed.prayerStatue.level || 0)))
+        : 0;
+    }
+    if (parsed.progression) {
+      merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
+      merged.progression.hardCleared = Boolean(parsed.progression.hardCleared);
+      merged.progression.tier4Cleared = Boolean(parsed.progression.tier4Cleared);
+    }
+
+    // Staged God Unlocks + Automatic Legacy Save Migration
+    if (parsed.unlockedGods && typeof parsed.unlockedGods === 'object') {
+      for (const id of GOD_IDS) {
+        merged.unlockedGods[id] = id === 'aurelius' ? true : Boolean(parsed.unlockedGods[id]);
+      }
+    } else {
+      merged.unlockedGods.aurelius = true;
+      for (const id of GOD_IDS) {
+        if (id === 'aurelius') continue;
+        const gp = merged.gods[id];
+        const invested = Boolean(gp && (gp.level > 1 || gp.weaponUpgraded || gp.ascended));
+        const legacyAlchemion = id === 'alchemion' && Boolean(parsed.progression?.alchemionUnlocked);
+        merged.unlockedGods[id] = invested || legacyAlchemion;
+      }
+    }
+    merged.unlockedGods.aurelius = true;
+    merged.progression.alchemionUnlocked = Boolean(merged.unlockedGods.alchemion);
+
+    if (!merged.unlockedGods[merged.selectedGod]) {
+      merged.selectedGod = 'aurelius';
+    }
+
+    const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
+    if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
+      merged.runMode = parsed.runMode;
+    }
+    if (anyAscended && typeof parsed.tormentLevel === 'number') {
+      merged.tormentLevel = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(parsed.tormentLevel)));
+    }
+    if (parsed.stats) {
+      Object.assign(merged.stats, parsed.stats);
+    }
+    if (parsed.weaponCodex && typeof parsed.weaponCodex === 'object') {
+      for (const [wId, val] of Object.entries(parsed.weaponCodex)) {
+        const n = Math.floor(Number(val) || 0);
+        if (n > 0) merged.weaponCodex[wId] = n;
+      }
+    }
+
+    // Schema v2 Cloud Meta, Protected Entitlements, Daily Ad Limits & Web Shop Inbox
+    if (parsed.meta && typeof parsed.meta === 'object') {
+      merged.meta.schemaVersion = 2;
+      merged.meta.playerId = typeof parsed.meta.playerId === 'string' && parsed.meta.playerId.startsWith('AOG-')
+        ? parsed.meta.playerId
+        : generatePlayerId();
+      merged.meta.saveRevision = Math.max(1, Math.floor(Number(parsed.meta.saveRevision) || 1));
+      merged.meta.updatedAt = Number(parsed.meta.updatedAt) || Date.now();
+      merged.meta.lastCloudSyncAt = parsed.meta.lastCloudSyncAt || null;
+      merged.meta.pendingCloudSync = Boolean(parsed.meta.pendingCloudSync);
+      merged.meta.authMode = ['guest', 'email', 'google'].includes(parsed.meta.authMode)
+        ? parsed.meta.authMode
+        : 'guest';
+      merged.meta.accountEmail = typeof parsed.meta.accountEmail === 'string' ? parsed.meta.accountEmail : null;
+    } else {
+      merged.meta.playerId = generatePlayerId();
+      merged.meta.updatedAt = Date.now();
+    }
+
+    merged.entitlements = mergeEntitlementsUnion(merged.entitlements, parsed.entitlements);
+
+    if (parsed.adLimits && typeof parsed.adLimits === 'object') {
+      merged.adLimits.date = typeof parsed.adLimits.date === 'string' ? parsed.adLimits.date : getTodayDateKey();
+      merged.adLimits.counts = parsed.adLimits.counts && typeof parsed.adLimits.counts === 'object'
+        ? { ...parsed.adLimits.counts }
+        : {};
+    } else {
+      merged.adLimits.date = getTodayDateKey();
+      merged.adLimits.counts = {};
+    }
+
+    if (Array.isArray(parsed.inbox)) {
+      merged.inbox = parsed.inbox
+        .filter((m) => m && typeof m === 'object' && m.id && m.title)
+        .slice(0, 40)
+        .map((m) => ({
+          id: String(m.id),
+          source: String(m.source || 'web_shop'),
+          title: String(m.title),
+          description: String(m.description || ''),
+          reward: m.reward && typeof m.reward === 'object' ? { ...m.reward } : {},
+          claimed: Boolean(m.claimed),
+          createdAt: Number(m.createdAt) || Date.now(),
+        }));
+    }
+
+    return merged;
   }
 
   load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return deepClone(DEFAULT_SAVE);
-      const parsed = JSON.parse(raw);
-      const merged = deepClone(DEFAULT_SAVE);
-      if (typeof parsed.essence === 'number') merged.essence = Math.max(0, Math.floor(parsed.essence));
-      if (parsed.selectedGod && merged.gods[parsed.selectedGod]) merged.selectedGod = parsed.selectedGod;
-      if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') merged.difficulty = parsed.difficulty;
-      if (parsed.settings) {
-        Object.assign(merged.settings, parsed.settings);
-      }
-      if (parsed.gods) {
-        for (const id of Object.keys(merged.gods)) {
-          if (parsed.gods[id]) {
-            merged.gods[id].level = Math.min(5, Math.max(1, Math.floor(parsed.gods[id].level || 1)));
-            merged.gods[id].weaponUpgraded = Boolean(parsed.gods[id].weaponUpgraded && merged.gods[id].level >= 5);
-            merged.gods[id].ascended = Boolean(parsed.gods[id].ascended && merged.gods[id].weaponUpgraded);
-          }
-        }
-      }
-      if (parsed.pets) {
-        for (const id of PET_IDS) {
-          if (parsed.pets[id]) {
-            const unlocked = Boolean(parsed.pets[id].unlocked);
-            const lvl = unlocked
-              ? Math.min(PET_MAX_LEVEL, Math.max(1, Math.floor(parsed.pets[id].level || 1)))
-              : 1;
-            const treeAwakened = Boolean(unlocked && lvl >= PET_MAX_LEVEL && parsed.pets[id].treeAwakened);
-            merged.pets[id] = { unlocked, level: lvl, treeAwakened };
-          }
-        }
-      }
-      if (parsed.selectedPet && merged.pets[parsed.selectedPet]?.unlocked) {
-        merged.selectedPet = parsed.selectedPet;
-      } else {
-        merged.selectedPet = null;
-      }
-      if (parsed.prayerStatue) {
-        merged.prayerStatue.unlocked = Boolean(parsed.prayerStatue.unlocked);
-        merged.prayerStatue.level = merged.prayerStatue.unlocked
-          ? Math.min(5, Math.max(0, Math.floor(parsed.prayerStatue.level || 0)))
-          : 0;
-      }
-      if (parsed.progression) {
-        merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
-        merged.progression.hardCleared = Boolean(parsed.progression.hardCleared);
-        merged.progression.tier4Cleared = Boolean(parsed.progression.tier4Cleared);
-      }
-
-      // Staged God Unlocks + Automatic Legacy Save Migration:
-      // - Saves with `unlockedGods` keep their exact unlock map (Aurelius always true).
-      // - Legacy saves (missing `unlockedGods`) unlock Aurelius AND preserve every God the player
-      //   already invested Essence in (level > 1, weaponUpgraded, ascended) or previously unlocked Alchemion!
-      if (parsed.unlockedGods && typeof parsed.unlockedGods === 'object') {
-        for (const id of GOD_IDS) {
-          merged.unlockedGods[id] = id === 'aurelius' ? true : Boolean(parsed.unlockedGods[id]);
-        }
-      } else {
-        merged.unlockedGods.aurelius = true;
-        for (const id of GOD_IDS) {
-          if (id === 'aurelius') continue;
-          const gp = merged.gods[id];
-          const invested = Boolean(gp && (gp.level > 1 || gp.weaponUpgraded || gp.ascended));
-          const legacyAlchemion = id === 'alchemion' && Boolean(parsed.progression?.alchemionUnlocked);
-          merged.unlockedGods[id] = invested || legacyAlchemion;
-        }
-      }
-      merged.unlockedGods.aurelius = true;
-      merged.progression.alchemionUnlocked = Boolean(merged.unlockedGods.alchemion);
-
-      // Never start with a locked god selected
-      if (!merged.unlockedGods[merged.selectedGod]) {
-        merged.selectedGod = 'aurelius';
-      }
-
-      const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
-      if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
-        merged.runMode = parsed.runMode;
-      }
-      if (anyAscended && typeof parsed.tormentLevel === 'number') {
-        merged.tormentLevel = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(parsed.tormentLevel)));
-      }
-      if (parsed.stats) {
-        Object.assign(merged.stats, parsed.stats);
-      }
-      if (parsed.weaponCodex && typeof parsed.weaponCodex === 'object') {
-        for (const [wId, val] of Object.entries(parsed.weaponCodex)) {
-          const n = Math.floor(Number(val) || 0);
-          if (n > 0) merged.weaponCodex[wId] = n;
-        }
-      }
-      return merged;
+      if (!raw) return this._normalizeSave(null);
+      return this._normalizeSave(JSON.parse(raw));
     } catch {
-      return deepClone(DEFAULT_SAVE);
+      return this._normalizeSave(null);
     }
   }
 
-  save() {
+  save({ skipBump = false, silent = false } = {}) {
+    if (!this.data.meta) this.data.meta = deepClone(DEFAULT_SAVE.meta);
+    if (!this.data.meta.playerId) this.data.meta.playerId = generatePlayerId();
+    if (!skipBump) {
+      this.data.meta.saveRevision = (this.data.meta.saveRevision || 1) + 1;
+      this.data.meta.updatedAt = Date.now();
+      this.data.meta.pendingCloudSync = true;
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      const json = JSON.stringify(this.data);
+      localStorage.setItem(STORAGE_KEY, json);
+      // Mirror to Capacitor native persistent storage when running inside Android APK/AAB (Phase 3)
+      if (typeof window !== 'undefined' && window.Capacitor?.Plugins?.Preferences?.set) {
+        window.Capacitor.Plugins.Preferences.set({ key: STORAGE_KEY, value: json }).catch(() => {});
+      }
     } catch {
       // Ignore storage quota errors in restricted browsers
+    }
+    if (!silent) this._emitChange();
+  }
+
+  setAccountMeta({ authMode, accountEmail } = {}) {
+    if (!this.data.meta) this.data.meta = deepClone(DEFAULT_SAVE.meta);
+    if (authMode) this.data.meta.authMode = authMode;
+    if (accountEmail !== undefined) this.data.meta.accountEmail = accountEmail;
+    this.save({ skipBump: true, silent: true });
+  }
+
+  markCloudSynced() {
+    if (!this.data.meta) this.data.meta = deepClone(DEFAULT_SAVE.meta);
+    this.data.meta.lastCloudSyncAt = Date.now();
+    this.data.meta.pendingCloudSync = false;
+    this.save({ skipBump: true, silent: true });
+  }
+
+  /**
+   * Unlocks a God immediately (used by direct Store purchase, Starter Pack, or Restore Purchases).
+   */
+  forceUnlockGod(godId) {
+    if (!GOD_IDS.includes(godId)) return false;
+    this.data.unlockedGods[godId] = true;
+    if (godId === 'alchemion') this.data.progression.alchemionUnlocked = true;
+    this.save();
+    return true;
+  }
+
+  setEntitlement(key, value) {
+    if (!this.data.entitlements) this.data.entitlements = deepClone(DEFAULT_SAVE.entitlements);
+    this.data.entitlements[key] = value;
+    this.save();
+  }
+
+  recordPurchaseEntitlement(productId, receiptId = null) {
+    if (!this.data.entitlements) this.data.entitlements = deepClone(DEFAULT_SAVE.entitlements);
+    if (productId && !this.data.entitlements.purchasedProducts.includes(productId)) {
+      this.data.entitlements.purchasedProducts.push(productId);
+    }
+    if (receiptId && !this.data.entitlements.claimedReceipts.includes(receiptId)) {
+      this.data.entitlements.claimedReceipts.push(receiptId);
+    }
+    this.save();
+  }
+
+  recordRedeemedCode(code) {
+    if (!this.data.entitlements) this.data.entitlements = deepClone(DEFAULT_SAVE.entitlements);
+    if (!this.data.entitlements.redeemedCodes.includes(code)) {
+      this.data.entitlements.redeemedCodes.push(code);
+      this.save();
+    }
+  }
+
+  _ensureTodayAdLimits() {
+    const today = getTodayDateKey();
+    if (!this.data.adLimits || this.data.adLimits.date !== today) {
+      this.data.adLimits = { date: today, counts: {} };
+    }
+  }
+
+  getDailyAdCount(placement) {
+    this._ensureTodayAdLimits();
+    return Math.max(0, Math.floor(Number(this.data.adLimits.counts[placement]) || 0));
+  }
+
+  incrementDailyAdCount(placement) {
+    this._ensureTodayAdLimits();
+    this.data.adLimits.counts[placement] = this.getDailyAdCount(placement) + 1;
+    this.save();
+    return this.data.adLimits.counts[placement];
+  }
+
+  addInboxItem({ title, description = '', reward = {}, source = 'web_shop' }) {
+    if (!Array.isArray(this.data.inbox)) this.data.inbox = [];
+    const item = {
+      id: `inb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      source,
+      title,
+      description,
+      reward: { ...reward },
+      claimed: false,
+      createdAt: Date.now(),
+    };
+    this.data.inbox.unshift(item);
+    if (this.data.inbox.length > 40) this.data.inbox.length = 40;
+    this.save();
+    return item;
+  }
+
+  markInboxClaimed(inboxId) {
+    const item = (this.data.inbox || []).find((m) => m.id === inboxId);
+    if (!item) return false;
+    item.claimed = true;
+    this.save();
+    return true;
+  }
+
+  /**
+   * Applies a cloud save after sync or conflict resolution, ALWAYS preserving the union of paid entitlements!
+   */
+  applyRemoteSave(remoteData, strategy = 'cloud') {
+    const normalizedRemote = this._normalizeSave(remoteData);
+    const mergedEntitlements = mergeEntitlementsUnion(
+      deepClone(this.data.entitlements),
+      normalizedRemote.entitlements
+    );
+    if (strategy === 'cloud') {
+      const localSettings = { ...this.data.settings };
+      const localAuth = {
+        authMode: this.data.meta.authMode,
+        accountEmail: this.data.meta.accountEmail,
+      };
+      this.data = normalizedRemote;
+      this.data.settings = localSettings;
+      this.data.meta.authMode = localAuth.authMode;
+      this.data.meta.accountEmail = localAuth.accountEmail;
+    }
+    this.data.entitlements = mergedEntitlements;
+    // Guarantee any paid God unlocks stay unlocked after merge
+    if (mergedEntitlements.starterPackClaimed) this.data.unlockedGods.kronar = true;
+    for (const pid of mergedEntitlements.purchasedProducts || []) {
+      if (pid.startsWith('aog_god_')) {
+        const gid = pid.replace('aog_god_', '');
+        if (GOD_IDS.includes(gid)) this.data.unlockedGods[gid] = true;
+      }
+    }
+    this.save({ skipBump: false, silent: true });
+    return this.data;
+  }
+
+  /**
+   * Generates a compact base64 backup string so players can export/transfer progress even 100% offline.
+   */
+  exportBackupCode() {
+    try {
+      const json = JSON.stringify(this.data);
+      const b64 = btoa(unescape(encodeURIComponent(json)));
+      return `AOG2:${b64}`;
+    } catch {
+      return '';
+    }
+  }
+
+  importBackupCode(rawCode) {
+    try {
+      const trimmed = String(rawCode || '').trim();
+      if (!trimmed.startsWith('AOG2:')) {
+        return { ok: false, error: 'Formato inválido. El código debe empezar con "AOG2:".' };
+      }
+      const json = decodeURIComponent(escape(atob(trimmed.slice(5))));
+      const parsed = JSON.parse(json);
+      const normalized = this._normalizeSave(parsed);
+      normalized.entitlements = mergeEntitlementsUnion(this.data.entitlements, normalized.entitlements);
+      this.data = normalized;
+      this.save();
+      return { ok: true, message: '✅ Respaldo restaurado correctamente.' };
+    } catch {
+      return { ok: false, error: 'El código de respaldo está dañado o incompleto.' };
     }
   }
 
@@ -200,8 +496,8 @@ export class SaveManager {
     } catch {
       // Ignore storage errors
     }
-    this.data = deepClone(DEFAULT_SAVE);
-    this.save();
+    this.data = this._normalizeSave(null);
+    this.save({ skipBump: true, silent: true });
     return true;
   }
 

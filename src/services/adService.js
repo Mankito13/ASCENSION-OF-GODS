@@ -1,0 +1,177 @@
+// Rewarded Ads Service (Google AdMob Architecture + Offline & Remove-Ads Pass Handling)
+// Supports the 4 approved voluntary rewarded placements:
+//   1) revive_run          — 1x per run Second Chance revive (50% HP + Full Shield + shockwave)
+//   2) endgame_essence     — +50% Essence bonus on run summary (up to 3x/day)
+//   3) extra_prayer        — 1 extra Prayer Statue weapon roll per Lobby visit (up to 2x/day)
+//   4) daily_essence_chest — +250 ◈ daily gift in Pantheon Store (1x/day)
+//
+// OFFLINE POLICY:
+// - Players with the Remove-Ads Pass (`entitlements.removeAds === true`) claim all 4 perks INSTANTLY even 100% OFFLINE!
+// - Free players without internet NEVER freeze or see broken errors: buttons show clear offline status,
+//   and Revive offers a fair offline Essence fallback (150 ◈) if desired.
+
+import { platformService, PLATFORMS } from './platform.js';
+
+export const AD_PLACEMENTS = {
+  REVIVE_RUN: 'revive_run',
+  ENDGAME_ESSENCE: 'endgame_essence',
+  EXTRA_PRAYER: 'extra_prayer',
+  DAILY_ESSENCE_CHEST: 'daily_essence_chest',
+};
+
+export const AD_DAILY_LIMITS = {
+  [AD_PLACEMENTS.ENDGAME_ESSENCE]: 3,
+  [AD_PLACEMENTS.EXTRA_PRAYER]: 2,
+  [AD_PLACEMENTS.DAILY_ESSENCE_CHEST]: 1,
+};
+
+export const DAILY_CHEST_ESSENCE = 250;
+export const OFFLINE_REVIVE_ESSENCE_COST = 150;
+
+export class AdService {
+  constructor(saveManager) {
+    this.save = saveManager;
+    this._activeAdPromise = null;
+    this._onShowDevSimulator = null; // Injected by ScreenManager to render 3s interactive Dev Ad overlay
+  }
+
+  setDevSimulatorHandler(fn) {
+    this._onShowDevSimulator = fn;
+  }
+
+  hasRemoveAdsPass() {
+    return Boolean(this.save.data.entitlements?.removeAds);
+  }
+
+  isSupportedOnPlatform() {
+    return platformService.adsSupported();
+  }
+
+  getRemainingDailyUses(placement) {
+    const max = AD_DAILY_LIMITS[placement];
+    if (!max) return Infinity;
+    const used = this.save.getDailyAdCount(placement);
+    return Math.max(0, max - used);
+  }
+
+  /**
+   * Returns complete availability & button label state for any rewarded placement,
+   * cleanly handling: Premium PC store, Remove-Ads Pass (works offline!), Daily limits, and No-Internet offline mode.
+   */
+  getPlacementStatus(placement, opts = {}) {
+    if (!this.isSupportedOnPlatform()) {
+      return { available: false, reason: 'disabled_on_platform', instant: false, remaining: 0, max: 0 };
+    }
+
+    const max = AD_DAILY_LIMITS[placement] || (placement === AD_PLACEMENTS.REVIVE_RUN ? 1 : 0);
+    const remaining =
+      placement === AD_PLACEMENTS.REVIVE_RUN
+        ? opts.usedThisRun
+          ? 0
+          : 1
+        : this.getRemainingDailyUses(placement);
+
+    if (remaining <= 0) {
+      return {
+        available: false,
+        reason: 'limit_reached',
+        instant: false,
+        remaining: 0,
+        max,
+      };
+    }
+
+    if (this.hasRemoveAdsPass()) {
+      // Remove-Ads Pass holders get instant rewards even 100% OFFLINE!
+      return {
+        available: true,
+        reason: 'remove_ads_pass',
+        instant: true,
+        offlineAllowed: true,
+        remaining,
+        max,
+      };
+    }
+
+    if (!platformService.isOnline()) {
+      return {
+        available: false,
+        reason: 'offline',
+        instant: false,
+        offlineAllowed: false,
+        remaining,
+        max,
+      };
+    }
+
+    return {
+      available: true,
+      reason: 'ad_ready',
+      instant: false,
+      offlineAllowed: false,
+      remaining,
+      max,
+    };
+  }
+
+  /**
+   * Triggers a rewarded placement:
+   * - If Remove-Ads Pass is owned: resolves immediately (works offline!) and records daily usage.
+   * - If offline without Pass: cleanly returns `{ rewarded: false, offline: true }` without breaking gameplay.
+   * - In Android (Phase 3): invokes `@capacitor-community/admob` rewarded video + UMP consent.
+   * - In Web/Dev: opens the 3s interactive Dev Ad Simulator modal (canceling early returns `rewarded: false`).
+   */
+  async showRewardedAd(placement, { title = 'Anuncio Recompensado', rewardText = '', usedThisRun = false } = {}) {
+    const status = this.getPlacementStatus(placement, { usedThisRun });
+    if (!status.available) {
+      return {
+        rewarded: false,
+        reason: status.reason,
+        offline: status.reason === 'offline',
+      };
+    }
+
+    // Instant grant for Remove-Ads Pass owners (works 100% offline!)
+    if (status.instant) {
+      if (AD_DAILY_LIMITS[placement]) {
+        this.save.incrementDailyAdCount(placement);
+      }
+      return { rewarded: true, bypassedByPass: true };
+    }
+
+    if (this._activeAdPromise) return this._activeAdPromise;
+
+    this._activeAdPromise = (async () => {
+      try {
+        // Phase 3 Android AdMob native bridge hook
+        if (platformService.platform === PLATFORMS.ANDROID && window.Capacitor?.Plugins?.AdMob) {
+          const AdMob = window.Capacitor.Plugins.AdMob;
+          await AdMob.prepareRewardVideoAd({ adId: '' });
+          const res = await AdMob.showRewardVideoAd();
+          const ok = Boolean(res && res.type);
+          if (ok && AD_DAILY_LIMITS[placement]) this.save.incrementDailyAdCount(placement);
+          return { rewarded: ok, reason: ok ? 'admob_completed' : 'dismissed' };
+        }
+
+        // Interactive 3-second Dev/Web Rewarded Ad Simulator
+        if (this._onShowDevSimulator) {
+          const completed = await this._onShowDevSimulator({ placement, title, rewardText, durationSec: 3 });
+          if (completed && AD_DAILY_LIMITS[placement]) {
+            this.save.incrementDailyAdCount(placement);
+          }
+          return { rewarded: Boolean(completed), simulated: true, reason: completed ? 'completed' : 'cancelled' };
+        }
+
+        // Headless fallback if simulator UI not attached
+        if (AD_DAILY_LIMITS[placement]) this.save.incrementDailyAdCount(placement);
+        return { rewarded: true, simulated: true };
+      } catch (err) {
+        return { rewarded: false, reason: 'error', error: err?.message || 'Error al cargar anuncio' };
+      } finally {
+        this._activeAdPromise = null;
+      }
+    })();
+
+    return this._activeAdPromise;
+  }
+}

@@ -43,6 +43,15 @@ import { ScreenManager } from '../ui/screens.js';
 import { TouchControls } from '../ui/touchControls.js';
 import { setModelQualityFlags } from '../entities/models.js';
 import { getGeometryCacheStats } from './geometry.js';
+import { platformService } from '../services/platform.js';
+import { CloudSyncService } from '../services/cloudSync.js';
+import { StoreService } from '../services/storeService.js';
+import {
+  AdService,
+  AD_PLACEMENTS,
+  DAILY_CHEST_ESSENCE,
+  OFFLINE_REVIVE_ESSENCE_COST,
+} from '../services/adService.js';
 
 const GRAPHICS_PROFILES = {
   high: {
@@ -151,6 +160,18 @@ export class GameEngine {
     this._fpsEl = document.getElementById('fps-counter');
     this.effectiveGraphicsQuality = 'high';
     this.settingsOverlayOpen = false;
+    this.storeOverlayOpen = false;
+    this.accountOverlayOpen = false;
+    this.reviveUsedThisRun = false;
+    this.reviveTimer = 0;
+    this.reviveAdInFlight = false;
+    this.lastRunEssenceEarned = 0;
+    this.lastRunBonusClaimed = false;
+
+    this.platform = platformService;
+    this.cloud = new CloudSyncService(this.save);
+    this.store = new StoreService(this.save, this.cloud);
+    this.ads = new AdService(this.save);
 
     this._initThree();
 
@@ -173,6 +194,31 @@ export class GameEngine {
     this.screens = new ScreenManager(this);
     this.touchControls = new TouchControls(this, this.input);
 
+    // Wire Dev Rewarded Ad Simulator UI + Cloud Sync status listeners + Gamepad connect feedback
+    this.ads.setDevSimulatorHandler((cfg) => this.screens.runDevAdSimulator(cfg));
+    this.cloud.onChange((snap) => {
+      this.screens.syncAccountBadges(snap);
+      if (snap.hasConflict) this.screens.openConflictModal(snap.conflict);
+    });
+    this.platform.onConnectivityChange(() => {
+      this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
+      if (this.storeOverlayOpen) this.screens.renderStoreModal();
+      if (this.accountOverlayOpen) this.screens.renderAccountModal();
+      if (this.state === GAME_STATES.REVIVE_MODAL) this.screens.renderReviveModal();
+      if (this.state === GAME_STATES.VICTORY || this.state === GAME_STATES.DEFEAT) {
+        this.screens.syncEndgameAdButton();
+      }
+      if (this.state === GAME_STATES.LOBBY_MODAL && this.screens.activeLobbyModal === 'prayer') {
+        this.screens.renderPrayerModal();
+      }
+    });
+    this.input._onGamepadChange = (connected) => {
+      this.screens.syncGamepadUI(connected, this.input.gamepad.id);
+      if (connected) {
+        this.showAnnouncement('🎮 MANDO DETECTADO · STICKS Y GATILLOS ACTIVOS', 2.2);
+      }
+    };
+
     this._bindLobbyCanvasPicking();
     this._bindAppLifecycle();
 
@@ -181,8 +227,13 @@ export class GameEngine {
     this.setShowFps(Boolean(this.save.data.settings.showFps), false);
     this.screens.syncMuteUI(this.sound.muted);
     this.screens.syncDifficultyUI(this.save.data.difficulty);
+    this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
+    this.screens.syncStoreBadge();
     this._onResize();
     this.enterTitle();
+
+    // Boot zero-friction anonymous/guest cloud sync silently
+    this.cloud.initGuestSession().catch(() => {});
 
     window.addEventListener('resize', () => this._onResize());
     requestAnimationFrame((t) => this._loop(t));
@@ -389,6 +440,8 @@ export class GameEngine {
 
   setState(newState) {
     this.settingsOverlayOpen = false;
+    this.storeOverlayOpen = false;
+    this.accountOverlayOpen = false;
     this.state = newState;
     this.screens.syncState(newState);
     if (newState !== GAME_STATES.PLAYING && newState !== GAME_STATES.LOBBY) {
@@ -617,6 +670,11 @@ export class GameEngine {
     this.prevWaveEnemyCount = 0;
     this.pendingEndgameTimer = 0;
     this.pendingVictory = false;
+    this.reviveUsedThisRun = false;
+    this.reviveTimer = 0;
+    this.reviveAdInFlight = false;
+    this.lastRunEssenceEarned = 0;
+    this.lastRunBonusClaimed = false;
     this.tier4Victory = false;
     this.enteredTier4 = false;
     this.newlyUnlockedTier4 = false;
@@ -988,6 +1046,8 @@ export class GameEngine {
       this.togglePause();
       return;
     }
+    this.closeStoreOverlay();
+    this.closeAccountOverlay();
     this.settingsOverlayOpen = true;
     this.screens.openSettingsOverlay();
   }
@@ -996,6 +1056,189 @@ export class GameEngine {
     if (!this.settingsOverlayOpen) return;
     this.settingsOverlayOpen = false;
     this.screens.closeSettingsOverlay();
+  }
+
+  openStoreOverlay(tab = 'featured') {
+    if (!this.platform.storeSupported()) return;
+    this.closeSettingsOverlay();
+    this.closeAccountOverlay();
+    this.storeOverlayOpen = true;
+    this.screens.openStoreModal(tab);
+  }
+
+  closeStoreOverlay() {
+    if (!this.storeOverlayOpen) return;
+    this.storeOverlayOpen = false;
+    this.screens.closeStoreModal();
+  }
+
+  openAccountOverlay() {
+    this.closeSettingsOverlay();
+    this.closeStoreOverlay();
+    this.accountOverlayOpen = true;
+    this.screens.openAccountModal();
+  }
+
+  closeAccountOverlay() {
+    if (!this.accountOverlayOpen) return;
+    this.accountOverlayOpen = false;
+    this.screens.closeAccountModal();
+  }
+
+  async purchaseStoreProduct(productId) {
+    const res = await this.store.purchaseProduct(productId);
+    if (!res.ok) {
+      this.sound.playTrapWarning();
+      this.screens.showStoreToast(res.error || 'No se pudo completar la compra.', true);
+      return res;
+    }
+    this.sound.playVictory();
+    const parts = res.summary?.grantedParts?.join(' · ') || res.product.name;
+    this.screens.showStoreToast(`✅ ¡Adquirido! ${parts}`, false);
+    this.screens.syncStoreBadge();
+    if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
+      const roamId = this.lobbyPhase === 'roaming' ? this.player.godId : null;
+      this.lobby.syncAllGods(this.save, roamId);
+      this.lobby.syncPrayerStatue(this.save);
+      this.screens.renderLobby();
+    }
+    if (this.storeOverlayOpen) this.screens.renderStoreModal();
+
+    // If a God was unlocked directly while in the Lobby, close Store & fire sky lightning celebration!
+    const gid = res.summary?.unlockedGodId;
+    if (gid && (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL)) {
+      const spot = LOBBY_GOD_SPOTS[gid];
+      if (spot) {
+        this.lobby.spawnSkyBolt(spot.x, spot.z, spot.boltColor || 0xffe27a, 1.45);
+        this.lobby.triggerGodCelebrate(gid, 0.9);
+        this.sound.playDivineForgeBolt(true);
+      }
+      this.showAnnouncement(`⚡ ¡${GODS_DATA[gid]?.name?.toUpperCase() || gid} SE HA UNIDO AL PANTEÓN!`, 2.6);
+    }
+    return res;
+  }
+
+  async claimDailyEssenceChest() {
+    const res = await this.ads.showRewardedAd(AD_PLACEMENTS.DAILY_ESSENCE_CHEST, {
+      title: 'Cofre Diario del Panteón',
+      rewardText: `+${DAILY_CHEST_ESSENCE} ◈ Esencia Divina`,
+    });
+    if (!res.rewarded) {
+      this.sound.playTrapWarning();
+      if (res.offline) {
+        this.screens.showStoreToast('📡 Sin conexión. Activa el Pase Sin Anuncios para reclamarlo incluso offline.', true);
+      }
+      return res;
+    }
+    this.save.addEssence(DAILY_CHEST_ESSENCE);
+    this.sound.playUpgrade();
+    this.screens.showStoreToast(`🎁 ¡Reclamaste +${DAILY_CHEST_ESSENCE} ◈ Esencia Divina!`, false);
+    this.screens.syncStoreBadge();
+    if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) this.screens.renderLobby();
+    if (this.storeOverlayOpen) this.screens.renderStoreModal();
+    return res;
+  }
+
+  async executeSecondChanceRevive(useOfflineEssence = false) {
+    if (this.state !== GAME_STATES.REVIVE_MODAL || this.reviveAdInFlight) return false;
+    this.reviveAdInFlight = true;
+    try {
+      if (useOfflineEssence) {
+        if (!this.save.spendEssence(OFFLINE_REVIVE_ESSENCE_COST)) {
+          this.sound.playTrapWarning();
+          this.screens.setReviveStatus(`Falta Esencia (necesitas ${OFFLINE_REVIVE_ESSENCE_COST} ◈).`, true);
+          return false;
+        }
+      } else {
+        const res = await this.ads.showRewardedAd(AD_PLACEMENTS.REVIVE_RUN, {
+          title: 'Segunda Oportunidad',
+          rewardText: 'Revive con 50% Vida, Escudo lleno y Onda Protectora',
+          usedThisRun: this.reviveUsedThisRun,
+        });
+        if (!res.rewarded) {
+          if (res.offline) {
+            this.screens.setReviveStatus('📡 Sin conexión para anuncio. Puedes usar Esencia o terminar la incursión.', true);
+          } else {
+            this.screens.setReviveStatus('Anuncio cancelado. Puedes reintentar o terminar la incursión.', false);
+          }
+          return false;
+        }
+      }
+
+      // Apply glorious Second Chance revival!
+      this.reviveUsedThisRun = true;
+      this.reviveTimer = 0;
+      this.pendingEndgameTimer = 0;
+      this.player.alive = true;
+      this.player.hp = Math.min(this.player.maxHp, Math.max(3, Math.ceil(this.player.maxHp * 0.5)));
+      this.player.shield = this.player.maxShield;
+      this.player.invulnTimer = 2.4;
+      this.player.clearStatuses();
+
+      this.setState(GAME_STATES.PLAYING);
+      this.sound.playVictory();
+      this.addShake(0.62);
+      this.combat.explodeArea({
+        x: this.player.x,
+        z: this.player.z,
+        radius: 6.2,
+        damage: Math.round(35 * this.player.getDamageMult()),
+        stunDuration: 1.5,
+        knockback: 5.2,
+        color: 0xffe27a,
+        destroyCrates: false,
+        ascendedFx: true,
+        critChance: 0.2,
+        critMult: 1.5,
+      });
+      this.spawnFloatingText(this.player.x, 2.45, this.player.z, '💫 ¡SEGUNDA OPORTUNIDAD!', 'crit');
+      this.showAnnouncement('💫 ¡REVIVIDO! · ESCUDO LLENO Y ONDA DIVINA', 2.4);
+      return true;
+    } finally {
+      this.reviveAdInFlight = false;
+    }
+  }
+
+  declineReviveAndFinish() {
+    this.reviveUsedThisRun = true;
+    this.reviveTimer = 0;
+    this._finishRun(false);
+  }
+
+  async claimEndgameEssenceBonus() {
+    if (this.lastRunBonusClaimed || this.lastRunEssenceEarned <= 0) return { rewarded: false };
+    const bonus = Math.max(15, Math.round(this.lastRunEssenceEarned * 0.5));
+    const res = await this.ads.showRewardedAd(AD_PLACEMENTS.ENDGAME_ESSENCE, {
+      title: 'Bonus Divino de Esencia',
+      rewardText: `+${bonus} ◈ Esencia Extra (+50%)`,
+    });
+    if (!res.rewarded) {
+      this.sound.playTrapWarning();
+      this.screens.syncEndgameAdButton(res.offline ? '📡 Sin conexión a internet' : null);
+      return res;
+    }
+    this.lastRunBonusClaimed = true;
+    this.save.addEssence(bonus);
+    this.sound.playUpgrade();
+    this.screens.applyEndgameBonusUI(this.lastRunEssenceEarned, bonus);
+    this.screens.syncStoreBadge();
+    return { rewarded: true, bonus };
+  }
+
+  async triggerExtraPrayerViaAd() {
+    const st = this.save.getPrayerStatueState();
+    if (!st.unlocked || !this.lobbyPrayerUsed) return null;
+    const res = await this.ads.showRewardedAd(AD_PLACEMENTS.EXTRA_PRAYER, {
+      title: 'Plegaria Extra del Olimpo',
+      rewardText: 'Invoca 1 arma aleatoria adicional antes de entrar al portal',
+    });
+    if (!res.rewarded) {
+      this.sound.playTrapWarning();
+      this.screens.renderPrayerModal(res.offline ? '📡 Sin conexión para anuncio' : null);
+      return null;
+    }
+    this.lobbyPrayerUsed = false;
+    return this.triggerPrayerStatueCast();
   }
 
   addShake(amount) {
@@ -1403,6 +1646,8 @@ export class GameEngine {
       : `${getBiome(this.biomeIndex).name} (${this.biomeIndex + 1}-${this.levelIndex + 1})`;
     const essenceBreakdown = this.calculateEssenceBreakdown(victory);
     const totalEssence = essenceBreakdown.totalEssence;
+    this.lastRunEssenceEarned = totalEssence;
+    this.lastRunBonusClaimed = false;
 
     // Run Coins (🪙) are strictly temporary per run and wiped upon victory or defeat!
     this.runGold = 0;
@@ -2220,7 +2465,11 @@ export class GameEngine {
 
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
-      if (this.settingsOverlayOpen) {
+      if (this.storeOverlayOpen) {
+        this.closeStoreOverlay();
+      } else if (this.accountOverlayOpen) {
+        this.closeAccountOverlay();
+      } else if (this.settingsOverlayOpen) {
         this.closeSettingsOverlay();
       } else if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
         this.togglePause();
@@ -2272,6 +2521,20 @@ export class GameEngine {
       return;
     }
 
+    if (this.state === GAME_STATES.REVIVE_MODAL) {
+      this.touchControls.syncVisibility(this.state, false);
+      if (!this.reviveAdInFlight) {
+        this.reviveTimer = Math.max(0, this.reviveTimer - rawDt);
+        this.screens.updateReviveCountdown(this.reviveTimer, 8.0);
+        if (this.reviveTimer <= 0) {
+          this.declineReviveAndFinish();
+        }
+      }
+      this.renderer.render(this.scene, this.camera);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
     if (this.state === GAME_STATES.PLAYING) {
       if (this.hitStopCooldown > 0) this.hitStopCooldown = Math.max(0, this.hitStopCooldown - rawDt);
 
@@ -2297,7 +2560,12 @@ export class GameEngine {
       if (this.pendingEndgameTimer > 0) {
         this.pendingEndgameTimer -= rawDt;
         if (this.pendingEndgameTimer <= 0) {
-          this._finishRun(this.pendingVictory);
+          if (!this.pendingVictory && !this.reviveUsedThisRun && this.ads.isSupportedOnPlatform()) {
+            this.reviveTimer = 8.0;
+            this.setState(GAME_STATES.REVIVE_MODAL);
+          } else {
+            this._finishRun(this.pendingVictory);
+          }
         }
       }
 
@@ -2319,7 +2587,7 @@ export class GameEngine {
       if (this.comboTimer <= 0) this.comboCount = 0;
     }
 
-    this.input.update(dt);
+    this.input.update(dt, this.player);
 
     const combatCfg = this.getCombatSettings();
     const enemies = this.enemyManager.enemies;
@@ -2488,12 +2756,14 @@ export class GameEngine {
       this._lobbyPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     };
 
-    const pickGodId = () => {
+    const pickTarget = () => {
       if (!this.lobby || this.lobby.raycastMeshes.length === 0) return null;
       this._lobbyRaycaster.setFromCamera(this._lobbyPointer, this.camera);
       const hits = this._lobbyRaycaster.intersectObjects(this.lobby.raycastMeshes, false);
-      if (hits.length > 0 && hits[0].object?.userData?.lobbyGodId) {
-        return hits[0].object.userData.lobbyGodId;
+      if (hits.length > 0) {
+        const ud = hits[0].object?.userData;
+        if (ud?.lobbyGodId) return { kind: 'god', id: ud.lobbyGodId };
+        if (ud?.lobbyStationId) return { kind: 'station', id: ud.lobbyStationId };
       }
       return null;
     };
@@ -2506,19 +2776,26 @@ export class GameEngine {
         return;
       }
       updatePointer(e);
-      const hitId = pickGodId();
-      this.lobby.hoveredGodId = hitId;
-      this.canvas.style.cursor = hitId ? 'pointer' : '';
+      const hit = pickTarget();
+      this.lobby.hoveredGodId = hit?.kind === 'god' ? hit.id : null;
+      this.canvas.style.cursor = hit ? 'pointer' : '';
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' && e.button !== 0) return;
       if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') return;
+      if (this.storeOverlayOpen || this.accountOverlayOpen || this.settingsOverlayOpen) return;
       updatePointer(e);
-      const hitId = pickGodId();
-      if (hitId) {
-        this.sound.ensureContext();
-        this.sound.playUiClick();
+      const hit = pickTarget();
+      if (!hit) return;
+      this.sound.ensureContext();
+      this.sound.playUiClick();
+      if (hit.kind === 'station' && hit.id === 'store') {
+        this.openStoreOverlay('featured');
+        return;
+      }
+      if (hit.kind === 'god') {
+        const hitId = hit.id;
         if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
           // Second click/tap on already-focused God confirms immediately!
           this.sound.playUpgrade();
@@ -3123,6 +3400,13 @@ export class GameEngine {
         label: '📜 Tablón del Panteón (Crónicas y Progreso)',
       },
       {
+        type: 'lobby_store',
+        x: this.lobby.storeStallPos.x - 0.55,
+        z: this.lobby.storeStallPos.z + 0.95,
+        r: 2.85,
+        label: '🛒 Bazar del Panteón (Tienda, Buzón y Códigos)',
+      },
+      {
         type: 'lobby_merchant',
         x: this.lobby.merchantPos.x,
         z: this.lobby.merchantPos.z + 0.75,
@@ -3353,6 +3637,9 @@ export class GameEngine {
     } else if (inter.type === 'lobby_chronicles') {
       this.sound.playUiClick();
       this.screens.openLobbyModal('chronicles');
+    } else if (inter.type === 'lobby_store') {
+      this.sound.playUiClick();
+      this.openStoreOverlay('featured');
     } else if (inter.type === 'lobby_merchant') {
       this.sound.playUiClick();
       this.screens.openLobbyModal('merchant');
@@ -3407,15 +3694,21 @@ export class GameEngine {
       return;
     }
 
-    if (this.lobbyPhase === 'overview' || this.state === GAME_STATES.LOBBY_MODAL) {
+    if (
+      this.lobbyPhase === 'overview' ||
+      this.state === GAME_STATES.LOBBY_MODAL ||
+      this.storeOverlayOpen ||
+      this.accountOverlayOpen ||
+      this.settingsOverlayOpen
+    ) {
       this.lobby.update(dt, this, false);
       this.combat.update(dt);
-      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: this.lobbyPhase });
+      this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
       this.input.consumeFrameFlags();
       return;
     }
 
-    // Roaming mode: full WASD/Stick movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & interact!
+    // Roaming mode: full WASD/Stick/Gamepad movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & interact!
     if (this.lobbyInspectedGodId) {
       // Pause movement while inspecting a God card
       this.lobby.update(dt, this, false);
@@ -3425,7 +3718,7 @@ export class GameEngine {
       return;
     }
 
-    this.input.update(dt);
+    this.input.update(dt, this.player);
     const dummy = this.lobby.trainingDummy;
     const dummyNear =
       Boolean(dummy && dummy.alive) &&

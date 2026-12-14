@@ -595,6 +595,7 @@ export class PantheonLobby {
     this.prayerStatueMesh = null;
     this.prayerStatueBuiltState = '';
     this.merchantNpc = null;
+    this.storeStall = null;
     this.pantheonBoard = null;
     this.archGarden = null;
     this.archGallery = null;
@@ -609,6 +610,7 @@ export class PantheonLobby {
     this.forgerPos = { x: -10.6, z: -5.3 };
     this.prayerStatuePos = { x: -11.0, z: 4.8 };
     this.boardPos = { x: 9.6, z: -7.1 };
+    this.storeStallPos = { x: 10.6, z: -2.8 };
     this.gardenArchPos = { x: -14.6, z: 0.3 };
     this.galleryArchPos = { x: 14.6, z: 0.5 };
     this.gardenTreePos = { x: -27.6, z: 0.2 };
@@ -990,7 +992,32 @@ export class PantheonLobby {
     this.pantheonBoard = { mesh: board, sign: bSign, x: this.boardPos.x, z: this.boardPos.z };
     this.colliders.push({ x: this.boardPos.x, z: this.boardPos.z, r: 1.25 });
 
-    // 7) Clean Olympic Decor in the East Wing of the Great Hall (leading directly into the open Shooting Gallery!)
+    // 7) Pantheon Bazaar Physical Store Stall ("🛒 BAZAR DEL PANTEÓN" — East-North Terrace of Great Hall!)
+    const bazaar = this._buildBazaarStallMesh();
+    bazaar.position.set(this.storeStallPos.x, 0.03, this.storeStallPos.z);
+    bazaar.rotation.y = -0.58;
+    this.group.add(bazaar);
+    const storeSign = createLobbySignSprite('🛒 BAZAR DEL PANTEÓN', '#ffd15c');
+    storeSign.position.set(this.storeStallPos.x, 3.95, this.storeStallPos.z);
+    this.group.add(storeSign);
+    const storeHitBox = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.75, 1.75, 3.4, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    storeHitBox.position.set(this.storeStallPos.x, 1.7, this.storeStallPos.z);
+    storeHitBox.userData.lobbyStationId = 'store';
+    this.group.add(storeHitBox);
+    this.storeStall = {
+      mesh: bazaar,
+      sign: storeSign,
+      hitMesh: storeHitBox,
+      x: this.storeStallPos.x,
+      z: this.storeStallPos.z,
+    };
+    this.raycastMeshes.push(storeHitBox);
+    this.colliders.push({ x: this.storeStallPos.x, z: this.storeStallPos.z, r: 1.55 });
+
+    // 8) Clean Olympic Decor in the East Wing of the Great Hall (leading directly into the open Shooting Gallery!)
     const eastPathTrim = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.025, 2.7), createToonMat(0xf2c14e));
     eastPathTrim.position.set(10.1, 0.024, 0.5);
     const eastPath = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.035, 2.3), createToonMat(0xf5efe0));
@@ -998,9 +1025,9 @@ export class PantheonLobby {
     this.group.add(eastPathTrim, eastPath);
 
     const eastUrn = createLaurelUrnMesh(1.0);
-    eastUrn.position.set(12.2, 0.03, -2.5);
+    eastUrn.position.set(13.2, 0.03, -6.2);
     this.group.add(eastUrn);
-    this.colliders.push({ x: 12.2, z: -2.5, r: 0.56 });
+    this.colliders.push({ x: 13.2, z: -6.2, r: 0.56 });
 
     const eastBrazier = createTempleBrazierMesh(0.86);
     eastBrazier.position.set(11.6, 0.03, 5.2);
@@ -1757,6 +1784,11 @@ export class PantheonLobby {
       }
     }
 
+    // Re-register clickable 3D Lobby station hitboxes (e.g., Pantheon Bazaar Stall) after resetting raycastMeshes!
+    if (this.storeStall?.hitMesh) {
+      this.raycastMeshes.push(this.storeStall.hitMesh);
+    }
+
     // Companion props in the Hall only materialize once their master God has been awakened!
     if (this.nyxClone?.root) {
       this.nyxClone.root.visible = keepStatueGodId !== 'nyxario' && save.isGodUnlocked('nyxario');
@@ -2068,9 +2100,105 @@ export class PantheonLobby {
   }
 
   // ==================== UPDATE ANIMATIONS ====================
+  _buildBazaarStallMesh() {
+    const g = new THREE.Group();
+    // Carved marble + gold counter, corner columns, and striped turquoise-and-gold mythic canopy awning!
+    const stallParts = [
+      // Stepped stone carpet plinth
+      { g: PRIM.box(), c: 0x265461, p: [0, 0.05, 0.15], s: [3.1, 0.10, 2.4] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.09, 0.15], s: [2.9, 0.05, 2.2] },
+      // Marble counter desk + gold apron trim + velvet runner
+      { g: PRIM.box(), c: 0xf1e6cc, p: [0, 0.58, 0.65], s: [2.56, 0.96, 0.72] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.09, 0.65], s: [2.74, 0.14, 0.86] },
+      { g: PRIM.box(), c: 0x26858f, p: [0, 0.60, 1.02], s: [0.92, 0.76, 0.08] },
+      { g: PRIM.octa(), c: 0xffe27a, p: [0, 0.62, 1.09], s: [0.32, 0.42, 0.12] },
+      // Twin gilded display chests on left & right of counter
+      { g: PRIM.box(), c: 0x7c4a26, p: [-0.95, 1.32, 0.66], s: [0.56, 0.34, 0.44] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [-0.95, 1.44, 0.66], s: [0.60, 0.10, 0.48] },
+      { g: PRIM.box(), c: 0x28b896, p: [0.95, 1.32, 0.66], s: [0.52, 0.34, 0.42] },
+      { g: PRIM.box(), c: 0xffe27a, p: [0.95, 1.44, 0.66], s: [0.56, 0.10, 0.46] },
+      // 4 carved pillars holding the canopy
+      { g: PRIM.cyl(6), c: 0xe6dcc2, p: [-1.22, 1.48, 0.85], s: [0.22, 2.65, 0.22] },
+      { g: PRIM.cyl(6), c: 0xe6dcc2, p: [1.22, 1.48, 0.85], s: [0.22, 2.65, 0.22] },
+      { g: PRIM.cyl(6), c: 0xe6dcc2, p: [-1.22, 1.48, -0.78], s: [0.22, 2.65, 0.22] },
+      { g: PRIM.cyl(6), c: 0xe6dcc2, p: [1.22, 1.48, -0.78], s: [0.22, 2.65, 0.22] },
+      // Striped pitched turquoise & gold awning roof!
+      { g: PRIM.box(), c: 0x1e8f9e, p: [-0.96, 2.86, 0.08], r: [0.22, 0, 0], s: [0.76, 0.18, 2.35] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [-0.32, 2.86, 0.08], r: [0.22, 0, 0], s: [0.56, 0.19, 2.35] },
+      { g: PRIM.box(), c: 0x1e8f9e, p: [0.32, 2.86, 0.08], r: [0.22, 0, 0], s: [0.56, 0.18, 2.35] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0.96, 2.86, 0.08], r: [0.22, 0, 0], s: [0.76, 0.19, 2.35] },
+      // Roof finial crest
+      { g: PRIM.box(), c: 0xffe27a, p: [0, 3.12, -0.25], s: [2.72, 0.16, 0.22] },
+      { g: PRIM.octa(), c: 0x63f5d0, p: [0, 3.42, -0.25], s: [0.34, 0.44, 0.34] },
+    ];
+    const stallMesh = addOutline(new THREE.Mesh(mergeParts(stallParts), createVertexToonMat()), 0.044, INK_HEX);
+    stallMesh.castShadow = true;
+    stallMesh.receiveShadow = true;
+    g.add(stallMesh);
+
+    // Friendly Pantheon Treasurer NPC standing behind counter!
+    const keeperParts = [
+      { g: PRIM.box(), c: 0x206875, p: [0, 0.78, -0.18], s: [0.84, 0.88, 0.56] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.94, 0.12], s: [0.76, 0.22, 0.10] },
+      { g: PRIM.ico1(), c: 0xf6e6c5, p: [0, 1.46, -0.18], s: [0.86, 0.80, 0.82] },
+      // Dark navy visor + glowing cream eyes
+      { g: PRIM.box(), c: 0x1d2633, p: [0, 1.44, 0.22], s: [0.58, 0.28, 0.14] },
+      { g: PRIM.box(), c: 0xfff3c8, p: [-0.14, 1.44, 0.30], s: [0.11, 0.11, 0.05] },
+      { g: PRIM.box(), c: 0xfff3c8, p: [0.14, 1.44, 0.30], s: [0.11, 0.11, 0.05] },
+      // Merchant golden turban/crown with turquoise gem
+      { g: PRIM.cyl(8, 0.52, 0.56), c: 0xf2c14e, p: [0, 1.88, -0.18], s: [0.96, 0.28, 0.96] },
+      { g: PRIM.octa(), c: 0x63f5d0, p: [0, 1.94, 0.32], s: [0.22, 0.28, 0.16] },
+    ];
+    const keeper = addOutline(new THREE.Mesh(mergeParts(keeperParts), createVertexToonMat()), 0.04, INK_HEX);
+    g.add(keeper);
+
+    // Floating spinning Essence Diamond Emblem hovering over center of counter!
+    const gem = addOutline(
+      new THREE.Mesh(PRIM.octa(), createToonMat(0x63f5d0, 0x2ce8c2, 0.42)),
+      0.036,
+      INK_HEX
+    );
+    gem.scale.set(0.56, 0.82, 0.56);
+    gem.position.set(0, 1.72, 0.66);
+    g.add(gem);
+
+    // Interactive golden rune ring on the floor in front of the Bazaar
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture('#ffd15c'),
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.055, 0.95);
+    g.add(ring);
+
+    g.userData = { keeper, gem, ring };
+    return g;
+  }
+
   update(dt, game, isForgerCinematic = false) {
     this.time += dt;
     const t = this.time;
+
+    // 0) Animate Pantheon Bazaar Stall (hovering Essence diamond + gentle keeper bob + floor ring!)
+    if (this.storeStall?.mesh?.userData) {
+      const su = this.storeStall.mesh.userData;
+      if (su.gem) {
+        su.gem.rotation.y = t * 1.85;
+        su.gem.position.y = 1.72 + Math.sin(t * 3.1) * 0.11;
+      }
+      if (su.keeper) {
+        su.keeper.position.y = Math.sin(t * 2.4 + 0.6) * 0.035;
+      }
+      if (su.ring) {
+        su.ring.rotation.z = t * 0.65;
+      }
+    }
 
     // 1) Flicker braziers
     for (const b of this.braziers) {

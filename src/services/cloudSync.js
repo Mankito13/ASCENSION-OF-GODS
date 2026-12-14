@@ -1,0 +1,516 @@
+// Cloud Account & Automatic Offline-First Save Synchronization Service (Supabase + Local Fallback)
+// - Zero-friction instant Guest/Anonymous start (no login wall!)
+// - Silent debounced cloud sync whenever online + automatic retry on reconnect
+// - Conflict detection with safe non-destructive entitlements union (paid purchases are NEVER lost!)
+// - Supports real Supabase Auth/PostgREST via native fetch (0 extra bundle bloat) OR local mock cloud for testing.
+
+import { platformService } from './platform.js';
+
+const SESSION_KEY = 'aog_cloud_session_v1';
+const MOCK_CLOUD_KEY = 'aog_mock_supabase_cloud_v1';
+
+function readJson(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key, val) {
+  try {
+    if (val === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // Ignore storage quota issues safely
+  }
+}
+
+export class CloudSyncService {
+  constructor(saveManager) {
+    this.save = saveManager;
+    this.supabase = platformService.getSupabaseConfig();
+    this.mode = this.supabase.configured ? 'supabase' : 'local_simulator';
+
+    this.session = readJson(SESSION_KEY, null);
+    this.syncState = 'idle'; // 'idle' | 'syncing' | 'synced' | 'offline' | 'conflict' | 'error'
+    this.lastError = '';
+    this.pendingConflict = null; // { localSummary, cloudSummary, cloudSave }
+    this._syncTimer = null;
+    this._listeners = new Set();
+
+    // Auto-flush pending cloud sync as soon as device regains internet!
+    platformService.onConnectivityChange((online) => {
+      if (!online) {
+        this._setSyncState('offline');
+      } else {
+        if (this.save.data.meta.pendingCloudSync) {
+          this.syncNow({ silent: true });
+        } else {
+          this._setSyncState(this.isAuthenticated() ? 'synced' : 'idle');
+        }
+      }
+    });
+
+    // Listen to local save mutations -> queue silent debounced auto-sync!
+    this.save.onChange(() => {
+      this.scheduleAutoSync();
+    });
+  }
+
+  onChange(cb) {
+    this._listeners.add(cb);
+    return () => this._listeners.delete(cb);
+  }
+
+  _notify() {
+    const snap = this.getStatusSnapshot();
+    for (const cb of this._listeners) {
+      try {
+        cb(snap);
+      } catch {
+        // Keep UI listeners safe
+      }
+    }
+  }
+
+  _setSyncState(state, err = '') {
+    this.syncState = state;
+    this.lastError = err;
+    this._notify();
+  }
+
+  isAuthenticated() {
+    return Boolean(this.session && this.session.userId);
+  }
+
+  isLinkedAccount() {
+    return Boolean(this.session && this.session.authMode && this.session.authMode !== 'guest');
+  }
+
+  getStatusSnapshot() {
+    const meta = this.save.data.meta || {};
+    const online = platformService.isOnline();
+    return {
+      mode: this.mode,
+      supabaseConfigured: this.supabase.configured,
+      online,
+      platformLabel: platformService.getPlatformLabel(),
+      playerId: meta.playerId || 'AOG-0000-0000',
+      authMode: this.session?.authMode || meta.authMode || 'guest',
+      email: this.session?.email || meta.accountEmail || null,
+      displayName: this.session?.displayName || 'Héroe del Panteón',
+      syncState: !online ? 'offline' : this.syncState,
+      pendingCloudSync: Boolean(meta.pendingCloudSync),
+      lastCloudSyncAt: meta.lastCloudSyncAt || null,
+      saveRevision: meta.saveRevision || 1,
+      lastError: this.lastError,
+      hasConflict: Boolean(this.pendingConflict),
+      conflict: this.pendingConflict,
+    };
+  }
+
+  /**
+   * Boots silent Guest/Anonymous session on startup so players enter gameplay immediately with zero login friction.
+   */
+  async initGuestSession() {
+    if (!platformService.isOnline()) {
+      this._setSyncState('offline');
+      return this.getStatusSnapshot();
+    }
+
+    if (this.mode === 'supabase') {
+      if (!this.session?.accessToken) {
+        // Attempt Supabase Anonymous Sign-In seamlessly
+        try {
+          const res = await fetch(`${this.supabase.url}/auth/v1/signup`, {
+            method: 'POST',
+            headers: {
+              apikey: this.supabase.anonKey,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ data: { player_code: this.save.data.meta.playerId } }),
+          });
+          if (res.ok) {
+            const payload = await res.json();
+            if (payload?.access_token && payload?.user?.id) {
+              this.session = {
+                userId: payload.user.id,
+                accessToken: payload.access_token,
+                refreshToken: payload.refresh_token || '',
+                authMode: 'guest',
+                email: null,
+                displayName: 'Invitado (Nube)',
+              };
+              writeJson(SESSION_KEY, this.session);
+            }
+          }
+        } catch {
+          // Stay cleanly offline/local if network is flaky
+        }
+      }
+    } else if (!this.session) {
+      // Local simulator guest session (ready for full UI/conflict/sync testing without external credentials!)
+      this.session = {
+        userId: `guest_${this.save.data.meta.playerId}`,
+        authMode: 'guest',
+        email: null,
+        displayName: 'Invitado',
+      };
+      writeJson(SESSION_KEY, this.session);
+    }
+
+    await this.syncNow({ silent: true });
+    return this.getStatusSnapshot();
+  }
+
+  scheduleAutoSync(delayMs = 1800) {
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    if (!platformService.isOnline()) {
+      this._setSyncState('offline');
+      return;
+    }
+    this._syncTimer = setTimeout(() => {
+      this._syncTimer = null;
+      this.syncNow({ silent: true });
+    }, delayMs);
+  }
+
+  // ==================== AUTHENTICATION (LINK / SIGN IN / SIGN OUT) ====================
+
+  /**
+   * Links the current Guest progress to an Email + Password account (or registers a new account preserving progress).
+   */
+  async registerOrLinkEmail(email, password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || String(password || '').length < 6) {
+      return { ok: false, error: 'Ingresa un correo válido y una contraseña de al menos 6 caracteres.' };
+    }
+    if (!platformService.isOnline()) {
+      return { ok: false, error: 'Sin conexión a internet. Tu progreso sigue seguro en local; vincula al conectarte.' };
+    }
+
+    if (this.mode === 'supabase') {
+      try {
+        const isAnon = Boolean(this.session?.accessToken && this.session.authMode === 'guest');
+        const endpoint = isAnon ? `${this.supabase.url}/auth/v1/user` : `${this.supabase.url}/auth/v1/signup`;
+        const method = isAnon ? 'PUT' : 'POST';
+        const headers = {
+          apikey: this.supabase.anonKey,
+          'Content-Type': 'application/json',
+        };
+        if (isAnon) headers.Authorization = `Bearer ${this.session.accessToken}`;
+
+        const res = await fetch(endpoint, {
+          method,
+          headers,
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, error: data.msg || data.error_description || 'No se pudo vincular la cuenta.' };
+        }
+        this.session = {
+          userId: data.user?.id || data.id || this.session?.userId,
+          accessToken: data.access_token || this.session?.accessToken || '',
+          refreshToken: data.refresh_token || this.session?.refreshToken || '',
+          authMode: 'email',
+          email: cleanEmail,
+          displayName: cleanEmail.split('@')[0],
+        };
+        writeJson(SESSION_KEY, this.session);
+        this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
+        await this.syncNow({ silent: false });
+        return { ok: true, message: `☁️ Cuenta vinculada a ${cleanEmail}` };
+      } catch (err) {
+        return { ok: false, error: `Error de red: ${err.message}` };
+      }
+    }
+
+    // Local Simulator Mode (mirrors exact Supabase flow so UI, sync & cross-device switching are 100% testable!)
+    const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
+    const existing = cloudDb.accounts[cleanEmail];
+    if (existing && existing.password !== password) {
+      return { ok: false, error: 'Ese correo ya existe. Usa "Iniciar Sesión" con su contraseña.' };
+    }
+    const uid = existing?.userId || `usr_${Math.random().toString(36).slice(2, 10)}`;
+    cloudDb.accounts[cleanEmail] = { userId: uid, email: cleanEmail, password };
+    writeJson(MOCK_CLOUD_KEY, cloudDb);
+
+    this.session = {
+      userId: uid,
+      authMode: 'email',
+      email: cleanEmail,
+      displayName: cleanEmail.split('@')[0],
+    };
+    writeJson(SESSION_KEY, this.session);
+    this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
+    await this.syncNow({ silent: false });
+    return { ok: true, message: `☁️ Cuenta vinculada a ${cleanEmail} (progreso conservado)` };
+  }
+
+  /**
+   * Signs into an existing Email + Password account and checks for cloud save conflicts cleanly.
+   */
+  async signInWithEmail(email, password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      return { ok: false, error: 'Ingresa tu correo y contraseña.' };
+    }
+    if (!platformService.isOnline()) {
+      return { ok: false, error: 'Sin conexión a internet para iniciar sesión.' };
+    }
+
+    if (this.mode === 'supabase') {
+      try {
+        const res = await fetch(`${this.supabase.url}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: {
+            apikey: this.supabase.anonKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.access_token) {
+          return { ok: false, error: data.error_description || data.msg || 'Credenciales incorrectas.' };
+        }
+        this.session = {
+          userId: data.user?.id,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || '',
+          authMode: 'email',
+          email: cleanEmail,
+          displayName: cleanEmail.split('@')[0],
+        };
+        writeJson(SESSION_KEY, this.session);
+        this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
+        await this.syncNow({ silent: false, checkConflict: true });
+        return { ok: true, message: `☁️ Sesión iniciada como ${cleanEmail}` };
+      } catch (err) {
+        return { ok: false, error: `Error de red: ${err.message}` };
+      }
+    }
+
+    // Local Simulator Mode
+    const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
+    const acc = cloudDb.accounts[cleanEmail];
+    if (!acc || acc.password !== password) {
+      return { ok: false, error: 'Correo o contraseña incorrectos.' };
+    }
+    this.session = {
+      userId: acc.userId,
+      authMode: 'email',
+      email: cleanEmail,
+      displayName: cleanEmail.split('@')[0],
+    };
+    writeJson(SESSION_KEY, this.session);
+    this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
+    await this.syncNow({ silent: false, checkConflict: true });
+    return { ok: true, message: `☁️ Sesión iniciada como ${cleanEmail}` };
+  }
+
+  /**
+   * Placeholder hook for Phase 3 Capacitor Google Play Games / OAuth sign-in.
+   */
+  async signInWithPlayGames() {
+    if (!platformService.isOnline()) {
+      return { ok: false, error: 'Requiere conexión a internet para conectar con Google Play Games.' };
+    }
+    if (platformService.platform === 'android' && window.Capacitor?.Plugins?.PlayGames) {
+      // Phase 3 native bridge: exchange Play Games auth code with Supabase Edge Function
+      return { ok: false, error: 'Conecta el plugin nativo de Google Play Games en la Fase 3.' };
+    }
+    return {
+      ok: false,
+      info: true,
+      error: 'Google Play Games se activará automáticamente en el APK/AAB de Android (Fase 3). Mientras tanto puedes vincular tu correo.',
+    };
+  }
+
+  signOutToGuest() {
+    this.pendingConflict = null;
+    this.session = {
+      userId: `guest_${this.save.data.meta.playerId}`,
+      authMode: 'guest',
+      email: null,
+      displayName: 'Invitado',
+    };
+    writeJson(SESSION_KEY, this.session);
+    this.save.setAccountMeta({ authMode: 'guest', accountEmail: null });
+    this._setSyncState(platformService.isOnline() ? 'idle' : 'offline');
+    return { ok: true, message: 'Sesión cerrada. Sigues jugando como Invitado local.' };
+  }
+
+  // ==================== CLOUD SAVE PUSH / PULL & CONFLICT RESOLUTION ====================
+
+  async syncNow({ silent = false, checkConflict = false } = {}) {
+    if (!platformService.isOnline()) {
+      this._setSyncState('offline');
+      return { ok: false, offline: true };
+    }
+    if (!this.isAuthenticated()) {
+      if (!silent) this._setSyncState('idle');
+      return { ok: false, unauthenticated: true };
+    }
+
+    this._setSyncState('syncing');
+
+    try {
+      const remoteRecord = await this._pullRemoteSave();
+      const localRev = this.save.data.meta.saveRevision || 1;
+      const localUpdated = this.save.data.meta.updatedAt || 0;
+
+      if (remoteRecord && remoteRecord.saveData) {
+        const remoteRev = remoteRecord.saveRevision || 0;
+        const remotePlayerId = remoteRecord.saveData?.meta?.playerId;
+        const differentDeviceSave =
+          Boolean(remotePlayerId && remotePlayerId !== this.save.data.meta.playerId) ||
+          (checkConflict && remoteRev !== localRev);
+
+        if (differentDeviceSave || remoteRev > localRev) {
+          // If local is untouched fresh save (rev <= 2 & 0 runs), seamlessly pull cloud save without bothering the user!
+          const localFresh = (this.save.data.stats?.runsPlayed || 0) === 0 && localRev <= 2;
+          if (localFresh && !checkConflict) {
+            this.save.applyRemoteSave(remoteRecord.saveData, 'cloud');
+            this.save.markCloudSynced();
+            this._setSyncState('synced');
+            return { ok: true, action: 'pulled' };
+          }
+          // Otherwise, surface a clean visual Conflict Resolution modal!
+          this.pendingConflict = {
+            localSummary: this._summarizeSave(this.save.data),
+            cloudSummary: this._summarizeSave(remoteRecord.saveData),
+            cloudSave: remoteRecord.saveData,
+            localUpdatedAt: localUpdated,
+            cloudUpdatedAt: remoteRecord.updatedAt || remoteRecord.saveData?.meta?.updatedAt || Date.now(),
+          };
+          this._setSyncState('conflict');
+          return { ok: false, conflict: true, details: this.pendingConflict };
+        }
+      }
+
+      // Local is newer or equal -> push authoritative save to cloud!
+      await this._pushRemoteSave(this.save.data);
+      this.save.markCloudSynced();
+      this._setSyncState('synced');
+      return { ok: true, action: 'pushed' };
+    } catch (err) {
+      this._setSyncState('error', err?.message || 'Error al sincronizar');
+      return { ok: false, error: err?.message || 'Error al sincronizar' };
+    }
+  }
+
+  /**
+   * Resolves a cloud vs local conflict safely while ALWAYS preserving union of purchased entitlements!
+   * strategy: 'cloud' | 'local'
+   */
+  async resolveConflict(strategy = 'cloud') {
+    if (!this.pendingConflict) return { ok: false };
+    const { cloudSave } = this.pendingConflict;
+    this.pendingConflict = null;
+
+    if (strategy === 'cloud') {
+      this.save.applyRemoteSave(cloudSave, 'cloud');
+    } else {
+      // Keep local progression while preserving any cloud-verified paid entitlements!
+      this.save.applyRemoteSave(cloudSave, 'merge_entitlements_only');
+    }
+
+    if (platformService.isOnline()) {
+      await this._pushRemoteSave(this.save.data);
+      this.save.markCloudSynced();
+      this._setSyncState('synced');
+    } else {
+      this._setSyncState('offline');
+    }
+    return { ok: true, strategy };
+  }
+
+  /**
+   * QA/Debug helper: injects a simulated remote cloud save to verify the Conflict Resolution modal end-to-end.
+   */
+  seedSimulatedCloudSave(customSaveData) {
+    if (this.mode !== 'local_simulator' || !this.session?.userId) return false;
+    const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
+    cloudDb.saves[this.session.userId] = {
+      saveRevision: customSaveData?.meta?.saveRevision || 99,
+      updatedAt: customSaveData?.meta?.updatedAt || Date.now(),
+      saveData: customSaveData,
+    };
+    writeJson(MOCK_CLOUD_KEY, cloudDb);
+    return true;
+  }
+
+  _summarizeSave(saveObj) {
+    const unlockedCount = Object.values(saveObj?.unlockedGods || {}).filter(Boolean).length;
+    return {
+      playerId: saveObj?.meta?.playerId || '—',
+      essence: saveObj?.essence || 0,
+      unlockedGods: unlockedCount,
+      victories: saveObj?.stats?.victories || 0,
+      runsPlayed: saveObj?.stats?.runsPlayed || 0,
+      removeAds: Boolean(saveObj?.entitlements?.removeAds),
+      saveRevision: saveObj?.meta?.saveRevision || 1,
+      updatedAt: saveObj?.meta?.updatedAt || Date.now(),
+    };
+  }
+
+  async _pullRemoteSave() {
+    if (this.mode === 'supabase' && this.session?.accessToken) {
+      const url = `${this.supabase.url}/rest/v1/player_saves?user_id=eq.${encodeURIComponent(this.session.userId)}&select=*`;
+      const res = await fetch(url, {
+        headers: {
+          apikey: this.supabase.anonKey,
+          Authorization: `Bearer ${this.session.accessToken}`,
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      const row = rows?.[0];
+      if (!row) return null;
+      return {
+        saveRevision: row.save_revision,
+        updatedAt: Date.parse(row.updated_at) || Date.now(),
+        saveData: row.save_data,
+      };
+    }
+
+    const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
+    return cloudDb.saves[this.session.userId] || null;
+  }
+
+  async _pushRemoteSave(saveData) {
+    const payload = JSON.parse(JSON.stringify(saveData));
+    if (this.mode === 'supabase' && this.session?.accessToken) {
+      const res = await fetch(`${this.supabase.url}/rest/v1/player_saves`, {
+        method: 'POST',
+        headers: {
+          apikey: this.supabase.anonKey,
+          Authorization: `Bearer ${this.session.accessToken}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          user_id: this.session.userId,
+          schema_version: payload.meta?.schemaVersion || 2,
+          save_revision: payload.meta?.saveRevision || 1,
+          save_data: payload,
+          entitlements: payload.entitlements || {},
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) throw new Error(`Sync push HTTP ${res.status}`);
+      return;
+    }
+
+    const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
+    cloudDb.saves[this.session.userId] = {
+      saveRevision: payload.meta?.saveRevision || 1,
+      updatedAt: Date.now(),
+      saveData: payload,
+    };
+    writeJson(MOCK_CLOUD_KEY, cloudDb);
+  }
+}

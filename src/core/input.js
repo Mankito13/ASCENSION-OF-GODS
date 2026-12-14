@@ -90,6 +90,23 @@ export class InputManager {
       heldTime: 0,
     };
 
+    // Native Gamepad / Controller state (Xbox / PlayStation / Switch / Android Bluetooth / Steam Deck!)
+    this.gamepad = {
+      connected: false,
+      active: false,
+      id: '',
+      moveX: 0,
+      moveZ: 0,
+      aimX: 0,
+      aimZ: 0,
+      aimMag: 0,
+      aimActive: false,
+      fireHeld: false,
+      abilityHeld: false,
+    };
+    this._gpPrev = { fire: false, ability: false, swap: false, interact: false, pause: false };
+    this._onGamepadChange = null;
+
     this._onTouchModeChange = null;
     this._bindEvents();
   }
@@ -222,38 +239,202 @@ export class InputManager {
       },
       { passive: true }
     );
+
+    window.addEventListener('gamepadconnected', (e) => {
+      this.gamepad.connected = true;
+      this.gamepad.id = e.gamepad?.id || 'Mando conectado';
+      if (this._onGamepadChange) this._onGamepadChange(true, this.gamepad.id);
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      this.gamepad.connected = pads.length > 0;
+      this.gamepad.id = pads[0]?.id || '';
+      if (!this.gamepad.connected) {
+        this.gamepad.active = false;
+        this.gamepad.moveX = 0;
+        this.gamepad.moveZ = 0;
+        this.gamepad.aimActive = false;
+        this.gamepad.fireHeld = false;
+        this.gamepad.abilityHeld = false;
+      }
+      if (this._onGamepadChange) this._onGamepadChange(this.gamepad.connected, this.gamepad.id);
+    });
   }
 
-  update(dt) {
-    if (!this.isTouchDevice) {
-      // Desktop: update mouse cursor projection on Y=0 ground plane
-      this.raycaster.setFromCamera(this.mouseNDC, this.camera);
-      this.raycaster.ray.intersectPlane(this.groundPlane, this.mouseWorld);
+  _pollGamepad(dt, playerPos = null) {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    const rawPads = navigator.getGamepads();
+    let pad = null;
+    if (rawPads) {
+      for (let i = 0; i < rawPads.length; i++) {
+        if (rawPads[i] && rawPads[i].connected !== false) {
+          pad = rawPads[i];
+          break;
+        }
+      }
+    }
+    if (!pad) {
+      if (this.gamepad.connected) {
+        this.gamepad.connected = false;
+        this.gamepad.active = false;
+        this.gamepad.id = '';
+        if (this._onGamepadChange) this._onGamepadChange(false, '');
+      }
+      return;
+    }
 
-      if (this.abilityHeld) {
+    if (!this.gamepad.connected) {
+      this.gamepad.connected = true;
+      this.gamepad.id = pad.id || 'Mando';
+      if (this._onGamepadChange) this._onGamepadChange(true, this.gamepad.id);
+    }
+
+    const btn = (idx) => {
+      const b = pad.buttons?.[idx];
+      if (!b) return false;
+      return Boolean(b.pressed || (typeof b.value === 'number' && b.value > 0.35));
+    };
+
+    // Left stick + D-Pad movement (deadzone 0.18)
+    let lx = pad.axes?.[0] || 0;
+    let lz = pad.axes?.[1] || 0;
+    if (Math.hypot(lx, lz) < 0.18) {
+      lx = 0;
+      lz = 0;
+    }
+    if (btn(12)) lz -= 1; // D-Pad Up
+    if (btn(13)) lz += 1; // D-Pad Down
+    if (btn(14)) lx -= 1; // D-Pad Left
+    if (btn(15)) lx += 1; // D-Pad Right
+    this.gamepad.moveX = Math.max(-1, Math.min(1, lx));
+    this.gamepad.moveZ = Math.max(-1, Math.min(1, lz));
+
+    // Right stick 360° manual aim (deadzone 0.22)
+    const rx = pad.axes?.[2] || 0;
+    const rz = pad.axes?.[3] || 0;
+    const rMag = Math.hypot(rx, rz);
+    if (rMag >= 0.22) {
+      const clampedMag = Math.min(1, (rMag - 0.22) / 0.78);
+      this.gamepad.aimX = rx / rMag;
+      this.gamepad.aimZ = rz / rMag;
+      this.gamepad.aimMag = clampedMag;
+      this.gamepad.aimActive = true;
+      this.gamepad.active = true;
+      if (playerPos) {
+        const aimDist = 2.8 + clampedMag * 8.2;
+        this.mouseWorld.set(playerPos.x + this.gamepad.aimX * aimDist, 0, playerPos.z + this.gamepad.aimZ * aimDist);
+      }
+    } else {
+      this.gamepad.aimX = 0;
+      this.gamepad.aimZ = 0;
+      this.gamepad.aimMag = 0;
+      this.gamepad.aimActive = false;
+    }
+
+    // Standard Gamepad mapping:
+    // RT (7) or A (0) -> Fire | LT (6) / LB (4) / B (1) -> Ability | RB (5) / Y (3) -> Swap | X (2) -> Interact | Start (9) -> Pause
+    const fireNow = btn(7) || btn(0);
+    const abilityNow = btn(6) || btn(4) || btn(1);
+    const swapNow = btn(5) || btn(3);
+    const interactNow = btn(2);
+    const pauseNow = btn(9);
+
+    if (
+      fireNow ||
+      abilityNow ||
+      swapNow ||
+      interactNow ||
+      pauseNow ||
+      Math.abs(this.gamepad.moveX) > 0.18 ||
+      Math.abs(this.gamepad.moveZ) > 0.18
+    ) {
+      this.gamepad.active = true;
+    }
+
+    if (fireNow && !this._gpPrev.fire) {
+      this.fireJustPressed = true;
+      this.fireHoldTime = 0;
+    }
+    if (!fireNow && this._gpPrev.fire) {
+      this.fireJustReleased = true;
+      this.fireHoldTime = 0;
+    }
+    this.gamepad.fireHeld = fireNow;
+    if (fireNow) this.fireHoldTime += dt;
+
+    if (abilityNow && !this._gpPrev.ability) {
+      this.abilityPressed = true;
+      this.abilityHeld = true;
+      this.abilityHoldTime = 0;
+    }
+    if (!abilityNow && this._gpPrev.ability) {
+      this.abilityHeld = false;
+      this.abilityJustReleased = true;
+      this.abilityReleasedHoldTime = this.abilityHoldTime;
+      this.abilityHoldTime = 0;
+    }
+    this.gamepad.abilityHeld = abilityNow;
+    if (abilityNow) this.abilityHoldTime += dt;
+
+    if (swapNow && !this._gpPrev.swap) this.swapPressed = true;
+    if (interactNow && !this._gpPrev.interact) this.interactPressed = true;
+    if (pauseNow && !this._gpPrev.pause) this.pausePressed = true;
+
+    this._gpPrev.fire = fireNow;
+    this._gpPrev.ability = abilityNow;
+    this._gpPrev.swap = swapNow;
+    this._gpPrev.interact = interactNow;
+    this._gpPrev.pause = pauseNow;
+  }
+
+  update(dt, playerPos = null) {
+    this._pollGamepad(dt, playerPos);
+
+    if (!this.isTouchDevice) {
+      // Desktop: project mouse cursor unless Gamepad right stick is actively aiming!
+      if (!this.gamepad.aimActive) {
+        this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+        this.raycaster.ray.intersectPlane(this.groundPlane, this.mouseWorld);
+      }
+
+      if (this.abilityHeld && !this.gamepad.abilityHeld) {
         this.abilityHoldTime += dt;
       }
 
-      if (this.fireHeld) {
+      if (this.fireHeld && !this.gamepad.fireHeld) {
         this.fireHoldTime += dt;
         if (this.fireHoldTime >= PLAYER_CONFIG.HOLD_AIM_THRESHOLD) {
           this.manualAimActive = true;
         }
       } else {
-        this.manualAimActive = false;
+        this.manualAimActive = this.gamepad.aimActive;
       }
       return;
     }
 
-    // Mobile Touch: manual aim activates ONLY when actually dragging right attack stick or ability stick!
+    // Mobile Touch + Optional Bluetooth Gamepad:
     if (this.touchAim.active) {
       this.touchAim.heldTime += dt;
     }
     if (this.touchAbility.active) {
       this.touchAbility.heldTime += dt;
     }
+    // Mirror Gamepad right stick cleanly into mobile touchAim when playing Android + Bluetooth Controller!
+    if (this.gamepad.aimActive) {
+      this.touchAim.x = this.gamepad.aimX;
+      this.touchAim.z = this.gamepad.aimZ;
+      this.touchAim.mag = this.gamepad.aimMag;
+      this.touchAim.active = true;
+      this.touchAim.isManualDrag = true;
+      this.touchAim.canceled = false;
+    } else if (this.gamepad.active && !this.touchAim.heldTime) {
+      this.touchAim.active = false;
+      this.touchAim.isManualDrag = false;
+    }
+
     this.manualAimActive = Boolean(
-      (this.touchAim.active && this.touchAim.isManualDrag) ||
+      this.gamepad.aimActive ||
+        (this.touchAim.active && this.touchAim.isManualDrag) ||
         (this.touchAbility.active && this.touchAbility.isManualDrag)
     );
   }
@@ -265,6 +446,11 @@ export class InputManager {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) z += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
+
+    if (x === 0 && z === 0 && (Math.abs(this.gamepad.moveX) > 0.1 || Math.abs(this.gamepad.moveZ) > 0.1)) {
+      x = this.gamepad.moveX;
+      z = this.gamepad.moveZ;
+    }
 
     if (x === 0 && z === 0 && (Math.abs(this.touchMove.x) > 0.06 || Math.abs(this.touchMove.z) > 0.06)) {
       x = this.touchMove.x;
@@ -283,15 +469,11 @@ export class InputManager {
   }
 
   isFiring(activeWeapon = null) {
+    if (this.gamepad.fireHeld) return true;
     if (!this.isTouchDevice) {
       return this.fireHeld || this.fireJustPressed;
     }
     // Mobile Hybrid Brawl Stars / Soul Knight firing:
-    // - Precision / Ground-Targeted weapons (Mortar, Lightning, Rocket, Sniper, Railgun):
-    //   • Quick tap / center hold (!isManualDrag) -> fires Auto-Aim immediately
-    //   • Manual drag -> live ground/line preview while dragging, fires cleanly on release!
-    // - All continuous weapons (Melee, SMG, Rifle, Pistol, Shotgun, Beam, Laser, Spread, Spore, Projectile):
-    //   • Fires continuously on tap/hold auto-aim AND during manual 360° twin-stick drag!
     if (isPrecisionReleaseWeapon(activeWeapon)) {
       if (this.touchAim.justReleased && this.touchAim.releaseWasManual && !this.touchAim.releaseCanceled) {
         return true;
@@ -329,6 +511,15 @@ export class InputManager {
     this.abilityHeld = false;
     this.abilityHoldTime = 0;
     this.manualAimActive = false;
+
+    this.gamepad.moveX = 0;
+    this.gamepad.moveZ = 0;
+    this.gamepad.aimX = 0;
+    this.gamepad.aimZ = 0;
+    this.gamepad.aimMag = 0;
+    this.gamepad.aimActive = false;
+    this.gamepad.fireHeld = false;
+    this.gamepad.abilityHeld = false;
 
     this.touchMove.x = 0;
     this.touchMove.z = 0;

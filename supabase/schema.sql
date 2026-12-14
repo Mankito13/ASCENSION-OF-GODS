@@ -1,0 +1,141 @@
+-- ============================================================================
+-- ASCENSION OF GODS — Supabase PostgreSQL Production Schema (Phase 2)
+-- Supports: Android (Google Play Store), Web Shop (Wompi/MercadoPago/Stripe),
+--           and PC (Steam / Epic Games Store) with Cross-Save & RLS Security.
+--
+-- How to apply:
+--   1. Create a free project at https://supabase.com
+--   2. Enable "Anonymous Sign-Ins" & "Email" in Authentication -> Providers
+--   3. Paste this entire file into SQL Editor -> Run
+--   4. Copy your Project URL & anon key into `.env` (see `.env.example`)
+-- ============================================================================
+
+-- 1) Public player profile & human-friendly Player ID (e.g. AOG-7F4K-92Q1)
+create table if not exists public.player_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  player_code text not null unique,
+  display_name text not null default 'Héroe del Panteón',
+  platform_origin text not null default 'web',
+  play_games_id text unique,
+  steam_id text unique,
+  epic_id text unique,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 2) Authoritative Cloud Save blob (offline-first sync with monotonic save_revision)
+create table if not exists public.player_saves (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  schema_version integer not null default 2,
+  save_revision integer not null default 1,
+  save_data jsonb not null,
+  entitlements jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 3) Verified purchase receipts (Google Play Billing, RevenueCat, Web Shop, Steam, Epic)
+--    Unique constraint on (provider, external_tx_id) guarantees idempotency (no double-grants!).
+create table if not exists public.purchase_receipts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null, -- 'google_play' | 'revenuecat' | 'web_wompi' | 'web_mercadopago' | 'web_stripe' | 'steam' | 'epic'
+  external_tx_id text not null,
+  product_id text not null,
+  amount_cents integer not null default 0,
+  currency text not null default 'USD',
+  status text not null default 'verified', -- 'verified' | 'refunded' | 'revoked'
+  raw_payload jsonb,
+  created_at timestamptz not null default now(),
+  unique (provider, external_tx_id)
+);
+
+-- 4) Player Inbox: delivers Web Shop purchases, creator gifts & compensation packs directly into the Lobby!
+create table if not exists public.player_inbox (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  source text not null default 'web_shop', -- 'web_shop' | 'promo' | 'support' | 'event'
+  title text not null,
+  description text not null default '',
+  reward_payload jsonb not null, -- e.g. { "essence": 3200, "godId": "kronar", "removeAds": true }
+  claimed boolean not null default false,
+  claimed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_player_inbox_unclaimed
+  on public.player_inbox (user_id, claimed, created_at desc);
+
+-- 5) Server-side Promotional Codes (optional for launch events / community testers)
+create table if not exists public.promo_codes (
+  code text primary key,
+  title text not null,
+  reward_payload jsonb not null,
+  max_uses integer,
+  used_count integer not null default 0,
+  expires_at timestamptz,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.promo_redemptions (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  code text not null references public.promo_codes(code) on delete cascade,
+  redeemed_at timestamptz not null default now(),
+  primary key (user_id, code)
+);
+
+-- ============================================================================
+-- ROW LEVEL SECURITY (RLS) — Players can ONLY access their own data!
+-- ============================================================================
+alter table public.player_profiles enable row level security;
+alter table public.player_saves enable row level security;
+alter table public.purchase_receipts enable row level security;
+alter table public.player_inbox enable row level security;
+alter table public.promo_codes enable row level security;
+alter table public.promo_redemptions enable row level security;
+
+-- player_profiles policies
+drop policy if exists "Users view own profile" on public.player_profiles;
+create policy "Users view own profile" on public.player_profiles
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "Users insert own profile" on public.player_profiles;
+create policy "Users insert own profile" on public.player_profiles
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "Users update own profile" on public.player_profiles;
+create policy "Users update own profile" on public.player_profiles
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- player_saves policies
+drop policy if exists "Users view own save" on public.player_saves;
+create policy "Users view own save" on public.player_saves
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "Users upsert own save" on public.player_saves;
+create policy "Users upsert own save" on public.player_saves
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "Users update own save" on public.player_saves;
+create policy "Users update own save" on public.player_saves
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- purchase_receipts: read-only for the player (inserts happen via Edge Functions / webhooks with service_role!)
+drop policy if exists "Users view own receipts" on public.purchase_receipts;
+create policy "Users view own receipts" on public.purchase_receipts
+  for select using (auth.uid() = user_id);
+
+-- player_inbox: users can read their own inbox and mark items claimed
+drop policy if exists "Users view own inbox" on public.player_inbox;
+create policy "Users view own inbox" on public.player_inbox
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "Users claim own inbox" on public.player_inbox;
+create policy "Users claim own inbox" on public.player_inbox
+  for update using (auth.uid() = user_id and claimed = false)
+  with check (auth.uid() = user_id and claimed = true);
+
+-- promo_redemptions: users can read their own redemptions
+drop policy if exists "Users view own promo redemptions" on public.promo_redemptions;
+create policy "Users view own promo redemptions" on public.promo_redemptions
+  for select using (auth.uid() = user_id);

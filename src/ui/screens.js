@@ -27,6 +27,17 @@ import {
 } from '../core/constants.js';
 import { LOBBY_GOD_SPOTS, MERCHANT_LOBBY_QUOTES } from '../world/lobby.js';
 import { WeaponThumbnailCache } from './weaponThumbnails.js';
+import {
+  AD_PLACEMENTS,
+  DAILY_CHEST_ESSENCE,
+  OFFLINE_REVIVE_ESSENCE_COST,
+} from '../services/adService.js';
+import {
+  STORE_FEATURED_PRODUCTS,
+  STORE_ESSENCE_PACKS,
+  getGodDirectProduct,
+  getAllGodDirectProducts,
+} from '../services/storeService.js';
 
 export class ScreenManager {
   constructor(game) {
@@ -50,9 +61,22 @@ export class ScreenManager {
     this.modalPetGarden = document.getElementById('modal-pet-garden');
     this.modalPetTree = document.getElementById('modal-pet-tree');
     this.modalWeaponCodex = document.getElementById('modal-weapon-codex');
+
+    // Phase 2 Platform, Store, Cloud & Rewarded Ad Modals
+    this.modalStore = document.getElementById('modal-store');
+    this.modalAccount = document.getElementById('modal-account');
+    this.modalRevive = document.getElementById('modal-revive');
+    this.modalAdSimulator = document.getElementById('modal-ad-simulator');
+    this.modalCloudConflict = document.getElementById('modal-cloud-conflict');
+
     this.activeLobbyModal = null;
     this.selectedPetTabId = PET_IDS[0];
     this.selectedCodexCategory = WEAPON_TYPE_ORDER[0] || 'melee_cone';
+    this.activeStoreTab = 'featured';
+    this.accountAuthMode = 'link'; // 'link' | 'signin'
+    this._storeToastTimer = null;
+    this._accountToastTimer = null;
+    this._adSimCancelFn = null;
     this.weaponThumbs = null;
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
@@ -453,6 +477,263 @@ export class ScreenManager {
         this.closeWeaponCodexDetail();
       }
     });
+
+    // ==================== PHASE 2: STORE, ACCOUNT, CLOUD, ADS & REVIVE EVENTS ====================
+    document.getElementById('btn-title-store')?.addEventListener('click', () => {
+      this.game.sound.ensureContext();
+      this.game.sound.playUiClick();
+      this.game.openStoreOverlay('featured');
+    });
+    document.getElementById('btn-lobby-store')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openStoreOverlay('featured');
+    });
+    document.getElementById('btn-title-account')?.addEventListener('click', () => {
+      this.game.sound.ensureContext();
+      this.game.sound.playUiClick();
+      this.game.openAccountOverlay();
+    });
+    document.getElementById('btn-lobby-account')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openAccountOverlay();
+    });
+
+    // Direct God Unlock CTA inside Lobby locked-god panel
+    document.getElementById('btn-lobby-direct-buy-god')?.addEventListener('click', async () => {
+      const gid = this.game.lobbyInspectedGodId;
+      if (!gid) return;
+      const prod = getGodDirectProduct(gid);
+      if (!prod) return;
+      const res = await this.game.purchaseStoreProduct(prod.id);
+      if (!res.ok && res.error) {
+        this.game.showAnnouncement(res.error, 2.4);
+      }
+    });
+
+    // Store Modal Controls
+    document.getElementById('btn-store-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeStoreOverlay();
+    });
+    document.getElementById('btn-store-daily-chest')?.addEventListener('click', () => {
+      this.game.claimDailyEssenceChest();
+    });
+    document.querySelectorAll('.store-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.storeTab;
+        if (!tab) return;
+        this.game.sound.playUiClick();
+        this.activeStoreTab = tab;
+        this.renderStoreModal();
+      });
+    });
+    const redeemPromo = () => {
+      const inputEl = document.getElementById('store-promo-input');
+      const raw = inputEl?.value || '';
+      const res = this.game.store.redeemPromoCode(raw);
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        this.showStoreToast(res.error || 'Código inválido.', true);
+        return;
+      }
+      this.game.sound.playVictory();
+      if (inputEl) inputEl.value = '';
+      const parts = res.summary?.grantedParts?.join(' · ') || 'Recompensa aplicada';
+      this.showStoreToast(`🎉 ¡${res.title}! ${parts}`, false);
+      this.syncStoreBadge();
+      this.renderStoreModal();
+      if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.renderLobby();
+      }
+    };
+    document.getElementById('btn-store-redeem-promo')?.addEventListener('click', redeemPromo);
+    document.getElementById('store-promo-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        redeemPromo();
+      }
+    });
+    document.getElementById('btn-store-sync-inbox')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      const res = await this.game.cloud.syncNow({ silent: false });
+      this.renderStoreModal();
+      this.syncStoreBadge();
+      this.showStoreToast(
+        res.offline ? '📡 Sin conexión para consultar entregas de la Tienda Web.' : '📬 Buzón actualizado.',
+        Boolean(res.offline)
+      );
+    });
+    document.getElementById('btn-store-restore')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      const res = await this.game.store.restorePurchases();
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        this.showStoreToast(res.error || 'No se pudieron restaurar las compras.', true);
+        return;
+      }
+      this.game.sound.playUpgrade();
+      this.showStoreToast(res.message, false);
+      this.syncStoreBadge();
+      this.renderStoreModal();
+      if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+        this.renderLobby();
+      }
+    });
+
+    // Account & Cloud Sync Modal Controls
+    document.getElementById('btn-account-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeAccountOverlay();
+    });
+    document.getElementById('btn-account-copy-id')?.addEventListener('click', async () => {
+      const pid = this.game.save.data.meta?.playerId || '';
+      try {
+        await navigator.clipboard?.writeText(pid);
+      } catch {
+        // Ignore clipboard permission restrictions in headless browsers
+      }
+      this.game.sound.playUiClick();
+      this.showAccountToast(`📋 ID copiado: ${pid}`, false);
+    });
+    document.getElementById('btn-account-sync-now')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      const res = await this.game.cloud.syncNow({ silent: false });
+      this.renderAccountModal();
+      if (res.offline) {
+        this.showAccountToast('📡 Sin conexión. Tu progreso se sincronizará automáticamente al volver internet.', true);
+      } else if (res.conflict) {
+        this.showAccountToast('⚠️ Conflicto detectado: elige qué guardado conservar.', false);
+      } else if (res.ok) {
+        this.game.sound.playUpgrade();
+        this.showAccountToast('☁️ ¡Progreso sincronizado con la nube!', false);
+      } else {
+        this.game.sound.playTrapWarning();
+        this.showAccountToast(res.error || 'No se pudo sincronizar.', true);
+      }
+    });
+    document.getElementById('btn-auth-mode-link')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.accountAuthMode = 'link';
+      this.renderAccountModal();
+    });
+    document.getElementById('btn-auth-mode-signin')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.accountAuthMode = 'signin';
+      this.renderAccountModal();
+    });
+    document.getElementById('btn-account-submit-auth')?.addEventListener('click', async () => {
+      const email = document.getElementById('account-email-input')?.value || '';
+      const pass = document.getElementById('account-pass-input')?.value || '';
+      const res =
+        this.accountAuthMode === 'link'
+          ? await this.game.cloud.registerOrLinkEmail(email, pass)
+          : await this.game.cloud.signInWithEmail(email, pass);
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        this.showAccountToast(res.error || 'Error de autenticación.', true);
+        return;
+      }
+      this.game.sound.playVictory();
+      const passEl = document.getElementById('account-pass-input');
+      if (passEl) passEl.value = '';
+      this.showAccountToast(res.message || '☁️ Cuenta actualizada.', false);
+      this.renderAccountModal();
+      this.syncStoreBadge();
+      if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.renderLobby();
+      }
+    });
+    document.getElementById('btn-account-play-games')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      const res = await this.game.cloud.signInWithPlayGames();
+      this.showAccountToast(res.error || res.message || 'Google Play Games', !res.ok && !res.info);
+    });
+    document.getElementById('btn-account-signout')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      const res = this.game.cloud.signOutToGuest();
+      this.showAccountToast(res.message, false);
+      this.renderAccountModal();
+    });
+    document.getElementById('btn-account-export')?.addEventListener('click', async () => {
+      const code = this.game.save.exportBackupCode();
+      const area = document.getElementById('account-backup-code');
+      if (area) area.value = code;
+      try {
+        await navigator.clipboard?.writeText(code);
+      } catch {
+        // Ignore clipboard denial cleanly
+      }
+      this.game.sound.playUpgrade();
+      this.showAccountToast('📤 Código de respaldo AOG2 generado y listo para copiar.', false);
+    });
+    document.getElementById('btn-account-import')?.addEventListener('click', () => {
+      const area = document.getElementById('account-backup-code');
+      const code = area?.value || '';
+      const res = this.game.save.importBackupCode(code);
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        this.showAccountToast(res.error || 'Código de respaldo inválido.', true);
+        return;
+      }
+      this.game.sound.playVictory();
+      this.showAccountToast('📥 ¡Progreso restaurado desde el código de respaldo!', false);
+      this.syncStoreBadge();
+      this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
+      this.renderAccountModal();
+      if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+        this.game.lobby?.syncPrayerStatue(this.game.save);
+        this.renderLobby();
+      }
+    });
+
+    // Cloud Conflict Resolution Modal
+    const finishConflict = async (strategy) => {
+      this.game.sound.playUpgrade();
+      await this.game.cloud.resolveConflict(strategy);
+      this.closeConflictModal();
+      this.syncStoreBadge();
+      this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
+      if (this.game.accountOverlayOpen) this.renderAccountModal();
+      if (this.game.storeOverlayOpen) this.renderStoreModal();
+      if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+        this.game.lobby?.syncPrayerStatue(this.game.save);
+        this.renderLobby();
+      } else if (this.game.state === GAME_STATES.SANCTUARY) {
+        this.renderSanctuary();
+      }
+    };
+    document.getElementById('btn-conflict-use-local')?.addEventListener('click', () => finishConflict('local'));
+    document.getElementById('btn-conflict-use-cloud')?.addEventListener('click', () => finishConflict('cloud'));
+
+    // Second Chance Revive Modal
+    document.getElementById('btn-revive-ad')?.addEventListener('click', () => {
+      this.game.executeSecondChanceRevive(false);
+    });
+    document.getElementById('btn-revive-essence')?.addEventListener('click', () => {
+      this.game.executeSecondChanceRevive(true);
+    });
+    document.getElementById('btn-revive-decline')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.declineReviveAndFinish();
+    });
+
+    // Endgame +50% Essence Rewarded Ad CTA
+    document.getElementById('btn-endgame-ad-bonus')?.addEventListener('click', () => {
+      this.game.claimEndgameEssenceBonus();
+    });
+
+    // Prayer Statue Extra Prayer Rewarded Ad CTA
+    document.getElementById('btn-prayer-extra-ad')?.addEventListener('click', () => {
+      this.game.triggerExtraPrayerViaAd();
+    });
+
+    // Dev Ad Simulator Cancel Button
+    document.getElementById('btn-ad-sim-cancel')?.addEventListener('click', () => {
+      if (this._adSimCancelFn) this._adSimCancelFn();
+    });
   }
 
   // TEMPORARY TEST HELPER: 2-step confirmation before wiping localStorage save
@@ -503,6 +784,9 @@ export class ScreenManager {
     this.modalAltar.classList.toggle('hidden', state !== GAME_STATES.ALTAR_MODAL);
     this.modalPause.classList.toggle('hidden', state !== GAME_STATES.PAUSED);
     this.modalEndgame.classList.toggle('hidden', state !== GAME_STATES.VICTORY && state !== GAME_STATES.DEFEAT);
+    if (this.modalRevive) this.modalRevive.classList.toggle('hidden', state !== GAME_STATES.REVIVE_MODAL);
+    if (this.modalStore && !this.game.storeOverlayOpen) this.modalStore.classList.add('hidden');
+    if (this.modalAccount && !this.game.accountOverlayOpen) this.modalAccount.classList.add('hidden');
 
     const isLobbyModal = state === GAME_STATES.LOBBY_MODAL;
     if (!isLobbyModal) this.activeLobbyModal = null;
@@ -524,6 +808,7 @@ export class ScreenManager {
       state === GAME_STATES.BLESSING_MODAL ||
       state === GAME_STATES.ALTAR_MODAL ||
       state === GAME_STATES.PAUSED ||
+      state === GAME_STATES.REVIVE_MODAL ||
       isLobbyHud;
     this.game.hud.setVisible(showHud);
     if (this.game.hud.overlay) {
@@ -540,6 +825,8 @@ export class ScreenManager {
     } else if (state === GAME_STATES.PAUSED) {
       this._setPauseModalMode(false);
       this.syncPauseSettings();
+    } else if (state === GAME_STATES.REVIVE_MODAL) {
+      this.renderReviveModal();
     }
   }
 
@@ -615,6 +902,18 @@ export class ScreenManager {
     }
   }
 
+  syncGamepadUI(connected = false, id = '') {
+    const el = document.getElementById('pause-gamepad-status');
+    if (!el) return;
+    el.classList.toggle('connected', Boolean(connected));
+    if (connected) {
+      const shortName = String(id || 'Mando USB/BT').replace(/\s*\(.*?\)\s*/g, ' ').trim().slice(0, 26);
+      el.textContent = `🎮 Conectado · ${shortName || 'Gamepad'}`;
+    } else {
+      el.textContent = '🎮 Sin mando conectado';
+    }
+  }
+
   syncPauseSettings() {
     const s = this.game.save.data.settings;
     const sfxPct = Math.round(s.sfxVolume * 100);
@@ -627,6 +926,7 @@ export class ScreenManager {
     this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
     this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
     this.syncShowFpsUI(Boolean(s.showFps));
+    this.syncGamepadUI(Boolean(this.game.input?.gamepad?.connected), this.game.input?.gamepad?.id || '');
   }
 
   // ==================== SANCTUARY RENDERER ====================
@@ -1289,6 +1589,7 @@ export class ScreenManager {
     }
 
     document.getElementById('endgame-essence').textContent = `+${Math.floor(essenceEarned)} ◈`;
+    this.syncEndgameAdButton();
 
     this.game.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.DEFEAT);
   }
@@ -1499,8 +1800,27 @@ export class ScreenManager {
             `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
         )
         .join('');
+      const btnDirectBuy = document.getElementById('btn-lobby-direct-buy-god');
+      const directProd = this.game.platform.storeSupported() ? getGodDirectProduct(godId) : null;
+      if (btnDirectBuy && directProd) {
+        const online = this.game.platform.isOnline();
+        btnDirectBuy.classList.remove('hidden');
+        btnDirectBuy.disabled = !online;
+        const txtEl = document.getElementById('lobby-direct-buy-text');
+        const priceEl = document.getElementById('lobby-direct-buy-price');
+        if (txtEl) {
+          txtEl.textContent = online
+            ? `🛒 Despertar Directo (${cfg.name})`
+            : '📡 Compra directa (Sin conexión)';
+        }
+        if (priceEl) priceEl.textContent = directProd.priceDisplay;
+      } else if (btnDirectBuy) {
+        btnDirectBuy.classList.add('hidden');
+      }
       lockPanel.classList.remove('hidden');
     } else {
+      const btnDirectBuy = document.getElementById('btn-lobby-direct-buy-god');
+      if (btnDirectBuy) btnDirectBuy.classList.add('hidden');
       lockPanel.classList.add('hidden');
       milestonesEl.classList.remove('hidden');
 
@@ -1682,7 +2002,7 @@ export class ScreenManager {
     }
   }
 
-  renderPrayerModal() {
+  renderPrayerModal(customErr = null) {
     const save = this.game.save;
     const st = save.getPrayerStatueState();
     const lockedBox = document.getElementById('prayer-locked-box');
@@ -1759,6 +2079,42 @@ export class ScreenManager {
       upTxt.textContent = `⬆ Mejorar a ${nextCfg.label}`;
       upCost.textContent = `◈ ${nextCfg.upgradeCost}`;
       btnUp.disabled = !save.canUpgradePrayerStatue();
+    }
+
+    // Extra Prayer Rewarded Ad CTA (shown after consuming the 1x free pre-run prayer)
+    const btnExtra = document.getElementById('btn-prayer-extra-ad');
+    const extraTxt = document.getElementById('prayer-extra-ad-text');
+    const extraMeta = document.getElementById('prayer-extra-ad-meta');
+    const extraNote = document.getElementById('prayer-extra-note');
+    if (btnExtra && extraTxt && extraMeta && extraNote) {
+      if (!used || !this.game.ads.isSupportedOnPlatform()) {
+        btnExtra.classList.add('hidden');
+        extraNote.classList.add('hidden');
+      } else {
+        const adSt = this.game.ads.getPlacementStatus(AD_PLACEMENTS.EXTRA_PRAYER);
+        btnExtra.classList.remove('hidden');
+        btnExtra.classList.toggle('pass-instant', Boolean(adSt.instant));
+        btnExtra.disabled = !adSt.available;
+        extraMeta.textContent = `${adSt.remaining}/${adSt.max} hoy`;
+        if (adSt.instant) {
+          extraTxt.textContent = '🛡️ Plegaria Extra (Instantánea · Sin Anuncios)';
+        } else if (adSt.available) {
+          extraTxt.textContent = '🎬 Plegaria Extra (Ver Anuncio)';
+        } else if (adSt.reason === 'offline') {
+          extraTxt.textContent = '📡 Plegaria Extra (Sin conexión)';
+        } else {
+          extraTxt.textContent = '⏳ Plegarias Extra agotadas por hoy';
+        }
+        if (customErr) {
+          extraNote.textContent = customErr;
+          extraNote.classList.remove('hidden');
+        } else if (adSt.reason === 'offline') {
+          extraNote.textContent = '📡 Sin internet para anuncios. El Pase Sin Anuncios permite usarla incluso offline.';
+          extraNote.classList.remove('hidden');
+        } else {
+          extraNote.classList.add('hidden');
+        }
+      }
     }
   }
 
@@ -2330,5 +2686,582 @@ export class ScreenManager {
 
     overlay.classList.remove('hidden');
   }
+
+  // ==================== PHASE 2: STORE, ACCOUNT, CLOUD CONFLICT, REVIVE & AD SIMULATOR ====================
+
+  syncStoreBadge() {
+    const supported = this.game.platform.storeSupported();
+    const titleBtn = document.getElementById('btn-title-store');
+    const lobbyBtn = document.getElementById('btn-lobby-store');
+    if (titleBtn) titleBtn.classList.toggle('hidden', !supported);
+    if (lobbyBtn) lobbyBtn.classList.toggle('hidden', !supported);
+    if (!supported) return;
+
+    const dailySt = this.game.ads.getPlacementStatus(AD_PLACEMENTS.DAILY_ESSENCE_CHEST);
+    const inboxCount = this.game.store.getUnclaimedInboxCount();
+    const hasNotif = dailySt.available || inboxCount > 0;
+
+    document.getElementById('title-store-badge')?.classList.toggle('hidden', !hasNotif);
+    document.getElementById('lobby-store-badge')?.classList.toggle('hidden', !hasNotif);
+
+    const tabBadge = document.getElementById('store-inbox-tab-badge');
+    if (tabBadge) {
+      tabBadge.textContent = `${inboxCount}`;
+      tabBadge.classList.toggle('hidden', inboxCount <= 0);
+    }
+  }
+
+  syncAccountBadges(snap) {
+    if (!snap) return;
+    const dotState =
+      snap.syncState === 'offline'
+        ? 'offline'
+        : snap.syncState === 'conflict' || snap.syncState === 'error'
+        ? 'warn'
+        : snap.syncState === 'syncing'
+        ? 'syncing'
+        : snap.authMode !== 'guest'
+        ? 'synced'
+        : 'guest';
+
+    for (const dotId of ['title-sync-dot', 'lobby-sync-dot']) {
+      const el = document.getElementById(dotId);
+      if (el) el.className = `sync-dot ${dotState}`;
+    }
+
+    const labelText =
+      snap.syncState === 'offline'
+        ? '📡 Offline'
+        : snap.authMode !== 'guest'
+        ? `☁️ ${snap.displayName}`
+        : '👤 Cuenta';
+
+    const titleLbl = document.getElementById('title-account-label');
+    const lobbyLbl = document.getElementById('lobby-account-label');
+    if (titleLbl) titleLbl.textContent = labelText;
+    if (lobbyLbl) lobbyLbl.textContent = labelText;
+
+    if (this.game.accountOverlayOpen) {
+      this.renderAccountModal();
+    }
+  }
+
+  openStoreModal(tab = 'featured') {
+    if (tab) this.activeStoreTab = tab;
+    this.renderStoreModal();
+    this.modalStore?.classList.remove('hidden');
+  }
+
+  closeStoreModal() {
+    this.modalStore?.classList.add('hidden');
+  }
+
+  showStoreToast(msg, isErr = false) {
+    const el = document.getElementById('store-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `store-toast ${isErr ? 'error' : 'success'}`;
+    if (this._storeToastTimer) clearTimeout(this._storeToastTimer);
+    this._storeToastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, 4200);
+  }
+
+  renderStoreModal() {
+    const online = this.game.platform.isOnline();
+    const save = this.game.save;
+    const store = this.game.store;
+
+    const essEl = document.getElementById('store-essence-val');
+    if (essEl) essEl.textContent = `${save.data.essence}`;
+
+    const connPill = document.getElementById('store-conn-pill');
+    if (connPill) {
+      connPill.className = `conn-pill ${online ? 'online' : 'offline'}`;
+      connPill.textContent = online ? '🟢 En línea' : '📡 Sin conexión';
+    }
+    document.getElementById('store-offline-banner')?.classList.toggle('hidden', online);
+
+    // Daily Essence Chest Strip (+250 ◈)
+    const dailyBtn = document.getElementById('btn-store-daily-chest');
+    const dailySub = document.getElementById('store-daily-sub');
+    const dailySt = this.game.ads.getPlacementStatus(AD_PLACEMENTS.DAILY_ESSENCE_CHEST);
+    if (dailyBtn && dailySub) {
+      dailyBtn.classList.toggle('pass-instant', Boolean(dailySt.instant));
+      if (dailySt.instant) {
+        dailyBtn.disabled = false;
+        dailyBtn.textContent = `🛡️ Reclamar +${DAILY_CHEST_ESSENCE} ◈ (Instantáneo)`;
+        dailySub.textContent = 'Pase Sin Anuncios activo · ¡Disponible 1 vez al día incluso sin internet!';
+      } else if (dailySt.available) {
+        dailyBtn.disabled = false;
+        dailyBtn.textContent = `🎬 Ver Anuncio · +${DAILY_CHEST_ESSENCE} ◈`;
+        dailySub.textContent = 'Disponible 1 vez al día · Gratis viendo un anuncio recompensado.';
+      } else if (dailySt.reason === 'offline') {
+        dailyBtn.disabled = true;
+        dailyBtn.textContent = '📡 Requiere Internet';
+        dailySub.textContent = 'Sin conexión para anuncios · El Pase Sin Anuncios permite reclamarlo offline.';
+      } else {
+        dailyBtn.disabled = true;
+        dailyBtn.textContent = '✓ Reclamado Hoy';
+        dailySub.textContent = 'Vuelve mañana para tu siguiente Cofre Diario de Esencia (+250 ◈).';
+      }
+    }
+
+    // Active Store Tab Styling
+    document.querySelectorAll('.store-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.storeTab === this.activeStoreTab);
+    });
+
+    const gridEl = document.getElementById('store-products-grid');
+    const inboxView = document.getElementById('store-inbox-view');
+    const isInbox = this.activeStoreTab === 'inbox';
+    gridEl?.classList.toggle('hidden', isInbox);
+    inboxView?.classList.toggle('hidden', !isInbox);
+
+    const billingNote = document.getElementById('store-billing-note');
+    if (billingNote) {
+      billingNote.textContent =
+        this.game.platform.platform === 'android'
+          ? 'Google Play Billing / RevenueCat · Entregas verificadas en nube'
+          : 'Modo Simulador Local (Web/Pruebas) · Play Billing / RevenueCat listo para Fase 3';
+    }
+
+    if (isInbox) {
+      this._renderStoreInbox();
+      this.syncStoreBadge();
+      return;
+    }
+
+    // Populate Product Cards for Featured / Essence / Gods tabs
+    let items = [];
+    if (this.activeStoreTab === 'featured') items = STORE_FEATURED_PRODUCTS;
+    else if (this.activeStoreTab === 'essence') items = STORE_ESSENCE_PACKS;
+    else if (this.activeStoreTab === 'gods') items = getAllGodDirectProducts();
+
+    if (gridEl) {
+      gridEl.className = `store-products-grid tab-${this.activeStoreTab}`;
+      gridEl.innerHTML = '';
+      for (const prod of items) {
+        const owned = store.isProductOwned(prod);
+        const card = document.createElement('div');
+        card.className = `store-product-card ${owned ? 'owned' : ''} ${prod.id === 'aog_remove_ads_pass' ? 'featured-hero' : ''}`;
+        card.dataset.productId = prod.id;
+
+        const badgeHtml = prod.badge
+          ? `<span class="store-product-badge">${prod.badge}</span>`
+          : '';
+
+        const btnLabel = owned
+          ? '✓ Ya en tu cuenta'
+          : !online
+          ? `📡 Offline (${prod.priceDisplay})`
+          : `🛒 ${prod.priceDisplay}`;
+
+        card.innerHTML = `
+          ${badgeHtml}
+          <div class="store-product-top">
+            <div class="store-product-icon">${prod.icon}</div>
+            <div class="store-product-titles">
+              <h3>${prod.name}</h3>
+              <span class="store-product-sub">${prod.oneTime ? 'Compra única permanente' : 'Consumible · Entrega inmediata'}</span>
+            </div>
+          </div>
+          <p class="store-product-desc">${prod.description}</p>
+          <button class="btn ${owned ? 'btn-secondary' : 'btn-primary'} lobby-full-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
+            ${btnLabel}
+          </button>
+        `;
+
+        const buyBtn = card.querySelector('.store-buy-btn');
+        if (!owned && buyBtn) {
+          buyBtn.addEventListener('click', () => {
+            this.game.purchaseStoreProduct(prod.id);
+          });
+        }
+        gridEl.appendChild(card);
+      }
+    }
+
+    this.syncStoreBadge();
+  }
+
+  _renderStoreInbox() {
+    const listEl = document.getElementById('store-inbox-list');
+    if (!listEl) return;
+    const inbox = this.game.save.data.inbox || [];
+    const unclaimed = inbox.filter((m) => m && !m.claimed);
+    const claimed = inbox.filter((m) => m && m.claimed).slice(0, 4);
+
+    if (unclaimed.length === 0 && claimed.length === 0) {
+      listEl.innerHTML = `<div class="store-inbox-empty">📭 Tu buzón está vacío. Aquí aparecerán tus compras de la Tienda Web y recompensas del Panteón.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = '';
+    const ordered = [...unclaimed, ...claimed];
+    for (const item of ordered) {
+      const row = document.createElement('div');
+      row.className = `store-inbox-row ${item.claimed ? 'claimed' : 'unclaimed'}`;
+      row.dataset.inboxId = item.id;
+
+      const rewardTags = [];
+      if (item.reward?.essence > 0) rewardTags.push(`+${item.reward.essence} ◈`);
+      if (item.reward?.removeAds) rewardTags.push('🛡️ Pase Sin Anuncios');
+      if (item.reward?.godId) rewardTags.push(`⚡ ${GODS_DATA[item.reward.godId]?.name || item.reward.godId}`);
+      if (item.reward?.unlockPrayerStatue) rewardTags.push('🗿 Estatua de la Plegaria');
+
+      const info = document.createElement('div');
+      info.className = 'store-inbox-info';
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = item.title || 'Entrega del Panteón';
+      const descEl = document.createElement('p');
+      descEl.textContent = item.description || rewardTags.join(' · ') || 'Recompensa lista para reclamar';
+      const tagEl = document.createElement('span');
+      tagEl.className = 'store-inbox-tags';
+      tagEl.textContent = rewardTags.join(' · ') || 'Regalo';
+      info.appendChild(titleEl);
+      info.appendChild(descEl);
+      info.appendChild(tagEl);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `btn btn-sm ${item.claimed ? 'btn-ghost' : 'btn-primary'}`;
+      btn.disabled = Boolean(item.claimed);
+      btn.textContent = item.claimed ? '✓ Reclamado' : '🎁 Reclamar';
+      if (!item.claimed) {
+        btn.addEventListener('click', () => {
+          const res = this.game.store.claimInboxMessage(item.id);
+          if (!res.ok) {
+            this.game.sound.playTrapWarning();
+            this.showStoreToast(res.error || 'No se pudo reclamar.', true);
+            return;
+          }
+          this.game.sound.playVictory();
+          const parts = res.summary?.grantedParts?.join(' · ') || 'Recompensa recibida';
+          this.showStoreToast(`📬 ¡Reclamado! ${parts}`, false);
+          this.syncStoreBadge();
+          this.renderStoreModal();
+          if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+            this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+            this.renderLobby();
+          }
+        });
+      }
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      listEl.appendChild(row);
+    }
+  }
+
+  openAccountModal() {
+    this.renderAccountModal();
+    this.modalAccount?.classList.remove('hidden');
+  }
+
+  closeAccountModal() {
+    this.modalAccount?.classList.add('hidden');
+  }
+
+  showAccountToast(msg, isErr = false) {
+    const el = document.getElementById('account-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `store-toast ${isErr ? 'error' : 'success'}`;
+    if (this._accountToastTimer) clearTimeout(this._accountToastTimer);
+    this._accountToastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, 4500);
+  }
+
+  renderAccountModal() {
+    const snap = this.game.cloud.getStatusSnapshot();
+    const isLinked = snap.authMode && snap.authMode !== 'guest';
+
+    const pill = document.getElementById('account-sync-pill');
+    if (pill) {
+      if (!snap.online) {
+        pill.className = 'conn-pill offline';
+        pill.textContent = '📡 Modo Offline';
+      } else if (snap.syncState === 'syncing') {
+        pill.className = 'conn-pill syncing';
+        pill.textContent = '⏳ Sincronizando...';
+      } else if (snap.syncState === 'conflict') {
+        pill.className = 'conn-pill warn';
+        pill.textContent = '⚠️ Conflicto';
+      } else if (snap.syncState === 'synced') {
+        pill.className = 'conn-pill online';
+        pill.textContent = '☁️ Sincronizado';
+      } else {
+        pill.className = 'conn-pill online';
+        pill.textContent = '🟢 Guardado Local';
+      }
+    }
+
+    const nameEl = document.getElementById('account-display-name');
+    const subEl = document.getElementById('account-status-line');
+    const pidEl = document.getElementById('account-player-id');
+    const lastSyncEl = document.getElementById('account-last-sync');
+    if (nameEl) nameEl.textContent = isLinked ? snap.displayName : 'Invitado del Panteón';
+    if (subEl) {
+      subEl.textContent = isLinked
+        ? `Cuenta vinculada (${snap.email}) · ${snap.platformLabel}`
+        : `Sesión Invitado (sin registro obligatorio) · ${snap.platformLabel}`;
+    }
+    if (pidEl) pidEl.textContent = snap.playerId;
+    if (lastSyncEl) {
+      const ts = snap.lastCloudSyncAt
+        ? new Date(snap.lastCloudSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : 'Pendiente';
+      lastSyncEl.textContent = `Rev. #${snap.saveRevision} · Última nube: ${ts}`;
+    }
+
+    const syncBtn = document.getElementById('btn-account-sync-now');
+    if (syncBtn) syncBtn.disabled = !snap.online;
+
+    const authBox = document.getElementById('account-auth-box');
+    const linkedBox = document.getElementById('account-linked-box');
+    authBox?.classList.toggle('hidden', isLinked);
+    linkedBox?.classList.toggle('hidden', !isLinked);
+
+    if (isLinked) {
+      const linkedEmailEl = document.getElementById('account-linked-email');
+      if (linkedEmailEl) linkedEmailEl.textContent = snap.email || snap.displayName;
+    } else {
+      const isLinkTab = this.accountAuthMode === 'link';
+      document.getElementById('btn-auth-mode-link')?.classList.toggle('active', isLinkTab);
+      document.getElementById('btn-auth-mode-signin')?.classList.toggle('active', !isLinkTab);
+      const hintEl = document.getElementById('account-auth-hint');
+      const submitBtn = document.getElementById('btn-account-submit-auth');
+      if (hintEl) {
+        hintEl.textContent = isLinkTab
+          ? 'Crea o vincula tu correo para respaldar tu progreso actual y llevar tus dioses y compras a Android, Web, Steam o Epic.'
+          : 'Inicia sesión en una cuenta existente para descargar tu progreso de la nube (si hay diferencias, podrás elegir cuál conservar).';
+      }
+      if (submitBtn) {
+        submitBtn.textContent = isLinkTab ? '☁️ Vincular y Guardar Progreso' : '🔑 Iniciar Sesión';
+        submitBtn.disabled = !snap.online;
+      }
+    }
+
+    const backendNote = document.getElementById('account-backend-note');
+    if (backendNote) {
+      backendNote.textContent = snap.supabaseConfigured
+        ? 'Backend activo: Supabase PostgreSQL + Auth (RLS)'
+        : 'Backend: Simulador Nube Local · Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para Supabase real';
+    }
+  }
+
+  openConflictModal(conflict) {
+    if (!conflict || !this.modalCloudConflict) return;
+    const fmt = (s, ts) => {
+      const dateStr = ts ? new Date(ts).toLocaleString() : '—';
+      return `
+        <div><span>ID Jugador</span><strong>${s.playerId}</strong></div>
+        <div><span>Esencia Divina</span><strong>◈ ${s.essence}</strong></div>
+        <div><span>Dioses Despertados</span><strong>${s.unlockedGods} / ${GOD_IDS.length}</strong></div>
+        <div><span>Victorias / Runs</span><strong>${s.victories} / ${s.runsPlayed}</strong></div>
+        <div><span>Pase Sin Anuncios</span><strong>${s.removeAds ? '🛡️ Activo' : 'No'}</strong></div>
+        <div><span>Revisión</span><strong>#${s.saveRevision} · ${dateStr}</strong></div>
+      `;
+    };
+    const locEl = document.getElementById('conflict-local-details');
+    const cldEl = document.getElementById('conflict-cloud-details');
+    if (locEl) locEl.innerHTML = fmt(conflict.localSummary, conflict.localUpdatedAt);
+    if (cldEl) cldEl.innerHTML = fmt(conflict.cloudSummary, conflict.cloudUpdatedAt);
+    this.modalCloudConflict.classList.remove('hidden');
+  }
+
+  closeConflictModal() {
+    this.modalCloudConflict?.classList.add('hidden');
+  }
+
+  // ==================== SECOND CHANCE REVIVE MODAL ====================
+
+  renderReviveModal() {
+    const adSt = this.game.ads.getPlacementStatus(AD_PLACEMENTS.REVIVE_RUN, {
+      usedThisRun: this.game.reviveUsedThisRun,
+    });
+    const btnAd = document.getElementById('btn-revive-ad');
+    const adTxt = document.getElementById('revive-ad-text');
+    const adBadge = document.getElementById('revive-ad-badge');
+    const btnEss = document.getElementById('btn-revive-essence');
+    const essTxt = document.getElementById('revive-essence-text');
+    const essCost = document.getElementById('revive-essence-cost');
+    const noteEl = document.getElementById('revive-status-note');
+
+    if (btnAd && adTxt && adBadge) {
+      btnAd.classList.toggle('pass-instant', Boolean(adSt.instant));
+      if (adSt.instant) {
+        btnAd.disabled = false;
+        adTxt.textContent = '🛡️ Revivir al Instante (Pase Sin Anuncios)';
+        adBadge.textContent = 'GRATIS · OFFLINE';
+      } else if (adSt.available) {
+        btnAd.disabled = false;
+        adTxt.textContent = '🎬 Revivir Ahora (Ver Anuncio)';
+        adBadge.textContent = '1× / Run';
+      } else {
+        btnAd.disabled = true;
+        adTxt.textContent = '📡 Revivir con Anuncio (Sin conexión)';
+        adBadge.textContent = 'OFFLINE';
+      }
+    }
+
+    // Smart Offline Fallback: when offline without Remove-Ads Pass, offer clean 150 ◈ Essence revive!
+    if (btnEss && essTxt && essCost) {
+      const showOfflineFallback = adSt.reason === 'offline';
+      btnEss.classList.toggle('hidden', !showOfflineFallback);
+      if (showOfflineFallback) {
+        const hasEnough = this.game.save.data.essence >= OFFLINE_REVIVE_ESSENCE_COST;
+        btnEss.disabled = !hasEnough;
+        essTxt.textContent = hasEnough
+          ? '◈ Revivir Offline con Esencia'
+          : `◈ Esencia insuficiente (${this.game.save.data.essence}/${OFFLINE_REVIVE_ESSENCE_COST})`;
+        essCost.textContent = `◈ ${OFFLINE_REVIVE_ESSENCE_COST}`;
+      }
+    }
+
+    if (noteEl) {
+      if (adSt.reason === 'offline') {
+        noteEl.textContent = '📡 Sin internet para anuncios. Puedes usar 150 ◈ de Esencia o terminar la incursión sin perder tu botín.';
+        noteEl.className = 'ad-status-note';
+      } else {
+        noteEl.className = 'ad-status-note hidden';
+      }
+    }
+    this.updateReviveCountdown(this.game.reviveTimer || 8.0, 8.0);
+  }
+
+  updateReviveCountdown(remaining, total = 8.0) {
+    const pct = Math.max(0, Math.min(100, (remaining / Math.max(0.1, total)) * 100));
+    const fill = document.getElementById('revive-timer-fill');
+    const txt = document.getElementById('revive-timer-text');
+    if (fill) fill.style.width = `${pct}%`;
+    if (txt) txt.textContent = `${Math.max(0, remaining).toFixed(1)}s`;
+  }
+
+  setReviveStatus(msg, isErr = false) {
+    const noteEl = document.getElementById('revive-status-note');
+    if (!noteEl) return;
+    noteEl.textContent = msg;
+    noteEl.className = `ad-status-note ${isErr ? 'error' : ''}`;
+  }
+
+  // ==================== ENDGAME +50% ESSENCE REWARDED AD ====================
+
+  syncEndgameAdButton(customErr = null) {
+    const btn = document.getElementById('btn-endgame-ad-bonus');
+    const txt = document.getElementById('endgame-ad-bonus-text');
+    const meta = document.getElementById('endgame-ad-bonus-meta');
+    const note = document.getElementById('endgame-ad-note');
+    if (!btn || !txt || !meta || !note) return;
+
+    const earned = Math.floor(this.game.lastRunEssenceEarned || 0);
+    if (!this.game.ads.isSupportedOnPlatform() || earned <= 0) {
+      btn.classList.add('hidden');
+      note.classList.add('hidden');
+      return;
+    }
+
+    const bonus = Math.max(15, Math.round(earned * 0.5));
+    if (this.game.lastRunBonusClaimed) {
+      btn.classList.remove('hidden');
+      btn.classList.remove('pass-instant');
+      btn.disabled = true;
+      txt.textContent = `✓ Bonus +50% Reclamado (+${bonus} ◈)`;
+      meta.textContent = 'APLICADO';
+      note.classList.add('hidden');
+      return;
+    }
+
+    const st = this.game.ads.getPlacementStatus(AD_PLACEMENTS.ENDGAME_ESSENCE);
+    btn.classList.remove('hidden');
+    btn.classList.toggle('pass-instant', Boolean(st.instant));
+    btn.disabled = !st.available;
+    meta.textContent = `${st.remaining}/${st.max} hoy`;
+
+    if (st.instant) {
+      txt.textContent = `🛡️ +50% Esencia Extra (+${bonus} ◈ · Sin Anuncios)`;
+    } else if (st.available) {
+      txt.textContent = `🎬 +50% Esencia Extra (+${bonus} ◈ · Ver Anuncio)`;
+    } else if (st.reason === 'offline') {
+      txt.textContent = `📡 +50% Esencia Extra (Sin conexión)`;
+    } else {
+      txt.textContent = '⏳ Límite diario de Bonus +50% alcanzado';
+    }
+
+    if (customErr) {
+      note.textContent = customErr;
+      note.classList.remove('hidden');
+    } else if (st.reason === 'offline') {
+      note.textContent = '📡 Sin internet para anuncios · Con Pase Sin Anuncios funciona incluso offline.';
+      note.classList.remove('hidden');
+    } else {
+      note.classList.add('hidden');
+    }
+  }
+
+  applyEndgameBonusUI(baseEssence, bonus) {
+    const essEl = document.getElementById('endgame-essence');
+    if (essEl) {
+      essEl.textContent = `+${Math.floor(baseEssence + bonus)} ◈ (+${bonus} BONUS!)`;
+    }
+    this.syncEndgameAdButton();
+  }
+
+  // ==================== DEV / WEB 3s INTERACTIVE REWARDED AD SIMULATOR ====================
+
+  runDevAdSimulator({ title = 'Anuncio Recompensado', rewardText = '', durationSec = 3 } = {}) {
+    return new Promise((resolve) => {
+      if (!this.modalAdSimulator) {
+        resolve(true);
+        return;
+      }
+      const titleEl = document.getElementById('ad-sim-title');
+      const rewardEl = document.getElementById('ad-sim-reward-text');
+      const fillEl = document.getElementById('ad-sim-progress-fill');
+      const countEl = document.getElementById('ad-sim-countdown');
+
+      if (titleEl) titleEl.textContent = title;
+      if (rewardEl) rewardEl.textContent = rewardText || 'Recompensa garantizada al completar el anuncio';
+      if (fillEl) fillEl.style.width = '0%';
+      if (countEl) countEl.textContent = `Recompensa en ${durationSec.toFixed(1)}s...`;
+
+      this.modalAdSimulator.classList.remove('hidden');
+
+      const totalMs = Math.max(400, durationSec * 1000);
+      const startedAt = performance.now();
+      let settled = false;
+
+      const finish = (completed) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(timerId);
+        this._adSimCancelFn = null;
+        this.modalAdSimulator.classList.add('hidden');
+        resolve(completed);
+      };
+
+      this._adSimCancelFn = () => {
+        this.game.sound.playUiClick();
+        finish(false);
+      };
+
+      const timerId = setInterval(() => {
+        const elapsed = performance.now() - startedAt;
+        const pct = Math.min(100, (elapsed / totalMs) * 100);
+        const remSec = Math.max(0, (totalMs - elapsed) / 1000);
+        if (fillEl) fillEl.style.width = `${pct}%`;
+        if (countEl) {
+          countEl.textContent =
+            remSec > 0 ? `Recompensa en ${remSec.toFixed(1)}s...` : '✅ ¡Recompensa lista!';
+        }
+        if (elapsed >= totalMs) {
+          finish(true);
+        }
+      }, 50);
+    });
+  }
 }
+
 
