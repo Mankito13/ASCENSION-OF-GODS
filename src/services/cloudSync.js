@@ -5,6 +5,7 @@
 // - Supports real Supabase Auth/PostgREST via native fetch (0 extra bundle bloat) OR local mock cloud for testing.
 
 import { platformService } from './platform.js';
+import { isEnglish } from '../i18n/i18n.js';
 
 const SESSION_KEY = 'aog_cloud_session_v1';
 const MOCK_CLOUD_KEY = 'aog_mock_supabase_cloud_v1';
@@ -183,12 +184,23 @@ export class CloudSyncService {
    * Links the current Guest progress to an Email + Password account (or registers a new account preserving progress).
    */
   async registerOrLinkEmail(email, password) {
+    const en = isEnglish();
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@') || String(password || '').length < 6) {
-      return { ok: false, error: 'Ingresa un correo válido y una contraseña de al menos 6 caracteres.' };
+      return {
+        ok: false,
+        error: en
+          ? 'Enter a valid email and a password of at least 6 characters.'
+          : 'Ingresa un correo válido y una contraseña de al menos 6 caracteres.',
+      };
     }
     if (!platformService.isOnline()) {
-      return { ok: false, error: 'Sin conexión a internet. Tu progreso sigue seguro en local; vincula al conectarte.' };
+      return {
+        ok: false,
+        error: en
+          ? 'No internet connection. Your progress is safe locally; link when back online.'
+          : 'Sin conexión a internet. Tu progreso sigue seguro en local; vincula al conectarte.',
+      };
     }
 
     if (this.mode === 'supabase') {
@@ -209,7 +221,10 @@ export class CloudSyncService {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          return { ok: false, error: data.msg || data.error_description || 'No se pudo vincular la cuenta.' };
+          return {
+            ok: false,
+            error: data.msg || data.error_description || (en ? 'Could not link account.' : 'No se pudo vincular la cuenta.'),
+          };
         }
         this.session = {
           userId: data.user?.id || data.id || this.session?.userId,
@@ -222,9 +237,12 @@ export class CloudSyncService {
         writeJson(SESSION_KEY, this.session);
         this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
         await this.syncNow({ silent: false });
-        return { ok: true, message: `☁️ Cuenta vinculada a ${cleanEmail}` };
+        return {
+          ok: true,
+          message: en ? `☁️ Account linked to ${cleanEmail}` : `☁️ Cuenta vinculada a ${cleanEmail}`,
+        };
       } catch (err) {
-        return { ok: false, error: `Error de red: ${err.message}` };
+        return { ok: false, error: `${en ? 'Network error' : 'Error de red'}: ${err.message}` };
       }
     }
 
@@ -232,7 +250,12 @@ export class CloudSyncService {
     const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
     const existing = cloudDb.accounts[cleanEmail];
     if (existing && existing.password !== password) {
-      return { ok: false, error: 'Ese correo ya existe. Usa "Iniciar Sesión" con su contraseña.' };
+      return {
+        ok: false,
+        error: en
+          ? 'That email already exists. Use "Sign In" with its password.'
+          : 'Ese correo ya existe. Usa "Iniciar Sesión" con su contraseña.',
+      };
     }
     const uid = existing?.userId || `usr_${Math.random().toString(36).slice(2, 10)}`;
     cloudDb.accounts[cleanEmail] = { userId: uid, email: cleanEmail, password };
@@ -247,19 +270,28 @@ export class CloudSyncService {
     writeJson(SESSION_KEY, this.session);
     this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
     await this.syncNow({ silent: false });
-    return { ok: true, message: `☁️ Cuenta vinculada a ${cleanEmail} (progreso conservado)` };
+    return {
+      ok: true,
+      message: en
+        ? `☁️ Account linked to ${cleanEmail} (progress kept)`
+        : `☁️ Cuenta vinculada a ${cleanEmail} (progreso conservado)`,
+    };
   }
 
   /**
    * Signs into an existing Email + Password account and checks for cloud save conflicts cleanly.
    */
   async signInWithEmail(email, password) {
+    const en = isEnglish();
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!cleanEmail || !password) {
-      return { ok: false, error: 'Ingresa tu correo y contraseña.' };
+      return { ok: false, error: en ? 'Enter your email and password.' : 'Ingresa tu correo y contraseña.' };
     }
     if (!platformService.isOnline()) {
-      return { ok: false, error: 'Sin conexión a internet para iniciar sesión.' };
+      return {
+        ok: false,
+        error: en ? 'No internet connection to sign in.' : 'Sin conexión a internet para iniciar sesión.',
+      };
     }
 
     if (this.mode === 'supabase') {
@@ -274,7 +306,10 @@ export class CloudSyncService {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.access_token) {
-          return { ok: false, error: data.error_description || data.msg || 'Credenciales incorrectas.' };
+          return {
+            ok: false,
+            error: data.error_description || data.msg || (en ? 'Invalid credentials.' : 'Credenciales incorrectas.'),
+          };
         }
         this.session = {
           userId: data.user?.id,
@@ -287,9 +322,12 @@ export class CloudSyncService {
         writeJson(SESSION_KEY, this.session);
         this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
         await this.syncNow({ silent: false, checkConflict: true });
-        return { ok: true, message: `☁️ Sesión iniciada como ${cleanEmail}` };
+        return {
+          ok: true,
+          message: en ? `☁️ Signed in as ${cleanEmail}` : `☁️ Sesión iniciada como ${cleanEmail}`,
+        };
       } catch (err) {
-        return { ok: false, error: `Error de red: ${err.message}` };
+        return { ok: false, error: `${en ? 'Network error' : 'Error de red'}: ${err.message}` };
       }
     }
 
@@ -297,7 +335,7 @@ export class CloudSyncService {
     const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
     const acc = cloudDb.accounts[cleanEmail];
     if (!acc || acc.password !== password) {
-      return { ok: false, error: 'Correo o contraseña incorrectos.' };
+      return { ok: false, error: en ? 'Incorrect email or password.' : 'Correo o contraseña incorrectos.' };
     }
     this.session = {
       userId: acc.userId,
@@ -308,39 +346,61 @@ export class CloudSyncService {
     writeJson(SESSION_KEY, this.session);
     this.save.setAccountMeta({ authMode: 'email', accountEmail: cleanEmail });
     await this.syncNow({ silent: false, checkConflict: true });
-    return { ok: true, message: `☁️ Sesión iniciada como ${cleanEmail}` };
+    return {
+      ok: true,
+      message: en ? `☁️ Signed in as ${cleanEmail}` : `☁️ Sesión iniciada como ${cleanEmail}`,
+    };
   }
 
   /**
    * Placeholder hook for Phase 3 Capacitor Google Play Games / OAuth sign-in.
    */
   async signInWithPlayGames() {
+    const en = isEnglish();
     if (!platformService.isOnline()) {
-      return { ok: false, error: 'Requiere conexión a internet para conectar con Google Play Games.' };
+      return {
+        ok: false,
+        error: en
+          ? 'Internet connection required to connect Google Play Games.'
+          : 'Requiere conexión a internet para conectar con Google Play Games.',
+      };
     }
     if (platformService.platform === 'android' && window.Capacitor?.Plugins?.PlayGames) {
       // Phase 3 native bridge: exchange Play Games auth code with Supabase Edge Function
-      return { ok: false, error: 'Conecta el plugin nativo de Google Play Games en la Fase 3.' };
+      return {
+        ok: false,
+        error: en
+          ? 'Connect the native Google Play Games plugin in Phase 3.'
+          : 'Conecta el plugin nativo de Google Play Games en la Fase 3.',
+      };
     }
     return {
       ok: false,
       info: true,
-      error: 'Google Play Games se activará automáticamente en el APK/AAB de Android (Fase 3). Mientras tanto puedes vincular tu correo.',
+      error: en
+        ? 'Google Play Games activates automatically in the Android APK/AAB (Phase 3). Meanwhile you can link your email.'
+        : 'Google Play Games se activará automáticamente en el APK/AAB de Android (Fase 3). Mientras tanto puedes vincular tu correo.',
     };
   }
 
   signOutToGuest() {
+    const en = isEnglish();
     this.pendingConflict = null;
     this.session = {
       userId: `guest_${this.save.data.meta.playerId}`,
       authMode: 'guest',
       email: null,
-      displayName: 'Invitado',
+      displayName: en ? 'Guest' : 'Invitado',
     };
     writeJson(SESSION_KEY, this.session);
     this.save.setAccountMeta({ authMode: 'guest', accountEmail: null });
     this._setSyncState(platformService.isOnline() ? 'idle' : 'offline');
-    return { ok: true, message: 'Sesión cerrada. Sigues jugando como Invitado local.' };
+    return {
+      ok: true,
+      message: en
+        ? 'Signed out. Continuing as local Guest.'
+        : 'Sesión cerrada. Sigues jugando como Invitado local.',
+    };
   }
 
   // ==================== CLOUD SAVE PUSH / PULL & CONFLICT RESOLUTION ====================

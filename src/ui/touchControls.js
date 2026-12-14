@@ -8,34 +8,62 @@
 
 import { GAME_STATES } from '../core/constants.js';
 import { isPrecisionReleaseWeapon } from '../core/input.js';
+import { isEnglish } from '../i18n/i18n.js';
 
 const DRAG_DEADZONE = 0.24;
 const CANCEL_HOLD_TIME = 0.36;
 const CANCEL_CENTER_MAG = 0.21;
 
 function getShortInteractVerb(label) {
-  if (!label) return { icon: '👆', text: 'USAR' };
+  const en = isEnglish();
+  if (!label) return { icon: '👆', text: en ? 'USE' : 'USAR' };
   const up = label.toUpperCase();
-  if (up.includes('PORTAL') || up.includes('GRIETA') || up.includes('TORRE')) return { icon: '✨', text: 'PORTAL' };
-  if (up.includes('COFRE')) return { icon: '📦', text: 'ABRIR' };
-  if (up.includes('CAMBIAR') || up.includes('EQUIP') || up.includes('INTERCAMB') || up.includes('RECOGER')) {
-    return { icon: '⚔️', text: 'EQUIPAR' };
+  if (up.includes('PORTAL') || up.includes('GRIETA') || up.includes('RIFT') || up.includes('TORRE') || up.includes('TOWER')) {
+    return { icon: '✨', text: 'PORTAL' };
   }
-  if (up.includes('COMPRAR') || up.includes('MERCADER')) return { icon: '🪙', text: 'TIENDA' };
-  if (up.includes('FORJADOR') || up.includes('FORJA') || up.includes('YUNQUE')) return { icon: '🔨', text: 'FORJAR' };
-  if (up.includes('PLEGARIA') || up.includes('REZAR')) return { icon: '🙏', text: 'REZAR' };
-  if (up.includes('CÓDICE') || up.includes('LIBRO')) return { icon: '📖', text: 'CÓDICE' };
-  if (up.includes('MASCOTA') || up.includes('DESPERTAR') || up.includes('ÁRBOL') || up.includes('JARDÍN')) {
-    return { icon: '🐾', text: 'MASCOTA' };
+  if (up.includes('COFRE') || up.includes('CHEST')) return { icon: '📦', text: en ? 'OPEN' : 'ABRIR' };
+  if (
+    up.includes('CAMBIAR') ||
+    up.includes('SWAP') ||
+    up.includes('EQUIP') ||
+    up.includes('PICK UP') ||
+    up.includes('TOMAR') ||
+    up.includes('INTERCAMB') ||
+    up.includes('RECOGER')
+  ) {
+    return { icon: '⚔️', text: en ? 'EQUIP' : 'EQUIPAR' };
   }
-  if (up.includes('BENDIC') || up.includes('ALTAR') || up.includes('PACTO') || up.includes('FUENTE')) {
+  if (up.includes('COMPRAR') || up.includes('BUY') || up.includes('MERCADER') || up.includes('MERCHANT') || up.includes('BAZAR') || up.includes('BAZAAR')) {
+    return { icon: '🪙', text: en ? 'SHOP' : 'TIENDA' };
+  }
+  if (up.includes('FORJADOR') || up.includes('FORGER') || up.includes('FORJA') || up.includes('FORGE') || up.includes('YUNQUE')) {
+    return { icon: '🔨', text: en ? 'FORGE' : 'FORJAR' };
+  }
+  if (up.includes('PLEGARIA') || up.includes('PRAYER') || up.includes('REZAR')) {
+    return { icon: '🙏', text: en ? 'PRAY' : 'REZAR' };
+  }
+  if (up.includes('CÓDICE') || up.includes('CODEX') || up.includes('LIBRO')) {
+    return { icon: '📖', text: en ? 'CODEX' : 'CÓDICE' };
+  }
+  if (up.includes('MASCOTA') || up.includes('PET') || up.includes('DESPERTAR') || up.includes('AWAKEN') || up.includes('ÁRBOL') || up.includes('TREE') || up.includes('JARDÍN') || up.includes('GARDEN')) {
+    return { icon: '🐾', text: en ? 'PET' : 'MASCOTA' };
+  }
+  if (up.includes('BENDIC') || up.includes('BLESSING') || up.includes('ALTAR') || up.includes('PACTO') || up.includes('FUENTE') || up.includes('FOUNTAIN')) {
     return { icon: '✦', text: 'ALTAR' };
   }
-  if (up.includes('DIFICULTAD') || up.includes('TORMENTO')) return { icon: '🔥', text: 'MODO' };
-  if (up.includes('CRÓNICAS') || up.includes('TABLERO')) return { icon: '📜', text: 'VER' };
-  if (up.includes('ALCHEMION') || up.includes('INSPECCIONAR')) return { icon: '🗿', text: 'VER' };
-  if (up.includes('HABLAR') || up.includes('CONSEJO')) return { icon: '💬', text: 'HABLAR' };
-  return { icon: '👆', text: 'USAR' };
+  if (up.includes('DIFICULTAD') || up.includes('DIFFICULTY') || up.includes('TORMENTO') || up.includes('TORMENT')) {
+    return { icon: '🔥', text: en ? 'MODE' : 'MODO' };
+  }
+  if (up.includes('CRÓNICAS') || up.includes('CHRONICLES') || up.includes('TABLERO') || up.includes('BOARD')) {
+    return { icon: '📜', text: en ? 'VIEW' : 'VER' };
+  }
+  if (up.includes('INSPECCIONAR') || up.includes('INSPECT') || up.includes('STATUE') || up.includes('ESTATUA')) {
+    return { icon: '🗿', text: en ? 'VIEW' : 'VER' };
+  }
+  if (up.includes('HABLAR') || up.includes('TALK') || up.includes('CONSEJO')) {
+    return { icon: '💬', text: en ? 'TALK' : 'HABLAR' };
+  }
+  return { icon: '👆', text: en ? 'USE' : 'USAR' };
 }
 
 function getWeaponAttackIcon(weapon) {
@@ -122,6 +150,10 @@ export class TouchControls {
     window.addEventListener('orientationchange', () => {
       setTimeout(() => this.syncBodyClasses(), 80);
     });
+  }
+
+  refreshLocalizedUI() {
+    this._lastInteractLabel = '';
   }
 
   _bindRotateOverlay() {

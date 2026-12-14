@@ -7,6 +7,7 @@
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
 import { GOD_UNLOCK_CONFIG } from '../core/constants.js';
 import { platformService, PLATFORMS } from './platform.js';
+import { isEnglish } from '../i18n/i18n.js';
 
 export const STORE_FEATURED_PRODUCTS = [
   {
@@ -186,25 +187,36 @@ export class StoreService {
    * - Web / Dev: local checkout simulator so every product & entitlement flow can be tested end-to-end.
    */
   async purchaseProduct(productId) {
+    const en = isEnglish();
     const product = this.getProductById(productId);
-    if (!product) return { ok: false, error: 'Producto no encontrado.' };
+    if (!product) return { ok: false, error: en ? 'Product not found.' : 'Producto no encontrado.' };
     if (!platformService.storeSupported()) {
-      return { ok: false, error: 'Tienda desactivada en versión Premium de PC.' };
+      return {
+        ok: false,
+        error: en ? 'Store is disabled on PC Premium edition.' : 'Tienda desactivada en versión Premium de PC.',
+      };
     }
     if (!platformService.isOnline()) {
       return {
         ok: false,
         offline: true,
-        error: '📡 Sin conexión a internet. Conéctate para realizar compras en la Tienda.',
+        error: en
+          ? '📡 No internet connection. Connect to make Store purchases.'
+          : '📡 Sin conexión a internet. Conéctate para realizar compras en la Tienda.',
       };
     }
     if (this.isProductOwned(product)) {
-      return { ok: false, error: 'Ya posees este artículo en tu cuenta.' };
+      return { ok: false, error: en ? 'You already own this item on your account.' : 'Ya posees este artículo en tu cuenta.' };
     }
 
     // Phase 3 Android Native Billing hook (RevenueCat / Google Play Billing)
     if (platformService.platform === PLATFORMS.ANDROID && window.Capacitor?.Plugins?.Purchases) {
-      return { ok: false, error: 'Conecta tus credenciales de RevenueCat / Google Play Billing en la Fase 3.' };
+      return {
+        ok: false,
+        error: en
+          ? 'Connect your RevenueCat / Google Play Billing credentials in Phase 3.'
+          : 'Conecta tus credenciales de RevenueCat / Google Play Billing en la Fase 3.',
+      };
     }
 
     // Verified Checkout (Dev/Web Simulator)
@@ -227,8 +239,15 @@ export class StoreService {
    * Re-applies permanent non-consumable entitlements (Play Store / App Store mandatory Restore Purchases).
    */
   async restorePurchases() {
+    const en = isEnglish();
     if (!platformService.isOnline()) {
-      return { ok: false, offline: true, error: '📡 Sin conexión. Conéctate para restaurar compras.' };
+      return {
+        ok: false,
+        offline: true,
+        error: en
+          ? '📡 Offline. Connect to restore purchases.'
+          : '📡 Sin conexión. Conéctate para restaurar compras.',
+      };
     }
     if (this.cloud) {
       await this.cloud.syncNow({ silent: false });
@@ -261,7 +280,11 @@ export class StoreService {
       ownedCount,
       message:
         ownedCount > 0
-          ? `✅ Compras verificadas (${ownedCount} beneficio${ownedCount === 1 ? '' : 's'} activo${ownedCount === 1 ? '' : 's'} en tu cuenta).`
+          ? en
+            ? `✅ Purchases verified (${ownedCount} active benefit${ownedCount === 1 ? '' : 's'} on your account).`
+            : `✅ Compras verificadas (${ownedCount} beneficio${ownedCount === 1 ? '' : 's'} activo${ownedCount === 1 ? '' : 's'} en tu cuenta).`
+          : en
+          ? 'No previous permanent purchases were found on this account.'
           : 'No se encontraron compras permanentes previas asociadas a esta cuenta.',
     };
   }
@@ -270,28 +293,42 @@ export class StoreService {
    * Redeems a community/launch promo code (1x per account, persisted cleanly in `entitlements.redeemedCodes`).
    */
   redeemPromoCode(rawCode) {
+    const en = isEnglish();
     const code = String(rawCode || '')
       .trim()
       .toUpperCase()
       .replace(/\s+/g, '');
-    if (!code) return { ok: false, error: 'Escribe un código promocional.' };
+    if (!code) return { ok: false, error: en ? 'Enter a promo code.' : 'Escribe un código promocional.' };
 
     const redeemed = this.save.data.entitlements?.redeemedCodes || [];
     if (redeemed.includes(code)) {
-      return { ok: false, error: `El código "${code}" ya fue canjeado en esta cuenta.` };
+      return {
+        ok: false,
+        error: en
+          ? `Code "${code}" has already been redeemed on this account.`
+          : `El código "${code}" ya fue canjeado en esta cuenta.`,
+      };
     }
 
     const def = BUILTIN_PROMO_CODES[code];
     if (!def) {
-      return { ok: false, error: `Código "${code}" inválido o expirado.` };
+      return {
+        ok: false,
+        error: en ? `Invalid or expired code "${code}".` : `Código "${code}" inválido o expirado.`,
+      };
     }
 
     this.save.recordRedeemedCode(code);
     const summary = this.grantRewardPayload(def.reward, { productId: `promo_${code}` });
+    const titleEn = {
+      PANTEON2026: 'Pantheon Founder Gift',
+      AURELIUS: 'Dawn Herald Blessing',
+      OLYMPUSFREE: 'Welcome Chest',
+    }[code];
     return {
       ok: true,
       code,
-      title: def.title,
+      title: en && titleEn ? titleEn : def.title,
       summary,
     };
   }
@@ -307,8 +344,14 @@ export class StoreService {
    * Claims an unclaimed Inbox delivery and atomically grants its rewards!
    */
   claimInboxMessage(inboxId) {
+    const en = isEnglish();
     const item = (this.save.data.inbox || []).find((m) => m.id === inboxId && !m.claimed);
-    if (!item) return { ok: false, error: 'Este regalo ya fue reclamado o no existe.' };
+    if (!item) {
+      return {
+        ok: false,
+        error: en ? 'This reward was already claimed or does not exist.' : 'Este regalo ya fue reclamado o no existe.',
+      };
+    }
     this.save.markInboxClaimed(inboxId);
     const summary = this.grantRewardPayload(item.reward || {}, { productId: `inbox_${inboxId}` });
     return { ok: true, item, summary };
@@ -318,6 +361,7 @@ export class StoreService {
    * Atomically applies any reward payload (essence, godId, removeAds, unlockPrayerStatue) & persists save.
    */
   grantRewardPayload(reward = {}, { productId = null, receiptId = null, recordPurchase = false } = {}) {
+    const en = isEnglish();
     const grantedParts = [];
     let unlockedGodId = null;
 
@@ -327,7 +371,7 @@ export class StoreService {
 
     if (reward.removeAds) {
       this.save.setEntitlement('removeAds', true);
-      grantedParts.push('🛡️ Pase Sin Anuncios');
+      grantedParts.push(en ? '🛡️ Remove-Ads Pass' : '🛡️ Pase Sin Anuncios');
     }
 
     if (productId === 'aog_starter_bundle') {
@@ -338,22 +382,27 @@ export class StoreService {
       if (!this.save.isGodUnlocked(reward.godId)) {
         this.save.forceUnlockGod(reward.godId);
         unlockedGodId = reward.godId;
-        grantedParts.push(`⚡ ${GODS_DATA[reward.godId]?.name || reward.godId} despertado`);
+        const gName = GODS_DATA[reward.godId]?.name || reward.godId;
+        grantedParts.push(en ? `⚡ ${gName} awakened` : `⚡ ${gName} despertado`);
       } else if (reward.godDuplicateEssence > 0) {
         this.save.addEssence(reward.godDuplicateEssence);
-        grantedParts.push(`+${reward.godDuplicateEssence} ◈ (reemplazo Dios)`);
+        grantedParts.push(
+          en
+            ? `+${reward.godDuplicateEssence} ◈ (God duplicate)`
+            : `+${reward.godDuplicateEssence} ◈ (reemplazo Dios)`
+        );
       }
     }
 
     if (reward.unlockPrayerStatue && !this.save.data.prayerStatue.unlocked) {
       this.save.data.prayerStatue.unlocked = true;
       this.save.save();
-      grantedParts.push('🗿 Estatua de la Plegaria');
+      grantedParts.push(en ? '🗿 Prayer Statue' : '🗿 Estatua de la Plegaria');
     }
 
     if (reward.essence > 0) {
       this.save.addEssence(reward.essence);
-      grantedParts.push(`+${reward.essence} ◈ Esencia`);
+      grantedParts.push(en ? `+${reward.essence} ◈ Essence` : `+${reward.essence} ◈ Esencia`);
     }
 
     if (recordPurchase && productId) {

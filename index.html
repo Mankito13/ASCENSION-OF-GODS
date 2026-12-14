@@ -9,53 +9,61 @@
   <meta name="theme-color" content="#132a30" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261214b" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261214c" />
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "./src/main.js": "./src/main.js?v=20261214b",
-        "./src/audio/soundEngine.js": "./src/audio/soundEngine.js?v=20261214b",
-        "./src/core/constants.js": "./src/core/constants.js?v=20261214b",
-        "./src/core/game.js": "./src/core/game.js?v=20261214b",
-        "./src/core/geometry.js": "./src/core/geometry.js?v=20261214b",
-        "./src/core/input.js": "./src/core/input.js?v=20261214b",
-        "./src/core/math.js": "./src/core/math.js?v=20261214b",
-        "./src/core/pool.js": "./src/core/pool.js?v=20261214b",
-        "./src/core/storage.js": "./src/core/storage.js?v=20261214b",
-        "./src/core/textures.js": "./src/core/textures.js?v=20261214b",
-        "./src/data/blessings.js": "./src/data/blessings.js?v=20261214b",
-        "./src/data/enemies.js": "./src/data/enemies.js?v=20261214b",
-        "./src/data/gods.js": "./src/data/gods.js?v=20261214b",
-        "./src/data/pets.js": "./src/data/pets.js?v=20261214b",
-        "./src/data/weapons.js": "./src/data/weapons.js?v=20261214b",
-        "./src/entities/bossAI.js": "./src/entities/bossAI.js?v=20261214b",
-        "./src/entities/combat.js": "./src/entities/combat.js?v=20261214b",
-        "./src/entities/enemiesAI.js": "./src/entities/enemiesAI.js?v=20261214b",
-        "./src/entities/models.js": "./src/entities/models.js?v=20261214b",
-        "./src/entities/pet.js": "./src/entities/pet.js?v=20261214b",
-        "./src/entities/player.js": "./src/entities/player.js?v=20261214b",
-        "./src/entities/statusEffects.js": "./src/entities/statusEffects.js?v=20261214b",
-        "./src/services/adService.js": "./src/services/adService.js?v=20261214b",
-        "./src/services/cloudSync.js": "./src/services/cloudSync.js?v=20261214b",
-        "./src/services/platform.js": "./src/services/platform.js?v=20261214b",
-        "./src/services/storeService.js": "./src/services/storeService.js?v=20261214b",
-        "./src/ui/hud.js": "./src/ui/hud.js?v=20261214b",
-        "./src/ui/screens.js": "./src/ui/screens.js?v=20261214b",
-        "./src/ui/touchControls.js": "./src/ui/touchControls.js?v=20261214b",
-        "./src/ui/weaponThumbnails.js": "./src/ui/weaponThumbnails.js?v=20261214b",
-        "./src/world/biomes.js": "./src/world/biomes.js?v=20261214b",
-        "./src/world/dungeon.js": "./src/world/dungeon.js?v=20261214b",
-        "./src/world/floorMap.js": "./src/world/floorMap.js?v=20261214b",
-        "./src/world/lobby.js": "./src/world/lobby.js?v=20261214b",
-        "./src/world/sanctuary.js": "./src/world/sanctuary.js?v=20261214b",
-        "./src/world/traps.js": "./src/world/traps.js?v=20261214b"
+        "./src/main.js": "./src/main.js?v=20261214c",
+        "./src/audio/soundEngine.js": "./src/audio/soundEngine.js?v=20261214c",
+        "./src/core/constants.js": "./src/core/constants.js?v=20261214c",
+        "./src/core/game.js": "./src/core/game.js?v=20261214c",
+        "./src/core/geometry.js": "./src/core/geometry.js?v=20261214c",
+        "./src/core/input.js": "./src/core/input.js?v=20261214c",
+        "./src/core/math.js": "./src/core/math.js?v=20261214c",
+        "./src/core/pool.js": "./src/core/pool.js?v=20261214c",
+        "./src/core/storage.js": "./src/core/storage.js?v=20261214c",
+        "./src/core/textures.js": "./src/core/textures.js?v=20261214c",
+        "./src/data/blessings.js": "./src/data/blessings.js?v=20261214c",
+        "./src/data/enemies.js": "./src/data/enemies.js?v=20261214c",
+        "./src/data/gods.js": "./src/data/gods.js?v=20261214c",
+        "./src/data/pets.js": "./src/data/pets.js?v=20261214c",
+        "./src/data/weapons.js": "./src/data/weapons.js?v=20261214c",
+        "./src/i18n/i18n.js": "./src/i18n/i18n.js?v=20261214c",
+        "./src/i18n/locales/en.js": "./src/i18n/locales/en.js?v=20261214c",
+        "./src/i18n/locales/en_catalog.js": "./src/i18n/locales/en_catalog.js?v=20261214c",
+        "./src/i18n/locales/es.js": "./src/i18n/locales/es.js?v=20261214c",
+        "./src/entities/bossAI.js": "./src/entities/bossAI.js?v=20261214c",
+        "./src/entities/combat.js": "./src/entities/combat.js?v=20261214c",
+        "./src/entities/enemiesAI.js": "./src/entities/enemiesAI.js?v=20261214c",
+        "./src/entities/models.js": "./src/entities/models.js?v=20261214c",
+        "./src/entities/pet.js": "./src/entities/pet.js?v=20261214c",
+        "./src/entities/player.js": "./src/entities/player.js?v=20261214c",
+        "./src/entities/statusEffects.js": "./src/entities/statusEffects.js?v=20261214c",
+        "./src/services/adService.js": "./src/services/adService.js?v=20261214c",
+        "./src/services/cloudSync.js": "./src/services/cloudSync.js?v=20261214c",
+        "./src/services/platform.js": "./src/services/platform.js?v=20261214c",
+        "./src/services/storeService.js": "./src/services/storeService.js?v=20261214c",
+        "./src/ui/brandIntro.js": "./src/ui/brandIntro.js?v=20261214c",
+        "./src/ui/hud.js": "./src/ui/hud.js?v=20261214c",
+        "./src/ui/screens.js": "./src/ui/screens.js?v=20261214c",
+        "./src/ui/touchControls.js": "./src/ui/touchControls.js?v=20261214c",
+        "./src/ui/weaponThumbnails.js": "./src/ui/weaponThumbnails.js?v=20261214c",
+        "./src/world/biomes.js": "./src/world/biomes.js?v=20261214c",
+        "./src/world/dungeon.js": "./src/world/dungeon.js?v=20261214c",
+        "./src/world/floorMap.js": "./src/world/floorMap.js?v=20261214c",
+        "./src/world/lobby.js": "./src/world/lobby.js?v=20261214c",
+        "./src/world/sanctuary.js": "./src/world/sanctuary.js?v=20261214c",
+        "./src/world/traps.js": "./src/world/traps.js?v=20261214c"
       }
     }
   </script>
 </head>
 <body>
   <div id="game-root">
+    <!-- DYLTEC GAMES MINIMALIST 2.2s STUDIO SPLASH INTRO (NON-SKIPPABLE) -->
+    <div id="brand-intro" class="brand-intro theme-dark" role="presentation" aria-label="DYLTEC Games"></div>
+
     <canvas id="game-canvas"></canvas>
 
     <!-- Floating Damage / Crit / Heal Layer -->
@@ -73,10 +81,16 @@
     <!-- TITLE SCREEN -->
     <section id="screen-title" class="screen screen-title active">
       <div class="title-backdrop"></div>
+      <div class="title-top-corner">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="title-lang-es" class="lang-btn active" data-lang="es" type="button">🇪🇸 ES</button>
+          <button id="title-lang-en" class="lang-btn" data-lang="en" type="button">🇺🇸 EN</button>
+        </div>
+      </div>
       <div class="title-content">
         <div class="title-eyebrow-row">
           <span class="eyebrow-line"></span>
-          <p class="title-eyebrow">PANTEÓN MÍTICO · ROGUELIKE BULLET HELL</p>
+          <p class="title-eyebrow" data-i18n="title.eyebrow">PANTEÓN MÍTICO · ROGUELIKE BULLET HELL</p>
           <span class="eyebrow-line"></span>
         </div>
         <h1 class="game-logo">
@@ -84,33 +98,34 @@
           <span class="logo-mid">OF</span>
           <span class="logo-bot">GODS</span>
         </h1>
-        <p class="title-tagline">Desciende a los reinos divinos, domina armas celestiales y derrota a los titanes.</p>
+        <p class="title-tagline" data-i18n="title.tagline">Desciende a los reinos divinos, domina armas celestiales y derrota a los titanes.</p>
         <div class="title-actions">
           <button id="btn-play-title" class="btn btn-primary btn-hero">
-            <span class="btn-label">JUGAR</span>
+            <span class="btn-label" data-i18n="title.play">JUGAR</span>
           </button>
           <button id="btn-title-store" class="btn btn-store-nav" title="Abrir Tienda del Panteón, Cofre Diario y Códigos">
-            🛒 Tienda
+            <span data-i18n="title.store">🛒 Tienda</span>
             <span id="title-store-badge" class="notif-dot hidden"></span>
           </button>
           <button id="btn-title-account" class="btn btn-ghost btn-account-nav" title="Cuenta, Guardado en la Nube y Respaldo">
             <span id="title-sync-dot" class="sync-dot"></span>
             <span id="title-account-label">👤 Cuenta</span>
           </button>
-          <button id="btn-title-settings" class="btn btn-ghost">⚙ Ajustes</button>
+          <button id="btn-title-settings" class="btn btn-ghost" data-i18n="title.settings">⚙ Ajustes</button>
           <button id="btn-title-mute" class="btn btn-ghost">🔊 Audio: ON</button>
           <!-- TEMPORARY TEST BUTTON: Reset saved progress (easy to remove later) -->
           <button id="btn-title-reset-save" class="btn btn-ghost btn-reset-save" title="Reinicia tu progreso guardado a cero (temporal para pruebas)">🔄 Reiniciar Partida</button>
         </div>
         <div class="title-controls-hint">
-          <span><kbd>WASD</kbd> Mover</span>
-          <span><kbd>Clic Izq</kbd> Atacar / Mantener: Apuntar</span>
-          <span><kbd>Espacio / Clic Der</kbd> Habilidad</span>
-          <span><kbd>Q / Tab</kbd> Cambiar Arma</span>
-          <span><kbd>E</kbd> Interactuar</span>
-          <span><kbd>🎮</kbd> Mando compatible</span>
+          <span><kbd>WASD</kbd> <em data-i18n="title.hintMove">Mover</em></span>
+          <span><kbd data-i18n="title.keyLeftClick">Clic Izq</kbd> <em data-i18n="title.hintAttack">Atacar / Mantener: Apuntar</em></span>
+          <span><kbd data-i18n="title.keyAbility">Espacio / Clic Der</kbd> <em data-i18n="title.hintAbility">Habilidad</em></span>
+          <span><kbd>Q / Tab</kbd> <em data-i18n="title.hintSwap">Cambiar Arma</em></span>
+          <span><kbd>E</kbd> <em data-i18n="title.hintInteract">Interactuar</em></span>
+          <span><kbd>🎮</kbd> <em data-i18n="title.hintGamepad">Mando compatible</em></span>
         </div>
       </div>
+      <div class="title-studio-mark" aria-hidden="true">DYLTEC GAMES</div>
     </section>
 
     <!-- SANCTUARY / GOD SELECTION SCREEN (Open Diorama Layout) -->
@@ -123,7 +138,7 @@
         <div class="sanctuary-top-left">
           <button id="btn-sanctuary-back" class="btn btn-square" title="Volver al título">‹</button>
           <div class="mode-switcher" role="group" aria-label="Modo de juego">
-            <button id="mode-campaign" class="mode-btn active" data-mode="campaign">⚔ Incursión</button>
+            <button id="mode-campaign" class="mode-btn active" data-mode="campaign" data-i18n="sanctuary.modeCampaign">⚔ Incursión</button>
             <button id="mode-tower" class="mode-btn locked" data-mode="tower" title="Se desbloquea al Ascender un Dios (Forma Suprema 👑)">🔒 Torre Infinita</button>
           </div>
           <div id="torment-wrap" class="torment-pill-wrap hidden" title="Niveles de Tormento (I–V) para Dioses Ascendidos">
@@ -137,13 +152,13 @@
           <div class="essence-pill" title="Esencia Divina ganada en incursiones">
             <span class="essence-icon">◈</span>
             <span id="sanctuary-essence">0</span>
-            <span class="essence-label">ESENCIA</span>
+            <span class="essence-label" data-i18n="common.essence">ESENCIA</span>
           </div>
           <div class="difficulty-wrap">
-            <span class="diff-caption">Dificultad</span>
+            <span class="diff-caption" data-i18n="sanctuary.difficulty">Dificultad</span>
             <div class="difficulty-toggle" role="group" aria-label="Selector de dificultad">
-              <button id="diff-normal" class="diff-btn active" data-diff="normal">Normal</button>
-              <button id="diff-hard" class="diff-btn" data-diff="hard">Difícil <small>+50%◈</small></button>
+              <button id="diff-normal" class="diff-btn active" data-diff="normal" data-i18n="common.normal">Normal</button>
+              <button id="diff-hard" class="diff-btn" data-diff="hard"><span data-i18n="common.hard">Difícil</span> <small>+50%◈</small></button>
             </div>
           </div>
           <button id="btn-sanctuary-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
@@ -154,13 +169,13 @@
       <aside class="sanctuary-info-column">
         <div class="choose-eyebrow">
           <span class="eyebrow-line"></span>
-          <span>ELIGE COMBATIENTE</span>
+          <span data-i18n="sanctuary.chooseCombatant">ELIGE COMBATIENTE</span>
         </div>
 
         <div class="god-title-row">
           <h2 id="stage-god-name" class="god-display-name">KRONAR</h2>
           <div class="stage-level-badge">
-            <span>NV</span>
+            <span data-i18n="common.lvUpper">NV</span>
             <strong id="stage-god-level">1 / 5</strong>
           </div>
         </div>
@@ -172,19 +187,19 @@
         <!-- Clean Inline Kit Descriptions (Ataque / Súper / Pasiva) -->
         <div class="kit-lines">
           <p class="kit-line">
-            <strong class="kit-lead">Ataque.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.attackLead">Ataque.</strong>
             <span id="kit-weapon-name" class="kit-inline-title">Mazo de Basalto</span> —
             <span id="kit-weapon-desc"></span>
             <span id="kit-weapon-lv5" class="kit-sub-bonus"></span>
           </p>
           <p class="kit-line">
-            <strong class="kit-lead">Súper.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.superLead">Súper.</strong>
             <span id="kit-ability-name" class="kit-inline-title">Salto de Impacto</span> —
             <span id="kit-ability-desc"></span>
             <span id="kit-ability-lv4" class="kit-sub-bonus"></span>
           </p>
           <p class="kit-line">
-            <strong class="kit-lead">Pasiva.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.passiveLead">Pasiva.</strong>
             <span id="kit-passive-name" class="kit-inline-title">Piel de Basalto</span> —
             <span id="kit-passive-desc"></span>
           </p>
@@ -193,7 +208,7 @@
         <!-- Compact Ascension & Lv.5 Weapon Forge Strip -->
         <div class="progression-strip">
           <div class="prog-header">
-            <span class="prog-title">ASCENSIÓN</span>
+            <span class="prog-title" data-i18n="sanctuary.ascension">ASCENSIÓN</span>
             <span id="prog-tier-tag" class="tier-tag">Nivel 1</span>
           </div>
           <div id="prog-milestones" class="prog-milestones"></div>
@@ -230,7 +245,7 @@
 
         <div class="sanctuary-cta-wrap">
           <span id="sanctuary-endgame-meta" class="endgame-meta-pill hidden"></span>
-          <span class="stage-rotate-hint">⟳ Arrastra para rotar</span>
+          <span class="stage-rotate-hint" data-i18n="sanctuary.rotateHint">⟳ Arrastra para rotar</span>
           <button id="btn-start-run" class="btn btn-primary btn-launch">
             <span id="btn-start-run-label">⚔ INICIAR INCURSIÓN</span>
           </button>
@@ -245,13 +260,13 @@
           <button id="btn-lobby-back" class="btn btn-square" title="Volver al título">‹</button>
           <div class="lobby-hall-pill">
             <span class="lobby-hall-icon">🏛</span>
-            <strong id="lobby-hall-title">GRAN SALÓN DEL PANTEÓN</strong>
+            <strong id="lobby-hall-title" data-i18n="lobby.hallTitle">GRAN SALÓN DEL PANTEÓN</strong>
             <span id="lobby-diff-pill" class="lobby-diff-tag">NORMAL</span>
           </div>
-          <button id="btn-lobby-my-god" class="btn btn-ghost btn-lobby-mini hidden" title="Ver ficha y subir nivel de tu dios actual">
+          <button id="btn-lobby-my-god" class="btn btn-ghost btn-lobby-mini hidden" data-i18n="lobby.myGod" title="Ver ficha y subir nivel de tu dios actual">
             ⬆ Mi Dios
           </button>
-          <button id="btn-lobby-overview" class="btn btn-ghost btn-lobby-mini hidden" title="Volver a vista panorámica para elegir otro Dios">
+          <button id="btn-lobby-overview" class="btn btn-ghost btn-lobby-mini hidden" data-i18n="lobby.changeGod" title="Volver a vista panorámica para elegir otro Dios">
             👥 Cambiar Dios
           </button>
           <span id="lobby-active-pet-pill" class="lobby-pet-pill hidden" title="Mascota acompañándote actualmente">🐾 Sin Mascota</span>
@@ -259,7 +274,7 @@
 
         <div class="lobby-top-right">
           <button id="btn-lobby-store" class="btn btn-store-nav btn-lobby-mini" title="Tienda del Panteón, Cofre Diario y Buzón">
-            🛒 Tienda
+            <span data-i18n="title.store">🛒 Tienda</span>
             <span id="lobby-store-badge" class="notif-dot hidden"></span>
           </button>
           <button id="btn-lobby-account" class="btn btn-ghost btn-lobby-mini btn-account-nav" title="Cuenta y Guardado en la Nube">
@@ -269,7 +284,7 @@
           <div class="essence-pill" title="Esencia Divina disponible">
             <span class="essence-icon">◈</span>
             <span id="lobby-essence">0</span>
-            <span class="essence-label">ESENCIA</span>
+            <span class="essence-label" data-i18n="common.essence">ESENCIA</span>
           </div>
           <button id="btn-lobby-settings" class="btn btn-square" title="Ajustes de gráficos, controles y audio">⚙</button>
           <button id="btn-lobby-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
@@ -289,7 +304,7 @@
         <div class="god-title-row">
           <h2 id="lobby-god-name" class="god-display-name">AURELIUS</h2>
           <div class="stage-level-badge">
-            <span>NV</span>
+            <span data-i18n="common.lvUpper">NV</span>
             <strong id="lobby-god-level">1 / 5</strong>
           </div>
         </div>
@@ -300,19 +315,19 @@
 
         <div class="kit-lines">
           <p class="kit-line">
-            <strong class="kit-lead">Ataque.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.attackLead">Ataque.</strong>
             <span id="lobby-kit-weapon-name" class="kit-inline-title"></span> —
             <span id="lobby-kit-weapon-desc"></span>
             <span id="lobby-kit-weapon-lv5" class="kit-sub-bonus"></span>
           </p>
           <p class="kit-line">
-            <strong class="kit-lead">Súper.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.superLead">Súper.</strong>
             <span id="lobby-kit-ability-name" class="kit-inline-title"></span> —
             <span id="lobby-kit-ability-desc"></span>
             <span id="lobby-kit-ability-lv4" class="kit-sub-bonus"></span>
           </p>
           <p class="kit-line">
-            <strong class="kit-lead">Pasiva.</strong>
+            <strong class="kit-lead" data-i18n="sanctuary.passiveLead">Pasiva.</strong>
             <span id="lobby-kit-passive-name" class="kit-inline-title"></span> —
             <span id="lobby-kit-passive-desc"></span>
           </p>
@@ -320,7 +335,7 @@
 
         <div class="progression-strip lobby-prog-strip">
           <div class="prog-header">
-            <span class="prog-title">PROGRESIÓN</span>
+            <span class="prog-title" data-i18n="sanctuary.progression">PROGRESIÓN</span>
             <span id="lobby-prog-tier-tag" class="tier-tag">Nivel 1</span>
           </div>
           <div id="lobby-prog-milestones" class="prog-milestones"></div>
@@ -390,7 +405,7 @@
         </div>
 
         <div class="hud-currency-row single">
-          <span class="hud-gold-chip" title="Monedas de Incursión — Solo para el Mercader (se reinician al finalizar)">🪙 <strong id="hud-run-gold">0</strong> <small class="hud-curr-tag">ORO DE INCURSIÓN</small></span>
+          <span class="hud-gold-chip" title="Monedas de Incursión — Solo para el Mercader (se reinician al finalizar)">🪙 <strong id="hud-run-gold">0</strong> <small class="hud-curr-tag" data-i18n="hud.runGoldTag">ORO DE INCURSIÓN</small></span>
         </div>
 
         <div id="hud-pet-chip" class="hud-pet-chip hidden" aria-label="Estado de la mascota compañera"></div>
@@ -487,7 +502,7 @@
             <strong id="hud-ability-name">Salto de Impacto</strong>
             <span id="hud-ability-state" class="ability-state">LISTA · 35 ✦</span>
           </div>
-          <span class="ability-key">ESPACIO</span>
+          <span class="ability-key" data-i18n="hud.abilitySpace">ESPACIO</span>
         </button>
       </div>
     </section>
@@ -498,12 +513,12 @@
         <div class="chest-modal-head">
           <span id="chest-modal-eyebrow" class="chest-eyebrow">✦ COFRE DEL PANTEÓN ✦</span>
           <h2 id="chest-modal-title">ARMA DIVINA ENCONTRADA</h2>
-          <p class="chest-drop-note">Si intercambias tu arma en mano, el arma descartada quedará en el suelo para volver a recogerla.</p>
+          <p class="chest-drop-note" data-i18n="modals.chestNote">Si intercambias tu arma en mano, el arma descartada quedará en el suelo para volver a recogerla.</p>
         </div>
 
         <div class="chest-compare-grid">
           <div class="weapon-compare-card found-card">
-            <div class="card-badge">ENCONTRADA</div>
+            <div class="card-badge" data-i18n="modals.chestBadgeFound">ENCONTRADA</div>
             <div class="wcard-header">
               <h3 id="chest-found-name">Lanza del Trueno</h3>
               <span id="chest-found-rarity" class="rarity-pill rarity-epic">ÉPICA</span>
@@ -526,9 +541,9 @@
         </div>
 
         <div class="chest-modal-actions">
-          <button id="btn-chest-equip-empty" class="btn btn-primary hidden">Equipar en Ranura 2</button>
-          <button id="btn-chest-swap" class="btn btn-primary">Intercambiar por Arma en Mano [E]</button>
-          <button id="btn-chest-leave" class="btn btn-ghost">Dejar y Cerrar [Esc]</button>
+          <button id="btn-chest-equip-empty" class="btn btn-primary hidden" data-i18n="modals.chestEquipEmpty">Equipar en Ranura 2</button>
+          <button id="btn-chest-swap" class="btn btn-primary" data-i18n="modals.chestSwap">Intercambiar por Arma en Mano [E]</button>
+          <button id="btn-chest-leave" class="btn btn-ghost" data-i18n="modals.chestLeave">Dejar y Cerrar [Esc]</button>
         </div>
       </div>
     </div>
@@ -538,8 +553,8 @@
       <div class="modal-card blessing-modal">
         <div class="chest-modal-head">
           <span id="blessing-modal-eyebrow" class="chest-eyebrow">✦ ALTAR DE BENDICIONES ✦</span>
-          <h2>ELIGE UNA BENDICIÓN DIVINA</h2>
-          <p class="chest-drop-note">Activa durante toda la incursión actual · Haz clic o pulsa [1], [2] o [3].</p>
+          <h2 data-i18n="modals.blessingTitle">ELIGE UNA BENDICIÓN DIVINA</h2>
+          <p class="chest-drop-note" data-i18n="modals.blessingNote">Activa durante toda la incursión actual · Haz clic o pulsa [1], [2] o [3].</p>
         </div>
         <div id="blessing-choices-grid" class="blessing-choices-grid"></div>
       </div>
@@ -549,31 +564,31 @@
     <div id="modal-altar" class="modal-backdrop hidden">
       <div class="modal-card altar-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow altar-eyebrow">♦ ALTAR DE RIESGO ♦</span>
-          <h2>PACTO CON EL ABISMO</h2>
-          <p class="chest-drop-note">El altar exige un sacrificio irreversible de tu vitalidad máxima, y es caprichoso: puede devorar tu corazón sin darte <strong>nada</strong>.</p>
+          <span class="chest-eyebrow altar-eyebrow" data-i18n="modals.altarEyebrow">♦ ALTAR DE RIESGO ♦</span>
+          <h2 data-i18n="modals.altarTitle">PACTO CON EL ABISMO</h2>
+          <p class="chest-drop-note" data-i18n-html="modals.altarNote">El altar exige un sacrificio irreversible de tu vitalidad máxima, y es caprichoso: puede devorar tu corazón sin darte <strong>nada</strong>.</p>
         </div>
         <div class="altar-options-grid single">
           <button id="btn-altar-blood" class="altar-option-card blood">
             <div class="altar-opt-head">
               <span class="altar-opt-icon">🩸</span>
               <div class="altar-opt-titles">
-                <h3>Pacto de Sangre</h3>
-                <span class="altar-cost-badge">-1 ♥ Vida MÁXIMA permanente</span>
+                <h3 data-i18n="modals.altarBloodTitle">Pacto de Sangre</h3>
+                <span class="altar-cost-badge" data-i18n="modals.altarBloodCost">-1 ♥ Vida MÁXIMA permanente</span>
               </div>
             </div>
-            <p class="altar-opt-desc">Reduce <strong>permanentemente -1 ♥</strong> tu Vida Máxima durante toda la incursión (no se vuelve a recuperar con corazones ni pociones):</p>
+            <p class="altar-opt-desc" data-i18n-html="modals.altarBloodDesc">Reduce <strong>permanentemente -1 ♥</strong> tu Vida Máxima durante toda la incursión (no se vuelve a recuperar con corazones ni pociones):</p>
             <ul class="altar-odds-list">
-              <li><span class="odds-good">32%</span> Bendición Divina (Rara+)</li>
-              <li><span class="odds-good">28%</span> Arma Épica o Legendaria</li>
-              <li><span class="odds-gold">18%</span> Bolsa del Olimpo (+35 🪙 y Maná)</li>
-              <li><span class="odds-bad">22%</span> <strong>No recibir nada</strong> (corazón perdido)</li>
+              <li data-i18n-html="modals.altarOdd1"><span class="odds-good">32%</span> Bendición Divina (Rara+)</li>
+              <li data-i18n-html="modals.altarOdd2"><span class="odds-good">28%</span> Arma Épica o Legendaria</li>
+              <li data-i18n-html="modals.altarOdd3"><span class="odds-gold">18%</span> Bolsa del Olimpo (+35 🪙 y Maná)</li>
+              <li data-i18n-html="modals.altarOdd4"><span class="odds-bad">22%</span> <strong>No recibir nada</strong> (corazón perdido)</li>
             </ul>
-            <span id="altar-blood-warn" class="altar-warn-note hidden">Requiere al menos 2 ♥ de Vida máxima</span>
+            <span id="altar-blood-warn" class="altar-warn-note hidden" data-i18n="modals.altarWarn">Requiere al menos 2 ♥ de Vida máxima</span>
           </button>
         </div>
         <div class="altar-modal-actions">
-          <button id="btn-altar-leave" class="btn btn-ghost">Retirarse sin arriesgar [Esc]</button>
+          <button id="btn-altar-leave" class="btn btn-ghost" data-i18n="modals.altarLeave">Retirarse sin arriesgar [Esc]</button>
         </div>
       </div>
     </div>
@@ -583,53 +598,61 @@
       <div class="modal-card pause-modal">
         <h2 id="pause-modal-title">PAUSA</h2>
         <div class="pause-controls">
+          <div class="setting-row">
+            <span data-i18n="pause.language">Idioma</span>
+            <div class="difficulty-toggle small lang-toggle">
+              <button id="pause-lang-es" class="lang-btn active" data-lang="es" type="button">🇪🇸 Español</button>
+              <button id="pause-lang-en" class="lang-btn" data-lang="en" type="button">🇺🇸 English</button>
+            </div>
+          </div>
           <label class="setting-row">
-            <span>Volumen SFX</span>
+            <span data-i18n="pause.sfxVol">Volumen SFX</span>
             <input id="pause-sfx-vol" type="range" min="0" max="100" value="80" />
             <span id="pause-sfx-val">80%</span>
           </label>
           <label class="setting-row">
-            <span>Volumen Música</span>
+            <span data-i18n="pause.musicVol">Volumen Música</span>
             <input id="pause-music-vol" type="range" min="0" max="100" value="45" />
             <span id="pause-music-val">45%</span>
           </label>
           <div class="setting-row">
-            <span>Gráficos</span>
+            <span data-i18n="pause.graphics">Gráficos</span>
             <div class="difficulty-toggle small graphics-toggle">
-              <button id="pause-gfx-auto" class="gfx-mode-btn active" data-gfx="auto">Auto</button>
-              <button id="pause-gfx-high" class="gfx-mode-btn" data-gfx="high">Alto</button>
-              <button id="pause-gfx-medium" class="gfx-mode-btn" data-gfx="medium">Medio</button>
-              <button id="pause-gfx-low" class="gfx-mode-btn" data-gfx="low">⚡ Rend.</button>
+              <button id="pause-gfx-auto" class="gfx-mode-btn active" data-gfx="auto" data-i18n="pause.gfxAuto">Auto</button>
+              <button id="pause-gfx-high" class="gfx-mode-btn" data-gfx="high" data-i18n="pause.gfxHigh">Alto</button>
+              <button id="pause-gfx-medium" class="gfx-mode-btn" data-gfx="medium" data-i18n="pause.gfxMedium">Medio</button>
+              <button id="pause-gfx-low" class="gfx-mode-btn" data-gfx="low" data-i18n="pause.gfxLow">⚡ Rend.</button>
             </div>
           </div>
           <div class="setting-row">
-            <span>Dificultad</span>
+            <span data-i18n="pause.difficulty">Dificultad</span>
             <div class="difficulty-toggle small">
-              <button id="pause-diff-normal" class="diff-btn" data-diff="normal">Normal</button>
-              <button id="pause-diff-hard" class="diff-btn" data-diff="hard">Difícil</button>
+              <button id="pause-diff-normal" class="diff-btn" data-diff="normal" data-i18n="common.normal">Normal</button>
+              <button id="pause-diff-hard" class="diff-btn" data-diff="hard" data-i18n="common.hard">Difícil</button>
             </div>
           </div>
           <div class="setting-row">
-            <span>Controles</span>
+            <span data-i18n="pause.controls">Controles</span>
             <div class="difficulty-toggle small control-mode-toggle">
-              <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto">Auto</button>
-              <button id="pause-ctrl-touch" class="ctrl-mode-btn" data-ctrl-mode="touch">📱 Táctil</button>
-              <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop">🖱️ PC</button>
+              <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto" data-i18n="pause.ctrlAuto">Auto</button>
+              <button id="pause-ctrl-touch" class="ctrl-mode-btn" data-ctrl-mode="touch" data-i18n="pause.ctrlTouch">📱 Táctil</button>
+              <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop" data-i18n="pause.ctrlDesktop">🖱️ PC</button>
             </div>
           </div>
           <div class="setting-row">
-            <span>Mando (Gamepad)</span>
+            <span data-i18n="pause.gamepad">Mando (Gamepad)</span>
             <span id="pause-gamepad-status" class="gamepad-status-pill">🎮 Sin mando conectado</span>
           </div>
           <div class="setting-row">
-            <span>Contador FPS</span>
+            <span data-i18n="pause.fpsCounter">Contador FPS</span>
             <button id="pause-fps-toggle" class="fps-toggle-btn" type="button">OFF</button>
           </div>
         </div>
         <div class="pause-actions">
           <button id="btn-pause-resume" class="btn btn-primary">Continuar [Esc]</button>
-          <button id="btn-pause-restart" class="btn btn-secondary">Reiniciar Incursión</button>
-          <button id="btn-pause-sanctuary" class="btn btn-ghost">Volver al Salón</button>
+          <button id="btn-pause-restart" class="btn btn-secondary" data-i18n="pause.restartRun">Reiniciar Incursión</button>
+          <button id="btn-pause-sanctuary" class="btn btn-ghost" data-i18n="pause.backLobby">Volver al Salón</button>
+          <button id="btn-pause-replay-intro" class="btn btn-ghost btn-replay-intro" type="button" data-i18n="pause.replayIntro">🎬 Repetir Intro DYLTEC</button>
           <!-- TEMPORARY TEST BUTTON: Reset saved progress (easy to remove later) -->
           <button id="btn-pause-reset-save" class="btn btn-ghost btn-reset-save" title="Reinicia tu progreso guardado a cero (temporal para pruebas)">🔄 Reiniciar Partida</button>
         </div>
@@ -650,7 +673,7 @@
         <div id="endgame-essence-breakdown" class="endgame-essence-breakdown hidden"></div>
 
         <div class="endgame-reward-banner">
-          <span>ESENCIA DIVINA OBTENIDA</span>
+          <span data-i18n="modals.endgameEssenceLabel">ESENCIA DIVINA OBTENIDA</span>
           <strong id="endgame-essence">+0 ◈</strong>
         </div>
 
@@ -661,8 +684,8 @@
         <p id="endgame-ad-note" class="ad-status-note hidden"></p>
 
         <div class="endgame-actions">
-          <button id="btn-endgame-retry" class="btn btn-primary">Reintentar Incursión</button>
-          <button id="btn-endgame-sanctuary" class="btn btn-secondary">Volver al Salón</button>
+          <button id="btn-endgame-retry" class="btn btn-primary" data-i18n="modals.endgameRetry">Reintentar Incursión</button>
+          <button id="btn-endgame-sanctuary" class="btn btn-secondary" data-i18n="modals.endgameBackLobby">Volver al Salón</button>
         </div>
       </div>
     </div>
@@ -671,9 +694,9 @@
     <div id="modal-forger" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal forger-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow forger-eyebrow">🔨 ESTACIÓN DE FORJA SUPREMA 🔨</span>
-          <h2>EL FORJADOR SUPREMO DE LOS DIOSES</h2>
-          <p id="forger-modal-sub" class="chest-drop-note">Forja la reliquia Nv.5 y la Armadura Suprema en el Yunque del Olimpo.</p>
+          <span class="chest-eyebrow forger-eyebrow" data-i18n="modals.forgerEyebrow">🔨 ESTACIÓN DE FORJA SUPREMA 🔨</span>
+          <h2 data-i18n="modals.forgerTitle">EL FORJADOR SUPREMO DE LOS DIOSES</h2>
+          <p id="forger-modal-sub" class="chest-drop-note" data-i18n="modals.forgerSub">Forja la reliquia Nv.5 y la Armadura Suprema en el Yunque del Olimpo.</p>
         </div>
         <div id="forger-god-summary" class="forger-god-summary"></div>
         <div class="forger-tracks">
@@ -681,7 +704,7 @@
             <div class="forger-track-head">
               <span class="forger-track-icon">⚔️</span>
               <div>
-                <h3>Evolución del Arma (Nv. 5)</h3>
+                <h3 data-i18n="modals.forgerWeaponTitle">Evolución del Arma (Nv. 5)</h3>
                 <span id="forger-weapon-status" class="forger-status-pill">Requiere Nv. 5</span>
               </div>
             </div>
@@ -696,7 +719,7 @@
             <div class="forger-track-head">
               <span class="forger-track-icon">👑</span>
               <div>
-                <h3>Armadura · Ascensión Suprema</h3>
+                <h3 data-i18n="modals.forgerAscendTitle">Armadura · Ascensión Suprema</h3>
                 <span id="forger-ascend-status" class="forger-status-pill">Requiere Arma Forjada</span>
               </div>
             </div>
@@ -708,7 +731,7 @@
           </div>
         </div>
         <div class="altar-modal-actions">
-          <button id="btn-forger-close" class="btn btn-ghost">Salir de la Forja [Esc]</button>
+          <button id="btn-forger-close" class="btn btn-ghost" data-i18n="modals.forgerLeave">Salir de la Forja [Esc]</button>
         </div>
       </div>
     </div>
@@ -717,17 +740,17 @@
     <div id="modal-prayer" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal prayer-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow prayer-eyebrow">🗿 ALTAR DE INVOCACIÓN DEL OLIMPO 🗿</span>
-          <h2 id="prayer-modal-title">ESTATUA DE LA PLEGARIA</h2>
-          <p id="prayer-modal-sub" class="chest-drop-note">Invoca un rayo celestial para generar 1 arma aleatoria (entre las 64 existentes) antes de tu incursión.</p>
+          <span class="chest-eyebrow prayer-eyebrow" data-i18n="modals.prayerEyebrow">🗿 ALTAR DE INVOCACIÓN DEL OLIMPO 🗿</span>
+          <h2 id="prayer-modal-title" data-i18n="modals.prayerTitle">ESTATUA DE LA PLEGARIA</h2>
+          <p id="prayer-modal-sub" class="chest-drop-note" data-i18n="modals.prayerSub">Invoca un rayo celestial para generar 1 arma aleatoria (entre las 64 existentes) antes de tu incursión.</p>
         </div>
 
         <div id="prayer-locked-box" class="prayer-locked-box hidden">
-          <p class="prayer-locked-text">
+          <p class="prayer-locked-text" data-i18n-html="modals.prayerLockedText">
             La estatua se encuentra sellada en piedra antigua. Restáurala con <strong>Esencia Divina (◈)</strong> para habilitar plegarias de armas y <strong>5 niveles de mejora</strong> (hasta desbloquear armas <strong>Legendarias 2%</strong> en Nivel 5).
           </p>
           <button id="btn-prayer-unlock" class="btn btn-primary lobby-full-btn">
-            <span>🗿 Desbloquear Estatua (Base · 100% Común)</span>
+            <span data-i18n="modals.prayerUnlockBtn">🗿 Desbloquear Estatua (Base · 100% Común)</span>
             <span class="cost-chip">◈ 100</span>
           </button>
         </div>
@@ -739,7 +762,7 @@
           </div>
 
           <div class="prayer-odds-box">
-            <div class="prayer-odds-head">PROBABILIDADES ACTUALES (64 ARMAS)</div>
+            <div class="prayer-odds-head" data-i18n="modals.prayerOddsHead">PROBABILIDADES ACTUALES (64 ARMAS)</div>
             <div id="prayer-odds-bars" class="prayer-odds-bars"></div>
             <div id="prayer-next-preview" class="prayer-next-preview"></div>
           </div>
@@ -762,7 +785,7 @@
         </div>
 
         <div class="altar-modal-actions">
-          <button id="btn-prayer-close" class="btn btn-ghost">Cerrar [Esc]</button>
+          <button id="btn-prayer-close" class="btn btn-ghost" data-i18n="common.closeEsc">Cerrar [Esc]</button>
         </div>
       </div>
     </div>
@@ -771,20 +794,20 @@
     <div id="modal-difficulty" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal diff-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow">🔥 PEDESTAL DEL DESAFÍO 🔥</span>
-          <h2>DIFICULTAD Y TORMENTO</h2>
-          <p class="chest-drop-note">Ajusta la intensidad de los reinos antes de cruzar los portales del Norte.</p>
+          <span class="chest-eyebrow" data-i18n="modals.diffEyebrow">🔥 PEDESTAL DEL DESAFÍO 🔥</span>
+          <h2 data-i18n="modals.diffTitle">DIFICULTAD Y TORMENTO</h2>
+          <p class="chest-drop-note" data-i18n="modals.diffSub">Ajusta la intensidad de los reinos antes de cruzar los portales del Norte.</p>
         </div>
         <div class="diff-modal-section">
-          <label class="diff-sec-label">Dificultad de Incursión</label>
+          <label class="diff-sec-label" data-i18n="modals.diffLabel">Dificultad de Incursión</label>
           <div class="difficulty-toggle lobby-diff-toggle">
-            <button id="lobby-diff-normal" class="diff-btn" data-diff="normal">Normal (×1.0 ◈)</button>
-            <button id="lobby-diff-hard" class="diff-btn" data-diff="hard">Difícil (+50% ◈)</button>
+            <button id="lobby-diff-normal" class="diff-btn" data-diff="normal" data-i18n="modals.diffNormalOpt">Normal (×1.0 ◈)</button>
+            <button id="lobby-diff-hard" class="diff-btn" data-diff="hard" data-i18n="modals.diffHardOpt">Difícil (+50% ◈)</button>
           </div>
         </div>
         <div class="diff-modal-section">
-          <label class="diff-sec-label">Nivel de Tormento (I–V)</label>
-          <div id="lobby-torment-locked" class="lobby-torment-locked hidden">
+          <label class="diff-sec-label" data-i18n="modals.tormentLabel">Nivel de Tormento (I–V)</label>
+          <div id="lobby-torment-locked" class="lobby-torment-locked hidden" data-i18n-html="modals.tormentLocked">
             🔒 Asciende al menos <strong>1 Dios (Forma Suprema 👑)</strong> en el Forjador Supremo para desbloquear Tormento I–V y la Torre Infinita.
           </div>
           <div id="lobby-torment-controls" class="lobby-torment-controls hidden">
@@ -799,7 +822,7 @@
           </div>
         </div>
         <div class="altar-modal-actions">
-          <button id="btn-diff-close" class="btn btn-primary">Confirmar [Esc]</button>
+          <button id="btn-diff-close" class="btn btn-primary" data-i18n="common.confirmEsc">Confirmar [Esc]</button>
         </div>
       </div>
     </div>
@@ -808,14 +831,14 @@
     <div id="modal-chronicles" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal chronicles-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow">📜 TABLÓN DEL PANTEÓN 📜</span>
-          <h2>CRÓNICAS Y PROGRESO</h2>
-          <p class="chest-drop-note">Registro histórico de tus incursiones, desbloqueos secretos y reliquias del Salón.</p>
+          <span class="chest-eyebrow" data-i18n="modals.chroniclesEyebrow">📜 TABLÓN DEL PANTEÓN 📜</span>
+          <h2 data-i18n="modals.chroniclesTitle">CRÓNICAS Y PROGRESO</h2>
+          <p class="chest-drop-note" data-i18n="modals.chroniclesSub">Registro histórico de tus incursiones, desbloqueos secretos y reliquias del Salón.</p>
         </div>
         <div id="chronicles-stats-grid" class="endgame-stats-grid"></div>
         <div id="chronicles-unlocks" class="chronicles-unlocks"></div>
         <div class="altar-modal-actions">
-          <button id="btn-chronicles-close" class="btn btn-ghost">Cerrar [Esc]</button>
+          <button id="btn-chronicles-close" class="btn btn-ghost" data-i18n="common.closeEsc">Cerrar [Esc]</button>
         </div>
       </div>
     </div>
@@ -824,13 +847,13 @@
     <div id="modal-merchant-lobby" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal merchant-lobby-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow">🏪 MOSTRADOR DEL OLIMPO 🏪</span>
-          <h2>MERCADER DEL OLIMPO</h2>
+          <span class="chest-eyebrow" data-i18n="modals.merchantEyebrow">🏪 MOSTRADOR DEL OLIMPO 🏪</span>
+          <h2 data-i18n="modals.merchantTitle">MERCADER DEL OLIMPO</h2>
         </div>
         <p id="merchant-lobby-quote" class="merchant-lobby-quote"></p>
         <div class="altar-modal-actions">
-          <button id="btn-merchant-next-tip" class="btn btn-secondary">Otro Consejo</button>
-          <button id="btn-merchant-close" class="btn btn-ghost">Despedirse [Esc]</button>
+          <button id="btn-merchant-next-tip" class="btn btn-secondary" data-i18n="modals.merchantNextTip">Otro Consejo</button>
+          <button id="btn-merchant-close" class="btn btn-ghost" data-i18n="modals.merchantBye">Despedirse [Esc]</button>
         </div>
       </div>
     </div>
@@ -839,8 +862,8 @@
     <div id="modal-pet-garden" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal pet-garden-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow pet-eyebrow">🌿 JARDÍN DE MASCOTAS DEL PANTEÓN 🐾</span>
-          <h2>SANTUARIO DE MASCOTAS</h2>
+          <span class="chest-eyebrow pet-eyebrow" data-i18n="modals.petEyebrow">🌿 JARDÍN DE MASCOTAS DEL PANTEÓN 🐾</span>
+          <h2 data-i18n="modals.petTitle">SANTUARIO DE MASCOTAS</h2>
           <p id="pet-garden-active-banner" class="chest-drop-note">Mascota acompañándote: Ninguna equipada</p>
         </div>
 
@@ -859,10 +882,10 @@
           <div id="pet-detail-stats" class="pet-stats-grid"></div>
 
           <div class="pet-detail-kits">
-            <p class="kit-line"><strong class="kit-lead">Ataque.</strong> <span id="pet-detail-attack"></span></p>
-            <p class="kit-line"><strong class="kit-lead">Apoyo.</strong> <span id="pet-detail-passive"></span></p>
-            <p class="kit-line"><strong class="kit-lead">Modo Descanso.</strong> <span id="pet-detail-rest"></span></p>
-            <p class="kit-line pet-tree-preview"><strong class="kit-lead">🌳 Despertar del Árbol (Nv.5).</strong> <span id="pet-detail-tree"></span></p>
+            <p class="kit-line"><strong class="kit-lead" data-i18n="sanctuary.attackLead">Ataque.</strong> <span id="pet-detail-attack"></span></p>
+            <p class="kit-line"><strong class="kit-lead" data-i18n="modals.petSupportLead">Apoyo.</strong> <span id="pet-detail-passive"></span></p>
+            <p class="kit-line"><strong class="kit-lead" data-i18n="modals.petRestLead">Modo Descanso.</strong> <span id="pet-detail-rest"></span></p>
+            <p class="kit-line pet-tree-preview"><strong class="kit-lead" data-i18n="modals.petTreeLead">🌳 Despertar del Árbol (Nv.5).</strong> <span id="pet-detail-tree"></span></p>
           </div>
 
           <div id="pet-detail-milestones" class="prog-milestones pet-milestones"></div>
@@ -871,7 +894,7 @@
 
         <div class="pet-garden-actions">
           <button id="btn-pet-awaken" class="btn btn-ascend hidden">
-            <span>⚡ Despertar Estatua</span>
+            <span data-i18n="modals.petAwakenBtn">⚡ Despertar Estatua</span>
             <span class="cost-chip">◈ 1000</span>
           </button>
           <button id="btn-pet-upgrade" class="btn btn-upgrade hidden">
@@ -879,7 +902,7 @@
             <span id="btn-pet-upgrade-cost" class="cost-chip">◈ 120</span>
           </button>
           <button id="btn-pet-equip" class="btn btn-primary hidden">🐾 Equipar Mascota</button>
-          <button id="btn-pet-garden-close" class="btn btn-ghost">Salir [Esc]</button>
+          <button id="btn-pet-garden-close" class="btn btn-ghost" data-i18n="modals.petLeave">Salir [Esc]</button>
         </div>
       </div>
     </div>
@@ -888,13 +911,13 @@
     <div id="modal-pet-tree" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal pet-tree-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow pet-tree-eyebrow">🌳 ÁRBOL SAGRADO DEL DESPERTAR ✨</span>
-          <h2>MAGIA ANCESTRAL DEL JARDÍN</h2>
-          <p class="chest-drop-note">Cuando una mascota alcanza el Nivel 5, el Árbol Sagrado puede despertar una habilidad única al entrar en Modo Descanso.</p>
+          <span class="chest-eyebrow pet-tree-eyebrow" data-i18n="modals.petTreeEyebrow">🌳 ÁRBOL SAGRADO DEL DESPERTAR ✨</span>
+          <h2 data-i18n="modals.petTreeTitle">MAGIA ANCESTRAL DEL JARDÍN</h2>
+          <p class="chest-drop-note" data-i18n="modals.petTreeSub">Cuando una mascota alcanza el Nivel 5, el Árbol Sagrado puede despertar una habilidad única al entrar en Modo Descanso.</p>
         </div>
         <div id="pet-tree-cards" class="pet-tree-cards"></div>
         <div class="altar-modal-actions">
-          <button id="btn-pet-tree-close" class="btn btn-ghost">Regresar al Jardín [Esc]</button>
+          <button id="btn-pet-tree-close" class="btn btn-ghost" data-i18n="modals.petTreeLeave">Regresar al Jardín [Esc]</button>
         </div>
       </div>
     </div>
@@ -905,10 +928,10 @@
         <div class="codex-header">
           <div class="codex-title-ribbon">
             <span class="codex-title-icon">📖</span>
-            <h2>CÓDICE DE ARMAS</h2>
+            <h2 data-i18n="modals.codexTitle">CÓDICE DE ARMAS</h2>
           </div>
           <div class="codex-header-meta">
-            <span id="codex-summary-pill" class="codex-summary-pill">Desbloqueadas: 0 / 80</span>
+            <span id="codex-summary-pill" class="codex-summary-pill">Desbloqueadas: 0 / 84</span>
             <span class="codex-help-tip" title="Recoge un arma en partida (+1 máx. por run): 1/10 Aspecto y Nombre · 3/10 Daño/Cadencia/Maná · 6/10 Crítico/Alcance/Empuje · 10/10 Desbloqueada al 100% con borde de rareza. Las armas iniciales de dioses desbloqueados se muestran completas al instante.">?</span>
             <button id="btn-codex-close" class="codex-close-btn" aria-label="Cerrar Códice">✕</button>
           </div>
@@ -919,12 +942,12 @@
           <section class="codex-main">
             <div class="codex-cat-banner">
               <strong id="codex-cat-title">🪓 Pesadas</strong>
-              <span id="codex-cat-subtitle">Ordenadas por rareza y orden alfabético · Haz clic en un arma para inspeccionarla</span>
+              <span id="codex-cat-subtitle" data-i18n="modals.codexCatSub">Ordenadas por rareza y orden alfabético · Haz clic en un arma para inspeccionarla</span>
             </div>
 
             <div id="codex-unlocked-section" class="codex-section">
               <div class="codex-section-head">
-                <h3>Armas desbloqueadas</h3>
+                <h3 data-i18n="modals.codexUnlockedHead">Armas desbloqueadas</h3>
                 <span id="codex-unlocked-count" class="codex-sec-count">0</span>
               </div>
               <div id="codex-unlocked-grid" class="codex-grid"></div>
@@ -932,7 +955,7 @@
 
             <div id="codex-locked-section" class="codex-section">
               <div class="codex-section-head">
-                <h3>Armas bloqueadas</h3>
+                <h3 data-i18n="modals.codexLockedHead">Armas bloqueadas</h3>
                 <span id="codex-locked-count" class="codex-sec-count">0</span>
               </div>
               <div id="codex-locked-grid" class="codex-grid"></div>
@@ -966,7 +989,7 @@
             <div id="codex-detail-milestones" class="codex-detail-milestones"></div>
 
             <div class="codex-detail-actions">
-              <button id="btn-codex-detail-back" class="btn btn-secondary">← Volver al Catálogo</button>
+              <button id="btn-codex-detail-back" class="btn btn-secondary" data-i18n="modals.codexBack">← Volver al Catálogo</button>
             </div>
           </div>
         </div>
@@ -978,11 +1001,11 @@
       <div class="modal-card lobby-modal store-modal">
         <div class="store-header">
           <div class="store-title-group">
-            <span class="chest-eyebrow store-eyebrow">🛒 BAZAR DEL PANTEÓN 🛒</span>
-            <h2>TIENDA DIVINA</h2>
+            <span class="chest-eyebrow store-eyebrow" data-i18n="store.eyebrow">🛒 BAZAR DEL PANTEÓN 🛒</span>
+            <h2 data-i18n="store.title">TIENDA DIVINA</h2>
           </div>
           <div class="store-header-right">
-            <span id="store-conn-pill" class="conn-pill online">🟢 En línea</span>
+            <span id="store-conn-pill" class="conn-pill online" data-i18n="common.online">🟢 En línea</span>
             <div class="essence-pill compact" title="Esencia Divina disponible">
               <span class="essence-icon">◈</span>
               <span id="store-essence-val">0</span>
@@ -991,7 +1014,7 @@
           </div>
         </div>
 
-        <div id="store-offline-banner" class="store-offline-banner hidden">
+        <div id="store-offline-banner" class="store-offline-banner hidden" data-i18n-html="store.offlineBanner">
           📡 <strong>Modo Sin Conexión</strong> — Las compras y anuncios requieren internet. Si tienes el <strong>Pase Sin Anuncios</strong>, puedes reclamar tu Cofre Diario al instante incluso offline.
         </div>
 
@@ -1002,8 +1025,8 @@
           <div class="store-daily-info">
             <span class="store-daily-icon">🎁</span>
             <div>
-              <strong>Cofre Diario de Esencia (+250 ◈)</strong>
-              <p id="store-daily-sub">Disponible 1 vez al día · Gratis con anuncio (o instantáneo con Pase Sin Anuncios).</p>
+              <strong data-i18n="store.dailyTitle">Cofre Diario de Esencia (+250 ◈)</strong>
+              <p id="store-daily-sub" data-i18n="store.dailySubReady">Disponible 1 vez al día · Gratis con anuncio (o instantáneo con Pase Sin Anuncios).</p>
             </div>
           </div>
           <button id="btn-store-daily-chest" class="btn btn-ad-reward" type="button">
@@ -1013,11 +1036,11 @@
 
         <!-- 4 Store Category Tabs -->
         <div class="store-tabs" role="tablist">
-          <button class="store-tab-btn active" data-store-tab="featured" role="tab">⭐ Destacados</button>
-          <button class="store-tab-btn" data-store-tab="essence" role="tab">💎 Esencia</button>
-          <button class="store-tab-btn" data-store-tab="gods" role="tab">⚡ Dioses</button>
+          <button class="store-tab-btn active" data-store-tab="featured" role="tab" data-i18n="store.tabFeatured">⭐ Destacados</button>
+          <button class="store-tab-btn" data-store-tab="essence" role="tab" data-i18n="store.tabEssence">💎 Esencia</button>
+          <button class="store-tab-btn" data-store-tab="gods" role="tab" data-i18n="store.tabGods">⚡ Dioses</button>
           <button class="store-tab-btn" data-store-tab="inbox" role="tab">
-            📬 Buzón &amp; Códigos
+            <span data-i18n="store.tabInbox">📬 Buzón &amp; Códigos</span>
             <span id="store-inbox-tab-badge" class="store-tab-count hidden">0</span>
           </button>
         </div>
@@ -1028,29 +1051,29 @@
         <!-- Inbox & Promo Codes View (shown when tab === 'inbox') -->
         <div id="store-inbox-view" class="store-inbox-view hidden">
           <div class="store-promo-card">
-            <h3>🎟️ Canjear Código Promocional</h3>
-            <p class="store-promo-sub">¿Tienes un código de evento o comunidad? Canjéalo una vez por cuenta.</p>
+            <h3 data-i18n="store.promoTitle">🎟️ Canjear Código Promocional</h3>
+            <p class="store-promo-sub" data-i18n="store.promoSub">¿Tienes un código de evento o comunidad? Canjéalo una vez por cuenta.</p>
             <div class="store-promo-form">
-              <input id="store-promo-input" class="store-input" type="text" placeholder="Ej: PANTEON2026" maxlength="32" autocomplete="off" />
-              <button id="btn-store-redeem-promo" class="btn btn-primary" type="button">Canjear</button>
+              <input id="store-promo-input" class="store-input" type="text" placeholder="Ej: PANTEON2026" data-i18n-placeholder="store.promoPlaceholder" maxlength="32" autocomplete="off" />
+              <button id="btn-store-redeem-promo" class="btn btn-primary" type="button" data-i18n="store.promoBtn">Canjear</button>
             </div>
           </div>
 
           <div class="store-inbox-card">
             <div class="store-inbox-head">
               <div>
-                <h3>📬 Buzón de Entregas (Tienda Web)</h3>
-                <p class="store-promo-sub">Compras externas (Wompi / MercadoPago / Stripe) y recompensas enviadas a tu ID de jugador aparecen aquí.</p>
+                <h3 data-i18n="store.inboxTitle">📬 Buzón de Entregas (Tienda Web)</h3>
+                <p class="store-promo-sub" data-i18n="store.inboxSub">Compras externas (Wompi / MercadoPago / Stripe) y recompensas enviadas a tu ID de jugador aparecen aquí.</p>
               </div>
-              <button id="btn-store-sync-inbox" class="btn btn-ghost btn-sm" type="button">🔄 Actualizar</button>
+              <button id="btn-store-sync-inbox" class="btn btn-ghost btn-sm" type="button" data-i18n="store.inboxRefresh">🔄 Actualizar</button>
             </div>
             <div id="store-inbox-list" class="store-inbox-list"></div>
           </div>
         </div>
 
         <div class="store-footer">
-          <button id="btn-store-restore" class="btn btn-ghost btn-sm" type="button">🔄 Restaurar Compras</button>
-          <span id="store-billing-note" class="store-billing-note">Modo Simulador Local · Play Billing / RevenueCat listo para Fase 3</span>
+          <button id="btn-store-restore" class="btn btn-ghost btn-sm" type="button" data-i18n="store.restoreBtn">🔄 Restaurar Compras</button>
+          <span id="store-billing-note" class="store-billing-note" data-i18n="store.billingSim">Modo Simulador Local · Play Billing / RevenueCat listo para Fase 3</span>
         </div>
       </div>
     </div>
@@ -1060,11 +1083,11 @@
       <div class="modal-card lobby-modal account-modal">
         <div class="store-header">
           <div class="store-title-group">
-            <span class="chest-eyebrow">☁️ PROGRESO MULTIPLATAFORMA ☁️</span>
-            <h2>CUENTA Y GUARDADO EN LA NUBE</h2>
+            <span class="chest-eyebrow" data-i18n="account.eyebrow">☁️ PROGRESO MULTIPLATAFORMA ☁️</span>
+            <h2 data-i18n="account.title">CUENTA Y GUARDADO EN LA NUBE</h2>
           </div>
           <div class="store-header-right">
-            <span id="account-sync-pill" class="conn-pill online">☁️ Sincronizado</span>
+            <span id="account-sync-pill" class="conn-pill online" data-i18n="account.syncSynced">☁️ Sincronizado</span>
             <button id="btn-account-close" class="codex-close-btn" aria-label="Cerrar Cuenta">✕</button>
           </div>
         </div>
@@ -1076,63 +1099,63 @@
           <div class="account-profile-main">
             <div class="account-avatar">🏛</div>
             <div>
-              <strong id="account-display-name">Invitado</strong>
+              <strong id="account-display-name" data-i18n="account.guestName">Invitado</strong>
               <div id="account-status-line" class="account-subline">Sesión Invitado (guardado local + nube automática)</div>
               <div class="account-id-row">
-                <span>ID Jugador: <code id="account-player-id">AOG-0000-0000</code></span>
-                <button id="btn-account-copy-id" class="btn btn-ghost btn-xs-inline" type="button">📋 Copiar</button>
+                <span><span data-i18n="account.playerIdLabel">ID Jugador:</span> <code id="account-player-id">AOG-0000-0000</code></span>
+                <button id="btn-account-copy-id" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.copy">📋 Copiar</button>
               </div>
             </div>
           </div>
           <div class="account-sync-meta">
             <span id="account-last-sync" class="account-sync-time">Última sincronización: —</span>
-            <button id="btn-account-sync-now" class="btn btn-secondary btn-sm" type="button">☁️ Sincronizar Ahora</button>
+            <button id="btn-account-sync-now" class="btn btn-secondary btn-sm" type="button" data-i18n="account.syncNow">☁️ Sincronizar Ahora</button>
           </div>
         </div>
 
         <!-- Guest Link / Email Sign-In Form -->
         <div id="account-auth-box" class="account-section">
           <div class="account-auth-tabs">
-            <button id="btn-auth-mode-link" class="auth-mode-btn active" type="button">✨ Vincular Correo (Conservar Progreso)</button>
-            <button id="btn-auth-mode-signin" class="auth-mode-btn" type="button">🔑 Iniciar Sesión Existente</button>
+            <button id="btn-auth-mode-link" class="auth-mode-btn active" type="button" data-i18n="account.tabLink">✨ Vincular Correo (Conservar Progreso)</button>
+            <button id="btn-auth-mode-signin" class="auth-mode-btn" type="button" data-i18n="account.tabSignIn">🔑 Iniciar Sesión Existente</button>
           </div>
-          <p id="account-auth-hint" class="account-hint">
+          <p id="account-auth-hint" class="account-hint" data-i18n="account.hintLink">
             Crea una cuenta con correo y contraseña para llevar tus dioses, Esencia y compras a Android, Web, Steam o Epic.
           </p>
           <div class="account-form-grid">
-            <input id="account-email-input" class="store-input" type="email" placeholder="tu-correo@ejemplo.com" autocomplete="email" />
-            <input id="account-pass-input" class="store-input" type="password" placeholder="Contraseña (mín. 6 caracteres)" autocomplete="current-password" />
+            <input id="account-email-input" class="store-input" type="email" placeholder="tu-correo@ejemplo.com" data-i18n-placeholder="account.emailPlaceholder" autocomplete="email" />
+            <input id="account-pass-input" class="store-input" type="password" placeholder="Contraseña (mín. 6 caracteres)" data-i18n-placeholder="account.passPlaceholder" autocomplete="current-password" />
           </div>
           <div class="account-auth-actions">
-            <button id="btn-account-submit-auth" class="btn btn-primary" type="button">☁️ Vincular Cuenta</button>
-            <button id="btn-account-play-games" class="btn btn-ghost" type="button">🎮 Google Play Games</button>
+            <button id="btn-account-submit-auth" class="btn btn-primary" type="button" data-i18n="account.btnLink">☁️ Vincular Cuenta</button>
+            <button id="btn-account-play-games" class="btn btn-ghost" type="button" data-i18n="account.btnPlayGames">🎮 Google Play Games</button>
           </div>
         </div>
 
         <!-- Linked Account Actions (visible when linked with Email/OAuth) -->
         <div id="account-linked-box" class="account-section account-linked-box hidden">
-          <p class="account-hint">
+          <p id="account-linked-hint" class="account-hint">
             ✅ Tu progreso está respaldado en tu cuenta <strong id="account-linked-email"></strong>. Cualquier cambio o compra se sincroniza automáticamente al tener conexión.
           </p>
           <div class="account-auth-actions">
-            <button id="btn-account-signout" class="btn btn-ghost" type="button">🚪 Cerrar Sesión (Volver a Invitado)</button>
+            <button id="btn-account-signout" class="btn btn-ghost" type="button" data-i18n="account.signOut">🚪 Cerrar Sesión (Volver a Invitado)</button>
           </div>
         </div>
 
         <!-- Portable Offline Backup Code (Export / Import) -->
         <div class="account-section account-backup-box">
           <div class="account-backup-head">
-            <strong>💾 Respaldo Portátil Offline</strong>
+            <strong data-i18n="account.backupTitle">💾 Respaldo Portátil Offline</strong>
             <div class="account-backup-btns">
-              <button id="btn-account-export" class="btn btn-ghost btn-xs-inline" type="button">📤 Exportar Código</button>
-              <button id="btn-account-import" class="btn btn-ghost btn-xs-inline" type="button">📥 Importar Código</button>
+              <button id="btn-account-export" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.exportCode">📤 Exportar Código</button>
+              <button id="btn-account-import" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.importCode">📥 Importar Código</button>
             </div>
           </div>
-          <textarea id="account-backup-code" class="account-backup-textarea" rows="2" placeholder="Pulsa 'Exportar Código' para copiar tu partida o pega aquí un código AOG2:... para restaurarla sin internet."></textarea>
+          <textarea id="account-backup-code" class="account-backup-textarea" rows="2" placeholder="Pulsa 'Exportar Código' para copiar tu partida o pega aquí un código AOG2:... para restaurarla sin internet." data-i18n-placeholder="account.backupPlaceholder"></textarea>
         </div>
 
         <div class="store-footer">
-          <span id="account-backend-note" class="store-billing-note">Backend: Simulador Local · Configura VITE_SUPABASE_URL para nube real</span>
+          <span id="account-backend-note" class="store-billing-note" data-i18n="account.backendSim">Backend: Simulador Local · Configura VITE_SUPABASE_URL para nube real</span>
         </div>
       </div>
     </div>
@@ -1141,9 +1164,9 @@
     <div id="modal-revive" class="modal-backdrop hidden">
       <div class="modal-card revive-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow revive-eyebrow">💫 SEGUNDA OPORTUNIDAD 💫</span>
-          <h2>¿DESAFIAR A LA MUERTE?</h2>
-          <p class="chest-drop-note">
+          <span class="chest-eyebrow revive-eyebrow" data-i18n="revive.eyebrow">💫 SEGUNDA OPORTUNIDAD 💫</span>
+          <h2 data-i18n="revive.title">¿DESAFIAR A LA MUERTE?</h2>
+          <p class="chest-drop-note" data-i18n-html="revive.desc">
             Revive al instante con <strong>50% de Vida</strong>, <strong>Escudo lleno</strong>, <strong>2.4s de invulnerabilidad</strong> y una <strong>Onda Divina</strong> que repele y aturde a los enemigos.
           </p>
         </div>
@@ -1159,16 +1182,16 @@
 
         <div class="revive-actions">
           <button id="btn-revive-ad" class="btn btn-ad-reward lobby-full-btn" type="button">
-            <span id="revive-ad-text">🎬 Revivir Ahora (Ver Anuncio)</span>
-            <span id="revive-ad-badge" class="cost-chip">1× / Run</span>
+            <span id="revive-ad-text" data-i18n="revive.btnAd">🎬 Revivir Ahora (Ver Anuncio)</span>
+            <span id="revive-ad-badge" class="cost-chip" data-i18n="revive.badgeAd">1× / Run</span>
           </button>
 
           <button id="btn-revive-essence" class="btn btn-upgrade lobby-full-btn hidden" type="button">
-            <span id="revive-essence-text">◈ Revivir Offline con Esencia</span>
+            <span id="revive-essence-text" data-i18n="revive.btnEssence">◈ Revivir Offline con Esencia</span>
             <span id="revive-essence-cost" class="cost-chip">◈ 150</span>
           </button>
 
-          <button id="btn-revive-decline" class="btn btn-ghost lobby-full-btn" type="button">
+          <button id="btn-revive-decline" class="btn btn-ghost lobby-full-btn" type="button" data-i18n="revive.decline">
             Terminar Incursión
           </button>
         </div>
@@ -1178,19 +1201,19 @@
     <!-- PHASE 2 MODAL 4: DEV / WEB INTERACTIVE REWARDED AD SIMULATOR (3 SECONDS) -->
     <div id="modal-ad-simulator" class="modal-backdrop modal-top-layer hidden">
       <div class="modal-card ad-sim-modal">
-        <span class="chest-eyebrow">🎬 ANUNCIO RECOMPENSADO (MODO PRUEBA) 🎬</span>
-        <h2 id="ad-sim-title">Anuncio del Panteón</h2>
+        <span class="chest-eyebrow" data-i18n="adSim.eyebrow">🎬 ANUNCIO RECOMPENSADO (MODO PRUEBA) 🎬</span>
+        <h2 id="ad-sim-title" data-i18n="adSim.defaultTitle">Anuncio del Panteón</h2>
         <div class="ad-sim-banner">
           <div class="ad-sim-icon">🏛✨</div>
-          <p id="ad-sim-reward-text" class="ad-sim-reward-text">Recompensa al finalizar</p>
+          <p id="ad-sim-reward-text" class="ad-sim-reward-text" data-i18n="adSim.defaultReward">Recompensa al finalizar</p>
           <div class="ad-sim-progress-track">
             <div id="ad-sim-progress-fill" class="ad-sim-progress-fill" style="width:0%"></div>
           </div>
           <span id="ad-sim-countdown" class="ad-sim-countdown">Recompensa en 3s...</span>
         </div>
-        <p class="ad-sim-footnote">En Android (Fase 3) aquí se reproduce un anuncio de video voluntario de Google AdMob.</p>
+        <p class="ad-sim-footnote" data-i18n="adSim.footnote">En Android (Fase 3) aquí se reproduce un anuncio de video voluntario de Google AdMob.</p>
         <div class="altar-modal-actions">
-          <button id="btn-ad-sim-cancel" class="btn btn-ghost" type="button">Cancelar (Sin Recompensa)</button>
+          <button id="btn-ad-sim-cancel" class="btn btn-ghost" type="button" data-i18n="adSim.cancel">Cancelar (Sin Recompensa)</button>
         </div>
       </div>
     </div>
@@ -1199,25 +1222,25 @@
     <div id="modal-cloud-conflict" class="modal-backdrop modal-top-layer hidden">
       <div class="modal-card conflict-modal">
         <div class="chest-modal-head">
-          <span class="chest-eyebrow">⚠️ CONFLICTO DE GUARDADO EN LA NUBE ⚠️</span>
-          <h2>ELIGE QUÉ PROGRESO CONSERVAR</h2>
-          <p class="chest-drop-note">
+          <span class="chest-eyebrow" data-i18n="conflict.eyebrow">⚠️ CONFLICTO DE GUARDADO EN LA NUBE ⚠️</span>
+          <h2 data-i18n="conflict.title">ELIGE QUÉ PROGRESO CONSERVAR</h2>
+          <p class="chest-drop-note" data-i18n-html="conflict.desc">
             Detectamos una partida distinta en la nube. <strong>Tus compras permanentes (Pase Sin Anuncios y Dioses comprados) siempre se conservan sin importar qué opción elijas.</strong>
           </p>
         </div>
 
         <div class="conflict-compare-grid">
           <div class="conflict-card">
-            <div class="conflict-card-head">📱 PROGRESO LOCAL (ESTE DISPOSITIVO)</div>
+            <div class="conflict-card-head" data-i18n="conflict.localHead">📱 PROGRESO LOCAL (ESTE DISPOSITIVO)</div>
             <div id="conflict-local-details" class="conflict-details"></div>
-            <button id="btn-conflict-use-local" class="btn btn-secondary lobby-full-btn" type="button">
+            <button id="btn-conflict-use-local" class="btn btn-secondary lobby-full-btn" type="button" data-i18n="conflict.useLocal">
               📱 Conservar Progreso Local
             </button>
           </div>
           <div class="conflict-card cloud">
-            <div class="conflict-card-head">☁️ PROGRESO EN LA NUBE</div>
+            <div class="conflict-card-head" data-i18n="conflict.cloudHead">☁️ PROGRESO EN LA NUBE</div>
             <div id="conflict-cloud-details" class="conflict-details"></div>
-            <button id="btn-conflict-use-cloud" class="btn btn-primary lobby-full-btn" type="button">
+            <button id="btn-conflict-use-cloud" class="btn btn-primary lobby-full-btn" type="button" data-i18n="conflict.useCloud">
               ☁️ Cargar Progreso de la Nube
             </button>
           </div>
@@ -1236,7 +1259,7 @@
       <div class="touch-right-cluster">
         <button id="touch-btn-interact" class="touch-btn touch-interact hidden" type="button">
           <span id="touch-interact-icon" class="touch-interact-icon">👆</span>
-          <span id="touch-interact-text" class="touch-interact-text">USAR</span>
+          <span id="touch-interact-text" class="touch-interact-text" data-i18n="hud.interactUse">USAR</span>
         </button>
 
         <button id="touch-btn-swap" class="touch-btn touch-swap" type="button" aria-label="Cambiar arma">⇄</button>
@@ -1266,18 +1289,18 @@
           <span class="rotate-phone-body">📱</span>
           <span class="rotate-arrow">↻</span>
         </div>
-        <p class="rotate-eyebrow">✦ ASCENSION OF GODS · MODO MÓVIL ✦</p>
-        <h2>Gira tu teléfono a horizontal</h2>
-        <p class="rotate-desc">
+        <p class="rotate-eyebrow" data-i18n="mobile.rotateEyebrow">✦ ASCENSION OF GODS · MODO MÓVIL ✦</p>
+        <h2 data-i18n="mobile.rotateTitle">Gira tu teléfono a horizontal</h2>
+        <p class="rotate-desc" data-i18n-html="mobile.rotateDesc">
           El combate Twin-Stick y el Panteón 3D están diseñados en <strong>modo horizontal</strong> para darte visión completa de la arena y comodidad total para ambos pulgares.
         </p>
-        <button id="btn-mobile-fullscreen" class="btn btn-primary rotate-fs-btn" type="button">
+        <button id="btn-mobile-fullscreen" class="btn btn-primary rotate-fs-btn" type="button" data-i18n="mobile.rotateBtn">
           ⛶ Pantalla Completa Horizontal
         </button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261214b"></script>
+  <script type="module" src="./src/main.js?v=20261214c"></script>
 </body>
 </html>

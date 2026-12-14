@@ -411,6 +411,95 @@ export class SoundEngine {
   }
 
   /**
+   * Minimalist DYLTEC Games 2.2s studio intro cue:
+   * Subtle warm sub-bass ambient pulse followed by a soft digital/metallic high-frequency chime.
+   * Sounds like a silent technological power-on, never a loud explosion.
+   */
+  playBrandIntroCue() {
+    if (this.muted || this.sfxVolume <= 0.01) return false;
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.ctx.state !== 'running') return false;
+
+      const t0 = this.ctx.currentTime + 0.02;
+
+      // 1) Soft Sub-Bass ambient breath / power-on (56 Hz -> 44 Hz)
+      const subOsc = this.ctx.createOscillator();
+      const subFilter = this.ctx.createBiquadFilter();
+      const subGain = this.ctx.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(56, t0);
+      subOsc.frequency.exponentialRampToValueAtTime(44, t0 + 1.05);
+      subFilter.type = 'lowpass';
+      subFilter.frequency.setValueAtTime(160, t0);
+
+      subGain.gain.setValueAtTime(0.0001, t0);
+      subGain.gain.linearRampToValueAtTime(0.22, t0 + 0.09);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.15);
+
+      subOsc.connect(subFilter);
+      subFilter.connect(subGain);
+      subGain.connect(this.sfxGain);
+      subOsc.start(t0);
+      subOsc.stop(t0 + 1.18);
+
+      // Subtle warm harmonic body under-pad (112 Hz)
+      const padOsc = this.ctx.createOscillator();
+      const padGain = this.ctx.createGain();
+      padOsc.type = 'triangle';
+      padOsc.frequency.setValueAtTime(112, t0 + 0.03);
+      padOsc.frequency.exponentialRampToValueAtTime(88, t0 + 0.9);
+      padGain.gain.setValueAtTime(0.0001, t0 + 0.03);
+      padGain.gain.linearRampToValueAtTime(0.045, t0 + 0.14);
+      padGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.96);
+      padOsc.connect(padGain);
+      padGain.connect(subFilter);
+      padOsc.start(t0 + 0.03);
+      padOsc.stop(t0 + 1.0);
+
+      // 2) Delicate crystalline/metallic digital chime (t + 0.46s -> fades smoothly in ~1.05s)
+      const cStart = t0 + 0.46;
+      const partials = [
+        { f: 1318.51, g: 0.058, d: 1.05 }, // E6
+        { f: 1975.53, g: 0.036, d: 0.92 }, // B6
+        { f: 2637.02, g: 0.022, d: 0.72 }, // E7 shimmer
+      ];
+      for (const p of partials) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(p.f, cStart);
+        osc.frequency.exponentialRampToValueAtTime(p.f * 0.997, cStart + p.d);
+        g.gain.setValueAtTime(0.0001, cStart);
+        g.gain.linearRampToValueAtTime(p.g, cStart + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, cStart + p.d);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(cStart);
+        osc.stop(cStart + p.d + 0.04);
+      }
+
+      // Micro-synthetic precision click accent at wordmark settle (t + 0.56s)
+      const clickOsc = this.ctx.createOscillator();
+      const clickGain = this.ctx.createGain();
+      clickOsc.type = 'sine';
+      clickOsc.frequency.setValueAtTime(3200, cStart + 0.10);
+      clickOsc.frequency.exponentialRampToValueAtTime(1600, cStart + 0.16);
+      clickGain.gain.setValueAtTime(0.0001, cStart + 0.10);
+      clickGain.gain.linearRampToValueAtTime(0.024, cStart + 0.108);
+      clickGain.gain.exponentialRampToValueAtTime(0.0001, cStart + 0.17);
+      clickOsc.connect(clickGain);
+      clickGain.connect(this.sfxGain);
+      clickOsc.start(cStart + 0.10);
+      clickOsc.stop(cStart + 0.18);
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Resumes WebAudio when the player returns to the foreground (unless muted).
    */
   resumeFromBackground() {
@@ -420,3 +509,4 @@ export class SoundEngine {
     }
   }
 }
+

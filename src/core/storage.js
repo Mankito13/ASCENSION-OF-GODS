@@ -11,6 +11,7 @@ import {
 import { GOD_IDS } from '../data/gods.js';
 import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
+import { isEnglish, locUnlockTask } from '../i18n/i18n.js';
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
@@ -27,6 +28,7 @@ const DEFAULT_SAVE = {
     muted: false,
     graphicsQuality: 'auto', // 'auto' | 'high' | 'medium' | 'low'
     showFps: false,
+    language: 'auto', // 'auto' | 'es' | 'en' (extensible to future locales)
   },
   unlockedGods: {
     aurelius: true,
@@ -539,6 +541,7 @@ export class SaveManager {
     let progressTarget = 1;
     let steps = [];
 
+    const en = isEnglish();
     if (cfg.taskType === 'free') {
       hasTask = false;
       taskMet = true;
@@ -548,7 +551,9 @@ export class SaveManager {
       steps = [
         {
           done: true,
-          label: 'Sin hazaña previa — despierta su estatua directamente con Esencia Divina.',
+          label: en
+            ? 'No prerequisite feat — awaken this statue directly with Divine Essence.'
+            : 'Sin hazaña previa — despierta su estatua directamente con Esencia Divina.',
         },
       ];
     } else if (cfg.taskType === 'bosses_defeated') {
@@ -559,7 +564,9 @@ export class SaveManager {
       steps = [
         {
           done: taskMet,
-          label: `Derrotar ${progressTarget} Jefes de bioma (${progressCurrent} / ${progressTarget})`,
+          label: en
+            ? `Defeat ${progressTarget} biome Bosses (${progressCurrent} / ${progressTarget})`
+            : `Derrotar ${progressTarget} Jefes de bioma (${progressCurrent} / ${progressTarget})`,
         },
       ];
     } else if (cfg.taskType === 'enemies_slain') {
@@ -570,7 +577,9 @@ export class SaveManager {
       steps = [
         {
           done: taskMet,
-          label: `Eliminar ${progressTarget} enemigos en total (${progressCurrent} / ${progressTarget})`,
+          label: en
+            ? `Slay ${progressTarget} enemies in total (${progressCurrent} / ${progressTarget})`
+            : `Eliminar ${progressTarget} enemigos en total (${progressCurrent} / ${progressTarget})`,
         },
       ];
     } else if (cfg.taskType === 'normal_cleared') {
@@ -581,7 +590,9 @@ export class SaveManager {
       steps = [
         {
           done: taskMet,
-          label: 'Completar 1 Incursión en modo Normal (vencer 3-3)',
+          label: en
+            ? 'Complete 1 Incursion on Normal mode (clear 3-3)'
+            : 'Completar 1 Incursión en modo Normal (vencer 3-3)',
         },
       ];
     } else if (cfg.taskType === 'codex_discovered') {
@@ -593,7 +604,9 @@ export class SaveManager {
       steps = [
         {
           done: taskMet,
-          label: `Descubrir ${progressTarget} armas distintas en el Códice (${progressCurrent} / ${progressTarget})`,
+          label: en
+            ? `Discover ${progressTarget} different weapons in the Codex (${progressCurrent} / ${progressTarget})`
+            : `Descubrir ${progressTarget} armas distintas en el Códice (${progressCurrent} / ${progressTarget})`,
         },
       ];
     } else if (cfg.taskType === 'hard_cleared') {
@@ -604,7 +617,9 @@ export class SaveManager {
       steps = [
         {
           done: taskMet,
-          label: 'Completar 1 Incursión en modo Difícil (vencer 3-3)',
+          label: en
+            ? 'Complete 1 Incursion on Hard mode (clear 3-3)'
+            : 'Completar 1 Incursión en modo Difícil (vencer 3-3)',
         },
       ];
     } else if (cfg.taskType === 'tier4_cleared') {
@@ -614,12 +629,22 @@ export class SaveManager {
       progressCurrent = taskMet ? 1 : 0;
       const tier4Open = this.isTier4Unlocked();
       steps = [
-        { done: Boolean(pr.normalCleared), label: 'Completa la Incursión en modo Normal (3-3)' },
-        { done: Boolean(pr.hardCleared), label: 'Completa la Incursión en modo Difícil (3-3)' },
+        {
+          done: Boolean(pr.normalCleared),
+          label: en ? 'Complete Normal Incursion (3-3)' : 'Completa la Incursión en modo Normal (3-3)',
+        },
+        {
+          done: Boolean(pr.hardCleared),
+          label: en ? 'Complete Hard Incursion (3-3)' : 'Completa la Incursión en modo Difícil (3-3)',
+        },
         {
           done: taskMet,
           label: tier4Open
-            ? 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
+            ? en
+              ? 'Cross the Crucible Rift after 3-3 and defeat Prisma-Alchemos (4-3)'
+              : 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
+            : en
+            ? 'Unlock Tier 4 Biome and defeat Prisma-Alchemos (4-3)'
             : 'Desbloquea el Bioma Tier 4 y vence a Prisma-Alchemos (4-3)',
         },
       ];
@@ -631,7 +656,7 @@ export class SaveManager {
       unlocked,
       cost,
       taskType: cfg.taskType,
-      taskLabel: cfg.taskLabel,
+      taskLabel: locUnlockTask(godId, cfg.taskLabel),
       hasTask,
       taskMet,
       progressCurrent,

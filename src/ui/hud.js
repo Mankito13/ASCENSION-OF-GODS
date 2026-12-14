@@ -5,6 +5,20 @@ import * as THREE from 'three';
 import { RARITY_INFO, ROOM_TYPES, RUN_MODES } from '../core/constants.js';
 import { WEAPON_TYPE_INFO } from '../data/weapons.js';
 import { getBiome } from '../world/biomes.js';
+import {
+  t,
+  isEnglish,
+  getLanguage,
+  locBiome,
+  locBoss,
+  locWeapon,
+  locRarity,
+  locWeaponType,
+  locBlessing,
+  locPet,
+  locTorment,
+  locGod,
+} from '../i18n/i18n.js';
 
 export class HUDManager {
   constructor(game) {
@@ -88,6 +102,17 @@ export class HUDManager {
     this._bindClicks();
   }
 
+  refreshLocalizedUI() {
+    this._lastPetSig = '__init__';
+    this._lastStatusSig = '__init__';
+    this._lastBlessingSig = '__init__';
+    this._lastWeaponPreviewSig = '';
+    if (this.game.player?.blessings) {
+      this._syncBlessings(this.game.player.blessings, true);
+    }
+    this._syncPetChip();
+  }
+
   setMaxFloatingTexts(limit = 24) {
     this.maxActiveFloats = Math.max(8, Math.min(36, Math.round(limit)));
   }
@@ -153,7 +178,7 @@ export class HUDManager {
   }
 
   pulseComboBadge(streak) {
-    this.elComboBadge.textContent = `🔥 ×${streak} RACHA`;
+    this.elComboBadge.textContent = t('hud.streak', { n: streak });
     this.elComboBadge.classList.remove('hidden', 'pop');
     // Force reflow for crisp punch animation
     void this.elComboBadge.offsetWidth;
@@ -246,9 +271,10 @@ export class HUDManager {
     this.elHpTrack.classList.toggle('low-danger', lowDanger);
 
     // Rapid Kill Streak Combo Badge
+    const en = isEnglish();
     if (this.game.comboCount >= 3 && this.game.comboTimer > 0) {
       this.elComboBadge.classList.remove('hidden');
-      this.elComboBadge.textContent = `🔥 ×${this.game.comboCount} RACHA`;
+      this.elComboBadge.textContent = t('hud.streak', { n: this.game.comboCount });
     } else {
       this.elComboBadge.classList.add('hidden');
     }
@@ -278,13 +304,20 @@ export class HUDManager {
     if (!player.godConfig) return;
 
     // Header info
+    const locG = locGod(player.godId) || player.godConfig;
     this.elAvatar.textContent = player.godConfig.icon;
     this.elAvatar.style.background = player.godConfig.accentColor;
     this.elGodName.textContent = player.godConfig.name;
-    this.elGodLv.textContent = player.ascended ? `Nv.${player.level} 👑` : `Nv.${player.level}`;
+    const lvText = t('common.lvShort', { lv: player.level });
+    this.elGodLv.textContent = player.ascended ? `${lvText} 👑` : lvText;
     this.elGodLv.classList.toggle('ascended', Boolean(player.ascended));
     if (this.elGold) this.elGold.textContent = `${runGold}`;
-    this.elDiffBadge.textContent = diffLabel;
+    this.elDiffBadge.textContent =
+      diffLabel === 'DIFÍCIL' || diffLabel === 'Difícil'
+        ? t('common.hardUpper')
+        : diffLabel === 'NORMAL' || diffLabel === 'Normal'
+        ? t('common.normalUpper')
+        : diffLabel;
 
     // HP & Shield discrete hit segments
     this._syncSegments(this.elHpSegs, player.hp, player.maxHp, '_lastMaxHp');
@@ -303,17 +336,17 @@ export class HUDManager {
     this._syncBlessings(player.blessings || []);
 
     // Biome & Level / Tower Floor + Torment Pill
-    const biome = getBiome(this.game.biomeIndex);
+    const biome = locBiome(getBiome(this.game.biomeIndex));
     this.elBiomeName.textContent = biome.shortName;
     if (this.game.runMode === RUN_MODES.TOWER) {
       const cyc = this.game.towerCycle > 0 ? ` C${this.game.towerCycle + 1}` : '';
-      this.elRoomLabel.textContent = `🗼 P${this.game.towerFloor}${cyc}`;
+      this.elRoomLabel.textContent = `🗼 ${en ? 'F' : 'P'}${this.game.towerFloor}${cyc}`;
     } else {
       this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
     }
 
     if (this.game.tormentLevel > 0) {
-      const tDef = this.game.getTormentConfig();
+      const tDef = locTorment(this.game.getTormentConfig());
       this.elTormentPill.textContent = `🔥 T-${tDef.roman}`;
       this.elTormentPill.title = `${tDef.name}: ${tDef.shortDesc}`;
       this.elTormentPill.classList.remove('hidden');
@@ -326,23 +359,33 @@ export class HUDManager {
     if (rType === ROOM_TYPES.CHALLENGE && !dungeon.cleared) {
       const wNum = Math.max(1, roomWave || 1);
       const wTot = Math.max(2, roomTotalWaves || 2);
-      this.elRoomStatus.textContent = `🔒 ⚔ Desafío ${wNum}/${wTot} (${remaining})`;
+      this.elRoomStatus.textContent = en
+        ? `🔒 ⚔ Challenge ${wNum}/${wTot} (${remaining})`
+        : `🔒 ⚔ Desafío ${wNum}/${wTot} (${remaining})`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (rType === ROOM_TYPES.ELITE_TRAP && !dungeon.cleared) {
       const wNum = Math.max(1, roomWave || 1);
       const wTot = Math.max(1, roomTotalWaves || 1);
       this.elRoomStatus.textContent =
-        wTot > 1 ? `🔒 ♛ Élites ${wNum}/${wTot} (${remaining})` : `🔒 ♛ Élites (${remaining})`;
+        wTot > 1
+          ? en
+            ? `🔒 ♛ Elites ${wNum}/${wTot} (${remaining})`
+            : `🔒 ♛ Élites ${wNum}/${wTot} (${remaining})`
+          : en
+          ? `🔒 ♛ Elites (${remaining})`
+          : `🔒 ♛ Élites (${remaining})`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (!dungeon.cleared && !dungeon.isBossRoom && roomTotalWaves > 1) {
       const wNum = Math.max(1, roomWave || 1);
-      this.elRoomStatus.textContent = `🔒 ⚔ Ol.${wNum}/${roomTotalWaves} (${remaining})`;
+      this.elRoomStatus.textContent = en
+        ? `🔒 ⚔ W${wNum}/${roomTotalWaves} (${remaining})`
+        : `🔒 ⚔ Ol.${wNum}/${roomTotalWaves} (${remaining})`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (remaining > 0) {
-      this.elRoomStatus.textContent = dungeon.isBossRoom ? '⚠ JEFE' : `🔒 ⚔ ${remaining}`;
+      this.elRoomStatus.textContent = dungeon.isBossRoom ? (en ? '⚠ BOSS' : '⚠ JEFE') : `🔒 ⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
     } else if (dungeon.tier4Portal && dungeon.tier4Portal.active) {
-      this.elRoomStatus.textContent = '✨ 2 Portales';
+      this.elRoomStatus.textContent = en ? '✨ 2 Portals' : '✨ 2 Portales';
       this.elRoomStatus.classList.add('cleared');
     } else if (dungeon.portal && dungeon.portal.active) {
       this.elRoomStatus.textContent = '✦ Portal';
@@ -350,30 +393,43 @@ export class HUDManager {
     } else {
       this.elRoomStatus.textContent =
         rType === ROOM_TYPES.TREASURE
-          ? '★ Tesoro'
+          ? en
+            ? '★ Treasure'
+            : '★ Tesoro'
           : rType === ROOM_TYPES.SHOP
-          ? '★ Mercader'
+          ? en
+            ? '★ Merchant'
+            : '★ Mercader'
           : rType === ROOM_TYPES.ALTAR
           ? '♦ Altar'
           : rType === ROOM_TYPES.CHALLENGE
-          ? '✓ Desafío'
+          ? en
+            ? '✓ Challenge'
+            : '✓ Desafío'
           : rType === ROOM_TYPES.ELITE_TRAP
-          ? '✓ Élites'
+          ? en
+            ? '✓ Elites'
+            : '✓ Élites'
           : rType === ROOM_TYPES.MANA_ROOM
-          ? '✦ Maná'
+          ? en
+            ? '✦ Mana'
+            : '✦ Maná'
           : rType === ROOM_TYPES.GOLD_ROOM
-          ? '🪙 Oro'
-          : '✓ Libre';
+          ? en
+            ? '🪙 Gold'
+            : '🪙 Oro'
+          : t('hud.roomClear');
       this.elRoomStatus.classList.add('cleared');
     }
 
     // Boss HP Bar
     if (boss && boss.alive) {
       this.elBossBar.classList.remove('hidden');
-      this.elBossName.textContent = boss.def.name;
-      const roman = boss.phase === 1 ? 'FASE I' : boss.phase === 2 ? 'FASE II' : 'FASE III';
+      this.elBossName.textContent = locBoss(boss.def.name);
+      const phaseNum = boss.phase === 1 ? 'I' : boss.phase === 2 ? 'II' : 'III';
+      const roman = t('hud.phase', { roman: phaseNum });
       this.elBossPhase.textContent = boss.def.isMiniboss
-        ? `MINIJEFE · ${roman}`
+        ? `${en ? 'MINIBOSS' : 'MINIJEFE'} · ${roman}`
         : boss.def.isTier4FinalBoss
         ? `TIER 4 · ${roman}`
         : roman;
@@ -406,25 +462,32 @@ export class HUDManager {
       const elMana = document.getElementById(`hud-w${i}-mana`);
 
       if (weapon) {
-        elName.textContent = weapon.name;
+        const locW = locWeapon(weapon);
+        elName.textContent = locW.name;
         const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
         elRarity.style.background = rInfo.color;
         if (cd > 0.05 && maxCd >= 0.4) {
-          const costPart = notEnoughMana ? '👊 Golpe' : weapon.manaCost === 0 ? 'Gratis' : `${weapon.manaCost} ✦`;
+          const costPart = notEnoughMana
+            ? en
+              ? '👊 Punch'
+              : '👊 Golpe'
+            : weapon.manaCost === 0
+            ? t('common.free')
+            : `${weapon.manaCost} ✦`;
           elMana.textContent = `${costPart} · ⏳ ${cd.toFixed(1)}s`;
           elMana.className = notEnoughMana ? 'mana-chip nomana' : 'mana-chip cooling';
         } else if (notEnoughMana) {
-          elMana.textContent = 'Sin Maná · 👊 Golpe';
+          elMana.textContent = en ? 'No Mana · 👊 Punch' : 'Sin Maná · 👊 Golpe';
           elMana.className = 'mana-chip nomana';
         } else if (weapon.manaCost === 0) {
-          elMana.textContent = 'Gratis';
+          elMana.textContent = t('common.free');
           elMana.className = 'mana-chip free';
         } else {
           elMana.textContent = `${weapon.manaCost} ✦`;
           elMana.className = 'mana-chip';
         }
       } else {
-        elName.textContent = 'Vacía';
+        elName.textContent = t('common.empty');
         elRarity.style.background = 'rgba(255,255,255,0.14)';
         elMana.textContent = '—';
         elMana.className = 'mana-chip';
@@ -432,8 +495,8 @@ export class HUDManager {
     }
 
     // Divine Ability Indicator (Ready / Cooldown Seconds / Mana Cost)
-    const ab = player.godConfig.ability;
-    let abIcon = ab.icon;
+    const ab = locG.ability || player.godConfig.ability;
+    let abIcon = player.godConfig.ability.icon;
     let abName = ab.name;
     let extraSuffix = '';
     let isDualIcon = false;
@@ -441,12 +504,19 @@ export class HUDManager {
       const cloneCount = this.game.combat.getActiveCloneCount();
       if (cloneCount > 0) extraSuffix = ` · 👥×${cloneCount}`;
     } else if (player.godId === 'alchemion') {
-      const elMap = {
-        fire: { icon: '🔥', label: 'Fuego' },
-        ice: { icon: '❄️', label: 'Hielo' },
-        poison: { icon: '☠️', label: 'Veneno' },
-        thunder: { icon: '⚡', label: 'Trueno' },
-      };
+      const elMap = en
+        ? {
+            fire: { icon: '🔥', label: 'Fire' },
+            ice: { icon: '❄️', label: 'Ice' },
+            poison: { icon: '☠️', label: 'Poison' },
+            thunder: { icon: '⚡', label: 'Thunder' },
+          }
+        : {
+            fire: { icon: '🔥', label: 'Fuego' },
+            ice: { icon: '❄️', label: 'Hielo' },
+            poison: { icon: '☠️', label: 'Veneno' },
+            thunder: { icon: '⚡', label: 'Trueno' },
+          };
       const m1 = elMap[player.alchemionNextRune] || elMap.fire;
       if ((player.godConfig?.stats?.runeCount || 1) >= 2) {
         const m2 = elMap[player.alchemionNextRune2] || elMap.ice;
@@ -455,7 +525,7 @@ export class HUDManager {
         isDualIcon = true;
       } else {
         abIcon = m1.icon;
-        abName = `Runa: ${m1.label}`;
+        abName = en ? `Rune: ${m1.label}` : `Runa: ${m1.label}`;
       }
       const runeCount = this.game.combat.getActiveAlchemionRuneCount ? this.game.combat.getActiveAlchemionRuneCount() : 0;
       if (runeCount > 0) extraSuffix = ` · ⚗️×${runeCount}`;
@@ -471,7 +541,7 @@ export class HUDManager {
     this.elAbilityIcon.textContent = abIcon;
     this.elAbilityName.textContent = abName;
     const onCd = player.abilityCooldown > 0;
-    const enoughMana = player.mana >= ab.manaCost;
+    const enoughMana = player.mana >= player.godConfig.ability.manaCost;
 
     const isAimingAbility = Boolean((player.alchemionAimHolding || player.hefaestionAimHolding) && !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('ready', !onCd && enoughMana);
@@ -479,19 +549,20 @@ export class HUDManager {
     this.elAbilityBtn.classList.toggle('cooldown', onCd);
     this.elAbilityBtn.classList.toggle('nomana', !onCd && !enoughMana);
 
+    const manaCost = player.godConfig.ability.manaCost;
     if (onCd) {
       const ratio = player.abilityCooldown / player.abilityMaxCooldown;
       this.elAbilityMask.style.transform = `scaleY(${Math.max(0, Math.min(1, ratio))})`;
       this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s${extraSuffix}`;
     } else if (!enoughMana) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `Sin Maná (${ab.manaCost}✦)${extraSuffix}`;
+      this.elAbilityState.textContent = `${t('hud.abilityNoMana', { mana: manaCost })}${extraSuffix}`;
     } else if (isAimingAbility) {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `🎯 APUNTANDO`;
+      this.elAbilityState.textContent = en ? '🎯 AIMING' : '🎯 APUNTANDO';
     } else {
       this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `LISTA · ${ab.manaCost} ✦${extraSuffix}`;
+      this.elAbilityState.textContent = `${t('hud.abilityReady', { mana: manaCost })}${extraSuffix}`;
     }
 
     // Interact prompt + Compact non-blocking bottom Weapon Summary Card
@@ -554,8 +625,8 @@ export class HUDManager {
   _syncWeaponPreview(previewInfo, player) {
     if (!this.elWeaponPreview) this._ensureWeaponPreviewDom();
     if (!this.elWeaponPreview) return;
-    const w = previewInfo?.weapon || null;
-    if (!w) {
+    const rawW = previewInfo?.weapon || null;
+    if (!rawW) {
       if (this._lastWeaponPreviewSig !== '') {
         this._lastWeaponPreviewSig = '';
         this.elWeaponPreview.classList.add('hidden');
@@ -564,19 +635,23 @@ export class HUDManager {
       return;
     }
 
-    const held = player.getActiveWeapon();
+    const lang = getLanguage();
+    const en = isEnglish();
+    const w = locWeapon(rawW);
+    const heldRaw = player.getActiveWeapon();
+    const held = heldRaw ? locWeapon(heldRaw) : null;
     const emptySlot = !player.weapons[0] ? 0 : !player.weapons[1] ? 1 : -1;
     const critBonus = player.getCritBonus ? player.getCritBonus() : player.godConfig?.stats?.critBonus || 0;
     const source = previewInfo.source || 'ground';
     const cost = previewInfo.cost || 0;
     const canBuy = Boolean(previewInfo.canBuy);
 
-    const sig = `${w.id}|${w.type}|${w.rarity}|${w.damage}|${w.fireRate}|${w.manaCost}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
+    const sig = `${lang}|${w.id}|${w.type}|${w.rarity}|${w.damage}|${w.fireRate}|${w.manaCost}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
     if (sig === this._lastWeaponPreviewSig) return;
     this._lastWeaponPreviewSig = sig;
 
-    const rInfo = RARITY_INFO[w.rarity] || RARITY_INFO.common;
-    const tInfo = WEAPON_TYPE_INFO[w.type] || { label: 'Arma', icon: '⚔' };
+    const rInfo = locRarity(w.rarity || 'common');
+    const tInfo = locWeaponType(w.type);
     this.elWpRarityBar.style.background = rInfo.color;
     this.elWpName.textContent = w.name;
     this.elWpRarity.textContent = rInfo.label;
@@ -587,16 +662,28 @@ export class HUDManager {
     }
 
     if (source === 'shop') {
-      this.elWpContext.textContent = canBuy ? `🪙 ${cost} · Mercader` : `Falta 🪙 ${cost}`;
+      this.elWpContext.textContent = canBuy
+        ? en
+          ? `🪙 ${cost} · Merchant`
+          : `🪙 ${cost} · Mercader`
+        : en
+        ? `Need 🪙 ${cost}`
+        : `Falta 🪙 ${cost}`;
       this.elWpContext.className = `wp-context-chip ${canBuy ? 'swap' : 'shop-no'}`;
     } else if (source === 'lobby_shop') {
-      this.elWpContext.textContent = canBuy ? `◈ ${cost} · Mercader` : `Falta ◈ ${cost}`;
+      this.elWpContext.textContent = canBuy
+        ? en
+          ? `◈ ${cost} · Merchant`
+          : `◈ ${cost} · Mercader`
+        : en
+        ? `Need ◈ ${cost}`
+        : `Falta ◈ ${cost}`;
       this.elWpContext.className = `wp-context-chip ${canBuy ? 'swap' : 'shop-no'}`;
     } else if (emptySlot !== -1) {
-      this.elWpContext.textContent = `+ Mano ${emptySlot + 1} libre`;
+      this.elWpContext.textContent = en ? `+ Free Hand ${emptySlot + 1}` : `+ Mano ${emptySlot + 1} libre`;
       this.elWpContext.className = 'wp-context-chip free';
     } else {
-      this.elWpContext.textContent = `⇄ vs. ${held ? held.name : 'En mano'}`;
+      this.elWpContext.textContent = `⇄ vs. ${held ? held.name : en ? 'In hand' : 'En mano'}`;
       this.elWpContext.className = 'wp-context-chip swap';
     }
 
@@ -630,14 +717,14 @@ export class HUDManager {
     const hKb = held ? getKbMeters(held) : wKb;
     const kbChip =
       wKb > 0
-        ? `<span class="wp-stat-chip"><span class="wp-stat-k">💨 Empuje</span> ${wKb.toFixed(1)}m${fmtDelta(wKb, hKb)}</span>`
+        ? `<span class="wp-stat-chip"><span class="wp-stat-k">${t('hud.statKnockback')}</span> ${wKb.toFixed(1)}m${fmtDelta(wKb, hKb)}</span>`
         : '';
 
     this.elWpStats.innerHTML = `
-      <span class="wp-stat-chip"><span class="wp-stat-k">⚔ Daño</span> ${dmgLabel}${fmtDelta(wDmgTotal, hDmgTotal)}</span>
-      <span class="wp-stat-chip"><span class="wp-stat-k">⚡ Cad.</span> ${w.fireRate.toFixed(2)}/s (${delayLabel}s)${fmtDelta(w.fireRate, held?.fireRate)}</span>
-      <span class="wp-stat-chip"><span class="wp-stat-k">✦ Maná</span> ${manaLabel}${fmtDelta(w.manaCost, held?.manaCost, true)}</span>
-      <span class="wp-stat-chip"><span class="wp-stat-k">🎯 Crít.</span> ${critPct}%${fmtDelta(w.critChance || 0, held?.critChance || 0)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">${t('hud.statDmg')}</span> ${dmgLabel}${fmtDelta(wDmgTotal, hDmgTotal)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">${en ? '⚡ Rate' : '⚡ Cad.'}</span> ${w.fireRate.toFixed(2)}/s (${delayLabel}s)${fmtDelta(w.fireRate, held?.fireRate)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">${t('hud.statMana')}</span> ${manaLabel}${fmtDelta(w.manaCost, held?.manaCost, true)}</span>
+      <span class="wp-stat-chip"><span class="wp-stat-k">${en ? '🎯 Crit' : '🎯 Crít.'}</span> ${critPct}%${fmtDelta(w.critChance || 0, held?.critChance || 0)}</span>
       ${kbChip}
     `;
 
@@ -667,46 +754,47 @@ export class HUDManager {
 
   _syncStatuses(player) {
     if (!this.elStatusStrip) return;
+    const en = isEnglish();
     const chips = [];
 
     if ((player.burnTimer || 0) > 0) {
       chips.push({
         cls: 'status-burn',
-        label: `🔥 Quemado ${player.burnTimer.toFixed(1)}s`,
-        title: 'Quemadura: -1 golpe cada 1.5s (Escudo → Vida)',
+        label: `${en ? '🔥 Burned' : '🔥 Quemado'} ${player.burnTimer.toFixed(1)}s`,
+        title: en ? 'Burn: -1 hit every 1.5s (Shield → Health)' : 'Quemadura: -1 golpe cada 1.5s (Escudo → Vida)',
       });
     }
     if ((player.freezeTimer || 0) > 0) {
       chips.push({
         cls: 'status-freeze',
-        label: `🧊 CONGELADO ${player.freezeTimer.toFixed(1)}s`,
-        title: 'Congelado: no puedes moverte ni atacar, pero sigues recibiendo daño',
+        label: `${en ? '🧊 FROZEN' : '🧊 CONGELADO'} ${player.freezeTimer.toFixed(1)}s`,
+        title: en ? 'Frozen: unable to move or attack while still taking damage' : 'Congelado: no puedes moverte ni atacar, pero sigues recibiendo daño',
       });
     } else if ((player.frostStacks || 0) > 0) {
       chips.push({
         cls: 'status-frost',
-        label: `❄️ Escarcha ${player.frostStacks}/3`,
-        title: 'Escarcha: ralentizado (3 impactos te congelan)',
+        label: `${en ? '❄️ Frost' : '❄️ Escarcha'} ${player.frostStacks}/3`,
+        title: en ? 'Frost: slowed (3 hits freeze you)' : 'Escarcha: ralentizado (3 impactos te congelan)',
       });
     }
     if ((player.poisonTimer || 0) > 0) {
       chips.push({
         cls: 'status-poison',
-        label: `☠️ Veneno ${player.poisonTimer.toFixed(1)}s · Fuego Amigo`,
-        title: 'Envenenamiento: drena Escudo cada 1.8s y tus ataques pueden dañar aliados/clones',
+        label: `${en ? '☠️ Poison' : '☠️ Veneno'} ${player.poisonTimer.toFixed(1)}s · ${en ? 'Friendly Fire' : 'Fuego Amigo'}`,
+        title: en ? 'Poison: drains Shield every 1.8s and your attacks can hit allies/clones' : 'Envenenamiento: drena Escudo cada 1.8s y tus ataques pueden dañar aliados/clones',
       });
     }
     if ((player.rootTimer || 0) > 0) {
       chips.push({
         cls: 'status-root',
-        label: `⚡ ROOTEADO ${player.rootTimer.toFixed(1)}s`,
-        title: 'Rooteado: movimiento bloqueado, pero aún puedes apuntar y disparar',
+        label: `${en ? '⚡ ROOTED' : '⚡ ROOTEADO'} ${player.rootTimer.toFixed(1)}s`,
+        title: en ? 'Rooted: movement locked, but you can still aim and fire' : 'Rooteado: movimiento bloqueado, pero aún puedes apuntar y disparar',
       });
     } else if ((player.shockStacks || 0) > 0) {
       chips.push({
         cls: 'status-shock',
-        label: `⚡ Carga ${player.shockStacks}/4`,
-        title: 'Carga Eléctrica: 4 impactos te rootean en el sitio',
+        label: `${en ? '⚡ Charge' : '⚡ Carga'} ${player.shockStacks}/4`,
+        title: en ? 'Electric Charge: 4 hits root you in place' : 'Carga Eléctrica: 4 impactos te rootean en el sitio',
       });
     }
 
@@ -728,7 +816,9 @@ export class HUDManager {
 
   _syncBlessings(blessings, force = false) {
     const phoenixUsed = Boolean(this.game.player?.phoenixUsed);
-    const sig = blessings.map((b) => `${b.id}:${b.id === 'phoenix_aegis' && phoenixUsed ? 'u' : 'a'}`).join(',');
+    const lang = getLanguage();
+    const en = isEnglish();
+    const sig = `${lang}|${blessings.map((b) => `${b.id}:${b.id === 'phoenix_aegis' && phoenixUsed ? 'u' : 'a'}`).join(',')}`;
     if (!force && sig === this._lastBlessingSig) return;
     this._lastBlessingSig = sig;
 
@@ -740,9 +830,11 @@ export class HUDManager {
 
     this.elBlessingsStrip.classList.remove('hidden');
     this.elBlessingsStrip.innerHTML = blessings
-      .map((b) => {
+      .map((rawB) => {
+        const b = locBlessing(rawB);
         const isUsed = b.id === 'phoenix_aegis' && phoenixUsed;
-        const tip = isUsed ? `${b.name} (Usado) — ${b.desc}` : `${b.name} — ${b.desc}`;
+        const usedTag = en ? 'Used' : 'Usado';
+        const tip = isUsed ? `${b.name} (${usedTag}) — ${b.desc}` : `${b.name} — ${b.desc}`;
         return `
       <div class="hud-blessing-chip rarity-chip-${b.rarity}${isUsed ? ' used' : ''}" title="${tip}">
         <span class="hud-blessing-dot" style="background:${b.accentColor}"></span>
@@ -902,21 +994,24 @@ export class HUDManager {
       return;
     }
 
-    const sig = `${pet.petId}_${pet.hp}_${pet.maxHp}_${pet.resting ? 1 : 0}_${pet.treeAwakened ? 1 : 0}`;
+    const lang = getLanguage();
+    const en = isEnglish();
+    const sig = `${lang}_${pet.petId}_${pet.hp}_${pet.maxHp}_${pet.resting ? 1 : 0}_${pet.treeAwakened ? 1 : 0}`;
     if (sig === this._lastPetSig) return;
     this._lastPetSig = sig;
 
+    const def = locPet(pet.petId) || pet.def;
     this.elPetChip.classList.remove('hidden');
     this.elPetChip.classList.toggle('resting', pet.resting);
     if (pet.resting) {
       this.elPetChip.innerHTML = `
-        <span>${pet.def.restIcon} ${pet.def.name}</span>
-        <span class="hud-pet-rest-tag">Descansando · Próx. sala</span>
+        <span>${def.restIcon} ${def.name}</span>
+        <span class="hud-pet-rest-tag">${en ? 'Resting · Next room' : 'Descansando · Próx. sala'}</span>
       `;
     } else {
       const hearts = '♥'.repeat(Math.max(0, pet.hp)) + '♡'.repeat(Math.max(0, pet.maxHp - pet.hp));
       this.elPetChip.innerHTML = `
-        <span>${pet.def.icon} ${pet.def.name}${pet.treeAwakened ? ' 🌳' : ''}</span>
+        <span>${def.icon} ${def.name}${pet.treeAwakened ? ' 🌳' : ''}</span>
         <span class="hud-pet-hp">${hearts}</span>
       `;
     }

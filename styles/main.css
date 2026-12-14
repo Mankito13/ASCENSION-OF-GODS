@@ -5587,3 +5587,329 @@ body.is-mobile .hud-announcement.shifted {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== LOCALIZATION SWITCHER & STUDIO MARK ==================== */
+
+.title-top-corner {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(15, 31, 38, 0.88);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 rgba(14, 28, 34, 0.72);
+}
+
+.lang-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.lang-btn:hover {
+  color: var(--cream);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lang-btn.active {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.title-studio-mark {
+  position: absolute;
+  bottom: 14px;
+  right: 20px;
+  z-index: 4;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: rgba(214, 224, 236, 0.52);
+  pointer-events: none;
+  user-select: none;
+}
+
+.btn-replay-intro {
+  border-color: rgba(160, 170, 184, 0.45);
+  color: #dce4ee;
+  font-size: 0.84rem;
+}
+
+.btn-replay-intro:hover {
+  border-color: rgba(255, 255, 255, 0.75);
+  color: #ffffff;
+}
+
+@media (max-width: 720px), (max-height: 480px) {
+  .title-top-corner {
+    top: 10px;
+    right: 12px;
+  }
+  .lang-btn {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+  .title-studio-mark {
+    bottom: 8px;
+    right: 12px;
+    font-size: 0.58rem;
+  }
+}
+
+/* ==================== DYLTEC GAMES MINIMALIST 2.2s STUDIO INTRO ==================== */
+/* Strictly non-skippable studio splash supporting both Dark (#0B0E14) & Light Monochrome themes */
+
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  opacity: 1;
+  overflow: hidden;
+}
+
+.brand-intro.hidden {
+  display: none !important;
+  pointer-events: none;
+}
+
+.brand-intro.theme-dark {
+  background: radial-gradient(circle at 50% 46%, #131822 0%, #0B0E14 62%, #05070B 100%);
+  color: #FFFFFF;
+}
+
+.brand-intro.theme-light {
+  background: radial-gradient(circle at 50% 46%, #FFFFFF 0%, #F4F6F8 64%, #E8EDF2 100%);
+  color: #0B0E14;
+}
+
+.brand-intro.playing {
+  animation: dyltecOverlayLifecycle 2.2s linear forwards;
+}
+
+.dyltec-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+}
+
+.dyltec-emblem-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.93);
+  filter: blur(2.5px);
+}
+
+.brand-intro.playing .dyltec-emblem-wrap {
+  animation: dyltecEmblemAppear 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.02s forwards;
+}
+
+.dyltec-emblem-svg {
+  width: clamp(128px, 21vw, 176px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.55));
+}
+
+.brand-intro.theme-light .dyltec-emblem-svg {
+  filter: drop-shadow(0 8px 20px rgba(11, 14, 20, 0.12));
+}
+
+/* Phase 1 (0.0s – 0.6s): Precision vector angular stroke-draw */
+.dt-path-draw {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-dasharray: 102;
+  stroke-dashoffset: 102;
+  opacity: 0.95;
+}
+
+.brand-intro.theme-light .dt-path-draw {
+  stroke: rgba(11, 14, 20, 0.92);
+}
+
+.brand-intro.playing .dt-path-draw {
+  animation:
+    dyltecStrokeDraw 0.62s cubic-bezier(0.35, 0, 0.2, 1) 0.04s forwards,
+    dyltecStrokeFade 0.32s ease-out 0.62s forwards;
+}
+
+/* Solid titanium / monochrome fill settling cleanly at 0.36s – 0.82s */
+.dt-fill-layer {
+  opacity: 0;
+}
+
+.brand-intro.theme-light .dt-body-d,
+.brand-intro.theme-light .dt-body-t {
+  fill: #0B0E14;
+}
+
+.brand-intro.playing .dt-fill-layer {
+  animation: dyltecFillSettle 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards;
+}
+
+/* Phase 3 (1.2s – 1.8s): Micro-reflection specular sweep + whisper-subtle edge glint */
+.dt-rim-glint {
+  opacity: 0;
+}
+
+.brand-intro.theme-light .dt-rim-cyan,
+.brand-intro.theme-light .dt-rim-amber {
+  stroke: #4E5B6E;
+}
+
+.brand-intro.playing .dt-rim-glint {
+  animation: dyltecRimGlint 0.64s ease-in-out 1.18s forwards;
+}
+
+.dt-sheen-bar {
+  opacity: 0;
+  transform: translateX(0px) skewX(-18deg);
+}
+
+.brand-intro.playing .dt-sheen-bar {
+  animation: dyltecSheenSweep 0.62s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1.18s forwards;
+}
+
+/* Phase 2 (0.6s – 1.5s): Crisp geometric wordmark rising cleanly */
+.dyltec-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(12px);
+  font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+}
+
+.brand-intro.playing .dyltec-wordmark {
+  animation: dyltecWordmarkRise 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.58s forwards;
+}
+
+.dyltec-brand-name {
+  font-size: clamp(1.38rem, 3vw, 1.95rem);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  line-height: 1;
+  color: #FFFFFF;
+}
+
+.dyltec-brand-sub {
+  font-size: clamp(0.68rem, 1.3vw, 0.84rem);
+  font-weight: 500;
+  letter-spacing: 0.54em;
+  text-indent: 0.54em;
+  line-height: 1;
+  color: #A0AAB8;
+}
+
+.brand-intro.theme-light .dyltec-brand-name {
+  color: #0B0E14;
+}
+
+.brand-intro.theme-light .dyltec-brand-sub {
+  color: #5A6577;
+}
+
+@keyframes dyltecOverlayLifecycle {
+  0% { opacity: 1; }
+  81.8% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes dyltecEmblemAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.93);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes dyltecStrokeDraw {
+  0% { stroke-dashoffset: 102; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes dyltecStrokeFade {
+  0% { opacity: 0.95; }
+  100% { opacity: 0.14; }
+}
+
+@keyframes dyltecFillSettle {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes dyltecWordmarkRise {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dyltecRimGlint {
+  0% { opacity: 0; }
+  42% { opacity: 0.52; }
+  100% { opacity: 0; }
+}
+
+@keyframes dyltecSheenSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(0px) skewX(-18deg);
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(430px) skewX(-18deg);
+  }
+}
+

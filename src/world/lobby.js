@@ -54,6 +54,7 @@ import {
   INK_HEX,
 } from '../entities/models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from '../entities/statusEffects.js';
+import { t, getLanguage, locLobbySign, locRarity, locPet } from '../i18n/i18n.js';
 
 // Thematic dispersed spots for the 4 Mythic Companion Pets inside the West Pet Garden Island
 export const LOBBY_PET_SPOTS = {
@@ -240,7 +241,7 @@ function createGalleryFloorTexture() {
   return tex;
 }
 
-function createLobbySignSprite(text, accentColor = '#f2c14e') {
+function createLobbySignTexture(text, accentColor = '#f2c14e') {
   const c = document.createElement('canvas');
   c.width = 420;
   c.height = 76;
@@ -264,11 +265,24 @@ function createLobbySignSprite(text, accentColor = '#f2c14e') {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLobbySignSprite(text, accentColor = '#f2c14e') {
+  const tex = createLobbySignTexture(text, accentColor);
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(3.9, 0.71, 1);
   sprite.renderOrder = 10;
   return sprite;
+}
+
+function updateLobbySignSprite(sprite, text, accentColor = '#f2c14e') {
+  if (!sprite?.material) return;
+  const oldTex = sprite.material.map;
+  sprite.material.map = createLobbySignTexture(text, accentColor);
+  sprite.material.needsUpdate = true;
+  if (oldTex && oldTex.dispose) oldTex.dispose();
 }
 
 /**
@@ -559,6 +573,7 @@ export class PantheonLobby {
     this.colliders = [];
     this.godNpcs = new Map(); // godId -> { id, group, model, spot, hoverRing, hitMesh, key }
     this.petNpcs = new Map(); // petId -> { id, group, model, spot, stateKey, locked, equipped, phase }
+    this.localizedSigns = []; // [{ sprite, key, accent }] for live ES <-> EN 3D sign updates
     this.raycastMeshes = [];
     this.hoveredGodId = null;
     this.focusedGodId = null;
@@ -901,13 +916,37 @@ export class PantheonLobby {
     });
   }
 
+  _makeStationSign(key, accentColor) {
+    const sprite = createLobbySignSprite(locLobbySign(key), accentColor);
+    this.localizedSigns.push({ sprite, key, accent: accentColor });
+    return sprite;
+  }
+
+  refreshLocalizedSigns(save = null) {
+    for (const entry of this.localizedSigns) {
+      updateLobbySignSprite(entry.sprite, locLobbySign(entry.key), entry.accent);
+    }
+    for (const ware of this.merchantWares || []) {
+      if (!ware.sign) continue;
+      if (ware.sold) {
+        updateLobbySignSprite(ware.sign, locLobbySign('sold'), '#9aa4b2');
+      } else {
+        const rInfo = locRarity(ware.weapon?.rarity || 'common');
+        updateLobbySignSprite(ware.sign, `◈ ${ware.cost} · ${rInfo.label}`, rInfo.color);
+      }
+    }
+    if (save) {
+      this.syncAllPets(save);
+    }
+  }
+
   _buildStations() {
     // 1) Grand Campaign Ascension Portal (North Center)
     const portal = createPortalMesh('default');
     portal.position.set(this.campaignPortalPos.x, 0.04, this.campaignPortalPos.z);
     portal.scale.setScalar(1.16);
     this.group.add(portal);
-    const pSign = createLobbySignSprite('⛩ INCURSIÓN', '#4ff0b8');
+    const pSign = this._makeStationSign('campaign', '#4ff0b8');
     pSign.position.set(this.campaignPortalPos.x, 3.85, this.campaignPortalPos.z);
     this.group.add(pSign);
     this.campaignPortal = { mesh: portal, sign: pSign, x: this.campaignPortalPos.x, z: this.campaignPortalPos.z };
@@ -916,7 +955,7 @@ export class PantheonLobby {
     const diffPed = createDifficultyPedestalMesh('normal', 0);
     diffPed.position.set(this.difficultyPedestalPos.x, 0.03, this.difficultyPedestalPos.z);
     this.group.add(diffPed);
-    const dSign = createLobbySignSprite('🔥 DIFICULTAD', '#ffaa2b');
+    const dSign = this._makeStationSign('difficulty', '#ffaa2b');
     dSign.position.set(this.difficultyPedestalPos.x, 3.35, this.difficultyPedestalPos.z);
     this.group.add(dSign);
     this.difficultyPedestal = {
@@ -931,7 +970,7 @@ export class PantheonLobby {
     this.towerObeliskAnchor = new THREE.Group();
     this.towerObeliskAnchor.position.set(this.towerObeliskPos.x, 0.03, this.towerObeliskPos.z);
     this.group.add(this.towerObeliskAnchor);
-    const tSign = createLobbySignSprite('🗼 TORRE INFINITA', '#c77dff');
+    const tSign = this._makeStationSign('tower', '#c77dff');
     tSign.position.set(this.towerObeliskPos.x, 4.15, this.towerObeliskPos.z);
     this.group.add(tSign);
     this.towerSign = tSign;
@@ -942,7 +981,7 @@ export class PantheonLobby {
     forger.position.set(this.forgerPos.x, 0.03, this.forgerPos.z);
     forger.rotation.y = 0.52;
     this.group.add(forger);
-    const fSign = createLobbySignSprite('🔨 FORJADOR SUPREMO', '#ffb703');
+    const fSign = this._makeStationSign('forger', '#ffb703');
     fSign.position.set(this.forgerPos.x, 3.65, this.forgerPos.z);
     this.group.add(fSign);
 
@@ -975,7 +1014,7 @@ export class PantheonLobby {
     this.prayerStatueAnchor.position.set(this.prayerStatuePos.x, 0.03, this.prayerStatuePos.z);
     this.prayerStatueAnchor.rotation.y = 1.25;
     this.group.add(this.prayerStatueAnchor);
-    const sSign = createLobbySignSprite('🗿 ESTATUA PLEGARIA', '#63e6be');
+    const sSign = this._makeStationSign('prayer', '#63e6be');
     sSign.position.set(this.prayerStatuePos.x, 4.15, this.prayerStatuePos.z);
     this.group.add(sSign);
     this.prayerSign = sSign;
@@ -986,7 +1025,7 @@ export class PantheonLobby {
     board.position.set(this.boardPos.x, 0.03, this.boardPos.z);
     board.rotation.y = -0.22;
     this.group.add(board);
-    const bSign = createLobbySignSprite('📜 CRÓNICAS', '#f2c14e');
+    const bSign = this._makeStationSign('chronicles', '#f2c14e');
     bSign.position.set(this.boardPos.x, 3.65, this.boardPos.z);
     this.group.add(bSign);
     this.pantheonBoard = { mesh: board, sign: bSign, x: this.boardPos.x, z: this.boardPos.z };
@@ -997,7 +1036,7 @@ export class PantheonLobby {
     bazaar.position.set(this.storeStallPos.x, 0.03, this.storeStallPos.z);
     bazaar.rotation.y = -0.58;
     this.group.add(bazaar);
-    const storeSign = createLobbySignSprite('🛒 BAZAR DEL PANTEÓN', '#ffd15c');
+    const storeSign = this._makeStationSign('bazaar', '#ffd15c');
     storeSign.position.set(this.storeStallPos.x, 3.95, this.storeStallPos.z);
     this.group.add(storeSign);
     const storeHitBox = new THREE.Mesh(
@@ -1046,7 +1085,7 @@ export class PantheonLobby {
     archW.rotation.y = Math.PI / 2;
     if (archW.userData?.veil) archW.userData.veil.visible = false; // Open passage into the Pet Garden!
     this.group.add(archW);
-    const wSign = createLobbySignSprite('🌿 JARDÍN MASCOTAS', '#52f29b');
+    const wSign = this._makeStationSign('garden', '#52f29b');
     wSign.position.set(this.gardenArchPos.x + 0.4, 4.45, this.gardenArchPos.z);
     this.group.add(wSign);
     this.archGarden = { mesh: archW, x: this.gardenArchPos.x, z: this.gardenArchPos.z };
@@ -1056,7 +1095,7 @@ export class PantheonLobby {
     archE.rotation.y = -Math.PI / 2;
     if (archE.userData?.veil) archE.userData.veil.visible = false; // Open passage into the Shooting Gallery!
     this.group.add(archE);
-    const eSign = createLobbySignSprite('🎯 GALERÍA DE TIRO', '#4cc9f0');
+    const eSign = this._makeStationSign('gallery', '#4cc9f0');
     eSign.position.set(this.galleryArchPos.x - 0.4, 4.45, this.galleryArchPos.z);
     this.group.add(eSign);
     this.archGallery = { mesh: archE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
@@ -1193,7 +1232,7 @@ export class PantheonLobby {
     this.gardenTree = tree;
     this.colliders.push({ x: this.gardenTreePos.x, z: this.gardenTreePos.z, r: 2.05 });
 
-    const treeSign = createLobbySignSprite('🌳 ÁRBOL DEL DESPERTAR', '#63f0c8');
+    const treeSign = this._makeStationSign('tree', '#63f0c8');
     treeSign.position.set(this.gardenTreePos.x, 7.1, this.gardenTreePos.z);
     this.group.add(treeSign);
 
@@ -1205,7 +1244,7 @@ export class PantheonLobby {
     this.petSanctuaryPedestal = ped;
     this.colliders.push({ x: this.petBoardPos.x, z: this.petBoardPos.z, r: 0.85 });
 
-    const pedSign = createLobbySignSprite('🐾 MASCOTAS', '#ffd15c');
+    const pedSign = this._makeStationSign('pets', '#ffd15c');
     pedSign.position.set(this.petBoardPos.x, 2.85, this.petBoardPos.z);
     this.group.add(pedSign);
 
@@ -1389,7 +1428,7 @@ export class PantheonLobby {
     merchant.rotation.y = 0;
     this.group.add(merchant);
 
-    const mSign = createLobbySignSprite('🏪 MERCADER', '#ffd15c');
+    const mSign = this._makeStationSign('merchant', '#ffd15c');
     mSign.position.set(this.merchantPos.x, 3.45, this.merchantPos.z - 0.4);
     this.group.add(mSign);
     this.merchantNpc = {
@@ -1420,7 +1459,7 @@ export class PantheonLobby {
     this.weaponCodexLectern = codex;
     this.colliders.push({ x: this.weaponCodexPos.x, z: this.weaponCodexPos.z, r: 1.05 });
 
-    const cSign = createLobbySignSprite('📖 CÓDICE DE ARMAS', '#ffd15c');
+    const cSign = this._makeStationSign('codex', '#ffd15c');
     cSign.position.set(this.weaponCodexPos.x, 3.25, this.weaponCodexPos.z);
     this.group.add(cSign);
 
@@ -1432,7 +1471,7 @@ export class PantheonLobby {
     this.weaponForgeBench = forgeBench;
     this.colliders.push({ x: this.forgeBenchPos.x, z: this.forgeBenchPos.z, r: 1.65 });
 
-    const fbSign = createLobbySignSprite('🔨 FORJA · PRÓXIMAMENTE', '#ffb703');
+    const fbSign = this._makeStationSign('forgeSoon', '#ffb703');
     fbSign.position.set(this.forgeBenchPos.x, 3.65, this.forgeBenchPos.z);
     this.group.add(fbSign);
 
@@ -1511,7 +1550,7 @@ export class PantheonLobby {
     rolled.forEach((weapon, idx) => {
       const anchorEntry = this.merchantWareAnchors?.[idx];
       if (!anchorEntry || !weapon) return;
-      const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+      const rInfo = locRarity(weapon.rarity || 'common');
       const cost = LOBBY_MERCHANT_PRICES[weapon.rarity] ?? LOBBY_MERCHANT_PRICES.common;
 
       const pedestal = createMerchantWeaponPedestalMesh(rInfo.color);
@@ -1557,7 +1596,7 @@ export class PantheonLobby {
     if (ware.sign) {
       ware.anchor.remove(ware.sign);
       this._disposeGroup(ware.sign);
-      const soldSign = createLobbySignSprite('✓ VENDIDO', '#9aa4b2');
+      const soldSign = createLobbySignSprite(locLobbySign('sold'), '#9aa4b2');
       soldSign.position.set(0, 2.25, 0);
       soldSign.scale.set(2.5, 0.46, 1);
       ware.anchor.add(soldSign);
@@ -1572,7 +1611,7 @@ export class PantheonLobby {
   _buildTrainingDummy() {
     const pos = this.trainingDummyPos;
     this.trainingDummy = new LobbyTrainingDummy(pos.x, pos.z, this.group);
-    const tSign = createLobbySignSprite('🎯 GÓLEM PRUEBAS', '#ff6b6b');
+    const tSign = this._makeStationSign('dummy', '#ff6b6b');
     tSign.position.set(pos.x, 3.35, pos.z);
     this.group.add(tSign);
     this.trainingSign = tSign;
@@ -1589,15 +1628,16 @@ export class PantheonLobby {
 
   syncAllPets(save) {
     const selectedPetId = save.getSelectedPet ? save.getSelectedPet() : null;
+    const lang = getLanguage();
 
     for (const petId of PET_IDS) {
       const spot = LOBBY_PET_SPOTS[petId];
-      const def = PETS_DATA[petId];
+      const def = locPet(petId);
       if (!spot || !def) continue;
 
       const prog = save.getPetProgress(petId);
       const equipped = prog.unlocked && selectedPetId === petId;
-      const stateKey = `${prog.unlocked ? 'U' : 'L'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
+      const stateKey = `${lang}_${prog.unlocked ? 'U' : 'L'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
 
       let entry = this.petNpcs.get(petId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -1651,8 +1691,8 @@ export class PantheonLobby {
         const labelText = !prog.unlocked
           ? `🔒 ${def.name} · 1000◈`
           : equipped
-          ? `🐾 ${def.name} (ACTIVA)`
-          : `${def.icon} ${def.name} Nv.${prog.level}${prog.treeAwakened ? ' 🌳' : ''}`;
+          ? `🐾 ${def.name} (${t('common.active')})`
+          : `${def.icon} ${def.name} ${t('common.lvShort', { lv: prog.level })}${prog.treeAwakened ? ' 🌳' : ''}`;
         const sign = createLobbySignSprite(labelText, prog.unlocked ? def.color : '#a6b1c2');
         sign.position.set(0, 2.35, 0);
         sign.scale.set(3.25, 0.59, 1);

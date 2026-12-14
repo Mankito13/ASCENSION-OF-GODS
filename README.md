@@ -28,6 +28,9 @@
 - **🛒 Tienda del Panteón, Web Shop Inbox y 4 Anuncios Recompensados con Política Offline (Fase 2)**:
   - **Catálogo comercial**: **🛡️ Pase Sin Anuncios** (`$3.99 USD`, +1,500 ◈ y reclamo instantáneo de las 4 ventajas **incluso 100% sin internet**), **⚔️ Paquete Iniciado** (`$1.99 USD`), **4 Paquetes de Esencia**, **desbloqueo directo opcional de los 9 dioses**, **📬 Buzón Web Shop** (entregas externas Wompi / MercadoPago / Stripe), **🎟️ Códigos Promocionales** (`PANTEON2026`, `AURELIUS`, `BIENVENIDO`) y **🔄 Restaurar Compras**.
   - **4 Anuncios Recompensados 100% Voluntarios**: *💫 Segunda Oportunidad* (`1×/run` con temporizador de 8s y alternativa limpia offline de `150 ◈`), *🎬 +50% Esencia Extra* (`3×/día` en resumen), *🗿 Plegaria Extra* (`2×/día` en la Estatua) y *🎁 Cofre Diario +250 ◈* (`1×/día` en la Tienda). En Web/QA incluye un **Simulador de Anuncio de 3 segundos** cancelable.
+- **🌐 Localización Extensible (Español / English) e Intro Minimalista de Estudio (DYLTEC Games)**:
+  - **Motor i18n modular (`src/i18n/`)**: autodetección automática del idioma del dispositivo (`ES` / `EN`) en el primer arranque, cambio instantáneo en vivo desde la pantalla de título o desde `⚙ Ajustes` (con persistencia en guardado local y nube) y traducción completa de menús, HUD, tienda, cuenta, 3D Lobby (carteles de estaciones), 10 Dioses, 84 Armas, 22 Bendiciones, 4 Mascotas, 10 Biomas, 13 Jefes y Tormento I–V. Preparado para sumar nuevos idiomas (`PT`, `FR`, `JA`, etc.) agregando solo archivos de catálogo.
+  - **🎬 Intro Minimalista DYLTEC Games (`2.2 s`, SVG vectorial, no saltable)**: al abrir el juego se reproduce la secuencia oficial de estudio (emblema angular **DT** trazado en vector sobre Deep Void `#0B0E14`, palabra **DYLTEC GAMES**, reflejo titanio con destello cian/ámbar y *audio cue* minimalista sub-bass + eco metálico) con soporte de tema oscuro (`dark`) y claro (`light`), botón de repetición en `⚙ Ajustes` y repositorio de identidad de marca en [`assets/brand/dyltec/`](./assets/brand/dyltec/README.md).
 - **⚡ Optimización 60 FPS para Móviles y Build Offline (Fase 1)**:
   - Empaquetado **Vite 6 (`dist/`)** con **0 dependencias CDN externas**, caché global de geometrías fusionadas (`cachedMergeParts()`), materiales compartidos, precalentamiento de enemigos por bioma, VFX elementales bajo demanda, números de daño flotantes con GPU `translate3d`, selector de **Calidad Gráfica (`Auto` / `Alto` / `Medio` / `⚡ Rend.`)**, **Contador FPS** opcional y **auto-pausa segura** al pasar la app a segundo plano en móvil.
 - **Modo Endgame (Bioma Secreto Tier 4 + Torre Infinita + Tormento I–V)**:
@@ -65,6 +68,9 @@ ASCENSION-OF-GODS/
 ├── package.json
 ├── vite.config.js
 ├── README.md
+├── assets/
+│   └── brand/
+│       └── dyltec/          # Logos oficiales DYLTEC Games (JPEGs + SVGs dark/light)
 ├── supabase/
 │   └── schema.sql
 ├── docs/
@@ -107,12 +113,19 @@ ASCENSION-OF-GODS/
     │   ├── pet.js
     │   ├── player.js
     │   └── statusEffects.js
+    ├── i18n/
+    │   ├── i18n.js
+    │   └── locales/
+    │       ├── es.js
+    │       ├── en.js
+    │       └── en_catalog.js
     ├── services/
     │   ├── adService.js
     │   ├── cloudSync.js
     │   ├── platform.js
     │   └── storeService.js
     ├── ui/
+    │   ├── brandIntro.js
     │   ├── hud.js
     │   ├── screens.js
     │   ├── touchControls.js

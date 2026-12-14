@@ -38,6 +38,21 @@ import {
   getGodDirectProduct,
   getAllGodDirectProducts,
 } from '../services/storeService.js';
+import {
+  t,
+  isEnglish,
+  getLanguage,
+  locRarity,
+  locWeaponType,
+  locWeapon,
+  locGod,
+  locGodQuote,
+  locPet,
+  locBlessing,
+  locTorment,
+  locStoreProduct,
+  locMerchantQuote,
+} from '../i18n/i18n.js';
 
 export class ScreenManager {
   constructor(game) {
@@ -77,6 +92,9 @@ export class ScreenManager {
     this._storeToastTimer = null;
     this._accountToastTimer = null;
     this._adSimCancelFn = null;
+    this._lastEndgamePayload = null;
+    this._lastCodexDetailWeapon = null;
+    this._pauseSettingsOnly = false;
     this.weaponThumbs = null;
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
@@ -103,6 +121,24 @@ export class ScreenManager {
     });
     window.addEventListener('pointerup', () => {
       draggingStage = false;
+    });
+
+    // Global Language Toggle Buttons (Title Corner + Pause/Settings Modal)
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lang = btn.dataset.lang;
+        if (!lang) return;
+        this.game.sound.ensureContext();
+        this.game.sound.playUiClick();
+        this.game.setLanguage(lang);
+      });
+    });
+
+    // Replay Minimalist 2.2s DYLTEC Games Studio Intro from Settings
+    document.getElementById('btn-pause-replay-intro')?.addEventListener('click', () => {
+      this.game.sound.ensureContext();
+      this.game.sound.playUiClick();
+      this.game.replayBrandIntro('dark');
     });
 
     // Title Screen -> Enters Playable 3D Pantheon Lobby!
@@ -533,13 +569,13 @@ export class ScreenManager {
       const res = this.game.store.redeemPromoCode(raw);
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        this.showStoreToast(res.error || 'Código inválido.', true);
+        this.showStoreToast(res.error || (isEnglish() ? 'Invalid code.' : 'Código inválido.'), true);
         return;
       }
       this.game.sound.playVictory();
       if (inputEl) inputEl.value = '';
-      const parts = res.summary?.grantedParts?.join(' · ') || 'Recompensa aplicada';
-      this.showStoreToast(`🎉 ¡${res.title}! ${parts}`, false);
+      const parts = res.summary?.grantedParts?.join(' · ') || (isEnglish() ? 'Reward applied' : 'Recompensa aplicada');
+      this.showStoreToast(t('store.toastPromoClaimed', { title: res.title, parts }), false);
       this.syncStoreBadge();
       this.renderStoreModal();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
@@ -559,7 +595,7 @@ export class ScreenManager {
       this.renderStoreModal();
       this.syncStoreBadge();
       this.showStoreToast(
-        res.offline ? '📡 Sin conexión para consultar entregas de la Tienda Web.' : '📬 Buzón actualizado.',
+        res.offline ? t('store.toastInboxOffline') : t('store.toastInboxUpdated'),
         Boolean(res.offline)
       );
     });
@@ -568,7 +604,7 @@ export class ScreenManager {
       const res = await this.game.store.restorePurchases();
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        this.showStoreToast(res.error || 'No se pudieron restaurar las compras.', true);
+        this.showStoreToast(res.error || (isEnglish() ? 'Could not restore purchases.' : 'No se pudieron restaurar las compras.'), true);
         return;
       }
       this.game.sound.playUpgrade();
@@ -594,22 +630,22 @@ export class ScreenManager {
         // Ignore clipboard permission restrictions in headless browsers
       }
       this.game.sound.playUiClick();
-      this.showAccountToast(`📋 ID copiado: ${pid}`, false);
+      this.showAccountToast(t('account.toastCopied', { id: pid }), false);
     });
     document.getElementById('btn-account-sync-now')?.addEventListener('click', async () => {
       this.game.sound.playUiClick();
       const res = await this.game.cloud.syncNow({ silent: false });
       this.renderAccountModal();
       if (res.offline) {
-        this.showAccountToast('📡 Sin conexión. Tu progreso se sincronizará automáticamente al volver internet.', true);
+        this.showAccountToast(t('account.toastSyncOffline'), true);
       } else if (res.conflict) {
-        this.showAccountToast('⚠️ Conflicto detectado: elige qué guardado conservar.', false);
+        this.showAccountToast(t('account.toastSyncConflict'), false);
       } else if (res.ok) {
         this.game.sound.playUpgrade();
-        this.showAccountToast('☁️ ¡Progreso sincronizado con la nube!', false);
+        this.showAccountToast(t('account.toastSynced'), false);
       } else {
         this.game.sound.playTrapWarning();
-        this.showAccountToast(res.error || 'No se pudo sincronizar.', true);
+        this.showAccountToast(res.error || (isEnglish() ? 'Sync failed.' : 'No se pudo sincronizar.'), true);
       }
     });
     document.getElementById('btn-auth-mode-link')?.addEventListener('click', () => {
@@ -631,13 +667,13 @@ export class ScreenManager {
           : await this.game.cloud.signInWithEmail(email, pass);
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        this.showAccountToast(res.error || 'Error de autenticación.', true);
+        this.showAccountToast(res.error || (isEnglish() ? 'Authentication error.' : 'Error de autenticación.'), true);
         return;
       }
       this.game.sound.playVictory();
       const passEl = document.getElementById('account-pass-input');
       if (passEl) passEl.value = '';
-      this.showAccountToast(res.message || '☁️ Cuenta actualizada.', false);
+      this.showAccountToast(res.message || (isEnglish() ? '☁️ Account updated.' : '☁️ Cuenta actualizada.'), false);
       this.renderAccountModal();
       this.syncStoreBadge();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
@@ -665,7 +701,7 @@ export class ScreenManager {
         // Ignore clipboard denial cleanly
       }
       this.game.sound.playUpgrade();
-      this.showAccountToast('📤 Código de respaldo AOG2 generado y listo para copiar.', false);
+      this.showAccountToast(t('account.toastExported'), false);
     });
     document.getElementById('btn-account-import')?.addEventListener('click', () => {
       const area = document.getElementById('account-backup-code');
@@ -673,11 +709,11 @@ export class ScreenManager {
       const res = this.game.save.importBackupCode(code);
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        this.showAccountToast(res.error || 'Código de respaldo inválido.', true);
+        this.showAccountToast(res.error || (isEnglish() ? 'Invalid backup code.' : 'Código de respaldo inválido.'), true);
         return;
       }
       this.game.sound.playVictory();
-      this.showAccountToast('📥 ¡Progreso restaurado desde el código de respaldo!', false);
+      this.showAccountToast(t('account.toastImported'), false);
       this.syncStoreBadge();
       this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
       this.renderAccountModal();
@@ -740,13 +776,12 @@ export class ScreenManager {
   _bindResetSaveButton(elId) {
     const btn = document.getElementById(elId);
     if (!btn) return;
-    const defaultText = '🔄 Reiniciar Partida';
     let armed = false;
     let revertTimer = null;
 
     const disarm = () => {
       armed = false;
-      btn.textContent = defaultText;
+      btn.textContent = t('title.resetSave');
       btn.classList.remove('confirming');
       if (revertTimer) {
         clearTimeout(revertTimer);
@@ -758,7 +793,7 @@ export class ScreenManager {
       this.game.sound.ensureContext();
       if (!armed) {
         armed = true;
-        btn.textContent = '⚠️ ¿Seguro? Pulsa otra vez';
+        btn.textContent = t('title.resetSaveConfirm');
         btn.classList.add('confirming');
         this.game.sound.playTrapWarning();
         revertTimer = setTimeout(disarm, 4500);
@@ -768,6 +803,58 @@ export class ScreenManager {
       this.game.sound.playUiClick();
       this.game.resetSaveProgress();
     });
+  }
+
+  syncLanguageUI(lang = getLanguage()) {
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.lang === lang);
+    });
+    for (const id of ['btn-title-reset-save', 'btn-pause-reset-save']) {
+      const btn = document.getElementById(id);
+      if (btn && !btn.classList.contains('confirming')) {
+        btn.textContent = t('title.resetSave');
+      }
+    }
+  }
+
+  refreshLocalizedUI(lang = getLanguage()) {
+    this.syncLanguageUI(lang);
+    this.syncMuteUI(this.game.sound.muted);
+    this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
+    this.syncStoreBadge();
+    this.syncPauseSettings();
+    if (this.game.state === GAME_STATES.PAUSED || this.game.settingsOverlayOpen) {
+      this._setPauseModalMode(this._pauseSettingsOnly);
+    }
+    if (this.game.state === GAME_STATES.SANCTUARY) this.renderSanctuary();
+    if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+      this.renderLobby();
+    }
+    if (this.game.state === GAME_STATES.LOBBY_MODAL) {
+      if (this.activeLobbyModal === 'forger') this.renderForgerModal();
+      else if (this.activeLobbyModal === 'prayer') this.renderPrayerModal();
+      else if (this.activeLobbyModal === 'difficulty') this.renderDifficultyModal();
+      else if (this.activeLobbyModal === 'chronicles') this.renderChroniclesModal();
+      else if (this.activeLobbyModal === 'merchant') this.renderMerchantModal();
+      else if (this.activeLobbyModal === 'pet_garden') this.renderPetGardenModal();
+      else if (this.activeLobbyModal === 'pet_tree') this.renderPetTreeModal();
+      else if (this.activeLobbyModal === 'weapon_codex') {
+        this.renderWeaponCodexModal();
+        const detailEl = document.getElementById('codex-detail-overlay');
+        if (this._lastCodexDetailWeapon && detailEl && !detailEl.classList.contains('hidden')) {
+          this.openWeaponCodexDetail(this._lastCodexDetailWeapon);
+        }
+      }
+    }
+    if (this.game.storeOverlayOpen) this.renderStoreModal();
+    if (this.game.accountOverlayOpen) this.renderAccountModal();
+    if (this.game.state === GAME_STATES.REVIVE_MODAL) this.renderReviveModal();
+    if (this.game.state === GAME_STATES.CHEST_MODAL && this.activeWeaponSource) {
+      this.openWeaponModal(this.activeWeaponSource);
+    }
+    if ((this.game.state === GAME_STATES.VICTORY || this.game.state === GAME_STATES.DEFEAT) && this._lastEndgamePayload) {
+      this.showEndgame(this._lastEndgamePayload);
+    }
   }
 
   syncState(state) {
@@ -831,12 +918,13 @@ export class ScreenManager {
   }
 
   _setPauseModalMode(settingsOnly = false) {
+    this._pauseSettingsOnly = Boolean(settingsOnly);
     const titleEl = document.getElementById('pause-modal-title');
     const resumeBtn = document.getElementById('btn-pause-resume');
     const restartBtn = document.getElementById('btn-pause-restart');
     const lobbyBtn = document.getElementById('btn-pause-sanctuary');
-    if (titleEl) titleEl.textContent = settingsOnly ? '⚙ AJUSTES' : 'PAUSA';
-    if (resumeBtn) resumeBtn.textContent = settingsOnly ? 'Cerrar [Esc]' : 'Continuar [Esc]';
+    if (titleEl) titleEl.textContent = settingsOnly ? t('pause.titleSettings') : t('pause.titlePause');
+    if (resumeBtn) resumeBtn.textContent = settingsOnly ? t('common.closeEsc') : t('pause.resume');
     if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly);
     if (lobbyBtn) lobbyBtn.classList.toggle('hidden', settingsOnly);
   }
@@ -855,7 +943,7 @@ export class ScreenManager {
 
   syncMuteUI(muted) {
     const icon = muted ? '🔇' : '🔊';
-    document.getElementById('btn-title-mute').textContent = `${icon} Audio: ${muted ? 'OFF' : 'ON'}`;
+    document.getElementById('btn-title-mute').textContent = muted ? t('title.audioOff') : t('title.audioOn');
     document.getElementById('btn-sanctuary-mute').textContent = icon;
     document.getElementById('btn-hud-mute').textContent = icon;
     const lobbyMute = document.getElementById('btn-lobby-mute');
@@ -878,8 +966,20 @@ export class ScreenManager {
     });
     const autoBtn = document.getElementById('pause-gfx-auto');
     if (autoBtn) {
-      const tag = effective === 'low' ? 'Rend.' : effective === 'medium' ? 'Medio' : 'Alto';
-      autoBtn.title = `Automático (actual: ${tag})`;
+      const en = isEnglish();
+      const tag =
+        effective === 'low'
+          ? en
+            ? 'Perf.'
+            : 'Rend.'
+          : effective === 'medium'
+          ? en
+            ? 'Medium'
+            : 'Medio'
+          : en
+          ? 'High'
+          : 'Alto';
+      autoBtn.title = en ? `Auto (current: ${tag})` : `Automático (actual: ${tag})`;
     }
   }
 
@@ -887,7 +987,7 @@ export class ScreenManager {
     const btn = document.getElementById('pause-fps-toggle');
     if (!btn) return;
     btn.classList.toggle('active', Boolean(show));
-    btn.textContent = show ? 'ON · Visible' : 'OFF';
+    btn.textContent = show ? t('pause.fpsOn') : t('pause.fpsOff');
   }
 
   syncControlModeUI(mode, isTouch = false) {
@@ -896,9 +996,7 @@ export class ScreenManager {
     });
     const lobbyHint = document.querySelector('.lobby-overview-hint');
     if (lobbyHint) {
-      lobbyHint.innerHTML = isTouch
-        ? '✨ Toca cualquier Dios en el Salón o elígelo abajo para caminar con él · 🕹️ Stick Mover · 👆 Interactuar'
-        : '✨ Haz clic sobre cualquier Dios en el Salón o elígelo abajo para caminar con él · <kbd>WASD</kbd> Mover · <kbd>E</kbd> Interactuar';
+      lobbyHint.innerHTML = isTouch ? t('lobby.overviewHintTouch') : t('lobby.overviewHintDesktop');
     }
   }
 
@@ -907,10 +1005,13 @@ export class ScreenManager {
     if (!el) return;
     el.classList.toggle('connected', Boolean(connected));
     if (connected) {
-      const shortName = String(id || 'Mando USB/BT').replace(/\s*\(.*?\)\s*/g, ' ').trim().slice(0, 26);
-      el.textContent = `🎮 Conectado · ${shortName || 'Gamepad'}`;
+      const shortName = String(id || (isEnglish() ? 'USB/BT Controller' : 'Mando USB/BT'))
+        .replace(/\s*\(.*?\)\s*/g, ' ')
+        .trim()
+        .slice(0, 26);
+      el.textContent = t('pause.gamepadConnected', { name: shortName || 'Gamepad' });
     } else {
-      el.textContent = '🎮 Sin mando conectado';
+      el.textContent = t('pause.gamepadNone');
     }
   }
 
@@ -922,6 +1023,7 @@ export class ScreenManager {
     document.getElementById('pause-sfx-val').textContent = `${sfxPct}%`;
     document.getElementById('pause-music-vol').value = musPct;
     document.getElementById('pause-music-val').textContent = `${musPct}%`;
+    this.syncLanguageUI(getLanguage());
     this.syncDifficultyUI(this.game.save.data.difficulty);
     this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
     this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
@@ -931,6 +1033,7 @@ export class ScreenManager {
 
   // ==================== SANCTUARY RENDERER ====================
   renderSanctuary() {
+    const en = isEnglish();
     const save = this.game.save;
     const selectedId = save.data.selectedGod;
     document.getElementById('sanctuary-essence').textContent = `${save.data.essence}`;
@@ -940,16 +1043,18 @@ export class ScreenManager {
     const endgameUnlocked = save.hasAnyAscendedGod();
     const activeMode = endgameUnlocked ? (save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
     const tormentLv = endgameUnlocked ? (save.data.tormentLevel || 0) : 0;
-    const tDef = TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0];
+    const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
 
     const btnCamp = document.getElementById('mode-campaign');
     const btnTower = document.getElementById('mode-tower');
     btnCamp.classList.toggle('active', activeMode === RUN_MODES.CAMPAIGN);
     btnTower.classList.toggle('active', activeMode === RUN_MODES.TOWER);
     btnTower.classList.toggle('locked', !endgameUnlocked);
-    btnTower.textContent = endgameUnlocked ? '🗼 Torre Infinita' : '🔒 Torre Infinita';
+    btnTower.textContent = endgameUnlocked ? t('sanctuary.modeTower') : t('sanctuary.modeTowerLocked');
     btnTower.title = endgameUnlocked
-      ? `Torre Infinita · Récord: Piso ${save.data.stats.bestTowerFloor || 0}`
+      ? `${t('sanctuary.modeTower')} · ${t('sanctuary.towerRecord', { floor: save.data.stats.bestTowerFloor || 0 })}`
+      : en
+      ? 'Unlocks after Ascending a God (Supreme Form 👑)'
       : 'Se desbloquea al Ascender un Dios (Forma Suprema 👑)';
 
     const tormentWrap = document.getElementById('torment-wrap');
@@ -965,13 +1070,13 @@ export class ScreenManager {
     const tier4Unlocked = save.isTier4Unlocked();
     const metaParts = [];
     if (tier4Unlocked) {
-      metaParts.push('⚗️ Bioma Tier 4 Activo');
+      metaParts.push(t('sanctuary.tier4Active'));
     }
     if (endgameUnlocked && activeMode === RUN_MODES.TOWER) {
-      metaParts.push(`🗼 Récord: Piso ${save.data.stats.bestTowerFloor || 0}`);
+      metaParts.push(t('sanctuary.towerRecord', { floor: save.data.stats.bestTowerFloor || 0 }));
     }
     if (endgameUnlocked && tormentLv > 0) {
-      metaParts.push(`🔥 Tormento ${tDef.roman} · ${tDef.name} (${tDef.shortDesc})`);
+      metaParts.push(t('sanctuary.tormentTag', { roman: tDef.roman, name: tDef.name, desc: tDef.shortDesc }));
     }
     if (metaParts.length > 0) {
       metaEl.textContent = metaParts.join(' · ');
@@ -991,13 +1096,15 @@ export class ScreenManager {
       launchBtn.disabled = true;
       launchBtn.classList.add('locked-cta');
       launchLabel.textContent = selectedUnlockSt.taskMet
-        ? `🔒 DESPIERTA CON ◈ ${selectedUnlockSt.cost}`
-        : `🔒 COMPLETA SU HAZAÑA (◈ ${selectedUnlockSt.cost})`;
+        ? t('sanctuary.lockedAwakenCta', { cost: selectedUnlockSt.cost })
+        : t('sanctuary.lockedTaskCta', { cost: selectedUnlockSt.cost });
     } else {
       launchBtn.disabled = false;
       launchBtn.classList.remove('locked-cta');
       launchLabel.textContent =
-        activeMode === RUN_MODES.TOWER ? `🗼 ASCENDER TORRE${tSuffix}` : `⚔ INICIAR INCURSIÓN${tSuffix}`;
+        activeMode === RUN_MODES.TOWER
+          ? t('sanctuary.launchTower', { t: tSuffix })
+          : t('sanctuary.launchCampaign', { t: tSuffix });
     }
 
     // Build God compact horizontal pill tabs (colored dot + uppercase name + lock/Lv chip)
@@ -1012,10 +1119,11 @@ export class ScreenManager {
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', id === selectedId ? 'true' : 'false');
       const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
+      const lvPrefix = en ? 'L' : 'N';
       btn.innerHTML = `
         <span class="god-tab-dot" style="background:${god.accentColor}"></span>
         <span class="god-tab-name">${unlocked ? god.name : `🔒 ${god.name}`}</span>
-        ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
+        ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">${lvPrefix}${prog.level}${badgeMark}</span>` : ''}
       `;
       btn.addEventListener('click', () => {
         this.game.sound.playUiClick();
@@ -1029,15 +1137,16 @@ export class ScreenManager {
     // Selected God details
     const prog = save.getGodProgress(selectedId);
     const cfg = getGodStatsAtLevel(selectedId, prog.level, prog.ascended);
+    const lGod = locGod(selectedId) || cfg;
     const st = cfg.stats;
-    const starterW = getStarterWeapon(selectedId, prog.weaponUpgraded);
+    const starterW = locWeapon(getStarterWeapon(selectedId, prog.weaponUpgraded));
 
     document.getElementById('stage-god-name').textContent = isSelectedUnlocked ? cfg.name : `🔒 ${cfg.name}`;
     document.getElementById('stage-god-role').textContent = isSelectedUnlocked
-      ? cfg.role
+      ? lGod.role
       : selectedUnlockSt.taskMet
-      ? `${cfg.role} · Listo para despertar (◈ ${selectedUnlockSt.cost})`
-      : `${cfg.role} · Bloqueado (◈ ${selectedUnlockSt.cost})`;
+      ? t('sanctuary.readyToAwakenRole', { role: lGod.role, cost: selectedUnlockSt.cost })
+      : t('sanctuary.lockedRole', { role: lGod.role, cost: selectedUnlockSt.cost });
     const lvEl = document.getElementById('stage-god-level');
     lvEl.textContent = !isSelectedUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
     lvEl.parentElement.classList.toggle('ascended', isSelectedUnlocked && prog.ascended);
@@ -1045,11 +1154,11 @@ export class ScreenManager {
     // Crisp horizontal stat bars (Mint base -> Radiant Gold when Ascended!)
     const statsEl = document.getElementById('inspector-stats');
     const statRows = [
-      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 11) * 100 },
-      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 10) * 100 },
-      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 335) * 100 },
-      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
-      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
+      { label: t('sanctuary.statHp'), val: t('common.hitsUnit', { n: st.hp }), pct: (st.hp / 11) * 100 },
+      { label: t('sanctuary.statShield'), val: t('common.hitsUnit', { n: st.shield }), pct: (st.shield / 10) * 100 },
+      { label: t('sanctuary.statMana'), val: `${st.mana}`, pct: (st.mana / 335) * 100 },
+      { label: t('sanctuary.statSpeed'), val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
+      { label: t('sanctuary.statCrit'), val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
     ];
     const barCls = prog.ascended ? 'stat-bar-fill ascended' : 'stat-bar-fill';
     statsEl.innerHTML = statRows
@@ -1080,12 +1189,12 @@ export class ScreenManager {
     const ascText = document.getElementById('ascend-god-text');
     const ascCost = document.getElementById('ascend-god-cost');
     const ascDesc = document.getElementById('ascend-god-desc');
-    const ascTitle = cfg.ascension?.title || 'Forma Suprema';
+    const ascTitle = lGod.ascension?.title || (en ? 'Supreme Form' : 'Forma Suprema');
 
     if (!isSelectedUnlocked) {
       document.getElementById('prog-tier-tag').textContent = selectedUnlockSt.taskMet
-        ? `✨ Despertar · ◈ ${selectedUnlockSt.cost}`
-        : `🔒 Bloqueado · ◈ ${selectedUnlockSt.cost}`;
+        ? `✨ ${en ? 'Awaken' : 'Despertar'} · ◈ ${selectedUnlockSt.cost}`
+        : `🔒 ${en ? 'Locked' : 'Bloqueado'} · ◈ ${selectedUnlockSt.cost}`;
       milestonesEl.classList.add('hidden');
       if (progActionsEl) progActionsEl.classList.add('hidden');
       btnUp.disabled = true;
@@ -1097,15 +1206,15 @@ export class ScreenManager {
       if (lockPanel && lockList) {
         if (lockTitle) {
           lockTitle.textContent = selectedUnlockSt.taskMet
-            ? `⚡ LISTO PARA DESPERTAR A ${cfg.name}`
-            : `🔒 ${cfg.name} — BLOQUEADO`;
+            ? t('sanctuary.godReadyTitle', { name: cfg.name })
+            : t('sanctuary.godLockedTitle', { name: cfg.name });
         }
         if (lockSub) {
           lockSub.textContent = selectedUnlockSt.hasTask
             ? selectedUnlockSt.taskMet
-              ? `¡Hazaña cumplida! Despierta a ${cfg.name} con Esencia Divina:`
-              : `Completa la hazaña para poder despertar a ${cfg.name}:`
-            : `Despierta la estatua de ${cfg.name} directamente con Esencia Divina:`;
+              ? t('sanctuary.godReadyTaskSub', { name: cfg.name })
+              : t('sanctuary.godLockedTaskSub', { name: cfg.name })
+            : t('sanctuary.godDirectSub', { name: cfg.name });
         }
         lockList.innerHTML = selectedUnlockSt.steps
           .map(
@@ -1118,10 +1227,10 @@ export class ScreenManager {
           btnSanctUnlock.disabled = !selectedUnlockSt.canPurchase;
           if (sanctUnlockTxt) {
             sanctUnlockTxt.textContent = !selectedUnlockSt.taskMet
-              ? '🔒 Completa la hazaña primero'
+              ? t('sanctuary.completeTaskFirst')
               : selectedUnlockSt.canPurchase
-              ? `⚡ Despertar a ${cfg.name}`
-              : `◈ Faltan ${selectedUnlockSt.essenceNeeded} Esencia`;
+              ? t('sanctuary.awakenGod', { name: cfg.name })
+              : t('sanctuary.missingEssence', { n: selectedUnlockSt.essenceNeeded });
           }
           if (sanctUnlockCost) sanctUnlockCost.textContent = `◈ ${selectedUnlockSt.cost}`;
         }
@@ -1134,19 +1243,19 @@ export class ScreenManager {
 
       // Progression Milestones (Lv 1-5 + Supreme Form)
       document.getElementById('prog-tier-tag').textContent = prog.ascended
-        ? `👑 ${cfg.ascension.title}`
+        ? `👑 ${ascTitle}`
         : prog.weaponUpgraded
-        ? 'Nv.5 + Arma Forjada ★'
+        ? t('sanctuary.tierLv5Forged')
         : prog.level >= 4
-        ? `Nv.${prog.level} · Habilidad Mejorada`
-        : `Nivel ${prog.level}`;
+        ? t('sanctuary.tierLv4', { lv: prog.level })
+        : t('sanctuary.tierLv', { lv: prog.level });
 
       const pips = [
-        { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
-        { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
-        { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
-        { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
-        { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
+        { lbl: t('common.lvShort', { lv: 1 }), reached: prog.level >= 1, cls: '' },
+        { lbl: t('common.lvShort', { lv: 2 }), reached: prog.level >= 2, cls: '' },
+        { lbl: t('common.lvShort', { lv: 3 }), reached: prog.level >= 3, cls: '' },
+        { lbl: `${t('common.lvShort', { lv: 4 })}+`, reached: prog.level >= 4, cls: 'special' },
+        { lbl: t('common.lvShort', { lv: 5 }), reached: prog.level >= 5, cls: 'special' },
         { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
       ];
       milestonesEl.innerHTML = pips
@@ -1157,28 +1266,28 @@ export class ScreenManager {
       const nextCost = save.getNextLevelCost(selectedId);
       if (nextCost === null) {
         btnUp.disabled = true;
-        document.getElementById('upgrade-god-text').textContent = 'Nivel Máximo';
-        document.getElementById('upgrade-god-cost').textContent = 'MÁX';
+        document.getElementById('upgrade-god-text').textContent = t('sanctuary.maxLevel');
+        document.getElementById('upgrade-god-cost').textContent = t('common.max');
       } else {
         btnUp.disabled = !save.canUpgradeGod(selectedId);
         const nextLv = prog.level + 1;
-        const hint = nextLv === 4 ? ' (Hab+)' : nextLv === 5 ? ' (Forja)' : '';
-        document.getElementById('upgrade-god-text').textContent = `Subir Nv.${nextLv}${hint}`;
+        const hint = nextLv === 4 ? t('sanctuary.hintHab') : nextLv === 5 ? t('sanctuary.hintForge') : '';
+        document.getElementById('upgrade-god-text').textContent = t('sanctuary.upgradeTo', { lv: nextLv, hint });
         document.getElementById('upgrade-god-cost').textContent = `◈ ${nextCost}`;
       }
 
       // Level 5 Additional Weapon Forge Button
       if (prog.weaponUpgraded) {
         btnForge.disabled = true;
-        document.getElementById('upgrade-weapon-text').textContent = '★ Arma Forjada';
-        document.getElementById('upgrade-weapon-cost').textContent = 'ACTIVA';
+        document.getElementById('upgrade-weapon-text').textContent = t('sanctuary.weaponForged');
+        document.getElementById('upgrade-weapon-cost').textContent = t('common.active');
       } else if (prog.level < 5) {
         btnForge.disabled = true;
-        document.getElementById('upgrade-weapon-text').textContent = 'Forjar Nv.5';
+        document.getElementById('upgrade-weapon-text').textContent = t('sanctuary.forgeLv5');
         document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
       } else {
         btnForge.disabled = !save.canForgeWeapon(selectedId);
-        document.getElementById('upgrade-weapon-text').textContent = '★ Forjar Arma';
+        document.getElementById('upgrade-weapon-text').textContent = t('sanctuary.forgeWeaponBtn');
         document.getElementById('upgrade-weapon-cost').textContent = `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
       }
 
@@ -1190,49 +1299,52 @@ export class ScreenManager {
         btnAsc.classList.remove('hidden', 'ascended-active');
         btnAsc.classList.add('locked');
         btnAsc.disabled = true;
-        ascText.textContent = '🔒 Forma Suprema (Requiere Arma Nv.5)';
+        ascText.textContent = t('sanctuary.supremeReqWeapon');
         ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
         ascDesc.classList.remove('hidden');
-        ascDesc.textContent = 'Forja el Arma Nv.5 para desbloquear la Forma Suprema del dios, sus estadísticas extra y efectos mejorados.';
+        ascDesc.textContent = t('sanctuary.supremeReqDesc');
       } else if (!prog.ascended) {
         btnAsc.classList.remove('hidden', 'locked', 'ascended-active');
         btnAsc.disabled = !save.canAscendGod(selectedId);
-        ascText.textContent = `✦ Ascender: ${ascTitle}`;
+        ascText.textContent = t('sanctuary.ascendBtn', { title: ascTitle });
         ascCost.textContent = `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
         ascDesc.classList.remove('hidden');
-        ascDesc.textContent = cfg.ascension.desc;
+        ascDesc.textContent = lGod.ascension?.desc || cfg.ascension.desc;
       } else {
         btnAsc.classList.remove('hidden', 'locked');
         btnAsc.classList.add('ascended-active');
         btnAsc.disabled = true;
-        ascText.textContent = `👑 Suprema: ${ascTitle}`;
-        ascCost.textContent = 'ACTIVA';
+        ascText.textContent = t('sanctuary.supremeActive', { title: ascTitle });
+        ascCost.textContent = t('common.active');
         ascDesc.classList.remove('hidden');
-        ascDesc.textContent = `✓ ${cfg.ascension.desc}`;
+        ascDesc.textContent = `✓ ${lGod.ascension?.desc || cfg.ascension.desc}`;
       }
     }
 
     // Kit Descriptions
     const wDelay = (1 / Math.max(0.1, starterW.fireRate)).toFixed(2);
-    const wManaLabel = starterW.manaCost === 0 ? 'Gratis' : `${starterW.manaCost} ✦`;
+    const wManaLabel = starterW.manaCost === 0 ? t('common.free') : `${starterW.manaCost} ✦`;
     document.getElementById('kit-weapon-name').textContent = `${starterW.name} (${wManaLabel} · ${wDelay}s)`;
     document.getElementById('kit-weapon-desc').textContent = starterW.specialEffect;
     document.getElementById('kit-weapon-lv5').textContent = prog.ascended
-      ? `👑 Arma Forjada Nv.5 (${starterW.manaCost} ✦ · ${wDelay}s) + aspecto supremo dorado.`
+      ? t('sanctuary.lv5ForgedAscended', { mana: `${starterW.manaCost} ✦`, delay: wDelay })
       : prog.weaponUpgraded
-      ? `✓ Mejora Nv.5 activa (${starterW.manaCost} ✦ · ${wDelay}s). A 0 maná: golpe 👊 gratis.`
-      : cfg.weaponLv5Desc;
+      ? t('sanctuary.lv5ForgedActive', { mana: `${starterW.manaCost} ✦`, delay: wDelay })
+      : lGod.weaponLv5Desc;
 
-    document.getElementById('kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
-    document.getElementById('kit-ability-desc').textContent = cfg.ability.desc;
+    document.getElementById('kit-ability-name').textContent = `${lGod.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
+    document.getElementById('kit-ability-desc').textContent = lGod.ability.desc;
     document.getElementById('kit-ability-lv4').textContent = prog.ascended
-      ? cfg.ascension?.abilitySummary || `👑 Habilidad Suprema potenciada (+daño/área y aspecto divino).`
+      ? lGod.ascension?.abilitySummary ||
+        (en
+          ? '👑 Empowered Supreme Ability (+damage/area and golden divine VFX).'
+          : '👑 Habilidad Suprema potenciada (+daño/área y aspecto divino).')
       : prog.level >= 4
-      ? `✓ ${cfg.ability.lv4Desc}`
-      : cfg.ability.lv4Desc;
+      ? `✓ ${lGod.ability.lv4Desc}`
+      : lGod.ability.lv4Desc;
 
-    document.getElementById('kit-passive-name').textContent = cfg.passive.name;
-    document.getElementById('kit-passive-desc').textContent = cfg.passive.desc;
+    document.getElementById('kit-passive-name').textContent = lGod.passive.name;
+    document.getElementById('kit-passive-desc').textContent = lGod.passive.desc;
   }
 
   // ==================== CHEST & GROUND WEAPON INSPECTION & COMPARISON ====================
@@ -1255,37 +1367,38 @@ export class ScreenManager {
   }
 
   openWeaponModal(source) {
+    const en = isEnglish();
     this.activeWeaponSource = source;
-    const found = source.weapon;
+    const found = locWeapon(source.weapon);
     const player = this.game.player;
-    const current = player.getActiveWeapon();
+    const current = locWeapon(player.getActiveWeapon());
     const hasEmptySlot = !player.weapons[1];
 
     document.getElementById('chest-modal-eyebrow').textContent =
       source.sourceType === 'ground'
-        ? '✦ ARMA EN EL SUELO ✦'
+        ? t('modals.chestGroundEyebrow')
         : source.sourceType === 'shop'
-        ? '✦ MERCADER DEL OLIMPO ✦'
+        ? t('modals.chestShopEyebrow')
         : source.sourceType === 'altar'
-        ? '♦ OFRENDA DEL ALTAR DE RIESGO ♦'
+        ? t('modals.chestAltarEyebrow')
         : source.sourceType === 'challenge'
-        ? '⚔ DESAFÍO DE SANGRE ⚔'
+        ? t('modals.chestChallengeEyebrow')
         : source.isBossChest
-        ? '✦ COFRE DE JEFE · ARMA GARANTIZADA ✦'
-        : '✦ COFRE DEL PANTEÓN ✦';
+        ? t('modals.chestBossEyebrow')
+        : t('modals.chestEyebrow');
     document.getElementById('chest-modal-title').textContent =
       source.sourceType === 'ground'
-        ? 'INSPECCIONAR ARMA'
+        ? t('modals.chestTitleInspect')
         : source.sourceType === 'shop'
-        ? 'ARMA ADQUIRIDA'
+        ? t('modals.chestTitleBought')
         : source.sourceType === 'altar'
-        ? 'RECOMPENSA DEL ALTAR'
+        ? t('modals.chestTitleAltar')
         : source.sourceType === 'challenge'
-        ? 'BOTÍN DE LA ARENA'
-        : 'ARMA DIVINA ENCONTRADA';
+        ? t('modals.chestTitleLoot')
+        : t('modals.chestTitleFound');
 
-    const fRarity = RARITY_INFO[found.rarity] || RARITY_INFO.common;
-    const cRarity = RARITY_INFO[current.rarity] || RARITY_INFO.starter;
+    const fRarity = locRarity(found.rarity || 'common');
+    const cRarity = locRarity(current.rarity || 'starter');
 
     document.getElementById('chest-found-name').textContent = found.name;
     const fPill = document.getElementById('chest-found-rarity');
@@ -1298,7 +1411,7 @@ export class ScreenManager {
     cPill.textContent = cRarity.label;
     cPill.className = `rarity-pill rarity-${current.rarity}`;
     document.getElementById('chest-curr-effect').textContent = current.specialEffect;
-    document.getElementById('chest-current-badge').textContent = `EN MANO (RANURA ${player.activeSlot + 1})`;
+    document.getElementById('chest-current-badge').textContent = t('modals.chestBadgeHeld', { slot: player.activeSlot + 1 });
 
     const critBonus = player.getCritBonus ? player.getCritBonus() : player.godConfig.stats.critBonus;
     const fmtDelta = (val, ref, invert = false) => {
@@ -1316,20 +1429,26 @@ export class ScreenManager {
     const fDmgLabel = fPellets > 1 ? `${found.damage}×${fPellets}` : `${found.damage}`;
     const cDmgLabel = cPellets > 1 ? `${current.damage}×${cPellets}` : `${current.damage}`;
 
+    const lblDmg = en ? 'Damage' : 'Daño';
+    const lblRate = en ? 'Fire Rate' : 'Cadencia';
+    const lblMana = en ? 'Mana Cost' : 'Coste Maná';
+    const lblCrit = en ? 'Crit Chance' : 'Prob. Crítico';
+    const lblRange = en ? 'Range' : 'Alcance';
+
     document.getElementById('chest-found-stats').innerHTML = `
-      <div class="wstat-row"><span>Daño</span><strong>${fDmgLabel}${fmtDelta(found.damage * fPellets, current.damage * cPellets)}</strong></div>
-      <div class="wstat-row"><span>Cadencia</span><strong>${found.fireRate.toFixed(2)}/s (${fDelay}s)${fmtDelta(found.fireRate, current.fireRate)}</strong></div>
-      <div class="wstat-row"><span>Coste Maná</span><strong>${found.manaCost === 0 ? '0 (Gratis)' : `${found.manaCost} ✦`}${fmtDelta(found.manaCost, current.manaCost, true)}</strong></div>
-      <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((found.critChance + critBonus) * 100)}%${fmtDelta(found.critChance, current.critChance)}</strong></div>
-      <div class="wstat-row"><span>Alcance</span><strong>${found.range.toFixed(1)}m</strong></div>
+      <div class="wstat-row"><span>${lblDmg}</span><strong>${fDmgLabel}${fmtDelta(found.damage * fPellets, current.damage * cPellets)}</strong></div>
+      <div class="wstat-row"><span>${lblRate}</span><strong>${found.fireRate.toFixed(2)}/s (${fDelay}s)${fmtDelta(found.fireRate, current.fireRate)}</strong></div>
+      <div class="wstat-row"><span>${lblMana}</span><strong>${found.manaCost === 0 ? t('common.freeZero') : `${found.manaCost} ✦`}${fmtDelta(found.manaCost, current.manaCost, true)}</strong></div>
+      <div class="wstat-row"><span>${lblCrit}</span><strong>${Math.round((found.critChance + critBonus) * 100)}%${fmtDelta(found.critChance, current.critChance)}</strong></div>
+      <div class="wstat-row"><span>${lblRange}</span><strong>${found.range.toFixed(1)}m</strong></div>
     `;
 
     document.getElementById('chest-curr-stats').innerHTML = `
-      <div class="wstat-row"><span>Daño</span><strong>${cDmgLabel}</strong></div>
-      <div class="wstat-row"><span>Cadencia</span><strong>${current.fireRate.toFixed(2)}/s (${cDelay}s)</strong></div>
-      <div class="wstat-row"><span>Coste Maná</span><strong>${current.manaCost === 0 ? '0 (Gratis)' : `${current.manaCost} ✦`}</strong></div>
-      <div class="wstat-row"><span>Prob. Crítico</span><strong>${Math.round((current.critChance + critBonus) * 100)}%</strong></div>
-      <div class="wstat-row"><span>Alcance</span><strong>${current.range.toFixed(1)}m</strong></div>
+      <div class="wstat-row"><span>${lblDmg}</span><strong>${cDmgLabel}</strong></div>
+      <div class="wstat-row"><span>${lblRate}</span><strong>${current.fireRate.toFixed(2)}/s (${cDelay}s)</strong></div>
+      <div class="wstat-row"><span>${lblMana}</span><strong>${current.manaCost === 0 ? t('common.freeZero') : `${current.manaCost} ✦`}</strong></div>
+      <div class="wstat-row"><span>${lblCrit}</span><strong>${Math.round((current.critChance + critBonus) * 100)}%</strong></div>
+      <div class="wstat-row"><span>${lblRange}</span><strong>${current.range.toFixed(1)}m</strong></div>
     `;
 
     const btnEmpty = document.getElementById('btn-chest-equip-empty');
@@ -1356,7 +1475,14 @@ export class ScreenManager {
       const dropX = sourceType === 'ground' ? ref.x : player.x;
       const dropZ = sourceType === 'ground' ? ref.z : player.z;
       this.game.dungeon.spawnGroundWeapon(discardedWeapon, dropX, dropZ);
-      this.game.spawnFloatingText(dropX, 1.8, dropZ, `${discardedWeapon.name} en el suelo`, 'info');
+      const discLoc = locWeapon(discardedWeapon);
+      this.game.spawnFloatingText(
+        dropX,
+        1.8,
+        dropZ,
+        isEnglish() ? `${discLoc.name} dropped` : `${discLoc.name} en el suelo`,
+        'info'
+      );
     }
 
     this.game.sound.playWeaponSwap();
@@ -1371,7 +1497,14 @@ export class ScreenManager {
       const { weapon } = this.activeWeaponSource;
       const p = this.game.player;
       this.game.dungeon.spawnGroundWeapon(weapon, p.x, p.z);
-      this.game.spawnFloatingText(p.x, 1.8, p.z, `${weapon.name} en el suelo`, 'info');
+      const wLoc = locWeapon(weapon);
+      this.game.spawnFloatingText(
+        p.x,
+        1.8,
+        p.z,
+        isEnglish() ? `${wLoc.name} dropped` : `${wLoc.name} en el suelo`,
+        'info'
+      );
     }
     this.activeWeaponSource = null;
     this.game.setState(GAME_STATES.PLAYING);
@@ -1382,12 +1515,19 @@ export class ScreenManager {
     this.activeBlessingChoices = choices || [];
     this.activeBlessingCallback = onClaimed || null;
 
-    document.getElementById('blessing-modal-eyebrow').textContent = `✦ ${title} ✦`;
+    const cleanTitle =
+      isEnglish() && title === 'ALTAR DE BENDICIONES'
+        ? 'BLESSING ALTAR'
+        : isEnglish() && title === 'ALTAR DEL CRISOL'
+        ? 'CRUCIBLE ALTAR'
+        : title;
+    document.getElementById('blessing-modal-eyebrow').textContent = `✦ ${cleanTitle} ✦`;
     const grid = document.getElementById('blessing-choices-grid');
     grid.innerHTML = '';
 
-    this.activeBlessingChoices.forEach((b, idx) => {
-      const rInfo = RARITY_INFO[b.rarity] || RARITY_INFO.common;
+    this.activeBlessingChoices.forEach((rawB, idx) => {
+      const b = locBlessing(rawB);
+      const rInfo = locRarity(b.rarity || 'common');
       const card = document.createElement('button');
       card.className = `blessing-card rarity-border-${b.rarity}`;
       card.dataset.blessingId = b.id;
@@ -1400,7 +1540,7 @@ export class ScreenManager {
         <h3 class="blessing-card-name">${b.name}</h3>
         <div class="blessing-card-short">${b.shortDesc}</div>
         <p class="blessing-card-desc">${b.desc}</p>
-        <span class="blessing-pick-cta">ELEGIR</span>
+        <span class="blessing-pick-cta">${t('modals.blessingPick')}</span>
       `;
       card.addEventListener('click', () => this._selectBlessingIndex(idx));
       grid.appendChild(card);
@@ -1433,65 +1573,97 @@ export class ScreenManager {
   }
 
   // ==================== VICTORY / DEFEAT SUMMARY ====================
-  showEndgame({
-    victory,
-    tier4Victory = false,
-    enteredTier4 = false,
-    newlyUnlockedTier4 = false,
-    newlyUnlockedAlchemion = false,
-    newlyReadyGods = [],
-    runMode = RUN_MODES.CAMPAIGN,
-    towerFloor = 1,
-    newTowerRecord = false,
-    tormentLevel = 0,
-    blessingsCount = 0,
-    godName,
-    biomeReached,
-    roomsCleared,
-    enemiesSlain,
-    bossesDefeated,
-    durationSec,
-    essenceEarned,
-    essenceBreakdown = null,
-  }) {
+  showEndgame(payload) {
+    this._lastEndgamePayload = payload;
+    const {
+      victory,
+      tier4Victory = false,
+      enteredTier4 = false,
+      newlyUnlockedTier4 = false,
+      newlyUnlockedAlchemion = false,
+      newlyReadyGods = [],
+      runMode = RUN_MODES.CAMPAIGN,
+      towerFloor = 1,
+      newTowerRecord = false,
+      tormentLevel = 0,
+      blessingsCount = 0,
+      godName,
+      biomeReached,
+      roomsCleared,
+      enemiesSlain,
+      bossesDefeated,
+      durationSec,
+      essenceEarned,
+      essenceBreakdown = null,
+    } = payload;
+
+    const en = isEnglish();
     const isTower = runMode === RUN_MODES.TOWER;
-    const tDef = TORMENT_LEVELS[tormentLevel] || TORMENT_LEVELS[0];
-    const tTag = tormentLevel > 0 ? ` · TORMENTO ${tDef.roman}` : '';
+    const tDef = locTorment(TORMENT_LEVELS[tormentLevel] || TORMENT_LEVELS[0]);
+    const tTag = tormentLevel > 0 ? (en ? ` · TORMENT ${tDef.roman}` : ` · TORMENTO ${tDef.roman}`) : '';
 
     const badge = document.getElementById('endgame-badge');
     if (isTower) {
       badge.textContent = newTowerRecord
-        ? `🗼 NUEVO RÉCORD · PISO ${towerFloor}${tTag}`
+        ? en
+          ? `🗼 NEW RECORD · FLOOR ${towerFloor}${tTag}`
+          : `🗼 NUEVO RÉCORD · PISO ${towerFloor}${tTag}`
+        : en
+        ? `🗼 INFINITE TOWER · FLOOR ${towerFloor}${tTag}`
         : `🗼 TORRE INFINITA · PISO ${towerFloor}${tTag}`;
       badge.className = `endgame-badge ${newTowerRecord ? 'victory' : 'defeat'}`;
     } else if (tier4Victory) {
-      badge.textContent = `👑 VICTORIA SUPREMA DEL CRISOL${tTag}`;
+      badge.textContent = en ? `👑 SUPREME CRUCIBLE VICTORY${tTag}` : `👑 VICTORIA SUPREMA DEL CRISOL${tTag}`;
       badge.className = 'endgame-badge victory tier4-supreme';
     } else {
       badge.textContent = victory
-        ? `VICTORIA DIVINA${tTag}`
+        ? en
+          ? `DIVINE VICTORY${tTag}`
+          : `VICTORIA DIVINA${tTag}`
         : enteredTier4
-        ? `DERROTA EN EL CRISOL TIER 4${tTag}`
+        ? en
+          ? `DEFEAT IN TIER 4 CRUCIBLE${tTag}`
+          : `DERROTA EN EL CRISOL TIER 4${tTag}`
+        : en
+        ? `RUN DEFEAT${tTag}`
         : `DERROTA EN LA INCURSIÓN${tTag}`;
       badge.className = `endgame-badge ${victory ? 'victory' : 'defeat'}`;
     }
 
     document.getElementById('endgame-title').textContent = isTower
-      ? `${godName} ALCANZÓ EL PISO ${towerFloor}`
+      ? en
+        ? `${godName} REACHED FLOOR ${towerFloor}`
+        : `${godName} ALCANZÓ EL PISO ${towerFloor}`
       : tier4Victory
-      ? `¡${godName} DOMINÓ EL CRISOL FRACTURADO!`
+      ? en
+        ? `${godName} CONQUERED THE FRACTURED CRUCIBLE!`
+        : `¡${godName} DOMINÓ EL CRISOL FRACTURADO!`
       : victory
-      ? `¡${godName} HA ASCENDIDO!`
+      ? en
+        ? `${godName} HAS ASCENDED!`
+        : `¡${godName} HA ASCENDIDO!`
+      : en
+      ? `${godName} HAS FALLEN`
       : `${godName} HA CAÍDO`;
 
     document.getElementById('endgame-subtitle').textContent = isTower
-      ? `Tu récord en la Torre Infinita es el Piso ${this.game.save.data.stats.bestTowerFloor || towerFloor}.`
+      ? en
+        ? `Your Infinite Tower record is Floor ${this.game.save.data.stats.bestTowerFloor || towerFloor}.`
+        : `Tu récord en la Torre Infinita es el Piso ${this.game.save.data.stats.bestTowerFloor || towerFloor}.`
       : tier4Victory
-      ? 'Sobreviviste a las 4 Runas Inestables, a los Minijefes y derrotaste a Prisma-Alchemos.'
+      ? en
+        ? 'You survived all 4 Unstable Runes, the Minibosses, and defeated Prisma-Alchemos.'
+        : 'Sobreviviste a las 4 Runas Inestables, a los Minijefes y derrotaste a Prisma-Alchemos.'
       : victory
-      ? 'Has purgado los 3 Reinos Míticos y vencido a todos los Titanes.'
+      ? en
+        ? 'You have purged all 3 Mythic Realms and vanquished every Titan.'
+        : 'Has purgado los 3 Reinos Míticos y vencido a todos los Titanes.'
       : enteredTier4
-      ? `Arriesgaste tu victoria en ${biomeReached}. Conservas toda tu Esencia acumulada para el Salón del Panteón.`
+      ? en
+        ? `You risked your victory in ${biomeReached}. You keep all earned Divine Essence for the Pantheon Hall.`
+        : `Arriesgaste tu victoria en ${biomeReached}. Conservas toda tu Esencia acumulada para el Salón del Panteón.`
+      : en
+      ? `Reached ${biomeReached}. Spend your Divine Essence in the Pantheon Hall to ascend.`
       : `Alcanzaste ${biomeReached}. Usa tu Esencia Divina en el Salón del Panteón para ascender.`;
 
     const unlockBanner = document.getElementById('endgame-unlock-banner');
@@ -1503,17 +1675,25 @@ export class ScreenManager {
         if (!gDef) continue;
         listedGodIds.add(item.godId);
         unlockMsgs.push(
-          `${gDef.icon} <strong>¡HAZAÑA COMPLETADA!</strong> — Ya puedes despertar a <strong>${gDef.name}</strong> en el Salón del Panteón (<strong>◈ ${item.cost}</strong>).`
+          en
+            ? `${gDef.icon} <strong>FEAT COMPLETED!</strong> — You can now awaken <strong>${gDef.name}</strong> in the Pantheon Hall (<strong>◈ ${item.cost}</strong>).`
+            : `${gDef.icon} <strong>¡HAZAÑA COMPLETADA!</strong> — Ya puedes despertar a <strong>${gDef.name}</strong> en el Salón del Panteón (<strong>◈ ${item.cost}</strong>).`
         );
       }
       if (newlyUnlockedAlchemion && !listedGodIds.has('alchemion')) {
         const aCost = this.game.save.getGodUnlockStatus('alchemion').cost;
         unlockMsgs.push(
-          `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
+          en
+            ? `⚗️ <strong>CRUCIBLE FEAT COMPLETED!</strong> — You can now awaken <strong>ALCHEMION</strong> in the Pantheon Hall (<strong>◈ ${aCost}</strong>).`
+            : `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
         );
       }
       if (newlyUnlockedTier4) {
-        unlockMsgs.push('🌀 <strong>¡BIOMA SECRETO TIER 4 DESBLOQUEADO!</strong> — La Grieta del Crisol se abre tras 3-3 y en la Torre Infinita.');
+        unlockMsgs.push(
+          en
+            ? '🌀 <strong>SECRET TIER 4 BIOME UNLOCKED!</strong> — The Crucible Rift opens after 3-3 and in Infinite Tower.'
+            : '🌀 <strong>¡BIOMA SECRETO TIER 4 DESBLOQUEADO!</strong> — La Grieta del Crisol se abre tras 3-3 y en la Torre Infinita.'
+        );
       }
       if (unlockMsgs.length > 0) {
         unlockBanner.innerHTML = unlockMsgs.join('<br />');
@@ -1529,34 +1709,40 @@ export class ScreenManager {
     const bossLabel = isTower ? `${bossesDefeated}` : enteredTier4 ? `${bossesDefeated} / 6` : `${bossesDefeated} / 3`;
 
     document.getElementById('endgame-stats').innerHTML = `
-      <div class="end-stat"><span>${isTower ? 'Piso Alcanzado' : 'Salas Completadas'}</span><strong>${isTower ? `Piso ${towerFloor}` : roomsCleared}</strong></div>
-      <div class="end-stat"><span>Enemigos Derrotados</span><strong>${enemiesSlain}</strong></div>
-      <div class="end-stat"><span>Jefes Vencidos</span><strong>${bossLabel}</strong></div>
-      <div class="end-stat"><span>Bendiciones · Tiempo</span><strong>✦${blessingsCount} · ${mins}:${secs}</strong></div>
+      <div class="end-stat"><span>${isTower ? (en ? 'Floor Reached' : 'Piso Alcanzado') : en ? 'Rooms Cleared' : 'Salas Completadas'}</span><strong>${isTower ? `${en ? 'Floor' : 'Piso'} ${towerFloor}` : roomsCleared}</strong></div>
+      <div class="end-stat"><span>${en ? 'Enemies Slain' : 'Enemigos Derrotados'}</span><strong>${enemiesSlain}</strong></div>
+      <div class="end-stat"><span>${en ? 'Bosses Defeated' : 'Jefes Vencidos'}</span><strong>${bossLabel}</strong></div>
+      <div class="end-stat"><span>${en ? 'Blessings · Time' : 'Bendiciones · Tiempo'}</span><strong>✦${blessingsCount} · ${mins}:${secs}</strong></div>
     `;
 
     const breakdownEl = document.getElementById('endgame-essence-breakdown');
     if (breakdownEl && essenceBreakdown) {
       const b = essenceBreakdown;
       const rows = [
-        { label: `Enemigos derrotados (${b.enemiesSlain} × 2)`, val: `+${b.enemiesPts} ◈` },
-        { label: `Salas de combate / portal (${b.combatRoomsCleared} × 12)`, val: `+${b.combatPts} ◈` },
+        {
+          label: en ? `Enemies slain (${b.enemiesSlain} × 2)` : `Enemigos derrotados (${b.enemiesSlain} × 2)`,
+          val: `+${b.enemiesPts} ◈`,
+        },
+        {
+          label: en ? `Combat / portal rooms (${b.combatRoomsCleared} × 12)` : `Salas de combate / portal (${b.combatRoomsCleared} × 12)`,
+          val: `+${b.combatPts} ◈`,
+        },
       ];
       if (b.challengeRoomsCleared > 0) {
         rows.push({
-          label: `Desafíos de Sangre (${b.challengeRoomsCleared} × 28)`,
+          label: en ? `Blood Challenges (${b.challengeRoomsCleared} × 28)` : `Desafíos de Sangre (${b.challengeRoomsCleared} × 28)`,
           val: `+${b.challengePts} ◈`,
         });
       }
       if (b.eliteRoomsCleared > 0) {
         rows.push({
-          label: `Cámaras de Élites (${b.eliteRoomsCleared} × 24)`,
+          label: en ? `Elite Chambers (${b.eliteRoomsCleared} × 24)` : `Cámaras de Élites (${b.eliteRoomsCleared} × 24)`,
           val: `+${b.elitePts} ◈`,
         });
       }
       if (b.bossesDefeated > 0) {
         rows.push({
-          label: `Jefes y Minijefes (${b.bossesDefeated} × 75)`,
+          label: en ? `Bosses & Minibosses (${b.bossesDefeated} × 75)` : `Jefes y Minijefes (${b.bossesDefeated} × 75)`,
           val: `+${b.bossPts} ◈`,
         });
       }
@@ -1568,7 +1754,7 @@ export class ScreenManager {
       }
       if (b.tier4BonusPts > 0) {
         rows.push({
-          label: '⚗️ Bono Bioma Tier 4 (El Crisol Fracturado)',
+          label: en ? '⚗️ Tier 4 Biome Bonus (The Fractured Crucible)' : '⚗️ Bono Bioma Tier 4 (El Crisol Fracturado)',
           val: `+${b.tier4BonusPts} ◈`,
         });
       }
@@ -1579,7 +1765,7 @@ export class ScreenManager {
         )
         .join('');
       if (b.totalMult > 1.005) {
-        html += `<div class="essence-row essence-mult-row"><span>Multiplicador (Dif. / Tormento / Bendición)</span><strong>×${b.totalMult.toFixed(2)}</strong></div>`;
+        html += `<div class="essence-row essence-mult-row"><span>${en ? 'Multiplier (Diff. / Torment / Blessing)' : 'Multiplicador (Dif. / Tormento / Bendición)'}</span><strong>×${b.totalMult.toFixed(2)}</strong></div>`;
       }
       breakdownEl.innerHTML = html;
       breakdownEl.classList.remove('hidden');
@@ -1596,6 +1782,7 @@ export class ScreenManager {
 
   // ==================== PLAYABLE 3D PANTHEON LOBBY RENDERERS ====================
   renderLobby() {
+    const en = isEnglish();
     const save = this.game.save;
     const isRoaming = this.game.lobbyPhase === 'roaming';
     const isCinematic = this.game.lobbyPhase === 'cinematic';
@@ -1606,15 +1793,16 @@ export class ScreenManager {
     // Difficulty & Torment status badge in top bar
     const diff = save.data.difficulty || 'normal';
     const tormentLv = save.hasAnyAscendedGod() ? (save.data.tormentLevel || 0) : 0;
-    const tDef = TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0];
+    const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
     const diffPill = document.getElementById('lobby-diff-pill');
     if (diffPill) {
+      const diffTxt = diff === 'hard' ? t('common.hardUpper') : t('common.normalUpper');
       diffPill.textContent =
         tormentLv > 0
-          ? `${diff === 'hard' ? 'DIFÍCIL' : 'NORMAL'} · T-${tDef.roman}`
+          ? `${diffTxt} · T-${tDef.roman}`
           : diff === 'hard'
-          ? 'DIFÍCIL (+50%◈)'
-          : 'NORMAL';
+          ? `${diffTxt} (+50%◈)`
+          : diffTxt;
       diffPill.className = `lobby-diff-tag ${tormentLv > 0 ? 'torment' : diff === 'hard' ? 'hard' : ''}`;
     }
 
@@ -1628,9 +1816,9 @@ export class ScreenManager {
     if (petPill) {
       const activePetId = save.getSelectedPet();
       if (isRoaming && activePetId && PETS_DATA[activePetId]) {
-        const pDef = PETS_DATA[activePetId];
+        const pDef = locPet(activePetId);
         const pProg = save.getPetProgress(activePetId);
-        petPill.textContent = `${pDef.icon} ${pDef.name} · Nv.${pProg.level}${pProg.treeAwakened ? ' 🌳' : ''}`;
+        petPill.textContent = `${pDef.icon} ${pDef.name} · ${t('common.lvShort', { lv: pProg.level })}${pProg.treeAwakened ? ' 🌳' : ''}`;
         petPill.classList.remove('hidden');
       } else {
         petPill.classList.add('hidden');
@@ -1655,6 +1843,7 @@ export class ScreenManager {
     const tabsEl = document.getElementById('lobby-god-tabs');
     if (tabsEl && !isRoaming) {
       tabsEl.innerHTML = '';
+      const lvPrefix = en ? 'L' : 'N';
       for (const id of GOD_IDS) {
         const god = GODS_DATA[id];
         const prog = save.getGodProgress(id);
@@ -1667,7 +1856,7 @@ export class ScreenManager {
         btn.innerHTML = `
           <span class="god-tab-dot" style="background:${god.accentColor}"></span>
           <span class="god-tab-name">${unlocked ? god.name : canBuyNow ? `⚡ ${god.name}` : `🔒 ${god.name}`}</span>
-          ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">N${prog.level}${badgeMark}</span>` : ''}
+          ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">${lvPrefix}${prog.level}${badgeMark}</span>` : ''}
         `;
         btn.addEventListener('click', () => {
           this.game.sound.playUiClick();
@@ -1689,31 +1878,33 @@ export class ScreenManager {
   }
 
   renderLobbyGodPanel(godId) {
+    const en = isEnglish();
     const save = this.game.save;
     const isUnlocked = save.isGodUnlocked(godId);
     const unlockSt = save.getGodUnlockStatus(godId);
     const prog = save.getGodProgress(godId);
     const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
+    const lGod = locGod(godId) || cfg;
     const st = cfg.stats;
-    const starterW = getStarterWeapon(godId, prog.weaponUpgraded);
+    const starterW = locWeapon(getStarterWeapon(godId, prog.weaponUpgraded));
     const spot = LOBBY_GOD_SPOTS[godId];
     const isRoaming = this.game.lobbyPhase === 'roaming';
     const isCurrentActive = isRoaming && this.game.player.godId === godId;
 
     document.getElementById('lobby-panel-eyebrow').textContent = isCurrentActive
-      ? 'TU DIOS ACTIVO'
+      ? t('lobby.panelYourGod')
       : !isUnlocked
-      ? 'ESTATUA SELLADA DEL PANTEÓN'
+      ? t('lobby.panelSealed')
       : isRoaming
-      ? 'DIOS DEL PANTEÓN'
-      : 'SELECCIÓN DEL PANTEÓN';
+      ? t('lobby.panelGod')
+      : t('lobby.panelSelect');
     document.getElementById('lobby-god-name').textContent = isUnlocked ? cfg.name : `🔒 ${cfg.name}`;
     document.getElementById('lobby-god-role').textContent = isUnlocked
-      ? cfg.role
+      ? lGod.role
       : unlockSt.taskMet
-      ? `${cfg.role} · Listo para despertar (◈ ${unlockSt.cost})`
-      : `${cfg.role} · Bloqueado (◈ ${unlockSt.cost})`;
-    document.getElementById('lobby-god-quote').textContent = spot ? `«${spot.quote}»` : '';
+      ? t('sanctuary.readyToAwakenRole', { role: lGod.role, cost: unlockSt.cost })
+      : t('sanctuary.lockedRole', { role: lGod.role, cost: unlockSt.cost });
+    document.getElementById('lobby-god-quote').textContent = spot ? `«${locGodQuote(godId, spot.quote)}»` : '';
 
     const lvEl = document.getElementById('lobby-god-level');
     lvEl.textContent = !isUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
@@ -1722,11 +1913,11 @@ export class ScreenManager {
     // Stat Bars
     const statsEl = document.getElementById('lobby-inspector-stats');
     const statRows = [
-      { label: 'Vida', val: `${st.hp} hits`, pct: (st.hp / 11) * 100 },
-      { label: 'Escudo', val: `${st.shield} hits`, pct: (st.shield / 10) * 100 },
-      { label: 'Maná', val: `${st.mana}`, pct: (st.mana / 335) * 100 },
-      { label: 'Velocidad', val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
-      { label: 'Crítico', val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
+      { label: t('sanctuary.statHp'), val: t('common.hitsUnit', { n: st.hp }), pct: (st.hp / 11) * 100 },
+      { label: t('sanctuary.statShield'), val: t('common.hitsUnit', { n: st.shield }), pct: (st.shield / 10) * 100 },
+      { label: t('sanctuary.statMana'), val: `${st.mana}`, pct: (st.mana / 335) * 100 },
+      { label: t('sanctuary.statSpeed'), val: `${st.speed.toFixed(1)} m/s`, pct: (st.speed / 10.5) * 100 },
+      { label: t('sanctuary.statCrit'), val: `${Math.round((starterW.critChance + st.critBonus) * 100)}%`, pct: ((starterW.critChance + st.critBonus) / 0.72) * 100 },
     ];
     const barCls = prog.ascended ? 'stat-bar-fill ascended' : 'stat-bar-fill';
     statsEl.innerHTML = statRows
@@ -1742,26 +1933,28 @@ export class ScreenManager {
       .join('');
 
     // Kit lines
-    const manaTag = starterW.manaCost === 0 ? 'Gratis' : `${starterW.manaCost} ✦`;
+    const manaTag = starterW.manaCost === 0 ? t('common.free') : `${starterW.manaCost} ✦`;
     const intervalTag = `${(1 / Math.max(0.1, starterW.fireRate)).toFixed(2)}s`;
     document.getElementById('lobby-kit-weapon-name').textContent = `${starterW.name} (${manaTag} · ${intervalTag})`;
     document.getElementById('lobby-kit-weapon-desc').textContent = starterW.specialEffect;
     document.getElementById('lobby-kit-weapon-lv5').textContent = prog.ascended
-      ? `👑 Arma Forjada Nv.5 (${starterW.manaCost} ✦ · ${intervalTag}) + aspecto supremo dorado.`
+      ? t('sanctuary.lv5ForgedAscended', { mana: `${starterW.manaCost} ✦`, delay: intervalTag })
       : prog.weaponUpgraded
-      ? `✓ Arma Forjada Nv.5 activa (${starterW.manaCost} ✦ · ${intervalTag}).`
-      : cfg.weaponLv5Desc || '(En Nv.5: forjable con el Forjador Supremo)';
+      ? en
+        ? `✓ Lv.5 Forged Weapon active (${starterW.manaCost} ✦ · ${intervalTag}).`
+        : `✓ Arma Forjada Nv.5 activa (${starterW.manaCost} ✦ · ${intervalTag}).`
+      : lGod.weaponLv5Desc || (en ? '(At Lv.5: forgeable at the Supreme Forger)' : '(En Nv.5: forjable con el Forjador Supremo)');
 
-    document.getElementById('lobby-kit-ability-name').textContent = `${cfg.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
-    document.getElementById('lobby-kit-ability-desc').textContent = cfg.ability.desc;
+    document.getElementById('lobby-kit-ability-name').textContent = `${lGod.ability.name} (${cfg.ability.manaCost} ✦ · ${st.abilityCd.toFixed(1)}s)`;
+    document.getElementById('lobby-kit-ability-desc').textContent = lGod.ability.desc;
     document.getElementById('lobby-kit-ability-lv4').textContent = prog.ascended
-      ? cfg.ascension?.abilitySummary || '👑 Habilidad Suprema potenciada.'
+      ? lGod.ascension?.abilitySummary || (en ? '👑 Empowered Supreme Ability.' : '👑 Habilidad Suprema potenciada.')
       : prog.level >= 4
-      ? `✓ ${cfg.ability.lv4Desc}`
-      : cfg.ability.lv4Desc || '';
+      ? `✓ ${lGod.ability.lv4Desc}`
+      : lGod.ability.lv4Desc || '';
 
-    document.getElementById('lobby-kit-passive-name').textContent = cfg.passive.name;
-    document.getElementById('lobby-kit-passive-desc').textContent = cfg.passive.desc;
+    document.getElementById('lobby-kit-passive-name').textContent = lGod.passive.name;
+    document.getElementById('lobby-kit-passive-desc').textContent = lGod.passive.desc;
 
     // Progression Strip: Level 1->5 upgrades here; Lv.5 Weapon Forge & Supreme Ascension directed to Supreme Forger!
     const milestonesEl = document.getElementById('lobby-prog-milestones');
@@ -1777,22 +1970,22 @@ export class ScreenManager {
 
     if (!isUnlocked) {
       tierTag.textContent = unlockSt.taskMet
-        ? `✨ Despertar · ◈ ${unlockSt.cost}`
-        : `🔒 Bloqueado · ◈ ${unlockSt.cost}`;
+        ? `✨ ${en ? 'Awaken' : 'Despertar'} · ◈ ${unlockSt.cost}`
+        : `🔒 ${en ? 'Locked' : 'Bloqueado'} · ◈ ${unlockSt.cost}`;
       milestonesEl.classList.add('hidden');
       btnUp.classList.add('hidden');
       forgerHint.classList.add('hidden');
       if (lockTitle) {
         lockTitle.textContent = unlockSt.taskMet
-          ? `⚡ ESTATUA LISTA PARA DESPERTAR`
-          : `🔒 ESTATUA SELLADA (${cfg.name})`;
+          ? t('lobby.statueReadyTitle')
+          : t('lobby.statueSealedTitle', { name: cfg.name });
       }
       if (lockSub) {
         lockSub.textContent = unlockSt.hasTask
           ? unlockSt.taskMet
-            ? `¡Hazaña cumplida! Invoca el rayo del Olimpo con ◈ ${unlockSt.cost} de Esencia Divina:`
-            : `Cumple la hazaña y despierta a ${cfg.name} con ◈ ${unlockSt.cost} de Esencia:`
-          : `Despierta a ${cfg.name} directamente en el Salón con ◈ ${unlockSt.cost} de Esencia Divina:`;
+            ? t('lobby.statueReadySub', { cost: unlockSt.cost })
+            : t('lobby.statueTaskSub', { name: cfg.name, cost: unlockSt.cost })
+          : t('lobby.statueDirectSub', { name: cfg.name, cost: unlockSt.cost });
       }
       lockList.innerHTML = unlockSt.steps
         .map(
@@ -1810,8 +2003,8 @@ export class ScreenManager {
         const priceEl = document.getElementById('lobby-direct-buy-price');
         if (txtEl) {
           txtEl.textContent = online
-            ? `🛒 Despertar Directo (${cfg.name})`
-            : '📡 Compra directa (Sin conexión)';
+            ? t('lobby.directBuyGod', { name: cfg.name })
+            : t('lobby.directBuyOffline');
         }
         if (priceEl) priceEl.textContent = directProd.priceDisplay;
       } else if (btnDirectBuy) {
@@ -1825,17 +2018,19 @@ export class ScreenManager {
       milestonesEl.classList.remove('hidden');
 
       tierTag.textContent = prog.ascended
-        ? '👑 Ascendido'
+        ? en
+          ? '👑 Ascended'
+          : '👑 Ascendido'
         : prog.weaponUpgraded
-        ? '★ Arma Forjada'
-        : `Nivel ${prog.level}`;
+        ? t('sanctuary.weaponForged')
+        : t('sanctuary.tierLv', { lv: prog.level });
 
       const pips = [
-        { lbl: 'Nv.1', reached: prog.level >= 1, cls: '' },
-        { lbl: 'Nv.2', reached: prog.level >= 2, cls: '' },
-        { lbl: 'Nv.3', reached: prog.level >= 3, cls: '' },
-        { lbl: 'Nv.4+', reached: prog.level >= 4, cls: 'special' },
-        { lbl: 'Nv.5', reached: prog.level >= 5, cls: 'special' },
+        { lbl: t('common.lvShort', { lv: 1 }), reached: prog.level >= 1, cls: '' },
+        { lbl: t('common.lvShort', { lv: 2 }), reached: prog.level >= 2, cls: '' },
+        { lbl: t('common.lvShort', { lv: 3 }), reached: prog.level >= 3, cls: '' },
+        { lbl: `${t('common.lvShort', { lv: 4 })}+`, reached: prog.level >= 4, cls: 'special' },
+        { lbl: t('common.lvShort', { lv: 5 }), reached: prog.level >= 5, cls: 'special' },
         { lbl: '👑 Sup.', reached: prog.ascended, cls: 'supreme' },
       ];
       milestonesEl.innerHTML = pips
@@ -1845,7 +2040,7 @@ export class ScreenManager {
       const nextCost = save.getNextLevelCost(godId);
       if (nextCost !== null) {
         btnUp.classList.remove('hidden');
-        upText.textContent = `⬆ Subir a Nv.${prog.level + 1}`;
+        upText.textContent = t('lobby.upgradeTo', { lv: prog.level + 1 });
         upCost.textContent = `◈ ${nextCost}`;
         btnUp.disabled = !save.canUpgradeGod(godId);
         forgerHint.classList.add('hidden');
@@ -1854,13 +2049,15 @@ export class ScreenManager {
         forgerHint.classList.remove('hidden');
         if (!prog.weaponUpgraded) {
           forgerHint.className = 'lobby-forger-hint';
-          forgerHint.textContent = `🔨 Visita al Forjador Supremo en el Salón para Forjar tu Arma Nv.5 (◈ ${UPGRADE_COSTS.WEAPON_FORGE}).`;
+          forgerHint.textContent = t('lobby.forgerHintWeapon', { cost: UPGRADE_COSTS.WEAPON_FORGE });
         } else if (!prog.ascended) {
           forgerHint.className = 'lobby-forger-hint';
-          forgerHint.textContent = `🔨 Visita al Forjador Supremo en el Salón para forjar tu Armadura Suprema (◈ ${UPGRADE_COSTS.GOD_ASCENSION}).`;
+          forgerHint.textContent = t('lobby.forgerHintAscend', { cost: UPGRADE_COSTS.GOD_ASCENSION });
         } else {
           forgerHint.className = 'lobby-forger-hint ascended';
-          forgerHint.textContent = `👑 ${cfg.ascension?.title || 'Forma Suprema'} forjada en el Yunque del Olimpo.`;
+          forgerHint.textContent = t('lobby.forgerHintDone', {
+            title: lGod.ascension?.title || (en ? 'Supreme Form' : 'Forma Suprema'),
+          });
         }
       }
     }
@@ -1872,23 +2069,23 @@ export class ScreenManager {
     if (!isUnlocked) {
       if (unlockSt.canPurchase) {
         selBtn.disabled = false;
-        selLabel.textContent = `⚡ DESPERTAR A ${cfg.name} (◈ ${unlockSt.cost})`;
+        selLabel.textContent = t('lobby.ctaAwaken', { name: cfg.name, cost: unlockSt.cost });
       } else if (unlockSt.taskMet) {
         selBtn.disabled = true;
-        selLabel.textContent = `◈ FALTAN ${unlockSt.essenceNeeded} ESENCIA (◈ ${unlockSt.cost})`;
+        selLabel.textContent = t('lobby.ctaMissingEssence', { need: unlockSt.essenceNeeded, cost: unlockSt.cost });
       } else {
         selBtn.disabled = true;
-        selLabel.textContent = `🔒 COMPLETA LA HAZAÑA (◈ ${unlockSt.cost})`;
+        selLabel.textContent = t('lobby.ctaCompleteTask', { cost: unlockSt.cost });
       }
     } else if (isCurrentActive) {
       selBtn.disabled = false;
-      selLabel.textContent = '✓ CONTINUAR EN EL SALÓN';
+      selLabel.textContent = t('lobby.ctaContinue');
     } else if (isRoaming) {
       selBtn.disabled = false;
-      selLabel.textContent = `⇄ CAMBIAR A ${cfg.name}`;
+      selLabel.textContent = t('lobby.ctaSwitch', { name: cfg.name });
     } else {
       selBtn.disabled = false;
-      selLabel.textContent = `⚔ ELEGIR A ${cfg.name} Y CAMINAR`;
+      selLabel.textContent = t('lobby.ctaWalk', { name: cfg.name });
     }
   }
 
@@ -1927,17 +2124,21 @@ export class ScreenManager {
   }
 
   renderForgerModal() {
+    const en = isEnglish();
     const save = this.game.save;
     const godId = this.game.player.godId || save.data.selectedGod;
     const prog = save.getGodProgress(godId);
     const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
-    const baseW = getStarterWeapon(godId, false);
-    const upgW = getStarterWeapon(godId, true);
+    const lGod = locGod(godId) || cfg;
+    const baseW = locWeapon(getStarterWeapon(godId, false));
+    const upgW = locWeapon(getStarterWeapon(godId, true));
 
-    document.getElementById('forger-god-summary').innerHTML = `
-      <span><strong>${cfg.name}</strong> · ${cfg.role} · <strong>Nv. ${prog.level}/5</strong></span>
-      <span>Esencia disponible: <strong>◈ ${save.data.essence}</strong></span>
-    `;
+    document.getElementById('forger-god-summary').innerHTML = t('modals.forgerSummary', {
+      name: cfg.name,
+      role: lGod.role,
+      lv: prog.level,
+      ess: save.data.essence,
+    });
 
     // Track 1: Weapon Lv.5 Evolution
     const cardW = document.getElementById('forger-card-weapon');
@@ -1952,20 +2153,20 @@ export class ScreenManager {
     if (prog.weaponUpgraded) {
       cardW.className = 'forger-track-card done';
       stW.className = 'forger-status-pill done';
-      stW.textContent = '★ Arma Forjada Completada';
-      txtW.textContent = '✓ Reliquia Forjada';
+      stW.textContent = t('modals.forgerWeaponDone');
+      txtW.textContent = t('modals.forgerWeaponBtnDone');
       btnW.disabled = true;
     } else if (prog.level < 5) {
       cardW.className = 'forger-track-card';
       stW.className = 'forger-status-pill';
-      stW.textContent = `Requiere Nivel 5 (actual Nv.${prog.level})`;
-      txtW.textContent = '🔒 Sube a Nv.5 en tu ficha';
+      stW.textContent = t('modals.forgerReqLv5', { lv: prog.level });
+      txtW.textContent = t('modals.forgerBtnReqLv5');
       btnW.disabled = true;
     } else {
       cardW.className = 'forger-track-card ready';
       stW.className = 'forger-status-pill';
-      stW.textContent = '¡Listo para el Yunque!';
-      txtW.textContent = '🔨 Golpear Yunque · Forjar Arma';
+      stW.textContent = t('modals.forgerReadyAnvil');
+      txtW.textContent = t('modals.forgerBtnWeapon');
       btnW.disabled = !save.canForgeWeapon(godId);
     }
 
@@ -1977,32 +2178,35 @@ export class ScreenManager {
     const txtA = document.getElementById('btn-forger-ascend-text');
     const costA = document.getElementById('forger-ascend-cost');
     if (costA) costA.textContent = prog.ascended ? '✓' : `◈ ${UPGRADE_COSTS.GOD_ASCENSION}`;
-    descA.textContent = cfg.ascension
-      ? `${cfg.ascension.title}: ${cfg.ascension.desc}`
+    descA.textContent = lGod.ascension
+      ? `${lGod.ascension.title}: ${lGod.ascension.desc}`
+      : en
+      ? 'Supreme divine armor with rotating crown/halo and empowered stats.'
       : 'Armadura divina suprema con corona/halo giratorio y estadísticas potenciadas.';
 
     if (prog.ascended) {
       cardA.className = 'forger-track-card done';
       stA.className = 'forger-status-pill done';
-      stA.textContent = '👑 Forma Suprema Activa';
-      txtA.textContent = '👑 Armadura Suprema Forjada';
+      stA.textContent = t('modals.forgerAscendDone');
+      txtA.textContent = t('modals.forgerAscendBtnDone');
       btnA.disabled = true;
     } else if (!prog.weaponUpgraded) {
       cardA.className = 'forger-track-card';
       stA.className = 'forger-status-pill';
-      stA.textContent = 'Requiere Arma Forjada Nv.5';
-      txtA.textContent = '🔒 Forja primero el Arma Nv.5';
+      stA.textContent = t('modals.forgerReqForged');
+      txtA.textContent = t('modals.forgerBtnReqForged');
       btnA.disabled = true;
     } else {
       cardA.className = 'forger-track-card ready';
       stA.className = 'forger-status-pill';
-      stA.textContent = '¡Listo para la Ascensión!';
-      txtA.textContent = '⚡ Golpear Yunque · Ascender';
+      stA.textContent = t('modals.forgerReadyAscend');
+      txtA.textContent = t('modals.forgerBtnAscend');
       btnA.disabled = !save.canAscendGod(godId);
     }
   }
 
   renderPrayerModal(customErr = null) {
+    const en = isEnglish();
     const save = this.game.save;
     const st = save.getPrayerStatueState();
     const lockedBox = document.getElementById('prayer-locked-box');
@@ -2021,27 +2225,26 @@ export class ScreenManager {
 
     const lvlCfg = PRAYER_STATUE_CONFIG.LEVELS[st.level] || PRAYER_STATUE_CONFIG.LEVELS[0];
     const nextCfg = st.level < PRAYER_STATUE_CONFIG.MAX_LEVEL ? PRAYER_STATUE_CONFIG.LEVELS[st.level + 1] : null;
+    const nextLabel = nextCfg ? (en ? `Level ${st.level + 1}` : nextCfg.label) : '';
 
     document.getElementById('prayer-level-badge').textContent =
       st.level === 0
-        ? 'BASE (NV. 0 / 5)'
+        ? t('modals.prayerLevelBase')
         : st.level >= 5
-        ? 'NIVEL 5 · MÁXIMO ★'
-        : `NIVEL ${st.level} / 5`;
+        ? t('modals.prayerLevelMax')
+        : t('modals.prayerLevelNum', { lv: st.level });
 
     const used = Boolean(this.game.lobbyPrayerUsed);
     const usesBadge = document.getElementById('prayer-uses-badge');
-    usesBadge.textContent = used
-      ? '⏳ Plegaria usada (inicia una run para recargar)'
-      : '✦ 1 Plegaria GRATIS disponible';
+    usesBadge.textContent = used ? t('modals.prayerUsedPill') : t('modals.prayerReadyPill');
     usesBadge.className = `prayer-uses-pill ${used ? 'used' : 'ready'}`;
 
     const r = lvlCfg.rates;
     const chips = [
-      { cls: 'common', label: 'Común', pct: r.common },
-      { cls: 'rare', label: 'Rara', pct: r.rare },
-      { cls: 'epic', label: 'Épica', pct: r.epic },
-      { cls: 'legendary', label: 'Legendaria', pct: r.legendary },
+      { cls: 'common', label: locRarity('common').label, pct: r.common },
+      { cls: 'rare', label: locRarity('rare').label, pct: r.rare },
+      { cls: 'epic', label: locRarity('epic').label, pct: r.epic },
+      { cls: 'legendary', label: locRarity('legendary').label, pct: r.legendary },
     ];
     document.getElementById('prayer-odds-bars').innerHTML = chips
       .map(
@@ -2057,26 +2260,30 @@ export class ScreenManager {
     const nextEl = document.getElementById('prayer-next-preview');
     if (nextCfg) {
       const nr = nextCfg.rates;
-      nextEl.textContent = `Siguiente mejora (${nextCfg.label}): Común ${nr.common}% · Rara ${nr.rare}% · Épica ${nr.epic}% · Legendaria ${nr.legendary}%`;
+      nextEl.textContent = t('modals.prayerNextPreview', {
+        label: nextLabel,
+        c: nr.common,
+        r: nr.rare,
+        e: nr.epic,
+        l: nr.legendary,
+      });
     } else {
-      nextEl.textContent = '★ Estatua al máximo: ¡armas Legendarias (2%) desbloqueadas antes de cada incursión!';
+      nextEl.textContent = t('modals.prayerMaxPreview');
     }
 
     const btnCast = document.getElementById('btn-prayer-cast');
     btnCast.disabled = used;
-    btnCast.querySelector('span').textContent = used
-      ? '⏳ Plegaria ya realizada esta run'
-      : '⚡ Hacer Plegaria (Gratis · 1×/Run)';
+    btnCast.querySelector('span').textContent = used ? t('modals.prayerCastUsed') : t('modals.prayerCastReady');
 
     const btnUp = document.getElementById('btn-prayer-upgrade');
     const upTxt = document.getElementById('btn-prayer-upgrade-text');
     const upCost = document.getElementById('btn-prayer-upgrade-cost');
     if (!nextCfg) {
-      upTxt.textContent = '★ Nivel Máximo (5/5)';
-      upCost.textContent = 'MÁX';
+      upTxt.textContent = t('modals.prayerUpMax');
+      upCost.textContent = t('common.max');
       btnUp.disabled = true;
     } else {
-      upTxt.textContent = `⬆ Mejorar a ${nextCfg.label}`;
+      upTxt.textContent = t('modals.prayerUpNext', { label: nextLabel });
       upCost.textContent = `◈ ${nextCfg.upgradeCost}`;
       btnUp.disabled = !save.canUpgradePrayerStatue();
     }
@@ -2095,21 +2302,21 @@ export class ScreenManager {
         btnExtra.classList.remove('hidden');
         btnExtra.classList.toggle('pass-instant', Boolean(adSt.instant));
         btnExtra.disabled = !adSt.available;
-        extraMeta.textContent = `${adSt.remaining}/${adSt.max} hoy`;
+        extraMeta.textContent = t('common.todayRemaining', { rem: adSt.remaining, max: adSt.max });
         if (adSt.instant) {
-          extraTxt.textContent = '🛡️ Plegaria Extra (Instantánea · Sin Anuncios)';
+          extraTxt.textContent = t('modals.prayerExtraInstant');
         } else if (adSt.available) {
-          extraTxt.textContent = '🎬 Plegaria Extra (Ver Anuncio)';
+          extraTxt.textContent = t('modals.prayerExtraAd');
         } else if (adSt.reason === 'offline') {
-          extraTxt.textContent = '📡 Plegaria Extra (Sin conexión)';
+          extraTxt.textContent = t('modals.prayerExtraOffline');
         } else {
-          extraTxt.textContent = '⏳ Plegarias Extra agotadas por hoy';
+          extraTxt.textContent = t('modals.prayerExtraExhausted');
         }
         if (customErr) {
           extraNote.textContent = customErr;
           extraNote.classList.remove('hidden');
         } else if (adSt.reason === 'offline') {
-          extraNote.textContent = '📡 Sin internet para anuncios. El Pase Sin Anuncios permite usarla incluso offline.';
+          extraNote.textContent = t('modals.prayerExtraOfflineNote');
           extraNote.classList.remove('hidden');
         } else {
           extraNote.classList.add('hidden');
@@ -2119,6 +2326,7 @@ export class ScreenManager {
   }
 
   renderDifficultyModal() {
+    const en = isEnglish();
     const save = this.game.save;
     const diff = save.data.difficulty || 'normal';
     document.querySelectorAll('#modal-difficulty .diff-btn').forEach((btn) => {
@@ -2131,9 +2339,13 @@ export class ScreenManager {
 
     if (unlocked) {
       const lv = save.data.tormentLevel || 0;
-      const tDef = TORMENT_LEVELS[lv] || TORMENT_LEVELS[0];
+      const tDef = locTorment(TORMENT_LEVELS[lv] || TORMENT_LEVELS[0]);
       document.getElementById('lobby-torment-name').textContent =
-        lv > 0 ? `🔥 Tormento ${tDef.roman} · ${tDef.name}` : 'Sin Tormento (T-0)';
+        lv > 0
+          ? `${en ? '🔥 Torment' : '🔥 Tormento'} ${tDef.roman} · ${tDef.name}`
+          : en
+          ? 'No Torment (T-0)'
+          : 'Sin Tormento (T-0)';
       document.getElementById('lobby-torment-desc').textContent = tDef.shortDesc;
       document.getElementById('btn-lobby-torment-dec').disabled = lv <= 0;
       document.getElementById('btn-lobby-torment-inc').disabled = lv >= TORMENT_LEVELS.length - 1;
@@ -2141,6 +2353,7 @@ export class ScreenManager {
   }
 
   renderChroniclesModal() {
+    const en = isEnglish();
     const save = this.game.save;
     const st = save.data.stats;
     const pr = save.data.progression || {};
@@ -2150,18 +2363,25 @@ export class ScreenManager {
     const cs = save.getWeaponCodexSummary();
 
     document.getElementById('chronicles-stats-grid').innerHTML = `
-      <div class="end-stat"><span>Incursiones / Victorias</span><strong>${st.runsPlayed} / ${st.victories}</strong></div>
-      <div class="end-stat"><span>Jefes Derrotados</span><strong>${st.bossesDefeated}</strong></div>
-      <div class="end-stat"><span>Enemigos Abatidos</span><strong>${st.enemiesSlain}</strong></div>
-      <div class="end-stat"><span>Récord Torre Infinita</span><strong>${st.bestTowerFloor > 0 ? `Piso ${st.bestTowerFloor}` : '—'}</strong></div>
+      <div class="end-stat"><span>${t('modals.chroniclesRunsVictories')}</span><strong>${st.runsPlayed} / ${st.victories}</strong></div>
+      <div class="end-stat"><span>${t('modals.chroniclesBosses')}</span><strong>${st.bossesDefeated}</strong></div>
+      <div class="end-stat"><span>${t('modals.chroniclesEnemies')}</span><strong>${st.enemiesSlain}</strong></div>
+      <div class="end-stat"><span>${t('modals.chroniclesTower')}</span><strong>${st.bestTowerFloor > 0 ? `${en ? 'Floor' : 'Piso'} ${st.bestTowerFloor}` : '—'}</strong></div>
     `;
 
-    const checks = [
-      `⚔️ Dioses Despertados: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascendidos: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
-      `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Difícil (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Tier 4`,
-      `🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'} · 🐾 Mascotas: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
-      `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} dominadas (${cs.discovered} descubiertas)`,
-    ];
+    const checks = en
+      ? [
+          `⚔️ Awakened Gods: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascended: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
+          `${pr.normalCleared ? '✅' : '⬜'} Normal Campaign cleared (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Hard (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Tier 4 Biome`,
+          `🗿 Prayer Statue: ${statue.unlocked ? `Level ${statue.level}/5` : 'Locked'} · 🐾 Pets: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
+          `📖 Weapon Codex: ${cs.unlocked} / ${cs.total} mastered (${cs.discovered} discovered)`,
+        ]
+      : [
+          `⚔️ Dioses Despertados: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascendidos: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
+          `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Difícil (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Tier 4`,
+          `🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'} · 🐾 Mascotas: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
+          `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} dominadas (${cs.discovered} descubiertas)`,
+        ];
 
     const godTaskRows = [];
     for (const id of GOD_IDS) {
@@ -2169,41 +2389,53 @@ export class ScreenManager {
       const g = GODS_DATA[id];
       const ust = save.getGodUnlockStatus(id);
       if (ust.unlocked) {
-        godTaskRows.push(`✅ <strong>${g.icon} ${g.name}</strong> — Despertado`);
+        godTaskRows.push(`✅ <strong>${g.icon} ${g.name}</strong> — ${en ? 'Awakened' : 'Despertado'}`);
       } else if (ust.hasTask) {
         const progStr = ust.progressTarget > 1 ? ` (${ust.progressCurrent}/${ust.progressTarget})` : '';
         const icon = ust.taskMet ? '⚡' : '⬜';
-        const statusTail = ust.taskMet ? `Listo · <strong>◈ ${ust.cost}</strong>` : `${ust.taskLabel}${progStr} · ◈ ${ust.cost}`;
+        const statusTail = ust.taskMet
+          ? `${en ? 'Ready' : 'Listo'} · <strong>◈ ${ust.cost}</strong>`
+          : `${ust.taskLabel}${progStr} · ◈ ${ust.cost}`;
         godTaskRows.push(`${icon} <strong>${g.icon} ${g.name}</strong> — ${statusTail}`);
       } else {
-        godTaskRows.push(`⚡ <strong>${g.icon} ${g.name}</strong> — Desbloqueo directo · <strong>◈ ${ust.cost}</strong>`);
+        godTaskRows.push(
+          `⚡ <strong>${g.icon} ${g.name}</strong> — ${en ? 'Direct unlock' : 'Desbloqueo directo'} · <strong>◈ ${ust.cost}</strong>`
+        );
       }
     }
 
     document.getElementById('chronicles-unlocks').innerHTML =
       checks.map((c) => `<div>${c}</div>`).join('') +
-      `<div class="chronicles-god-tasks-head">🏛 HAZAÑAS DEL PANTEÓN</div>` +
+      `<div class="chronicles-god-tasks-head">${t('modals.chroniclesTasksHead')}</div>` +
       `<div class="chronicles-god-tasks">${godTaskRows.map((r) => `<div>${r}</div>`).join('')}</div>`;
   }
 
   renderMerchantModal() {
     const idx = this.game.lobby?.merchantNpc?.quoteIdx || 0;
-    document.getElementById('merchant-lobby-quote').textContent =
-      MERCHANT_LOBBY_QUOTES[idx % MERCHANT_LOBBY_QUOTES.length];
+    const esQuote = MERCHANT_LOBBY_QUOTES[idx % MERCHANT_LOBBY_QUOTES.length];
+    document.getElementById('merchant-lobby-quote').textContent = locMerchantQuote(idx, esQuote);
   }
 
   // ==================== PET GARDEN SANCTUARY MODAL & MYSTICAL SACRED TREE MODAL ====================
   renderPetGardenModal() {
+    const en = isEnglish();
     const save = this.game.save;
     const equippedId = save.getSelectedPet();
-    const activePet = equippedId ? PETS_DATA[equippedId] : null;
+    const activePet = equippedId ? locPet(equippedId) : null;
     const bannerEl = document.getElementById('pet-garden-active-banner');
     if (bannerEl) {
       if (activePet) {
         const ep = save.getPetProgress(equippedId);
-        bannerEl.innerHTML = `Mascota activa: <strong>${activePet.icon} ${activePet.name}</strong> (Nv.${ep.level}/5${ep.treeAwakened ? ' · 🌳 Despertar Activo' : ''}) · Esencia: <strong>◈ ${save.data.essence}</strong>`;
+        const treeStr = ep.treeAwakened ? (en ? ' · 🌳 Awakening Active' : ' · 🌳 Despertar Activo') : '';
+        bannerEl.innerHTML = t('modals.petActiveYes', {
+          icon: activePet.icon,
+          name: activePet.name,
+          lv: ep.level,
+          tree: treeStr,
+          ess: save.data.essence,
+        });
       } else {
-        bannerEl.innerHTML = `Mascota activa: <strong>Ninguna equipada</strong> · Despierta estatuas en el Jardín por <strong>◈ ${PET_UNLOCK_COST}</strong> · Esencia: <strong>◈ ${save.data.essence}</strong>`;
+        bannerEl.innerHTML = t('modals.petActiveNo', { cost: PET_UNLOCK_COST, ess: save.data.essence });
       }
     }
 
@@ -2212,7 +2444,7 @@ export class ScreenManager {
     if (tabsEl) {
       tabsEl.innerHTML = '';
       for (const pid of PET_IDS) {
-        const def = PETS_DATA[pid];
+        const def = locPet(pid);
         const prog = save.getPetProgress(pid);
         const isEq = equippedId === pid;
         const btn = document.createElement('button');
@@ -2220,8 +2452,8 @@ export class ScreenManager {
         const sub = !prog.unlocked
           ? `🔒 ◈${PET_UNLOCK_COST}`
           : isEq
-          ? `✓ Activa · Nv.${prog.level}`
-          : `Nv.${prog.level}/5${prog.treeAwakened ? ' 🌳' : ''}`;
+          ? `✓ ${en ? 'Active' : 'Activa'} · ${t('common.lvShort', { lv: prog.level })}`
+          : `${t('common.lvShort', { lv: prog.level })}/5${prog.treeAwakened ? ' 🌳' : ''}`;
         btn.innerHTML = `
           <span class="pet-tab-icon">${def.icon}</span>
           <span>${def.name}</span>
@@ -2237,7 +2469,7 @@ export class ScreenManager {
     }
 
     const petId = this.selectedPetTabId;
-    const def = PETS_DATA[petId];
+    const def = locPet(petId);
     const prog = save.getPetProgress(petId);
     const st = getPetStatsAtLevel(petId, prog.level, prog.treeAwakened);
     const isEquipped = equippedId === petId;
@@ -2248,32 +2480,32 @@ export class ScreenManager {
 
     const badge = document.getElementById('pet-detail-badge');
     if (!prog.unlocked) {
-      badge.textContent = '🔒 Estatua de Piedra';
+      badge.textContent = en ? '🔒 Stone Statue' : '🔒 Estatua de Piedra';
       badge.className = 'forger-status-pill';
     } else if (prog.treeAwakened) {
-      badge.textContent = '🌳★ Nv.5 · Árbol Despertado';
+      badge.textContent = en ? '🌳★ Lv.5 · Tree Awakened' : '🌳★ Nv.5 · Árbol Despertado';
       badge.className = 'forger-status-pill done';
     } else if (isEquipped) {
-      badge.textContent = `🐾 Activa · Nv.${prog.level}/5`;
+      badge.textContent = `🐾 ${en ? 'Active' : 'Activa'} · ${t('common.lvShort', { lv: prog.level })}/5`;
       badge.className = 'forger-status-pill done';
     } else {
-      badge.textContent = `Nivel ${prog.level} / ${PET_MAX_LEVEL}`;
+      badge.textContent = `${en ? 'Level' : 'Nivel'} ${prog.level} / ${PET_MAX_LEVEL}`;
       badge.className = 'forger-status-pill';
     }
 
     const extraStat =
       petId === 'pyrophoenix'
-        ? { lbl: 'Radio Expl.', val: `${st.blastRadius.toFixed(1)}m` }
+        ? { lbl: t('modals.petStatBlast'), val: `${st.blastRadius.toFixed(1)}m` }
         : petId === 'aureowl'
-        ? { lbl: 'Imán / Maná', val: `${st.pickupRadius.toFixed(1)}m · +${st.manaOnHit}✦` }
+        ? { lbl: t('modals.petStatMagnet'), val: `${st.pickupRadius.toFixed(1)}m · +${st.manaOnHit}✦` }
         : petId === 'chelonio'
-        ? { lbl: 'Bloqueo Bala', val: `${st.blockCooldown.toFixed(1)}s` }
-        : { lbl: 'Empuje', val: `${st.knockback.toFixed(1)}m` };
+        ? { lbl: t('modals.petStatBlock'), val: `${st.blockCooldown.toFixed(1)}s` }
+        : { lbl: t('modals.petStatKb'), val: `${st.knockback.toFixed(1)}m` };
 
     document.getElementById('pet-detail-stats').innerHTML = `
-      <div class="pet-stat-box"><span class="pet-stat-lbl">Vida (Golpes)</span><strong class="pet-stat-val">♥ ${st.hp}</strong></div>
-      <div class="pet-stat-box"><span class="pet-stat-lbl">Daño</span><strong class="pet-stat-val">⚔ ${st.damage}</strong></div>
-      <div class="pet-stat-box"><span class="pet-stat-lbl">Enfriamiento</span><strong class="pet-stat-val">⏳ ${st.cooldown.toFixed(1)}s</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">${t('modals.petStatHp')}</span><strong class="pet-stat-val">♥ ${st.hp}</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">${t('modals.petStatDmg')}</span><strong class="pet-stat-val">⚔ ${st.damage}</strong></div>
+      <div class="pet-stat-box"><span class="pet-stat-lbl">${t('modals.petStatCd')}</span><strong class="pet-stat-val">⏳ ${st.cooldown.toFixed(1)}s</strong></div>
       <div class="pet-stat-box"><span class="pet-stat-lbl">${extraStat.lbl}</span><strong class="pet-stat-val">${extraStat.val}</strong></div>
     `;
 
@@ -2285,12 +2517,12 @@ export class ScreenManager {
     const msEl = document.getElementById('pet-detail-milestones');
     if (msEl) {
       const pips = [
-        { lbl: 'Nv.1', done: prog.unlocked && prog.level >= 1 },
-        { lbl: 'Nv.2', done: prog.unlocked && prog.level >= 2 },
-        { lbl: 'Nv.3', done: prog.unlocked && prog.level >= 3 },
-        { lbl: 'Nv.4+', done: prog.unlocked && prog.level >= 4, gold: true },
-        { lbl: 'Nv.5', done: prog.unlocked && prog.level >= 5, gold: true },
-        { lbl: '🌳 Árbol', done: prog.treeAwakened, gold: true },
+        { lbl: t('common.lvShort', { lv: 1 }), done: prog.unlocked && prog.level >= 1 },
+        { lbl: t('common.lvShort', { lv: 2 }), done: prog.unlocked && prog.level >= 2 },
+        { lbl: t('common.lvShort', { lv: 3 }), done: prog.unlocked && prog.level >= 3 },
+        { lbl: `${t('common.lvShort', { lv: 4 })}+`, done: prog.unlocked && prog.level >= 4, gold: true },
+        { lbl: t('common.lvShort', { lv: 5 }), done: prog.unlocked && prog.level >= 5, gold: true },
+        { lbl: en ? '🌳 Tree' : '🌳 Árbol', done: prog.treeAwakened, gold: true },
       ];
       msEl.innerHTML = pips
         .map((p) => `<span class="milestone-pip ${p.gold ? 'special' : ''} ${p.done ? 'reached' : ''}">${p.lbl}</span>`)
@@ -2299,10 +2531,14 @@ export class ScreenManager {
 
     const treeHint = document.getElementById('pet-tree-hint');
     if (prog.unlocked && prog.level >= PET_MAX_LEVEL && !prog.treeAwakened) {
-      treeHint.textContent = `🌳 Visita el Árbol Sagrado en el centro del Jardín para despertar «${def.treeAbilityName}» (◈ ${PET_TREE_AWAKEN_COST}).`;
+      treeHint.textContent = en
+        ? `🌳 Visit the Sacred Tree in the center of the Garden to awaken "${def.treeAbilityName}" (◈ ${PET_TREE_AWAKEN_COST}).`
+        : `🌳 Visita el Árbol Sagrado en el centro del Jardín para despertar «${def.treeAbilityName}» (◈ ${PET_TREE_AWAKEN_COST}).`;
       treeHint.classList.remove('hidden');
     } else if (prog.treeAwakened) {
-      treeHint.textContent = `🌳✨ ¡Despertar del Árbol activo! Al entrar en descanso activará «${def.treeAbilityName}».`;
+      treeHint.textContent = en
+        ? `🌳✨ Tree Awakening active! Entering rest mode triggers "${def.treeAbilityName}".`
+        : `🌳✨ ¡Despertar del Árbol activo! Al entrar en descanso activará «${def.treeAbilityName}».`;
       treeHint.classList.remove('hidden');
     } else {
       treeHint.classList.add('hidden');
@@ -2320,12 +2556,12 @@ export class ScreenManager {
     } else {
       btnAwaken.classList.add('hidden');
       btnEquip.classList.remove('hidden');
-      btnEquip.textContent = isEquipped ? '🐾 Desequipar Mascota' : `🐾 Equipar a ${def.name}`;
+      btnEquip.textContent = isEquipped ? t('modals.petUnequipBtn') : t('modals.petEquipBtn', { name: def.name });
 
       const nextCost = save.getNextPetUpgradeCost(petId);
       if (nextCost !== null) {
         btnUp.classList.remove('hidden');
-        document.getElementById('btn-pet-upgrade-text').textContent = `⬆ Mejorar a Nv.${prog.level + 1}`;
+        document.getElementById('btn-pet-upgrade-text').textContent = t('modals.petUpgradeBtn', { lv: prog.level + 1 });
         document.getElementById('btn-pet-upgrade-cost').textContent = `◈ ${nextCost}`;
         btnUp.disabled = !save.canUpgradePet(petId);
       } else {
@@ -2335,33 +2571,48 @@ export class ScreenManager {
   }
 
   renderPetTreeModal() {
+    const en = isEnglish();
     const save = this.game.save;
     const container = document.getElementById('pet-tree-cards');
     if (!container) return;
     container.innerHTML = '';
 
     for (const petId of PET_IDS) {
-      const def = PETS_DATA[petId];
+      const def = locPet(petId);
       const prog = save.getPetProgress(petId);
       const card = document.createElement('div');
       card.className = `pet-tree-card ${prog.treeAwakened ? 'done' : prog.unlocked && prog.level >= PET_MAX_LEVEL ? 'ready' : ''}`;
 
       const statusText = !prog.unlocked
-        ? '🔒 Estatua Sellada'
+        ? en
+          ? '🔒 Sealed Statue'
+          : '🔒 Estatua Sellada'
         : prog.treeAwakened
-        ? '🌳★ DESPERTADA'
+        ? en
+          ? '🌳★ AWAKENED'
+          : '🌳★ DESPERTADA'
         : prog.level < PET_MAX_LEVEL
-        ? `Requiere Nv.5 (Nv.${prog.level})`
+        ? en
+          ? `Requires Lv.5 (Lv.${prog.level})`
+          : `Requiere Nv.5 (Nv.${prog.level})`
+        : en
+        ? '✨ Ready for the Tree!'
         : '✨ ¡Lista para el Árbol!';
 
       const canWake = save.canTreeAwakenPet(petId);
       const btnText = !prog.unlocked
-        ? '🔒 Despierta la estatua primero'
+        ? en
+          ? '🔒 Awaken statue first'
+          : '🔒 Despierta la estatua primero'
         : prog.treeAwakened
-        ? '✓ Habilidad Despertada'
+        ? en
+          ? '✓ Ability Awakened'
+          : '✓ Habilidad Despertada'
         : prog.level < PET_MAX_LEVEL
-        ? `🔒 Sube a Nv.5 (${prog.level}/5)`
-        : `🌳 Despertar · ◈ ${PET_TREE_AWAKEN_COST}`;
+        ? en
+          ? `🔒 Upgrade to Lv.5 (${prog.level}/5)`
+          : `🔒 Sube a Nv.5 (${prog.level}/5)`
+        : `${en ? '🌳 Awaken' : '🌳 Despertar'} · ◈ ${PET_TREE_AWAKEN_COST}`;
 
       card.innerHTML = `
         <div class="pet-tree-card-head">
@@ -2401,6 +2652,7 @@ export class ScreenManager {
   }
 
   closeWeaponCodexDetail() {
+    this._lastCodexDetailWeapon = null;
     document.getElementById('codex-detail-overlay')?.classList.add('hidden');
   }
 
@@ -2409,7 +2661,7 @@ export class ScreenManager {
     const summary = save.getWeaponCodexSummary();
     const sumPill = document.getElementById('codex-summary-pill');
     if (sumPill) {
-      sumPill.textContent = `Desbloqueadas: ${summary.unlocked} / ${summary.total}`;
+      sumPill.textContent = t('modals.codexSummary', { unlocked: summary.unlocked, total: summary.total });
     }
 
     // 1) Left Category Sidebar ("Todas" + all 16 weapon categories with icons & unlocked counts)
@@ -2417,12 +2669,11 @@ export class ScreenManager {
     if (sidebar) {
       sidebar.innerHTML = '';
       const catEntries = [
-        { key: 'all', icon: '⭐', label: 'Todas' },
-        ...WEAPON_TYPE_ORDER.map((k) => ({
-          key: k,
-          icon: WEAPON_TYPE_INFO[k]?.icon || '⚔',
-          label: WEAPON_TYPE_INFO[k]?.label || k,
-        })),
+        { key: 'all', icon: '⭐', label: t('modals.codexAll') },
+        ...WEAPON_TYPE_ORDER.map((k) => {
+          const lt = locWeaponType(k);
+          return { key: k, icon: lt.icon, label: lt.label };
+        }),
       ];
 
       for (const cat of catEntries) {
@@ -2449,11 +2700,11 @@ export class ScreenManager {
       }
     }
 
-    // 2) Filter & Sort strictly by Rarity -> Alphabetical (es)
+    // 2) Filter & Sort strictly by Rarity -> Alphabetical
     const activeCat = this.selectedCodexCategory;
     const catInfo = activeCat === 'all'
-      ? { icon: '⭐', label: 'Todas las Armas' }
-      : WEAPON_TYPE_INFO[activeCat] || { icon: '⚔', label: activeCat };
+      ? { icon: '⭐', label: t('modals.codexAllWeapons') }
+      : locWeaponType(activeCat);
 
     const catTitleEl = document.getElementById('codex-cat-title');
     if (catTitleEl) catTitleEl.textContent = `${catInfo.icon} ${catInfo.label}`;
@@ -2499,8 +2750,10 @@ export class ScreenManager {
   }
 
   _createCodexCard(weapon, status) {
+    const en = isEnglish();
+    const locW = locWeapon(weapon);
     const thumb = this._getWeaponThumb(weapon);
-    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
+    const rInfo = locRarity(weapon.rarity || 'common');
     const card = document.createElement('button');
     card.type = 'button';
     card.dataset.weaponId = weapon.id;
@@ -2508,25 +2761,31 @@ export class ScreenManager {
     if (status.unlocked) {
       card.className = `codex-weapon-card unlocked codex-rarity-${weapon.rarity}`;
       const badge = status.isGodWeapon
-        ? `<span class="codex-corner-badge god" title="Arma de Dios desbloqueada">🏛</span>`
-        : `<span class="codex-corner-badge mastered" title="Dominada 10/10">★</span>`;
+        ? `<span class="codex-corner-badge god" title="${en ? 'Unlocked God Weapon' : 'Arma de Dios desbloqueada'}">🏛</span>`
+        : `<span class="codex-corner-badge mastered" title="${en ? 'Mastered 10/10' : 'Dominada 10/10'}">★</span>`;
       card.innerHTML = `
         ${badge}
         <div class="codex-card-art">
-          <img src="${thumb}" alt="${weapon.name}" />
+          <img src="${thumb}" alt="${locW.name}" />
         </div>
-        <div class="codex-card-name">${weapon.name}</div>
+        <div class="codex-card-name">${locW.name}</div>
         <div class="codex-card-sub rarity-text-${weapon.rarity}">${rInfo.label}</div>
       `;
     } else {
       const isSilhouette = !status.showArtwork;
       card.className = `codex-weapon-card locked ${isSilhouette ? 'silhouette' : 'discovered'}`;
-      const displayName = isSilhouette ? '????' : weapon.name;
+      const displayName = isSilhouette ? '????' : locW.name;
       const pct = status.isGodWeapon ? 0 : Math.min(100, Math.round((status.progress / status.max) * 100));
       let barLabel = `${status.progress}/${status.max}`;
       if (status.isGodWeapon) {
-        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
-        barLabel = weapon.isUpgraded ? `🔨 Forja Nv.5 (${gName})` : `🔒 Desbloquea a ${gName}`;
+        const gName = GODS_DATA[weapon.godId]?.name || (en ? 'GOD' : 'DIOS');
+        barLabel = weapon.isUpgraded
+          ? en
+            ? `🔨 Forge Lv.5 (${gName})`
+            : `🔨 Forja Nv.5 (${gName})`
+          : en
+          ? `🔒 Unlock ${gName}`
+          : `🔒 Desbloquea a ${gName}`;
       }
       card.innerHTML = `
         <div class="codex-card-art">
@@ -2549,10 +2808,13 @@ export class ScreenManager {
 
   openWeaponCodexDetail(weapon) {
     if (!weapon) return;
+    this._lastCodexDetailWeapon = weapon;
+    const en = isEnglish();
+    const locW = locWeapon(weapon);
     const save = this.game.save;
     const st = save.getWeaponCodexStatus(weapon);
-    const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
-    const tInfo = WEAPON_TYPE_INFO[weapon.type] || { icon: '⚔', label: 'Arma' };
+    const rInfo = locRarity(weapon.rarity || 'common');
+    const tInfo = locWeaponType(weapon.type);
     const thumb = this._getWeaponThumb(weapon);
 
     const overlay = document.getElementById('codex-detail-overlay');
@@ -2568,7 +2830,7 @@ export class ScreenManager {
     }
 
     const nameEl = document.getElementById('codex-detail-name');
-    if (nameEl) nameEl.textContent = st.showArtwork ? weapon.name : '????';
+    if (nameEl) nameEl.textContent = st.showArtwork ? locW.name : '????';
 
     const rarEl = document.getElementById('codex-detail-rarity');
     if (rarEl) {
@@ -2576,7 +2838,7 @@ export class ScreenManager {
         rarEl.textContent = rInfo.label;
         rarEl.className = `rarity-pill rarity-${weapon.rarity}`;
       } else {
-        rarEl.textContent = 'BLOQUEADA';
+        rarEl.textContent = t('modals.codexLockedPill');
         rarEl.className = 'rarity-pill rarity-common';
       }
     }
@@ -2590,8 +2852,14 @@ export class ScreenManager {
     const godTag = document.getElementById('codex-detail-god-tag');
     if (godTag) {
       if (st.isGodWeapon) {
-        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
-        godTag.textContent = weapon.isUpgraded ? `🏛 Reliquia Nv.5 · ${gName}` : `🏛 Arma Divina · ${gName}`;
+        const gName = GODS_DATA[weapon.godId]?.name || (en ? 'GOD' : 'DIOS');
+        godTag.textContent = weapon.isUpgraded
+          ? en
+            ? `🏛 Lv.5 Relic · ${gName}`
+            : `🏛 Reliquia Nv.5 · ${gName}`
+          : en
+          ? `🏛 Divine Weapon · ${gName}`
+          : `🏛 Arma Divina · ${gName}`;
         godTag.classList.remove('hidden');
       } else {
         godTag.classList.add('hidden');
@@ -2604,16 +2872,26 @@ export class ScreenManager {
     if (fillEl) fillEl.style.width = `${pct}%`;
     if (progTxt) {
       if (st.isGodWeapon) {
-        const gName = GODS_DATA[weapon.godId]?.name || 'DIOS';
+        const gName = GODS_DATA[weapon.godId]?.name || (en ? 'GOD' : 'DIOS');
         progTxt.textContent = st.unlocked
-          ? `★ Desbloqueada al instante (${st.count > 0 ? `${st.count} incursiones registradas` : 'Arma de Dios'})`
+          ? en
+            ? `★ Unlocked instantly (${st.count > 0 ? `${st.count} runs recorded` : 'God Weapon'})`
+            : `★ Desbloqueada al instante (${st.count > 0 ? `${st.count} incursiones registradas` : 'Arma de Dios'})`
           : weapon.isUpgraded
-          ? `🔒 Forja el arma de ${gName} en Nivel 5 con el Forjador Supremo`
-          : `🔒 Desbloquea a ${gName} (vence el Crisol Tier 4) para revelarla`;
+          ? en
+            ? `🔒 Forge ${gName}'s weapon at Level 5 with the Supreme Forger`
+            : `🔒 Forja el arma de ${gName} en Nivel 5 con el Forjador Supremo`
+          : en
+          ? `🔒 Awaken ${gName} in the Pantheon Hall to reveal it`
+          : `🔒 Desbloquea a ${gName} en el Salón del Panteón para revelarla`;
       } else if (st.mastered) {
-        progTxt.textContent = `★ ¡DOMINADA! (${st.count} incursiones · 10/10 completo)`;
+        progTxt.textContent = en
+          ? `★ MASTERED! (${st.count} runs · 10/10 complete)`
+          : `★ ¡DOMINADA! (${st.count} incursiones · 10/10 completo)`;
       } else {
-        progTxt.textContent = `${st.progress} / ${st.max} incursiones distintas (1ª recogida por run)`;
+        progTxt.textContent = en
+          ? `${st.progress} / ${st.max} separate runs (1st pickup per run)`
+          : `${st.progress} / ${st.max} incursiones distintas (1ª recogida por run)`;
       }
     }
 
@@ -2626,12 +2904,12 @@ export class ScreenManager {
     const kbMeters = this._getWeaponKnockbackMeters(weapon);
 
     const rows = [
-      { k: '⚔ Daño', v: st.showCoreStats ? dmgVal : '🔒 (3/10)', locked: !st.showCoreStats },
-      { k: '⚡ Cadencia', v: st.showCoreStats ? `${weapon.fireRate.toFixed(2)}/s (${delaySec}s)` : '🔒 (3/10)', locked: !st.showCoreStats },
-      { k: '✦ Coste Maná', v: st.showCoreStats ? (weapon.manaCost === 0 ? '0 (Gratis)' : `${weapon.manaCost} ✦`) : '🔒 (3/10)', locked: !st.showCoreStats },
-      { k: '🎯 Crítico', v: st.showAdvStats ? `${critPct}% (×${critMult})` : '🔒 (6/10)', locked: !st.showAdvStats },
-      { k: '📏 Alcance', v: st.showAdvStats ? `${(weapon.range || 0).toFixed(1)}m` : '🔒 (6/10)', locked: !st.showAdvStats },
-      { k: '💨 Empuje', v: st.showAdvStats ? (kbMeters > 0 ? `${kbMeters.toFixed(1)}m` : 'Sin empuje') : '🔒 (6/10)', locked: !st.showAdvStats },
+      { k: t('hud.statDmg'), v: st.showCoreStats ? dmgVal : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: t('hud.statRate'), v: st.showCoreStats ? `${weapon.fireRate.toFixed(2)}/s (${delaySec}s)` : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: en ? '✦ Mana Cost' : '✦ Coste Maná', v: st.showCoreStats ? (weapon.manaCost === 0 ? t('common.freeZero') : `${weapon.manaCost} ✦`) : '🔒 (3/10)', locked: !st.showCoreStats },
+      { k: t('hud.statCrit'), v: st.showAdvStats ? `${critPct}% (×${critMult})` : '🔒 (6/10)', locked: !st.showAdvStats },
+      { k: t('hud.statRange'), v: st.showAdvStats ? `${(weapon.range || 0).toFixed(1)}m` : '🔒 (6/10)', locked: !st.showAdvStats },
+      { k: t('hud.statKnockback'), v: st.showAdvStats ? (kbMeters > 0 ? `${kbMeters.toFixed(1)}m` : t('common.noKnockback')) : '🔒 (6/10)', locked: !st.showAdvStats },
     ];
 
     const statsEl = document.getElementById('codex-detail-stats');
@@ -2652,16 +2930,24 @@ export class ScreenManager {
     if (specEl) {
       if (st.showSpecial) {
         specEl.className = 'codex-detail-special unlocked';
-        specEl.innerHTML = `<strong>✨ Efecto Especial:</strong> ${weapon.specialEffect || 'Arma de combate del Panteón.'}`;
+        specEl.innerHTML = en
+          ? `<strong>✨ Special Effect:</strong> ${locW.specialEffect || 'Pantheon combat weapon.'}`
+          : `<strong>✨ Efecto Especial:</strong> ${locW.specialEffect || 'Arma de combate del Panteón.'}`;
       } else if (st.isGodWeapon) {
-        const gName = GODS_DATA[weapon.godId]?.name || 'este Dios';
+        const gName = GODS_DATA[weapon.godId]?.name || (en ? 'this God' : 'este Dios');
         specEl.className = 'codex-detail-special locked';
         specEl.innerHTML = weapon.isUpgraded
-          ? `🔒 <strong>Bloqueada:</strong> Forja el arma de ${gName} a Nivel 5 en el Forjador Supremo para revelar su ficha completa y habilitarla en cofres e incursiones.`
-          : `🔒 <strong>Bloqueada:</strong> Libera a ${gName} venciendo el Crisol Tier 4 para revelar su ficha completa y habilitarla en cofres.`;
+          ? en
+            ? `🔒 <strong>Locked:</strong> Forge ${gName}'s weapon to Level 5 at the Supreme Forger to reveal its full sheet and enable it in chests and runs.`
+            : `🔒 <strong>Bloqueada:</strong> Forja el arma de ${gName} a Nivel 5 en el Forjador Supremo para revelar su ficha completa y habilitarla en cofres e incursiones.`
+          : en
+          ? `🔒 <strong>Locked:</strong> Awaken ${gName} in the Pantheon Hall to reveal its full sheet and enable it in chests.`
+          : `🔒 <strong>Bloqueada:</strong> Despierta a ${gName} en el Salón del Panteón para revelar su ficha completa y habilitarla en cofres.`;
       } else {
         specEl.className = 'codex-detail-special locked';
-        specEl.innerHTML = `🔒 <strong>Efecto Especial bloqueado:</strong> Recoge esta arma en <strong>${Math.max(0, st.max - st.progress)}</strong> incursiones distintas más para completar el registro 10/10 y desbloquearla con su borde de rareza.`;
+        specEl.innerHTML = en
+          ? `🔒 <strong>Special Effect locked:</strong> Pick up this weapon in <strong>${Math.max(0, st.max - st.progress)}</strong> more separate runs to complete 10/10 mastery and unlock its rarity border.`
+          : `🔒 <strong>Efecto Especial bloqueado:</strong> Recoge esta arma en <strong>${Math.max(0, st.max - st.progress)}</strong> incursiones distintas más para completar el registro 10/10 y desbloquearla con su borde de rareza.`;
       }
     }
 
@@ -2669,15 +2955,30 @@ export class ScreenManager {
     if (msEl) {
       if (st.isGodWeapon) {
         msEl.innerHTML = `
-          <span class="milestone-pip special ${st.unlocked ? 'reached' : ''}">🏛 ${st.unlocked ? 'Arma de Dios · 100% Revelada' : 'Bloqueada hasta desbloquear'}</span>
+          <span class="milestone-pip special ${st.unlocked ? 'reached' : ''}">🏛 ${
+            st.unlocked
+              ? en
+                ? 'God Weapon · 100% Revealed'
+                : 'Arma de Dios · 100% Revelada'
+              : en
+              ? 'Locked until awakened'
+              : 'Bloqueada hasta desbloquear'
+          }</span>
         `;
       } else {
-        const pips = [
-          { lbl: '1/10 Aspecto', done: st.showArtwork },
-          { lbl: '3/10 Daño/Maná', done: st.showCoreStats },
-          { lbl: '6/10 Crít/Empuje', done: st.showAdvStats },
-          { lbl: '10/10 Dominada ★', done: st.showSpecial, gold: true },
-        ];
+        const pips = en
+          ? [
+              { lbl: '1/10 Artwork', done: st.showArtwork },
+              { lbl: '3/10 Dmg/Mana', done: st.showCoreStats },
+              { lbl: '6/10 Crit/Push', done: st.showAdvStats },
+              { lbl: '10/10 Mastered ★', done: st.showSpecial, gold: true },
+            ]
+          : [
+              { lbl: '1/10 Aspecto', done: st.showArtwork },
+              { lbl: '3/10 Daño/Maná', done: st.showCoreStats },
+              { lbl: '6/10 Crít/Empuje', done: st.showAdvStats },
+              { lbl: '10/10 Dominada ★', done: st.showSpecial, gold: true },
+            ];
         msEl.innerHTML = pips
           .map((p) => `<span class="milestone-pip ${p.gold ? 'special' : ''} ${p.done ? 'reached' : ''}">${p.lbl}</span>`)
           .join('');
@@ -2731,10 +3032,10 @@ export class ScreenManager {
 
     const labelText =
       snap.syncState === 'offline'
-        ? '📡 Offline'
+        ? t('common.offlineShort')
         : snap.authMode !== 'guest'
         ? `☁️ ${snap.displayName}`
-        : '👤 Cuenta';
+        : t('title.account');
 
     const titleLbl = document.getElementById('title-account-label');
     const lobbyLbl = document.getElementById('lobby-account-label');
@@ -2778,7 +3079,7 @@ export class ScreenManager {
     const connPill = document.getElementById('store-conn-pill');
     if (connPill) {
       connPill.className = `conn-pill ${online ? 'online' : 'offline'}`;
-      connPill.textContent = online ? '🟢 En línea' : '📡 Sin conexión';
+      connPill.textContent = online ? t('common.online') : t('common.offline');
     }
     document.getElementById('store-offline-banner')?.classList.toggle('hidden', online);
 
@@ -2790,20 +3091,20 @@ export class ScreenManager {
       dailyBtn.classList.toggle('pass-instant', Boolean(dailySt.instant));
       if (dailySt.instant) {
         dailyBtn.disabled = false;
-        dailyBtn.textContent = `🛡️ Reclamar +${DAILY_CHEST_ESSENCE} ◈ (Instantáneo)`;
-        dailySub.textContent = 'Pase Sin Anuncios activo · ¡Disponible 1 vez al día incluso sin internet!';
+        dailyBtn.textContent = t('store.dailyBtnPass', { n: DAILY_CHEST_ESSENCE });
+        dailySub.textContent = t('store.dailySubPass');
       } else if (dailySt.available) {
         dailyBtn.disabled = false;
-        dailyBtn.textContent = `🎬 Ver Anuncio · +${DAILY_CHEST_ESSENCE} ◈`;
-        dailySub.textContent = 'Disponible 1 vez al día · Gratis viendo un anuncio recompensado.';
+        dailyBtn.textContent = t('store.dailyBtnAd', { n: DAILY_CHEST_ESSENCE });
+        dailySub.textContent = t('store.dailySubReady');
       } else if (dailySt.reason === 'offline') {
         dailyBtn.disabled = true;
-        dailyBtn.textContent = '📡 Requiere Internet';
-        dailySub.textContent = 'Sin conexión para anuncios · El Pase Sin Anuncios permite reclamarlo offline.';
+        dailyBtn.textContent = t('store.dailyBtnOffline');
+        dailySub.textContent = t('store.dailySubOffline');
       } else {
         dailyBtn.disabled = true;
-        dailyBtn.textContent = '✓ Reclamado Hoy';
-        dailySub.textContent = 'Vuelve mañana para tu siguiente Cofre Diario de Esencia (+250 ◈).';
+        dailyBtn.textContent = t('store.dailyBtnDone');
+        dailySub.textContent = t('store.dailySubDone');
       }
     }
 
@@ -2821,9 +3122,7 @@ export class ScreenManager {
     const billingNote = document.getElementById('store-billing-note');
     if (billingNote) {
       billingNote.textContent =
-        this.game.platform.platform === 'android'
-          ? 'Google Play Billing / RevenueCat · Entregas verificadas en nube'
-          : 'Modo Simulador Local (Web/Pruebas) · Play Billing / RevenueCat listo para Fase 3';
+        this.game.platform.platform === 'android' ? t('store.billingAndroid') : t('store.billingSim');
     }
 
     if (isInbox) {
@@ -2841,8 +3140,9 @@ export class ScreenManager {
     if (gridEl) {
       gridEl.className = `store-products-grid tab-${this.activeStoreTab}`;
       gridEl.innerHTML = '';
-      for (const prod of items) {
-        const owned = store.isProductOwned(prod);
+      for (const rawProd of items) {
+        const prod = locStoreProduct(rawProd);
+        const owned = store.isProductOwned(rawProd);
         const card = document.createElement('div');
         card.className = `store-product-card ${owned ? 'owned' : ''} ${prod.id === 'aog_remove_ads_pass' ? 'featured-hero' : ''}`;
         card.dataset.productId = prod.id;
@@ -2852,10 +3152,10 @@ export class ScreenManager {
           : '';
 
         const btnLabel = owned
-          ? '✓ Ya en tu cuenta'
+          ? t('store.ownedBtn')
           : !online
-          ? `📡 Offline (${prod.priceDisplay})`
-          : `🛒 ${prod.priceDisplay}`;
+          ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
+          : t('store.buyPriceBtn', { price: prod.priceDisplay });
 
         card.innerHTML = `
           ${badgeHtml}
@@ -2863,7 +3163,7 @@ export class ScreenManager {
             <div class="store-product-icon">${prod.icon}</div>
             <div class="store-product-titles">
               <h3>${prod.name}</h3>
-              <span class="store-product-sub">${prod.oneTime ? 'Compra única permanente' : 'Consumible · Entrega inmediata'}</span>
+              <span class="store-product-sub">${prod.oneTime ? t('store.oneTimeSub') : t('store.consumableSub')}</span>
             </div>
           </div>
           <p class="store-product-desc">${prod.description}</p>
@@ -2886,6 +3186,7 @@ export class ScreenManager {
   }
 
   _renderStoreInbox() {
+    const en = isEnglish();
     const listEl = document.getElementById('store-inbox-list');
     if (!listEl) return;
     const inbox = this.game.save.data.inbox || [];
@@ -2893,7 +3194,7 @@ export class ScreenManager {
     const claimed = inbox.filter((m) => m && m.claimed).slice(0, 4);
 
     if (unclaimed.length === 0 && claimed.length === 0) {
-      listEl.innerHTML = `<div class="store-inbox-empty">📭 Tu buzón está vacío. Aquí aparecerán tus compras de la Tienda Web y recompensas del Panteón.</div>`;
+      listEl.innerHTML = `<div class="store-inbox-empty">${t('store.inboxEmpty')}</div>`;
       return;
     }
 
@@ -2906,19 +3207,20 @@ export class ScreenManager {
 
       const rewardTags = [];
       if (item.reward?.essence > 0) rewardTags.push(`+${item.reward.essence} ◈`);
-      if (item.reward?.removeAds) rewardTags.push('🛡️ Pase Sin Anuncios');
+      if (item.reward?.removeAds) rewardTags.push(en ? '🛡️ Remove-Ads Pass' : '🛡️ Pase Sin Anuncios');
       if (item.reward?.godId) rewardTags.push(`⚡ ${GODS_DATA[item.reward.godId]?.name || item.reward.godId}`);
-      if (item.reward?.unlockPrayerStatue) rewardTags.push('🗿 Estatua de la Plegaria');
+      if (item.reward?.unlockPrayerStatue) rewardTags.push(en ? '🗿 Prayer Statue' : '🗿 Estatua de la Plegaria');
 
       const info = document.createElement('div');
       info.className = 'store-inbox-info';
       const titleEl = document.createElement('strong');
-      titleEl.textContent = item.title || 'Entrega del Panteón';
+      titleEl.textContent = item.title || (en ? 'Pantheon Delivery' : 'Entrega del Panteón');
       const descEl = document.createElement('p');
-      descEl.textContent = item.description || rewardTags.join(' · ') || 'Recompensa lista para reclamar';
+      descEl.textContent =
+        item.description || rewardTags.join(' · ') || (en ? 'Reward ready to claim' : 'Recompensa lista para reclamar');
       const tagEl = document.createElement('span');
       tagEl.className = 'store-inbox-tags';
-      tagEl.textContent = rewardTags.join(' · ') || 'Regalo';
+      tagEl.textContent = rewardTags.join(' · ') || (en ? 'Gift' : 'Regalo');
       info.appendChild(titleEl);
       info.appendChild(descEl);
       info.appendChild(tagEl);
@@ -2927,18 +3229,18 @@ export class ScreenManager {
       btn.type = 'button';
       btn.className = `btn btn-sm ${item.claimed ? 'btn-ghost' : 'btn-primary'}`;
       btn.disabled = Boolean(item.claimed);
-      btn.textContent = item.claimed ? '✓ Reclamado' : '🎁 Reclamar';
+      btn.textContent = item.claimed ? t('store.inboxClaimed') : t('store.inboxClaim');
       if (!item.claimed) {
         btn.addEventListener('click', () => {
           const res = this.game.store.claimInboxMessage(item.id);
           if (!res.ok) {
             this.game.sound.playTrapWarning();
-            this.showStoreToast(res.error || 'No se pudo reclamar.', true);
+            this.showStoreToast(res.error || (en ? 'Could not claim.' : 'No se pudo reclamar.'), true);
             return;
           }
           this.game.sound.playVictory();
-          const parts = res.summary?.grantedParts?.join(' · ') || 'Recompensa recibida';
-          this.showStoreToast(`📬 ¡Reclamado! ${parts}`, false);
+          const parts = res.summary?.grantedParts?.join(' · ') || (en ? 'Reward received' : 'Recompensa recibida');
+          this.showStoreToast(t('store.toastInboxClaimed', { parts }), false);
           this.syncStoreBadge();
           this.renderStoreModal();
           if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
@@ -2982,19 +3284,19 @@ export class ScreenManager {
     if (pill) {
       if (!snap.online) {
         pill.className = 'conn-pill offline';
-        pill.textContent = '📡 Modo Offline';
+        pill.textContent = t('account.syncOffline');
       } else if (snap.syncState === 'syncing') {
         pill.className = 'conn-pill syncing';
-        pill.textContent = '⏳ Sincronizando...';
+        pill.textContent = t('account.syncSyncing');
       } else if (snap.syncState === 'conflict') {
         pill.className = 'conn-pill warn';
-        pill.textContent = '⚠️ Conflicto';
+        pill.textContent = t('account.syncConflict');
       } else if (snap.syncState === 'synced') {
         pill.className = 'conn-pill online';
-        pill.textContent = '☁️ Sincronizado';
+        pill.textContent = t('account.syncSynced');
       } else {
         pill.className = 'conn-pill online';
-        pill.textContent = '🟢 Guardado Local';
+        pill.textContent = t('account.syncLocal');
       }
     }
 
@@ -3002,18 +3304,18 @@ export class ScreenManager {
     const subEl = document.getElementById('account-status-line');
     const pidEl = document.getElementById('account-player-id');
     const lastSyncEl = document.getElementById('account-last-sync');
-    if (nameEl) nameEl.textContent = isLinked ? snap.displayName : 'Invitado del Panteón';
+    if (nameEl) nameEl.textContent = isLinked ? snap.displayName : t('account.guestName');
     if (subEl) {
       subEl.textContent = isLinked
-        ? `Cuenta vinculada (${snap.email}) · ${snap.platformLabel}`
-        : `Sesión Invitado (sin registro obligatorio) · ${snap.platformLabel}`;
+        ? t('account.linkedSub', { email: snap.email, platform: snap.platformLabel })
+        : t('account.guestSub', { platform: snap.platformLabel });
     }
     if (pidEl) pidEl.textContent = snap.playerId;
     if (lastSyncEl) {
       const ts = snap.lastCloudSyncAt
         ? new Date(snap.lastCloudSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        : 'Pendiente';
-      lastSyncEl.textContent = `Rev. #${snap.saveRevision} · Última nube: ${ts}`;
+        : t('account.pending');
+      lastSyncEl.textContent = t('account.lastSync', { rev: snap.saveRevision, time: ts });
     }
 
     const syncBtn = document.getElementById('btn-account-sync-now');
@@ -3025,8 +3327,10 @@ export class ScreenManager {
     linkedBox?.classList.toggle('hidden', !isLinked);
 
     if (isLinked) {
-      const linkedEmailEl = document.getElementById('account-linked-email');
-      if (linkedEmailEl) linkedEmailEl.textContent = snap.email || snap.displayName;
+      const linkedHintEl = document.getElementById('account-linked-hint');
+      if (linkedHintEl) {
+        linkedHintEl.innerHTML = t('account.linkedHint', { email: snap.email || snap.displayName });
+      }
     } else {
       const isLinkTab = this.accountAuthMode === 'link';
       document.getElementById('btn-auth-mode-link')?.classList.toggle('active', isLinkTab);
@@ -3034,21 +3338,17 @@ export class ScreenManager {
       const hintEl = document.getElementById('account-auth-hint');
       const submitBtn = document.getElementById('btn-account-submit-auth');
       if (hintEl) {
-        hintEl.textContent = isLinkTab
-          ? 'Crea o vincula tu correo para respaldar tu progreso actual y llevar tus dioses y compras a Android, Web, Steam o Epic.'
-          : 'Inicia sesión en una cuenta existente para descargar tu progreso de la nube (si hay diferencias, podrás elegir cuál conservar).';
+        hintEl.textContent = isLinkTab ? t('account.hintLink') : t('account.hintSignIn');
       }
       if (submitBtn) {
-        submitBtn.textContent = isLinkTab ? '☁️ Vincular y Guardar Progreso' : '🔑 Iniciar Sesión';
+        submitBtn.textContent = isLinkTab ? t('account.btnLink') : t('account.btnSignIn');
         submitBtn.disabled = !snap.online;
       }
     }
 
     const backendNote = document.getElementById('account-backend-note');
     if (backendNote) {
-      backendNote.textContent = snap.supabaseConfigured
-        ? 'Backend activo: Supabase PostgreSQL + Auth (RLS)'
-        : 'Backend: Simulador Nube Local · Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para Supabase real';
+      backendNote.textContent = snap.supabaseConfigured ? t('account.backendReal') : t('account.backendSim');
     }
   }
 
@@ -3057,12 +3357,12 @@ export class ScreenManager {
     const fmt = (s, ts) => {
       const dateStr = ts ? new Date(ts).toLocaleString() : '—';
       return `
-        <div><span>ID Jugador</span><strong>${s.playerId}</strong></div>
-        <div><span>Esencia Divina</span><strong>◈ ${s.essence}</strong></div>
-        <div><span>Dioses Despertados</span><strong>${s.unlockedGods} / ${GOD_IDS.length}</strong></div>
-        <div><span>Victorias / Runs</span><strong>${s.victories} / ${s.runsPlayed}</strong></div>
-        <div><span>Pase Sin Anuncios</span><strong>${s.removeAds ? '🛡️ Activo' : 'No'}</strong></div>
-        <div><span>Revisión</span><strong>#${s.saveRevision} · ${dateStr}</strong></div>
+        <div><span>${t('conflict.rowId')}</span><strong>${s.playerId}</strong></div>
+        <div><span>${t('conflict.rowEssence')}</span><strong>◈ ${s.essence}</strong></div>
+        <div><span>${t('conflict.rowGods')}</span><strong>${s.unlockedGods} / ${GOD_IDS.length}</strong></div>
+        <div><span>${t('conflict.rowVictories')}</span><strong>${s.victories} / ${s.runsPlayed}</strong></div>
+        <div><span>${t('conflict.rowPass')}</span><strong>${s.removeAds ? t('conflict.passActive') : t('conflict.passNo')}</strong></div>
+        <div><span>${t('conflict.rowRev')}</span><strong>#${s.saveRevision} · ${dateStr}</strong></div>
       `;
     };
     const locEl = document.getElementById('conflict-local-details');
@@ -3094,16 +3394,16 @@ export class ScreenManager {
       btnAd.classList.toggle('pass-instant', Boolean(adSt.instant));
       if (adSt.instant) {
         btnAd.disabled = false;
-        adTxt.textContent = '🛡️ Revivir al Instante (Pase Sin Anuncios)';
-        adBadge.textContent = 'GRATIS · OFFLINE';
+        adTxt.textContent = t('revive.btnPass');
+        adBadge.textContent = t('revive.badgePass');
       } else if (adSt.available) {
         btnAd.disabled = false;
-        adTxt.textContent = '🎬 Revivir Ahora (Ver Anuncio)';
-        adBadge.textContent = '1× / Run';
+        adTxt.textContent = t('revive.btnAd');
+        adBadge.textContent = t('revive.badgeAd');
       } else {
         btnAd.disabled = true;
-        adTxt.textContent = '📡 Revivir con Anuncio (Sin conexión)';
-        adBadge.textContent = 'OFFLINE';
+        adTxt.textContent = t('revive.btnOffline');
+        adBadge.textContent = t('revive.badgeOffline');
       }
     }
 
@@ -3115,15 +3415,15 @@ export class ScreenManager {
         const hasEnough = this.game.save.data.essence >= OFFLINE_REVIVE_ESSENCE_COST;
         btnEss.disabled = !hasEnough;
         essTxt.textContent = hasEnough
-          ? '◈ Revivir Offline con Esencia'
-          : `◈ Esencia insuficiente (${this.game.save.data.essence}/${OFFLINE_REVIVE_ESSENCE_COST})`;
+          ? t('revive.btnEssence')
+          : t('revive.btnEssenceLow', { cur: this.game.save.data.essence, need: OFFLINE_REVIVE_ESSENCE_COST });
         essCost.textContent = `◈ ${OFFLINE_REVIVE_ESSENCE_COST}`;
       }
     }
 
     if (noteEl) {
       if (adSt.reason === 'offline') {
-        noteEl.textContent = '📡 Sin internet para anuncios. Puedes usar 150 ◈ de Esencia o terminar la incursión sin perder tu botín.';
+        noteEl.textContent = t('revive.offlineNote');
         noteEl.className = 'ad-status-note';
       } else {
         noteEl.className = 'ad-status-note hidden';
@@ -3168,8 +3468,8 @@ export class ScreenManager {
       btn.classList.remove('hidden');
       btn.classList.remove('pass-instant');
       btn.disabled = true;
-      txt.textContent = `✓ Bonus +50% Reclamado (+${bonus} ◈)`;
-      meta.textContent = 'APLICADO';
+      txt.textContent = t('modals.endgameAdClaimed', { bonus });
+      meta.textContent = t('modals.endgameAdApplied');
       note.classList.add('hidden');
       return;
     }
@@ -3178,23 +3478,23 @@ export class ScreenManager {
     btn.classList.remove('hidden');
     btn.classList.toggle('pass-instant', Boolean(st.instant));
     btn.disabled = !st.available;
-    meta.textContent = `${st.remaining}/${st.max} hoy`;
+    meta.textContent = t('common.todayRemaining', { rem: st.remaining, max: st.max });
 
     if (st.instant) {
-      txt.textContent = `🛡️ +50% Esencia Extra (+${bonus} ◈ · Sin Anuncios)`;
+      txt.textContent = t('modals.endgameAdInstant', { bonus });
     } else if (st.available) {
-      txt.textContent = `🎬 +50% Esencia Extra (+${bonus} ◈ · Ver Anuncio)`;
+      txt.textContent = t('modals.endgameAdWatch', { bonus });
     } else if (st.reason === 'offline') {
-      txt.textContent = `📡 +50% Esencia Extra (Sin conexión)`;
+      txt.textContent = t('modals.endgameAdOffline');
     } else {
-      txt.textContent = '⏳ Límite diario de Bonus +50% alcanzado';
+      txt.textContent = t('modals.endgameAdLimit');
     }
 
     if (customErr) {
       note.textContent = customErr;
       note.classList.remove('hidden');
     } else if (st.reason === 'offline') {
-      note.textContent = '📡 Sin internet para anuncios · Con Pase Sin Anuncios funciona incluso offline.';
+      note.textContent = t('modals.endgameAdOfflineNote');
       note.classList.remove('hidden');
     } else {
       note.classList.add('hidden');
@@ -3211,7 +3511,7 @@ export class ScreenManager {
 
   // ==================== DEV / WEB 3s INTERACTIVE REWARDED AD SIMULATOR ====================
 
-  runDevAdSimulator({ title = 'Anuncio Recompensado', rewardText = '', durationSec = 3 } = {}) {
+  runDevAdSimulator({ title = '', rewardText = '', durationSec = 3 } = {}) {
     return new Promise((resolve) => {
       if (!this.modalAdSimulator) {
         resolve(true);
@@ -3222,10 +3522,10 @@ export class ScreenManager {
       const fillEl = document.getElementById('ad-sim-progress-fill');
       const countEl = document.getElementById('ad-sim-countdown');
 
-      if (titleEl) titleEl.textContent = title;
-      if (rewardEl) rewardEl.textContent = rewardText || 'Recompensa garantizada al completar el anuncio';
+      if (titleEl) titleEl.textContent = title || t('adSim.defaultTitle');
+      if (rewardEl) rewardEl.textContent = rewardText || t('adSim.defaultReward');
       if (fillEl) fillEl.style.width = '0%';
-      if (countEl) countEl.textContent = `Recompensa en ${durationSec.toFixed(1)}s...`;
+      if (countEl) countEl.textContent = t('adSim.countdown', { sec: durationSec.toFixed(1) });
 
       this.modalAdSimulator.classList.remove('hidden');
 
@@ -3254,7 +3554,7 @@ export class ScreenManager {
         if (fillEl) fillEl.style.width = `${pct}%`;
         if (countEl) {
           countEl.textContent =
-            remSec > 0 ? `Recompensa en ${remSec.toFixed(1)}s...` : '✅ ¡Recompensa lista!';
+            remSec > 0 ? t('adSim.countdown', { sec: remSec.toFixed(1) }) : t('adSim.ready');
         }
         if (elapsed >= totalMs) {
           finish(true);

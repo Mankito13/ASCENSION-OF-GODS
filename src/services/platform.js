@@ -1,6 +1,8 @@
 // Cross-Platform Detection, Capabilities & Reactive Online/Offline Monitor
 // Cleanly adapts monetization & cloud sync rules across Android (Play Store), Web, Steam & Epic.
 
+import { isEnglish } from '../i18n/i18n.js';
+
 export const PLATFORMS = {
   WEB: 'web',
   ANDROID: 'android',
@@ -128,7 +130,7 @@ class PlatformService {
     if (this.platform === PLATFORMS.ANDROID) return 'Android · Google Play';
     if (this.platform === PLATFORMS.STEAM) return 'PC · Steam';
     if (this.platform === PLATFORMS.EPIC) return 'PC · Epic Games';
-    return 'Web · Vista Previa';
+    return isEnglish() ? 'Web · Preview' : 'Web · Vista Previa';
   }
 }
 
