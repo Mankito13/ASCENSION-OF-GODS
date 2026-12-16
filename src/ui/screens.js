@@ -667,6 +667,11 @@ export class ScreenManager {
           : await this.game.cloud.signInWithEmail(email, pass);
       if (!res.ok) {
         this.game.sound.playTrapWarning();
+        if (res.alreadyRegistered && this.accountAuthMode === 'link') {
+          this.accountAuthMode = 'signin';
+          this.renderAccountModal();
+          document.getElementById('account-pass-input')?.focus();
+        }
         this.showAccountToast(res.error || (isEnglish() ? 'Authentication error.' : 'Error de autenticación.'), true);
         return;
       }

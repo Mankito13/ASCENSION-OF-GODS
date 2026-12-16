@@ -208,30 +208,49 @@ export class CloudSyncService {
 
     if (this.mode === 'supabase') {
       try {
-        const isAnon = Boolean(this.session?.accessToken && this.session.authMode === 'guest');
-        const endpoint = isAnon ? `${this.supabase.url}/auth/v1/user` : `${this.supabase.url}/auth/v1/signup`;
-        const method = isAnon ? 'PUT' : 'POST';
+        const prevAnonSession =
+          this.session?.authMode === 'guest' && this.session?.accessToken && this.session?.userId
+            ? { ...this.session }
+            : null;
 
-        const sendReq = () => {
-          const headers = {
+        // Always create a real permanent email+password account via POST /auth/v1/signup.
+        // Calling PUT /auth/v1/user on an anonymous user leaves email pending & password unset
+        // when email confirmation is enabled, breaking cross-device sign-in and allowing duplicates.
+        const res = await fetch(`${this.supabase.url}/auth/v1/signup`, {
+          method: 'POST',
+          headers: {
             apikey: this.supabase.anonKey,
             'Content-Type': 'application/json',
-          };
-          if (isAnon && this.session?.accessToken) {
-            headers.Authorization = `Bearer ${this.session.accessToken}`;
-          }
-          return fetch(endpoint, {
-            method,
-            headers,
-            body: JSON.stringify({ email: cleanEmail, password }),
-          });
-        };
-
-        let res = await sendReq();
-        if (isAnon && res.status === 401 && (await this._refreshAccessToken())) {
-          res = await sendReq();
-        }
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+            data: { player_code: this.save.data.meta.playerId },
+          }),
+        });
         const data = await res.json().catch(() => ({}));
+        const rawErr = `${data.error_code || ''} ${data.code || ''} ${data.msg || ''} ${data.message || ''} ${data.error_description || ''}`;
+
+        // Case 1: Explicit duplicate-email error (when "Confirm email" is OFF)
+        const explicitDuplicate =
+          !res.ok &&
+          (data.error_code === 'user_already_exists' ||
+            /already registered|already exists|duplicate/i.test(rawErr));
+        // Case 2: Anti-enumeration obfuscated duplicate (HTTP 200 with empty identities[] when "Confirm email" is ON)
+        const userObj = data.user || (data.id ? data : null);
+        const obfuscatedDuplicate =
+          res.ok && Array.isArray(userObj?.identities) && userObj.identities.length === 0;
+
+        if (explicitDuplicate || obfuscatedDuplicate) {
+          return {
+            ok: false,
+            alreadyRegistered: true,
+            error: en
+              ? 'An account is already registered with that email. Switch to "Sign In" with your password.'
+              : 'Ya existe una cuenta registrada con ese correo. Usa «Iniciar Sesión» con tu contraseña.',
+          };
+        }
+
         if (!res.ok) {
           return {
             ok: false,
@@ -239,24 +258,27 @@ export class CloudSyncService {
               data.msg ||
               data.message ||
               data.error_description ||
-              (en ? 'Could not link account.' : 'No se pudo vincular la cuenta.'),
+              (en ? 'Could not create account.' : 'No se pudo crear la cuenta.'),
           };
         }
 
-        const nextAccessToken = data.access_token || (isAnon ? this.session?.accessToken : '') || '';
-        const nextRefreshToken = data.refresh_token || (isAnon ? this.session?.refreshToken : '') || '';
+        const nextAccessToken = data.access_token || '';
+        const nextRefreshToken = data.refresh_token || '';
         if (!nextAccessToken) {
           return {
             ok: true,
             pendingConfirmation: true,
             message: en
-              ? `📧 Check ${cleanEmail} to confirm your account, then sign in (or disable "Confirm email" in Supabase Auth for instant sign-in).`
-              : `📧 Revisa ${cleanEmail} para confirmar tu cuenta y luego inicia sesión (o desactiva "Confirm email" en Supabase Auth).`,
+              ? `📧 Confirmation link sent to ${cleanEmail}. Confirm your email and then Sign In (or disable "Confirm email" in Supabase Auth → Providers → Email for instant access).`
+              : `📧 Te enviamos un enlace de confirmación a ${cleanEmail}. Confirma tu correo y luego pulsa «Iniciar Sesión» (o desactiva "Confirm email" en Supabase → Providers → Email para acceso inmediato).`,
           };
         }
 
+        // Remove temporary anonymous guest rows so player_code transfers cleanly without duplicates
+        await this._cleanupAnonymousRows(prevAnonSession);
+
         this.session = {
-          userId: data.user?.id || data.id || this.session?.userId,
+          userId: userObj?.id || this.session?.userId,
           accessToken: nextAccessToken,
           refreshToken: nextRefreshToken,
           authMode: 'email',
@@ -268,7 +290,9 @@ export class CloudSyncService {
         await this.syncNow({ silent: false });
         return {
           ok: true,
-          message: en ? `☁️ Account linked to ${cleanEmail}` : `☁️ Cuenta vinculada a ${cleanEmail}`,
+          message: en
+            ? `☁️ Account created & linked to ${cleanEmail}`
+            : `☁️ Cuenta creada y vinculada a ${cleanEmail}`,
         };
       } catch (err) {
         return { ok: false, error: `${en ? 'Network error' : 'Error de red'}: ${err.message}` };
@@ -278,15 +302,16 @@ export class CloudSyncService {
     // Local Simulator Mode (mirrors exact Supabase flow so UI, sync & cross-device switching are 100% testable!)
     const cloudDb = readJson(MOCK_CLOUD_KEY, { accounts: {}, saves: {} });
     const existing = cloudDb.accounts[cleanEmail];
-    if (existing && existing.password !== password) {
+    if (existing) {
       return {
         ok: false,
+        alreadyRegistered: true,
         error: en
-          ? 'That email already exists. Use "Sign In" with its password.'
-          : 'Ese correo ya existe. Usa "Iniciar Sesión" con su contraseña.',
+          ? 'An account is already registered with that email. Switch to "Sign In" with your password.'
+          : 'Ya existe una cuenta registrada con ese correo. Usa «Iniciar Sesión» con tu contraseña.',
       };
     }
-    const uid = existing?.userId || `usr_${Math.random().toString(36).slice(2, 10)}`;
+    const uid = `usr_${Math.random().toString(36).slice(2, 10)}`;
     cloudDb.accounts[cleanEmail] = { userId: uid, email: cleanEmail, password };
     writeJson(MOCK_CLOUD_KEY, cloudDb);
 
@@ -302,8 +327,8 @@ export class CloudSyncService {
     return {
       ok: true,
       message: en
-        ? `☁️ Account linked to ${cleanEmail} (progress kept)`
-        : `☁️ Cuenta vinculada a ${cleanEmail} (progreso conservado)`,
+        ? `☁️ Account created & linked to ${cleanEmail} (progress kept)`
+        : `☁️ Cuenta creada y vinculada a ${cleanEmail} (progreso conservado)`,
     };
   }
 
@@ -325,6 +350,13 @@ export class CloudSyncService {
 
     if (this.mode === 'supabase') {
       try {
+        const localFresh =
+          (this.save.data.stats?.runsPlayed || 0) === 0 && (this.save.data.meta?.saveRevision || 1) <= 2;
+        const prevAnonSession =
+          localFresh && this.session?.authMode === 'guest' && this.session?.accessToken && this.session?.userId
+            ? { ...this.session }
+            : null;
+
         const res = await fetch(`${this.supabase.url}/auth/v1/token?grant_type=password`, {
           method: 'POST',
           headers: {
@@ -335,11 +367,32 @@ export class CloudSyncService {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.access_token) {
+          const rawErr = `${data.error_code || ''} ${data.error_description || ''} ${data.msg || ''} ${data.message || ''}`;
+          if (/email_not_confirmed|email not confirmed/i.test(rawErr)) {
+            return {
+              ok: false,
+              error: en
+                ? 'Your email is not confirmed yet. Check your inbox (or disable "Confirm email" in Supabase Auth).'
+                : 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada (o desactiva "Confirm email" en Supabase Auth).',
+            };
+          }
+          if (/invalid_credentials|invalid login|invalid_grant/i.test(rawErr)) {
+            return {
+              ok: false,
+              error: en
+                ? 'Incorrect email or password. If you have not registered yet, use "Create / Link Account".'
+                : 'Correo o contraseña incorrectos. Si aún no creaste cuenta con ese correo, usa «Crear / Vincular Cuenta».',
+            };
+          }
           return {
             ok: false,
-            error: data.error_description || data.msg || (en ? 'Invalid credentials.' : 'Credenciales incorrectas.'),
+            error: data.error_description || data.msg || data.message || (en ? 'Invalid credentials.' : 'Credenciales incorrectas.'),
           };
         }
+
+        // Clean up empty temporary guest rows on this device so no duplicate guest remains in Supabase
+        await this._cleanupAnonymousRows(prevAnonSession);
+
         this.session = {
           userId: data.user?.id,
           accessToken: data.access_token,
@@ -659,6 +712,23 @@ export class CloudSyncService {
     }
     const lead = prefix ? `${prefix} ` : '';
     return `${lead}HTTP ${res.status}${code}${msg ? `: ${msg}` : ''}`;
+  }
+
+  async _cleanupAnonymousRows(anonSession) {
+    if (this.mode !== 'supabase' || !anonSession?.userId || !anonSession?.accessToken) return;
+    const uid = encodeURIComponent(anonSession.userId);
+    const headers = {
+      apikey: this.supabase.anonKey,
+      Authorization: `Bearer ${anonSession.accessToken}`,
+    };
+    try {
+      await Promise.allSettled([
+        fetch(`${this.supabase.url}/rest/v1/player_profiles?user_id=eq.${uid}`, { method: 'DELETE', headers }),
+        fetch(`${this.supabase.url}/rest/v1/player_saves?user_id=eq.${uid}`, { method: 'DELETE', headers }),
+      ]);
+    } catch {
+      // Non-fatal cleanup
+    }
   }
 
   async _upsertPlayerProfile(payload) {

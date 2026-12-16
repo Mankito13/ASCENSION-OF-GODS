@@ -107,6 +107,10 @@ drop policy if exists "Users update own profile" on public.player_profiles;
 create policy "Users update own profile" on public.player_profiles
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "Users delete own profile" on public.player_profiles;
+create policy "Users delete own profile" on public.player_profiles
+  for delete using (auth.uid() = user_id);
+
 -- player_saves policies
 drop policy if exists "Users view own save" on public.player_saves;
 create policy "Users view own save" on public.player_saves
@@ -119,6 +123,10 @@ create policy "Users upsert own save" on public.player_saves
 drop policy if exists "Users update own save" on public.player_saves;
 create policy "Users update own save" on public.player_saves
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Users delete own save" on public.player_saves;
+create policy "Users delete own save" on public.player_saves
+  for delete using (auth.uid() = user_id);
 
 -- purchase_receipts: read-only for the player (inserts happen via Edge Functions / webhooks with service_role!)
 drop policy if exists "Users view own receipts" on public.purchase_receipts;
@@ -147,8 +155,8 @@ create policy "Users view own promo redemptions" on public.promo_redemptions
 -- ============================================================================
 grant usage on schema public to anon, authenticated, service_role;
 
-grant select, insert, update on public.player_profiles to authenticated;
-grant select, insert, update on public.player_saves to authenticated;
+grant select, insert, update, delete on public.player_profiles to authenticated;
+grant select, insert, update, delete on public.player_saves to authenticated;
 grant select on public.purchase_receipts to authenticated;
 grant select, update on public.player_inbox to authenticated;
 grant select on public.promo_codes to authenticated;
