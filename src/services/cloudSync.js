@@ -116,7 +116,10 @@ export class CloudSyncService {
   }
 
   /**
-   * Boots silent Guest/Anonymous session on startup so players enter gameplay immediately with zero login friction.
+   * Boots offline-first session on startup with zero login friction:
+   * - Local Guests play immediately using localStorage/SharedPreferences WITHOUT creating
+   *   empty/email-less anonymous rows in Supabase.
+   * - Already-linked accounts (email / Play Games) auto-sync seamlessly on boot.
    */
   async initGuestSession() {
     if (!platformService.isOnline()) {
@@ -125,34 +128,20 @@ export class CloudSyncService {
     }
 
     if (this.mode === 'supabase') {
-      if (!this.session?.accessToken) {
-        // Attempt Supabase Anonymous Sign-In seamlessly
-        try {
-          const res = await fetch(`${this.supabase.url}/auth/v1/signup`, {
-            method: 'POST',
-            headers: {
-              apikey: this.supabase.anonKey,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ data: { player_code: this.save.data.meta.playerId } }),
-          });
-          if (res.ok) {
-            const payload = await res.json();
-            if (payload?.access_token && payload?.user?.id) {
-              this.session = {
-                userId: payload.user.id,
-                accessToken: payload.access_token,
-                refreshToken: payload.refresh_token || '',
-                authMode: 'guest',
-                email: null,
-                displayName: 'Invitado (Nube)',
-              };
-              writeJson(SESSION_KEY, this.session);
-            }
-          }
-        } catch {
-          // Stay cleanly offline/local if network is flaky
-        }
+      // Clean up any legacy anonymous guest session from older builds so no email-less rows remain
+      if (this.session?.authMode === 'guest') {
+        const legacyAnon = { ...this.session };
+        this.session = null;
+        writeJson(SESSION_KEY, null);
+        this.save.setAccountMeta({ authMode: 'guest', accountEmail: null });
+        this.save.data.meta.lastCloudSyncAt = null;
+        await this._cleanupAnonymousRows(legacyAnon);
+        this._setSyncState('idle');
+        return this.getStatusSnapshot();
+      }
+      if (!this.isAuthenticated()) {
+        this._setSyncState('idle');
+        return this.getStatusSnapshot();
       }
     } else if (!this.session) {
       // Local simulator guest session (ready for full UI/conflict/sync testing without external credentials!)
@@ -173,6 +162,10 @@ export class CloudSyncService {
     if (this._syncTimer) clearTimeout(this._syncTimer);
     if (!platformService.isOnline()) {
       this._setSyncState('offline');
+      return;
+    }
+    if (this.mode === 'supabase' && !this.isLinkedAccount()) {
+      this._setSyncState('idle');
       return;
     }
     this._syncTimer = setTimeout(() => {
@@ -214,8 +207,6 @@ export class CloudSyncService {
             : null;
 
         // Always create a real permanent email+password account via POST /auth/v1/signup.
-        // Calling PUT /auth/v1/user on an anonymous user leaves email pending & password unset
-        // when email confirmation is enabled, breaking cross-device sign-in and allowing duplicates.
         const res = await fetch(`${this.supabase.url}/auth/v1/signup`, {
           method: 'POST',
           headers: {
@@ -230,6 +221,16 @@ export class CloudSyncService {
         });
         const data = await res.json().catch(() => ({}));
         const rawErr = `${data.error_code || ''} ${data.code || ''} ${data.msg || ''} ${data.message || ''} ${data.error_description || ''}`;
+
+        if (res.status === 429 || /over_email_send_rate_limit|rate limit/i.test(rawErr)) {
+          return {
+            ok: false,
+            rateLimited: true,
+            error: en
+              ? 'Supabase free email limit reached (2/hour). Disable "Confirm email" in Supabase → Authentication → Providers → Email (Save) for instant registration.'
+              : 'Límite de correos gratuitos de Supabase alcanzado (2/hora). Desactiva "Confirm email" en Supabase → Authentication → Providers → Email (Save) para registrar cuentas al instante.',
+          };
+        }
 
         // Case 1: Explicit duplicate-email error (when "Confirm email" is OFF)
         const explicitDuplicate =
@@ -531,9 +532,16 @@ export class CloudSyncService {
       this._setSyncState('offline');
       return { ok: false, offline: true };
     }
-    if (!this.isAuthenticated()) {
+    if (!this.isAuthenticated() || (this.mode === 'supabase' && !this.isLinkedAccount())) {
+      const en = isEnglish();
       if (!silent) this._setSyncState('idle');
-      return { ok: false, unauthenticated: true };
+      return {
+        ok: false,
+        unauthenticated: true,
+        error: en
+          ? 'Link an email or sign in first to enable Cloud Save.'
+          : 'Vincula un correo o inicia sesión primero para activar el guardado en la nube.',
+      };
     }
 
     this._setSyncState('syncing');
@@ -734,21 +742,36 @@ export class CloudSyncService {
   async _upsertPlayerProfile(payload) {
     const playerCode = payload.meta?.playerId;
     if (!playerCode) return;
+    const baseRow = {
+      user_id: this.session.userId,
+      player_code: playerCode,
+      display_name: this.session.displayName || payload.meta?.accountEmail || 'Héroe del Panteón',
+      platform_origin: platformService.platform || 'web',
+      updated_at: new Date().toISOString(),
+    };
+    const rowWithEmail = {
+      ...baseRow,
+      email: this.session.email || payload.meta?.accountEmail || null,
+    };
     try {
-      await this._supabaseAuthedFetch(`${this.supabase.url}/rest/v1/player_profiles?on_conflict=user_id`, {
+      const url = `${this.supabase.url}/rest/v1/player_profiles?on_conflict=user_id`;
+      const headers = {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      };
+      const res = await this._supabaseAuthedFetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal',
-        },
-        body: JSON.stringify({
-          user_id: this.session.userId,
-          player_code: playerCode,
-          display_name: this.session.displayName || payload.meta?.accountEmail || 'Héroe del Panteón',
-          platform_origin: platformService.platform || 'web',
-          updated_at: new Date().toISOString(),
-        }),
+        headers,
+        body: JSON.stringify(rowWithEmail),
       });
+      if (res.status === 400) {
+        // Fallback if ALTER TABLE player_profiles ADD COLUMN email hasn't been executed yet
+        await this._supabaseAuthedFetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(baseRow),
+        });
+      }
     } catch {
       // Non-fatal: player_code uniqueness collisions across swapped accounts must never block player_saves sync
     }

@@ -14,6 +14,7 @@
 create table if not exists public.player_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   player_code text not null unique,
+  email text,
   display_name text not null default 'Héroe del Panteón',
   platform_origin text not null default 'web',
   play_games_id text unique,
@@ -22,6 +23,8 @@ create table if not exists public.player_profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.player_profiles add column if not exists email text;
 
 -- 2) Authoritative Cloud Save blob (offline-first sync with monotonic save_revision)
 create table if not exists public.player_saves (
