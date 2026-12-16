@@ -270,7 +270,33 @@ export class GameEngine {
     // Initialize native Android Capacitor shell, Preferences hydration, AdMob + UMP & RevenueCat Billing
     this._initNativeAndroid();
 
-    // Boot zero-friction anonymous/guest cloud sync silently
+    // React immediately when Admin/Web Shop Inbox gifts arrive from Supabase!
+    this.cloud.onInboxUpdate(({ newlyArrived, totalUnclaimed }) => {
+      this.screens.syncStoreBadge();
+      if (this.storeOverlayOpen) {
+        this.screens.renderStoreModal();
+      }
+      if (newlyArrived > 0 && !this.brandIntro?.active) {
+        const en = isEnglish();
+        this.sound.playUpgrade();
+        const msg = en
+          ? `📬 ${newlyArrived} new gift${newlyArrived === 1 ? '' : 's'} arrived in your Inbox! (Store → Inbox)`
+          : `📬 ¡Tienes ${newlyArrived} regalo${newlyArrived === 1 ? '' : 's'} nuevo${newlyArrived === 1 ? '' : 's'} en tu Buzón! (Tienda → Buzón)`;
+        if (this.storeOverlayOpen) {
+          this.screens.showStoreToast(msg, false);
+        } else if (
+          this.state === GAME_STATES.LOBBY ||
+          this.state === GAME_STATES.LOBBY_MODAL ||
+          this.state === GAME_STATES.PLAYING
+        ) {
+          this.showAnnouncement(msg, 3.6);
+        }
+      } else if (totalUnclaimed > 0) {
+        this.screens.syncStoreBadge();
+      }
+    });
+
+    // Boot zero-friction local-first / linked-account cloud sync + Inbox check silently
     this.cloud.initGuestSession().catch(() => {});
 
     window.addEventListener('resize', () => this._onResize());
@@ -1240,6 +1266,7 @@ export class GameEngine {
     this.closeAccountOverlay();
     this.storeOverlayOpen = true;
     this.screens.openStoreModal(tab);
+    this.cloud.syncInbox({ silent: true }).catch(() => {});
   }
 
   closeStoreOverlay() {

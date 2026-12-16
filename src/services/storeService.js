@@ -391,9 +391,9 @@ export class StoreService {
   }
 
   /**
-   * Redeems a community/launch promo code (1x per account, persisted cleanly in `entitlements.redeemedCodes`).
+   * Redeems a community/launch promo code (checks both built-in launch codes and live Supabase `promo_codes` created in /admin/).
    */
-  redeemPromoCode(rawCode) {
+  async redeemPromoCode(rawCode) {
     const en = isEnglish();
     const code = String(rawCode || '')
       .trim()
@@ -411,6 +411,26 @@ export class StoreService {
       };
     }
 
+    // 1) Try live Supabase promo_codes RPC when signed in & online (supports codes created in /admin/!)
+    if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount() && platformService.isOnline()) {
+      const remote = await this.cloud.redeemRemotePromoCode(code);
+      if (remote?.handled) {
+        if (!remote.ok) {
+          return { ok: false, error: remote.error };
+        }
+        this.save.recordRedeemedCode(code);
+        const summary = this.grantRewardPayload(remote.reward || {}, { productId: `promo_${code}` });
+        this.cloud.syncNow({ silent: true }).catch(() => {});
+        return {
+          ok: true,
+          code,
+          title: remote.title || code,
+          summary,
+        };
+      }
+    }
+
+    // 2) Built-in launch codes fallback (works offline and in local simulator)
     const def = BUILTIN_PROMO_CODES[code];
     if (!def) {
       return {
@@ -424,7 +444,7 @@ export class StoreService {
     const titleEn = {
       PANTEON2026: 'Pantheon Founder Gift',
       AURELIUS: 'Dawn Herald Blessing',
-      OLYMPUSFREE: 'Welcome Chest',
+      BIENVENIDO: 'Welcome Chest',
     }[code];
     return {
       ok: true,
@@ -442,9 +462,9 @@ export class StoreService {
   }
 
   /**
-   * Claims an unclaimed Inbox delivery and atomically grants its rewards!
+   * Claims an unclaimed Inbox delivery and atomically grants its rewards (syncing `claimed = true` back to Supabase!).
    */
-  claimInboxMessage(inboxId) {
+  async claimInboxMessage(inboxId) {
     const en = isEnglish();
     const item = (this.save.data.inbox || []).find((m) => m.id === inboxId && !m.claimed);
     if (!item) {
@@ -453,8 +473,43 @@ export class StoreService {
         error: en ? 'This reward was already claimed or does not exist.' : 'Este regalo ya fue reclamado o no existe.',
       };
     }
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(inboxId));
+    if ((item.remote || isUuid) && this.cloud?.mode === 'supabase') {
+      if (!platformService.isOnline()) {
+        return {
+          ok: false,
+          offline: true,
+          error: en
+            ? '📡 Connect to the internet to claim cloud Inbox gifts.'
+            : '📡 Conéctate a internet para reclamar regalos del Buzón en la nube.',
+        };
+      }
+      const remoteRes = await this.cloud.markRemoteInboxClaimed(inboxId);
+      if (!remoteRes.ok) {
+        if (remoteRes.alreadyClaimedRemotely) {
+          this.save.markInboxClaimed(inboxId);
+          return {
+            ok: false,
+            error: en
+              ? 'This gift was already claimed on another device.'
+              : 'Este regalo ya fue reclamado en otro dispositivo.',
+          };
+        }
+        return {
+          ok: false,
+          error:
+            remoteRes.error ||
+            (en ? 'Could not claim Inbox gift right now.' : 'No se pudo reclamar el regalo del Buzón.'),
+        };
+      }
+    }
+
     this.save.markInboxClaimed(inboxId);
     const summary = this.grantRewardPayload(item.reward || {}, { productId: `inbox_${inboxId}` });
+    if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
+      this.cloud.syncNow({ silent: true }).catch(() => {});
+    }
     return { ok: true, item, summary };
   }
 

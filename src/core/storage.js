@@ -292,6 +292,7 @@ export class SaveManager {
         .slice(0, 40)
         .map((m) => ({
           id: String(m.id),
+          remote: Boolean(m.remote),
           source: String(m.source || 'web_shop'),
           title: String(m.title),
           description: String(m.description || ''),
@@ -452,6 +453,72 @@ export class SaveManager {
     item.claimed = true;
     this.save();
     return true;
+  }
+
+  /**
+   * Merges authoritative Supabase `player_inbox` deliveries into `this.data.inbox` keyed by UUID.
+   * Preserves local claimed status, reflects remote claims from other devices, and counts newly arrived gifts.
+   */
+  mergeRemoteInboxItems(remoteRows = []) {
+    if (!Array.isArray(this.data.inbox)) this.data.inbox = [];
+    if (!Array.isArray(remoteRows)) {
+      const totalUnclaimed = this.data.inbox.filter((m) => m && !m.claimed).length;
+      return { totalUnclaimed, newlyArrived: 0, changed: false };
+    }
+
+    const byId = new Map(this.data.inbox.map((m) => [String(m.id), m]));
+    let newlyArrived = 0;
+    let changed = false;
+
+    for (const row of remoteRows) {
+      if (!row || !row.id) continue;
+      const id = String(row.id);
+      const rewardObj =
+        row.reward_payload && typeof row.reward_payload === 'object' ? { ...row.reward_payload } : {};
+      const remoteClaimed = Boolean(row.claimed);
+      const existing = byId.get(id);
+
+      if (!existing) {
+        const entry = {
+          id,
+          remote: true,
+          source: String(row.source || 'web_shop'),
+          title: String(row.title || 'Entrega del Panteón'),
+          description: String(row.description || ''),
+          reward: rewardObj,
+          claimed: remoteClaimed,
+          createdAt: Date.parse(row.created_at) || Date.now(),
+        };
+        this.data.inbox.unshift(entry);
+        byId.set(id, entry);
+        if (!remoteClaimed) newlyArrived++;
+        changed = true;
+      } else {
+        const nextClaimed = Boolean(existing.claimed || remoteClaimed);
+        if (existing.claimed !== nextClaimed || !existing.remote) {
+          existing.claimed = nextClaimed;
+          existing.remote = true;
+          changed = true;
+        }
+        if (row.title && existing.title !== row.title) {
+          existing.title = String(row.title);
+          changed = true;
+        }
+        if (typeof row.description === 'string' && existing.description !== row.description) {
+          existing.description = row.description;
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      this.data.inbox.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (this.data.inbox.length > 40) this.data.inbox.length = 40;
+      this.save({ skipBump: true, silent: true });
+    }
+
+    const totalUnclaimed = this.data.inbox.filter((m) => m && !m.claimed).length;
+    return { totalUnclaimed, newlyArrived, changed };
   }
 
   /**

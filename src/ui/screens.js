@@ -563,10 +563,13 @@ export class ScreenManager {
         this.renderStoreModal();
       });
     });
-    const redeemPromo = () => {
+    const redeemPromo = async () => {
       const inputEl = document.getElementById('store-promo-input');
+      const btnEl = document.getElementById('btn-store-redeem-promo');
       const raw = inputEl?.value || '';
-      const res = this.game.store.redeemPromoCode(raw);
+      if (btnEl) btnEl.disabled = true;
+      const res = await this.game.store.redeemPromoCode(raw);
+      if (btnEl) btnEl.disabled = false;
       if (!res.ok) {
         this.game.sound.playTrapWarning();
         this.showStoreToast(res.error || (isEnglish() ? 'Invalid code.' : 'Código inválido.'), true);
@@ -579,6 +582,7 @@ export class ScreenManager {
       this.syncStoreBadge();
       this.renderStoreModal();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
+        this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
         this.renderLobby();
       }
     };
@@ -590,14 +594,36 @@ export class ScreenManager {
       }
     });
     document.getElementById('btn-store-sync-inbox')?.addEventListener('click', async () => {
+      const syncBtn = document.getElementById('btn-store-sync-inbox');
       this.game.sound.playUiClick();
-      const res = await this.game.cloud.syncNow({ silent: false });
+      if (syncBtn) syncBtn.disabled = true;
+      const inboxRes = await this.game.cloud.syncInbox({ silent: false });
+      const saveRes = await this.game.cloud.syncNow({ silent: true });
+      if (syncBtn) syncBtn.disabled = false;
       this.renderStoreModal();
       this.syncStoreBadge();
-      this.showStoreToast(
-        res.offline ? t('store.toastInboxOffline') : t('store.toastInboxUpdated'),
-        Boolean(res.offline)
-      );
+      if (inboxRes.offline || saveRes.offline) {
+        this.showStoreToast(t('store.toastInboxOffline'), true);
+      } else if (inboxRes.unauthenticated) {
+        this.showStoreToast(
+          isEnglish()
+            ? 'Link or sign into your account first to check cloud Inbox gifts.'
+            : 'Inicia sesión o vincula tu correo primero para revisar tu Buzón en la nube.',
+          true
+        );
+      } else if (inboxRes.newlyArrived > 0) {
+        this.game.sound.playUpgrade();
+        this.showStoreToast(
+          isEnglish()
+            ? `📬 ${inboxRes.newlyArrived} new gift${inboxRes.newlyArrived === 1 ? '' : 's'} received!`
+            : `📬 ¡${inboxRes.newlyArrived} regalo${inboxRes.newlyArrived === 1 ? '' : 's'} nuevo${inboxRes.newlyArrived === 1 ? '' : 's'} recibido${inboxRes.newlyArrived === 1 ? '' : 's'}!`,
+          false
+        );
+      } else if (inboxRes.error) {
+        this.showStoreToast(inboxRes.error, true);
+      } else {
+        this.showStoreToast(t('store.toastInboxUpdated'), false);
+      }
     });
     document.getElementById('btn-store-restore')?.addEventListener('click', async () => {
       this.game.sound.playUiClick();
@@ -3236,11 +3262,15 @@ export class ScreenManager {
       btn.disabled = Boolean(item.claimed);
       btn.textContent = item.claimed ? t('store.inboxClaimed') : t('store.inboxClaim');
       if (!item.claimed) {
-        btn.addEventListener('click', () => {
-          const res = this.game.store.claimInboxMessage(item.id);
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          const res = await this.game.store.claimInboxMessage(item.id);
           if (!res.ok) {
+            btn.disabled = false;
             this.game.sound.playTrapWarning();
             this.showStoreToast(res.error || (en ? 'Could not claim.' : 'No se pudo reclamar.'), true);
+            this.syncStoreBadge();
+            this.renderStoreModal();
             return;
           }
           this.game.sound.playVictory();
@@ -3250,6 +3280,7 @@ export class ScreenManager {
           this.renderStoreModal();
           if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
             this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+            this.game.lobby?.syncPrayerStatue(this.game.save);
             this.renderLobby();
           }
         });

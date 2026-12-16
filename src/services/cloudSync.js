@@ -41,8 +41,10 @@ export class CloudSyncService {
     this.pendingConflict = null; // { localSummary, cloudSummary, cloudSave }
     this._syncTimer = null;
     this._listeners = new Set();
+    this._inboxListeners = new Set();
+    this._lastInboxPollAt = 0;
 
-    // Auto-flush pending cloud sync as soon as device regains internet!
+    // Auto-flush pending cloud sync & pull fresh Inbox gifts as soon as device regains internet!
     platformService.onConnectivityChange((online) => {
       if (!online) {
         this._setSyncState('offline');
@@ -51,6 +53,7 @@ export class CloudSyncService {
           this.syncNow({ silent: true });
         } else {
           this._setSyncState(this.isAuthenticated() ? 'synced' : 'idle');
+          this.syncInbox({ silent: true }).catch(() => {});
         }
       }
     });
@@ -59,11 +62,46 @@ export class CloudSyncService {
     this.save.onChange(() => {
       this.scheduleAutoSync();
     });
+
+    // Auto-check cloud Inbox when returning to the game tab/app (throttled) and every 45s while online!
+    if (typeof window !== 'undefined' && this.mode === 'supabase') {
+      const checkOnForeground = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        if (!this.isLinkedAccount() || !platformService.isOnline()) return;
+        if (Date.now() - this._lastInboxPollAt < 10000) return;
+        this.syncInbox({ silent: true }).catch(() => {});
+      };
+      window.addEventListener('focus', checkOnForeground);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', checkOnForeground);
+      }
+      this._inboxInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        if (this.isLinkedAccount() && platformService.isOnline()) {
+          this.syncInbox({ silent: true }).catch(() => {});
+        }
+      }, 45000);
+    }
   }
 
   onChange(cb) {
     this._listeners.add(cb);
     return () => this._listeners.delete(cb);
+  }
+
+  onInboxUpdate(cb) {
+    this._inboxListeners.add(cb);
+    return () => this._inboxListeners.delete(cb);
+  }
+
+  _notifyInbox(info) {
+    for (const cb of this._inboxListeners) {
+      try {
+        cb(info);
+      } catch {
+        // Keep UI listeners safe
+      }
+    }
   }
 
   _notify() {
@@ -565,6 +603,7 @@ export class CloudSyncService {
             this.save.applyRemoteSave(remoteRecord.saveData, 'cloud');
             this.save.markCloudSynced();
             this._setSyncState('synced');
+            await this.syncInbox({ silent: true });
             return { ok: true, action: 'pulled' };
           }
           // Otherwise, surface a clean visual Conflict Resolution modal!
@@ -584,10 +623,136 @@ export class CloudSyncService {
       await this._pushRemoteSave(this.save.data);
       this.save.markCloudSynced();
       this._setSyncState('synced');
+      await this.syncInbox({ silent: true });
       return { ok: true, action: 'pushed' };
     } catch (err) {
       this._setSyncState('error', err?.message || 'Error al sincronizar');
       return { ok: false, error: err?.message || 'Error al sincronizar' };
+    }
+  }
+
+  /**
+   * Pulls authoritative Web Shop & Admin gifts from Supabase `public.player_inbox`
+   * and merges them into `this.save.data.inbox` with immediate badge & toast notifications.
+   */
+  async syncInbox({ silent = true } = {}) {
+    if (!platformService.isOnline()) {
+      return { ok: false, offline: true, totalUnclaimed: 0, newlyArrived: 0 };
+    }
+    if (this.mode !== 'supabase') {
+      const totalUnclaimed = (this.save.data.inbox || []).filter((m) => m && !m.claimed).length;
+      return { ok: true, totalUnclaimed, newlyArrived: 0 };
+    }
+    if (!this.isAuthenticated() || !this.isLinkedAccount()) {
+      const totalUnclaimed = (this.save.data.inbox || []).filter((m) => m && !m.claimed).length;
+      return { ok: false, unauthenticated: true, totalUnclaimed, newlyArrived: 0 };
+    }
+
+    this._lastInboxPollAt = Date.now();
+    try {
+      const uid = encodeURIComponent(this.session.userId);
+      const url = `${this.supabase.url}/rest/v1/player_inbox?user_id=eq.${uid}&order=created_at.desc&limit=30`;
+      const res = await this._supabaseAuthedFetch(url);
+      if (!res.ok) {
+        const errMsg = await this._formatSupabaseError(res, 'Inbox');
+        if (!silent) this._setSyncState('error', errMsg);
+        return { ok: false, error: errMsg, totalUnclaimed: 0, newlyArrived: 0 };
+      }
+      const rows = await res.json();
+      const merged = this.save.mergeRemoteInboxItems(Array.isArray(rows) ? rows : []);
+      if (merged.changed || merged.newlyArrived > 0 || !silent) {
+        this._notifyInbox(merged);
+      }
+      return { ok: true, ...merged };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Error al consultar el Buzón', totalUnclaimed: 0, newlyArrived: 0 };
+    }
+  }
+
+  /**
+   * Atomically marks a Supabase `public.player_inbox` row as claimed (`claimed = false -> true`).
+   * Returning an empty array proves another device already claimed the gift (prevents double-claims!).
+   */
+  async markRemoteInboxClaimed(inboxId) {
+    if (this.mode !== 'supabase' || !this.isLinkedAccount()) {
+      return { ok: true, localOnly: true };
+    }
+    try {
+      const uid = encodeURIComponent(this.session.userId);
+      const id = encodeURIComponent(String(inboxId));
+      const url = `${this.supabase.url}/rest/v1/player_inbox?id=eq.${id}&user_id=eq.${uid}&claimed=eq.false`;
+      const res = await this._supabaseAuthedFetch(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+          claimed: true,
+          claimed_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
+        return { ok: false, error: await this._formatSupabaseError(res, 'Inbox claim') };
+      }
+      const updatedRows = await res.json().catch(() => []);
+      if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+        return { ok: false, alreadyClaimedRemotely: true };
+      }
+      return { ok: true, row: updatedRows[0] };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Error al reclamar en la nube' };
+    }
+  }
+
+  /**
+   * Attempts to redeem a server-side promo code created in `/admin/` via Supabase `redeem_promo_code` RPC.
+   */
+  async redeemRemotePromoCode(code) {
+    if (this.mode !== 'supabase' || !this.isLinkedAccount() || !platformService.isOnline()) {
+      return { handled: false };
+    }
+    const en = isEnglish();
+    try {
+      const res = await this._supabaseAuthedFetch(`${this.supabase.url}/rest/v1/rpc/redeem_promo_code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_code: code }),
+      });
+      // If RPC is not installed yet (404), gracefully fall back to built-in codes
+      if (res.status === 404) return { handled: false };
+      if (!res.ok) return { handled: false };
+      const data = await res.json().catch(() => null);
+      if (!data) return { handled: false };
+      if (data.ok) {
+        return {
+          handled: true,
+          ok: true,
+          code: data.code || code,
+          title: data.title || code,
+          reward: data.reward || {},
+        };
+      }
+      if (data.error_code === 'not_found') {
+        // Not in Supabase promo_codes -> allow built-in launch codes to be checked as fallback
+        return { handled: false };
+      }
+      const errMap = {
+        already_redeemed: en
+          ? `Code "${code}" has already been redeemed on this account.`
+          : `El código "${code}" ya fue canjeado en esta cuenta.`,
+        expired: en ? `Code "${code}" has expired.` : `El código "${code}" ya expiró.`,
+        max_uses_reached: en
+          ? `Code "${code}" has reached its redemption limit.`
+          : `El código "${code}" alcanzó el límite máximo de usos.`,
+      };
+      return {
+        handled: true,
+        ok: false,
+        error: errMap[data.error_code] || (en ? `Invalid code "${code}".` : `Código "${code}" inválido.`),
+      };
+    } catch {
+      return { handled: false };
     }
   }
 
@@ -611,6 +776,7 @@ export class CloudSyncService {
       await this._pushRemoteSave(this.save.data);
       this.save.markCloudSynced();
       this._setSyncState('synced');
+      await this.syncInbox({ silent: true });
     } else {
       this._setSyncState('offline');
     }

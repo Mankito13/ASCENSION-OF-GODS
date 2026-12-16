@@ -173,4 +173,51 @@ grant all on public.player_profiles,
   public.promo_redemptions
 to service_role;
 
+-- Server-side Promo Code Redemption RPC (enforces active flag, expiry, max_uses & 1x per user)
+create or replace function public.redeem_promo_code(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_code text := upper(regexp_replace(trim(coalesce(p_code, '')), '\s+', '', 'g'));
+  v_promo record;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error_code', 'unauthenticated');
+  end if;
+  if v_code = '' then
+    return jsonb_build_object('ok', false, 'error_code', 'empty_code');
+  end if;
+
+  select * into v_promo from public.promo_codes where code = v_code for update;
+  if not found or not v_promo.active then
+    return jsonb_build_object('ok', false, 'error_code', 'not_found');
+  end if;
+  if v_promo.expires_at is not null and v_promo.expires_at < now() then
+    return jsonb_build_object('ok', false, 'error_code', 'expired');
+  end if;
+  if v_promo.max_uses is not null and v_promo.used_count >= v_promo.max_uses then
+    return jsonb_build_object('ok', false, 'error_code', 'max_uses_reached');
+  end if;
+  if exists (select 1 from public.promo_redemptions where user_id = v_uid and code = v_code) then
+    return jsonb_build_object('ok', false, 'error_code', 'already_redeemed');
+  end if;
+
+  insert into public.promo_redemptions (user_id, code) values (v_uid, v_code);
+  update public.promo_codes set used_count = used_count + 1 where code = v_code;
+
+  return jsonb_build_object(
+    'ok', true,
+    'code', v_promo.code,
+    'title', v_promo.title,
+    'reward', v_promo.reward_payload
+  );
+end;
+$$;
+
+grant execute on function public.redeem_promo_code(text) to authenticated;
+
 notify pgrst, 'reload schema';
