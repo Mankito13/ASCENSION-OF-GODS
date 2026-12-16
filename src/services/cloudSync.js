@@ -84,7 +84,9 @@ export class CloudSyncService {
   }
 
   isAuthenticated() {
-    return Boolean(this.session && this.session.userId);
+    if (!this.session || !this.session.userId) return false;
+    if (this.mode === 'supabase') return Boolean(this.session.accessToken);
+    return true;
   }
 
   isLinkedAccount() {
@@ -209,28 +211,54 @@ export class CloudSyncService {
         const isAnon = Boolean(this.session?.accessToken && this.session.authMode === 'guest');
         const endpoint = isAnon ? `${this.supabase.url}/auth/v1/user` : `${this.supabase.url}/auth/v1/signup`;
         const method = isAnon ? 'PUT' : 'POST';
-        const headers = {
-          apikey: this.supabase.anonKey,
-          'Content-Type': 'application/json',
-        };
-        if (isAnon) headers.Authorization = `Bearer ${this.session.accessToken}`;
 
-        const res = await fetch(endpoint, {
-          method,
-          headers,
-          body: JSON.stringify({ email: cleanEmail, password }),
-        });
+        const sendReq = () => {
+          const headers = {
+            apikey: this.supabase.anonKey,
+            'Content-Type': 'application/json',
+          };
+          if (isAnon && this.session?.accessToken) {
+            headers.Authorization = `Bearer ${this.session.accessToken}`;
+          }
+          return fetch(endpoint, {
+            method,
+            headers,
+            body: JSON.stringify({ email: cleanEmail, password }),
+          });
+        };
+
+        let res = await sendReq();
+        if (isAnon && res.status === 401 && (await this._refreshAccessToken())) {
+          res = await sendReq();
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           return {
             ok: false,
-            error: data.msg || data.error_description || (en ? 'Could not link account.' : 'No se pudo vincular la cuenta.'),
+            error:
+              data.msg ||
+              data.message ||
+              data.error_description ||
+              (en ? 'Could not link account.' : 'No se pudo vincular la cuenta.'),
           };
         }
+
+        const nextAccessToken = data.access_token || (isAnon ? this.session?.accessToken : '') || '';
+        const nextRefreshToken = data.refresh_token || (isAnon ? this.session?.refreshToken : '') || '';
+        if (!nextAccessToken) {
+          return {
+            ok: true,
+            pendingConfirmation: true,
+            message: en
+              ? `📧 Check ${cleanEmail} to confirm your account, then sign in (or disable "Confirm email" in Supabase Auth for instant sign-in).`
+              : `📧 Revisa ${cleanEmail} para confirmar tu cuenta y luego inicia sesión (o desactiva "Confirm email" en Supabase Auth).`,
+          };
+        }
+
         this.session = {
           userId: data.user?.id || data.id || this.session?.userId,
-          accessToken: data.access_token || this.session?.accessToken || '',
-          refreshToken: data.refresh_token || this.session?.refreshToken || '',
+          accessToken: nextAccessToken,
+          refreshToken: nextRefreshToken,
           authMode: 'email',
           email: cleanEmail,
           displayName: cleanEmail.split('@')[0],
@@ -421,13 +449,18 @@ export class CloudSyncService {
   signOutToGuest() {
     const en = isEnglish();
     this.pendingConflict = null;
-    this.session = {
-      userId: `guest_${this.save.data.meta.playerId}`,
-      authMode: 'guest',
-      email: null,
-      displayName: en ? 'Guest' : 'Invitado',
-    };
-    writeJson(SESSION_KEY, this.session);
+    if (this.mode === 'supabase') {
+      this.session = null;
+      writeJson(SESSION_KEY, null);
+    } else {
+      this.session = {
+        userId: `guest_${this.save.data.meta.playerId}`,
+        authMode: 'guest',
+        email: null,
+        displayName: en ? 'Guest' : 'Invitado',
+      };
+      writeJson(SESSION_KEY, this.session);
+    }
     this.save.setAccountMeta({ authMode: 'guest', accountEmail: null });
     this._setSyncState(platformService.isOnline() ? 'idle' : 'offline');
     return {
@@ -552,16 +585,110 @@ export class CloudSyncService {
     };
   }
 
-  async _pullRemoteSave() {
-    if (this.mode === 'supabase' && this.session?.accessToken) {
-      const url = `${this.supabase.url}/rest/v1/player_saves?user_id=eq.${encodeURIComponent(this.session.userId)}&select=*`;
-      const res = await fetch(url, {
+  async _refreshAccessToken() {
+    if (this.mode !== 'supabase' || !this.session?.refreshToken) return false;
+    try {
+      const res = await fetch(`${this.supabase.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: this.supabase.anonKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: this.session.refreshToken }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json().catch(() => ({}));
+      if (!data?.access_token) return false;
+      this.session = {
+        ...this.session,
+        userId: data.user?.id || this.session.userId,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || this.session.refreshToken,
+      };
+      writeJson(SESSION_KEY, this.session);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async _supabaseAuthedFetch(url, options = {}) {
+    if (!this.session?.accessToken) {
+      await this._refreshAccessToken();
+    }
+    if (!this.session?.accessToken) {
+      const en = isEnglish();
+      throw new Error(
+        en
+          ? 'Session expired. Please sign in again to sync.'
+          : 'Sesión expirada. Inicia sesión de nuevo para sincronizar.'
+      );
+    }
+
+    const doFetch = () =>
+      fetch(url, {
+        ...options,
         headers: {
           apikey: this.supabase.anonKey,
           Authorization: `Bearer ${this.session.accessToken}`,
+          ...(options.headers || {}),
         },
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    let res = await doFetch();
+    if (res.status === 401 && (await this._refreshAccessToken())) {
+      res = await doFetch();
+    }
+    return res;
+  }
+
+  async _formatSupabaseError(res, prefix = '') {
+    let body = {};
+    try {
+      body = await res.json();
+    } catch {
+      // Ignore non-JSON body
+    }
+    const code = body?.code ? ` (${body.code})` : '';
+    const msg = body?.message || body?.error_description || body?.error || '';
+    const en = isEnglish();
+    if (res.status === 403 && (body?.code === '42501' || /permission denied/i.test(msg))) {
+      return en
+        ? `HTTP 403 (42501): Table permissions missing. Re-run the GRANT block in supabase/schema.sql.`
+        : `HTTP 403 (42501): Faltan permisos GRANT en Supabase. Ejecuta el bloque GRANT de supabase/schema.sql.`;
+    }
+    const lead = prefix ? `${prefix} ` : '';
+    return `${lead}HTTP ${res.status}${code}${msg ? `: ${msg}` : ''}`;
+  }
+
+  async _upsertPlayerProfile(payload) {
+    const playerCode = payload.meta?.playerId;
+    if (!playerCode) return;
+    try {
+      await this._supabaseAuthedFetch(`${this.supabase.url}/rest/v1/player_profiles?on_conflict=user_id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify({
+          user_id: this.session.userId,
+          player_code: playerCode,
+          display_name: this.session.displayName || payload.meta?.accountEmail || 'Héroe del Panteón',
+          platform_origin: platformService.platform || 'web',
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    } catch {
+      // Non-fatal: player_code uniqueness collisions across swapped accounts must never block player_saves sync
+    }
+  }
+
+  async _pullRemoteSave() {
+    if (this.mode === 'supabase') {
+      const url = `${this.supabase.url}/rest/v1/player_saves?user_id=eq.${encodeURIComponent(this.session.userId)}&select=*`;
+      const res = await this._supabaseAuthedFetch(url);
+      if (!res.ok) throw new Error(await this._formatSupabaseError(res));
       const rows = await res.json();
       const row = rows?.[0];
       if (!row) return null;
@@ -578,14 +705,12 @@ export class CloudSyncService {
 
   async _pushRemoteSave(saveData) {
     const payload = JSON.parse(JSON.stringify(saveData));
-    if (this.mode === 'supabase' && this.session?.accessToken) {
-      const res = await fetch(`${this.supabase.url}/rest/v1/player_saves`, {
+    if (this.mode === 'supabase') {
+      const res = await this._supabaseAuthedFetch(`${this.supabase.url}/rest/v1/player_saves?on_conflict=user_id`, {
         method: 'POST',
         headers: {
-          apikey: this.supabase.anonKey,
-          Authorization: `Bearer ${this.session.accessToken}`,
           'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
         },
         body: JSON.stringify({
           user_id: this.session.userId,
@@ -596,7 +721,8 @@ export class CloudSyncService {
           updated_at: new Date().toISOString(),
         }),
       });
-      if (!res.ok) throw new Error(`Sync push HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await this._formatSupabaseError(res, 'Sync push'));
+      await this._upsertPlayerProfile(payload);
       return;
     }
 

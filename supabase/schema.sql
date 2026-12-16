@@ -139,3 +139,27 @@ create policy "Users claim own inbox" on public.player_inbox
 drop policy if exists "Users view own promo redemptions" on public.promo_redemptions;
 create policy "Users view own promo redemptions" on public.promo_redemptions
   for select using (auth.uid() = user_id);
+
+-- ============================================================================
+-- EXPLICIT TABLE GRANTS (Mandatory in Supabase 2026+ Data API defaults)
+-- PostgreSQL verifies GRANT privileges BEFORE evaluating RLS policies;
+-- without these grants, PostgREST returns HTTP 403 (SQLSTATE 42501).
+-- ============================================================================
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select, insert, update on public.player_profiles to authenticated;
+grant select, insert, update on public.player_saves to authenticated;
+grant select on public.purchase_receipts to authenticated;
+grant select, update on public.player_inbox to authenticated;
+grant select on public.promo_codes to authenticated;
+grant select on public.promo_redemptions to authenticated;
+
+grant all on public.player_profiles,
+  public.player_saves,
+  public.purchase_receipts,
+  public.player_inbox,
+  public.promo_codes,
+  public.promo_redemptions
+to service_role;
+
+notify pgrst, 'reload schema';
