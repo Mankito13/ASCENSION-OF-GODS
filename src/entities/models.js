@@ -899,6 +899,7 @@ export function createGodModel(godId, ascended = false) {
   let ascendedHalo = null;
   let runeOrbGroup = null;
   let runeOrbGroup2 = null;
+  let dualFuryAura = null;
 
   // Chunky compact torso + left armored arm + distinct faceted mythic head (Base vs Supreme Ascended!)
   if (godId === 'kronar') {
@@ -1867,6 +1868,150 @@ export function createGodModel(godId, ascended = false) {
       const visor = buildVisorGroup(1.36, 0.46, 0.64, 0.33);
       bodyGroup.add(torso, head, visor);
     }
+
+    // Active-Ability 3D Battle Aura for Aurelius "Furia Dual" (blazing golden-solar overdrive when Ascended!)
+    dualFuryAura = new THREE.Group();
+    dualFuryAura.visible = false;
+    dualFuryAura.userData.noFlash = true;
+    const primaryAuraHex = ascended ? 0xffcb3b : 0x5ec8ff;
+    const accentAuraHex = ascended ? 0x62e8ff : 0xffe57f;
+
+    const ringGround = new THREE.Mesh(
+      cachedGeometry('aurelius_fury_ring_outer', () => new THREE.RingGeometry(0.96, 1.50, 20)),
+      new THREE.MeshBasicMaterial({
+        color: primaryAuraHex,
+        transparent: true,
+        opacity: ascended ? 0.78 : 0.62,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    ringGround.rotation.x = -Math.PI / 2;
+    ringGround.position.y = 0.085;
+    ringGround.userData.noFlash = true;
+
+    const ringInner = new THREE.Mesh(
+      cachedGeometry('aurelius_fury_ring_inner', () => new THREE.RingGeometry(0.62, 0.90, 16)),
+      new THREE.MeshBasicMaterial({
+        color: accentAuraHex,
+        transparent: true,
+        opacity: ascended ? 0.68 : 0.52,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    ringInner.rotation.x = -Math.PI / 2;
+    ringInner.position.y = 0.095;
+    ringInner.userData.noFlash = true;
+
+    const auraShell = new THREE.Mesh(
+      cachedGeometry('aurelius_fury_veil', () => new THREE.CylinderGeometry(1.16, 0.86, 2.05, 10, 1, true)),
+      new THREE.MeshBasicMaterial({
+        color: primaryAuraHex,
+        transparent: true,
+        opacity: ascended ? 0.24 : 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    auraShell.position.y = 1.05;
+    auraShell.userData.noFlash = true;
+
+    const orbitRingA = new THREE.Mesh(
+      cachedGeometry('aurelius_fury_orbit', () => new THREE.TorusGeometry(1.14, 0.056, 6, 22)),
+      new THREE.MeshBasicMaterial({
+        color: primaryAuraHex,
+        transparent: true,
+        opacity: ascended ? 0.88 : 0.70,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    orbitRingA.position.y = 0.96;
+    orbitRingA.rotation.x = Math.PI / 2.8;
+    orbitRingA.userData.noFlash = true;
+
+    let orbitRingB = null;
+    let shardGroup = null;
+    if (ascended) {
+      orbitRingB = new THREE.Mesh(
+        cachedGeometry('aurelius_fury_orbit_b', () => new THREE.TorusGeometry(1.24, 0.048, 6, 22)),
+        new THREE.MeshBasicMaterial({
+          color: accentAuraHex,
+          transparent: true,
+          opacity: 0.82,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      orbitRingB.position.y = 1.04;
+      orbitRingB.rotation.x = -Math.PI / 2.6;
+      orbitRingB.rotation.y = Math.PI / 4;
+      orbitRingB.userData.noFlash = true;
+
+      shardGroup = new THREE.Group();
+      shardGroup.position.y = 1.12;
+      shardGroup.userData.noFlash = true;
+      const shardGeo = cachedGeometry('aurelius_fury_shard', () => new THREE.OctahedronGeometry(0.16, 0));
+      const shardMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3b0,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2;
+        const sh = new THREE.Mesh(shardGeo, shardMat);
+        sh.position.set(Math.cos(ang) * 1.24, (i % 2 === 0 ? 0.24 : -0.16), Math.sin(ang) * 1.24);
+        sh.scale.set(0.75, 1.45, 0.75);
+        sh.userData.noFlash = true;
+        shardGroup.add(sh);
+      }
+      dualFuryAura.add(orbitRingB, shardGroup);
+    }
+
+    const flares = [];
+    const flareCount = ascended ? 6 : 4;
+    const flareGeo = cachedGeometry('aurelius_fury_flare', () => new THREE.ConeGeometry(0.18, 0.96, 4));
+    for (let i = 0; i < flareCount; i++) {
+      const ang = (i / flareCount) * Math.PI * 2;
+      const fm = new THREE.Mesh(
+        flareGeo,
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? primaryAuraHex : accentAuraHex,
+          transparent: true,
+          opacity: ascended ? 0.56 : 0.40,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      const rad = ascended ? 1.02 : 0.92;
+      fm.position.set(Math.cos(ang) * rad, 0.72, Math.sin(ang) * rad);
+      fm.userData.baseAngle = ang;
+      fm.userData.baseRad = rad;
+      fm.userData.phase = i * 1.15;
+      fm.userData.noFlash = true;
+      dualFuryAura.add(fm);
+      flares.push(fm);
+    }
+
+    dualFuryAura.add(ringGround, ringInner, auraShell, orbitRingA);
+    dualFuryAura.userData = {
+      noFlash: true,
+      ascended,
+      ringGround,
+      ringInner,
+      auraShell,
+      orbitRingA,
+      orbitRingB,
+      shardGroup,
+      flares,
+    };
+    root.add(dualFuryAura);
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -1968,6 +2113,7 @@ export function createGodModel(godId, ascended = false) {
     ascendedHalo,
     runeOrbGroup,
     runeOrbGroup2,
+    dualFuryAura,
   };
 }
 

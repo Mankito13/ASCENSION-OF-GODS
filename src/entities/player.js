@@ -1049,6 +1049,32 @@ export class Player {
     this.hefaestionAimHolding = false;
   }
 
+  /**
+   * Restores the player from defeat (Second Chance ad/Essence revive) cleanly upright with zero lingering death pose.
+   */
+  revive(hpAmount, invulnSeconds = 2.4) {
+    this.alive = true;
+    this.defeatAnimTimer = 0;
+    this.hp = Math.min(this.maxHp, Math.max(1, hpAmount));
+    this.shield = this.maxShield;
+    this.invulnTimer = invulnSeconds;
+    this.leapState = null;
+    this.knockbackVx = 0;
+    this.knockbackVz = 0;
+    this.attackAnimTimer = 0;
+    this.offhandAttackAnimTimer = 0;
+    this.clearStatuses();
+    if (this.statusRig) this.statusRig.root.visible = true;
+    if (this.model) {
+      this.model.bodyGroup.rotation.set(0, 0, 0);
+      this.model.bodyGroup.position.set(0, 0, 0);
+      this.model.bodyGroup.visible = true;
+      if (this.model.leftLeg) this.model.leftLeg.rotation.x = 0;
+      if (this.model.rightLeg) this.model.rightLeg.rotation.x = 0;
+      if (this.model.dualFuryAura) this.model.dualFuryAura.visible = this.dualWieldTimer > 0;
+    }
+  }
+
   update(dt, input, dungeon, enemies, boss, game) {
     this.animTime += dt;
 
@@ -1060,6 +1086,7 @@ export class Player {
         this.model.bodyGroup.rotation.x = -t * (Math.PI / 2);
         this.model.bodyGroup.position.y = -t * 0.25;
         this.model.auraRing.visible = false;
+        if (this.model.dualFuryAura) this.model.dualFuryAura.visible = false;
       }
       return;
     }
@@ -2323,6 +2350,7 @@ export class Player {
 
     // Idle & Walk bounce procedural animation (frozen solid when freezeTimer > 0)
     if (!this.leapState) {
+      this.model.bodyGroup.rotation.x = 0;
       if (this.freezeTimer > 0) {
         this.model.bodyGroup.position.y = 0;
         this.model.bodyGroup.rotation.z = 0;
@@ -2339,9 +2367,17 @@ export class Player {
       }
     }
 
-    // Smooth rotation of Ascended Divine Halo on back
+    // Smooth rotation of Ascended Divine Halo on back (supercharged golden spin during Aurelius Furia Dual!)
+    const dualActiveNow = this.dualWieldTimer > 0;
     if (this.model.ascendedHalo) {
-      this.model.ascendedHalo.rotation.z += dt * 1.15;
+      if (this.godId === 'aurelius' && dualActiveNow) {
+        this.model.ascendedHalo.rotation.z += dt * 4.8;
+        const hPulse = 1.22 + Math.sin(this.animTime * 12.0) * 0.10;
+        this.model.ascendedHalo.scale.setScalar(hPulse);
+      } else {
+        this.model.ascendedHalo.rotation.z += dt * 1.15;
+        this.model.ascendedHalo.scale.setScalar(1.0);
+      }
     }
 
     // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)
@@ -2422,6 +2458,51 @@ export class Player {
         op.userData.glowRing.rotation.z += dt * 5.2;
         const gp = 0.94 + Math.sin(this.animTime * 9.0) * 0.12;
         op.userData.glowRing.scale.setScalar(gp);
+      }
+    }
+
+    // Aurelius "Furia Dual" 3D radiant overdrive battle aura (especially blazing on Ascended Aurelius!)
+    if (this.model.dualFuryAura) {
+      const dfa = this.model.dualFuryAura;
+      const showFury = this.godId === 'aurelius' && dualActiveNow;
+      dfa.visible = showFury;
+      if (showFury) {
+        const ud = dfa.userData;
+        const fade = this.dualWieldTimer < 0.75 ? Math.max(0.3, this.dualWieldTimer / 0.75) : 1.0;
+        const pulse = (1.0 + Math.sin(this.animTime * 10.5) * 0.08) * (0.82 + 0.18 * fade);
+        if (ud.ringGround) {
+          ud.ringGround.rotation.z += dt * 4.2;
+          ud.ringGround.scale.setScalar(pulse * 1.06);
+        }
+        if (ud.ringInner) {
+          ud.ringInner.rotation.z -= dt * 6.0;
+          ud.ringInner.scale.setScalar(pulse);
+        }
+        if (ud.auraShell) {
+          ud.auraShell.rotation.y += dt * 3.4;
+          ud.auraShell.scale.set(pulse, 0.94 + Math.sin(this.animTime * 13.0) * 0.09, pulse);
+        }
+        if (ud.orbitRingA) {
+          ud.orbitRingA.rotation.z += dt * 5.2;
+          ud.orbitRingA.rotation.y += dt * 2.8;
+        }
+        if (ud.orbitRingB) {
+          ud.orbitRingB.rotation.z -= dt * 4.6;
+          ud.orbitRingB.rotation.y -= dt * 3.2;
+        }
+        if (ud.shardGroup) {
+          ud.shardGroup.rotation.y += dt * 4.4;
+          ud.shardGroup.position.y = 1.12 + Math.sin(this.animTime * 8.0) * 0.12;
+        }
+        if (ud.flares) {
+          for (const fm of ud.flares) {
+            const a = fm.userData.baseAngle + this.animTime * (ud.ascended ? 3.2 : 2.2);
+            const r = fm.userData.baseRad * pulse;
+            const wave = Math.sin(this.animTime * 11.0 + fm.userData.phase);
+            fm.position.set(Math.cos(a) * r, 0.68 + (wave * 0.5 + 0.5) * 0.52, Math.sin(a) * r);
+            fm.scale.set(0.9 + wave * 0.15, (0.85 + wave * 0.30) * fade, 0.9 + wave * 0.15);
+          }
+        }
       }
     }
 

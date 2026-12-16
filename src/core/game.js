@@ -1360,15 +1360,12 @@ export class GameEngine {
         }
       }
 
-      // Apply glorious Second Chance revival!
+      // Apply glorious Second Chance revival (cleanly resets upright 3D pose, death timer & debuffs)!
       this.reviveUsedThisRun = true;
       this.reviveTimer = 0;
       this.pendingEndgameTimer = 0;
-      this.player.alive = true;
-      this.player.hp = Math.min(this.player.maxHp, Math.max(3, Math.ceil(this.player.maxHp * 0.5)));
-      this.player.shield = this.player.maxShield;
-      this.player.invulnTimer = 2.4;
-      this.player.clearStatuses();
+      const reviveHp = Math.min(this.player.maxHp, Math.max(3, Math.ceil(this.player.maxHp * 0.5)));
+      this.player.revive(reviveHp, 2.4);
 
       this.setState(GAME_STATES.PLAYING);
       this.sound.playVictory();
