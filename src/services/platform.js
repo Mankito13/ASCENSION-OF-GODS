@@ -61,6 +61,16 @@ class PlatformService {
     return typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
   }
 
+  /**
+   * True ONLY in local development (`npm run dev`) or when explicitly opted in via `VITE_ALLOW_DEV_SIMULATORS=true`.
+   * Production release builds (`vite build` / Play Store `.aab`) ALWAYS return false so free simulators cannot run.
+   */
+  allowDevSimulators() {
+    if (this.isDevBuild()) return true;
+    const optIn = String(safeGetEnv('VITE_ALLOW_DEV_SIMULATORS', 'false')).trim().toLowerCase();
+    return optIn === 'true';
+  }
+
   getSupabaseConfig() {
     const url = safeGetEnv('VITE_SUPABASE_URL', '').trim().replace(/\/+$/, '');
     const anonKey = safeGetEnv('VITE_SUPABASE_ANON_KEY', '').trim();

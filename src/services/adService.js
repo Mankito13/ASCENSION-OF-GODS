@@ -12,6 +12,7 @@
 
 import { platformService, PLATFORMS } from './platform.js';
 import { isNativeAndroid, nativeAdMobInit, nativeAdMobShowRewarded } from './nativeBridge.js';
+import { isEnglish } from '../i18n/i18n.js';
 
 export const AD_PLACEMENTS = {
   REVIVE_RUN: 'revive_run',
@@ -154,7 +155,7 @@ export class AdService {
 
     if (this._activeAdPromise) return this._activeAdPromise;
 
-    this._activeAdPromise = (async () => {
+    const adPromise = (async () => {
       try {
         // Phase 3 Android AdMob native bridge (automatically uses official Google Test Ad Unit until prod unit is set)
         if (platformService.platform === PLATFORMS.ANDROID && isNativeAndroid()) {
@@ -169,7 +170,18 @@ export class AdService {
           return res;
         }
 
-        // Interactive 3-second Dev/Web Rewarded Ad Simulator
+        // Production Hardening: NEVER grant free rewards via fake ad simulator outside local dev builds.
+        if (!platformService.allowDevSimulators()) {
+          return {
+            rewarded: false,
+            reason: 'ads_unavailable',
+            error: isEnglish()
+              ? 'Rewarded ads are only available on the official Google Play Android app.'
+              : 'Los anuncios con recompensa solo están disponibles en la app oficial de Google Play (Android).',
+          };
+        }
+
+        // Interactive 3-second Dev/QA Rewarded Ad Simulator (npm run dev only)
         if (this._onShowDevSimulator) {
           const completed = await this._onShowDevSimulator({ placement, title, rewardText, durationSec: 3 });
           if (completed && AD_DAILY_LIMITS[placement]) {
@@ -178,16 +190,21 @@ export class AdService {
           return { rewarded: Boolean(completed), simulated: true, reason: completed ? 'completed' : 'cancelled' };
         }
 
-        // Headless fallback if simulator UI not attached
+        // Dev headless fallback if simulator UI not attached
         if (AD_DAILY_LIMITS[placement]) this.save.incrementDailyAdCount(placement);
         return { rewarded: true, simulated: true };
       } catch (err) {
         return { rewarded: false, reason: 'error', error: err?.message || 'Error al cargar anuncio' };
-      } finally {
-        this._activeAdPromise = null;
       }
     })();
 
-    return this._activeAdPromise;
+    this._activeAdPromise = adPromise;
+    adPromise.finally(() => {
+      if (this._activeAdPromise === adPromise) {
+        this._activeAdPromise = null;
+      }
+    });
+
+    return adPromise;
   }
 }

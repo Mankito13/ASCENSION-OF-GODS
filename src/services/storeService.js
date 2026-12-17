@@ -277,7 +277,23 @@ export class StoreService {
       }
     }
 
-    // Verified Checkout (Web / Dev / Local Test APK without RevenueCat key yet)
+    // Production Hardening: NEVER grant free simulated items outside local dev builds.
+    if (!platformService.allowDevSimulators()) {
+      const isAndroid = platformService.platform === PLATFORMS.ANDROID || isNativeAndroid();
+      return {
+        ok: false,
+        unavailable: true,
+        error: isAndroid
+          ? en
+            ? 'Google Play Billing is not active in this build yet. Install the official Google Play release to purchase.'
+            : 'Google Play Billing aún no está activo en esta compilación. Usa la versión oficial de Google Play Store para comprar.'
+          : en
+          ? 'Direct purchases are available on Google Play (Android) or via the official DYLTEC Games Web Shop.'
+          : 'Las compras directas están disponibles en Google Play (Android) o en la Tienda Web oficial de DYLTEC Games.',
+      };
+    }
+
+    // Local Dev / QA Simulator Checkout (npm run dev or explicit VITE_ALLOW_DEV_SIMULATORS=true only)
     const txId = `sim_${product.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const summary = this.grantRewardPayload(product.reward, {
       productId: product.id,

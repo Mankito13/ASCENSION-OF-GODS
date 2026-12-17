@@ -3,5 +3,8 @@
 import { GameEngine } from './core/game.js';
 
 window.addEventListener('DOMContentLoaded', () => {
-  window.__AOG_GAME__ = new GameEngine();
+  const game = new GameEngine();
+  if (typeof import.meta !== 'undefined' && import.meta.env?.DEV) {
+    window.__AOG_GAME__ = game;
+  }
 });

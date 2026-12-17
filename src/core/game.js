@@ -654,25 +654,6 @@ export class GameEngine {
     this.setState(GAME_STATES.TITLE);
   }
 
-  // TEMPORARY: resets localStorage progression cleanly back to a fresh AURELIUS-only save for testing!
-  resetSaveProgress() {
-    this.lobbyPrayerUsed = false;
-    this.lobbyInspectedGodId = null;
-    this.forgeCinematic = null;
-    this.awakenCinematic = null;
-    this.settingsOverlayOpen = false;
-    this.save.resetAllProgress();
-    const st = this.save.data.settings;
-    this.sound.setSfxVolume(st.sfxVolume);
-    this.sound.setMusicVolume(st.musicVolume);
-    this.sound.setMuted(st.muted);
-    this.applyGraphicsQuality(st.graphicsQuality || 'auto', false);
-    this.setShowFps(Boolean(st.showFps), false);
-    this.screens.syncMuteUI(st.muted);
-    this.enterTitle();
-    return true;
-  }
-
   enterSanctuary() {
     this._cleanupActiveRunWorld();
     this.lobby.group.visible = false;
@@ -1331,6 +1312,8 @@ export class GameEngine {
       this.sound.playTrapWarning();
       if (res.offline) {
         this.screens.showStoreToast(t('store.toastDailyOffline'), true);
+      } else if (res.error) {
+        this.screens.showStoreToast(res.error, true);
       }
       return res;
     }
@@ -1375,6 +1358,8 @@ export class GameEngine {
                 : '📡 Sin conexión para anuncio. Puedes usar Esencia o terminar la incursión.',
               true
             );
+          } else if (res.error) {
+            this.screens.setReviveStatus(res.error, true);
           } else {
             this.screens.setReviveStatus(
               en
@@ -1440,7 +1425,7 @@ export class GameEngine {
     });
     if (!res.rewarded) {
       this.sound.playTrapWarning();
-      this.screens.syncEndgameAdButton(res.offline ? t('common.offline') : null);
+      this.screens.syncEndgameAdButton(res.offline ? t('common.offline') : res.error || null);
       return res;
     }
     this.lastRunBonusClaimed = true;
@@ -1463,7 +1448,7 @@ export class GameEngine {
     });
     if (!res.rewarded) {
       this.sound.playTrapWarning();
-      this.screens.renderPrayerModal(res.offline ? t('common.offline') : null);
+      this.screens.renderPrayerModal(res.offline ? t('common.offline') : res.error || null);
       return null;
     }
     this.lobbyPrayerUsed = false;

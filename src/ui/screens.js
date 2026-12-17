@@ -157,10 +157,6 @@ export class ScreenManager {
       this.game.toggleMute();
     });
 
-    // TEMPORARY TEST BUTTON: 2-step confirmation to reset saved progress (Title + Pause)
-    this._bindResetSaveButton('btn-title-reset-save');
-    this._bindResetSaveButton('btn-pause-reset-save');
-
     // Pantheon Lobby Header & Panel Events
     document.getElementById('btn-lobby-back').addEventListener('click', () => {
       this.game.sound.playUiClick();
@@ -803,49 +799,10 @@ export class ScreenManager {
     });
   }
 
-  // TEMPORARY TEST HELPER: 2-step confirmation before wiping localStorage save
-  _bindResetSaveButton(elId) {
-    const btn = document.getElementById(elId);
-    if (!btn) return;
-    let armed = false;
-    let revertTimer = null;
-
-    const disarm = () => {
-      armed = false;
-      btn.textContent = t('title.resetSave');
-      btn.classList.remove('confirming');
-      if (revertTimer) {
-        clearTimeout(revertTimer);
-        revertTimer = null;
-      }
-    };
-
-    btn.addEventListener('click', () => {
-      this.game.sound.ensureContext();
-      if (!armed) {
-        armed = true;
-        btn.textContent = t('title.resetSaveConfirm');
-        btn.classList.add('confirming');
-        this.game.sound.playTrapWarning();
-        revertTimer = setTimeout(disarm, 4500);
-        return;
-      }
-      disarm();
-      this.game.sound.playUiClick();
-      this.game.resetSaveProgress();
-    });
-  }
-
   syncLanguageUI(lang = getLanguage()) {
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lang === lang);
     });
-    for (const id of ['btn-title-reset-save', 'btn-pause-reset-save']) {
-      const btn = document.getElementById(id);
-      if (btn && !btn.classList.contains('confirming')) {
-        btn.textContent = t('title.resetSave');
-      }
-    }
   }
 
   refreshLocalizedUI(lang = getLanguage()) {
@@ -3153,7 +3110,11 @@ export class ScreenManager {
     const billingNote = document.getElementById('store-billing-note');
     if (billingNote) {
       billingNote.textContent =
-        this.game.platform.platform === 'android' ? t('store.billingAndroid') : t('store.billingSim');
+        this.game.platform.platform === 'android'
+          ? t('store.billingAndroid')
+          : this.game.platform.allowDevSimulators()
+          ? t('store.billingSim')
+          : t('store.billingWebProd');
     }
 
     if (isInbox) {

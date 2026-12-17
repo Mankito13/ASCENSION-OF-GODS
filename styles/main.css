@@ -2990,26 +2990,6 @@ kbd {
   transform: translateY(-2px);
 }
 
-/* TEMPORARY TEST BUTTON: 2-step Reset Save confirmation */
-.btn-reset-save {
-  border-color: rgba(255, 118, 128, 0.55) !important;
-  color: #ffc2c7 !important;
-  font-size: 0.78rem !important;
-}
-
-.btn-reset-save:hover {
-  border-color: #ff6b78 !important;
-  color: #ffffff !important;
-  background: rgba(168, 34, 48, 0.45) !important;
-}
-
-.btn-reset-save.confirming {
-  background: linear-gradient(180deg, #ff5d6c 0%, #c92a3a 100%) !important;
-  border-color: #fff0f2 !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255, 93, 108, 0.55) !important;
-}
-
 /* Chronicles Modal — Pantheon God Unlock Tasks */
 .chronicles-god-tasks-head {
   margin-top: 8px;
