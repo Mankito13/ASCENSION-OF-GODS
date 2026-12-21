@@ -81,6 +81,7 @@ const DEFAULT_SAVE = {
     tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
     maxTormentUnlocked: 0,     // 0..5 sequential Torment unlock (Hard T-0 -> T-I -> T-II -> ... -> T-V)
     alchemionUnlocked: false,  // Synced with unlockedGods.alchemion for backward compatibility
+    tutorialCompleted: false,  // Interactive Pantheon + Playable Tutorial Dungeon completed
   },
   meta: {
     schemaVersion: 2,
@@ -245,6 +246,17 @@ export class SaveManager {
 
     if (parsed.stats) {
       Object.assign(merged.stats, parsed.stats);
+    }
+
+    if (parsed.progression && typeof parsed.progression.tutorialCompleted === 'boolean') {
+      merged.progression.tutorialCompleted = parsed.progression.tutorialCompleted;
+    } else {
+      merged.progression.tutorialCompleted = Boolean(
+        merged.progression.normalCleared ||
+          merged.progression.hardCleared ||
+          (merged.stats?.runsPlayed || 0) > 0 ||
+          (merged.stats?.victories || 0) > 0
+      );
     }
 
     const maxTormentIdx = TORMENT_LEVELS.length - 1;
@@ -636,6 +648,39 @@ export class SaveManager {
     return Boolean(p.normalCleared && p.hardCleared);
   }
 
+  /**
+   * Shooting Gallery & Armory (East Wing): unlocked upon completing the Campaign (3-3) for the first time!
+   */
+  isShootingGalleryUnlocked() {
+    const p = this.data.progression || {};
+    const s = this.data.stats || {};
+    return Boolean(p.normalCleared || p.hardCleared || (s.victories || 0) > 0);
+  }
+
+  /**
+   * Mythic Pet Garden (West Wing): unlocked upon completing the Campaign on HARD difficulty!
+   * Preserves access for legacy saves that already unlocked a pet prior to this progression rule.
+   */
+  isPetGardenUnlocked() {
+    const p = this.data.progression || {};
+    if (p.hardCleared) return true;
+    return Object.values(this.data.pets || {}).some((pet) => Boolean(pet?.unlocked));
+  }
+
+  isTutorialCompleted() {
+    return Boolean(this.data.progression?.tutorialCompleted);
+  }
+
+  markTutorialCompleted() {
+    if (!this.data.progression) {
+      this.data.progression = deepClone(DEFAULT_SAVE.progression);
+    }
+    const firstTime = !this.data.progression.tutorialCompleted;
+    this.data.progression.tutorialCompleted = true;
+    this.save();
+    return { firstTime };
+  }
+
   isGodUnlocked(godId) {
     if (godId === 'aurelius') return true;
     return Boolean(this.data.unlockedGods?.[godId]);
@@ -862,12 +907,20 @@ export class SaveManager {
     if (!this.data.progression) {
       this.data.progression = deepClone(DEFAULT_SAVE.progression);
     }
-    const wasUnlocked = this.isTier4Unlocked();
+    const wasTier4 = this.isTier4Unlocked();
+    const wasGallery = this.isShootingGalleryUnlocked();
+    const wasGarden = this.isPetGardenUnlocked();
     if (difficulty === 'hard') this.data.progression.hardCleared = true;
     else this.data.progression.normalCleared = true;
-    const isNowUnlocked = this.isTier4Unlocked();
+    const isNowTier4 = this.isTier4Unlocked();
+    const isNowGallery = this.isShootingGalleryUnlocked();
+    const isNowGarden = this.isPetGardenUnlocked();
     this.save();
-    return { newlyUnlockedTier4: !wasUnlocked && isNowUnlocked };
+    return {
+      newlyUnlockedTier4: !wasTier4 && isNowTier4,
+      newlyUnlockedGallery: !wasGallery && isNowGallery,
+      newlyUnlockedPetGarden: !wasGarden && isNowGarden,
+    };
   }
 
   markTier4Cleared() {

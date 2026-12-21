@@ -6214,6 +6214,7 @@ body.is-mobile .hud-announcement.shifted {
 .pt-backdrop {
   position: absolute;
   inset: 0;
+  background: radial-gradient(circle at 50% 50%, #102030 0%, #060d14 54%, #020509 100%);
   background: radial-gradient(
     circle at 50% 50%,
     color-mix(in srgb, var(--pt-secondary) 24%, #071018) 0%,
@@ -6555,6 +6556,163 @@ body.is-mobile .hud-announcement.shifted {
   .pt-realm-title {
     font-size: 1.25rem;
     margin: 2px 0 5px;
+  }
+}
+
+/* ============================================================================
+   INTERACTIVE TUTORIAL LOBBY GUIDE BANNER & PROXIMITY SIGNPOST CARD
+   ============================================================================ */
+.tutorial-guide-banner {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 410;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(680px, 92vw);
+  padding: 8px 14px 8px 18px;
+  border-radius: 999px;
+  background: rgba(10, 22, 32, 0.92);
+  border: 2.5px solid #ffe066;
+  box-shadow: 0 4px 0 #09131c, 0 0 24px rgba(255, 224, 102, 0.32);
+  color: #fff8de;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  pointer-events: auto;
+  animation: tutorialBannerPop 0.25s ease-out;
+}
+
+.tutorial-guide-text {
+  line-height: 1.3;
+}
+
+.tutorial-skip-btn {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1.5px solid rgba(255, 224, 102, 0.52);
+  color: #ffe89e;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.tutorial-skip-btn:hover {
+  background: rgba(255, 224, 102, 0.24);
+  transform: translateY(-1px);
+}
+
+.tutorial-sign-card {
+  --ts-accent: #ffd15c;
+  position: fixed;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 415;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, 90vw);
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(11, 23, 33, 0.94);
+  border: 2.5px solid var(--ts-accent);
+  box-shadow: 0 5px 0 #08121b, 0 0 28px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: tutorialCardPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ts-icon-wrap {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid var(--ts-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ts-icon {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.ts-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ts-badge {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ts-accent);
+}
+
+.ts-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.02rem;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+}
+
+.ts-body {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.38;
+  color: #e4eef7;
+}
+
+@keyframes tutorialBannerPop {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes tutorialCardPop {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (max-height: 500px) {
+  .tutorial-guide-banner {
+    top: 46px;
+    padding: 5px 10px 5px 14px;
+    font-size: 0.74rem;
+  }
+  .tutorial-sign-card {
+    top: 84px;
+    padding: 8px 13px;
+    gap: 10px;
+    width: min(490px, 84vw);
+  }
+  .ts-icon-wrap {
+    width: 38px;
+    height: 38px;
+  }
+  .ts-icon {
+    font-size: 1.3rem;
+  }
+  .ts-title {
+    font-size: 0.88rem;
+  }
+  .ts-body {
+    font-size: 0.74rem;
+    line-height: 1.28;
   }
 }
 

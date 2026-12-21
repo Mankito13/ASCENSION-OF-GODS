@@ -3,6 +3,7 @@
 
 import { ROOM_TYPES, LEVELS_PER_BIOME, TIER4_BIOME_INDEX } from '../core/constants.js';
 import { randInt, pickRandom } from '../core/math.js';
+import { getWeaponById } from '../data/weapons.js';
 
 const DIR_DELTAS = [
   { dir: 'N', opp: 'S', dx: 0, dy: -1 },
@@ -174,6 +175,158 @@ export class FloorMap {
     this.startKey = startNode.key;
     this.currentKey = startNode.key;
     this._revealNeighbors(startNode);
+  }
+
+  /**
+   * Generates a handcrafted, predetermined 8-room Playable Tutorial Dungeon showcasing EVERY core mechanic:
+   *  1) (0,0)   START        — Movement, Shooting, Divine Ability & Breakable Crates
+   *  2) (0,-1)  TREASURE     — Chests, Weapon Swapping (ground weapon) & HP/Mana Potions
+   *  3) (1,-1)  GOLD_ROOM    — Destructible Gold Statue (drops real coins for Merchant!)
+   *  4) (1,-2)  MANA_ROOM    — Destructible Mana Crystal
+   *  5) (0,-2)  SHOP         — Dungeon Merchant (buy items with real run gold!)
+   *  6) (-1,-2) ALTAR        — Blood Risk Altar (left) + Divine Relics/Blessings Altar (right)
+   *  7) (-1,-1) TRAPS        — Spikes, Destructible Dart Totem & Shootable Unstable Fire Rune
+   *  8) (-2,-1) COMBAT/END   — Real 4-enemy Combat Trial + Tutorial Graduation Portal!
+   */
+  generateTutorial() {
+    this.biomeIndex = 0;
+    this.levelIndex = 0;
+    this.isBossLevel = false;
+    this.rooms.clear();
+
+    const nodes = new Map();
+    const makeNode = (gx, gy, dist, type, extra = {}) => ({
+      key: this.keyOf(gx, gy),
+      gx,
+      gy,
+      distFromStart: dist,
+      type,
+      doors: { N: null, S: null, E: null, W: null },
+      visited: false,
+      revealed: true, // Reveal full tutorial path cleanly on minimap!
+      cleared: true,
+      layoutVariant: 0,
+      initializedContents: true,
+      cratesState: null,
+      trapsData: null,
+      chestsData: [],
+      groundWeaponsData: [],
+      groundPotionsData: [],
+      shopItems: null,
+      altarData: null,
+      challengeData: null,
+      eliteTrapData: null,
+      structureData: null,
+      totalWaves: 1,
+      blessingAltarData: null,
+      healShrineUsed: false,
+      hasHealShrine: false,
+      isTutorialRoom: true,
+      tutorialSigns: [],
+      tutorialNextDir: null,
+      ...extra,
+    });
+
+    const link = (a, dir, opp, b) => {
+      a.doors[dir] = b.key;
+      b.doors[opp] = a.key;
+    };
+
+    const practiceWeapon = getWeaponById('w_solar_spear') || getWeaponById('w_glacier_longbow');
+
+    // Room 1: Movement, Shooting & Divine Ability
+    const r1 = makeNode(0, 0, 0, ROOM_TYPES.START, {
+      visited: true,
+      tutorialNextDir: 'N',
+      tutorialSigns: [{ id: 'welcome_move', x: 0.0, z: -2.4 }],
+    });
+
+    // Room 2: Chests, Weapon Swapping & HP/Mana Potions
+    const r2 = makeNode(0, -1, 1, ROOM_TYPES.TREASURE, {
+      tutorialNextDir: 'E',
+      chestsData: [{ x: -5.2, z: -0.2, isBossChest: false, opened: false, unlocked: true }],
+      groundWeaponsData: practiceWeapon ? [{ x: 0.0, z: 0.4, weapon: { ...practiceWeapon } }] : [],
+      groundPotionsData: [
+        { x: 5.0, z: -0.7, kind: 'hp' },
+        { x: 5.0, z: 1.5, kind: 'mana' },
+      ],
+      tutorialSigns: [
+        { id: 'chests', x: -5.2, z: -3.0 },
+        { id: 'weapon_swap', x: 0.0, z: -2.8 },
+        { id: 'potions', x: 5.0, z: -3.0 },
+      ],
+    });
+
+    // Room 3: Destructible Gold Statue
+    const r3 = makeNode(1, -1, 2, ROOM_TYPES.GOLD_ROOM, {
+      tutorialNextDir: 'N',
+      structureData: { kind: 'gold', alive: true },
+      tutorialSigns: [{ id: 'gold_statue', x: -4.2, z: -2.6 }],
+    });
+
+    // Room 4: Destructible Mana Crystal
+    const r4 = makeNode(1, -2, 3, ROOM_TYPES.MANA_ROOM, {
+      tutorialNextDir: 'W',
+      structureData: { kind: 'mana', alive: true },
+      tutorialSigns: [{ id: 'mana_crystal', x: 4.2, z: -2.6 }],
+    });
+
+    // Room 5: Dungeon Merchant
+    const r5 = makeNode(0, -2, 4, ROOM_TYPES.SHOP, {
+      tutorialNextDir: 'W',
+      tutorialSigns: [{ id: 'merchant', x: 0.0, z: 3.4 }],
+    });
+
+    // Room 6: Blood Altar (left) + Divine Relics/Blessings Altar (right)
+    const r6 = makeNode(-1, -2, 5, ROOM_TYPES.ALTAR, {
+      tutorialNextDir: 'S',
+      tutorialRiskAltarX: -4.0,
+      altarData: { used: false },
+      blessingAltarData: { x: 4.0, z: 0.0, minRarity: 'rare', used: false, preferImmunity: false },
+      tutorialSigns: [
+        { id: 'blood_altar', x: -4.0, z: -3.0 },
+        { id: 'relics_blessings', x: 4.0, z: -3.0 },
+      ],
+    });
+
+    // Room 7: Traps & Shootable Elemental Runes (doors stay open while traps remain live!)
+    const r7 = makeNode(-1, -1, 6, ROOM_TYPES.COMBAT, {
+      cleared: true,
+      tutorialNextDir: 'W',
+      tutorialTrapsRoom: true,
+      tutorialKeepTrapsActive: true,
+      trapsData: [
+        { type: 'spikes', x: 0.0, z: -1.8, alive: true, phase: 0.2 },
+        { type: 'unstable_fire_rune', x: -4.0, z: 1.5, alive: true, phase: 0.0 },
+        { type: 'dart_totem', x: 3.8, z: 1.5, dir: 'W', alive: true, phase: 0.5 },
+      ],
+      tutorialSigns: [{ id: 'traps', x: 0.0, z: 3.6 }],
+    });
+
+    // Room 8: Final Combat Trial (4 enemies) + Graduation Portal
+    const r8 = makeNode(-2, -1, 7, ROOM_TYPES.PORTAL, {
+      cleared: false,
+      tutorialCombatRoom: true,
+      tutorialPortalFinish: true,
+      trapsData: [], // Clean open combat arena for final practice
+      tutorialSigns: [{ id: 'combat_trial', x: 4.6, z: -3.0 }],
+    });
+
+    link(r1, 'N', 'S', r2);
+    link(r2, 'E', 'W', r3);
+    link(r3, 'N', 'S', r4);
+    link(r4, 'W', 'E', r5);
+    link(r5, 'W', 'E', r6);
+    link(r6, 'S', 'N', r7);
+    link(r7, 'W', 'E', r8);
+
+    for (const r of [r1, r2, r3, r4, r5, r6, r7, r8]) {
+      nodes.set(r.key, r);
+    }
+
+    this.rooms = nodes;
+    this.startKey = r1.key;
+    this.currentKey = r1.key;
   }
 
   getCurrentRoom() {

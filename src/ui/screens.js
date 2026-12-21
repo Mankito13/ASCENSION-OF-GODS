@@ -402,7 +402,11 @@ export class ScreenManager {
     });
     document.getElementById('btn-pause-restart').addEventListener('click', () => {
       this.game.sound.playUiClick();
-      this.game.startNewRun();
+      if (this.game.runMode === RUN_MODES.TUTORIAL) {
+        this.game.startTutorialRun();
+      } else {
+        this.game.startNewRun();
+      }
     });
     document.getElementById('btn-pause-sanctuary').addEventListener('click', () => {
       this.game.sound.playUiClick();
@@ -1669,6 +1673,8 @@ export class ScreenManager {
       newlyUnlockedTier4 = false,
       newlyUnlockedAlchemion = false,
       newlyUnlockedTorment = 0,
+      newlyUnlockedGallery = false,
+      newlyUnlockedPetGarden = false,
       newlyReadyGods = [],
       runMode = RUN_MODES.CAMPAIGN,
       towerFloor = 1,
@@ -1782,6 +1788,20 @@ export class ScreenManager {
           en
             ? `⚗️ <strong>CRUCIBLE FEAT COMPLETED!</strong> — You can now awaken <strong>ALCHEMION</strong> in the Pantheon Hall (<strong>◈ ${aCost}</strong>).`
             : `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
+        );
+      }
+      if (newlyUnlockedGallery) {
+        unlockMsgs.push(
+          en
+            ? '🎯 <strong>ARMORY & SHOOTING GALLERY UNLOCKED!</strong> — Cross the East Bridge in the Great Hall to visit the Merchant, Weapon Codex & Training Golem.'
+            : '🎯 <strong>¡SALA DE ARMAS Y GALERÍA DE TIRO DESBLOQUEADA!</strong> — Cruza el puente Este del Gran Salón para acceder al Mercader, el Códice de Armas y el Gólem.'
+        );
+      }
+      if (newlyUnlockedPetGarden) {
+        unlockMsgs.push(
+          en
+            ? '🌿 <strong>MYTHIC PET GARDEN UNLOCKED!</strong> — Cross the West Bridge in the Great Hall to awaken and upgrade your Mythic Companion Pets.'
+            : '🌿 <strong>¡JARDÍN DE LAS MASCOTAS DESBLOQUEADO!</strong> — Cruza el puente Oeste del Gran Salón para despertar y mejorar tus Mascotas Míticas.'
         );
       }
       if (newlyUnlockedTorment > 0) {
@@ -1929,7 +1949,7 @@ export class ScreenManager {
     if (btnOver) btnOver.classList.toggle('hidden', !isRoaming);
     if (petPill) {
       const activePetId = save.getSelectedPet();
-      if (isRoaming && activePetId && PETS_DATA[activePetId]) {
+      if (isRoaming && save.isPetGardenUnlocked() && activePetId && PETS_DATA[activePetId]) {
         const pDef = locPet(activePetId);
         const pProg = save.getPetProgress(activePetId);
         petPill.textContent = `${pDef.icon} ${pDef.name} · ${t('common.lvShort', { lv: pProg.level })}${pProg.treeAwakened ? ' 🌳' : ''}`;

@@ -509,5 +509,10 @@ export const EN_STRINGS = {
     dummy: '🎯 TRAINING GOLEM',
     pets: '🐾 PETS',
     sold: '✓ SOLD',
+    tutorial: '🎓 TUTORIAL',
+    tutorialPortal: '🎓 TUTORIAL PORTAL',
+    startHere: '✨ START HERE! ✨',
+    galleryLocked: '🔒 ARMORY (CLEAR 1 RUN)',
+    gardenLocked: '🔒 PET GARDEN (CLEAR HARD)',
   },
 };

@@ -509,5 +509,10 @@ export const ES_STRINGS = {
     dummy: '🎯 GÓLEM PRUEBAS',
     pets: '🐾 MASCOTAS',
     sold: '✓ VENDIDO',
+    tutorial: '🎓 TUTORIAL',
+    tutorialPortal: '🎓 PORTAL TUTORIAL',
+    startHere: '✨ ¡EMPIEZA AQUÍ! ✨',
+    galleryLocked: '🔒 SALA DE ARMAS (GANA 1 PARTIDA)',
+    gardenLocked: '🔒 JARDÍN MASCOTAS (GANA DIFÍCIL)',
   },
 };

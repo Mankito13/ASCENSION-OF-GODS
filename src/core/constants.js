@@ -83,6 +83,7 @@ export const DIFFICULTY_SETTINGS = {
 export const RUN_MODES = {
   CAMPAIGN: 'campaign',
   TOWER: 'tower',
+  TUTORIAL: 'tutorial',
 };
 
 // Sequential Torment Levels (I–V) — EXCLUSIVE to Hard difficulty, unlocked 1 by 1 (Hard T-0 -> T-I -> T-II -> ... -> T-V)
@@ -340,11 +341,11 @@ export const PRAYER_STATUE_CONFIG = {
 
 // Shooting Gallery Merchant prices in Divine Essence (◈) scaled by Weapon Rarity
 export const LOBBY_MERCHANT_PRICES = {
-  starter: 45,
-  common: 45,
-  rare: 90,
-  epic: 160,
-  legendary: 280,
+  starter: 1000,
+  common: 1000,
+  rare: 2000,
+  epic: 3500,
+  legendary: 5000,
 };
 
 // Number of distinct runs in which a loot weapon must be picked up to reach 100% Codex Mastery

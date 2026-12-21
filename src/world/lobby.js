@@ -257,11 +257,16 @@ function createLobbySignTexture(text, accentColor = '#f2c14e') {
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '800 23px system-ui, -apple-system, sans-serif';
+  let fontSize = 23;
+  ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  while (fontSize > 15 && ctx.measureText(text).width > 368) {
+    fontSize -= 1;
+    ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff9ec';
-  ctx.fillText(text, 210, 40);
+  ctx.fillText(text, 210, 40, 368);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -615,11 +620,19 @@ export class PantheonLobby {
     this.archGarden = null;
     this.archGallery = null;
     this.trainingDummy = null;
+    this.galleryUnlocked = false;
+    this.gardenUnlocked = false;
+    this.tutorialCompleted = false;
+    this.tutorialPortal = null;
+    this.aureliusAurora = null;
+    this.tutorialGuidePointer = null;
+    this.tutorialPortalBeacon = null;
 
     // Forger forge-circle spot where Player stands during the anvil + bolt evolution cinematic
     this.forgeSpot = { x: -8.8, z: -3.2 };
     this.prayerDropSpot = { x: -8.5, z: 4.8 };
     this.campaignPortalPos = { x: 0.0, z: -7.55 };
+    this.tutorialPortalPos = { x: 0.0, z: 7.45 };
     this.difficultyPedestalPos = { x: -4.2, z: -7.2 };
     this.towerObeliskPos = { x: 4.3, z: -7.2 };
     this.forgerPos = { x: -10.6, z: -5.3 };
@@ -922,6 +935,17 @@ export class PantheonLobby {
     return sprite;
   }
 
+  _setLocalizedSignKey(sprite, key, accentColor) {
+    if (!sprite) return;
+    const entry = this.localizedSigns.find((e) => e.sprite === sprite);
+    if (entry) {
+      if (entry.key === key && entry.accent === accentColor) return;
+      entry.key = key;
+      entry.accent = accentColor;
+    }
+    updateLobbySignSprite(sprite, locLobbySign(key), accentColor);
+  }
+
   refreshLocalizedSigns(save = null) {
     for (const entry of this.localizedSigns) {
       updateLobbySignSprite(entry.sprite, locLobbySign(entry.key), entry.accent);
@@ -1079,26 +1103,271 @@ export class PantheonLobby {
     this.group.add(eastCrystal);
     this.floatingCrystals.push({ mesh: eastCrystal, baseY: 0.03, phase: 5.2 });
 
-    // 8) Side Archways: BOTH Open! West -> "Jardín de Mascotas" / East -> "Galería de Tiro"
+    // 8) Side Archways: West -> "Jardín de Mascotas" (Hard clear) / East -> "Sala de Armas" (1st Campaign win)
+    const makeLockSigil = (hexColor) => {
+      const sg = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.075, 8, 20),
+        new THREE.MeshBasicMaterial({
+          color: hexColor,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      sg.add(ring, core);
+      sg.position.set(0, 2.05, 0);
+      sg.userData = { ring, core };
+      return sg;
+    };
+
     const archW = createLobbyArchwayMesh('garden');
     archW.position.set(this.gardenArchPos.x, 0.03, this.gardenArchPos.z);
     archW.rotation.y = Math.PI / 2;
-    if (archW.userData?.veil) archW.userData.veil.visible = false; // Open passage into the Pet Garden!
+    const lockW = makeLockSigil(0x52f29b);
+    archW.add(lockW);
+    if (archW.userData?.veil) archW.userData.veil.visible = true;
     this.group.add(archW);
-    const wSign = this._makeStationSign('garden', '#52f29b');
+    const wSign = this._makeStationSign('gardenLocked', '#ffaa2b');
     wSign.position.set(this.gardenArchPos.x + 0.4, 4.45, this.gardenArchPos.z);
+    wSign.scale.set(4.5, 0.72, 1);
     this.group.add(wSign);
-    this.archGarden = { mesh: archW, x: this.gardenArchPos.x, z: this.gardenArchPos.z };
+    this.archGarden = { mesh: archW, sign: wSign, lockSigil: lockW, x: this.gardenArchPos.x, z: this.gardenArchPos.z };
 
     const archE = createLobbyArchwayMesh('gallery');
     archE.position.set(this.galleryArchPos.x, 0.03, this.galleryArchPos.z);
     archE.rotation.y = -Math.PI / 2;
-    if (archE.userData?.veil) archE.userData.veil.visible = false; // Open passage into the Shooting Gallery!
+    const lockE = makeLockSigil(0xf2c14e);
+    archE.add(lockE);
+    if (archE.userData?.veil) archE.userData.veil.visible = true;
     this.group.add(archE);
-    const eSign = this._makeStationSign('gallery', '#4cc9f0');
+    const eSign = this._makeStationSign('galleryLocked', '#ffd15c');
     eSign.position.set(this.galleryArchPos.x - 0.4, 4.45, this.galleryArchPos.z);
+    eSign.scale.set(4.5, 0.72, 1);
     this.group.add(eSign);
-    this.archGallery = { mesh: archE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
+    this.archGallery = { mesh: archE, sign: eSign, lockSigil: lockE, x: this.galleryArchPos.x, z: this.galleryArchPos.z };
+
+    // 9) Permanent Tutorial Portal at the South Entrance of the Great Hall (replayable anytime!)
+    const tutPortalMesh = createPortalMesh('victory');
+    tutPortalMesh.position.set(this.tutorialPortalPos.x, 0.04, this.tutorialPortalPos.z);
+    tutPortalMesh.scale.setScalar(0.76);
+    this.group.add(tutPortalMesh);
+    const tutSign = this._makeStationSign('tutorial', '#ffe066');
+    tutSign.position.set(this.tutorialPortalPos.x, 2.95, this.tutorialPortalPos.z);
+    this.group.add(tutSign);
+    const tutHitBox = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.45, 1.45, 3.0, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    tutHitBox.position.set(this.tutorialPortalPos.x, 1.5, this.tutorialPortalPos.z);
+    tutHitBox.userData.lobbyStationId = 'tutorial';
+    this.group.add(tutHitBox);
+    this.raycastMeshes.push(tutHitBox);
+    this.tutorialPortal = {
+      mesh: tutPortalMesh,
+      sign: tutSign,
+      hitMesh: tutHitBox,
+      x: this.tutorialPortalPos.x,
+      z: this.tutorialPortalPos.z,
+    };
+
+    // 10) Resplendent 3D Aurora over AURELIUS (guides brand-new players before Tutorial completion!)
+    this._buildTutorialVisualGuides();
+  }
+
+  _buildTutorialVisualGuides() {
+    // A) Resplendent Golden-Cyan Aurora Pillar & Halo directly over Aurelius (0.0, 4.4)
+    const aurSpot = LOBBY_GOD_SPOTS.aurelius;
+    const aurora = new THREE.Group();
+    aurora.position.set(aurSpot.x, 0.05, aurSpot.z);
+
+    const innerBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.48, 6.2, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe066,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    innerBeam.position.y = 3.1;
+
+    const outerCurtain = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.42, 1.98, 5.4, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x4cc9f0,
+        transparent: true,
+        opacity: 0.20,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    outerCurtain.position.y = 2.7;
+
+    const groundHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 4.4),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture('#ffe066'),
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    groundHalo.rotation.x = -Math.PI / 2;
+    groundHalo.position.y = 0.04;
+
+    const haloRingA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.55, 0.06, 8, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe066,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    haloRingA.position.y = 1.65;
+    haloRingA.rotation.x = Math.PI * 0.42;
+
+    const haloRingB = new THREE.Mesh(
+      new THREE.TorusGeometry(1.85, 0.05, 8, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x63f5d0,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    haloRingB.position.y = 2.35;
+    haloRingB.rotation.x = -Math.PI * 0.38;
+
+    const motes = new THREE.Group();
+    const moteGeo = new THREE.OctahedronGeometry(0.11, 0);
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Mesh(
+        moteGeo,
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xffe066 : 0x7ef5ff,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const a = (i / 10) * Math.PI * 2;
+      const r = 1.15 + (i % 3) * 0.25;
+      m.position.set(Math.cos(a) * r, 0.5 + (i / 10) * 4.0, Math.sin(a) * r);
+      m.userData = { angle: a, rad: r, phase: i * 0.62 };
+      motes.add(m);
+    }
+
+    const startSign = this._makeStationSign('startHere', '#ffe066');
+    startSign.position.set(0, 4.15, 0);
+    startSign.scale.set(3.8, 0.68, 1);
+
+    aurora.add(innerBeam, outerCurtain, groundHalo, haloRingA, haloRingB, motes, startSign);
+    aurora.visible = false;
+    this.group.add(aurora);
+    this.aureliusAurora = {
+      group: aurora,
+      innerBeam,
+      outerCurtain,
+      groundHalo,
+      haloRingA,
+      haloRingB,
+      motes,
+      startSign,
+    };
+
+    // B) Glowing 3D Floor Guiding Arrow Pointer (points dynamically from Player toward the Tutorial Portal!)
+    const ptrGroup = new THREE.Group();
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(0, 0.95);
+    arrowShape.lineTo(0.68, -0.18);
+    arrowShape.lineTo(0.28, -0.18);
+    arrowShape.lineTo(0.28, -0.78);
+    arrowShape.lineTo(-0.28, -0.78);
+    arrowShape.lineTo(-0.28, -0.18);
+    arrowShape.lineTo(-0.68, -0.18);
+    arrowShape.closePath();
+    const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.14, bevelEnabled: false });
+    arrowGeo.rotateX(-Math.PI / 2);
+    const ptrMain = addOutline(
+      new THREE.Mesh(
+        arrowGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0xffd15c,
+          transparent: true,
+          opacity: 0.96,
+        })
+      ),
+      0.06,
+      INK_HEX
+    );
+    ptrMain.position.y = 0.08;
+    const ptrRim = new THREE.Mesh(
+      arrowGeo.clone(),
+      new THREE.MeshBasicMaterial({
+        color: 0x38d9f5,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      })
+    );
+    ptrRim.scale.set(1.24, 0.7, 1.24);
+    ptrRim.position.y = 0.0;
+    ptrGroup.add(ptrRim, ptrMain);
+    ptrGroup.visible = false;
+    this.group.add(ptrGroup);
+    this.tutorialGuidePointer = { group: ptrGroup, main: ptrMain, rim: ptrRim };
+
+    // C) Radiant Aurora Beacon over the North Portal while guiding player into the Tutorial Dungeon
+    const pBeacon = new THREE.Group();
+    pBeacon.position.set(this.campaignPortalPos.x, 0.06, this.campaignPortalPos.z);
+    const pbCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.55, 2.05, 6.0, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe066,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    pbCyl.position.y = 3.0;
+    const pbRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 5.2),
+      new THREE.MeshBasicMaterial({
+        map: getRuneRingTexture('#ffe066'),
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    pbRing.rotation.x = -Math.PI / 2;
+    pbRing.position.y = 0.04;
+    pBeacon.add(pbCyl, pbRing);
+    pBeacon.visible = false;
+    this.group.add(pBeacon);
+    this.tutorialPortalBeacon = { group: pBeacon, cyl: pbCyl, ring: pbRing };
   }
 
   // ==================== WALKABLE 3D PET GARDEN ISLAND ("JARDÍN DE MASCOTAS") ====================
@@ -1617,13 +1886,63 @@ export class PantheonLobby {
     this.trainingSign = tSign;
   }
 
-  // ==================== SYNC PERSISTENT STATE (8 GODS, 4 PETS, STATUE, TOWER, DIFFICULTY) ====================
+  // ==================== SYNC PERSISTENT STATE (10 GODS, 4 PETS, STATUE, TOWER, DIFFICULTY, ISLAND LOCKS & TUTORIAL) ====================
   syncWithSave(save, activeRoamingGodId = null) {
     this.syncAllGods(save, activeRoamingGodId);
     this.syncAllPets(save);
     this.syncPrayerStatue(save);
     this.syncDifficultyVisuals(save);
     this.syncTowerObelisk(save);
+    this.syncIslandLocksAndTutorial(save);
+  }
+
+  syncIslandLocksAndTutorial(save) {
+    this.galleryUnlocked = Boolean(save?.isShootingGalleryUnlocked?.());
+    this.gardenUnlocked = Boolean(save?.isPetGardenUnlocked?.());
+    this.tutorialCompleted = Boolean(save?.isTutorialCompleted?.());
+
+    if (this.archGallery) {
+      if (this.archGallery.mesh?.userData?.veil) {
+        this.archGallery.mesh.userData.veil.visible = !this.galleryUnlocked;
+      }
+      if (this.archGallery.lockSigil) {
+        this.archGallery.lockSigil.visible = !this.galleryUnlocked;
+      }
+      if (this.archGallery.sign) {
+        this._setLocalizedSignKey(
+          this.archGallery.sign,
+          this.galleryUnlocked ? 'gallery' : 'galleryLocked',
+          this.galleryUnlocked ? '#4cc9f0' : '#ffd15c'
+        );
+        this.archGallery.sign.scale.set(this.galleryUnlocked ? 3.55 : 4.65, this.galleryUnlocked ? 0.64 : 0.72, 1);
+      }
+    }
+
+    if (this.archGarden) {
+      if (this.archGarden.mesh?.userData?.veil) {
+        this.archGarden.mesh.userData.veil.visible = !this.gardenUnlocked;
+      }
+      if (this.archGarden.lockSigil) {
+        this.archGarden.lockSigil.visible = !this.gardenUnlocked;
+      }
+      if (this.archGarden.sign) {
+        this._setLocalizedSignKey(
+          this.archGarden.sign,
+          this.gardenUnlocked ? 'garden' : 'gardenLocked',
+          this.gardenUnlocked ? '#52f29b' : '#ffaa2b'
+        );
+        this.archGarden.sign.scale.set(this.gardenUnlocked ? 3.55 : 4.65, this.gardenUnlocked ? 0.64 : 0.72, 1);
+      }
+    }
+
+    // North portal displays "🎓 PORTAL TUTORIAL" until the player completes their first Tutorial!
+    if (this.campaignPortal?.sign) {
+      this._setLocalizedSignKey(
+        this.campaignPortal.sign,
+        this.tutorialCompleted ? 'campaign' : 'tutorialPortal',
+        this.tutorialCompleted ? '#4ff0b8' : '#ffe066'
+      );
+    }
   }
 
   syncAllPets(save) {
@@ -1824,9 +2143,12 @@ export class PantheonLobby {
       }
     }
 
-    // Re-register clickable 3D Lobby station hitboxes (e.g., Pantheon Bazaar Stall) after resetting raycastMeshes!
+    // Re-register clickable 3D Lobby station hitboxes (Pantheon Bazaar & Tutorial Portal) after resetting raycastMeshes!
     if (this.storeStall?.hitMesh) {
       this.raycastMeshes.push(this.storeStall.hitMesh);
+    }
+    if (this.tutorialPortal?.hitMesh) {
+      this.raycastMeshes.push(this.tutorialPortal.hitMesh);
     }
 
     // Companion props in the Hall only materialize once their master God has been awakened!
@@ -2052,6 +2374,14 @@ export class PantheonLobby {
 
     if (entity.x >= hallMinX && entity.x <= hallMaxX) {
       // Main Great Hall
+      entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+    } else if (entity.x < hallMinX && !this.gardenUnlocked) {
+      // West Pet Garden bridge sealed until Campaign is cleared on HARD difficulty!
+      entity.x = hallMinX;
+      entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
+    } else if (entity.x > hallMaxX && !this.galleryUnlocked) {
+      // East Shooting Gallery bridge sealed until Campaign is cleared for the first time!
+      entity.x = hallMaxX;
       entity.z = clamp(entity.z, hallMinZ, hallMaxZ);
     } else if (entity.x <= gardenMaxX) {
       // West Floating Pet Garden Island
@@ -2302,9 +2632,83 @@ export class PantheonLobby {
       }
     }
 
-    // 3) Animate Portals, Difficulty Pedestal, Tower Obelisk & Prayer Statue
+    // 3) Animate Portals, Difficulty Pedestal, Tower Obelisk, Prayer Statue, Lock Sigils & Tutorial Guides
     if (this.campaignPortal?.mesh?.userData?.vortex) {
       this.campaignPortal.mesh.userData.vortex.rotation.z = t * 1.8;
+    }
+    if (this.tutorialPortal?.mesh?.userData?.vortex) {
+      this.tutorialPortal.mesh.userData.vortex.rotation.z = -t * 2.1;
+      if (this.tutorialPortal.mesh.userData.floorGlow) {
+        this.tutorialPortal.mesh.userData.floorGlow.rotation.z = t * 1.3;
+      }
+    }
+    for (const arch of [this.archGarden, this.archGallery]) {
+      if (arch?.lockSigil?.visible) {
+        arch.lockSigil.userData.ring.rotation.z = t * 1.4;
+        arch.lockSigil.userData.core.rotation.y = t * 2.4;
+        arch.lockSigil.position.y = 2.05 + Math.sin(t * 3.0) * 0.14;
+      }
+    }
+    const needsTutorialGuide = !this.tutorialCompleted && !isForgerCinematic;
+    if (this.aureliusAurora) {
+      const showAurora = needsTutorialGuide && game?.lobbyPhase === 'overview' && !game?.lobbyInspectedGodId;
+      this.aureliusAurora.group.visible = showAurora;
+      if (showAurora) {
+        const au = this.aureliusAurora;
+        au.innerBeam.rotation.y = t * 0.55;
+        au.outerCurtain.rotation.y = -t * 0.38;
+        au.innerBeam.material.opacity = 0.24 + Math.sin(t * 3.6) * 0.08;
+        au.outerCurtain.material.opacity = 0.16 + Math.cos(t * 2.8) * 0.06;
+        au.groundHalo.rotation.z = t * 0.85;
+        au.haloRingA.rotation.z = t * 1.65;
+        au.haloRingB.rotation.z = -t * 1.35;
+        au.startSign.position.y = 4.15 + Math.sin(t * 3.4) * 0.18;
+        for (const m of au.motes.children) {
+          const ph = m.userData.phase || 0;
+          const cyc = (t * 0.45 + ph * 0.18) % 1.0;
+          const ang = (m.userData.angle || 0) + t * 0.7;
+          const rad = (m.userData.rad || 1.2) * (1 - cyc * 0.28);
+          m.position.set(Math.cos(ang) * rad, 0.45 + cyc * 4.5, Math.sin(ang) * rad);
+          m.rotation.y = t * 3.2;
+          m.scale.setScalar(0.55 + Math.sin(cyc * Math.PI) * 0.65);
+        }
+      }
+    }
+    if (this.tutorialPortalBeacon) {
+      const showPortalGuide = needsTutorialGuide && game?.lobbyPhase === 'roaming' && !game?.lobbyInspectedGodId;
+      this.tutorialPortalBeacon.group.visible = showPortalGuide;
+      if (showPortalGuide) {
+        this.tutorialPortalBeacon.cyl.rotation.y = t * 0.65;
+        this.tutorialPortalBeacon.cyl.material.opacity = 0.20 + Math.sin(t * 4.0) * 0.08;
+        this.tutorialPortalBeacon.ring.rotation.z = -t * 1.1;
+      }
+    }
+    if (this.tutorialGuidePointer) {
+      const showPtr =
+        needsTutorialGuide &&
+        game?.lobbyPhase === 'roaming' &&
+        !game?.lobbyInspectedGodId &&
+        Boolean(game?.player?.group?.visible);
+      this.tutorialGuidePointer.group.visible = showPtr;
+      if (showPtr) {
+        const px = game.player.x;
+        const pz = game.player.z;
+        const dx = this.campaignPortalPos.x - px;
+        const dz = this.campaignPortalPos.z - pz;
+        const d = Math.hypot(dx, dz) || 1;
+        if (d < 2.2) {
+          this.tutorialGuidePointer.group.visible = false;
+        } else {
+          const nx = dx / d;
+          const nz = dz / d;
+          const bob = 1.92 + Math.sin(t * 5.8) * 0.22;
+          const hoverY = 1.32 + Math.sin(t * 5.2) * 0.08;
+          this.tutorialGuidePointer.group.position.set(px + nx * bob, hoverY, pz + nz * bob);
+          this.tutorialGuidePointer.group.rotation.y = Math.atan2(-nx, -nz);
+          const pulse = 0.88 + Math.sin(t * 6.5) * 0.12;
+          this.tutorialGuidePointer.main.material.opacity = pulse;
+        }
+      }
     }
     if (this.difficultyPedestal?.mesh?.userData?.flame) {
       const du = this.difficultyPedestal.mesh.userData;

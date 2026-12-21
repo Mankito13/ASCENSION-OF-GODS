@@ -1778,7 +1778,7 @@ export class TrapManager {
       roomNode.trapsData = this._generateSpecs(dungeon, biomeIndex, roomNode, extraTraps);
     }
 
-    const roomCleared = Boolean(roomNode.cleared);
+    const roomCleared = roomNode.tutorialKeepTrapsActive ? false : Boolean(roomNode.cleared);
     for (const spec of roomNode.trapsData) {
       const trap = this._instantiateTrap(spec, biomeIndex, roomCleared);
       if (trap) this.traps.push(trap);

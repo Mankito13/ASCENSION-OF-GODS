@@ -34,6 +34,7 @@ import { GOD_IDS, GODS_DATA } from '../data/gods.js';
 import { PET_IDS, PETS_DATA } from '../data/pets.js';
 import { rollChestWeapon, rollPrayerWeapon, getStarterWeapon } from '../data/weapons.js';
 import { rollBlessingChoices } from '../data/blessings.js';
+import { TUTORIAL_COMPLETION_ESSENCE, getTutorialSignContent } from '../data/tutorialData.js';
 import { Player } from '../entities/player.js';
 import { PetCompanion } from '../entities/pet.js';
 import { CombatSystem } from '../entities/combat.js';
@@ -131,6 +132,9 @@ export class GameEngine {
     this.runMode = this.save.data.runMode || RUN_MODES.CAMPAIGN;
     this.tormentLevel = this.save.getEffectiveTormentLevel();
     this.newlyUnlockedTorment = 0;
+    this.newlyUnlockedGallery = false;
+    this.newlyUnlockedPetGarden = false;
+    this._activeTutorialSignId = null;
     this.towerFloor = 1;
     this.towerCycle = 0;
 
@@ -254,8 +258,11 @@ export class GameEngine {
       this.screens?.refreshLocalizedUI(lang);
       this.hud?.refreshLocalizedUI();
       this.touchControls?.refreshLocalizedUI();
+      this._activeTutorialSignId = null;
+      this._updateTutorialUI();
     });
 
+    this._bindTutorialUI();
     this._bindLobbyCanvasPicking();
     this._bindAppLifecycle();
 
@@ -625,6 +632,7 @@ export class GameEngine {
     if (newState !== GAME_STATES.PLAYING && newState !== GAME_STATES.LOBBY) {
       this.input.resetAll();
     }
+    this._updateTutorialUI();
   }
 
   _applySanctuaryAtmosphere() {
@@ -678,8 +686,10 @@ export class GameEngine {
     this.setState(GAME_STATES.SANCTUARY);
   }
 
-  enterLobby() {
-    this._cancelPortalTransition();
+  enterLobby({ keepPortalTransition = false } = {}) {
+    if (!keepPortalTransition) {
+      this._cancelPortalTransition();
+    }
     this._cleanupActiveRunWorld();
     this.sanctuary.group.visible = false;
     this.lobby.group.visible = true;
@@ -863,6 +873,8 @@ export class GameEngine {
     this.enteredTier4 = false;
     this.newlyUnlockedTier4 = false;
     this.newlyUnlockedAlchemion = false;
+    this.newlyUnlockedGallery = false;
+    this.newlyUnlockedPetGarden = false;
 
     const prog = isTrialLaunch
       ? { level: 1, weaponUpgraded: false, ascended: false }
@@ -893,6 +905,249 @@ export class GameEngine {
 
     this.setState(GAME_STATES.PLAYING);
     return true;
+  }
+
+  // ==================== INTERACTIVE TUTORIAL DUNGEON & LOBBY ONBOARDING ====================
+  _bindTutorialUI() {
+    this._tutBannerEl = document.getElementById('tutorial-guide-banner');
+    this._tutBannerTextEl = document.getElementById('tutorial-guide-text');
+    this._tutSkipBtn = document.getElementById('btn-tutorial-skip');
+    this._tutSignCardEl = document.getElementById('tutorial-sign-card');
+    this._tutSignIconEl = document.getElementById('ts-icon');
+    this._tutSignBadgeEl = document.getElementById('ts-badge');
+    this._tutSignTitleEl = document.getElementById('ts-title');
+    this._tutSignBodyEl = document.getElementById('ts-body');
+
+    this._tutSkipBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.skipTutorialFromLobby();
+    });
+  }
+
+  skipTutorialFromLobby() {
+    this.sound.playUiClick();
+    this.save.markTutorialCompleted();
+    this.lobby?.syncIslandLocksAndTutorial(this.save);
+    this._updateTutorialUI();
+    const en = isEnglish();
+    this.showAnnouncement(
+      en
+        ? '🎓 TUTORIAL SKIPPED · REPLAY IT ANYTIME AT THE SOUTH PORTAL OF THE HALL'
+        : '🎓 TUTORIAL OMITIDO · PUEDES REPETIRLO CUANDO QUIERAS EN EL PORTAL SUR DEL SALÓN',
+      2.8
+    );
+  }
+
+  _updateTutorialUI() {
+    const blockedByOverlay = Boolean(
+      this.portalTransition ||
+        this.storeOverlayOpen ||
+        this.accountOverlayOpen ||
+        this.settingsOverlayOpen ||
+        this.brandIntro?.active
+    );
+
+    // 1) Lobby Onboarding Guide Banner (visible while Tutorial is not yet completed)
+    if (this._tutBannerEl) {
+      const showLobbyGuide =
+        !blockedByOverlay &&
+        this.state === GAME_STATES.LOBBY &&
+        !this.save.isTutorialCompleted() &&
+        this.lobbyPhase !== 'cinematic' &&
+        !this.lobbyInspectedGodId;
+
+      this._tutBannerEl.classList.toggle('hidden', !showLobbyGuide);
+      if (showLobbyGuide) {
+        const en = isEnglish();
+        if (this._tutBannerTextEl) {
+          this._tutBannerTextEl.textContent =
+            this.lobbyPhase === 'overview'
+              ? en
+                ? '✨ Step 1: Tap or click AURELIUS beneath the golden aurora to awaken your hero'
+                : '✨ Paso 1: Toca o haz clic en AURELIUS bajo la aurora dorada para empezar'
+              : en
+              ? '🧭 Step 2: Follow the glowing floor arrow to the 🎓 TUTORIAL PORTAL up north'
+              : '🧭 Paso 2: Sigue la flecha luminosa hacia el 🎓 PORTAL TUTORIAL al norte';
+        }
+        if (this._tutSkipBtn) {
+          this._tutSkipBtn.textContent = en ? 'Skip' : 'Saltar';
+        }
+      }
+    }
+
+    // 2) Proximity 3D Signpost Guide Card inside the 8-Room Playable Tutorial Dungeon
+    if (this._tutSignCardEl) {
+      const canShowSigns =
+        !blockedByOverlay &&
+        this.state === GAME_STATES.PLAYING &&
+        this.runMode === RUN_MODES.TUTORIAL &&
+        this.dungeon?.tutorialSigns?.length > 0;
+
+      let nearest = null;
+      if (canShowSigns && this.player) {
+        let bestDist = Infinity;
+        for (const s of this.dungeon.tutorialSigns) {
+          const d = dist2D(this.player.x, this.player.z, s.x, s.z);
+          if (d <= (s.radius || 3.55) && d < bestDist) {
+            bestDist = d;
+            nearest = s;
+          }
+        }
+      }
+
+      if (nearest) {
+        const isTouch = Boolean(this.input?.isTouchDevice);
+        const cacheKey = `${nearest.id}_${isTouch ? 't' : 'p'}_${getLanguage()}`;
+        if (this._activeTutorialSignId !== cacheKey) {
+          this._activeTutorialSignId = cacheKey;
+          const content = getTutorialSignContent(nearest.id, isTouch);
+          if (content) {
+            this._tutSignCardEl.style.setProperty('--ts-accent', content.accent || '#ffd15c');
+            if (this._tutSignIconEl) this._tutSignIconEl.textContent = content.icon;
+            if (this._tutSignBadgeEl) this._tutSignBadgeEl.textContent = content.badge;
+            if (this._tutSignTitleEl) this._tutSignTitleEl.textContent = content.title;
+            if (this._tutSignBodyEl) this._tutSignBodyEl.textContent = content.body;
+          }
+        }
+        this._tutSignCardEl.classList.remove('hidden');
+      } else {
+        this._activeTutorialSignId = null;
+        this._tutSignCardEl.classList.add('hidden');
+      }
+    }
+  }
+
+  _triggerTutorialPortalTransition(portalPos = null) {
+    if (this.portalTransition) return false;
+    const en = isEnglish();
+    this.lobbyInspectedGodId = null;
+    if (this.lobby) this.lobby.focusedGodId = null;
+
+    const rawPos = portalPos || this.lobby?.tutorialPortalPos || { x: this.player.x, z: this.player.z };
+    return this._beginPortalTransition({
+      origin: 'lobby',
+      variant: 'tutorial',
+      portalPos: { x: rawPos.x, z: rawPos.z },
+      destBiomeId: 'olympus',
+      showRealmCard: true,
+      hasExitPhase: true,
+      eyebrow: en ? '🎓 TRAINING GROUNDS · 8 CHAMBERS' : '🎓 CAMPO DE ENTRENAMIENTO · 8 SALAS',
+      title: en ? 'PANTHEON TUTORIAL' : 'TUTORIAL DEL PANTEÓN',
+      subtitle: en
+        ? 'Master Controls, Loot, Relics, Traps & Combat'
+        : 'Domina Controles, Botín, Reliquias, Trampas y Combate',
+      onMidpoint: () => {
+        this.startTutorialRun();
+      },
+    });
+  }
+
+  startTutorialRun() {
+    const preferredGod =
+      this.lobbyPhase === 'roaming' && this.player?.godId && this.save.isGodUnlocked(this.player.godId)
+        ? this.player.godId
+        : this.save.isGodUnlocked(this.save.data.selectedGod)
+        ? this.save.data.selectedGod
+        : 'aurelius';
+    const prog = this.save.getGodProgress(preferredGod);
+
+    this._cleanupActiveRunWorld();
+    this.runDiscoveredWeapons.clear();
+    this.sanctuary.group.visible = false;
+    this.lobby.group.visible = false;
+    this.forgeCinematic = null;
+    this.awakenCinematic = null;
+    this.lobbyTrialGodId = null;
+    this.activeRunIsTrial = false;
+    this.activeRunTrialGodId = null;
+
+    this.runMode = RUN_MODES.TUTORIAL;
+    this.tormentLevel = 0;
+    this.towerFloor = 1;
+    this.towerCycle = 0;
+    this.biomeIndex = 0;
+    this.levelIndex = 0;
+    this.runTime = 0;
+    this.runGold = 0;
+    this.roomsCleared = 0;
+    this.combatRoomsCleared = 0;
+    this.challengeRoomsCleared = 0;
+    this.eliteRoomsCleared = 0;
+    this.enemiesSlain = 0;
+    this.bossesDefeated = 0;
+    this.roomWave = 0;
+    this.roomTotalWaves = 1;
+    this.roomWaveDelay = 0;
+    this.pendingWavePoints = [];
+    this.prevWaveSpawnKeys.clear();
+    this.prevWaveEnemyCount = 0;
+    this.pendingEndgameTimer = 0;
+    this.pendingVictory = false;
+    this.reviveUsedThisRun = false;
+    this.reviveTimer = 0;
+    this.reviveAdInFlight = false;
+    this.newlyUnlockedTier4 = false;
+    this.newlyUnlockedAlchemion = false;
+    this.newlyUnlockedGallery = false;
+    this.newlyUnlockedPetGarden = false;
+    this.newlyUnlockedTorment = 0;
+
+    // Pin Biome 0 to Solar Olympus so the Tutorial always showcases bright golden temple architecture
+    this.runBiomeIds = setRunBiomes(['olympus', 'frozen_peaks', 'cyber_nexus']);
+    this.dungeon.roomNode = null;
+    this.floorMap.generateTutorial();
+    const startRoom = this.floorMap.getCurrentRoom();
+
+    const biome = getBiome(0);
+    this.sound.setBiome(biome.id);
+    this.scene.background = new THREE.Color(biome.skyHex);
+    this.scene.fog = null;
+    this.ambientLight.color.setHex(biome.ambientHex);
+    this.ambientLight.groundColor.setHex(biome.hemiGroundHex || 0x8f6b56);
+    this.ambientLight.intensity = 1.48;
+    this.sunLight.color.setHex(biome.sunHex);
+    this.sunLight.intensity = 1.32;
+    this.sunLight.position.set(12, 26, 14);
+
+    this.enemyManager.prewarmBiome(0);
+    this._enterRoomNode(startRoom, null, true, preferredGod, prog.level, prog.weaponUpgraded, prog.ascended);
+
+    // Start slightly bruised & missing mana so Room 2's Health & Mana Potions can both be tested right away!
+    this.player.hp = Math.max(1, this.player.maxHp - 2);
+    this.player.mana = Math.max(25, this.player.maxMana - 45);
+    this._activeTutorialSignId = null;
+
+    this.setState(GAME_STATES.PLAYING);
+    this._updateTutorialUI();
+    const en = isEnglish();
+    this.showAnnouncement(
+      en
+        ? '🎓 PANTHEON TUTORIAL · WALK NEAR GLOWING SIGNPOSTS TO LEARN EACH MECHANIC'
+        : '🎓 TUTORIAL DEL PANTEÓN · ACÉRCATE A LOS LETREROS LUMINOSOS EN CADA SALA',
+      2.8
+    );
+    return true;
+  }
+
+  _completeTutorialAndReturnToLobby() {
+    const firstClear = this.save.markTutorialCompleted();
+    if (firstClear) {
+      this.save.addEssence(TUTORIAL_COMPLETION_ESSENCE);
+    }
+    this.runMode = this.save.data.runMode || RUN_MODES.CAMPAIGN;
+    this.enterLobby({ keepPortalTransition: true });
+    this.sound.playVictory();
+    const en = isEnglish();
+    this.showAnnouncement(
+      firstClear
+        ? en
+          ? `🎓✨ TUTORIAL COMPLETE! +${TUTORIAL_COMPLETION_ESSENCE} ◈ ESSENCE · CROSS THE NORTH PORTAL FOR YOUR FIRST RUN!`
+          : `🎓✨ ¡TUTORIAL COMPLETADO! +${TUTORIAL_COMPLETION_ESSENCE} ◈ ESENCIA · ¡CRUZA EL PORTAL NORTE PARA TU PRIMERA INCURSIÓN!`
+        : en
+        ? '🎓 TRAINING COMPLETE! WELCOME BACK TO THE GREAT HALL'
+        : '🎓 ¡ENTRENAMIENTO COMPLETADO! BIENVENIDO DE VUELTA AL GRAN SALÓN',
+      3.5
+    );
   }
 
   setRunBiomes(biomeIds) {
@@ -1107,6 +1362,39 @@ export class GameEngine {
             : '♛ CÁMARA DE ÉLITES · ¡SOLO ÉLITES Y TRAMPAS!',
           2.4
         );
+      } else if (roomNode.tutorialCombatRoom) {
+        this.roomTotalWaves = 1;
+        roomNode.totalWaves = 1;
+        this.roomWave = 1;
+        const tutCombatCfg = {
+          ...combatCfg,
+          enemyHpMult: 0.72,
+          enemyFireRateMult: 0.78,
+          bulletSpeedMult: 0.85,
+          extraEnemies: 0,
+          eliteWeightMult: 0,
+        };
+        const preselectedPoints = [
+          { x: -5.4, z: -2.8 },
+          { x: -5.4, z: 2.8 },
+          { x: -2.2, z: -2.4 },
+          { x: -2.2, z: 2.4 },
+        ];
+        const res = this.enemyManager.spawnRoomEnemies(this.dungeon, 0, 0, tutCombatCfg, {
+          waveNum: 1,
+          totalWaves: 1,
+          playerPos: this.player,
+          preselectedPoints,
+        });
+        this.prevWaveSpawnKeys = res.spawnKeys;
+        this.prevWaveEnemyCount = res.count;
+        this.sound.setMusicMode('combat', { biomeId: activeBiomeId });
+        this.showAnnouncement(
+          isEnglish()
+            ? '🎓 FINAL COMBAT TRIAL · DEFEAT ALL 4 FOES!'
+            : '🎓 PRUEBA FINAL DE COMBATE · ¡DERROTA A LOS 4 ENEMIGOS!',
+          2.3
+        );
       } else {
         this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(roomNode.type);
         roomNode.totalWaves = this.roomTotalWaves;
@@ -1140,7 +1428,14 @@ export class GameEngine {
       this.dungeon.setDoorsLocked(false);
       this.sound.setMusicMode('explore', { biomeId: activeBiomeId });
       if (enteredFromDir) {
-        if (roomNode.type === ROOM_TYPES.TREASURE) {
+        if (roomNode.tutorialTrapsRoom) {
+          this.showAnnouncement(
+            isEnglish()
+              ? '⚠️ TRAP CHAMBER · DODGE SPIKES & SHOOT RUNES OR TOTEMS'
+              : '⚠️ CÁMARA DE TRAMPAS · ESQUIVA PINCHOS Y DESTRUYE RUNAS Y TÓTEMS',
+            2.2
+          );
+        } else if (roomNode.type === ROOM_TYPES.TREASURE) {
           this.showAnnouncement('★ SALA DEL TESORO', 1.5);
         } else if (roomNode.type === ROOM_TYPES.SHOP) {
           this.showAnnouncement('★ MERCADER DEL OLIMPO', 1.7);
@@ -1165,6 +1460,9 @@ export class GameEngine {
         }
       }
     }
+
+    this._activeTutorialSignId = null;
+    this._updateTutorialUI();
   }
 
   // ==================== PUBLIC HOOKS, ENDGAME SCALING & JUICE ====================
@@ -1894,18 +2192,30 @@ export class GameEngine {
         this.pendingEndgameTimer = 2.6;
       }
     } else if (this.biomeIndex >= TOTAL_BIOMES - 1) {
-      // Campaign 3-3 Final Titan defeated: record difficulty clear, sequential Torment unlock & Tier 4 check!
+      // Campaign 3-3 Final Titan defeated: record difficulty clear, island unlocks, sequential Torment & Tier 4 check!
       const currentDiff = this.save.data.difficulty || 'normal';
       const progRes = this.save.markCampaignDifficultyCleared(currentDiff);
       if (progRes.newlyUnlockedTier4) this.newlyUnlockedTier4 = true;
+      if (progRes.newlyUnlockedGallery) this.newlyUnlockedGallery = true;
+      if (progRes.newlyUnlockedPetGarden) this.newlyUnlockedPetGarden = true;
       const torRes = this.save.unlockNextTormentIfEligible(currentDiff, this.tormentLevel);
       if (torRes.unlocked) this.newlyUnlockedTorment = torRes.newLevel;
 
+      const en = isEnglish();
       const tUnlockedRoman = torRes.unlocked ? (TORMENT_LEVELS[torRes.newLevel]?.roman || `${torRes.newLevel}`) : '';
       const torNote = torRes.unlocked
-        ? isEnglish()
+        ? en
           ? ` · 🔥 TORMENT ${tUnlockedRoman} UNLOCKED!`
           : ` · 🔥 ¡TORMENTO ${tUnlockedRoman} DESBLOQUEADO!`
+        : '';
+      const islandNote = progRes.newlyUnlockedPetGarden
+        ? en
+          ? ' · 🐾 PET GARDEN UNLOCKED!'
+          : ' · 🐾 ¡JARDÍN DE MASCOTAS DESBLOQUEADO!'
+        : progRes.newlyUnlockedGallery
+        ? en
+          ? ' · 🎯 SHOOTING GALLERY UNLOCKED!'
+          : ' · 🎯 ¡GALERÍA DE TIRO DESBLOQUEADA!'
         : '';
 
       if (this.save.isTier4Unlocked()) {
@@ -1914,16 +2224,16 @@ export class GameEngine {
         this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
         this.showAnnouncement(
           progRes.newlyUnlockedTier4
-            ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${torNote}`
-            : `✨ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${torNote}`,
+            ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${islandNote}${torNote}`
+            : `✨ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${islandNote}${torNote}`,
           3.6
         );
       } else {
         const missingDiff = currentDiff === 'normal' ? 'DIFÍCIL' : 'NORMAL';
         this.showAnnouncement(
           torRes.unlocked
-            ? `🔥 ¡TORMENTO ${tUnlockedRoman} DESBLOQUEADO! · ¡TODOS LOS TITANES HAN CAÍDO!`
-            : `¡TODOS LOS TITANES HAN CAÍDO! · VENCE ${missingDiff} PARA TIER 4`,
+            ? `🔥 ¡TORMENTO ${tUnlockedRoman} DESBLOQUEADO!${islandNote} · ¡TODOS LOS TITANES HAN CAÍDO!`
+            : `¡TODOS LOS TITANES HAN CAÍDO!${islandNote} · VENCE ${missingDiff} PARA TIER 4`,
           3.2
         );
         this.pendingVictory = true;
@@ -1982,6 +2292,8 @@ export class GameEngine {
       enteredTier4: Boolean(this.enteredTier4),
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
       newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
+      newlyUnlockedGallery: Boolean(this.newlyUnlockedGallery),
+      newlyUnlockedPetGarden: Boolean(this.newlyUnlockedPetGarden),
       newlyUnlockedTorment: this.newlyUnlockedTorment || 0,
       newlyReadyGods,
       runMode: this.runMode,
@@ -2283,10 +2595,19 @@ export class GameEngine {
       }
     }
 
-    // 5b) Level Advance / Victory Portal
+    // 5b) Level Advance / Victory / Tutorial Graduation Portal
     if (this.dungeon.portal && this.dungeon.portal.active) {
       const pt = this.dungeon.portal;
       if (dist2D(p.x, p.z, pt.x, pt.z) <= rad + 0.4) {
+        if (pt.kind === 'tutorial_finish') {
+          return {
+            type: 'tutorial_finish_portal',
+            target: pt,
+            label: en
+              ? '🎓 Graduation Portal — Complete Tutorial & Return to Hall'
+              : '🎓 Portal de Graduación — Completar Tutorial y Volver al Salón',
+          };
+        }
         if (pt.kind === 'victory') {
           return {
             type: 'victory_portal',
@@ -2386,6 +2707,30 @@ export class GameEngine {
       this.sound.playHeal();
       this.combat.spawnShockwave(hs.x, hs.z, 3.2, 0x42f59b, 0.45);
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 VIDA · +80 ✦', 'heal');
+    } else if (interactable.type === 'tutorial_finish_portal') {
+      const pt = interactable.target || this.dungeon.portal;
+      const en = isEnglish();
+      const isFirstClear = !this.save.isTutorialCompleted();
+      this._beginPortalTransition({
+        origin: 'dungeon',
+        variant: 'tutorial',
+        portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+        destBiomeId: 'olympus',
+        showRealmCard: true,
+        hasExitPhase: false,
+        eyebrow: en ? '✨ TRAINING COMPLETE ✨' : '✨ ENTRENAMIENTO COMPLETADO ✨',
+        title: en ? 'READY FOR THE PANTHEON!' : '¡LISTO PARA EL PANTEÓN!',
+        subtitle: isFirstClear
+          ? en
+            ? `+${TUTORIAL_COMPLETION_ESSENCE} ◈ Bonus Essence · Returning to Great Hall`
+            : `+${TUTORIAL_COMPLETION_ESSENCE} ◈ Esencia Bonus · Volviendo al Gran Salón`
+          : en
+          ? 'Returning to the Pantheon Great Hall'
+          : 'Volviendo al Gran Salón del Panteón',
+        onMidpoint: () => {
+          this._completeTutorialAndReturnToLobby();
+        },
+      });
     } else if (interactable.type === 'victory_portal') {
       const pt = interactable.target || this.dungeon.portal;
       const en = isEnglish();
@@ -3157,7 +3502,14 @@ export class GameEngine {
           if (!this.dungeon.isBossRoom) {
             this.sound.playChestOpen();
             this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
-            if (
+            if (this.dungeon.roomNode?.tutorialPortalFinish) {
+              this.showAnnouncement(
+                isEnglish()
+                  ? '🎓✨ COMBAT TRIAL CLEARED! CROSS THE GRADUATION PORTAL'
+                  : '🎓✨ ¡COMBATE SUPERADO! CRUZA EL PORTAL DE GRADUACIÓN',
+                2.6
+              );
+            } else if (
               rType === ROOM_TYPES.PORTAL &&
               this.shouldSpawnEndOfLevelBlessingAltar() &&
               !this.dungeon.blessingAltar
@@ -3192,6 +3544,19 @@ export class GameEngine {
       }
     }
 
+    // Tutorial Safety Net: instantly rescue player with full HP & Shield so training can never end in defeat!
+    if (this.runMode === RUN_MODES.TUTORIAL && !this.player.alive) {
+      this.player.revive(this.player.maxHp, 2.2);
+      this.sound.playHeal();
+      this.combat.spawnShockwave(this.player.x, this.player.z, 4.4, 0xffe066, 0.45);
+      this.showAnnouncement(
+        isEnglish()
+          ? '✨ TRAINING SHIELD RESTORED — KEEP GOING!'
+          : '✨ ¡PROTECCIÓN DE ENTRENAMIENTO RESTAURADA — SIGUE ADELANTE!',
+        2.0
+      );
+    }
+
     // Check player defeat
     if (!this.player.alive && this.pendingEndgameTimer <= 0) {
       this.pendingVictory = false;
@@ -3208,6 +3573,8 @@ export class GameEngine {
       }
       near = this.player.alive ? this._findNearestInteractable() : null;
     }
+
+    this._updateTutorialUI();
 
     this.hud.update(
       dt,
@@ -3302,6 +3669,10 @@ export class GameEngine {
 
   _triggerLobbyPortalTransition(mode = RUN_MODES.CAMPAIGN) {
     if (this.portalTransition || this.activeRunIsTrial) return false;
+
+    if (mode === RUN_MODES.CAMPAIGN && !this.save.isTutorialCompleted()) {
+      return this._triggerTutorialPortalTransition(this.lobby.campaignPortalPos);
+    }
 
     if (mode === RUN_MODES.TOWER && !this.save.hasAnyAscendedGod()) {
       this.sound.playTrapWarning();
@@ -3432,6 +3803,7 @@ export class GameEngine {
       targetCamD: CAMERA_CONFIG.DEPTH_OFFSET,
     };
 
+    this._updateTutorialUI();
     return true;
   }
 
@@ -3452,6 +3824,8 @@ export class GameEngine {
       }
     } else if (this.state === GAME_STATES.PLAYING && this.dungeon?.roomNode) {
       this.dungeon.update(dt, this.elapsedTime, this.camera);
+    } else if (this.state === GAME_STATES.LOBBY) {
+      this.lobby.update(dt, this, false);
     }
 
     if (tr.phase === 'enter') {
@@ -3624,6 +3998,7 @@ export class GameEngine {
       if (tr.t >= tr.fadeDur) {
         this.portalOverlay.hide();
         this.portalTransition = null;
+        this._updateTutorialUI();
       }
       return;
     }
@@ -3715,6 +4090,7 @@ export class GameEngine {
           this.arrivalPortal.closing = true;
         }
         this.portalTransition = null;
+        this._updateTutorialUI();
       }
     }
   }
@@ -3895,6 +4271,10 @@ export class GameEngine {
       this.sound.playUiClick();
       if (hit.kind === 'station' && hit.id === 'store') {
         this.openStoreOverlay('featured');
+        return;
+      }
+      if (hit.kind === 'station' && hit.id === 'tutorial') {
+        this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
         return;
       }
       if (hit.kind === 'god') {
@@ -4565,7 +4945,22 @@ export class GameEngine {
         x: this.lobby.campaignPortalPos.x,
         z: this.lobby.campaignPortalPos.z,
         r: 2.55,
-        label: en ? '⛩ Grand Ascension Portal — Start Run' : '⛩ Gran Portal de Ascensión — Iniciar Incursión',
+        label: !this.save.isTutorialCompleted()
+          ? en
+            ? '🎓 Tutorial Portal — Start Interactive Training'
+            : '🎓 Portal del Tutorial — Iniciar Entrenamiento'
+          : en
+          ? '⛩ Grand Ascension Portal — Start Run'
+          : '⛩ Gran Portal de Ascensión — Iniciar Incursión',
+      },
+      {
+        type: 'lobby_tutorial_portal',
+        x: this.lobby.tutorialPortalPos.x,
+        z: this.lobby.tutorialPortalPos.z,
+        r: 2.35,
+        label: en
+          ? '🎓 Pantheon Tutorial — Practice Mechanics (8 Rooms)'
+          : '🎓 Tutorial del Panteón — Practicar Mecánicas (8 Salas)',
       },
       {
         type: 'lobby_tower_portal',
@@ -4590,91 +4985,124 @@ export class GameEngine {
         r: 2.85,
         label: t('lobby.interactStore'),
       },
-      {
-        type: 'lobby_merchant',
-        x: this.lobby.merchantPos.x,
-        z: this.lobby.merchantPos.z + 0.75,
-        r: 2.35,
-        label: t('lobby.interactMerchant'),
-      },
-      {
-        type: 'lobby_weapon_codex',
-        x: this.lobby.weaponCodexPos.x,
-        z: this.lobby.weaponCodexPos.z,
-        r: 2.55,
-        label: en ? '📖 Open Weapon Codex (Catalog & Stats)' : '📖 Abrir Códice de Armas (Catálogo y Estadísticas)',
-      },
-      {
-        type: 'lobby_forge_bench',
-        x: this.lobby.forgeBenchPos.x,
-        z: this.lobby.forgeBenchPos.z + 0.65,
-        r: 2.75,
-        label: t('lobby.interactForgeSoon'),
-      },
-      {
-        type: 'lobby_pet_tree',
-        x: this.lobby.gardenTreePos.x,
-        z: this.lobby.gardenTreePos.z,
-        r: 3.45,
-        label: t('lobby.interactPetTree'),
-      },
-      {
-        type: 'lobby_pet_board',
-        x: this.lobby.petBoardPos.x,
-        z: this.lobby.petBoardPos.z,
-        r: 2.35,
-        label: t('lobby.interactGardenArch'),
-      },
     ];
 
-    // Add the 2 Rotating Shooting Gallery Merchant Weapon Pedestals!
-    for (const ware of this.lobby.merchantWares || []) {
-      if (!ware || ware.sold || !ware.weapon) continue;
-      const canBuy = this.save.data.essence >= ware.cost;
-      const freeHand = !p.weapons[0] || !p.weapons[1];
-      const locW = locWeapon(ware.weapon);
-      candidates.push({
-        type: 'lobby_merchant_ware',
-        target: ware,
-        x: ware.x,
-        z: ware.z,
-        r: 2.05,
-        label: canBuy
-          ? en
-            ? `◈ ${ware.cost} · Buy ${locW.name}${freeHand ? ' (Equip)' : ' (Drop)'}`
-            : `◈ ${ware.cost} · Comprar ${locW.name}${freeHand ? ' (Equipar)' : ' (Al suelo)'}`
-          : en
-          ? `◈ ${ware.cost} · ${locW.name} (Not enough Essence)`
-          : `◈ ${ware.cost} · ${locW.name} (Esencia insuficiente)`,
-        previewWeapon: {
-          weapon: ware.weapon,
-          source: 'lobby_shop',
-          cost: ware.cost,
-          canBuy,
+    const galleryUnlocked = this.save.isShootingGalleryUnlocked();
+    const gardenUnlocked = this.save.isPetGardenUnlocked();
+
+    if (galleryUnlocked) {
+      candidates.push(
+        {
+          type: 'lobby_merchant',
+          x: this.lobby.merchantPos.x,
+          z: this.lobby.merchantPos.z + 0.75,
+          r: 2.35,
+          label: t('lobby.interactMerchant'),
         },
+        {
+          type: 'lobby_weapon_codex',
+          x: this.lobby.weaponCodexPos.x,
+          z: this.lobby.weaponCodexPos.z,
+          r: 2.55,
+          label: en ? '📖 Open Weapon Codex (Catalog & Stats)' : '📖 Abrir Códice de Armas (Catálogo y Estadísticas)',
+        },
+        {
+          type: 'lobby_forge_bench',
+          x: this.lobby.forgeBenchPos.x,
+          z: this.lobby.forgeBenchPos.z + 0.65,
+          r: 2.75,
+          label: t('lobby.interactForgeSoon'),
+        }
+      );
+
+      // Add the 2 Rotating Shooting Gallery Merchant Weapon Pedestals!
+      for (const ware of this.lobby.merchantWares || []) {
+        if (!ware || ware.sold || !ware.weapon) continue;
+        const canBuy = this.save.data.essence >= ware.cost;
+        const freeHand = !p.weapons[0] || !p.weapons[1];
+        const locW = locWeapon(ware.weapon);
+        candidates.push({
+          type: 'lobby_merchant_ware',
+          target: ware,
+          x: ware.x,
+          z: ware.z,
+          r: 2.05,
+          label: canBuy
+            ? en
+              ? `◈ ${ware.cost} · Buy ${locW.name}${freeHand ? ' (Equip)' : ' (Drop)'}`
+              : `◈ ${ware.cost} · Comprar ${locW.name}${freeHand ? ' (Equipar)' : ' (Al suelo)'}`
+            : en
+            ? `◈ ${ware.cost} · ${locW.name} (Not enough Essence)`
+            : `◈ ${ware.cost} · ${locW.name} (Esencia insuficiente)`,
+          previewWeapon: {
+            weapon: ware.weapon,
+            source: 'lobby_shop',
+            cost: ware.cost,
+            canBuy,
+          },
+        });
+      }
+    } else {
+      candidates.push({
+        type: 'lobby_locked_gallery',
+        x: this.lobby.galleryArchPos.x - 0.65,
+        z: this.lobby.galleryArchPos.z,
+        r: 2.85,
+        label: en
+          ? '🔒 Shooting Gallery Locked — Clear Campaign (3-3) once to unlock'
+          : '🔒 Galería de Tiro Bloqueada — Completa la Campaña (3-3) para abrir',
       });
     }
 
-    // Add all 4 dispersed Pet Statues / Living Pets inside the West Pet Garden!
-    for (const petId of PET_IDS) {
-      const spot = LOBBY_PET_SPOTS[petId];
-      const def = locPet(petId);
-      if (!spot || !def) continue;
-      const prog = this.save.getPetProgress(petId);
-      const isEq = this.save.getSelectedPet() === petId;
+    if (gardenUnlocked) {
+      candidates.push(
+        {
+          type: 'lobby_pet_tree',
+          x: this.lobby.gardenTreePos.x,
+          z: this.lobby.gardenTreePos.z,
+          r: 3.45,
+          label: t('lobby.interactPetTree'),
+        },
+        {
+          type: 'lobby_pet_board',
+          x: this.lobby.petBoardPos.x,
+          z: this.lobby.petBoardPos.z,
+          r: 2.35,
+          label: t('lobby.interactGardenArch'),
+        }
+      );
+
+      // Add all 4 dispersed Pet Statues / Living Pets inside the West Pet Garden!
+      for (const petId of PET_IDS) {
+        const spot = LOBBY_PET_SPOTS[petId];
+        const def = locPet(petId);
+        if (!spot || !def) continue;
+        const prog = this.save.getPetProgress(petId);
+        const isEq = this.save.getSelectedPet() === petId;
+        candidates.push({
+          type: 'lobby_pet',
+          target: petId,
+          x: spot.x,
+          z: spot.z,
+          r: 2.45,
+          label: !prog.unlocked
+            ? t('lobby.interactPetStatue', { name: def.name, cost: 1000 })
+            : isEq
+            ? en
+              ? `🐾 ${def.name} (Active · Lv.${prog.level}/5 · Inspect / Upgrade)`
+              : `🐾 ${def.name} (Activa · Nv.${prog.level}/5 · Ver / Mejorar)`
+            : t('lobby.interactPetInspect', { icon: def.icon, name: def.name, lv: prog.level }),
+        });
+      }
+    } else {
       candidates.push({
-        type: 'lobby_pet',
-        target: petId,
-        x: spot.x,
-        z: spot.z,
-        r: 2.45,
-        label: !prog.unlocked
-          ? t('lobby.interactPetStatue', { name: def.name, cost: 1000 })
-          : isEq
-          ? en
-            ? `🐾 ${def.name} (Active · Lv.${prog.level}/5 · Inspect / Upgrade)`
-            : `🐾 ${def.name} (Activa · Nv.${prog.level}/5 · Ver / Mejorar)`
-          : t('lobby.interactPetInspect', { icon: def.icon, name: def.name, lv: prog.level }),
+        type: 'lobby_locked_garden',
+        x: this.lobby.gardenArchPos.x + 0.65,
+        z: this.lobby.gardenArchPos.z,
+        r: 2.85,
+        label: en
+          ? '🔒 Pet Garden Locked — Clear Campaign on HARD to unlock'
+          : '🔒 Jardín de Mascotas Bloqueado — Completa el Modo DIFÍCIL para abrir',
       });
     }
 
@@ -4853,6 +5281,24 @@ export class GameEngine {
       this.screens.openLobbyModal('pet_tree');
     } else if (inter.type === 'lobby_campaign_portal') {
       this._triggerLobbyPortalTransition(RUN_MODES.CAMPAIGN);
+    } else if (inter.type === 'lobby_tutorial_portal') {
+      this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
+    } else if (inter.type === 'lobby_locked_gallery') {
+      this.sound.playTrapWarning();
+      this.showAnnouncement(
+        isEnglish()
+          ? '🔒 SHOOTING GALLERY SEALED · CLEAR CAMPAIGN (3-3) ONCE TO UNLOCK!'
+          : '🔒 GALERÍA DE TIRO SELLADA · ¡COMPLETA LA CAMPAÑA (3-3) POR PRIMERA VEZ PARA ABRIRLA!',
+        2.8
+      );
+    } else if (inter.type === 'lobby_locked_garden') {
+      this.sound.playTrapWarning();
+      this.showAnnouncement(
+        isEnglish()
+          ? '🔒 PET GARDEN SEALED · CLEAR CAMPAIGN ON HARD DIFFICULTY TO UNLOCK!'
+          : '🔒 JARDÍN DE MASCOTAS SELLADO · ¡SUPERA LA CAMPAÑA EN MODO DIFÍCIL PARA ABRIRLO!',
+        2.8
+      );
     } else if (inter.type === 'lobby_tower_portal') {
       this._triggerLobbyPortalTransition(RUN_MODES.TOWER);
     } else if (inter.type === 'lobby_god') {
@@ -4872,6 +5318,7 @@ export class GameEngine {
       }
       this.combat.update(dt);
       this.lobby.update(dt, this, Boolean(this.forgeCinematic));
+      this._updateTutorialUI();
       this.hud.update(dt, this.player, this.lobby, [], null, null, this.getCombatSettings().label, 0, 0, 0, null);
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'cinematic' });
       this.input.consumeFrameFlags();
@@ -4887,6 +5334,7 @@ export class GameEngine {
     ) {
       this.lobby.update(dt, this, false);
       this.combat.update(dt);
+      this._updateTutorialUI();
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
       this.input.consumeFrameFlags();
       return;
@@ -4897,6 +5345,7 @@ export class GameEngine {
       // Pause movement while inspecting a God card
       this.lobby.update(dt, this, false);
       this.combat.update(dt);
+      this._updateTutorialUI();
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
       this.input.consumeFrameFlags();
       return;
@@ -4923,10 +5372,18 @@ export class GameEngine {
 
     this.combat.update(dt);
     this.lobby.update(dt, this, false);
+    this._updateTutorialUI();
 
-    // Walking straight into the glowing Campaign Portal vortex launches the Hybrid Portal Transition!
+    // Walking straight into the glowing North Portal vortex launches the Hybrid Portal Transition (Tutorial or Campaign)!
     if (dist2D(this.player.x, this.player.z, this.lobby.campaignPortalPos.x, this.lobby.campaignPortalPos.z) < 1.38) {
       this._triggerLobbyPortalTransition(RUN_MODES.CAMPAIGN);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    // Walking straight into the permanent South Entrance Tutorial Portal launches the Playable Tutorial anytime!
+    if (dist2D(this.player.x, this.player.z, this.lobby.tutorialPortalPos.x, this.lobby.tutorialPortalPos.z) < 1.25) {
+      this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
       this.input.consumeFrameFlags();
       return;
     }

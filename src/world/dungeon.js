@@ -39,6 +39,124 @@ import { rollChestWeapon } from '../data/weapons.js';
 import { rollBlessingChoices } from '../data/blessings.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
 import { TrapManager } from './traps.js';
+import { TUTORIAL_SIGN_DEFS } from '../data/tutorialData.js';
+
+function createTutorialIconSprite(iconText, accentColor = '#ffd15c') {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Dark pill medallion with luminous border
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(13, 25, 34, 0.92)';
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = accentColor;
+  ctx.stroke();
+
+  ctx.font = 'bold 56px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(iconText || '📜', 64, 67);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(1.22, 1.22, 1);
+  return sp;
+}
+
+function createTutorialSignpostMesh(signDef) {
+  const group = new THREE.Group();
+  const accent = signDef?.accent || '#ffd15c';
+  const accentHex = new THREE.Color(accent).getHex();
+
+  // Low-poly ivory & gold marble signpost lectern
+  const parts = [
+    { g: PRIM.cyl(8), c: 0xf1e6cc, p: [0, 0.14, 0], s: [0.52, 0.28, 0.52] },
+    { g: PRIM.cyl(6), c: 0x7d5738, p: [0, 0.72, 0], s: [0.16, 1.05, 0.16] },
+    { g: PRIM.box(), c: 0x5c3c24, p: [0, 1.32, 0], s: [1.15, 0.76, 0.16] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 1.32, 0.02], s: [1.22, 0.82, 0.08] },
+    { g: PRIM.box(), c: 0x162634, p: [0, 1.32, 0.07], s: [0.96, 0.58, 0.04] },
+  ];
+  const post = addOutline(new THREE.Mesh(mergeParts(parts), createVertexToonMat()), 0.042, INK_HEX);
+  group.add(post);
+
+  const crystal = addOutline(
+    new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), createToonMat(accentHex, accentHex, 0.55)),
+    0.028,
+    INK_HEX
+  );
+  crystal.position.y = 2.02;
+  group.add(crystal);
+
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 2.6),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(accent),
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  group.add(ring);
+
+  const iconSprite = createTutorialIconSprite(signDef?.icon || '📜', accent);
+  iconSprite.position.set(0, 2.72, 0);
+  iconSprite.renderOrder = 10;
+  group.add(iconSprite);
+
+  group.userData = { crystal, ring, iconSprite };
+  return group;
+}
+
+function createTutorialArrowMesh() {
+  const group = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.95);
+  shape.lineTo(0.82, -0.25);
+  shape.lineTo(0.34, -0.25);
+  shape.lineTo(0.34, -0.92);
+  shape.lineTo(-0.34, -0.92);
+  shape.lineTo(-0.34, -0.25);
+  shape.lineTo(-0.82, -0.25);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffe066,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const arrow = new THREE.Mesh(geo, mat);
+  arrow.position.y = 0.12;
+  group.add(arrow);
+
+  const outerMat = new THREE.MeshBasicMaterial({
+    color: 0x4cc9f0,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const outer = new THREE.Mesh(geo.clone(), outerMat);
+  outer.scale.set(1.28, 1, 1.28);
+  outer.position.y = 0.09;
+  group.add(outer);
+
+  group.userData = { arrow, outer };
+  return group;
+}
 
 /**
  * Creates a chamfered 2D rectangle shape centered at (0, 0).
@@ -268,6 +386,8 @@ export class DungeonRoom {
     this.playerSpawn = { x: 0, z: 0 };
     this.olympusFlames = [];
     this.olympusClouds = [];
+    this.tutorialSigns = [];
+    this.tutorialNextArrow = null;
     this.trapManager = new TrapManager(this.group);
   }
 
@@ -381,6 +501,8 @@ export class DungeonRoom {
     this.hazardMaterial = null;
     this.olympusFlames = [];
     this.olympusClouds = [];
+    this.tutorialSigns = [];
+    this.tutorialNextArrow = null;
   }
 
   gridToWorld(col, row) {
@@ -449,6 +571,7 @@ export class DungeonRoom {
       this.grid[this.rows - 3][2] = TILE_TYPES.BUSH;
       this.grid[this.rows - 3][this.cols - 3] = TILE_TYPES.BUSH;
     } else if (
+      roomNode.isTutorialRoom ||
       roomNode.type === ROOM_TYPES.START ||
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
@@ -741,6 +864,7 @@ export class DungeonRoom {
 
     // 6) Destructible Iconic Wooden Crates (restoring saved broken state if returning to visited room)
     const isSpecialOpen =
+      roomNode.isTutorialRoom ||
       roomNode.type === ROOM_TYPES.START ||
       roomNode.type === ROOM_TYPES.TREASURE ||
       roomNode.type === ROOM_TYPES.SHOP ||
@@ -749,16 +873,19 @@ export class DungeonRoom {
       roomNode.type === ROOM_TYPES.ELITE_TRAP ||
       roomNode.type === ROOM_TYPES.MANA_ROOM ||
       roomNode.type === ROOM_TYPES.GOLD_ROOM;
-    const crateCandidates = this.isBossRoom
-      ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
-      : isSpecialOpen
-      ? [[3, 3], [this.cols - 4, 3], [3, this.rows - 4], [this.cols - 4, this.rows - 4]]
-      : [
-          [2, 2], [this.cols - 3, 2],
-          [midC - 3, midR - 2], [midC + 3, midR - 2],
-          [midC - 3, midR + 2], [midC + 3, midR + 2],
-          [2, this.rows - 3], [this.cols - 3, this.rows - 3],
-        ];
+    const crateCandidates =
+      roomNode.isTutorialRoom && roomNode.type !== ROOM_TYPES.START
+        ? []
+        : this.isBossRoom
+        ? [[3, midR], [this.cols - 4, midR], [midC - 4, 3], [midC + 4, 3]]
+        : isSpecialOpen
+        ? [[3, 3], [this.cols - 4, 3], [3, this.rows - 4], [this.cols - 4, this.rows - 4]]
+        : [
+            [2, 2], [this.cols - 3, 2],
+            [midC - 3, midR - 2], [midC + 3, midR - 2],
+            [midC - 3, midR + 2], [midC + 3, midR + 2],
+            [2, this.rows - 3], [this.cols - 3, this.rows - 3],
+          ];
 
     let crateIdx = 0;
     for (const [c, r] of crateCandidates) {
@@ -859,20 +986,21 @@ export class DungeonRoom {
       this.spawnBlessingAltar(ba.x, ba.z, ba.minRarity || null, Boolean(ba.used), Boolean(ba.preferImmunity));
     }
 
-    // 9) Level Advance Portal (activates once room is cleared!)
+    // 9) Level Advance / Graduation Portal (activates once room is cleared!)
     if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
       if (roomNode.dualPortalsSpawned && this.cleared) {
         this.spawnDualEndPortals();
       } else {
         const pPos = this.gridToWorld(midC, midR - 1);
-        const portalMesh = createPortalMesh('default');
+        const isTutFinish = Boolean(roomNode.tutorialPortalFinish);
+        const portalMesh = createPortalMesh(isTutFinish ? 'victory' : 'default');
         portalMesh.position.set(pPos.x, 0, pPos.z);
         portalMesh.visible = this.cleared;
         this.group.add(portalMesh);
         this.portal = {
           x: pPos.x,
           z: pPos.z,
-          kind: 'default',
+          kind: isTutFinish ? 'tutorial_finish' : 'default',
           active: this.cleared,
           mesh: portalMesh,
         };
@@ -881,6 +1009,11 @@ export class DungeonRoom {
 
     // 10) Procedural General + Biome Traps (never in Start/Treasure/Shop/Altar/Challenge rooms, never blocking doors)
     this.trapManager.buildForRoom(this, biomeIndex, roomNode, extraTraps);
+
+    // 10b) Interactive 3D Tutorial Signposts & Next-Room Guiding Arrow
+    if (roomNode.isTutorialRoom) {
+      this._buildTutorialProps(roomNode);
+    }
 
     // 11) Collect valid enemy spawn points safely away from walls, crates, traps, altars, braziers, and doorway entry
     this.spawnPoints = this.getValidWaveSpawnPoints(this.playerSpawn, 5.2);
@@ -1143,19 +1276,77 @@ export class DungeonRoom {
 
   _buildRiskAltarRoom(roomNode) {
     const used = Boolean(roomNode.altarData?.used);
+    const rx = Number.isFinite(roomNode.tutorialRiskAltarX) ? roomNode.tutorialRiskAltarX : 0;
     const altarMesh = createRiskAltarMesh();
-    altarMesh.position.set(0, 0, 0);
+    altarMesh.position.set(rx, 0, 0);
     if (used) {
       altarMesh.userData.crystal.visible = false;
       altarMesh.userData.glow.material.opacity = 0.16;
     }
     this.group.add(altarMesh);
     this.riskAltar = {
-      x: 0,
+      x: rx,
       z: 0,
       used,
       mesh: altarMesh,
     };
+  }
+
+  _buildTutorialProps(roomNode) {
+    // 1) Interactive 3D Guide Signposts (reading radius ~3.5m opens floating tutorial card automatically!)
+    for (const s of roomNode.tutorialSigns || []) {
+      const def = TUTORIAL_SIGN_DEFS[s.id];
+      const mesh = createTutorialSignpostMesh(def);
+      mesh.position.set(s.x, 0, s.z);
+      this.group.add(mesh);
+      this.tutorialSigns.push({
+        id: s.id,
+        x: s.x,
+        z: s.z,
+        radius: 3.55,
+        mesh,
+        phase: this.tutorialSigns.length * 1.4,
+      });
+    }
+
+    // 2) Glowing 3D Floor Guide Arrow pointing cleanly toward the next Tutorial Doorway
+    const nextDir = roomNode.tutorialNextDir;
+    if (nextDir && roomNode.doors?.[nextDir]) {
+      const midC = Math.floor(this.cols / 2);
+      const midR = Math.floor(this.rows / 2);
+      let pos = { x: 0, z: 0 };
+      let rotY = 0;
+      let dirVec = { x: 0, z: -1 };
+      if (nextDir === 'N') {
+        pos = this.gridToWorld(midC, 2);
+        rotY = 0;
+        dirVec = { x: 0, z: -1 };
+      } else if (nextDir === 'S') {
+        pos = this.gridToWorld(midC, this.rows - 3);
+        rotY = Math.PI;
+        dirVec = { x: 0, z: 1 };
+      } else if (nextDir === 'E') {
+        pos = this.gridToWorld(this.cols - 3, midR);
+        rotY = -Math.PI / 2;
+        dirVec = { x: 1, z: 0 };
+      } else if (nextDir === 'W') {
+        pos = this.gridToWorld(2, midR);
+        rotY = Math.PI / 2;
+        dirVec = { x: -1, z: 0 };
+      }
+      const arrowMesh = createTutorialArrowMesh();
+      arrowMesh.position.set(pos.x, 0, pos.z);
+      arrowMesh.rotation.y = rotY;
+      arrowMesh.visible = this.cleared;
+      this.group.add(arrowMesh);
+      this.tutorialNextArrow = {
+        mesh: arrowMesh,
+        baseX: pos.x,
+        baseZ: pos.z,
+        dirX: dirVec.x,
+        dirZ: dirVec.z,
+      };
+    }
   }
 
   markRiskAltarUsed() {
@@ -1597,6 +1788,29 @@ export class DungeonRoom {
       if (cr.alive && cr.flashTimer > 0) {
         cr.flashTimer -= dt;
         cr.mesh.scale.setScalar(cr.flashTimer > 0 ? 1.07 : 1.0);
+      }
+    }
+    for (const ts of this.tutorialSigns) {
+      const ud = ts.mesh.userData;
+      if (ud.crystal) {
+        ud.crystal.rotation.y += dt * 2.4;
+        ud.crystal.position.y = 2.02 + Math.sin(time * 3.4 + ts.phase) * 0.12;
+      }
+      if (ud.ring) {
+        ud.ring.rotation.z += dt * 1.1;
+      }
+      if (ud.iconSprite) {
+        ud.iconSprite.position.y = 2.72 + Math.sin(time * 3.0 + ts.phase) * 0.14;
+      }
+    }
+    if (this.tutorialNextArrow) {
+      const ar = this.tutorialNextArrow;
+      ar.mesh.visible = this.cleared;
+      if (ar.mesh.visible) {
+        const slide = Math.sin(time * 4.5) * 0.36;
+        ar.mesh.position.set(ar.baseX + ar.dirX * slide, 0, ar.baseZ + ar.dirZ * slide);
+        const pulse = 0.72 + Math.sin(time * 6.0) * 0.24;
+        if (ar.mesh.userData.arrow) ar.mesh.userData.arrow.material.opacity = pulse;
       }
     }
   }

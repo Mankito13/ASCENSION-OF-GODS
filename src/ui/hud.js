@@ -349,14 +349,20 @@ export class HUDManager {
     this._syncStatuses(player);
     this._syncBlessings(player.blessings || []);
 
-    // Biome & Level / Tower Floor + Torment Pill
-    const biome = locBiome(getBiome(this.game.biomeIndex));
-    this.elBiomeName.textContent = biome.shortName;
-    if (this.game.runMode === RUN_MODES.TOWER) {
-      const cyc = this.game.towerCycle > 0 ? ` C${this.game.towerCycle + 1}` : '';
-      this.elRoomLabel.textContent = `🗼 ${en ? 'F' : 'P'}${this.game.towerFloor}${cyc}`;
+    // Biome & Level / Tower Floor / Tutorial Room + Torment Pill
+    if (this.game.runMode === RUN_MODES.TUTORIAL) {
+      this.elBiomeName.textContent = en ? '🎓 TUTORIAL' : '🎓 TUTORIAL';
+      const stepNum = Math.min(8, (dungeon?.roomNode?.distFromStart || 0) + 1);
+      this.elRoomLabel.textContent = en ? `Room ${stepNum}/8` : `Sala ${stepNum}/8`;
     } else {
-      this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
+      const biome = locBiome(getBiome(this.game.biomeIndex));
+      this.elBiomeName.textContent = biome.shortName;
+      if (this.game.runMode === RUN_MODES.TOWER) {
+        const cyc = this.game.towerCycle > 0 ? ` C${this.game.towerCycle + 1}` : '';
+        this.elRoomLabel.textContent = `🗼 ${en ? 'F' : 'P'}${this.game.towerFloor}${cyc}`;
+      } else {
+        this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
+      }
     }
 
     if (this.game.tormentLevel > 0) {

@@ -109,6 +109,14 @@ export const PORTAL_THEMES = {
     hexPrimary: 0xffe066,
     hexSecondary: 0xff9f1c,
   },
+  tutorial: {
+    icon: '🎓',
+    primary: '#ffe066',
+    secondary: '#4cc9f0',
+    glow: 'rgba(76, 201, 240, 0.66)',
+    hexPrimary: 0xffe066,
+    hexSecondary: 0x4cc9f0,
+  },
   default: {
     icon: '🌀',
     primary: '#63e6be',
@@ -122,6 +130,7 @@ export const PORTAL_THEMES = {
 export function getPortalTheme(variant = 'default', destBiomeId = null) {
   if (variant === 'victory') return PORTAL_THEMES.victory;
   if (variant === 'tier4') return PORTAL_THEMES.tier4;
+  if (variant === 'tutorial') return PORTAL_THEMES.tutorial;
   if (variant === 'tower') {
     const base = PORTAL_THEMES.tower;
     const b = destBiomeId ? PORTAL_THEMES[destBiomeId] : null;
