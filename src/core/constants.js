@@ -242,6 +242,13 @@ export const GOD_UNLOCK_CONFIG = {
   },
 };
 
+// Divine Trial Rune (Runa de Prueba Divina): ultra-rare chest drop allowing 1-run Lv.1 trial of any locked God
+export const TRIAL_RUNE_CONFIG = {
+  NORMAL_CHEST_SOLO_CHANCE: 0.01,        // 1% standalone prismatic treasure in normal chests
+  NORMAL_CHEST_ACCOMPANIED_CHANCE: 0.02, // 2% bonus alongside normal chest reward (3% total normal chest odds)
+  BOSS_CHEST_BONUS_CHANCE: 0.05,         // 5% bonus alongside guaranteed boss chest weapon
+};
+
 export const LEVELS_PER_BIOME = 3; // e.g. 1-1, 1-2 (exploration + Portal), 1-3 (exploration + Boss)
 export const TOTAL_BIOMES = 3;
 export const TIER4_BIOME_INDEX = 3; // Secret Tier 4 Biome (4-1, 4-2 Minibosses + 4-3 Final Boss)

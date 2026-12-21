@@ -192,7 +192,10 @@ begin
     return jsonb_build_object('ok', false, 'error_code', 'empty_code');
   end if;
 
-  select * into v_promo from public.promo_codes where code = v_code for update;
+  select * into v_promo
+  from public.promo_codes
+  where upper(regexp_replace(trim(code), '\s+', '', 'g')) = v_code
+  for update;
   if not found or not v_promo.active then
     return jsonb_build_object('ok', false, 'error_code', 'not_found');
   end if;
@@ -202,12 +205,12 @@ begin
   if v_promo.max_uses is not null and v_promo.used_count >= v_promo.max_uses then
     return jsonb_build_object('ok', false, 'error_code', 'max_uses_reached');
   end if;
-  if exists (select 1 from public.promo_redemptions where user_id = v_uid and code = v_code) then
+  if exists (select 1 from public.promo_redemptions where user_id = v_uid and code = v_promo.code) then
     return jsonb_build_object('ok', false, 'error_code', 'already_redeemed');
   end if;
 
-  insert into public.promo_redemptions (user_id, code) values (v_uid, v_code);
-  update public.promo_codes set used_count = used_count + 1 where code = v_code;
+  insert into public.promo_redemptions (user_id, code) values (v_uid, v_promo.code);
+  update public.promo_codes set used_count = used_count + 1 where code = v_promo.code;
 
   return jsonb_build_object(
     'ok', true,

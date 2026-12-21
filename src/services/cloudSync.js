@@ -719,9 +719,15 @@ export class CloudSyncService {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_code: code }),
       });
-      // If RPC is not installed yet (404), gracefully fall back to built-in codes
-      if (res.status === 404) return { handled: false };
-      if (!res.ok) return { handled: false };
+      if (res.status === 404) {
+        console.warn('[Promo] Supabase RPC `public.redeem_promo_code` not found (HTTP 404). Run supabase/schema.sql.');
+        return { handled: false, rpcMissing: true };
+      }
+      if (!res.ok) {
+        const msg = await this._formatSupabaseError(res, 'Promo code');
+        console.warn('[Promo] Remote promo lookup failed:', msg);
+        return { handled: false, remoteError: msg };
+      }
       const data = await res.json().catch(() => null);
       if (!data) return { handled: false };
       if (data.ok) {
@@ -738,6 +744,9 @@ export class CloudSyncService {
         return { handled: false };
       }
       const errMap = {
+        unauthenticated: en
+          ? 'Sign in to your Cloud Account to redeem community promo codes.'
+          : 'Inicia sesión en tu Cuenta en la nube para canjear códigos promocionales.',
         already_redeemed: en
           ? `Code "${code}" has already been redeemed on this account.`
           : `El código "${code}" ya fue canjeado en esta cuenta.`,
@@ -751,7 +760,8 @@ export class CloudSyncService {
         ok: false,
         error: errMap[data.error_code] || (en ? `Invalid code "${code}".` : `Código "${code}" inválido.`),
       };
-    } catch {
+    } catch (err) {
+      console.warn('[Promo] Remote promo exception:', err?.message || err);
       return { handled: false };
     }
   }

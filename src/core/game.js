@@ -18,6 +18,7 @@ import {
   TIER4_BIOME_INDEX,
   ROOM_TYPES,
   OPPOSITE_DIR,
+  TRIAL_RUNE_CONFIG,
 } from './constants.js';
 import { clamp, damp, dist2D, randInt } from './math.js';
 import { SaveManager } from './storage.js';
@@ -131,6 +132,9 @@ export class GameEngine {
     // Playable 3D Pantheon Lobby State (Option A: Panoramic Overview -> Click God -> Roaming)
     this.lobbyPhase = 'overview'; // 'overview' | 'roaming' | 'cinematic'
     this.lobbyInspectedGodId = null;
+    this.lobbyTrialGodId = null; // Locked God activated in Lobby via spending 1 Divine Trial Rune (Option B)
+    this.activeRunIsTrial = false; // True while current run is using a Lv.1 Trial God
+    this.activeRunTrialGodId = null;
     this.lobbyPrayerUsed = false; // Resets strictly upon launching a run (1 free prayer per run!)
     this.runDiscoveredWeapons = new Set(); // Ensures each weapon counts at most +1 per run in the Codex
     this.forgeCinematic = null;
@@ -672,6 +676,9 @@ export class GameEngine {
     this.lobby.group.visible = true;
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
+    this.lobbyTrialGodId = null;
+    this.activeRunIsTrial = false;
+    this.activeRunTrialGodId = null;
     this.forgeCinematic = null;
     this.awakenCinematic = null;
     this.lobby.focusedGodId = null;
@@ -766,17 +773,29 @@ export class GameEngine {
   }
 
   startNewRun(modeOverride = null) {
-    const godId = this.save.data.selectedGod;
-    if (!this.save.isGodUnlocked(godId)) {
+    // Anti-exploit: never allow free restart while already inside a Divine Trial Run!
+    if (this.activeRunIsTrial) {
+      this.sound.playTrapWarning();
+      return false;
+    }
+
+    const fromLobby = this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL;
+    const isTrialLaunch = Boolean(
+      fromLobby &&
+        this.lobbyPhase === 'roaming' &&
+        this.lobbyTrialGodId &&
+        this.player.godId === this.lobbyTrialGodId &&
+        !this.save.isGodUnlocked(this.lobbyTrialGodId)
+    );
+
+    const godId = isTrialLaunch ? this.lobbyTrialGodId : this.save.data.selectedGod;
+    if (!isTrialLaunch && !this.save.isGodUnlocked(godId)) {
       this.sound.playUiClick();
       return false;
     }
 
     // Preserve any Prayer Statue or Shooting Gallery Merchant weapon equipped in the Lobby before cleaning up!
-    const fromLobbyRoaming =
-      (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) &&
-      this.lobbyPhase === 'roaming' &&
-      this.player.godId === godId;
+    const fromLobbyRoaming = fromLobby && this.lobbyPhase === 'roaming' && this.player.godId === godId;
     const carriedWeapons = fromLobbyRoaming
       ? this.player.weapons.map((w) => (w ? { ...w } : null))
       : null;
@@ -791,6 +810,11 @@ export class GameEngine {
     this.lobbyPrayerUsed = false; // Launching a run recharges the 1x free Prayer for next visit!
     this.forgeCinematic = null;
     this.awakenCinematic = null;
+
+    // Transition Lobby Trial Pass into the active 1-run Trial (cannot be reused after this run!)
+    this.activeRunIsTrial = isTrialLaunch;
+    this.activeRunTrialGodId = isTrialLaunch ? godId : null;
+    this.lobbyTrialGodId = null;
 
     const canEndgame = this.save.hasAnyAscendedGod();
     if (modeOverride && (modeOverride === RUN_MODES.CAMPAIGN || (modeOverride === RUN_MODES.TOWER && canEndgame))) {
@@ -829,7 +853,9 @@ export class GameEngine {
     this.newlyUnlockedTier4 = false;
     this.newlyUnlockedAlchemion = false;
 
-    const prog = this.save.getGodProgress(godId);
+    const prog = isTrialLaunch
+      ? { level: 1, weaponUpgraded: false, ascended: false }
+      : this.save.getGodProgress(godId);
 
     // Dynamically roll 1 biome per Floor Tier (2x2x2 = 8 possible routes per run!)
     this.runBiomeIds = rollRunBiomes();
@@ -1882,8 +1908,15 @@ export class GameEngine {
     else this.sound.playDefeat();
     this.sound.setMusicMode('sanctuary');
 
+    const wasTrialRun = Boolean(this.activeRunIsTrial);
+    const trialGodId = this.activeRunTrialGodId;
+    this.activeRunIsTrial = false;
+    this.activeRunTrialGodId = null;
+
     this.screens.showEndgame({
       victory,
+      wasTrialRun,
+      trialGodId,
       tier4Victory: Boolean(victory && this.tier4Victory),
       enteredTier4: Boolean(this.enteredTier4),
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
@@ -1905,6 +1938,32 @@ export class GameEngine {
     });
   }
 
+  _grantTrialRuneFromChest(chest, accompanied = false) {
+    const total = this.save.addTrialRunes(1);
+    const en = isEnglish();
+    this.combat.spawnShockwave(chest.x, chest.z, 3.2, 0x38d9f5, 0.52);
+    this.combat.spawnParticles(chest.x, 1.25, chest.z, 0x38d9f5, 22, 6.8, 1.35);
+    this.combat.spawnParticles(chest.x, 1.35, chest.z, 0xffe066, 14, 5.8, 1.15);
+    this.sound.playUpgrade();
+    this.spawnFloatingText(
+      chest.x,
+      2.55,
+      chest.z,
+      en ? '🎟️ +1 TRIAL RUNE!' : '🎟️ ¡+1 RUNA DE PRUEBA!',
+      'crit'
+    );
+    this.showAnnouncement(
+      en
+        ? accompanied
+          ? `🎟️ BONUS TREASURE! +1 DIVINE TRIAL RUNE (Total: ${total})`
+          : `🎟️ RARE FIND! +1 DIVINE TRIAL RUNE (Total: ${total})`
+        : accompanied
+        ? `🎟️ ¡TESORO BONUS! +1 RUNA DE PRUEBA DIVINA (Total: ${total})`
+        : `🎟️ ¡HALLAZGO MÍTICO! +1 RUNA DE PRUEBA DIVINA (Total: ${total})`,
+      3.0
+    );
+  }
+
   // ==================== CHEST LOOT (RANDOM NORMAL CHESTS vs GUARANTEED BOSS WEAPON) ====================
   _openChest(chest) {
     chest.opened = true;
@@ -1917,11 +1976,21 @@ export class GameEngine {
 
     const equippedIds = this.player.weapons.filter(Boolean).map((w) => w.id);
 
-    // Boss Chest: 100% GUARANTEES a higher-tier weapon, dropped right toward the player so the summary card opens immediately!
+    // Boss Chest: 100% GUARANTEES a higher-tier weapon + 5% rare bonus chance for an accompanying Divine Trial Rune!
     if (chest.isBossChest) {
       const weapon = rollChestWeapon(Math.min(2, this.biomeIndex + 1), equippedIds, this.save);
       this.dropWeaponOnFloor(weapon, chest.x, chest.z, true);
-      this.showAnnouncement(`✦ ¡ARMA DE JEFE EN EL SUELO: ${weapon.name.toUpperCase()}!`, 2.0);
+      if (Math.random() < TRIAL_RUNE_CONFIG.BOSS_CHEST_BONUS_CHANCE) {
+        this._grantTrialRuneFromChest(chest, true);
+      } else {
+        this.showAnnouncement(`✦ ¡ARMA DE JEFE EN EL SUELO: ${weapon.name.toUpperCase()}!`, 2.0);
+      }
+      return;
+    }
+
+    // Normal Chest: 1% standalone Divine Trial Rune OR 99% normal reward (+2% unconditional accompanied Trial Rune = 3% total!)
+    if (Math.random() < TRIAL_RUNE_CONFIG.NORMAL_CHEST_SOLO_CHANCE) {
+      this._grantTrialRuneFromChest(chest, false);
       return;
     }
 
@@ -1944,6 +2013,14 @@ export class GameEngine {
       for (let i = 0; i < 4; i++) this.combat.spawnPickup(chest.x, chest.z, 'mana', randInt(5, 9));
       for (let i = 0; i < 3; i++) this.combat.spawnPickup(chest.x, chest.z, 'gold', randInt(5, 8));
       this.spawnFloatingText(chest.x, 2.0, chest.z, '¡Tesoro Arcano!', 'gold');
+    }
+
+    // Accompanied Trial Rune bonus roll (0.02 / 0.99 => exact 2.00% unconditional accompanied + 1.00% solo = 3.00% total)
+    const accompaniedOdds =
+      TRIAL_RUNE_CONFIG.NORMAL_CHEST_ACCOMPANIED_CHANCE /
+      Math.max(0.01, 1 - TRIAL_RUNE_CONFIG.NORMAL_CHEST_SOLO_CHANCE);
+    if (Math.random() < accompaniedOdds) {
+      this._grantTrialRuneFromChest(chest, true);
     }
   }
 
@@ -3172,6 +3249,73 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * Option B Divine Trial Rune activation: spends 1 Trial Rune immediately to play a locked God at Lv.1
+   * (base starter weapon, non-ascended) for 1 full incursion (normal Revive supported).
+   */
+  activateTrialGodInLobby(godId) {
+    if (!godId || !GODS_DATA[godId] || this.save.isGodUnlocked(godId)) return false;
+
+    const alreadyArmed = this.lobbyTrialGodId === godId;
+    const alreadyControllingSame =
+      alreadyArmed && this.lobbyPhase === 'roaming' && this.player.godId === godId;
+
+    if (!alreadyArmed) {
+      if (!this.save.spendTrialRune()) {
+        this.sound.playTrapWarning();
+        return false;
+      }
+      this.lobbyTrialGodId = godId;
+    }
+
+    // Discard any previous God's starter weapon; keep only Prayer/Merchant lobby weapons
+    let carryExtraWeapon = null;
+    if (!alreadyControllingSame && this.player.weapons) {
+      for (const w of this.player.weapons) {
+        if (w && (w._lobbyAcquired || (this.lobbyPrayerUsed && !this._isStarterWeapon(w)))) {
+          carryExtraWeapon = { ...w };
+          break;
+        }
+      }
+    }
+
+    this.lobbyInspectedGodId = null;
+    this.lobby.focusedGodId = null;
+
+    if (!alreadyControllingSame) {
+      this.combat.clearAll();
+      this.lobby.clearStarterGroundWeapons();
+      const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
+      // Strictly Level 1, base starter weapon, NOT ascended!
+      this.player.initForRun(godId, 1, false, { x: spot.x, z: spot.z }, false);
+      if (carryExtraWeapon) {
+        this.player.weapons[1] = carryExtraWeapon;
+      }
+      this.player.activeSlot = 0;
+      this.player._refreshWeaponVisual();
+      this.lobby.syncAllGods(this.save, godId);
+      this.lobby.syncAllPets(this.save);
+      this.syncActivePetCompanion(spot.x, spot.z);
+      this.combat.spawnShockwave(spot.x, spot.z, 3.0, 0x38d9f5, 0.48);
+      this.combat.spawnParticles(spot.x, 1.2, spot.z, 0x38d9f5, 22, 6.4, 1.25);
+      this.combat.spawnParticles(spot.x, 1.2, spot.z, 0xffe066, 12, 5.2, 1.0);
+      this.sound.playUpgrade();
+      const en = isEnglish();
+      this.showAnnouncement(
+        en
+          ? `🎟️ TRIAL MODE: ${GODS_DATA[godId].name} (LV.1) · ENTER THE PORTAL FOR 1 INCURSION!`
+          : `🎟️ MODO PRUEBA: ${GODS_DATA[godId].name} (NV.1) · ¡CRUZA EL PORTAL PARA 1 INCURSIÓN!`,
+        3.0
+      );
+    }
+
+    this.lobbyPhase = 'roaming';
+    this.input.resetAll();
+    this.screens.renderLobby();
+    this.hud.update(0, this.player, this.lobby, [], null, null, this.getCombatSettings().label, 0, 0, 0, null);
+    return true;
+  }
+
   upgradeGodInLobby(godId) {
     if (!this.save.upgradeGod(godId)) return false;
     this.sound.playUpgrade();
@@ -3382,6 +3526,10 @@ export class GameEngine {
   // ==================== SUPREME FORGER ANVIL + SKY LIGHTNING EVOLUTION CINEMATIC ====================
   triggerForgerEvolution(kind = 'weapon') {
     const godId = this.player.godId || this.save.data.selectedGod;
+    if (!this.save.isGodUnlocked(godId)) {
+      this.sound.playTrapWarning();
+      return false;
+    }
     const ok = kind === 'ascend' ? this.save.ascendGod(godId) : this.save.forgeWeapon(godId);
     if (!ok) {
       this.sound.playTrapWarning();

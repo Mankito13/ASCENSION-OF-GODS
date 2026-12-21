@@ -210,6 +210,11 @@ export const EN_STRINGS = {
     resume: 'Resume [Esc]',
     restartRun: 'Restart Incursion',
     backLobby: 'Back to Grand Hall',
+    diffPedestalHint: 'Change at Hall Pedestal',
+    blessingsTitle: '✨ Active Blessings',
+    blessingsTapHint: 'Tap any blessing to read its effect',
+    blessingsEmpty: 'No blessings acquired in this incursion yet.',
+    trialNoRestartHint: '🎟️ Trial Mode cannot freely restart the incursion.',
   },
   modals: {
     chestEyebrow: '✦ PANTHEON CHEST ✦',

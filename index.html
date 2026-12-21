@@ -285,6 +285,10 @@
             <span id="lobby-essence">0</span>
             <span class="essence-label" data-i18n="common.essence">ESENCIA</span>
           </div>
+          <div id="lobby-trial-runes-pill" class="trial-rune-pill" title="Runas de Prueba Divina (prueba dioses bloqueados por 1 incursión)">
+            <span class="trial-rune-icon">🎟️</span>
+            <span id="lobby-trial-runes">0</span>
+          </div>
           <button id="btn-lobby-settings" class="btn btn-square" title="Ajustes de gráficos, controles y audio">⚙</button>
           <button id="btn-lobby-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
         </div>
@@ -358,9 +362,15 @@
           </div>
         </div>
 
-        <button id="btn-lobby-select-god" class="btn btn-primary btn-launch lobby-full-btn">
-          <span id="lobby-select-god-label">⚔ ELEGIR DIOS Y CAMINAR</span>
-        </button>
+        <div class="lobby-panel-cta-bar">
+          <button id="btn-lobby-trial-god" class="btn btn-trial-rune lobby-full-btn hidden" type="button">
+            <span id="lobby-trial-god-text">🎟️ Probar por 1 Incursión (Nv.1)</span>
+            <span id="lobby-trial-god-count" class="cost-chip">🎟️ 0</span>
+          </button>
+          <button id="btn-lobby-select-god" class="btn btn-primary btn-launch lobby-full-btn">
+            <span id="lobby-select-god-label">⚔ ELEGIR DIOS Y CAMINAR</span>
+          </button>
+        </div>
       </aside>
 
       <!-- Panoramic Overview Bottom Roster Bar (hidden once walking in the Hall) -->
@@ -625,10 +635,7 @@
           </div>
           <div class="setting-row">
             <span data-i18n="pause.difficulty">Dificultad</span>
-            <div class="difficulty-toggle small">
-              <button id="pause-diff-normal" class="diff-btn" data-diff="normal" data-i18n="common.normal">Normal</button>
-              <button id="pause-diff-hard" class="diff-btn" data-diff="hard" data-i18n="common.hard">Difícil</button>
-            </div>
+            <span id="pause-diff-readonly" class="pause-diff-readonly" title="Solo se puede cambiar desde el Pedestal de Dificultad en el Gran Salón">NORMAL</span>
           </div>
           <div class="setting-row">
             <span data-i18n="pause.controls">Controles</span>
@@ -647,6 +654,19 @@
             <button id="pause-fps-toggle" class="fps-toggle-btn" type="button">OFF</button>
           </div>
         </div>
+
+        <!-- Active Run Blessings Reader (click/tap any blessing to read full effect!) -->
+        <div id="pause-blessings-section" class="pause-blessings-section hidden">
+          <div class="pause-blessings-head">
+            <span data-i18n="pause.blessingsTitle">✨ Bendiciones Activas</span>
+            <span id="pause-blessings-count" class="pause-blessings-count">0</span>
+          </div>
+          <div id="pause-blessings-list" class="pause-blessings-list"></div>
+          <div id="pause-blessing-detail" class="pause-blessing-detail hidden"></div>
+        </div>
+
+        <div id="pause-trial-note" class="pause-trial-note hidden" data-i18n="pause.trialNoRestartHint">🎟️ En Modo Prueba no puedes reiniciar gratis la incursión.</div>
+
         <div class="pause-actions">
           <button id="btn-pause-resume" class="btn btn-primary">Continuar [Esc]</button>
           <button id="btn-pause-restart" class="btn btn-secondary" data-i18n="pause.restartRun">Reiniciar Incursión</button>

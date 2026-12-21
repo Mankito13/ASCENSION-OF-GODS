@@ -191,6 +191,11 @@ export class ScreenManager {
       const godId = this.game.lobbyInspectedGodId;
       if (!godId) return;
       if (!this.game.save.isGodUnlocked(godId)) {
+        if (this.game.lobbyTrialGodId === godId) {
+          this.game.sound.playUpgrade();
+          this.game.activateTrialGodInLobby(godId);
+          return;
+        }
         if (this.game.save.canUnlockGod(godId)) {
           this.game.unlockGodInLobby(godId);
         } else {
@@ -200,6 +205,11 @@ export class ScreenManager {
       }
       this.game.sound.playUpgrade();
       this.game.confirmLobbyGodSelection(godId);
+    });
+    document.getElementById('btn-lobby-trial-god')?.addEventListener('click', () => {
+      const godId = this.game.lobbyInspectedGodId;
+      if (!godId || this.game.save.isGodUnlocked(godId)) return;
+      this.game.activateTrialGodInLobby(godId);
     });
     document.getElementById('btn-sanctuary-unlock-god')?.addEventListener('click', () => {
       const godId = this.game.save.data.selectedGod;
@@ -812,7 +822,7 @@ export class ScreenManager {
     this.syncStoreBadge();
     this.syncPauseSettings();
     if (this.game.state === GAME_STATES.PAUSED || this.game.settingsOverlayOpen) {
-      this._setPauseModalMode(this._pauseSettingsOnly);
+      this._setPauseModalMode(this._pauseSettingsOnly, false);
     }
     if (this.game.state === GAME_STATES.SANCTUARY) this.renderSanctuary();
     if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
@@ -905,16 +915,83 @@ export class ScreenManager {
     }
   }
 
-  _setPauseModalMode(settingsOnly = false) {
+  _setPauseModalMode(settingsOnly = false, resetSelection = true) {
     this._pauseSettingsOnly = Boolean(settingsOnly);
+    const isTrial = !settingsOnly && Boolean(this.game.activeRunIsTrial);
     const titleEl = document.getElementById('pause-modal-title');
     const resumeBtn = document.getElementById('btn-pause-resume');
     const restartBtn = document.getElementById('btn-pause-restart');
     const lobbyBtn = document.getElementById('btn-pause-sanctuary');
+    const blessingsSec = document.getElementById('pause-blessings-section');
+    const trialNote = document.getElementById('pause-trial-note');
     if (titleEl) titleEl.textContent = settingsOnly ? t('pause.titleSettings') : t('pause.titlePause');
     if (resumeBtn) resumeBtn.textContent = settingsOnly ? t('common.closeEsc') : t('pause.resume');
-    if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly);
+    if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly || isTrial);
     if (lobbyBtn) lobbyBtn.classList.toggle('hidden', settingsOnly);
+    if (trialNote) trialNote.classList.toggle('hidden', !isTrial);
+    if (blessingsSec) {
+      blessingsSec.classList.toggle('hidden', settingsOnly);
+      if (!settingsOnly) {
+        if (resetSelection) this._selectedPauseBlessingId = null;
+        this.renderPauseBlessings();
+      }
+    }
+  }
+
+  renderPauseBlessings() {
+    const listEl = document.getElementById('pause-blessings-list');
+    const countEl = document.getElementById('pause-blessings-count');
+    const detailEl = document.getElementById('pause-blessing-detail');
+    if (!listEl || !detailEl) return;
+
+    const blessings = this.game.player?.blessings || [];
+    const en = isEnglish();
+    const phoenixUsed = Boolean(this.game.player?.phoenixUsed);
+    if (countEl) countEl.textContent = `${blessings.length}`;
+
+    if (blessings.length === 0) {
+      listEl.innerHTML = `<span class="pause-blessings-empty">${t('pause.blessingsEmpty')}</span>`;
+      detailEl.classList.add('hidden');
+      detailEl.innerHTML = '';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    for (const rawB of blessings) {
+      const b = locBlessing(rawB);
+      const isUsed = b.id === 'phoenix_aegis' && phoenixUsed;
+      const isSelected = this._selectedPauseBlessingId === b.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `pause-blessing-chip rarity-${b.rarity || 'common'}${isUsed ? ' used' : ''}${isSelected ? ' active' : ''}`;
+      chip.innerHTML = `<span>${b.icon}</span><span>${b.name}</span>`;
+      chip.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this._selectedPauseBlessingId = this._selectedPauseBlessingId === b.id ? null : b.id;
+        this.renderPauseBlessings();
+      });
+      listEl.appendChild(chip);
+    }
+
+    const activeRaw = blessings.find((item) => item.id === this._selectedPauseBlessingId);
+    if (!activeRaw) {
+      detailEl.classList.remove('hidden');
+      detailEl.innerHTML = `<p class="pause-blessing-detail-desc" style="opacity:0.78">${t('pause.blessingsTapHint')}</p>`;
+      return;
+    }
+
+    const b = locBlessing(activeRaw);
+    const rInfo = locRarity(b.rarity || 'common');
+    const isUsed = b.id === 'phoenix_aegis' && phoenixUsed;
+    const statusTag = isUsed ? (en ? ' · (Used)' : ' · (Usado)') : '';
+    detailEl.classList.remove('hidden');
+    detailEl.innerHTML = `
+      <div class="pause-blessing-detail-head">
+        <span class="pause-blessing-detail-name">${b.icon} ${b.name}${statusTag}</span>
+        <span class="pause-blessing-detail-rarity" style="color:${rInfo.color};border:1px solid ${rInfo.color}">${rInfo.label}</span>
+      </div>
+      <p class="pause-blessing-detail-desc">${b.desc}</p>
+    `;
   }
 
   openSettingsOverlay() {
@@ -942,6 +1019,15 @@ export class ScreenManager {
     document.querySelectorAll('.diff-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === diff);
     });
+    const pauseDiffEl = document.getElementById('pause-diff-readonly');
+    if (pauseDiffEl) {
+      const tormentLv = this.game.save.hasAnyAscendedGod() ? (this.game.save.data.tormentLevel || 0) : 0;
+      const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
+      const diffTxt = diff === 'hard' ? t('common.hardUpper') : t('common.normalUpper');
+      pauseDiffEl.textContent = tormentLv > 0 ? `${diffTxt} · T-${tDef.roman}` : diffTxt;
+      pauseDiffEl.className = `pause-diff-readonly ${tormentLv > 0 ? 'torment' : diff === 'hard' ? 'hard' : ''}`;
+      pauseDiffEl.title = t('pause.diffPedestalHint');
+    }
     if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
       this.renderLobby();
       if (this.activeLobbyModal === 'difficulty') this.renderDifficultyModal();
@@ -1017,6 +1103,9 @@ export class ScreenManager {
     this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
     this.syncShowFpsUI(Boolean(s.showFps));
     this.syncGamepadUI(Boolean(this.game.input?.gamepad?.connected), this.game.input?.gamepad?.id || '');
+    if (!this._pauseSettingsOnly && this.game.state === GAME_STATES.PAUSED) {
+      this.renderPauseBlessings();
+    }
   }
 
   // ==================== SANCTUARY RENDERER ====================
@@ -1565,6 +1654,8 @@ export class ScreenManager {
     this._lastEndgamePayload = payload;
     const {
       victory,
+      wasTrialRun = false,
+      trialGodId = null,
       tier4Victory = false,
       enteredTier4 = false,
       newlyUnlockedTier4 = false,
@@ -1657,6 +1748,14 @@ export class ScreenManager {
     const unlockBanner = document.getElementById('endgame-unlock-banner');
     if (unlockBanner) {
       const unlockMsgs = [];
+      if (wasTrialRun) {
+        const tgName = (trialGodId && GODS_DATA[trialGodId]?.name) || godName;
+        unlockMsgs.push(
+          en
+            ? `🎟️ <strong>DIVINE TRIAL COMPLETED</strong> — Awaken <strong>${tgName}</strong> permanently in the Pantheon Hall to keep & upgrade them!`
+            : `🎟️ <strong>PRUEBA DIVINA FINALIZADA</strong> — ¡Despierta a <strong>${tgName}</strong> permanentemente en el Salón del Panteón para conservarlo y mejorarlo!`
+        );
+      }
       const listedGodIds = new Set();
       for (const item of newlyReadyGods || []) {
         const gDef = GODS_DATA[item.godId];
@@ -1763,6 +1862,8 @@ export class ScreenManager {
     }
 
     document.getElementById('endgame-essence').textContent = `+${Math.floor(essenceEarned)} ◈`;
+    const retryBtn = document.getElementById('btn-endgame-retry');
+    if (retryBtn) retryBtn.classList.toggle('hidden', Boolean(wasTrialRun));
     this.syncEndgameAdButton();
 
     this.game.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.DEFEAT);
@@ -1777,6 +1878,14 @@ export class ScreenManager {
 
     const essEl = document.getElementById('lobby-essence');
     if (essEl) essEl.textContent = `${save.data.essence}`;
+    const trialEl = document.getElementById('lobby-trial-runes');
+    if (trialEl) trialEl.textContent = `${save.getTrialRunes()}`;
+    const trialPill = document.getElementById('lobby-trial-runes-pill');
+    if (trialPill) {
+      trialPill.title = en
+        ? 'Divine Trial Runes (try locked Gods at Lv.1 for 1 full incursion)'
+        : 'Runas de Prueba Divina (prueba dioses bloqueados a Nv.1 durante 1 incursión)';
+    }
 
     // Difficulty & Torment status badge in top bar
     const diff = save.data.difficulty || 'normal';
@@ -1836,6 +1945,7 @@ export class ScreenManager {
         const god = GODS_DATA[id];
         const prog = save.getGodProgress(id);
         const unlocked = save.isGodUnlocked(id);
+        const isArmedTrial = !unlocked && this.game.lobbyTrialGodId === id;
         const canBuyNow = !unlocked && save.canUnlockGod(id);
         const btn = document.createElement('button');
         btn.className = `god-tab-btn ${id === this.game.lobbyInspectedGodId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'} ${canBuyNow ? 'ready-to-buy' : ''}`;
@@ -1843,7 +1953,7 @@ export class ScreenManager {
         const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
         btn.innerHTML = `
           <span class="god-tab-dot" style="background:${god.accentColor}"></span>
-          <span class="god-tab-name">${unlocked ? god.name : canBuyNow ? `⚡ ${god.name}` : `🔒 ${god.name}`}</span>
+          <span class="god-tab-name">${unlocked ? god.name : isArmedTrial ? `🎟️ ${god.name}` : canBuyNow ? `⚡ ${god.name}` : `🔒 ${god.name}`}</span>
           ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">${lvPrefix}${prog.level}${badgeMark}</span>` : ''}
         `;
         btn.addEventListener('click', () => {
@@ -1981,6 +2091,30 @@ export class ScreenManager {
             `<li class="lock-req-item ${s.done ? 'done' : ''}"><span class="lock-req-icon">${s.done ? '✓' : '○'}</span><span>${s.label}</span></li>`
         )
         .join('');
+
+      // Divine Trial Rune button (Option B: consumes 1 Rune immediately for 1 full Lv.1 incursion!)
+      const btnTrial = document.getElementById('btn-lobby-trial-god');
+      const trialTxt = document.getElementById('lobby-trial-god-text');
+      const trialCnt = document.getElementById('lobby-trial-god-count');
+      const runesCount = save.getTrialRunes();
+      const isArmedTrial = this.game.lobbyTrialGodId === godId;
+      if (btnTrial && trialTxt && trialCnt) {
+        btnTrial.classList.remove('hidden');
+        if (isArmedTrial) {
+          btnTrial.disabled = false;
+          trialTxt.textContent = en ? `⚔ Walk in Trial Mode (${cfg.name} Lv.1)` : `⚔ Caminar en Prueba (${cfg.name} Nv.1)`;
+          trialCnt.textContent = en ? 'ACTIVE' : 'ACTIVA';
+        } else if (runesCount > 0) {
+          btnTrial.disabled = false;
+          trialTxt.textContent = en ? '🎟️ Try for 1 Incursion (Lv.1)' : '🎟️ Probar por 1 Incursión (Nv.1)';
+          trialCnt.textContent = `🎟️ ${runesCount}`;
+        } else {
+          btnTrial.disabled = true;
+          trialTxt.textContent = en ? '🎟️ Requires 1 Trial Rune (Chests)' : '🎟️ Requiere 1 Runa de Prueba (Cofres)';
+          trialCnt.textContent = '🎟️ 0';
+        }
+      }
+
       const btnDirectBuy = document.getElementById('btn-lobby-direct-buy-god');
       const directProd = this.game.platform.storeSupported() ? getGodDirectProduct(godId) : null;
       if (btnDirectBuy && directProd) {
@@ -2000,6 +2134,8 @@ export class ScreenManager {
       }
       lockPanel.classList.remove('hidden');
     } else {
+      const btnTrial = document.getElementById('btn-lobby-trial-god');
+      if (btnTrial) btnTrial.classList.add('hidden');
       const btnDirectBuy = document.getElementById('btn-lobby-direct-buy-god');
       if (btnDirectBuy) btnDirectBuy.classList.add('hidden');
       lockPanel.classList.add('hidden');
@@ -2053,9 +2189,17 @@ export class ScreenManager {
     // Select / Walk / Switch / Awaken CTA
     const selBtn = document.getElementById('btn-lobby-select-god');
     const selLabel = document.getElementById('lobby-select-god-label');
-    selBtn.classList.toggle('btn-awaken', !isUnlocked && unlockSt.canPurchase);
+    const isArmedTrial = !isUnlocked && this.game.lobbyTrialGodId === godId;
+    selBtn.classList.toggle('btn-awaken', !isUnlocked && !isArmedTrial && unlockSt.canPurchase);
     if (!isUnlocked) {
-      if (unlockSt.canPurchase) {
+      if (isArmedTrial) {
+        selBtn.disabled = false;
+        selLabel.textContent = isCurrentActive
+          ? t('lobby.ctaContinue')
+          : en
+          ? `🎟️ CONTINUE TRIAL (${cfg.name} LV.1)`
+          : `🎟️ CONTINUAR PRUEBA (${cfg.name} NV.1)`;
+      } else if (unlockSt.canPurchase) {
         selBtn.disabled = false;
         selLabel.textContent = t('lobby.ctaAwaken', { name: cfg.name, cost: unlockSt.cost });
       } else if (unlockSt.taskMet) {
@@ -2115,18 +2259,23 @@ export class ScreenManager {
     const en = isEnglish();
     const save = this.game.save;
     const godId = this.game.player.godId || save.data.selectedGod;
-    const prog = save.getGodProgress(godId);
+    const isTrialGod = !save.isGodUnlocked(godId);
+    const prog = isTrialGod ? { level: 1, weaponUpgraded: false, ascended: false } : save.getGodProgress(godId);
     const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
     const lGod = locGod(godId) || cfg;
     const baseW = locWeapon(getStarterWeapon(godId, false));
     const upgW = locWeapon(getStarterWeapon(godId, true));
 
-    document.getElementById('forger-god-summary').innerHTML = t('modals.forgerSummary', {
-      name: cfg.name,
-      role: lGod.role,
-      lv: prog.level,
-      ess: save.data.essence,
-    });
+    document.getElementById('forger-god-summary').innerHTML = isTrialGod
+      ? en
+        ? `<strong>🎟️ ${cfg.name} (Trial Mode · Lv.1)</strong> — Awaken permanently in the Grand Hall to forge their Weapon & Supreme Form.`
+        : `<strong>🎟️ ${cfg.name} (Modo Prueba · Nv.1)</strong> — Despiértalo permanentemente en el Gran Salón para forjar su Arma y Forma Suprema.`
+      : t('modals.forgerSummary', {
+          name: cfg.name,
+          role: lGod.role,
+          lv: prog.level,
+          ess: save.data.essence,
+        });
 
     // Track 1: Weapon Lv.5 Evolution
     const cardW = document.getElementById('forger-card-weapon');
@@ -2138,7 +2287,13 @@ export class ScreenManager {
     if (costW) costW.textContent = prog.weaponUpgraded ? '✓' : `◈ ${UPGRADE_COSTS.WEAPON_FORGE}`;
     descW.textContent = `${baseW.name} → ${upgW.name} (${upgW.manaCost} ✦): ${upgW.specialEffect}`;
 
-    if (prog.weaponUpgraded) {
+    if (isTrialGod) {
+      cardW.className = 'forger-track-card';
+      stW.className = 'forger-status-pill';
+      stW.textContent = en ? '🎟️ Trial Mode' : '🎟️ Modo Prueba';
+      txtW.textContent = en ? 'Unlock God Permanently' : 'Desbloquea al Dios primero';
+      btnW.disabled = true;
+    } else if (prog.weaponUpgraded) {
       cardW.className = 'forger-track-card done';
       stW.className = 'forger-status-pill done';
       stW.textContent = t('modals.forgerWeaponDone');
@@ -2172,7 +2327,13 @@ export class ScreenManager {
       ? 'Supreme divine armor with rotating crown/halo and empowered stats.'
       : 'Armadura divina suprema con corona/halo giratorio y estadísticas potenciadas.';
 
-    if (prog.ascended) {
+    if (isTrialGod) {
+      cardA.className = 'forger-track-card';
+      stA.className = 'forger-status-pill';
+      stA.textContent = en ? '🎟️ Trial Mode' : '🎟️ Modo Prueba';
+      txtA.textContent = en ? 'Unlock God Permanently' : 'Desbloquea al Dios primero';
+      btnA.disabled = true;
+    } else if (prog.ascended) {
       cardA.className = 'forger-track-card done';
       stA.className = 'forger-status-pill done';
       stA.textContent = t('modals.forgerAscendDone');

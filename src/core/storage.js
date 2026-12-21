@@ -18,6 +18,7 @@ const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
 const DEFAULT_SAVE = {
   essence: 160, // Starter essence for early testing / Prayer Statue unlock
+  trialRunes: 0, // Rare Divine Trial Runes (unlock 1-run Lv.1 trial of any locked God)
   selectedGod: 'aurelius',
   selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito'
   difficulty: 'normal',
@@ -173,6 +174,9 @@ export class SaveManager {
     }
 
     if (typeof parsed.essence === 'number') merged.essence = Math.max(0, Math.floor(parsed.essence));
+    if (typeof parsed.trialRunes === 'number') {
+      merged.trialRunes = Math.max(0, Math.floor(parsed.trialRunes));
+    }
     if (parsed.selectedGod && merged.gods[parsed.selectedGod]) merged.selectedGod = parsed.selectedGod;
     if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') merged.difficulty = parsed.difficulty;
     if (parsed.settings) {
@@ -616,6 +620,26 @@ export class SaveManager {
 
   getUnlockedGodCount() {
     return GOD_IDS.filter((id) => this.isGodUnlocked(id)).length;
+  }
+
+  getTrialRunes() {
+    return Math.max(0, Math.floor(Number(this.data.trialRunes) || 0));
+  }
+
+  addTrialRunes(amount = 1) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (n <= 0) return this.getTrialRunes();
+    this.data.trialRunes = this.getTrialRunes() + n;
+    this.save();
+    return this.data.trialRunes;
+  }
+
+  spendTrialRune() {
+    const cur = this.getTrialRunes();
+    if (cur < 1) return false;
+    this.data.trialRunes = cur - 1;
+    this.save();
+    return true;
   }
 
   /**

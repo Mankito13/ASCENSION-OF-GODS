@@ -428,8 +428,11 @@ export class StoreService {
     }
 
     // 1) Try live Supabase promo_codes RPC when signed in & online (supports codes created in /admin/!)
-    if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount() && platformService.isOnline()) {
-      const remote = await this.cloud.redeemRemotePromoCode(code);
+    let remote = null;
+    const canQueryCloud =
+      this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount() && platformService.isOnline();
+    if (canQueryCloud) {
+      remote = await this.cloud.redeemRemotePromoCode(code);
       if (remote?.handled) {
         if (!remote.ok) {
           return { ok: false, error: remote.error };
@@ -449,6 +452,25 @@ export class StoreService {
     // 2) Built-in launch codes fallback (works offline and in local simulator)
     const def = BUILTIN_PROMO_CODES[code];
     if (!def) {
+      if (remote?.rpcMissing) {
+        return {
+          ok: false,
+          error: en
+            ? 'Server promo redemption RPC is not active in Supabase yet. Run the SQL update to enable web promo codes.'
+            : 'La función de canje de códigos (redeem_promo_code) aún no está instalada en Supabase. Ejecuta el SQL para activarla.',
+        };
+      }
+      if (remote?.remoteError) {
+        return { ok: false, error: remote.remoteError };
+      }
+      if (this.cloud?.mode === 'supabase' && !this.cloud.isLinkedAccount()) {
+        return {
+          ok: false,
+          error: en
+            ? `Code "${code}" not found locally. Sign in to your Cloud Account to redeem web/event promo codes.`
+            : `Código "${code}" no encontrado localmente. Inicia sesión en tu Cuenta en la nube para canjear códigos web o de eventos.`,
+        };
+      }
       return {
         ok: false,
         error: en ? `Invalid or expired code "${code}".` : `Código "${code}" inválido o expirado.`,
@@ -530,7 +552,7 @@ export class StoreService {
   }
 
   /**
-   * Atomically applies any reward payload (essence, godId, removeAds, unlockPrayerStatue) & persists save.
+   * Atomically applies any reward payload (essence, trialRunes, godId, removeAds, unlockPrayerStatue) & persists save.
    */
   grantRewardPayload(reward = {}, { productId = null, receiptId = null, recordPurchase = false } = {}) {
     const en = isEnglish();
@@ -541,7 +563,14 @@ export class StoreService {
       return { grantedParts: [], unlockedGodId: null, duplicate: true };
     }
 
-    if (reward.removeAds) {
+    const removeAds = Boolean(reward.removeAds ?? reward.remove_ads);
+    const godId = reward.godId || reward.god_id || null;
+    const godDupEssence = Number(reward.godDuplicateEssence ?? reward.god_duplicate_essence ?? 0) || 0;
+    const unlockPrayer = Boolean(reward.unlockPrayerStatue ?? reward.unlock_prayer_statue);
+    const essenceAmt = Math.max(0, Math.floor(Number(reward.essence ?? 0) || 0));
+    const trialRunesAmt = Math.max(0, Math.floor(Number(reward.trialRunes ?? reward.trial_runes ?? 0) || 0));
+
+    if (removeAds) {
       this.save.setEntitlement('removeAds', true);
       grantedParts.push(en ? '🛡️ Remove-Ads Pass' : '🛡️ Pase Sin Anuncios');
     }
@@ -550,31 +579,40 @@ export class StoreService {
       this.save.setEntitlement('starterPackClaimed', true);
     }
 
-    if (reward.godId) {
-      if (!this.save.isGodUnlocked(reward.godId)) {
-        this.save.forceUnlockGod(reward.godId);
-        unlockedGodId = reward.godId;
-        const gName = GODS_DATA[reward.godId]?.name || reward.godId;
+    if (godId) {
+      if (!this.save.isGodUnlocked(godId)) {
+        this.save.forceUnlockGod(godId);
+        unlockedGodId = godId;
+        const gName = GODS_DATA[godId]?.name || godId;
         grantedParts.push(en ? `⚡ ${gName} awakened` : `⚡ ${gName} despertado`);
-      } else if (reward.godDuplicateEssence > 0) {
-        this.save.addEssence(reward.godDuplicateEssence);
+      } else if (godDupEssence > 0) {
+        this.save.addEssence(godDupEssence);
         grantedParts.push(
           en
-            ? `+${reward.godDuplicateEssence} ◈ (God duplicate)`
-            : `+${reward.godDuplicateEssence} ◈ (reemplazo Dios)`
+            ? `+${godDupEssence} ◈ (God duplicate)`
+            : `+${godDupEssence} ◈ (reemplazo Dios)`
         );
       }
     }
 
-    if (reward.unlockPrayerStatue && !this.save.data.prayerStatue.unlocked) {
+    if (unlockPrayer && !this.save.data.prayerStatue.unlocked) {
       this.save.data.prayerStatue.unlocked = true;
       this.save.save();
       grantedParts.push(en ? '🗿 Prayer Statue' : '🗿 Estatua de la Plegaria');
     }
 
-    if (reward.essence > 0) {
-      this.save.addEssence(reward.essence);
-      grantedParts.push(en ? `+${reward.essence} ◈ Essence` : `+${reward.essence} ◈ Esencia`);
+    if (essenceAmt > 0) {
+      this.save.addEssence(essenceAmt);
+      grantedParts.push(en ? `+${essenceAmt} ◈ Essence` : `+${essenceAmt} ◈ Esencia`);
+    }
+
+    if (trialRunesAmt > 0) {
+      this.save.addTrialRunes(trialRunesAmt);
+      grantedParts.push(
+        en
+          ? `+${trialRunesAmt} 🎟️ Trial Rune${trialRunesAmt > 1 ? 's' : ''}`
+          : `+${trialRunesAmt} 🎟️ Runa${trialRunesAmt > 1 ? 's' : ''} de Prueba`
+      );
     }
 
     if (recordPurchase && productId) {

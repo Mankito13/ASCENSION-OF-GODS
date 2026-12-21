@@ -308,9 +308,23 @@ export class HUDManager {
     this.elAvatar.textContent = player.godConfig.icon;
     this.elAvatar.style.background = player.godConfig.accentColor;
     this.elGodName.textContent = player.godConfig.name;
+    const isTrial = Boolean(
+      this.game.activeRunIsTrial ||
+        (this.game.lobbyPhase === 'roaming' &&
+          this.game.lobbyTrialGodId &&
+          player.godId === this.game.lobbyTrialGodId &&
+          !this.game.save.isGodUnlocked(player.godId))
+    );
     const lvText = t('common.lvShort', { lv: player.level });
-    this.elGodLv.textContent = player.ascended ? `${lvText} 👑` : lvText;
-    this.elGodLv.classList.toggle('ascended', Boolean(player.ascended));
+    this.elGodLv.textContent = isTrial
+      ? isEnglish()
+        ? '🎟️ TRIAL'
+        : '🎟️ PRUEBA'
+      : player.ascended
+      ? `${lvText} 👑`
+      : lvText;
+    this.elGodLv.classList.toggle('ascended', !isTrial && Boolean(player.ascended));
+    this.elGodLv.classList.toggle('trial', isTrial);
     if (this.elGold) this.elGold.textContent = `${runGold}`;
     this.elDiffBadge.textContent =
       diffLabel === 'DIFÍCIL' || diffLabel === 'Difícil'

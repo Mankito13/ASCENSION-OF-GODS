@@ -210,6 +210,11 @@ export const ES_STRINGS = {
     resume: 'Continuar [Esc]',
     restartRun: 'Reiniciar Incursión',
     backLobby: 'Volver al Salón',
+    diffPedestalHint: 'Cambia en el Pedestal del Salón',
+    blessingsTitle: '✨ Bendiciones Activas',
+    blessingsTapHint: 'Toca una bendición para leer su efecto',
+    blessingsEmpty: 'Aún no tienes bendiciones en esta incursión.',
+    trialNoRestartHint: '🎟️ En Modo Prueba no puedes reiniciar gratis la incursión.',
   },
   modals: {
     chestEyebrow: '✦ COFRE DEL PANTEÓN ✦',
