@@ -3341,19 +3341,20 @@ export class CombatSystem {
 
     finalDmg = Math.max(1, Math.round(finalDmg));
     const died = target.takeDamage(finalDmg, this.game);
+    const shownDmg = target.isBoss && target.lastDamageTaken > 0 ? target.lastDamageTaken : finalDmg;
 
     if (isCrit) {
       this.game.sound.playCrit();
       if (!fromClone) this.game.addZoomPunch(-0.8);
-      if (!fromClone && (finalDmg >= 35 || target.isBoss)) {
+      if (!fromClone && (shownDmg >= 35 || target.isBoss)) {
         this.game.triggerHitStop(0.024);
       }
-      this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${finalDmg}!`, 'crit');
+      this.game.spawnFloatingText(target.x, 2.2, target.z, `¡${shownDmg}!`, 'crit');
       this.spawnParticles(target.x, 1.2, target.z, 0xffd15c, 9, 5.5, 1.15);
 
       // Blessing: Críticos Fulminantes (chains a lightning bolt + applies +1 Shock stack!)
       if (pl?.hasBlessing('thunder_crits')) {
-        this._triggerChainLightning(target, Math.max(4, Math.round(finalDmg * 0.6)));
+        this._triggerChainLightning(target, Math.max(4, Math.round(shownDmg * 0.6)));
       }
       // Blessing: Corazón de Salamandra (fire_ward) — critical hits ignite Burn (3.5s)!
       if (!died && target.alive && pl?.hasBlessing('fire_ward') && target.applyBurn) {
@@ -3361,7 +3362,7 @@ export class CombatSystem {
       }
     } else {
       this.game.sound.playHit();
-      this.game.spawnFloatingText(target.x, 1.85, target.z, `${finalDmg}`, 'dmg');
+      this.game.spawnFloatingText(target.x, 1.85, target.z, `${shownDmg}`, 'dmg');
     }
 
     // Blessing: Antídoto del Bosque (poison_ward) — 25% chance on weapon hits to apply Poison (4.5s)!

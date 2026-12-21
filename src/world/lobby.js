@@ -1881,7 +1881,7 @@ export class PantheonLobby {
 
   syncDifficultyVisuals(save) {
     const diff = save.data.difficulty || 'normal';
-    const torment = save.hasAnyAscendedGod() ? (save.data.tormentLevel || 0) : 0;
+    const torment = save.getEffectiveTormentLevel();
     if (this.difficultyPedestal?.mesh?.userData?.applyDifficultyVisual) {
       this.difficultyPedestal.mesh.userData.applyDifficultyVisual(diff, torment);
     }

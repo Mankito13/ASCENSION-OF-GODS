@@ -107,7 +107,14 @@ export class BossController {
     this.scene.add(leapGrp);
     const leapTelegraph = { grp: leapGrp, ring: leapRing, ringMat, fill: leapFill, fillMat };
 
-    const maxHp = Math.round(def.hp * diffSettings.enemyHpMult);
+    const bossHpMult = diffSettings.bossHpMult || 1.0;
+    const maxHp = Math.round(def.hp * diffSettings.enemyHpMult * bossHpMult);
+    const baseResist = Math.max(0, Math.min(0.60, diffSettings.bossDamageResist ?? 0.12));
+    const maxHitFraction = Math.max(0.05, Math.min(0.25, diffSettings.bossMaxHitFraction ?? 0.16));
+    const phaseShieldDuration = Math.max(0.4, diffSettings.bossPhaseShieldDuration ?? 0.65);
+    const phaseShieldMitigation = Math.max(0.5, Math.min(0.88, diffSettings.bossPhaseShieldMitigation ?? 0.65));
+    const ccResist = Math.max(0, Math.min(0.65, diffSettings.bossCcResist ?? 0));
+    const tormentLv = diffSettings.tormentLevel || 0;
 
     this.boss = {
       def,
@@ -122,6 +129,14 @@ export class BossController {
       radius: def.radius,
       hp: maxHp,
       maxHp,
+      baseResist,
+      maxHitFraction,
+      phaseShieldDuration,
+      phaseShieldMitigation,
+      phaseArmorTimer: 0,
+      ccResist,
+      tormentLv,
+      lastDamageTaken: 0,
       phase: 1,
       patternIdx: 0,
       patternTimer: 1.4, // Brief grace period on room entry
@@ -154,6 +169,15 @@ export class BossController {
       kbVx: 0,
       kbVz: 0,
 
+      getEffectiveDamageResist() {
+        const phaseBonus = this.phase >= 3 ? 0.08 : this.phase === 2 ? 0.04 : 0;
+        const permanent = Math.min(0.65, (this.baseResist || 0) + phaseBonus);
+        if (this.phaseArmorTimer > 0) {
+          return Math.max(permanent, this.phaseShieldMitigation || 0.7);
+        }
+        return permanent;
+      },
+
       applyKnockback(dirX, dirZ, distance, dungeon) {
         // Bosses & Minibosses heavily resist knockback: only massive AoE blasts (>= 2.0m) budge them slightly (14%, max 0.65m)
         if (!this.alive || distance < 2.0 || this.dashRemaining > 0 || this.leapState || this.rootTimer > 0) return 0;
@@ -179,11 +203,13 @@ export class BossController {
       },
 
       applyStun(duration) {
-        // Bosses resist stuns partially so they never freeze permanently
-        this.stunTimer = Math.max(this.stunTimer, duration * 0.35);
+        // Bosses resist stuns progressively with Difficulty & Torment so they can never be stun-locked
+        const ccFactor = Math.max(0.35, 1 - (this.ccResist || 0));
+        this.stunTimer = Math.max(this.stunTimer, duration * 0.32 * ccFactor);
       },
       applySlow(duration) {
-        this.slowTimer = Math.max(this.slowTimer, duration * 0.55);
+        const ccFactor = Math.max(0.45, 1 - (this.ccResist || 0) * 0.65);
+        this.slowTimer = Math.max(this.slowTimer, duration * 0.52 * ccFactor);
       },
       applyBurn(duration = 3.5, game = null) {
         if (!this.alive) return;
@@ -196,14 +222,16 @@ export class BossController {
       },
       applyFrost(stacks = 1, { forceFreeze = false, slowDuration = 2.4, freezeDuration = 0.95 } = {}, game = null) {
         if (!this.alive) return false;
-        this.slowTimer = Math.max(this.slowTimer, slowDuration * 0.6);
+        const ccFactor = Math.max(0.4, 1 - (this.ccResist || 0));
+        this.slowTimer = Math.max(this.slowTimer, slowDuration * 0.55 * ccFactor);
         if (this.freezeTimer > 0) return false;
-        const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= 3);
+        const neededStacks = this.tormentLv >= 3 ? 4 : 3;
+        const shouldFreeze = forceFreeze || (this.freezeImmuneTimer <= 0 && this.frostStacks + stacks >= neededStacks);
         if (shouldFreeze && (forceFreeze || this.freezeImmuneTimer <= 0)) {
           this.frostStacks = 0;
           this.frostDecayTimer = 0;
-          this.freezeTimer = Math.max(this.freezeTimer, Math.min(1.15, freezeDuration));
-          this.freezeImmuneTimer = this.freezeTimer + 3.4;
+          this.freezeTimer = Math.max(this.freezeTimer, Math.min(1.05, freezeDuration * ccFactor));
+          this.freezeImmuneTimer = this.freezeTimer + 3.6 + (this.ccResist || 0) * 4.0;
           if (this.dashTelegraph) this.dashTelegraph.visible = false;
           if (this.leapTelegraph) this.leapTelegraph.grp.visible = false;
           this.dashWindup = 0;
@@ -217,7 +245,7 @@ export class BossController {
           }
           return true;
         }
-        this.frostStacks = Math.min(2, this.frostStacks + stacks);
+        this.frostStacks = Math.min(neededStacks - 1, this.frostStacks + stacks);
         this.frostDecayTimer = 5.0;
         if (game) game.combat.spawnParticles(this.x, 1.6, this.z, 0x7ef5ff, 5, 3.8, 0.9);
         return false;
@@ -238,12 +266,14 @@ export class BossController {
       applyShock(stacks = 1, { forceRoot = false, rootDuration = 0.85 } = {}, game = null) {
         if (!this.alive) return false;
         if (this.rootTimer > 0) return false;
-        const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= 4);
+        const ccFactor = Math.max(0.4, 1 - (this.ccResist || 0));
+        const neededStacks = this.tormentLv >= 3 ? 5 : 4;
+        const shouldRoot = forceRoot || (this.rootImmuneTimer <= 0 && this.shockStacks + stacks >= neededStacks);
         if (shouldRoot && (forceRoot || this.rootImmuneTimer <= 0)) {
           this.shockStacks = 0;
           this.shockDecayTimer = 0;
-          this.rootTimer = Math.max(this.rootTimer, Math.min(1.0, rootDuration));
-          this.rootImmuneTimer = this.rootTimer + 3.0;
+          this.rootTimer = Math.max(this.rootTimer, Math.min(0.95, rootDuration * ccFactor));
+          this.rootImmuneTimer = this.rootTimer + 3.2 + (this.ccResist || 0) * 3.8;
           if (this.dashTelegraph) this.dashTelegraph.visible = false;
           if (this.leapTelegraph) this.leapTelegraph.grp.visible = false;
           this.dashWindup = 0;
@@ -257,7 +287,7 @@ export class BossController {
           }
           return true;
         }
-        this.shockStacks = Math.min(3, this.shockStacks + stacks);
+        this.shockStacks = Math.min(neededStacks - 1, this.shockStacks + stacks);
         this.shockDecayTimer = 5.5;
         if (game) game.combat.spawnParticles(this.x, 1.6, this.z, 0x4ceeff, 5, 4.2, 0.85);
         return false;
@@ -274,32 +304,61 @@ export class BossController {
   _damageBoss(amount, game) {
     const b = this.boss;
     if (!b || !b.alive) return false;
-    b.hp = Math.max(0, b.hp - amount);
+
+    const raw = Math.max(0, Number(amount) || 0);
+    if (raw <= 0) return false;
+
+    // 1) Apply Boss Divine Armor + Phase bonus + temporary Phase Transition Shield
+    const resist = b.getEffectiveDamageResist ? b.getEffectiveDamageResist() : 0;
+    let effectiveDmg = Math.max(1, Math.round(raw * (1 - resist)));
+
+    // 2) Anti-melt single-hit cap (prevents extreme crit/shotgun point-blank one-shots)
+    const maxSingleHit = Math.max(18, Math.round(b.maxHp * (b.maxHitFraction || 0.16)));
+    effectiveDmg = Math.min(effectiveDmg, maxSingleHit);
+
+    // 3) Phase-gate protection: a single burst cannot skip directly past Phase II or Phase III
+    const p2Thresh = b.def.isMiniboss ? 0.5 : b.def.isTier4FinalBoss ? 0.65 : 0.6;
+    const p2Hp = Math.floor(b.maxHp * p2Thresh);
+    const p3Hp = Math.floor(b.maxHp * 0.3);
+
+    const prevHp = b.hp;
+    let nextHp = Math.max(0, b.hp - effectiveDmg);
+    if (b.phase === 1 && prevHp > p2Hp && nextHp < p2Hp) {
+      nextHp = p2Hp;
+    } else if (!b.def.isMiniboss && b.phase === 2 && prevHp > p3Hp && nextHp < p3Hp) {
+      nextHp = p3Hp;
+    }
+
+    b.hp = nextHp;
+    b.lastDamageTaken = Math.max(1, prevHp - nextHp);
     b.hitFlashTimer = 0.08;
     b.hitPopTimer = 0.09;
     setHitFlash(b.model.body, true);
 
     // Phase transitions: Minibosses use 2 phases (<50%), Tier 4 Final Boss uses 3 phases (<65% / <30%), standard bosses <60% / <30%
     const hpRatio = b.hp / b.maxHp;
-    const p2Thresh = b.def.isMiniboss ? 0.5 : b.def.isTier4FinalBoss ? 0.65 : 0.6;
     if (b.phase === 1 && hpRatio <= p2Thresh) {
       b.phase = 2;
+      b.phaseArmorTimer = b.phaseShieldDuration || 0.65;
       const p2Label = b.def.isMiniboss
         ? `${b.def.name} · ¡SOBRECARGA RÚNICA!`
         : b.def.isTier4FinalBoss
         ? `${b.def.name} · ¡FASE II: RESONANCIA PRISMÁTICA!`
         : `${b.def.name} · ¡FASE II!`;
       game.showAnnouncement(p2Label);
+      game.spawnFloatingText(b.x, 3.4, b.z, '🛡️ ¡ESCUDO DE FASE!', 'shield');
       game.addZoomPunch(-2.4);
       game.addShake(0.45);
       game.triggerHitStop(0.05);
       game.combat.spawnShockwave(b.x, b.z, 6.5, b.def.accentHex, 0.5);
     } else if (!b.def.isMiniboss && b.phase === 2 && hpRatio <= 0.3) {
       b.phase = 3;
+      b.phaseArmorTimer = (b.phaseShieldDuration || 0.65) + 0.15;
       const p3Label = b.def.isTier4FinalBoss
         ? `${b.def.name} · ¡FASE III: CATACLISMO DEL CRISOL!`
         : `${b.def.name} · ¡FURIA FINAL!`;
       game.showAnnouncement(p3Label);
+      game.spawnFloatingText(b.x, 3.4, b.z, '🛡️ ¡ARMADURA DE FURIA!', 'shield');
       game.addZoomPunch(-3.0);
       game.addShake(0.6);
       game.triggerHitStop(0.055);
@@ -348,6 +407,10 @@ export class BossController {
     if (!b || !b.alive || !player.alive) return;
     b.animTime += dt;
 
+    if (b.phaseArmorTimer > 0) {
+      b.phaseArmorTimer = Math.max(0, b.phaseArmorTimer - dt);
+    }
+
     if (b.hitFlashTimer > 0) {
       b.hitFlashTimer -= dt;
       if (b.hitFlashTimer <= 0) setHitFlash(b.model.body, false);
@@ -375,26 +438,26 @@ export class BossController {
       if (b.shockDecayTimer <= 0) b.shockStacks = 0;
     }
 
-    // Burn DoT (10 dmg every 0.6s)
+    // Burn DoT (scaled slightly vs boss armor)
     if (b.burnTimer > 0) {
       b.burnTimer = Math.max(0, b.burnTimer - dt);
       b.burnTick -= dt;
       if (b.burnTick <= 0) {
         b.burnTick = 0.6;
-        b.takeDamage(10, game);
-        game.spawnFloatingText(b.x, 2.9, b.z, '🔥 10', 'dmg');
+        b.takeDamage(14, game);
+        game.spawnFloatingText(b.x, 2.9, b.z, `🔥 ${b.lastDamageTaken || 10}`, 'dmg');
         if (!b.alive) return;
       }
     }
 
-    // Poison DoT (9 dmg every 0.65s + boss shots gain hitsEnemies friendly fire against own minions!)
+    // Poison DoT (+ boss shots gain hitsEnemies friendly fire against own minions!)
     if (b.poisonTimer > 0) {
       b.poisonTimer = Math.max(0, b.poisonTimer - dt);
       b.poisonTick -= dt;
       if (b.poisonTick <= 0) {
         b.poisonTick = 0.65;
-        b.takeDamage(9, game);
-        game.spawnFloatingText(b.x, 3.05, b.z, '☠️ 9', 'heal');
+        b.takeDamage(12, game);
+        game.spawnFloatingText(b.x, 3.05, b.z, `☠️ ${b.lastDamageTaken || 9}`, 'heal');
         if (!b.alive) return;
       }
     }

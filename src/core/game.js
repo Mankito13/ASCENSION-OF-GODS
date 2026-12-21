@@ -123,9 +123,10 @@ export class GameEngine {
     this.biomeIndex = 0;
     this.levelIndex = 0; // 0 = X-1, 1 = X-2, 2 = X-3 (Boss level)
 
-    // Endgame Mode State (Campaign vs Infinite Tower + Torment I–V)
+    // Endgame Mode State (Campaign vs Infinite Tower + Sequential Torment I–V on Hard)
     this.runMode = this.save.data.runMode || RUN_MODES.CAMPAIGN;
-    this.tormentLevel = this.save.data.tormentLevel || 0;
+    this.tormentLevel = this.save.getEffectiveTormentLevel();
+    this.newlyUnlockedTorment = 0;
     this.towerFloor = 1;
     this.towerCycle = 0;
 
@@ -821,7 +822,8 @@ export class GameEngine {
       this.save.setRunMode(modeOverride);
     }
     this.runMode = canEndgame ? (modeOverride || this.save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
-    this.tormentLevel = canEndgame ? (this.save.data.tormentLevel || 0) : 0;
+    this.tormentLevel = this.save.getEffectiveTormentLevel();
+    this.newlyUnlockedTorment = 0;
     this.towerFloor = 1;
     this.towerCycle = 0;
 
@@ -1157,16 +1159,18 @@ export class GameEngine {
   }
 
   /**
-   * Unified effective combat scaling combining Difficulty + Torment I–V + Infinite Tower Cycle.
+   * Unified effective combat scaling combining Difficulty + Sequential Torment I–V (Hard only) + Infinite Tower Cycle.
    */
   getCombatSettings() {
     const diff = this.getDifficultySettings();
-    const t = this.getTormentConfig();
+    const effectiveTormentLv = diff.id === 'hard' ? this.tormentLevel : 0;
+    const t = this.getTormentConfig(effectiveTormentLv);
     const isTower = this.runMode === RUN_MODES.TOWER;
     const floorOffset = isTower ? Math.max(0, this.towerFloor - 1) : 0;
     const cycle = isTower ? this.towerCycle : 0;
 
     const towerHpMult = isTower ? 1 + floorOffset * 0.065 + cycle * 0.15 : 1.0;
+    const towerBossExtra = isTower ? 1 + cycle * 0.12 : 1.0;
     const towerFireMult = isTower ? 1 + Math.floor(floorOffset / 3) * 0.04 : 1.0;
     const towerBulletMult = isTower ? 1 + Math.floor(floorOffset / 3) * 0.03 : 1.0;
     const towerEssenceMult = isTower ? 1 + floorOffset * 0.12 : 1.0;
@@ -1175,9 +1179,27 @@ export class GameEngine {
     const t4FireMult = isTier4 ? 1.14 : 1.0;
     const t4BulletMult = isTier4 ? 1.08 : 1.0;
 
+    const bossHpMult = (diff.bossHpMult || 1.0) * (t.bossHpMult || 1.0) * towerBossExtra;
+    const bossDamageResist = Math.min(
+      0.60,
+      (diff.bossDamageResist ?? 0.12) + (t.bossResistBonus || 0) + (isTower ? Math.min(0.08, cycle * 0.02) : 0)
+    );
+    const bossMaxHitFraction = t.level > 0 ? t.bossMaxHitFraction : (diff.bossMaxHitFraction ?? 0.16);
+    const bossPhaseShieldDuration = (diff.bossPhaseShieldDuration ?? 0.65) + (t.bossPhaseShieldBonus || 0);
+    const bossPhaseShieldMitigation =
+      t.level > 0 ? t.bossPhaseShieldMitigation : (diff.bossPhaseShieldMitigation ?? 0.65);
+    const bossCcResist = Math.min(0.65, (diff.bossCcResist || 0) + (t.bossCcResistBonus || 0));
+
     return {
       label: t.level > 0 ? `${diff.label} · T-${t.roman}` : diff.label,
+      tormentLevel: t.level,
       enemyHpMult: diff.enemyHpMult * t.enemyHpMult * towerHpMult,
+      bossHpMult,
+      bossDamageResist,
+      bossMaxHitFraction,
+      bossPhaseShieldDuration,
+      bossPhaseShieldMitigation,
+      bossCcResist,
       enemyFireRateMult: Math.min(2.25, diff.enemyFireRateMult * t.enemyFireRateMult * towerFireMult * t4FireMult),
       bulletSpeedMult: Math.min(1.72, diff.bulletSpeedMult * t.bulletSpeedMult * towerBulletMult * t4BulletMult),
       essenceMult: diff.essenceMult * t.essenceBonusMult * towerEssenceMult,
@@ -1191,8 +1213,14 @@ export class GameEngine {
 
   setDifficulty(diff) {
     this.save.setDifficulty(diff);
+    this.tormentLevel = this.save.getEffectiveTormentLevel();
     this.lobby?.syncDifficultyVisuals(this.save);
     this.screens.syncDifficultyUI(diff);
+    this.screens.renderSanctuary();
+    if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
+      this.screens.renderLobby();
+      if (this.screens.activeLobbyModal === 'difficulty') this.screens.renderDifficultyModal();
+    }
   }
 
   setRunMode(mode) {
@@ -1206,7 +1234,7 @@ export class GameEngine {
 
   setTormentLevel(level) {
     if (this.save.setTormentLevel(level)) {
-      this.tormentLevel = this.save.data.tormentLevel;
+      this.tormentLevel = this.save.getEffectiveTormentLevel();
       this.lobby?.syncDifficultyVisuals(this.save);
       this.screens.renderSanctuary();
       if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
@@ -1847,10 +1875,19 @@ export class GameEngine {
         this.pendingEndgameTimer = 2.6;
       }
     } else if (this.biomeIndex >= TOTAL_BIOMES - 1) {
-      // Campaign 3-3 Final Titan defeated: record difficulty clear & check Tier 4 unlock!
+      // Campaign 3-3 Final Titan defeated: record difficulty clear, sequential Torment unlock & Tier 4 check!
       const currentDiff = this.save.data.difficulty || 'normal';
       const progRes = this.save.markCampaignDifficultyCleared(currentDiff);
       if (progRes.newlyUnlockedTier4) this.newlyUnlockedTier4 = true;
+      const torRes = this.save.unlockNextTormentIfEligible(currentDiff, this.tormentLevel);
+      if (torRes.unlocked) this.newlyUnlockedTorment = torRes.newLevel;
+
+      const tUnlockedRoman = torRes.unlocked ? (TORMENT_LEVELS[torRes.newLevel]?.roman || `${torRes.newLevel}`) : '';
+      const torNote = torRes.unlocked
+        ? isEnglish()
+          ? ` · 🔥 TORMENT ${tUnlockedRoman} UNLOCKED!`
+          : ` · 🔥 ¡TORMENTO ${tUnlockedRoman} DESBLOQUEADO!`
+        : '';
 
       if (this.save.isTier4Unlocked()) {
         // Spawn BOTH Portals side by side: Left = Golden Victory Portal, Right = Crucible Tier 4 Rift!
@@ -1858,13 +1895,18 @@ export class GameEngine {
         this.sound.setMusicMode('sanctuary');
         this.showAnnouncement(
           progRes.newlyUnlockedTier4
-            ? '⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL'
-            : '✨ ¡DOS PORTALES ABIERTOS! VICTORIA NORMAL O CRISOL TIER 4',
-          3.4
+            ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${torNote}`
+            : `✨ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${torNote}`,
+          3.6
         );
       } else {
         const missingDiff = currentDiff === 'normal' ? 'DIFÍCIL' : 'NORMAL';
-        this.showAnnouncement(`¡TODOS LOS TITANES HAN CAÍDO! · VENCE ${missingDiff} PARA TIER 4`, 2.8);
+        this.showAnnouncement(
+          torRes.unlocked
+            ? `🔥 ¡TORMENTO ${tUnlockedRoman} DESBLOQUEADO! · ¡TODOS LOS TITANES HAN CAÍDO!`
+            : `¡TODOS LOS TITANES HAN CAÍDO! · VENCE ${missingDiff} PARA TIER 4`,
+          3.2
+        );
         this.pendingVictory = true;
         this.pendingEndgameTimer = 2.4;
       }
@@ -1921,6 +1963,7 @@ export class GameEngine {
       enteredTier4: Boolean(this.enteredTier4),
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
       newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
+      newlyUnlockedTorment: this.newlyUnlockedTorment || 0,
       newlyReadyGods,
       runMode: this.runMode,
       towerFloor: this.towerFloor,
@@ -3639,7 +3682,7 @@ export class GameEngine {
       if (isAsc) {
         const ascTitle = GODS_DATA[fc.godId]?.ascension?.title || 'FORMA SUPREMA';
         this.spawnFloatingText(this.player.x, 2.75, this.player.z, '👑 ¡ASCENSIÓN SUPREMA!', 'crit');
-        this.showAnnouncement(`👑 ¡${godName} HA ALCANZADO ${ascTitle.toUpperCase()}! · TORRE Y TORMENTO ACTIVOS`, 3.4);
+        this.showAnnouncement(`👑 ¡${godName} HA ALCANZADO ${ascTitle.toUpperCase()}! · TORRE INFINITA ACTIVA`, 3.4);
       } else {
         this.spawnFloatingText(this.player.x, 2.65, this.player.z, `★ ${upgW.name.toUpperCase()}!`, 'crit');
         this.showAnnouncement(`🔨 ¡ARMA EVOLUCIONADA: ${upgW.name.toUpperCase()}!`, 2.8);

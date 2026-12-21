@@ -32,12 +32,12 @@ export const EN_CATALOG = {
   },
 
   torment: {
-    0: { name: 'No Torment', shortDesc: 'Standard incursion rules' },
-    1: { name: 'Titanic Fury', shortDesc: '+25% HP · +10% fire rate · +1 enemy · +35% ◈' },
-    2: { name: 'Abyssal Rain', shortDesc: '+50% HP · +20% fire rate · +1 trap · +75% ◈' },
-    3: { name: 'Elite Vanguard', shortDesc: '+80% HP · +2 enemies · Elites ×1.75 · +120% ◈' },
-    4: { name: 'Blood Seal', shortDesc: '+115% HP · Shield +1.2s · +1 trap · +175% ◈' },
-    5: { name: 'Pantheon Judgment', shortDesc: '+155% HP · +3 enemies · +2 traps · Epic+ Blessing · +250% ◈' },
+    0: { name: 'No Torment', shortDesc: 'Standard Hard rules (Bosses ×2.0 HP · 🛡️ 22% Resist.)' },
+    1: { name: 'Titanic Fury', shortDesc: '+25% HP · Bosses ×1.52 HP & 🛡️ 28% Resist. · +1 enemy · +35% ◈' },
+    2: { name: 'Abyssal Rain', shortDesc: '+50% HP · Bosses ×2.22 HP & 🛡️ 34% Resist. · +1 trap · +75% ◈' },
+    3: { name: 'Elite Vanguard', shortDesc: '+80% HP · Bosses ×3.20 HP & 🛡️ 40% Resist. · Elites ×1.75 · +120% ◈' },
+    4: { name: 'Blood Seal', shortDesc: '+115% HP · Bosses ×4.56 HP & 🛡️ 46% Resist. · Shield +1.2s · +175% ◈' },
+    5: { name: 'Pantheon Judgment', shortDesc: '+155% HP · Bosses ×6.38 HP & 🛡️ 52% Resist. · Epic+ Blessing · +250% ◈' },
   },
 
   unlockTasks: {

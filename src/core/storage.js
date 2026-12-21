@@ -79,6 +79,7 @@ const DEFAULT_SAVE = {
     normalCleared: false,      // Campaign completed on Normal (3-3 Titan defeated)
     hardCleared: false,        // Campaign completed on Hard (3-3 Titan defeated)
     tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
+    maxTormentUnlocked: 0,     // 0..5 sequential Torment unlock (Hard T-0 -> T-I -> T-II -> ... -> T-V)
     alchemionUnlocked: false,  // Synced with unlockedGods.alchemion for backward compatibility
   },
   meta: {
@@ -242,15 +243,37 @@ export class SaveManager {
       merged.selectedGod = 'aurelius';
     }
 
+    if (parsed.stats) {
+      Object.assign(merged.stats, parsed.stats);
+    }
+
+    const maxTormentIdx = TORMENT_LEVELS.length - 1;
+    if (parsed.progression && typeof parsed.progression.maxTormentUnlocked === 'number') {
+      merged.progression.maxTormentUnlocked = Math.max(
+        0,
+        Math.min(maxTormentIdx, Math.floor(parsed.progression.maxTormentUnlocked))
+      );
+    } else {
+      // Legacy save migration: clearing Hard unlocks Torment I; beating Torment N unlocks N+1
+      let migrated = merged.progression.hardCleared ? 1 : 0;
+      const highestT = Math.max(0, Math.floor(Number(merged.stats?.highestTormentVictory || 0)));
+      if (highestT > 0) {
+        migrated = Math.max(migrated, Math.min(maxTormentIdx, highestT + 1));
+      }
+      merged.progression.maxTormentUnlocked = migrated;
+    }
+
     const anyAscended = Object.values(merged.gods).some((g) => g.ascended);
     if (anyAscended && (parsed.runMode === RUN_MODES.CAMPAIGN || parsed.runMode === RUN_MODES.TOWER)) {
       merged.runMode = parsed.runMode;
     }
-    if (anyAscended && typeof parsed.tormentLevel === 'number') {
-      merged.tormentLevel = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(parsed.tormentLevel)));
-    }
-    if (parsed.stats) {
-      Object.assign(merged.stats, parsed.stats);
+    if (merged.difficulty === 'hard' && typeof parsed.tormentLevel === 'number') {
+      merged.tormentLevel = Math.max(
+        0,
+        Math.min(merged.progression.maxTormentUnlocked, Math.floor(parsed.tormentLevel))
+      );
+    } else {
+      merged.tormentLevel = 0;
     }
     if (parsed.weaponCodex && typeof parsed.weaponCodex === 'object') {
       for (const [wId, val] of Object.entries(parsed.weaponCodex)) {
@@ -922,9 +945,55 @@ export class SaveManager {
     }
   }
 
+  getMaxTormentUnlocked() {
+    const raw = Number(this.data.progression?.maxTormentUnlocked ?? 0);
+    return Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(Number.isFinite(raw) ? raw : 0)));
+  }
+
+  /**
+   * Torment is strictly exclusive to Hard difficulty and clamped to sequentially unlocked tiers.
+   */
+  getEffectiveTormentLevel() {
+    if (this.data.difficulty !== 'hard') return 0;
+    const maxUnlocked = this.getMaxTormentUnlocked();
+    const selected = Math.floor(Number(this.data.tormentLevel || 0));
+    return Math.max(0, Math.min(maxUnlocked, selected));
+  }
+
+  canUseTorment() {
+    return this.data.difficulty === 'hard' && this.getMaxTormentUnlocked() > 0;
+  }
+
+  /**
+   * Unlocks the next sequential Torment level (1 by 1) when clearing Campaign on Hard:
+   * Hard T-0 -> unlocks T-I; Hard T-I -> unlocks T-II; ... Hard T-IV -> unlocks T-V.
+   */
+  unlockNextTormentIfEligible(difficulty, playedTormentLevel = 0) {
+    if (difficulty !== 'hard') return { unlocked: false, newLevel: 0 };
+    if (!this.data.progression) {
+      this.data.progression = deepClone(DEFAULT_SAVE.progression);
+    }
+    const maxCap = TORMENT_LEVELS.length - 1;
+    const currentMax = this.getMaxTormentUnlocked();
+    const played = Math.max(0, Math.floor(Number(playedTormentLevel || 0)));
+    if (currentMax < maxCap && played >= currentMax) {
+      const nextLv = currentMax + 1;
+      this.data.progression.maxTormentUnlocked = nextLv;
+      this.save();
+      return { unlocked: true, newLevel: nextLv };
+    }
+    return { unlocked: false, newLevel: 0 };
+  }
+
   setDifficulty(diff) {
     if (diff === 'normal' || diff === 'hard') {
       this.data.difficulty = diff;
+      // Torment is never allowed on Normal; clamp to unlocked cap when switching to Hard
+      if (diff !== 'hard') {
+        this.data.tormentLevel = 0;
+      } else {
+        this.data.tormentLevel = Math.max(0, Math.min(this.getMaxTormentUnlocked(), this.data.tormentLevel || 0));
+      }
       this.save();
     }
   }
@@ -938,8 +1007,13 @@ export class SaveManager {
   }
 
   setTormentLevel(level) {
-    if (!this.hasAnyAscendedGod()) return false;
-    const clamped = Math.max(0, Math.min(TORMENT_LEVELS.length - 1, Math.floor(level)));
+    if (this.data.difficulty !== 'hard') {
+      this.data.tormentLevel = 0;
+      return false;
+    }
+    const maxUnlocked = this.getMaxTormentUnlocked();
+    if (maxUnlocked <= 0 && level > 0) return false;
+    const clamped = Math.max(0, Math.min(maxUnlocked, Math.floor(level)));
     this.data.tormentLevel = clamped;
     this.save();
     return true;

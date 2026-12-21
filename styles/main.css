@@ -1522,6 +1522,20 @@ kbd {
   transition: width 0.12s ease-out;
 }
 
+.boss-bar.phase-shield {
+  border-color: #ffe28a;
+  box-shadow: 0 3px 0 var(--ink), 0 0 18px rgba(255, 226, 138, 0.55);
+}
+
+.boss-bar.phase-shield .boss-phase-tag {
+  background: linear-gradient(135deg, #f5b93d, #ff8800);
+  color: #16181f;
+}
+
+.boss-bar.phase-shield .boss-bar-fill {
+  background: linear-gradient(90deg, #ffe28a, #7ef5ff, #ffe28a);
+}
+
 .boss-tick {
   position: absolute;
   top: 0;
@@ -3770,6 +3784,64 @@ kbd {
 .torment-big-readout span {
   font-size: 0.78rem;
   color: var(--cream-soft);
+}
+
+.torment-steps-track {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.torment-step-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  border: 2px solid rgba(184, 196, 217, 0.25);
+  background: rgba(14, 28, 36, 0.78);
+  color: rgba(214, 224, 232, 0.52);
+  cursor: not-allowed;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.torment-step-pill.unlocked {
+  border-color: rgba(199, 125, 255, 0.65);
+  color: #f0d7ff;
+  cursor: pointer;
+}
+
+.torment-step-pill.unlocked:hover {
+  transform: translateY(-1px);
+  border-color: #e3b8ff;
+}
+
+.torment-step-pill.active {
+  background: linear-gradient(135deg, rgba(199, 125, 255, 0.35), rgba(255, 79, 122, 0.35));
+  border-color: #ffe28a;
+  color: #fff4c9;
+  box-shadow: 0 0 0 2px rgba(255, 226, 138, 0.35), 0 3px 10px rgba(199, 125, 255, 0.35);
+}
+
+.torment-step-pill.normal-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.torment-next-goal {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(242, 193, 78, 0.11);
+  border: 1.5px solid rgba(242, 193, 78, 0.38);
+  color: #ffe8a8;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.35;
 }
 
 /* Chronicles Modal */

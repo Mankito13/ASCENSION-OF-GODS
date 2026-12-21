@@ -52,6 +52,12 @@ export const DIFFICULTY_SETTINGS = {
     id: 'normal',
     label: 'NORMAL',
     enemyHpMult: 1.0,
+    bossHpMult: 1.0,
+    bossDamageResist: 0.12,          // 12% base divine armor on bosses in Normal
+    bossMaxHitFraction: 0.16,        // Single hit cannot strip >16% of boss max HP
+    bossPhaseShieldDuration: 0.65,   // Brief phase transition armor window
+    bossPhaseShieldMitigation: 0.65, // 65% mitigation during phase transition
+    bossCcResist: 0.0,
     enemyFireRateMult: 1.0,
     bulletSpeedMult: 1.0,
     essenceMult: 1.0,
@@ -61,6 +67,12 @@ export const DIFFICULTY_SETTINGS = {
     id: 'hard',
     label: 'DIFÍCIL',
     enemyHpMult: 1.38,
+    bossHpMult: 1.45,                // Bosses have ~2.0x HP vs Normal on Hard T-0
+    bossDamageResist: 0.22,          // 22% divine armor on Hard T-0
+    bossMaxHitFraction: 0.12,        // Single hit cannot strip >12% of boss max HP
+    bossPhaseShieldDuration: 0.85,
+    bossPhaseShieldMitigation: 0.70,
+    bossCcResist: 0.15,
     enemyFireRateMult: 1.22,
     bulletSpeedMult: 1.15,
     essenceMult: 1.5,
@@ -73,14 +85,20 @@ export const RUN_MODES = {
   TOWER: 'tower',
 };
 
-// Endgame Torment Levels (I–V) unlocked upon ascending at least one God (Forma Suprema 👑)
+// Sequential Torment Levels (I–V) — EXCLUSIVE to Hard difficulty, unlocked 1 by 1 (Hard T-0 -> T-I -> T-II -> ... -> T-V)
 export const TORMENT_LEVELS = [
   {
     level: 0,
     roman: '0',
     name: 'Sin Tormento',
-    shortDesc: 'Reglas estándar de incursión',
+    shortDesc: 'Reglas estándar de Difícil (Jefes ×2.0 HP · 🛡️ 22% Resist.)',
     enemyHpMult: 1.0,
+    bossHpMult: 1.0,
+    bossResistBonus: 0.0,
+    bossMaxHitFraction: 0.12,
+    bossPhaseShieldBonus: 0.0,
+    bossPhaseShieldMitigation: 0.70,
+    bossCcResistBonus: 0.0,
     enemyFireRateMult: 1.0,
     bulletSpeedMult: 1.0,
     essenceBonusMult: 1.0,
@@ -94,8 +112,14 @@ export const TORMENT_LEVELS = [
     level: 1,
     roman: 'I',
     name: 'Furia Titánica',
-    shortDesc: '+25% HP · +10% cadencia · +1 enemigo · +35% ◈',
+    shortDesc: '+25% HP · Jefes ×1.52 HP y 🛡️ 28% Resist. · +1 enemigo · +35% ◈',
     enemyHpMult: 1.25,
+    bossHpMult: 1.22,
+    bossResistBonus: 0.06,           // Total 28% boss armor
+    bossMaxHitFraction: 0.11,
+    bossPhaseShieldBonus: 0.10,
+    bossPhaseShieldMitigation: 0.75,
+    bossCcResistBonus: 0.10,
     enemyFireRateMult: 1.10,
     bulletSpeedMult: 1.05,
     essenceBonusMult: 1.35,
@@ -109,8 +133,14 @@ export const TORMENT_LEVELS = [
     level: 2,
     roman: 'II',
     name: 'Lluvia Abisal',
-    shortDesc: '+50% HP · +20% cadencia · +1 trampa · +75% ◈',
+    shortDesc: '+50% HP · Jefes ×2.22 HP y 🛡️ 34% Resist. · +1 trampa · +75% ◈',
     enemyHpMult: 1.50,
+    bossHpMult: 1.48,
+    bossResistBonus: 0.12,           // Total 34% boss armor
+    bossMaxHitFraction: 0.10,
+    bossPhaseShieldBonus: 0.20,
+    bossPhaseShieldMitigation: 0.78,
+    bossCcResistBonus: 0.20,
     enemyFireRateMult: 1.20,
     bulletSpeedMult: 1.12,
     essenceBonusMult: 1.75,
@@ -124,8 +154,14 @@ export const TORMENT_LEVELS = [
     level: 3,
     roman: 'III',
     name: 'Guardia de Élite',
-    shortDesc: '+80% HP · +2 enemigos · Élites ×1.75 · +120% ◈',
+    shortDesc: '+80% HP · Jefes ×3.20 HP y 🛡️ 40% Resist. · Élites ×1.75 · +120% ◈',
     enemyHpMult: 1.80,
+    bossHpMult: 1.78,
+    bossResistBonus: 0.18,           // Total 40% boss armor
+    bossMaxHitFraction: 0.09,
+    bossPhaseShieldBonus: 0.30,
+    bossPhaseShieldMitigation: 0.80,
+    bossCcResistBonus: 0.30,
     enemyFireRateMult: 1.30,
     bulletSpeedMult: 1.18,
     essenceBonusMult: 2.20,
@@ -139,8 +175,14 @@ export const TORMENT_LEVELS = [
     level: 4,
     roman: 'IV',
     name: 'Sello de Sangre',
-    shortDesc: '+115% HP · Escudo +1.2s · +1 trampa · +175% ◈',
+    shortDesc: '+115% HP · Jefes ×4.56 HP y 🛡️ 46% Resist. · Escudo +1.2s · +175% ◈',
     enemyHpMult: 2.15,
+    bossHpMult: 2.12,
+    bossResistBonus: 0.24,           // Total 46% boss armor
+    bossMaxHitFraction: 0.08,
+    bossPhaseShieldBonus: 0.40,
+    bossPhaseShieldMitigation: 0.82,
+    bossCcResistBonus: 0.40,
     enemyFireRateMult: 1.40,
     bulletSpeedMult: 1.24,
     essenceBonusMult: 2.75,
@@ -154,8 +196,14 @@ export const TORMENT_LEVELS = [
     level: 5,
     roman: 'V',
     name: 'Juicio del Panteón',
-    shortDesc: '+155% HP · +3 enemigos · +2 trampas · Bendición Épica+ · +250% ◈',
+    shortDesc: '+155% HP · Jefes ×6.38 HP y 🛡️ 52% Resist. · Bendición Épica+ · +250% ◈',
     enemyHpMult: 2.55,
+    bossHpMult: 2.50,
+    bossResistBonus: 0.30,           // Total 52% boss armor (+4% P2 / +8% P3)
+    bossMaxHitFraction: 0.07,
+    bossPhaseShieldBonus: 0.50,
+    bossPhaseShieldMitigation: 0.85,
+    bossCcResistBonus: 0.50,
     enemyFireRateMult: 1.52,
     bulletSpeedMult: 1.30,
     essenceBonusMult: 3.50,

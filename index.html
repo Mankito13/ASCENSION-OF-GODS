@@ -823,19 +823,21 @@
           </div>
         </div>
         <div class="diff-modal-section">
-          <label class="diff-sec-label" data-i18n="modals.tormentLabel">Nivel de Tormento (I–V)</label>
+          <label class="diff-sec-label" data-i18n="modals.tormentLabel">Nivel de Tormento (I–V · Solo Difícil)</label>
+          <div id="lobby-torment-steps" class="torment-steps-track"></div>
           <div id="lobby-torment-locked" class="lobby-torment-locked hidden" data-i18n-html="modals.tormentLocked">
-            🔒 Asciende al menos <strong>1 Dios (Forma Suprema 👑)</strong> en el Forjador Supremo para desbloquear Tormento I–V y la Torre Infinita.
+            🔒 El modo Tormento solo está disponible en dificultad <strong>Difícil</strong>. Completa una incursión en <strong>Difícil</strong> para desbloquear Tormento I.
           </div>
           <div id="lobby-torment-controls" class="lobby-torment-controls hidden">
             <div class="torment-stepper-big">
               <button id="btn-lobby-torment-dec" class="btn btn-square">−</button>
               <div class="torment-big-readout">
                 <strong id="lobby-torment-name">Sin Tormento</strong>
-                <span id="lobby-torment-desc">Reglas estándar de incursión</span>
+                <span id="lobby-torment-desc">Reglas estándar de Difícil</span>
               </div>
               <button id="btn-lobby-torment-inc" class="btn btn-square">+</button>
             </div>
+            <div id="lobby-torment-next-goal" class="torment-next-goal"></div>
           </div>
         </div>
         <div class="altar-modal-actions">

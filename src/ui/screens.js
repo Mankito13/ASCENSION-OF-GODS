@@ -249,17 +249,20 @@ export class ScreenManager {
 
     // Lobby Station Modal 3: Difficulty & Torment Pedestal
     document.getElementById('btn-lobby-torment-dec').addEventListener('click', () => {
-      const cur = this.game.save.data.tormentLevel || 0;
+      const cur = this.game.save.getEffectiveTormentLevel();
       if (cur > 0) {
         this.game.sound.playUiClick();
         this.game.setTormentLevel(cur - 1);
       }
     });
     document.getElementById('btn-lobby-torment-inc').addEventListener('click', () => {
-      const cur = this.game.save.data.tormentLevel || 0;
-      if (cur < TORMENT_LEVELS.length - 1) {
+      const cur = this.game.save.getEffectiveTormentLevel();
+      const maxUnlocked = this.game.save.getMaxTormentUnlocked();
+      if (this.game.save.data.difficulty === 'hard' && cur < maxUnlocked) {
         this.game.sound.playUpgrade();
         this.game.setTormentLevel(cur + 1);
+      } else {
+        this.game.sound.playTrapWarning();
       }
     });
     document.getElementById('btn-diff-close').addEventListener('click', () => {
@@ -311,17 +314,20 @@ export class ScreenManager {
       this.game.setRunMode(RUN_MODES.TOWER);
     });
     document.getElementById('btn-torment-dec').addEventListener('click', () => {
-      const cur = this.game.save.data.tormentLevel || 0;
+      const cur = this.game.save.getEffectiveTormentLevel();
       if (cur > 0) {
         this.game.sound.playUiClick();
         this.game.setTormentLevel(cur - 1);
       }
     });
     document.getElementById('btn-torment-inc').addEventListener('click', () => {
-      const cur = this.game.save.data.tormentLevel || 0;
-      if (cur < TORMENT_LEVELS.length - 1) {
+      const cur = this.game.save.getEffectiveTormentLevel();
+      const maxUnlocked = this.game.save.getMaxTormentUnlocked();
+      if (this.game.save.data.difficulty === 'hard' && cur < maxUnlocked) {
         this.game.sound.playUpgrade();
         this.game.setTormentLevel(cur + 1);
+      } else {
+        this.game.sound.playTrapWarning();
       }
     });
 
@@ -1021,7 +1027,7 @@ export class ScreenManager {
     });
     const pauseDiffEl = document.getElementById('pause-diff-readonly');
     if (pauseDiffEl) {
-      const tormentLv = this.game.save.hasAnyAscendedGod() ? (this.game.save.data.tormentLevel || 0) : 0;
+      const tormentLv = this.game.save.getEffectiveTormentLevel();
       const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
       const diffTxt = diff === 'hard' ? t('common.hardUpper') : t('common.normalUpper');
       pauseDiffEl.textContent = tormentLv > 0 ? `${diffTxt} · T-${tDef.roman}` : diffTxt;
@@ -1116,10 +1122,12 @@ export class ScreenManager {
     document.getElementById('sanctuary-essence').textContent = `${save.data.essence}`;
     this.syncDifficultyUI(save.data.difficulty);
 
-    // Endgame Mode Switcher & Torment I–V (Unlocked upon Ascending at least 1 God!)
+    // Endgame Mode Switcher (Tower requires 1 Ascended God) & Sequential Torment I–V (Hard-only, 1 by 1)
     const endgameUnlocked = save.hasAnyAscendedGod();
     const activeMode = endgameUnlocked ? (save.data.runMode || RUN_MODES.CAMPAIGN) : RUN_MODES.CAMPAIGN;
-    const tormentLv = endgameUnlocked ? (save.data.tormentLevel || 0) : 0;
+    const maxTormentUnlocked = save.getMaxTormentUnlocked();
+    const tormentAvailable = save.canUseTorment();
+    const tormentLv = save.getEffectiveTormentLevel();
     const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
 
     const btnCamp = document.getElementById('mode-campaign');
@@ -1135,12 +1143,12 @@ export class ScreenManager {
       : 'Se desbloquea al Ascender un Dios (Forma Suprema 👑)';
 
     const tormentWrap = document.getElementById('torment-wrap');
-    tormentWrap.classList.toggle('hidden', !endgameUnlocked);
+    tormentWrap.classList.toggle('hidden', !tormentAvailable);
     tormentWrap.classList.toggle('active-torment', tormentLv > 0);
     document.getElementById('torment-display').textContent = tormentLv > 0 ? `🔥 T-${tDef.roman}` : '🔥 T-0';
     tormentWrap.title = `${tDef.name}: ${tDef.shortDesc}`;
     document.getElementById('btn-torment-dec').disabled = tormentLv <= 0;
-    document.getElementById('btn-torment-inc').disabled = tormentLv >= TORMENT_LEVELS.length - 1;
+    document.getElementById('btn-torment-inc').disabled = tormentLv >= maxTormentUnlocked;
 
     // Meta pill above Launch CTA (shows Tier 4 Crucible status, Torment mutator & Tower record cleanly)
     const metaEl = document.getElementById('sanctuary-endgame-meta');
@@ -1152,7 +1160,7 @@ export class ScreenManager {
     if (endgameUnlocked && activeMode === RUN_MODES.TOWER) {
       metaParts.push(t('sanctuary.towerRecord', { floor: save.data.stats.bestTowerFloor || 0 }));
     }
-    if (endgameUnlocked && tormentLv > 0) {
+    if (tormentAvailable && tormentLv > 0) {
       metaParts.push(t('sanctuary.tormentTag', { roman: tDef.roman, name: tDef.name, desc: tDef.shortDesc }));
     }
     if (metaParts.length > 0) {
@@ -1660,6 +1668,7 @@ export class ScreenManager {
       enteredTier4 = false,
       newlyUnlockedTier4 = false,
       newlyUnlockedAlchemion = false,
+      newlyUnlockedTorment = 0,
       newlyReadyGods = [],
       runMode = RUN_MODES.CAMPAIGN,
       towerFloor = 1,
@@ -1773,6 +1782,14 @@ export class ScreenManager {
           en
             ? `⚗️ <strong>CRUCIBLE FEAT COMPLETED!</strong> — You can now awaken <strong>ALCHEMION</strong> in the Pantheon Hall (<strong>◈ ${aCost}</strong>).`
             : `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
+        );
+      }
+      if (newlyUnlockedTorment > 0) {
+        const unlockedDef = locTorment(TORMENT_LEVELS[newlyUnlockedTorment] || TORMENT_LEVELS[1]);
+        unlockMsgs.push(
+          en
+            ? `🔥 <strong>TORMENT ${unlockedDef.roman} UNLOCKED!</strong> — Select <strong>Hard · T-${unlockedDef.roman} (${unlockedDef.name})</strong> at the Challenge Pedestal.`
+            : `🔥 <strong>¡TORMENTO ${unlockedDef.roman} DESBLOQUEADO!</strong> — Ya puedes activarlo en el Pedestal de Dificultad en modo <strong>Difícil · T-${unlockedDef.roman} (${unlockedDef.name})</strong>.`
         );
       }
       if (newlyUnlockedTier4) {
@@ -1889,7 +1906,7 @@ export class ScreenManager {
 
     // Difficulty & Torment status badge in top bar
     const diff = save.data.difficulty || 'normal';
-    const tormentLv = save.hasAnyAscendedGod() ? (save.data.tormentLevel || 0) : 0;
+    const tormentLv = save.getEffectiveTormentLevel();
     const tDef = locTorment(TORMENT_LEVELS[tormentLv] || TORMENT_LEVELS[0]);
     const diffPill = document.getElementById('lobby-diff-pill');
     if (diffPill) {
@@ -2478,16 +2495,68 @@ export class ScreenManager {
     const en = isEnglish();
     const save = this.game.save;
     const diff = save.data.difficulty || 'normal';
+    const isHard = diff === 'hard';
+    const maxUnlocked = save.getMaxTormentUnlocked();
+    const lv = save.getEffectiveTormentLevel();
+    const maxPossible = TORMENT_LEVELS.length - 1;
+
     document.querySelectorAll('#modal-difficulty .diff-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === diff);
     });
 
-    const unlocked = save.hasAnyAscendedGod();
-    document.getElementById('lobby-torment-locked').classList.toggle('hidden', unlocked);
-    document.getElementById('lobby-torment-controls').classList.toggle('hidden', !unlocked);
+    // Sequential Torment steps track (T-0 .. T-V)
+    const stepsEl = document.getElementById('lobby-torment-steps');
+    if (stepsEl) {
+      stepsEl.innerHTML = '';
+      for (let i = 0; i <= maxPossible; i++) {
+        const td = TORMENT_LEVELS[i];
+        const unlocked = i <= maxUnlocked;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isCurrent = isHard && i === lv;
+        btn.className = `torment-step-pill${unlocked ? ' unlocked' : ''}${isCurrent ? ' active' : ''}${!isHard ? ' normal-disabled' : ''}`;
+        btn.disabled = !isHard || !unlocked;
+        btn.textContent = i === 0 ? 'T-0' : unlocked ? `🔥 T-${td.roman}` : `🔒 T-${td.roman}`;
+        btn.title = !isHard
+          ? en
+            ? 'Torment is only available on Hard difficulty'
+            : 'Tormento solo disponible en dificultad Difícil'
+          : unlocked
+          ? locTorment(td).name
+          : en
+          ? `Clear Hard ${i === 1 ? '(T-0)' : `Torment ${TORMENT_LEVELS[i - 1].roman}`} to unlock`
+          : `Completa Difícil ${i === 1 ? '(T-0)' : `Tormento ${TORMENT_LEVELS[i - 1].roman}`} para desbloquear`;
+        if (isHard && unlocked) {
+          btn.addEventListener('click', () => {
+            this.game.sound.playUiClick();
+            this.game.setTormentLevel(i);
+          });
+        }
+        stepsEl.appendChild(btn);
+      }
+    }
 
-    if (unlocked) {
-      const lv = save.data.tormentLevel || 0;
+    const lockedEl = document.getElementById('lobby-torment-locked');
+    const controlsEl = document.getElementById('lobby-torment-controls');
+    const canInteract = isHard && maxUnlocked > 0;
+
+    if (lockedEl) {
+      lockedEl.classList.toggle('hidden', canInteract);
+      if (!isHard) {
+        lockedEl.innerHTML = en
+          ? '🔒 Torment mode is <strong>not available on Normal</strong>. Switch to <strong>Hard</strong> difficulty to activate or unlock Torment levels (I–V).'
+          : '🔒 El modo Tormento <strong>no está disponible en Normal</strong>. Cambia a dificultad <strong>Difícil</strong> para activar o desbloquear los niveles de Tormento (I–V).';
+      } else if (maxUnlocked <= 0) {
+        lockedEl.innerHTML = en
+          ? '🔒 Complete a Campaign incursion (3-3) on <strong>Hard (No Torment)</strong> first to unlock <strong>Torment I</strong>.'
+          : '🔒 Completa una incursión (3-3) en <strong>Difícil (Sin Tormento)</strong> primero para desbloquear <strong>Tormento I</strong>.';
+      }
+    }
+    if (controlsEl) {
+      controlsEl.classList.toggle('hidden', !canInteract);
+    }
+
+    if (canInteract) {
       const tDef = locTorment(TORMENT_LEVELS[lv] || TORMENT_LEVELS[0]);
       document.getElementById('lobby-torment-name').textContent =
         lv > 0
@@ -2497,7 +2566,22 @@ export class ScreenManager {
           : 'Sin Tormento (T-0)';
       document.getElementById('lobby-torment-desc').textContent = tDef.shortDesc;
       document.getElementById('btn-lobby-torment-dec').disabled = lv <= 0;
-      document.getElementById('btn-lobby-torment-inc').disabled = lv >= TORMENT_LEVELS.length - 1;
+      document.getElementById('btn-lobby-torment-inc').disabled = lv >= maxUnlocked;
+
+      const nextGoalEl = document.getElementById('lobby-torment-next-goal');
+      if (nextGoalEl) {
+        if (maxUnlocked < maxPossible) {
+          const curRom = TORMENT_LEVELS[maxUnlocked].roman;
+          const nextRom = TORMENT_LEVELS[maxUnlocked + 1].roman;
+          nextGoalEl.innerHTML = en
+            ? `🎯 Next unlock: clear Campaign (3-3) on <strong>Hard · Torment ${curRom}</strong> to unlock <strong>Torment ${nextRom}</strong>.`
+            : `🎯 Siguiente desbloqueo: completa la Campaña (3-3) en <strong>Difícil · Tormento ${curRom}</strong> para abrir <strong>Tormento ${nextRom}</strong>.`;
+        } else {
+          nextGoalEl.innerHTML = en
+            ? '🏆 <strong>All Torment tiers (I–V) unlocked!</strong> Bosses gain massive HP, Divine Armor & Phase Shields at every tier.'
+            : '🏆 <strong>¡Todos los niveles de Tormento (I–V) desbloqueados!</strong> Los jefes escalan su vida, armadura y escudos en cada nivel.';
+        }
+      }
     }
   }
 
@@ -2509,6 +2593,9 @@ export class ScreenManager {
     const statue = save.getPrayerStatueState();
     const ascendedCount = Object.values(save.data.gods).filter((g) => g.ascended).length;
     const unlockedGodsCount = save.getUnlockedGodCount();
+    const maxTormentUnlocked = save.getMaxTormentUnlocked();
+    const tormentTag =
+      maxTormentUnlocked > 0 ? `T-${TORMENT_LEVELS[maxTormentUnlocked]?.roman || maxTormentUnlocked} / T-V` : en ? 'Locked (Clear Hard)' : 'Bloqueado (Vence Difícil)';
     const cs = save.getWeaponCodexSummary();
 
     document.getElementById('chronicles-stats-grid').innerHTML = `
@@ -2522,12 +2609,14 @@ export class ScreenManager {
       ? [
           `⚔️ Awakened Gods: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascended: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
           `${pr.normalCleared ? '✅' : '⬜'} Normal Campaign cleared (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Hard (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Tier 4 Biome`,
+          `🔥 Torment Unlocked (Hard): <strong>${tormentTag}</strong>`,
           `🗿 Prayer Statue: ${statue.unlocked ? `Level ${statue.level}/5` : 'Locked'} · 🐾 Pets: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
           `📖 Weapon Codex: ${cs.unlocked} / ${cs.total} mastered (${cs.discovered} discovered)`,
         ]
       : [
           `⚔️ Dioses Despertados: <strong>${unlockedGodsCount} / ${GOD_IDS.length}</strong> · 👑 Ascendidos: <strong>${ascendedCount} / ${GOD_IDS.length}</strong>`,
           `${pr.normalCleared ? '✅' : '⬜'} Campaña Normal completada (3-3) · ${pr.hardCleared ? '✅' : '⬜'} Difícil (3-3) · ${save.isTier4Unlocked() ? '✅' : '⬜'} Bioma Tier 4`,
+          `🔥 Tormento Desbloqueado (Difícil): <strong>${tormentTag}</strong>`,
           `🗿 Estatua de la Plegaria: ${statue.unlocked ? `Nivel ${statue.level}/5` : 'Bloqueada'} · 🐾 Mascotas: ${save.getUnlockedPetCount()}/${PET_IDS.length} (🌳 ${save.getTreeAwakenedPetCount()}/${PET_IDS.length})`,
           `📖 Códice de Armas: ${cs.unlocked} / ${cs.total} dominadas (${cs.discovered} descubiertas)`,
         ];

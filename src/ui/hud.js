@@ -436,19 +436,30 @@ export class HUDManager {
       this.elRoomStatus.classList.add('cleared');
     }
 
-    // Boss HP Bar
+    // Boss HP Bar (with live Divine Armor % & Phase Shield glow)
     if (boss && boss.alive) {
       this.elBossBar.classList.remove('hidden');
       this.elBossName.textContent = locBoss(boss.def.name);
       const phaseNum = boss.phase === 1 ? 'I' : boss.phase === 2 ? 'II' : 'III';
       const roman = t('hud.phase', { roman: phaseNum });
-      this.elBossPhase.textContent = boss.def.isMiniboss
+      const resistPct = Math.round((boss.getEffectiveDamageResist ? boss.getEffectiveDamageResist() : 0) * 100);
+      const hasPhaseShield = (boss.phaseArmorTimer || 0) > 0;
+      const baseTag = boss.def.isMiniboss
         ? `${en ? 'MINIBOSS' : 'MINIJEFE'} · ${roman}`
         : boss.def.isTier4FinalBoss
         ? `TIER 4 · ${roman}`
         : roman;
+      const hpStr = `${Math.ceil(boss.hp)}/${boss.maxHp}`;
+      const armorTag = hasPhaseShield
+        ? `🛡️ ${resistPct}% ${en ? 'SHIELD' : 'ESCUDO'}`
+        : resistPct > 0
+        ? `🛡️ ${resistPct}%`
+        : '';
+      this.elBossPhase.textContent = armorTag ? `${baseTag} · ${armorTag} · ${hpStr}` : `${baseTag} · ${hpStr}`;
+      this.elBossBar.classList.toggle('phase-shield', hasPhaseShield);
       this.elBossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
     } else {
+      this.elBossBar.classList.remove('phase-shield');
       this.elBossBar.classList.add('hidden');
     }
 
