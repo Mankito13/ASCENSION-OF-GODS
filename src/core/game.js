@@ -3414,11 +3414,14 @@ export class GameEngine {
       t: 0,
       fxTimer: 0,
       midpointDone: false,
+      emergedFx: false,
       landedFx: false,
-      enterDur: 0.46,
-      tunnelDur: showRealmCard ? 0.86 : 0.38,
-      exitDur: 0.52,
-      fadeDur: 0.34,
+      enterDur: 0.56,
+      tunnelDur: showRealmCard ? 1.45 : 0.90,
+      midpointDelay: 0.26,
+      exitDur: 0.82,
+      exitLaunchDelay: 0.16,
+      fadeDur: 0.36,
       startPlayerX: this.player.x,
       startPlayerZ: this.player.z,
       startPetX: this.pet.isActive() ? this.pet.x : pos.x,
@@ -3460,16 +3463,16 @@ export class GameEngine {
       if (this.player?.group?.visible) {
         const lx = tr.startPlayerX + (tr.portalPos.x - tr.startPlayerX) * u;
         const lz = tr.startPlayerZ + (tr.portalPos.z - tr.startPlayerZ) * u;
-        const swirlR = (1 - u) * Math.sin(u * Math.PI) * 0.56;
-        const swirlAngle = u * Math.PI * 3.2;
+        const swirlR = (1 - u) * Math.sin(u * Math.PI) * 0.72;
+        const swirlAngle = u * Math.PI * 3.8;
         const px = lx + Math.cos(swirlAngle) * swirlR;
         const pz = lz + Math.sin(swirlAngle) * swirlR;
-        const py = Math.sin(u * Math.PI * 0.85) * 0.82 + u * 0.48;
+        const py = Math.sin(u * Math.PI * 0.85) * 0.95 + u * 0.55;
 
         this.player.group.position.set(px, py, pz);
-        this.player.group.rotation.set(0, u * Math.PI * 3.5, 0);
-        const xzScale = Math.max(0.06, 1 - u * 0.94);
-        const yScale = Math.max(0.10, (1 + Math.sin(u * Math.PI) * 0.52) * (1 - u * 0.84));
+        this.player.group.rotation.set(0, u * Math.PI * 4.0, 0);
+        const xzScale = Math.max(0.05, 1 - u * 0.95);
+        const yScale = Math.max(0.08, (1 + Math.sin(u * Math.PI) * 0.56) * (1 - u * 0.86));
         this.player.group.scale.set(xzScale, yScale, xzScale);
       }
 
@@ -3478,34 +3481,44 @@ export class GameEngine {
         const pu = Math.min(1, u * 1.08);
         const petLx = tr.startPetX + (tr.portalPos.x - tr.startPetX) * pu;
         const petLz = tr.startPetZ + (tr.portalPos.z - tr.startPetZ) * pu;
-        const petS = Math.max(0.06, 1 - pu * 0.94);
-        this.pet.group.position.set(petLx, Math.sin(pu * Math.PI) * 0.65 + pu * 0.35, petLz);
-        this.pet.group.rotation.set(0, -pu * Math.PI * 3.0, 0);
+        const petS = Math.max(0.05, 1 - pu * 0.95);
+        this.pet.group.position.set(petLx, Math.sin(pu * Math.PI) * 0.72 + pu * 0.4, petLz);
+        this.pet.group.rotation.set(0, -pu * Math.PI * 3.5, 0);
         this.pet.group.scale.set(petS, petS, petS);
       }
 
       // Continuous spiral absorption particles
       tr.fxTimer += dt;
-      if (tr.fxTimer >= 0.045) {
+      if (tr.fxTimer >= 0.04) {
         tr.fxTimer = 0;
-        const a = tr.t * 14;
-        const r = Math.max(0.18, (1 - u) * 1.45);
+        const a = tr.t * 16;
+        const r = Math.max(0.16, (1 - u) * 1.55);
         const sx = tr.portalPos.x + Math.cos(a) * r;
         const sz = tr.portalPos.z + Math.sin(a) * r;
-        this.combat.spawnParticles(sx, 0.75 + u * 0.6, sz, tr.theme.hexPrimary, 2, 2.2, 0.55);
-        this.combat.spawnParticles(tr.portalPos.x, 0.85, tr.portalPos.z, tr.theme.hexSecondary, 2, 2.8, 0.65);
+        this.combat.spawnParticles(sx, 0.75 + u * 0.65, sz, tr.theme.hexPrimary, 3, 2.4, 0.58);
+        this.combat.spawnParticles(tr.portalPos.x, 0.9, tr.portalPos.z, tr.theme.hexSecondary, 2, 3.0, 0.68);
+      }
+
+      // Seamlessly seal the viewport into the Runic Tunnel during the final 35% of suction
+      // so the backdrop is ALREADY 100% opaque before the tunnel & map swap ever begin!
+      if (rawU >= 0.65) {
+        const cu = Math.min(1, (rawU - 0.65) / 0.35);
+        const cover = cu * cu * (3 - 2 * cu);
+        this.portalOverlay.setCover(cover);
+      } else {
+        this.portalOverlay.setCover(0);
       }
 
       // Gentle camera zoom into the portal vortex
       const camOffsetZ = tr.startCamPos.z - tr.startCamLook.z;
       const targetPosX = tr.portalPos.x;
-      const targetPosY = Math.max(9.5, tr.startCamPos.y * 0.72);
-      const targetPosZ = tr.portalPos.z + camOffsetZ * 0.72;
-      this.camPos.x = damp(this.camPos.x, targetPosX, 6.5, dt);
-      this.camPos.y = damp(this.camPos.y, targetPosY, 6.5, dt);
-      this.camPos.z = damp(this.camPos.z, targetPosZ, 6.5, dt);
-      this.camLook.x = damp(this.camLook.x, tr.portalPos.x, 8.0, dt);
-      this.camLook.z = damp(this.camLook.z, tr.portalPos.z, 8.0, dt);
+      const targetPosY = Math.max(9.2, tr.startCamPos.y * 0.70);
+      const targetPosZ = tr.portalPos.z + camOffsetZ * 0.70;
+      this.camPos.x = damp(this.camPos.x, targetPosX, 6.8, dt);
+      this.camPos.y = damp(this.camPos.y, targetPosY, 6.8, dt);
+      this.camPos.z = damp(this.camPos.z, targetPosZ, 6.8, dt);
+      this.camLook.x = damp(this.camLook.x, tr.portalPos.x, 8.5, dt);
+      this.camLook.z = damp(this.camLook.z, tr.portalPos.z, 8.5, dt);
       const sx = (Math.random() - 0.5) * this.shakeIntensity * 0.75;
       const sz = (Math.random() - 0.5) * this.shakeIntensity * 0.75;
       this.camera.position.set(this.camPos.x + sx, this.camPos.y, this.camPos.z + sz);
@@ -3522,8 +3535,8 @@ export class GameEngine {
     if (tr.phase === 'tunnel') {
       tr.t += dt;
 
-      // Swap the underlying map/biome cleanly behind the full Runic Dimensional Tunnel
-      if (tr.t >= 0.14 && !tr.midpointDone) {
+      // Wait until the 100% opaque Runic Dimensional Tunnel has rendered cleanly before swapping maps!
+      if (tr.t >= tr.midpointDelay && !tr.midpointDone) {
         tr.midpointDone = true;
         if (this.player?.group) {
           this.player.group.scale.set(1, 1, 1);
@@ -3540,15 +3553,18 @@ export class GameEngine {
 
         if (tr.hasExitPhase && this.state === GAME_STATES.PLAYING) {
           this._spawnArrivalPortal(this.player.x, this.player.z, tr.theme.hexPrimary, tr.theme.hexSecondary);
+          if (this.arrivalPortal) {
+            this.arrivalPortal.group.scale.set(0.12, 0.12, 0.12);
+          }
 
-          // Tuck player & pet inside the new 3D arrival vortex ready for the heroic emergence jump
-          this.player.group.position.set(this.player.x, 0.18, this.player.z);
-          this.player.group.scale.set(0.12, 0.12, 0.12);
+          // Tuck player & pet inside the new 3D arrival vortex ready to emerge once the flash clears
+          this.player.group.position.set(this.player.x, 0.14, this.player.z);
+          this.player.group.scale.set(0.08, 0.08, 0.08);
           this.player.group.rotation.set(0, Math.PI * 2, 0);
 
           if (this.pet.isActive() && this.pet.group) {
-            this.pet.group.position.set(this.player.x, 0.14, this.player.z);
-            this.pet.group.scale.set(0.12, 0.12, 0.12);
+            this.pet.group.position.set(this.player.x, 0.12, this.player.z);
+            this.pet.group.scale.set(0.08, 0.08, 0.08);
             this.pet.group.rotation.set(0, Math.PI * 1.5, 0);
           }
 
@@ -3557,7 +3573,7 @@ export class GameEngine {
           tr.targetCamH = CAMERA_CONFIG.HEIGHT + mobileLift;
           tr.targetCamD = CAMERA_CONFIG.DEPTH_OFFSET + mobileLift * 0.58;
           this.camLook.set(this.player.x, 0.4, this.player.z);
-          this.camPos.set(this.player.x, tr.targetCamH * 0.78, this.player.z + tr.targetCamD * 0.78);
+          this.camPos.set(this.player.x, tr.targetCamH * 0.80, this.player.z + tr.targetCamD * 0.80);
           this.camera.position.copy(this.camPos);
           this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
 
@@ -3576,6 +3592,9 @@ export class GameEngine {
             null
           );
         }
+
+        // Prevent synchronous dungeon generation time from skipping frames of the Runic Tunnel animation!
+        this.lastFrameTime = performance.now();
       }
 
       if (this.arrivalPortal) {
@@ -3593,10 +3612,8 @@ export class GameEngine {
         } else {
           tr.phase = 'exit';
           tr.t = 0;
-          this.addShake(0.32);
-          this.combat.spawnShockwave(this.player.x, this.player.z, 3.8, tr.theme.hexPrimary, 0.46);
-          this.combat.spawnParticles(this.player.x, 0.9, this.player.z, tr.theme.hexPrimary, 22, 6.4, 1.18);
-          this.combat.spawnParticles(this.player.x, 1.1, this.player.z, tr.theme.hexSecondary, 14, 5.2, 1.0);
+          this.addShake(0.28);
+          this.combat.spawnShockwave(this.player.x, this.player.z, 3.6, tr.theme.hexPrimary, 0.42);
         }
       }
       return;
@@ -3615,53 +3632,74 @@ export class GameEngine {
       tr.t += dt;
       this._updateArrivalPortal(dt);
 
-      const rawU = Math.min(1, tr.t / tr.exitDur);
-      const easeOut = 1 - Math.pow(1 - rawU, 3);
+      // Step 3a (0.00s -> 0.16s): Flash clears fast while the 3D Arrival Portal blooms open on the floor
+      const openU = Math.min(1, tr.t / Math.max(0.01, tr.exitLaunchDelay));
+      if (this.arrivalPortal && !this.arrivalPortal.closing) {
+        const portalS =
+          openU < 0.78
+            ? 0.14 + (openU / 0.78) * 0.98
+            : 1.12 - ((openU - 0.78) / 0.22) * 0.12;
+        this.arrivalPortal.group.scale.set(portalS, portalS, portalS);
+      }
 
-      // Parabolic heroic emergence leap + slight elastic pop to 1.0 scale
-      const jumpY = Math.sin(rawU * Math.PI) * 1.28;
-      const s =
-        rawU < 0.72
-          ? 0.12 + (rawU / 0.72) * 1.0
-          : 1.12 - ((rawU - 0.72) / 0.28) * 0.12;
-      const rotY = Math.PI * 2 * (1 - easeOut);
+      // Step 3b (0.16s -> 0.82s): Unobstructed Heroic Emergence Leap out of the spinning 3D Arrival Portal!
+      const leapDur = Math.max(0.1, tr.exitDur - tr.exitLaunchDelay);
+      const leapU = Math.max(0, Math.min(1, (tr.t - tr.exitLaunchDelay) / leapDur));
 
-      this.player.group.position.set(this.player.x, jumpY, this.player.z);
-      this.player.group.scale.set(s, s, s);
-      this.player.group.rotation.set(0, rotY, 0);
+      if (leapU > 0 && !tr.emergedFx) {
+        tr.emergedFx = true;
+        this.combat.spawnShockwave(this.player.x, this.player.z, 4.1, tr.theme.hexPrimary, 0.46);
+        this.combat.spawnParticles(this.player.x, 0.9, this.player.z, tr.theme.hexPrimary, 24, 6.6, 1.2);
+        this.combat.spawnParticles(this.player.x, 1.1, this.player.z, tr.theme.hexSecondary, 16, 5.4, 1.05);
+        this.addShake(0.24);
+      }
 
-      if (this.pet.isActive() && this.pet.group) {
-        const petU = Math.min(1, rawU * 1.06);
-        const petEase = 1 - Math.pow(1 - petU, 3);
-        const petX = this.player.x + (this.pet.x - this.player.x) * petEase;
-        const petZ = this.player.z + (this.pet.z - this.player.z) * petEase;
-        const petY = Math.sin(petU * Math.PI) * 0.92;
-        const petS = 0.12 + petEase * 0.88;
-        this.pet.group.position.set(petX, petY, petZ);
-        this.pet.group.scale.set(petS, petS, petS);
-        this.pet.group.rotation.set(0, Math.PI * 1.5 * (1 - petEase), 0);
+      if (leapU > 0) {
+        const easeOut = 1 - Math.pow(1 - leapU, 3);
+        const jumpY = Math.sin(leapU * Math.PI) * 1.42;
+        const s =
+          leapU < 0.68
+            ? 0.12 + (leapU / 0.68) * 1.02
+            : 1.14 - ((leapU - 0.68) / 0.32) * 0.14;
+        const rotY = Math.PI * 2 * (1 - easeOut);
+
+        this.player.group.position.set(this.player.x, jumpY, this.player.z);
+        this.player.group.scale.set(s, s, s);
+        this.player.group.rotation.set(0, rotY, 0);
+
+        if (this.pet.isActive() && this.pet.group) {
+          const petU = Math.min(1, leapU * 1.06);
+          const petEase = 1 - Math.pow(1 - petU, 3);
+          const petX = this.player.x + (this.pet.x - this.player.x) * petEase;
+          const petZ = this.player.z + (this.pet.z - this.player.z) * petEase;
+          const petY = Math.sin(petU * Math.PI) * 1.05;
+          const petS = 0.12 + petEase * 0.88;
+          this.pet.group.position.set(petX, petY, petZ);
+          this.pet.group.scale.set(petS, petS, petS);
+          this.pet.group.rotation.set(0, Math.PI * 1.5 * (1 - petEase), 0);
+        }
       }
 
       // Ground-touch shockwave + rune dust on landing
-      if (rawU >= 0.90 && !tr.landedFx) {
+      if (leapU >= 0.90 && !tr.landedFx) {
         tr.landedFx = true;
-        this.combat.spawnShockwave(this.player.x, this.player.z, 2.5, tr.theme.hexPrimary, 0.34);
-        this.combat.spawnParticles(this.player.x, 0.2, this.player.z, tr.theme.hexSecondary, 10, 4.0, 0.75);
-        this.addShake(0.20);
+        this.combat.spawnShockwave(this.player.x, this.player.z, 2.8, tr.theme.hexPrimary, 0.38);
+        this.combat.spawnParticles(this.player.x, 0.2, this.player.z, tr.theme.hexSecondary, 12, 4.4, 0.82);
+        this.addShake(0.22);
       }
 
       // Smoothly pull camera back from zoomed arrival view to exact gameplay framing
-      this.camPos.x = damp(this.camPos.x, this.player.x, 9, dt);
-      this.camPos.y = damp(this.camPos.y, tr.targetCamH, 8, dt);
-      this.camPos.z = damp(this.camPos.z, this.player.z + tr.targetCamD, 9, dt);
-      this.camLook.x = damp(this.camLook.x, this.player.x, 10, dt);
-      this.camLook.z = damp(this.camLook.z, this.player.z, 10, dt);
+      this.camPos.x = damp(this.camPos.x, this.player.x, 7.5, dt);
+      this.camPos.y = damp(this.camPos.y, tr.targetCamH, 6.5, dt);
+      this.camPos.z = damp(this.camPos.z, this.player.z + tr.targetCamD, 7.5, dt);
+      this.camLook.x = damp(this.camLook.x, this.player.x, 9, dt);
+      this.camLook.z = damp(this.camLook.z, this.player.z, 9, dt);
       const sx = (Math.random() - 0.5) * this.shakeIntensity * 0.8;
       const sz = (Math.random() - 0.5) * this.shakeIntensity * 0.8;
       this.camera.position.set(this.camPos.x + sx, this.camPos.y, this.camPos.z + sz);
       this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
 
-      if (rawU >= 1) {
+      if (tr.t >= tr.exitDur) {
         this.player.group.position.set(this.player.x, 0, this.player.z);
         this.player.group.scale.set(1, 1, 1);
         this.player.group.rotation.set(0, 0, 0);
@@ -3671,8 +3709,9 @@ export class GameEngine {
           this.pet.group.rotation.set(0, 0, 0);
         }
         this.portalOverlay.hide();
-        // Keep the glowing 3D arrival portal swirling & shrinking behind the player for ~0.78s after landing!
+        // Keep the glowing 3D arrival portal swirling & shrinking behind the player for ~0.95s after landing!
         if (this.arrivalPortal) {
+          this.arrivalPortal.group.scale.set(1, 1, 1);
           this.arrivalPortal.closing = true;
         }
         this.portalTransition = null;
@@ -3770,8 +3809,8 @@ export class GameEngine {
       auraBeam,
       life: 0,
       closing: false,
-      closeTimer: 0.78,
-      closeDuration: 0.78,
+      closeTimer: 0.95,
+      closeDuration: 0.95,
     };
   }
 
@@ -3780,9 +3819,9 @@ export class GameEngine {
     if (!ap) return;
 
     ap.life += dt;
-    ap.outerRing.rotation.z += dt * 1.9;
-    ap.runeRing.rotation.z -= dt * 3.2;
-    ap.shardsGroup.rotation.y += dt * 2.5;
+    ap.outerRing.rotation.z += dt * 2.2;
+    ap.runeRing.rotation.z -= dt * 3.6;
+    ap.shardsGroup.rotation.y += dt * 2.9;
     ap.shardsGroup.position.y = Math.sin(ap.life * 6.5) * 0.09;
 
     const pulse = 0.85 + Math.sin(ap.life * 9.0) * 0.15;

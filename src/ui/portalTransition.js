@@ -159,12 +159,19 @@ export class PortalTunnelOverlay {
     this.root.dataset.variant = variant || 'default';
   }
 
+  setCover(alpha = 0) {
+    if (!this.root) return;
+    const clamped = Math.max(0, Math.min(1, Number(alpha) || 0));
+    this.root.style.setProperty('--pt-cover', clamped.toFixed(3));
+  }
+
   /**
    * Starts subtle edge vignette while the 3D vortex absorbs the player.
    */
   beginEnter({ theme, variant = 'default', showRealmCard = false, eyebrow = '', title = '', subtitle = '', floorBadge = '' }) {
     if (!this.root) return;
     this._applyTheme(theme, variant);
+    this.setCover(0);
 
     if (this.realmCard) {
       this.realmCard.classList.toggle('hidden', !showRealmCard);
@@ -196,6 +203,7 @@ export class PortalTunnelOverlay {
    */
   enterTunnel() {
     if (!this.root) return;
+    this.setCover(1);
     this.root.classList.remove('hidden', 'phase-enter', 'phase-exit');
     this.root.classList.add('phase-tunnel');
   }
@@ -205,6 +213,7 @@ export class PortalTunnelOverlay {
    */
   triggerExitBurst() {
     if (!this.root) return;
+    this.setCover(0);
     this.root.classList.remove('phase-enter', 'phase-tunnel');
     this.root.classList.add('phase-exit');
   }
@@ -214,6 +223,7 @@ export class PortalTunnelOverlay {
    */
   hide() {
     if (!this.root) return;
+    this.setCover(0);
     this.root.classList.remove('phase-enter', 'phase-tunnel', 'phase-exit');
     this.root.classList.add('hidden');
   }
