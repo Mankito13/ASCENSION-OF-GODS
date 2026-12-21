@@ -397,6 +397,53 @@ export class SoundEngine {
     });
   }
 
+  // Dimensional vortex suction sweep when entering a portal
+  playPortalEnter(variant = 'default') {
+    if (!this.ensureContext() || this.muted) return;
+    const isVictory = variant === 'victory';
+    const isTower = variant === 'tower';
+    const isTier4 = variant === 'tier4';
+
+    const baseStart = isTower ? 130 : isTier4 ? 175 : isVictory ? 240 : 195;
+    const baseEnd = isTower ? 580 : isTier4 ? 860 : isVictory ? 1046 : 760;
+
+    // Ascending ethereal vortex sweep
+    this._playTone(baseStart, baseEnd, 0.44, 'triangle', 0.22, 0);
+    this._playTone(baseStart * 1.5, baseEnd * 1.48, 0.40, 'sine', 0.16, 0.04);
+    this._playNoise(0.42, isTower ? 900 : 1850, 'bandpass', 0.22, 0);
+
+    if (isVictory) {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this._playTone(f, f * 1.01, 0.36, 'sine', 0.15, 0.06 + i * 0.065);
+      });
+    } else if (isTier4) {
+      this._playTone(311.13, 932.33, 0.38, 'sawtooth', 0.11, 0.05);
+    }
+  }
+
+  // Crystalline dimensional arrival burst + heroic landing thud when emerging from a portal
+  playPortalExit(variant = 'default') {
+    if (!this.ensureContext() || this.muted) return;
+    const isTower = variant === 'tower';
+    const isTier4 = variant === 'tier4';
+    const isVictory = variant === 'victory';
+
+    // Deep arrival shockwave thud + shimmering chime chord
+    this._playTone(isTower ? 145 : 170, 44, 0.28, 'sine', 0.28, 0);
+    this._playNoise(0.24, isTier4 ? 2600 : 2100, 'bandpass', 0.20, 0);
+
+    const chime = isVictory
+      ? [587.33, 739.99, 880, 1174.66]
+      : isTier4
+      ? [392, 554.37, 739.99, 1108.73]
+      : isTower
+      ? [329.63, 493.88, 659.25, 987.77]
+      : [440, 659.25, 880, 1318.51];
+    chime.forEach((f, i) => {
+      this._playTone(f, f * 1.005, 0.34, i === 0 ? 'triangle' : 'sine', 0.14, 0.03 + i * 0.045);
+    });
+  }
+
   // ==================== 21-TRACK ADAPTIVE BIOME & EPIC BOSS SOUNDTRACK ====================
   setBiome(biomeId) {
     if (!biomeId) return;

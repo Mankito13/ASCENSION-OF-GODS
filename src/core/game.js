@@ -42,8 +42,9 @@ import { BossController } from '../entities/bossAI.js';
 import { HUDManager } from '../ui/hud.js';
 import { ScreenManager } from '../ui/screens.js';
 import { TouchControls } from '../ui/touchControls.js';
+import { PortalTunnelOverlay, getPortalTheme } from '../ui/portalTransition.js';
 import { setModelQualityFlags } from '../entities/models.js';
-import { getGeometryCacheStats } from './geometry.js';
+import { getGeometryCacheStats, disposeObjectResources } from './geometry.js';
 import { platformService } from '../services/platform.js';
 import { CloudSyncService } from '../services/cloudSync.js';
 import { StoreService } from '../services/storeService.js';
@@ -118,6 +119,9 @@ export class GameEngine {
     initI18n(this.save.data.settings.language || 'auto');
     this.sound = new SoundEngine(this.save.data.settings);
     this.brandIntro = new BrandIntroController(this.sound);
+    this.portalOverlay = new PortalTunnelOverlay();
+    this.portalTransition = null;
+    this.arrivalPortal = null;
 
     this.state = GAME_STATES.TITLE;
     this.biomeIndex = 0;
@@ -532,8 +536,8 @@ export class GameEngine {
    * Returns true if handled internally, or false to allow OS app minimize on Title Screen.
    */
   handleAndroidBackButton() {
-    // Strictly non-skippable during 2.2s DYLTEC Games studio intro
-    if (this.brandIntro?.active) return true;
+    // Strictly non-skippable during 2.2s DYLTEC Games studio intro or active Portal Transitions
+    if (this.brandIntro?.active || this.portalTransition) return true;
 
     if (this.storeOverlayOpen) {
       this.closeStoreOverlay();
@@ -647,6 +651,7 @@ export class GameEngine {
   }
 
   enterTitle() {
+    this._cancelPortalTransition();
     this._cleanupActiveRunWorld();
     this.lobby.group.visible = false;
     // Title screen showcases a random God from the full Pantheon (preserving player's selectedGod in save!)
@@ -661,6 +666,7 @@ export class GameEngine {
   }
 
   enterSanctuary() {
+    this._cancelPortalTransition();
     this._cleanupActiveRunWorld();
     this.lobby.group.visible = false;
     const sel = this.save.data.selectedGod;
@@ -673,6 +679,7 @@ export class GameEngine {
   }
 
   enterLobby() {
+    this._cancelPortalTransition();
     this._cleanupActiveRunWorld();
     this.sanctuary.group.visible = false;
     this.lobby.group.visible = true;
@@ -703,6 +710,7 @@ export class GameEngine {
   }
 
   _cleanupActiveRunWorld() {
+    this._clearArrivalPortal();
     this.combat.clearAll();
     this.enemyManager.clearAll();
     this.bossController.clear();
@@ -774,7 +782,7 @@ export class GameEngine {
     }
   }
 
-  startNewRun(modeOverride = null) {
+  startNewRun(modeOverride = null, { preserveRolledBiomes = false } = {}) {
     // Anti-exploit: never allow free restart while already inside a Divine Trial Run!
     if (this.activeRunIsTrial) {
       this.sound.playTrapWarning();
@@ -860,8 +868,10 @@ export class GameEngine {
       ? { level: 1, weaponUpgraded: false, ascended: false }
       : this.save.getGodProgress(godId);
 
-    // Dynamically roll 1 biome per Floor Tier (2x2x2 = 8 possible routes per run!)
-    this.runBiomeIds = rollRunBiomes();
+    // Dynamically roll 1 biome per Floor Tier (3x3x3 = 27 possible routes per run!)
+    if (!preserveRolledBiomes || !this.runBiomeIds?.length) {
+      this.runBiomeIds = rollRunBiomes();
+    }
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
 
@@ -984,6 +994,7 @@ export class GameEngine {
    * preserving visited room contents and locking doors upon entering uncleared combat/boss/challenge rooms.
    */
   _enterRoomNode(roomNode, enteredFromDir = null, isRunStart = false, godId = null, level = 1, weaponUpgraded = false, ascended = false) {
+    this._clearArrivalPortal();
     // Persist current room's crates, chests, ground potions & dropped weapons before switching
     if (this.dungeon.roomNode) {
       this.dungeon.saveStateToNode();
@@ -2314,7 +2325,7 @@ export class GameEngine {
   }
 
   _handleInteract(interactable) {
-    if (!interactable) return;
+    if (!interactable || this.portalTransition) return;
     if (interactable.type === 'chest') {
       this._openChest(interactable.target);
     } else if (interactable.type === 'shop_item') {
@@ -2376,43 +2387,122 @@ export class GameEngine {
       this.combat.spawnShockwave(hs.x, hs.z, 3.2, 0x42f59b, 0.45);
       this.spawnFloatingText(this.player.x, 2.2, this.player.z, '+2 VIDA · +80 ✦', 'heal');
     } else if (interactable.type === 'victory_portal') {
-      this._finishRun(true);
+      const pt = interactable.target || this.dungeon.portal;
+      const en = isEnglish();
+      this._beginPortalTransition({
+        origin: 'dungeon',
+        variant: 'victory',
+        portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+        destBiomeId: null,
+        showRealmCard: true,
+        hasExitPhase: false,
+        eyebrow: en ? '✨ DIVINE ASCENSION ✨' : '✨ ASCENSIÓN DIVINA ✨',
+        title: en ? 'GOLDEN VICTORY PORTAL' : 'PORTAL DE VICTORIA',
+        subtitle: en ? 'The Pantheon remembers your triumph' : 'El Panteón inmortaliza tu hazaña',
+        onMidpoint: () => {
+          this._finishRun(true);
+        },
+      });
     } else if (interactable.type === 'tier4_portal') {
-      this.sound.playAbilityCast();
-      this.enteredTier4 = true;
-      // Grant a heroic recovery surge before braving the extreme Tier 4 Crucible!
-      this.player.healHp(2);
-      this.player.shield = this.player.maxShield;
-      this.player.addMana(Math.round(this.player.maxMana * 0.5));
-      this._startFloor(TIER4_BIOME_INDEX, 0, false);
+      const t4p = interactable.target || this.dungeon.tier4Portal;
+      const en = isEnglish();
+      const t4Biome = getBiome(TIER4_BIOME_INDEX);
+      const locT4 = locBiome(t4Biome);
+      this._beginPortalTransition({
+        origin: 'dungeon',
+        variant: 'tier4',
+        portalPos: t4p ? { x: t4p.x, z: t4p.z } : { x: this.player.x, z: this.player.z },
+        destBiomeId: t4Biome.id,
+        showRealmCard: true,
+        eyebrow: en ? 'SECRET REALM · TIER 4' : 'REINO SECRETO · TIER 4',
+        title: locT4.name.toUpperCase(),
+        subtitle: en ? 'Level 4-1 · Extreme Alchemical Risk' : 'Nivel 4-1 · Riesgo Alquímico Extremo',
+        onMidpoint: () => {
+          this.enteredTier4 = true;
+          // Grant a heroic recovery surge before braving the extreme Tier 4 Crucible!
+          this.player.healHp(2);
+          this.player.shield = this.player.maxShield;
+          this.player.addMana(Math.round(this.player.maxMana * 0.5));
+          this._startFloor(TIER4_BIOME_INDEX, 0, false);
+        },
+      });
     } else if (interactable.type === 'portal') {
-      this.sound.playAbilityCast();
-      // Refill shield & some mana between levels
-      this.player.shield = this.player.maxShield;
-      this.player.addMana(Math.round(this.player.maxMana * 0.25));
+      const pt = interactable.target || this.dungeon.portal;
+      const en = isEnglish();
+      const wasBossRoom = Boolean(this.dungeon.isBossRoom);
 
       if (this.runMode === RUN_MODES.TOWER) {
-        // Reward beating a Boss Floor in Tower with +1 HP recovery before climbing!
-        if (this.dungeon.isBossRoom) {
-          this.player.healHp(1);
-        }
-        this.towerFloor += 1;
+        const nextFloor = this.towerFloor + 1;
         const towerStrata = this.save.isTier4Unlocked() ? 4 : TOTAL_BIOMES;
         const totalCycleFloors = LEVELS_PER_BIOME * towerStrata;
-        const nextCycle = Math.floor((this.towerFloor - 1) / totalCycleFloors);
+        const nextCycle = Math.floor((nextFloor - 1) / totalCycleFloors);
         if (nextCycle > this.towerCycle) {
-          // Entering a new Tower cycle -> re-roll all 3 base tier biomes randomly!
+          // Pre-roll new Tower cycle biomes before opening the Runic Tunnel so its theme matches!
           this.runBiomeIds = rollRunBiomes();
         }
-        this.towerCycle = nextCycle;
-        const withinCycle = (this.towerFloor - 1) % totalCycleFloors;
-        const nextBiome = Math.floor(withinCycle / LEVELS_PER_BIOME);
-        const nextLevel = withinCycle % LEVELS_PER_BIOME;
-        this._startFloor(nextBiome, nextLevel, false);
+        const withinCycle = (nextFloor - 1) % totalCycleFloors;
+        const nextBiomeIdx = Math.floor(withinCycle / LEVELS_PER_BIOME);
+        const nextLevelIdx = withinCycle % LEVELS_PER_BIOME;
+        const destBiome = getBiome(nextBiomeIdx);
+        const locDest = locBiome(destBiome);
+        const isBiomeSwitch = nextBiomeIdx !== this.biomeIndex || nextLevelIdx === 0;
+        const cycleLabel = nextCycle > 0 ? (en ? ` · Cycle ${nextCycle + 1}` : ` · Ciclo ${nextCycle + 1}`) : '';
+
+        this._beginPortalTransition({
+          origin: 'dungeon',
+          variant: 'tower',
+          portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+          destBiomeId: destBiome.id,
+          showRealmCard: isBiomeSwitch,
+          eyebrow: en ? `INFINITE TOWER · FLOOR ${nextFloor}${cycleLabel}` : `TORRE INFINITA · PISO ${nextFloor}${cycleLabel}`,
+          title: locDest.name.toUpperCase(),
+          subtitle: en ? `${locDest.shortName} · Floor ${nextFloor}` : `${locDest.shortName} · Piso ${nextFloor}`,
+          floorBadge: en ? `FLOOR ${nextFloor}` : `PISO ${nextFloor}`,
+          onMidpoint: () => {
+            this.player.shield = this.player.maxShield;
+            this.player.addMana(Math.round(this.player.maxMana * 0.25));
+            if (wasBossRoom) this.player.healHp(1);
+            this.towerFloor = nextFloor;
+            this.towerCycle = nextCycle;
+            this._startFloor(nextBiomeIdx, nextLevelIdx, false);
+          },
+        });
       } else if (this.levelIndex < LEVELS_PER_BIOME - 1) {
-        this._startFloor(this.biomeIndex, this.levelIndex + 1, false);
+        const nextLevelIdx = this.levelIndex + 1;
+        const curBiome = getBiome(this.biomeIndex);
+        this._beginPortalTransition({
+          origin: 'dungeon',
+          variant: curBiome.id === 'unstable_crucible' ? 'tier4' : 'default',
+          portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+          destBiomeId: curBiome.id,
+          showRealmCard: false,
+          floorBadge: `${this.biomeIndex + 1}-${nextLevelIdx + 1}`,
+          onMidpoint: () => {
+            this.player.shield = this.player.maxShield;
+            this.player.addMana(Math.round(this.player.maxMana * 0.25));
+            this._startFloor(this.biomeIndex, nextLevelIdx, false);
+          },
+        });
       } else if (this.biomeIndex < TOTAL_BIOMES - 1) {
-        this._startFloor(this.biomeIndex + 1, 0, false);
+        const nextBiomeIdx = this.biomeIndex + 1;
+        const destBiome = getBiome(nextBiomeIdx);
+        const locDest = locBiome(destBiome);
+        const romanTier = nextBiomeIdx === 1 ? 'II' : nextBiomeIdx === 2 ? 'III' : 'IV';
+        this._beginPortalTransition({
+          origin: 'dungeon',
+          variant: 'default',
+          portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+          destBiomeId: destBiome.id,
+          showRealmCard: true,
+          eyebrow: en ? `REALM ${romanTier} · NEW BIOME` : `BIOMA ${romanTier} · NUEVO REINO`,
+          title: locDest.name.toUpperCase(),
+          subtitle: en ? `Level ${nextBiomeIdx + 1}-1` : `Nivel ${nextBiomeIdx + 1}-1`,
+          onMidpoint: () => {
+            this.player.shield = this.player.maxShield;
+            this.player.addMana(Math.round(this.player.maxMana * 0.25));
+            this._startFloor(nextBiomeIdx, 0, false);
+          },
+        });
       }
     }
   }
@@ -2884,6 +2974,15 @@ export class GameEngine {
       return;
     }
 
+    // Active Portal Transition (3D Vortex Suction -> Runic Dimensional Tunnel -> 3D Arrival Emergence)
+    if (this.portalTransition) {
+      this.touchControls.syncVisibility(this.state, false);
+      this._updatePortalTransition(Math.min(0.05, rawDt));
+      this.renderer.render(this.scene, this.camera);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
       if (this.storeOverlayOpen) {
@@ -2936,8 +3035,11 @@ export class GameEngine {
       while (this.accumulator >= FIXED_DT) {
         this._fixedUpdateLobby(FIXED_DT);
         this.accumulator -= FIXED_DT;
+        if (this.portalTransition) break;
       }
-      this._updateLobbyCamera(rawDt);
+      if (!this.portalTransition) {
+        this._updateLobbyCamera(rawDt);
+      }
       this.renderer.render(this.scene, this.camera);
       return;
     }
@@ -2958,7 +3060,6 @@ export class GameEngine {
 
     if (this.state === GAME_STATES.PLAYING) {
       if (this.hitStopCooldown > 0) this.hitStopCooldown = Math.max(0, this.hitStopCooldown - rawDt);
-
       if (this.hitStopTimer > 0) {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
         this._updateGameplayCamera(rawDt);
@@ -2976,9 +3077,10 @@ export class GameEngine {
       while (this.accumulator >= FIXED_DT) {
         this._fixedUpdate(FIXED_DT);
         this.accumulator -= FIXED_DT;
+        if (this.portalTransition) break;
       }
 
-      if (this.pendingEndgameTimer > 0) {
+      if (this.pendingEndgameTimer > 0 && !this.portalTransition) {
         this.pendingEndgameTimer -= rawDt;
         if (this.pendingEndgameTimer <= 0) {
           if (!this.pendingVictory && !this.reviveUsedThisRun && this.ads.isSupportedOnPlatform()) {
@@ -2990,7 +3092,9 @@ export class GameEngine {
         }
       }
 
-      this._updateGameplayCamera(rawDt);
+      if (!this.portalTransition) {
+        this._updateGameplayCamera(rawDt);
+      }
     } else {
       // Modals (PAUSED, CHEST, BLESSING, ALTAR, ENDGAME): keep touch sticks hidden & released!
       this.touchControls.syncVisibility(this.state, false);
@@ -3002,6 +3106,7 @@ export class GameEngine {
   _fixedUpdate(dt) {
     this.elapsedTime += dt;
     this.runTime += dt;
+    this._updateArrivalPortal(dt);
     if (this.doorCooldown > 0) this.doorCooldown -= dt;
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -3097,6 +3202,10 @@ export class GameEngine {
     let near = this.player.alive ? this._findNearestInteractable() : null;
     if (near && this.input.interactPressed) {
       this._handleInteract(near);
+      if (this.portalTransition) {
+        this.input.consumeFrameFlags();
+        return;
+      }
       near = this.player.alive ? this._findNearestInteractable() : null;
     }
 
@@ -3168,6 +3277,539 @@ export class GameEngine {
 
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y, this.camPos.z + shakeZ);
     this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
+  }
+
+  // ==================== HYBRID 3D PORTAL & RUNIC TUNNEL TRANSITIONS ====================
+  _cancelPortalTransition() {
+    if (this.portalTransition) {
+      this.portalTransition = null;
+    }
+    this.portalOverlay?.hide();
+    if (this.player?.group) {
+      this.player.group.scale.set(1, 1, 1);
+      this.player.group.rotation.set(0, 0, 0);
+      this.player.group.position.set(this.player.x, 0, this.player.z);
+    }
+    if (this.pet?.group) {
+      this.pet.group.scale.set(1, 1, 1);
+      this.pet.group.rotation.set(0, 0, 0);
+      if (this.pet.isActive()) {
+        this.pet.group.position.set(this.pet.x, 0, this.pet.z);
+      }
+    }
+    this._clearArrivalPortal();
+  }
+
+  _triggerLobbyPortalTransition(mode = RUN_MODES.CAMPAIGN) {
+    if (this.portalTransition || this.activeRunIsTrial) return false;
+
+    if (mode === RUN_MODES.TOWER && !this.save.hasAnyAscendedGod()) {
+      this.sound.playTrapWarning();
+      this.showAnnouncement(
+        isEnglish()
+          ? '🔒 ASCEND AT LEAST 1 GOD AT THE SUPREME FORGER TO OPEN THE TOWER'
+          : '🔒 ASCIENDE AL MENOS 1 DIOS EN EL FORJADOR SUPREMO PARA ABRIR LA TORRE',
+        2.6
+      );
+      return false;
+    }
+
+    const isTrialLaunch = Boolean(
+      this.lobbyPhase === 'roaming' &&
+        this.lobbyTrialGodId &&
+        this.player.godId === this.lobbyTrialGodId &&
+        !this.save.isGodUnlocked(this.lobbyTrialGodId)
+    );
+    const godId = isTrialLaunch ? this.lobbyTrialGodId : this.save.data.selectedGod;
+    if (!isTrialLaunch && !this.save.isGodUnlocked(godId)) {
+      this.sound.playUiClick();
+      return false;
+    }
+
+    // Pre-roll this run's biome route so the Runic Dimensional Tunnel displays the exact destination Tier 1 realm!
+    this.runBiomeIds = rollRunBiomes();
+    const firstBiome = getBiome(0);
+    const locFirst = locBiome(firstBiome);
+    const en = isEnglish();
+    const isTower = mode === RUN_MODES.TOWER;
+    const rawPortalPos = isTower ? this.lobby.towerObeliskPos : this.lobby.campaignPortalPos;
+    const portalPos = rawPortalPos ? { x: rawPortalPos.x, z: rawPortalPos.z } : { x: this.player.x, z: this.player.z };
+
+    return this._beginPortalTransition({
+      origin: 'lobby',
+      variant: isTower ? 'tower' : 'default',
+      portalPos,
+      destBiomeId: firstBiome.id,
+      showRealmCard: true,
+      hasExitPhase: true,
+      eyebrow: isTower
+        ? en
+          ? 'INFINITE TOWER · FLOOR 1'
+          : 'TORRE INFINITA · PISO 1'
+        : en
+        ? 'REALM I · CAMPAIGN LAUNCH'
+        : 'BIOMA I · INICIO DE INCURSIÓN',
+      title: locFirst.name.toUpperCase(),
+      subtitle: isTower
+        ? en
+          ? 'Endless Ascension Begins'
+          : 'Comienza la Ascensión Infinita'
+        : en
+        ? 'Level 1-1 · Pantheon Expedition'
+        : 'Nivel 1-1 · Expedición del Panteón',
+      onMidpoint: () => {
+        this.startNewRun(mode, { preserveRolledBiomes: true });
+      },
+    });
+  }
+
+  _beginPortalTransition({
+    origin = 'dungeon',
+    variant = 'default',
+    portalPos = null,
+    destBiomeId = null,
+    showRealmCard = false,
+    hasExitPhase = true,
+    eyebrow = '',
+    title = '',
+    subtitle = '',
+    floorBadge = '',
+    onMidpoint = null,
+  }) {
+    if (this.portalTransition) return false;
+    this._clearArrivalPortal();
+
+    const pos = portalPos ? { x: portalPos.x, z: portalPos.z } : { x: this.player.x, z: this.player.z };
+    const theme = getPortalTheme(variant, destBiomeId);
+
+    this.input.resetAll();
+    this.player.hidePreviews();
+    this.sound.playPortalEnter(variant);
+
+    // Entry 3D burst around the portal vortex
+    this.combat.spawnShockwave(pos.x, pos.z, 3.2, theme.hexPrimary, 0.42);
+    this.combat.spawnParticles(pos.x, 1.0, pos.z, theme.hexPrimary, 16, 5.2, 1.1);
+    this.combat.spawnParticles(pos.x, 1.2, pos.z, theme.hexSecondary, 10, 4.4, 0.95);
+    this.addShake(0.24);
+
+    this.portalOverlay.beginEnter({
+      theme,
+      variant,
+      showRealmCard: Boolean(showRealmCard),
+      eyebrow,
+      title,
+      subtitle,
+      floorBadge,
+    });
+
+    this.portalTransition = {
+      origin,
+      variant,
+      theme,
+      portalPos: pos,
+      showRealmCard: Boolean(showRealmCard),
+      hasExitPhase: hasExitPhase !== false,
+      onMidpoint,
+      phase: 'enter',
+      t: 0,
+      fxTimer: 0,
+      midpointDone: false,
+      landedFx: false,
+      enterDur: 0.46,
+      tunnelDur: showRealmCard ? 0.86 : 0.38,
+      exitDur: 0.52,
+      fadeDur: 0.34,
+      startPlayerX: this.player.x,
+      startPlayerZ: this.player.z,
+      startPetX: this.pet.isActive() ? this.pet.x : pos.x,
+      startPetZ: this.pet.isActive() ? this.pet.z : pos.z,
+      startCamPos: this.camPos.clone(),
+      startCamLook: this.camLook.clone(),
+      targetCamH: CAMERA_CONFIG.HEIGHT,
+      targetCamD: CAMERA_CONFIG.DEPTH_OFFSET,
+    };
+
+    return true;
+  }
+
+  _updatePortalTransition(dt) {
+    const tr = this.portalTransition;
+    if (!tr) return;
+
+    this.elapsedTime += dt;
+    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.6);
+    this.combat.update(dt);
+
+    // Keep the 3D scene's portals and ambient energy alive beneath the transition
+    if (!tr.midpointDone) {
+      if (tr.origin === 'lobby') {
+        this.lobby.update(dt, this, false);
+      } else if (this.dungeon?.roomNode) {
+        this.dungeon.update(dt, this.elapsedTime, this.camera);
+      }
+    } else if (this.state === GAME_STATES.PLAYING && this.dungeon?.roomNode) {
+      this.dungeon.update(dt, this.elapsedTime, this.camera);
+    }
+
+    if (tr.phase === 'enter') {
+      tr.t += dt;
+      const rawU = Math.min(1, tr.t / tr.enterDur);
+      const u = rawU * rawU * (3 - 2 * rawU);
+
+      // Spiral suction of the God into the 3D portal vortex
+      if (this.player?.group?.visible) {
+        const lx = tr.startPlayerX + (tr.portalPos.x - tr.startPlayerX) * u;
+        const lz = tr.startPlayerZ + (tr.portalPos.z - tr.startPlayerZ) * u;
+        const swirlR = (1 - u) * Math.sin(u * Math.PI) * 0.56;
+        const swirlAngle = u * Math.PI * 3.2;
+        const px = lx + Math.cos(swirlAngle) * swirlR;
+        const pz = lz + Math.sin(swirlAngle) * swirlR;
+        const py = Math.sin(u * Math.PI * 0.85) * 0.82 + u * 0.48;
+
+        this.player.group.position.set(px, py, pz);
+        this.player.group.rotation.set(0, u * Math.PI * 3.5, 0);
+        const xzScale = Math.max(0.06, 1 - u * 0.94);
+        const yScale = Math.max(0.10, (1 + Math.sin(u * Math.PI) * 0.52) * (1 - u * 0.84));
+        this.player.group.scale.set(xzScale, yScale, xzScale);
+      }
+
+      // Active companion pet is gently pulled into the vortex alongside the player
+      if (this.pet.isActive() && this.pet.group?.visible) {
+        const pu = Math.min(1, u * 1.08);
+        const petLx = tr.startPetX + (tr.portalPos.x - tr.startPetX) * pu;
+        const petLz = tr.startPetZ + (tr.portalPos.z - tr.startPetZ) * pu;
+        const petS = Math.max(0.06, 1 - pu * 0.94);
+        this.pet.group.position.set(petLx, Math.sin(pu * Math.PI) * 0.65 + pu * 0.35, petLz);
+        this.pet.group.rotation.set(0, -pu * Math.PI * 3.0, 0);
+        this.pet.group.scale.set(petS, petS, petS);
+      }
+
+      // Continuous spiral absorption particles
+      tr.fxTimer += dt;
+      if (tr.fxTimer >= 0.045) {
+        tr.fxTimer = 0;
+        const a = tr.t * 14;
+        const r = Math.max(0.18, (1 - u) * 1.45);
+        const sx = tr.portalPos.x + Math.cos(a) * r;
+        const sz = tr.portalPos.z + Math.sin(a) * r;
+        this.combat.spawnParticles(sx, 0.75 + u * 0.6, sz, tr.theme.hexPrimary, 2, 2.2, 0.55);
+        this.combat.spawnParticles(tr.portalPos.x, 0.85, tr.portalPos.z, tr.theme.hexSecondary, 2, 2.8, 0.65);
+      }
+
+      // Gentle camera zoom into the portal vortex
+      const camOffsetZ = tr.startCamPos.z - tr.startCamLook.z;
+      const targetPosX = tr.portalPos.x;
+      const targetPosY = Math.max(9.5, tr.startCamPos.y * 0.72);
+      const targetPosZ = tr.portalPos.z + camOffsetZ * 0.72;
+      this.camPos.x = damp(this.camPos.x, targetPosX, 6.5, dt);
+      this.camPos.y = damp(this.camPos.y, targetPosY, 6.5, dt);
+      this.camPos.z = damp(this.camPos.z, targetPosZ, 6.5, dt);
+      this.camLook.x = damp(this.camLook.x, tr.portalPos.x, 8.0, dt);
+      this.camLook.z = damp(this.camLook.z, tr.portalPos.z, 8.0, dt);
+      const sx = (Math.random() - 0.5) * this.shakeIntensity * 0.75;
+      const sz = (Math.random() - 0.5) * this.shakeIntensity * 0.75;
+      this.camera.position.set(this.camPos.x + sx, this.camPos.y, this.camPos.z + sz);
+      this.camera.lookAt(this.camLook.x, 0.75, this.camLook.z);
+
+      if (rawU >= 1) {
+        tr.phase = 'tunnel';
+        tr.t = 0;
+        this.portalOverlay.enterTunnel();
+      }
+      return;
+    }
+
+    if (tr.phase === 'tunnel') {
+      tr.t += dt;
+
+      // Swap the underlying map/biome cleanly behind the full Runic Dimensional Tunnel
+      if (tr.t >= 0.14 && !tr.midpointDone) {
+        tr.midpointDone = true;
+        if (this.player?.group) {
+          this.player.group.scale.set(1, 1, 1);
+          this.player.group.rotation.set(0, 0, 0);
+        }
+        if (this.pet?.group) {
+          this.pet.group.scale.set(1, 1, 1);
+          this.pet.group.rotation.set(0, 0, 0);
+        }
+
+        if (typeof tr.onMidpoint === 'function') {
+          tr.onMidpoint();
+        }
+
+        if (tr.hasExitPhase && this.state === GAME_STATES.PLAYING) {
+          this._spawnArrivalPortal(this.player.x, this.player.z, tr.theme.hexPrimary, tr.theme.hexSecondary);
+
+          // Tuck player & pet inside the new 3D arrival vortex ready for the heroic emergence jump
+          this.player.group.position.set(this.player.x, 0.18, this.player.z);
+          this.player.group.scale.set(0.12, 0.12, 0.12);
+          this.player.group.rotation.set(0, Math.PI * 2, 0);
+
+          if (this.pet.isActive() && this.pet.group) {
+            this.pet.group.position.set(this.player.x, 0.14, this.player.z);
+            this.pet.group.scale.set(0.12, 0.12, 0.12);
+            this.pet.group.rotation.set(0, Math.PI * 1.5, 0);
+          }
+
+          const isMobile = Boolean(this.input?.isTouchDevice);
+          const mobileLift = isMobile && window.innerHeight < 520 ? 1.55 : 0;
+          tr.targetCamH = CAMERA_CONFIG.HEIGHT + mobileLift;
+          tr.targetCamD = CAMERA_CONFIG.DEPTH_OFFSET + mobileLift * 0.58;
+          this.camLook.set(this.player.x, 0.4, this.player.z);
+          this.camPos.set(this.player.x, tr.targetCamH * 0.78, this.player.z + tr.targetCamD * 0.78);
+          this.camera.position.copy(this.camPos);
+          this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
+
+          // Refresh HUD right away so minimap, floor label & weapons are already up-to-date when flash clears
+          this.hud.update(
+            0,
+            this.player,
+            this.dungeon,
+            this.enemyManager.enemies,
+            this.bossController.boss,
+            null,
+            this.getCombatSettings().label,
+            this.runGold,
+            this.roomWave,
+            this.roomTotalWaves,
+            null
+          );
+        }
+      }
+
+      if (this.arrivalPortal) {
+        this._updateArrivalPortal(dt);
+      }
+
+      if (tr.t >= tr.tunnelDur) {
+        this.portalOverlay.triggerExitBurst();
+        this.sound.playPortalExit(tr.variant);
+
+        if (!tr.hasExitPhase || this.state !== GAME_STATES.PLAYING) {
+          // Golden Victory Portal dissolves smoothly onto the Victory screen
+          tr.phase = 'fadeout';
+          tr.t = 0;
+        } else {
+          tr.phase = 'exit';
+          tr.t = 0;
+          this.addShake(0.32);
+          this.combat.spawnShockwave(this.player.x, this.player.z, 3.8, tr.theme.hexPrimary, 0.46);
+          this.combat.spawnParticles(this.player.x, 0.9, this.player.z, tr.theme.hexPrimary, 22, 6.4, 1.18);
+          this.combat.spawnParticles(this.player.x, 1.1, this.player.z, tr.theme.hexSecondary, 14, 5.2, 1.0);
+        }
+      }
+      return;
+    }
+
+    if (tr.phase === 'fadeout') {
+      tr.t += dt;
+      if (tr.t >= tr.fadeDur) {
+        this.portalOverlay.hide();
+        this.portalTransition = null;
+      }
+      return;
+    }
+
+    if (tr.phase === 'exit') {
+      tr.t += dt;
+      this._updateArrivalPortal(dt);
+
+      const rawU = Math.min(1, tr.t / tr.exitDur);
+      const easeOut = 1 - Math.pow(1 - rawU, 3);
+
+      // Parabolic heroic emergence leap + slight elastic pop to 1.0 scale
+      const jumpY = Math.sin(rawU * Math.PI) * 1.28;
+      const s =
+        rawU < 0.72
+          ? 0.12 + (rawU / 0.72) * 1.0
+          : 1.12 - ((rawU - 0.72) / 0.28) * 0.12;
+      const rotY = Math.PI * 2 * (1 - easeOut);
+
+      this.player.group.position.set(this.player.x, jumpY, this.player.z);
+      this.player.group.scale.set(s, s, s);
+      this.player.group.rotation.set(0, rotY, 0);
+
+      if (this.pet.isActive() && this.pet.group) {
+        const petU = Math.min(1, rawU * 1.06);
+        const petEase = 1 - Math.pow(1 - petU, 3);
+        const petX = this.player.x + (this.pet.x - this.player.x) * petEase;
+        const petZ = this.player.z + (this.pet.z - this.player.z) * petEase;
+        const petY = Math.sin(petU * Math.PI) * 0.92;
+        const petS = 0.12 + petEase * 0.88;
+        this.pet.group.position.set(petX, petY, petZ);
+        this.pet.group.scale.set(petS, petS, petS);
+        this.pet.group.rotation.set(0, Math.PI * 1.5 * (1 - petEase), 0);
+      }
+
+      // Ground-touch shockwave + rune dust on landing
+      if (rawU >= 0.90 && !tr.landedFx) {
+        tr.landedFx = true;
+        this.combat.spawnShockwave(this.player.x, this.player.z, 2.5, tr.theme.hexPrimary, 0.34);
+        this.combat.spawnParticles(this.player.x, 0.2, this.player.z, tr.theme.hexSecondary, 10, 4.0, 0.75);
+        this.addShake(0.20);
+      }
+
+      // Smoothly pull camera back from zoomed arrival view to exact gameplay framing
+      this.camPos.x = damp(this.camPos.x, this.player.x, 9, dt);
+      this.camPos.y = damp(this.camPos.y, tr.targetCamH, 8, dt);
+      this.camPos.z = damp(this.camPos.z, this.player.z + tr.targetCamD, 9, dt);
+      this.camLook.x = damp(this.camLook.x, this.player.x, 10, dt);
+      this.camLook.z = damp(this.camLook.z, this.player.z, 10, dt);
+      const sx = (Math.random() - 0.5) * this.shakeIntensity * 0.8;
+      const sz = (Math.random() - 0.5) * this.shakeIntensity * 0.8;
+      this.camera.position.set(this.camPos.x + sx, this.camPos.y, this.camPos.z + sz);
+      this.camera.lookAt(this.camLook.x, 0.4, this.camLook.z);
+
+      if (rawU >= 1) {
+        this.player.group.position.set(this.player.x, 0, this.player.z);
+        this.player.group.scale.set(1, 1, 1);
+        this.player.group.rotation.set(0, 0, 0);
+        if (this.pet.isActive() && this.pet.group) {
+          this.pet.group.position.set(this.pet.x, 0, this.pet.z);
+          this.pet.group.scale.set(1, 1, 1);
+          this.pet.group.rotation.set(0, 0, 0);
+        }
+        this.portalOverlay.hide();
+        // Keep the glowing 3D arrival portal swirling & shrinking behind the player for ~0.78s after landing!
+        if (this.arrivalPortal) {
+          this.arrivalPortal.closing = true;
+        }
+        this.portalTransition = null;
+      }
+    }
+  }
+
+  _spawnArrivalPortal(x, z, primaryHex = 0x63e6be, secondaryHex = 0x4cc9f0) {
+    this._clearArrivalPortal();
+
+    const group = new THREE.Group();
+    group.position.set(x, 0.06, z);
+
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.085, 8, 28),
+      new THREE.MeshBasicMaterial({
+        color: primaryHex,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    outerRing.rotation.x = Math.PI / 2;
+    group.add(outerRing);
+
+    const innerDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.52, 24),
+      new THREE.MeshBasicMaterial({
+        color: secondaryHex,
+        transparent: true,
+        opacity: 0.44,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    innerDisc.rotation.x = -Math.PI / 2;
+    innerDisc.position.y = 0.01;
+    group.add(innerDisc);
+
+    const runeRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1.30, 6),
+      new THREE.MeshBasicMaterial({
+        color: primaryHex,
+        transparent: true,
+        opacity: 0.66,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.03;
+    group.add(runeRing);
+
+    const shardsGroup = new THREE.Group();
+    const shardGeo = new THREE.OctahedronGeometry(0.13, 0);
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? primaryHex : secondaryHex,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const shard = new THREE.Mesh(shardGeo, mat);
+      shard.position.set(Math.cos(angle) * 1.62, 0.28 + (i % 2) * 0.22, Math.sin(angle) * 1.62);
+      shardsGroup.add(shard);
+    }
+    group.add(shardsGroup);
+
+    const auraBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.36, 1.56, 2.15, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: primaryHex,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    auraBeam.position.y = 1.08;
+    group.add(auraBeam);
+
+    this.scene.add(group);
+    this.arrivalPortal = {
+      group,
+      outerRing,
+      innerDisc,
+      runeRing,
+      shardsGroup,
+      auraBeam,
+      life: 0,
+      closing: false,
+      closeTimer: 0.78,
+      closeDuration: 0.78,
+    };
+  }
+
+  _updateArrivalPortal(dt) {
+    const ap = this.arrivalPortal;
+    if (!ap) return;
+
+    ap.life += dt;
+    ap.outerRing.rotation.z += dt * 1.9;
+    ap.runeRing.rotation.z -= dt * 3.2;
+    ap.shardsGroup.rotation.y += dt * 2.5;
+    ap.shardsGroup.position.y = Math.sin(ap.life * 6.5) * 0.09;
+
+    const pulse = 0.85 + Math.sin(ap.life * 9.0) * 0.15;
+
+    if (ap.closing) {
+      ap.closeTimer -= dt;
+      const u = Math.max(0, ap.closeTimer / ap.closeDuration);
+      const eased = u * u;
+      ap.group.scale.set(eased, Math.max(0.01, u), eased);
+      ap.auraBeam.material.opacity = 0.22 * eased;
+      ap.innerDisc.material.opacity = 0.44 * eased;
+      ap.outerRing.material.opacity = 0.92 * u;
+      ap.runeRing.material.opacity = 0.66 * u;
+      if (ap.closeTimer <= 0) {
+        this._clearArrivalPortal();
+      }
+    } else {
+      ap.auraBeam.material.opacity = 0.22 * pulse;
+      ap.innerDisc.material.opacity = 0.42 * pulse;
+    }
+  }
+
+  _clearArrivalPortal() {
+    if (!this.arrivalPortal) return;
+    this.scene.remove(this.arrivalPortal.group);
+    disposeObjectResources(this.arrivalPortal.group);
+    this.arrivalPortal = null;
   }
 
   // ==================== PLAYABLE 3D PANTHEON LOBBY CONTROLLER ====================
@@ -4131,7 +4773,7 @@ export class GameEngine {
   }
 
   _handleLobbyInteract(inter) {
-    if (!inter) return;
+    if (!inter || this.portalTransition) return;
     if (inter.type === 'lobby_ground_weapon') {
       const gw = inter.target;
       this.acquireWeaponDirect(gw.weapon, { dropX: gw.x, dropZ: gw.z, groundRef: gw });
@@ -4171,16 +4813,9 @@ export class GameEngine {
       this.sound.playUiClick();
       this.screens.openLobbyModal('pet_tree');
     } else if (inter.type === 'lobby_campaign_portal') {
-      this.sound.playAbilityCast();
-      this.startNewRun(RUN_MODES.CAMPAIGN);
+      this._triggerLobbyPortalTransition(RUN_MODES.CAMPAIGN);
     } else if (inter.type === 'lobby_tower_portal') {
-      if (!this.save.hasAnyAscendedGod()) {
-        this.sound.playTrapWarning();
-        this.showAnnouncement('🔒 ASCIENDE AL MENOS 1 DIOS EN EL FORJADOR SUPREMO PARA ABRIR LA TORRE', 2.6);
-        return;
-      }
-      this.sound.playAbilityCast();
-      this.startNewRun(RUN_MODES.TOWER);
+      this._triggerLobbyPortalTransition(RUN_MODES.TOWER);
     } else if (inter.type === 'lobby_god') {
       this.sound.playUiClick();
       this.inspectLobbyGod(inter.target);
@@ -4250,10 +4885,9 @@ export class GameEngine {
     this.combat.update(dt);
     this.lobby.update(dt, this, false);
 
-    // Walking straight into the glowing Campaign Portal vortex launches Campaign immediately!
+    // Walking straight into the glowing Campaign Portal vortex launches the Hybrid Portal Transition!
     if (dist2D(this.player.x, this.player.z, this.lobby.campaignPortalPos.x, this.lobby.campaignPortalPos.z) < 1.38) {
-      this.sound.playAbilityCast();
-      this.startNewRun(RUN_MODES.CAMPAIGN);
+      this._triggerLobbyPortalTransition(RUN_MODES.CAMPAIGN);
       this.input.consumeFrameFlags();
       return;
     }
@@ -4261,7 +4895,7 @@ export class GameEngine {
     let near = this._findNearestLobbyInteractable();
     if (near && this.input.interactPressed) {
       this._handleLobbyInteract(near);
-      if (this.state !== GAME_STATES.LOBBY) {
+      if (this.state !== GAME_STATES.LOBBY || this.portalTransition) {
         this.input.consumeFrameFlags();
         return;
       }
