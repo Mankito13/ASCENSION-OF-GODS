@@ -340,6 +340,7 @@ export class BossController {
     if (b.phase === 1 && hpRatio <= p2Thresh) {
       b.phase = 2;
       b.phaseArmorTimer = b.phaseShieldDuration || 0.65;
+      game.sound?.setBossPhase(2);
       const p2Label = b.def.isMiniboss
         ? `${b.def.name} · ¡SOBRECARGA RÚNICA!`
         : b.def.isTier4FinalBoss
@@ -354,6 +355,7 @@ export class BossController {
     } else if (!b.def.isMiniboss && b.phase === 2 && hpRatio <= 0.3) {
       b.phase = 3;
       b.phaseArmorTimer = (b.phaseShieldDuration || 0.65) + 0.15;
+      game.sound?.setBossPhase(3);
       const p3Label = b.def.isTier4FinalBoss
         ? `${b.def.name} · ¡FASE III: CATACLISMO DEL CRISOL!`
         : `${b.def.name} · ¡FURIA FINAL!`;

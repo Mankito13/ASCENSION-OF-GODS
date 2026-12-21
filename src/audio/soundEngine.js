@@ -1,4 +1,5 @@
-// Procedural Web Audio API Sound Engine (SFX + Upbeat Mythic Synth Music Loop)
+// Procedural Web Audio API Sound Engine (SFX + 21-Track Adaptive Biome & Epic Boss Soundtrack)
+import { midiToFreq, resolveMusicTrack } from './musicTracks.js';
 
 export class SoundEngine {
   constructor(initialSettings = {}) {
@@ -6,6 +7,12 @@ export class SoundEngine {
     this.masterGain = null;
     this.sfxGain = null;
     this.musicGain = null;
+    this.musicDryBus = null;
+    this.musicDelaySend = null;
+    this.musicDelay = null;
+    this.musicDelayFeedback = null;
+    this.musicToneFilter = null;
+    this.musicCompressor = null;
 
     this.sfxVolume = initialSettings.sfxVolume ?? 0.8;
     this.musicVolume = initialSettings.musicVolume ?? 0.45;
@@ -13,7 +20,13 @@ export class SoundEngine {
 
     this.musicTimer = null;
     this.musicStep = 0;
-    this.musicMode = 'sanctuary'; // 'sanctuary' | 'combat' | 'boss'
+    this.musicNextNoteTime = 0;
+    this.musicMode = 'sanctuary'; // 'sanctuary' | 'explore' | 'combat' | 'boss'
+    this.musicBiomeId = 'olympus';
+    this.musicBossId = null;
+    this.musicBossPhase = 1;
+    this.musicPausedDuck = false;
+    this.currentTrack = resolveMusicTrack('sanctuary', 'olympus', null);
     this.noiseBuffer = null;
   }
 
@@ -27,12 +40,50 @@ export class SoundEngine {
       this.sfxGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
 
+      // Master musical bus: Dry + Warm Musical Echo -> DynamicsCompressor -> ToneFilter (pause ducking) -> musicGain
+      this.musicDryBus = this.ctx.createGain();
+      this.musicDelaySend = this.ctx.createGain();
+      this.musicDelay = this.ctx.createDelay(1.0);
+      this.musicDelay.delayTime.value = 0.26;
+      const delayFilter = this.ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 2500;
+      this.musicDelayFeedback = this.ctx.createGain();
+      this.musicDelayFeedback.gain.value = 0.27;
+      const delayWetGain = this.ctx.createGain();
+      delayWetGain.gain.value = 0.34;
+
+      this.musicCompressor = this.ctx.createDynamicsCompressor();
+      this.musicCompressor.threshold.value = -14;
+      this.musicCompressor.knee.value = 18;
+      this.musicCompressor.ratio.value = 4;
+      this.musicCompressor.attack.value = 0.008;
+      this.musicCompressor.release.value = 0.16;
+
+      this.musicToneFilter = this.ctx.createBiquadFilter();
+      this.musicToneFilter.type = 'lowpass';
+      this.musicToneFilter.frequency.value = 11800;
+      this.musicToneFilter.Q.value = 0.7;
+
+      // Wire music chain
+      this.musicDryBus.connect(this.musicCompressor);
+      this.musicDelaySend.connect(this.musicDelay);
+      this.musicDelay.connect(delayFilter);
+      delayFilter.connect(this.musicDelayFeedback);
+      this.musicDelayFeedback.connect(this.musicDelay);
+      delayFilter.connect(delayWetGain);
+      delayWetGain.connect(this.musicCompressor);
+
+      this.musicCompressor.connect(this.musicToneFilter);
+      this.musicToneFilter.connect(this.musicGain);
+
       this.sfxGain.connect(this.masterGain);
       this.musicGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
       this._createNoiseBuffer();
       this._applyVolumes();
+      this._syncTrackBusParams();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -56,7 +107,8 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.02);
     this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, 0.02);
-    this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.42, now, 0.05);
+    const duckMult = this.musicPausedDuck ? 0.52 : 1.0;
+    this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.48 * duckMult, now, 0.06);
   }
 
   setSfxVolume(v) {
@@ -345,51 +397,714 @@ export class SoundEngine {
     });
   }
 
-  // ==================== ENERGETIC MYTHIC SYNTH LOOP ====================
-  setMusicMode(mode) {
-    this.musicMode = mode;
+  // ==================== 21-TRACK ADAPTIVE BIOME & EPIC BOSS SOUNDTRACK ====================
+  setBiome(biomeId) {
+    if (!biomeId) return;
+    const changed = this.musicBiomeId !== biomeId;
+    this.musicBiomeId = biomeId;
+    if (changed && this.musicMode !== 'sanctuary') {
+      this._switchTrack(this.musicMode, biomeId, this.musicMode === 'boss' ? this.musicBossId : null);
+    }
+  }
+
+  setBossPhase(phase = 1) {
+    const p = Math.max(1, Math.min(3, Math.floor(Number(phase) || 1)));
+    this.musicBossPhase = p;
+  }
+
+  setMusicPausedDuck(paused = false) {
+    this.musicPausedDuck = Boolean(paused);
+    if (!this.ctx || !this.musicToneFilter) return;
+    const now = this.ctx.currentTime;
+    this.musicToneFilter.frequency.setTargetAtTime(this.musicPausedDuck ? 1150 : 11800, now, 0.09);
+    this._applyVolumes();
+  }
+
+  setMusicMode(mode, options = {}) {
+    const nextMode = mode || 'sanctuary';
+    const nextBiome = options.biomeId || this.musicBiomeId || 'olympus';
+    const nextBossId = nextMode === 'boss' ? (options.bossId ?? this.musicBossId) : null;
+    if (nextMode === 'boss') {
+      this.musicBossPhase = Math.max(1, Math.min(3, Math.floor(options.bossPhase ?? 1)));
+    } else {
+      this.musicBossPhase = 1;
+    }
+
+    const prevMode = this.musicMode;
+    const prevBiome = this.musicBiomeId;
+    const prevBoss = this.musicBossId;
+
+    this.musicMode = nextMode;
+    this.musicBiomeId = nextBiome;
+    this.musicBossId = nextBossId;
+
+    // Seamless layer crossfade when moving between 'explore' <-> 'combat' inside the SAME biome!
+    const sameBiomeAdaptive =
+      prevBiome === nextBiome &&
+      ((prevMode === 'explore' && nextMode === 'combat') ||
+        (prevMode === 'combat' && nextMode === 'explore'));
+
+    if (sameBiomeAdaptive && this.currentTrack) {
+      this.currentTrack = { ...this.currentTrack, mode: nextMode };
+      return;
+    }
+
+    if (prevMode !== nextMode || prevBiome !== nextBiome || prevBoss !== nextBossId) {
+      this._switchTrack(nextMode, nextBiome, nextBossId);
+    }
+  }
+
+  _switchTrack(mode, biomeId, bossId) {
+    this.currentTrack = resolveMusicTrack(mode, biomeId, bossId);
+    this.musicStep = 0;
+    if (this.ctx) {
+      this.musicNextNoteTime = this.ctx.currentTime + 0.06;
+      this._syncTrackBusParams();
+      // Subtle volume dip & bloom on track transitions to avoid abrupt cuts
+      if (this.musicGain && !this.muted && this.musicVolume > 0.01) {
+        const now = this.ctx.currentTime;
+        const target = this.musicVolume * 0.48 * (this.musicPausedDuck ? 0.52 : 1.0);
+        this.musicGain.gain.cancelScheduledValues(now);
+        this.musicGain.gain.setTargetAtTime(target * 0.32, now, 0.04);
+        this.musicGain.gain.setTargetAtTime(target, now + 0.09, 0.12);
+      }
+    }
+  }
+
+  _syncTrackBusParams() {
+    if (!this.ctx || !this.musicDelay || !this.musicDelaySend) return;
+    const track = this.currentTrack;
+    const now = this.ctx.currentTime;
+    const effBpm = this._getEffectiveBpm(track);
+    // Sync dotted-eighth or eighth delay cleanly to the track's tempo!
+    const delaySec = Math.max(0.14, Math.min(0.45, (60 / effBpm) * 0.75));
+    this.musicDelay.delayTime.setTargetAtTime(delaySec, now, 0.08);
+    this.musicDelaySend.gain.setTargetAtTime(track?.delayMix ?? 0.28, now, 0.08);
+  }
+
+  _getEffectiveBpm(track = this.currentTrack) {
+    const base = track?.bpm || 120;
+    if (this.musicMode === 'boss') {
+      const phaseBoost = this.musicBossPhase >= 3 ? 1.10 : this.musicBossPhase === 2 ? 1.05 : 1.0;
+      return Math.round(base * phaseBoost);
+    }
+    if (this.musicMode === 'explore') {
+      return Math.round(base * 0.94);
+    }
+    return base;
+  }
+
+  getCurrentTrackInfo() {
+    const tr = this.currentTrack || resolveMusicTrack(this.musicMode, this.musicBiomeId, this.musicBossId);
+    return {
+      id: tr.id,
+      title: tr.title,
+      mode: this.musicMode,
+      biomeId: this.musicBiomeId,
+      bossId: this.musicBossId,
+      bossPhase: this.musicBossPhase,
+      bpm: tr.bpm,
+      effectiveBpm: this._getEffectiveBpm(tr),
+    };
   }
 
   startMusic() {
     if (!this.ensureContext()) return;
     if (this.musicTimer) return;
+    this.currentTrack = resolveMusicTrack(this.musicMode, this.musicBiomeId, this.musicBossId);
+    this._syncTrackBusParams();
     this.musicStep = 0;
+    this.musicNextNoteTime = this.ctx.currentTime + 0.06;
 
-    // 136 BPM eighth-note sequencer
-    const stepMs = 220;
-    const melodies = {
-      sanctuary: [293.66, 0, 349.23, 440, 523.25, 0, 440, 349.23, 329.63, 0, 392, 493.88, 440, 0, 349.23, 329.63],
-      combat: [293.66, 349.23, 440, 349.23, 523.25, 440, 392, 440, 293.66, 329.63, 392, 440, 587.33, 523.25, 440, 392],
-      boss: [220, 261.63, 329.63, 261.63, 349.23, 329.63, 293.66, 261.63, 220, 329.63, 440, 415.3, 392, 349.23, 329.63, 293.66],
-    };
-    const basses = {
-      sanctuary: [146.83, 146.83, 174.61, 174.61, 130.81, 130.81, 110.0, 110.0],
-      combat: [146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110.0, 130.81],
-      boss: [110.0, 110.0, 116.54, 110.0, 130.81, 116.54, 110.0, 98.0],
-    };
-
+    // Precision look-ahead scheduler (25ms tick scheduling 120ms ahead on AudioContext hardware clock)
+    const LOOKAHEAD_SEC = 0.12;
     this.musicTimer = window.setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || this.muted || this.musicVolume <= 0.01) return;
-      const mode = this.musicMode;
-      const mel = melodies[mode] || melodies.combat;
-      const bass = basses[mode] || basses.combat;
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      if (this.muted || this.musicVolume <= 0.01) {
+        this.musicNextNoteTime = this.ctx.currentTime + 0.05;
+        return;
+      }
 
-      const idx = this.musicStep % mel.length;
-      const note = mel[idx];
-      if (note > 0) {
-        const wave = mode === 'boss' ? 'sawtooth' : 'triangle';
-        this._playTone(note, note, 0.17, wave, mode === 'sanctuary' ? 0.14 : 0.18, 0, this.musicGain);
+      const now = this.ctx.currentTime;
+      // Recover gracefully after tab sleep or mobile background resume (never burst missed notes!)
+      if (this.musicNextNoteTime < now - 0.15) {
+        this.musicNextNoteTime = now + 0.04;
       }
-      if (this.musicStep % 2 === 0) {
-        const bNote = bass[(this.musicStep / 2) % bass.length];
-        this._playTone(bNote, bNote * 0.99, 0.34, 'sine', 0.28, 0, this.musicGain);
+
+      while (this.musicNextNoteTime < now + LOOKAHEAD_SEC) {
+        this._scheduleMusicStep(this.musicStep, this.musicNextNoteTime);
+        const tr = this.currentTrack;
+        const stepSec = 60 / this._getEffectiveBpm(tr) / 2; // 8th-note step duration
+        const swing = tr?.swing || 0;
+        const swingDelta = this.musicStep % 2 === 0 ? stepSec * swing : -stepSec * swing;
+        this.musicNextNoteTime += Math.max(0.06, stepSec + swingDelta);
+        this.musicStep = (this.musicStep + 1) % 64;
       }
-      if (mode !== 'sanctuary' && this.musicStep % 2 === 1) {
-        // Subtle crisp hi-hat pulse
-        this._playNoise(0.035, 6500, 'highpass', 0.045 * this.musicVolume, 0);
+    }, 25);
+  }
+
+  _scheduleMusicStep(step, time) {
+    const tr = this.currentTrack;
+    if (!tr || !this.musicDryBus) return;
+
+    const mode = this.musicMode;
+    const isExplore = mode === 'explore';
+    const isSanctuary = mode === 'sanctuary';
+    const isBoss = mode === 'boss';
+    const bossPhase = isBoss ? this.musicBossPhase : 1;
+    const stepSec = 60 / this._getEffectiveBpm(tr) / 2;
+    const transpose = tr.transpose || 0;
+    const inst = tr.instruments;
+
+    const idx32 = step % 32;
+    const idx16 = step % 16;
+
+    // 1) HARMONIC PAD CHORD (every 8 steps = 1 bar)
+    if (step % 8 === 0 && tr.chords?.length) {
+      const chord = tr.chords[Math.floor((step % 32) / 8) % tr.chords.length];
+      if (chord && chord.length) {
+        const padGain = isBoss ? 0.085 : isExplore || isSanctuary ? 0.105 : 0.075;
+        this._playMusicPad(inst.pad, chord, transpose, time, stepSec * 8.1, padGain);
       }
-      this.musicStep = (this.musicStep + 1) % 64;
-    }, stepMs);
+    }
+
+    // 2) LEAD MELODY
+    const melMidi = tr.melody?.[idx32] || 0;
+    if (melMidi > 0) {
+      const freq = midiToFreq(melMidi + transpose);
+      const leadGain = isSanctuary ? 0.16 : isExplore ? 0.15 : isBoss ? 0.21 : 0.18;
+      // Check if next step is rest to let note ring naturally!
+      const nextRest = (tr.melody?.[(idx32 + 1) % 32] || 0) === 0;
+      const dur = stepSec * (nextRest ? 1.85 : 0.92);
+      this._playMusicVoice(inst.lead, freq, time, dur, leadGain, true);
+
+      // Boss Phase III climax: subtle heroic octave shimmer on accented beats!
+      if (isBoss && bossPhase >= 3 && idx16 % 4 === 0) {
+        this._playMusicVoice(inst.arp, freq * 2, time, stepSec * 0.75, 0.065, true);
+      }
+    }
+
+    // 3) COUNTER-MELODY / ARPEGGIO (active in Combat, Boss, and softly on alternating notes in Sanctuary/Explore)
+    const arpMidi = tr.counter?.[idx32] || 0;
+    if (arpMidi > 0) {
+      const playArp = isBoss || mode === 'combat' || ((isExplore || isSanctuary) && idx32 % 2 === 0);
+      if (playArp) {
+        const arpFreq = midiToFreq(arpMidi + transpose);
+        const arpGain = isBoss ? (bossPhase >= 2 ? 0.115 : 0.095) : mode === 'combat' ? 0.085 : 0.055;
+        this._playMusicVoice(inst.arp, arpFreq, time, stepSec * 0.82, arpGain, true);
+      }
+    }
+
+    // 4) THEMATIC BASSLINE
+    const bassMidi = tr.bass?.[idx32] || 0;
+    if (bassMidi > 0) {
+      const skipInCalm = (isExplore || isSanctuary) && idx32 % 2 === 1;
+      if (!skipInCalm) {
+        const bassFreq = midiToFreq(bassMidi + transpose);
+        const bassGain = isBoss ? 0.26 : mode === 'combat' ? 0.23 : 0.17;
+        const bassDur = stepSec * (isExplore || isSanctuary ? 1.9 : 1.15);
+        this._playMusicBass(inst.bass, bassFreq, time, bassDur, bassGain);
+      }
+    }
+
+    // 5) THEMATIC PERCUSSION KIT (full in Combat & Boss; gentle pulse only in Explore/Sanctuary)
+    const d = tr.drums;
+    if (d) {
+      if (isSanctuary || isExplore) {
+        // Gentle atmospheric accent only (no heavy battle drums while exploring safe rooms!)
+        const acc = d.accent?.[idx16] || 0;
+        if (acc > 0 && idx16 % 4 === 2) {
+          this._playMusicDrum(inst.drums, 'accent', time, 0.38 * acc);
+        }
+        if (isExplore && (d.kick?.[idx16] || 0) > 1.1 && idx16 === 0) {
+          this._playMusicDrum(inst.drums, 'kick', time, 0.35);
+        }
+      } else {
+        const kVel = d.kick?.[idx16] || 0;
+        const sVel = d.snare?.[idx16] || 0;
+        const hVel = d.hat?.[idx16] || 0;
+        const aVel = d.accent?.[idx16] || 0;
+        const intensity = isBoss ? (bossPhase >= 3 ? 1.18 : bossPhase === 2 ? 1.08 : 1.0) : 0.86;
+
+        if (kVel > 0) this._playMusicDrum(inst.drums, 'kick', time, kVel * intensity);
+        if (sVel > 0) this._playMusicDrum(inst.drums, 'snare', time, sVel * intensity);
+        if (hVel > 0) this._playMusicDrum(inst.drums, 'hat', time, hVel * intensity);
+        if (aVel > 0) this._playMusicDrum(inst.drums, 'accent', time, aVel * intensity);
+
+        // Boss Phase II/III driving 16th-note double-kick / snare roll fills at end of 2-bar phrase!
+        if (isBoss && bossPhase >= 2 && idx32 >= 28) {
+          this._playMusicDrum(inst.drums, 'snare', time + stepSec * 0.5, 0.55 * intensity);
+        } else if (isBoss && bossPhase >= 3 && idx16 % 2 === 0) {
+          this._playMusicDrum(inst.drums, 'hat', time + stepSec * 0.5, 0.65);
+        }
+      }
+    }
+  }
+
+  _connectToMusicBus(node, sendEcho = false) {
+    node.connect(this.musicDryBus);
+    if (sendEcho && this.musicDelaySend) {
+      node.connect(this.musicDelaySend);
+    }
+  }
+
+  // ==================== THEMATIC INSTRUMENT SYNTHESIS ====================
+  _playMusicVoice(kind, freq, t, dur, gainPeak, sendEcho = true) {
+    if (!freq || freq < 20) return;
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    this._connectToMusicBus(g, sendEcho);
+
+    // 1) FM Crystalline Bell / Celesta (Bóreas, Sanctuary, Crucible)
+    if (kind === 'celesta' || kind === 'iceBell') {
+      const car = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const modGain = ctx.createGain();
+      car.type = 'sine';
+      mod.type = 'sine';
+      car.frequency.setValueAtTime(freq, t);
+      mod.frequency.setValueAtTime(freq * (kind === 'iceBell' ? 2.756 : 2.0), t);
+      modGain.gain.setValueAtTime(freq * (kind === 'iceBell' ? 0.65 : 0.32), t);
+      modGain.gain.exponentialRampToValueAtTime(0.01, t + Math.min(dur, 0.28));
+
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(gainPeak, t + 0.007);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.14);
+
+      mod.connect(modGain);
+      modGain.connect(car.frequency);
+      car.connect(g);
+      car.start(t);
+      mod.start(t);
+      car.stop(t + dur + 0.18);
+      mod.stop(t + dur + 0.18);
+      return;
+    }
+
+    // 2) Plucked Cultural Strings: Lyre, Egyptian Oud, Japanese Koto, Underwater Harp
+    if (kind === 'lyre' || kind === 'oud' || kind === 'koto' || kind === 'aquaHarp' || kind === 'kalimba') {
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const ovGain = ctx.createGain();
+      const filt = ctx.createBiquadFilter();
+
+      if (kind === 'oud') {
+        osc.type = 'sawtooth';
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, t);
+        ovGain.gain.setValueAtTime(0.24, t);
+        filt.type = 'lowpass';
+        filt.Q.value = 2.6;
+        filt.frequency.setValueAtTime(2800, t);
+        filt.frequency.exponentialRampToValueAtTime(680, t + Math.min(dur, 0.22));
+      } else if (kind === 'koto') {
+        osc.type = 'sawtooth';
+        overtone.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 1.018, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.025);
+        overtone.frequency.setValueAtTime(freq * 3, t);
+        ovGain.gain.setValueAtTime(0.18, t);
+        filt.type = 'lowpass';
+        filt.Q.value = 1.9;
+        filt.frequency.setValueAtTime(4200, t);
+        filt.frequency.exponentialRampToValueAtTime(720, t + Math.min(dur, 0.20));
+      } else if (kind === 'aquaHarp') {
+        osc.type = 'triangle';
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, t);
+        ovGain.gain.setValueAtTime(0.28, t);
+        filt.type = 'lowpass';
+        filt.Q.value = 3.8;
+        filt.frequency.setValueAtTime(2300, t);
+        filt.frequency.exponentialRampToValueAtTime(520, t + dur + 0.1);
+      } else if (kind === 'kalimba') {
+        osc.type = 'sine';
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2.95, t);
+        ovGain.gain.setValueAtTime(0.32, t);
+        ovGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(3200, t);
+      } else {
+        // Golden Olympic Lyre
+        osc.type = 'triangle';
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, t);
+        ovGain.gain.setValueAtTime(0.22, t);
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(3400, t);
+        filt.frequency.exponentialRampToValueAtTime(1100, t + dur + 0.08);
+      }
+
+      if (kind !== 'koto') osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(gainPeak, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.09);
+
+      osc.connect(filt);
+      overtone.connect(ovGain);
+      ovGain.connect(filt);
+      filt.connect(g);
+      osc.start(t);
+      overtone.start(t);
+      osc.stop(t + dur + 0.13);
+      overtone.stop(t + dur + 0.13);
+      return;
+    }
+
+    // 3) Winds: Elven Flute, Shakuhachi, War Flute, Taiko War Flute
+    if (kind === 'flute' || kind === 'shakuhachi' || kind === 'warFlute' || kind === 'taikoFlute') {
+      const osc = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibG = ctx.createGain();
+      const filt = ctx.createBiquadFilter();
+
+      osc.type = kind === 'warFlute' || kind === 'taikoFlute' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(kind === 'shakuhachi' ? freq * 0.975 : freq, t);
+      if (kind === 'shakuhachi') {
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
+      }
+      vib.frequency.setValueAtTime(kind === 'taikoFlute' ? 6.4 : 5.2, t);
+      vibG.gain.setValueAtTime(freq * 0.009, t);
+      vib.connect(vibG);
+      vibG.connect(osc.frequency);
+
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(kind === 'warFlute' || kind === 'taikoFlute' ? 3200 : 2100, t);
+      filt.Q.value = kind === 'shakuhachi' ? 2.2 : 1.1;
+
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(gainPeak, t + (kind === 'shakuhachi' ? 0.032 : 0.018));
+      g.gain.setTargetAtTime(gainPeak * 0.72, t + 0.05, 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.06);
+
+      osc.connect(filt);
+      filt.connect(g);
+      osc.start(t);
+      vib.start(t);
+      osc.stop(t + dur + 0.1);
+      vib.stop(t + dur + 0.1);
+      return;
+    }
+
+    // 4) Gothic Pipe Organ (Necropolis Biome & Boss)
+    if (kind === 'organ' || kind === 'gothicOrganLead') {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const o3 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      const g3 = ctx.createGain();
+      const filt = ctx.createBiquadFilter();
+
+      o1.type = kind === 'gothicOrganLead' ? 'sawtooth' : 'square';
+      o2.type = 'triangle';
+      o3.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 2, t);
+      o3.frequency.setValueAtTime(freq * 0.5, t);
+      g2.gain.value = 0.35;
+      g3.gain.value = 0.30;
+
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(kind === 'gothicOrganLead' ? 3400 : 1900, t);
+
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(gainPeak * 0.78, t + 0.014);
+      g.gain.setValueAtTime(gainPeak * 0.72, t + Math.max(0.02, dur * 0.78));
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.05);
+
+      o1.connect(filt);
+      o2.connect(g2);
+      g2.connect(filt);
+      o3.connect(g3);
+      g3.connect(filt);
+      filt.connect(g);
+      o1.start(t);
+      o2.start(t);
+      o3.start(t);
+      o1.stop(t + dur + 0.08);
+      o2.stop(t + dur + 0.08);
+      o3.stop(t + dur + 0.08);
+      return;
+    }
+
+    // 5) Epic Battle Brass, Volcanic Metal, Cyberpunk Darksynth & Prismatic Boss Lead (detuned dual-osc + filter sweep!)
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    const filt = ctx.createBiquadFilter();
+
+    const isMetal = kind === 'forgeMetal' || kind === 'anvilBrass' || kind === 'forgeSynth';
+    const isCyber = kind === 'cyberLead' || kind === 'darkSynthLead' || kind === 'cyberArp';
+    const isPrism = kind === 'prismSynth' || kind === 'prismBossLead';
+    const isDeepHorn = kind === 'leviathanBrass' || kind === 'pharaohBrass';
+
+    o1.type = 'sawtooth';
+    o2.type = isMetal || isCyber ? 'square' : isPrism ? 'triangle' : 'sawtooth';
+    o1.frequency.setValueAtTime(freq, t);
+    o2.frequency.setValueAtTime(isMetal ? freq * 0.5 : isPrism ? freq * 1.006 : freq * 1.0045, t);
+    o1.detune.setValueAtTime(isCyber ? -9 : -6, t);
+    o2.detune.setValueAtTime(isCyber ? 9 : 6, t);
+
+    filt.type = 'lowpass';
+    filt.Q.value = isCyber ? 3.2 : isMetal ? 2.8 : isDeepHorn ? 1.8 : 1.5;
+    const startCut = isDeepHorn ? 420 : isMetal ? 650 : 750;
+    const peakCut = isCyber ? 4600 : isPrism ? 5200 : isMetal ? 3200 : isDeepHorn ? 2600 : 3600;
+    filt.frequency.setValueAtTime(startCut, t);
+    filt.frequency.exponentialRampToValueAtTime(peakCut, t + 0.036);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(480, peakCut * 0.42), t + dur + 0.05);
+
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(gainPeak * 0.72, t + 0.015);
+    g.gain.setTargetAtTime(gainPeak * 0.56, t + 0.05, 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.07);
+
+    o1.connect(filt);
+    o2.connect(filt);
+    filt.connect(g);
+    o1.start(t);
+    o2.start(t);
+    o1.stop(t + dur + 0.11);
+    o2.stop(t + dur + 0.11);
+  }
+
+  _playMusicBass(kind, freq, t, dur, gainPeak) {
+    if (!freq || freq < 20) return;
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
+    const filt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    const subG = ctx.createGain();
+
+    const isAcid = kind === 'acidBass' || kind === 'industrialSaw' || kind === 'alchemicalPulse';
+    const isGallop = kind === 'gallopBass' || kind === 'taikoBass';
+
+    osc.type = isAcid || isGallop ? 'sawtooth' : kind === 'pipePedal' ? 'triangle' : 'sine';
+    sub.type = 'sine';
+    osc.frequency.setValueAtTime(kind === 'taikoBass' ? freq * 1.28 : freq, t);
+    if (kind === 'taikoBass') {
+      osc.frequency.exponentialRampToValueAtTime(freq, t + 0.04);
+    }
+    sub.frequency.setValueAtTime(freq * 0.5, t);
+    subG.gain.value = 0.42;
+
+    filt.type = 'lowpass';
+    filt.Q.value = isAcid ? 3.8 : 1.2;
+    filt.frequency.setValueAtTime(isAcid ? 1350 : isGallop ? 720 : 480, t);
+    filt.frequency.exponentialRampToValueAtTime(isAcid ? 210 : 180, t + Math.min(dur, 0.24));
+
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(gainPeak, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.04);
+
+    osc.connect(filt);
+    sub.connect(subG);
+    subG.connect(filt);
+    filt.connect(g);
+    this._connectToMusicBus(g, false);
+
+    osc.start(t);
+    sub.start(t);
+    osc.stop(t + dur + 0.07);
+    sub.stop(t + dur + 0.07);
+  }
+
+  _playMusicPad(kind, chordMidi, transpose, t, dur, gainPeak) {
+    const ctx = this.ctx;
+    const filt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    filt.type = 'lowpass';
+    const cutoff =
+      kind === 'icePad' || kind === 'prismChoir'
+        ? 1650
+        : kind === 'neonPad'
+        ? 1400
+        : kind === 'gothicChoir' || kind === 'forgeDrone'
+        ? 950
+        : 1150;
+    filt.frequency.setValueAtTime(cutoff, t);
+    filt.Q.value = kind === 'oceanPad' ? 2.4 : 0.8;
+
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(gainPeak, t + Math.min(0.28, dur * 0.22));
+    g.gain.setValueAtTime(gainPeak * 0.86, t + Math.max(0.3, dur * 0.72));
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+    filt.connect(g);
+    this._connectToMusicBus(g, true);
+
+    const wave =
+      kind === 'neonPad' || kind === 'forgeDrone' || kind === 'gothicChoir'
+        ? 'sawtooth'
+        : 'triangle';
+    const voiceCount = Math.min(3, chordMidi.length);
+    for (let i = 0; i < voiceCount; i++) {
+      const freq = midiToFreq(chordMidi[i] + transpose);
+      if (!freq) continue;
+      const osc = ctx.createOscillator();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.detune.setValueAtTime((i - 1) * 5, t);
+      osc.connect(filt);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  }
+
+  // ==================== THEMATIC PERCUSSION KITS ====================
+  _playMusicDrum(kit, kind, t, velocity = 1.0) {
+    const ctx = this.ctx;
+    const vel = Math.min(1.4, velocity);
+
+    if (kind === 'kick') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const isTaiko = kit.startsWith('taiko');
+      const isDarbuka = kit.startsWith('darbuka');
+      const isAbyss = kit.startsWith('abyss');
+      osc.type = isTaiko ? 'triangle' : 'sine';
+      const startF = isDarbuka ? 175 : isTaiko ? 128 : isAbyss ? 110 : 155;
+      const endF = isDarbuka ? 72 : isTaiko ? 46 : isAbyss ? 36 : 42;
+      const dur = isTaiko ? 0.24 : isAbyss ? 0.26 : 0.15;
+
+      osc.frequency.setValueAtTime(startF, t);
+      osc.frequency.exponentialRampToValueAtTime(endF, t + dur * 0.85);
+      g.gain.setValueAtTime(0.28 * vel, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(g);
+      this._connectToMusicBus(g, isTaiko || isAbyss);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+      return;
+    }
+
+    if (kind === 'snare') {
+      if (!this.noiseBuffer) return;
+      const isDarbuka = kit.startsWith('darbuka');
+      const isTaiko = kit.startsWith('taiko');
+      const isForest = kit.startsWith('forest');
+
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(isDarbuka ? 2400 : isTaiko ? 1650 : isForest ? 1200 : 1850, t);
+      filt.Q.value = isDarbuka || isForest ? 3.0 : 1.2;
+      const dur = isDarbuka || isForest ? 0.075 : 0.13;
+
+      g.gain.setValueAtTime(0.16 * vel, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(filt);
+      filt.connect(g);
+      this._connectToMusicBus(g, false);
+      src.start(t);
+      src.stop(t + dur + 0.02);
+
+      // Drum body tone
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(isDarbuka ? 420 : isForest ? 540 : 215, t);
+      body.frequency.exponentialRampToValueAtTime(isDarbuka ? 240 : 110, t + 0.07);
+      bg.gain.setValueAtTime(0.12 * vel, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      body.connect(bg);
+      this._connectToMusicBus(bg, false);
+      body.start(t);
+      body.stop(t + 0.09);
+      return;
+    }
+
+    if (kind === 'hat') {
+      if (!this.noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      filt.type = 'highpass';
+      filt.frequency.setValueAtTime(kit.startsWith('glacier') ? 8200 : kit.startsWith('forest') ? 4800 : 6800, t);
+      g.gain.setValueAtTime(0.065 * vel, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.042);
+      src.connect(filt);
+      filt.connect(g);
+      this._connectToMusicBus(g, false);
+      src.start(t);
+      src.stop(t + 0.05);
+      return;
+    }
+
+    // SIGNATURE BIOME ACCENT PERCUSSION
+    if (kind === 'accent') {
+      if (kit.startsWith('anvil')) {
+        // Metallic Obsidian Forge Anvil Clang!
+        [1180, 1890, 2680].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = i === 0 ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.94, t + 0.24);
+          g.gain.setValueAtTime((0.085 / (i + 1)) * vel, t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.26);
+          osc.connect(g);
+          this._connectToMusicBus(g, true);
+          osc.start(t);
+          osc.stop(t + 0.28);
+        });
+      } else if (kit.startsWith('taiko')) {
+        // Japanese Wooden Taiko Rim / Temple Clapper ("Ka!")
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(920, t);
+        osc.frequency.exponentialRampToValueAtTime(480, t + 0.06);
+        g.gain.setValueAtTime(0.14 * vel, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.075);
+        osc.connect(g);
+        this._connectToMusicBus(g, true);
+        osc.start(t);
+        osc.stop(t + 0.09);
+      } else if (kit.startsWith('abyss')) {
+        // Atlantean Underwater Sonar Ping
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1174, t);
+        g.gain.setValueAtTime(0.075 * vel, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.32);
+        osc.connect(g);
+        this._connectToMusicBus(g, true);
+        osc.start(t);
+        osc.stop(t + 0.35);
+      } else if (kit.startsWith('gothic') || kit.startsWith('glacier') || kit.startsWith('crucible')) {
+        // Haunted Bell / Ice Chime / Alchemical Bell
+        const base = kit.startsWith('gothic') ? 523.25 : kit.startsWith('glacier') ? 1568 : 1046.5;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base, t);
+        g.gain.setValueAtTime(0.08 * vel, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.36);
+        osc.connect(g);
+        this._connectToMusicBus(g, true);
+        osc.start(t);
+        osc.stop(t + 0.39);
+      } else {
+        // Crisp Metallic Shimmer / Cymbal / Rim
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(kit.startsWith('synthwave') ? 740 : 1240, t);
+        osc.frequency.exponentialRampToValueAtTime(kit.startsWith('synthwave') ? 220 : 680, t + 0.07);
+        g.gain.setValueAtTime(0.09 * vel, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
+        osc.connect(g);
+        this._connectToMusicBus(g, false);
+        osc.start(t);
+        osc.stop(t + 0.1);
+      }
+    }
   }
 
   stopMusic() {
@@ -505,7 +1220,12 @@ export class SoundEngine {
   resumeFromBackground() {
     this._bgSuspended = false;
     if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
-      this.ctx.resume().catch(() => {});
+      this.ctx
+        .resume()
+        .then(() => {
+          if (this.ctx) this.musicNextNoteTime = this.ctx.currentTime + 0.06;
+        })
+        .catch(() => {});
     }
   }
 }

@@ -616,6 +616,7 @@ export class GameEngine {
     this.storeOverlayOpen = false;
     this.accountOverlayOpen = false;
     this.state = newState;
+    this.sound?.setMusicPausedDuck(newState === GAME_STATES.PAUSED);
     this.screens.syncState(newState);
     if (newState !== GAME_STATES.PLAYING && newState !== GAME_STATES.LOBBY) {
       this.input.resetAll();
@@ -926,6 +927,7 @@ export class GameEngine {
     const startRoom = this.floorMap.getCurrentRoom();
 
     const biome = getBiome(biomeIdx);
+    this.sound.setBiome(biome.id);
     this.scene.background = new THREE.Color(biome.skyHex);
     this.scene.fog = null;
     this.ambientLight.color.setHex(biome.ambientHex);
@@ -1034,13 +1036,19 @@ export class GameEngine {
     this.camLook.set(this.player.x, 0, this.player.z);
     this.camPos.set(this.player.x, CAMERA_CONFIG.HEIGHT, this.player.z + CAMERA_CONFIG.DEPTH_OFFSET);
 
+    const activeBiomeId = getBiome(this.biomeIndex)?.id || 'olympus';
+
     if (!roomNode.cleared) {
       // Lock all doors until all waves in the room are cleared!
       this.dungeon.setDoorsLocked(true);
 
       if (roomNode.type === ROOM_TYPES.BOSS) {
         const boss = this.bossController.spawnBoss(this.biomeIndex, this.dungeon, combatCfg, this.levelIndex);
-        this.sound.setMusicMode('boss');
+        this.sound.setMusicMode('boss', {
+          biomeId: activeBiomeId,
+          bossId: boss.def.id,
+          bossPhase: 1,
+        });
         const cycleMark =
           this.runMode === RUN_MODES.TOWER && this.towerCycle > 0
             ? isEnglish()
@@ -1064,7 +1072,7 @@ export class GameEngine {
         this.prevWaveEnemyCount = res.count;
         this.combat.spawnShockwave(0, 0, 5.2, 0xff3b5c, 0.55);
         this.sound.playAbilityCast();
-        this.sound.setMusicMode('combat');
+        this.sound.setMusicMode('combat', { biomeId: activeBiomeId });
         this.showAnnouncement(`⚔ DESAFÍO DE SANGRE · OLEADA 1 / ${this.roomTotalWaves}`, 2.4);
       } else if (roomNode.type === ROOM_TYPES.ELITE_TRAP) {
         this.roomTotalWaves = roomNode.totalWaves || this.rollRoomWaveCount(ROOM_TYPES.ELITE_TRAP);
@@ -1081,7 +1089,7 @@ export class GameEngine {
         this.prevWaveEnemyCount = res.count;
         this.combat.spawnShockwave(0, 0, 5.2, 0xffaa2b, 0.55);
         this.sound.playAbilityCast();
-        this.sound.setMusicMode('combat');
+        this.sound.setMusicMode('combat', { biomeId: activeBiomeId });
         this.showAnnouncement(
           this.roomTotalWaves > 1
             ? `♛ CÁMARA DE ÉLITES · OLEADA 1 / ${this.roomTotalWaves}`
@@ -1105,7 +1113,7 @@ export class GameEngine {
         );
         this.prevWaveSpawnKeys = res.spawnKeys;
         this.prevWaveEnemyCount = res.count;
-        this.sound.setMusicMode('combat');
+        this.sound.setMusicMode('combat', { biomeId: activeBiomeId });
         if (roomNode.type === ROOM_TYPES.PORTAL) {
           this.showAnnouncement(
             this.roomTotalWaves > 1
@@ -1119,7 +1127,7 @@ export class GameEngine {
       }
     } else {
       this.dungeon.setDoorsLocked(false);
-      this.sound.setMusicMode('sanctuary');
+      this.sound.setMusicMode('explore', { biomeId: activeBiomeId });
       if (enteredFromDir) {
         if (roomNode.type === ROOM_TYPES.TREASURE) {
           this.showAnnouncement('★ SALA DEL TESORO', 1.5);
@@ -1849,7 +1857,7 @@ export class GameEngine {
           : `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
         2.8
       );
-      this.sound.setMusicMode('sanctuary');
+      this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
     } else if (this.biomeIndex === TIER4_BIOME_INDEX) {
       if (this.levelIndex < LEVELS_PER_BIOME - 1) {
         // Tier 4 Miniboss (4-1 Ignis-Glacies or 4-2 Veno-Volt) defeated -> unlock portal + Crucible Blessing Altar!
@@ -1859,7 +1867,7 @@ export class GameEngine {
             : `⚗️ ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
           3.0
         );
-        this.sound.setMusicMode('sanctuary');
+        this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
       } else {
         // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + ALCHEMION AWAKENING UNLOCKED!
         this.tier4Victory = true;
@@ -1892,7 +1900,7 @@ export class GameEngine {
       if (this.save.isTier4Unlocked()) {
         // Spawn BOTH Portals side by side: Left = Golden Victory Portal, Right = Crucible Tier 4 Rift!
         this.dungeon.spawnDualEndPortals();
-        this.sound.setMusicMode('sanctuary');
+        this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
         this.showAnnouncement(
           progRes.newlyUnlockedTier4
             ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${torNote}`
@@ -1917,7 +1925,7 @@ export class GameEngine {
           : `¡${boss.def.name} DERROTADO! · COFRE DE JEFE`,
         2.6
       );
-      this.sound.setMusicMode('sanctuary');
+      this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
     }
   }
 
@@ -2576,7 +2584,7 @@ export class GameEngine {
         resolved: true,
       };
     }
-    this.sound.setMusicMode('sanctuary');
+    this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
 
     const r = forcedRoll !== null ? forcedRoll : Math.random();
     if (r < 0.42) {
@@ -2622,7 +2630,7 @@ export class GameEngine {
         resolved: true,
       };
     }
-    this.sound.setMusicMode('sanctuary');
+    this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
 
     const r = forcedRoll !== null ? forcedRoll : Math.random();
     if (r < 0.20) {
@@ -3043,6 +3051,7 @@ export class GameEngine {
           this.dungeon.unlockClearRewards();
           if (!this.dungeon.isBossRoom) {
             this.sound.playChestOpen();
+            this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
             if (
               rType === ROOM_TYPES.PORTAL &&
               this.shouldSpawnEndOfLevelBlessingAltar() &&
