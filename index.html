@@ -27,6 +27,7 @@
         "./src/core/textures.js": "./src/core/textures.js?v=20261221d",
         "./src/data/blessings.js": "./src/data/blessings.js?v=20261221d",
         "./src/data/enemies.js": "./src/data/enemies.js?v=20261221d",
+        "./src/data/godDialogues.js": "./src/data/godDialogues.js?v=20261221d",
         "./src/data/gods.js": "./src/data/gods.js?v=20261221d",
         "./src/data/pets.js": "./src/data/pets.js?v=20261221d",
         "./src/data/tutorialData.js": "./src/data/tutorialData.js?v=20261221d",
@@ -316,6 +317,16 @@
         </div>
         <div id="lobby-god-role" class="god-role-sub">Heraldo del Alba</div>
         <p id="lobby-god-quote" class="lobby-god-quote">«Todo mito comienza con un primer paso. ¡Vamos!»</p>
+
+        <!-- Interactive Pantheon Lore & God-to-God Dialogue Box (shown for unlocked Gods!) -->
+        <div id="lobby-god-lore-box" class="lobby-god-lore-box hidden">
+          <div class="lore-box-head">
+            <span id="lobby-god-lore-tag" class="lore-box-tag">💬 DIÁLOGO DEL PANTEÓN</span>
+            <button id="btn-lobby-god-talk" class="btn-lore-next" type="button">💬 Hablar</button>
+          </div>
+          <p id="lobby-god-lore-line" class="lore-box-line"></p>
+          <p id="lobby-god-lore-reply" class="lore-box-reply hidden"></p>
+        </div>
 
         <div id="lobby-inspector-stats" class="stat-bars"></div>
 
@@ -881,7 +892,7 @@
     </div>
 
     <!-- LOBBY MODAL 6: PET GARDEN SANCTUARY (INSPECT, AWAKEN STATUES 1000 ◈, LV.1-5 UPGRADES & EQUIP) -->
-    <div id="modal-pet-garden" class="modal-backdrop hidden">
+    <div id="modal-pet-garden" class="modal-backdrop pet-showcase-backdrop hidden">
       <div class="modal-card lobby-modal pet-garden-modal">
         <div class="chest-modal-head">
           <span class="chest-eyebrow pet-eyebrow" data-i18n="modals.petEyebrow">🌿 JARDÍN DE MASCOTAS DEL PANTEÓN 🐾</span>

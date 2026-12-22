@@ -6575,143 +6575,263 @@ export function createLockedAlchemionStatueMesh() {
 // =================================================================================================
 
 function _buildPetParts(petId, stoneMode = false) {
-  const S1 = 0x7a8492;
-  const S2 = 0x616b78;
-  const S3 = 0x939da8;
-  const S4 = 0x4b5461;
+  const S1 = 0x7c8694;
+  const S2 = 0x626c7a;
+  const S3 = 0x97a1ad;
+  const S4 = 0x4b5563;
+  const S5 = 0xb0b9c4;
 
   if (petId === 'pyrophoenix') {
-    const body = stoneMode ? S1 : 0xff7b29;
-    const belly = stoneMode ? S3 : 0xffcf56;
-    const dark = stoneMode ? S4 : 0xd9381e;
-    const eye = stoneMode ? 0x3b434f : 0xfff7cc;
-    const visor = stoneMode ? 0x4b5461 : 0x1e1824;
+    const body = stoneMode ? S1 : 0xff6b1a;
+    const belly = stoneMode ? S3 : 0xffdf7a;
+    const crimson = stoneMode ? S4 : 0xd63222;
+    const gold = stoneMode ? S5 : 0xffe680;
+    const beak = stoneMode ? S3 : 0xffb703;
+    const eye = stoneMode ? 0x3b434f : 0xfff8dc;
+    const socket = stoneMode ? 0x454e5c : 0x22121f;
+
     const coreParts = [
-      // Plump glowing phoenix torso & chest
-      { g: PRIM.ico0(), c: body, p: [0, 0.44, 0], s: [0.34, 0.30, 0.38] },
-      { g: PRIM.ico0(), c: belly, p: [0, 0.40, 0.16], s: [0.22, 0.21, 0.22] },
-      // Cute sculpted head + visor eyes + golden beak
-      { g: PRIM.box(), c: body, p: [0, 0.78, 0.12], s: [0.34, 0.28, 0.32] },
-      { g: PRIM.box(), c: visor, p: [0, 0.78, 0.26], s: [0.26, 0.12, 0.08] },
-      { g: PRIM.box(), c: eye, p: [-0.07, 0.79, 0.30], s: [0.06, 0.07, 0.03] },
-      { g: PRIM.box(), c: eye, p: [0.07, 0.79, 0.30], s: [0.06, 0.07, 0.03] },
-      { g: PRIM.cone(4), c: stoneMode ? S3 : 0xffd15c, p: [0, 0.73, 0.36], r: [Math.PI / 2, 0, 0], s: [0.08, 0.16, 0.08] },
-      // Fiery triple plume crest
-      { g: PRIM.cone(5), c: stoneMode ? S3 : 0xffe066, p: [0, 1.03, 0.10], r: [-0.25, 0, 0], s: [0.11, 0.28, 0.11] },
-      { g: PRIM.cone(5), c: dark, p: [-0.11, 0.98, 0.06], r: [-0.2, 0, 0.35], s: [0.08, 0.22, 0.08] },
-      { g: PRIM.cone(5), c: dark, p: [0.11, 0.98, 0.06], r: [-0.2, 0, -0.35], s: [0.08, 0.22, 0.08] },
-      // Swept flame tail feathers
-      { g: PRIM.cone(5), c: dark, p: [0, 0.46, -0.44], r: [-1.15, 0, 0], s: [0.13, 0.42, 0.10] },
-      { g: PRIM.cone(5), c: belly, p: [-0.13, 0.48, -0.38], r: [-1.05, 0.25, 0], s: [0.09, 0.34, 0.08] },
-      { g: PRIM.cone(5), c: belly, p: [0.13, 0.48, -0.38], r: [-1.05, -0.25, 0], s: [0.09, 0.34, 0.08] },
+      // Plump sculpted avian torso + warm sunlit breast plumage + crimson collar ruff
+      { g: PRIM.ico1(), c: body, p: [0, 0.44, -0.02], s: [0.54, 0.48, 0.66] },
+      { g: PRIM.ico1(), c: belly, p: [0, 0.41, 0.14], s: [0.42, 0.38, 0.42] },
+      { g: PRIM.cyl(8, 0.22, 0.27), c: crimson, p: [0, 0.62, 0.08], s: [1.0, 0.13, 1.05] },
+      // Rounded chibi phoenix head seated cleanly on the collar
+      { g: PRIM.ico1(), c: body, p: [0, 0.84, 0.12], s: [0.46, 0.42, 0.46] },
+      // Cheek flame-tufts nestled flush on either side of the head
+      { g: PRIM.cone(4), c: gold, p: [-0.23, 0.80, 0.10], r: [0, 0.25, 1.15], s: [0.11, 0.22, 0.09] },
+      { g: PRIM.cone(4), c: gold, p: [0.23, 0.80, 0.10], r: [0, -0.25, -1.15], s: [0.11, 0.22, 0.09] },
+      // Expressive flush rounded eyes with warm golden catchlights + subtle crest brows
+      { g: PRIM.ico1(), c: socket, p: [-0.115, 0.86, 0.314], r: [0, -0.42, 0], s: [0.115, 0.125, 0.045] },
+      { g: PRIM.ico1(), c: socket, p: [0.115, 0.86, 0.314], r: [0, 0.42, 0], s: [0.115, 0.125, 0.045] },
+      { g: PRIM.ico1(), c: eye, p: [-0.118, 0.876, 0.332], r: [0, -0.42, 0], s: [0.062, 0.072, 0.024] },
+      { g: PRIM.ico1(), c: eye, p: [0.118, 0.876, 0.332], r: [0, 0.42, 0], s: [0.062, 0.072, 0.024] },
+      { g: PRIM.box(), c: gold, p: [-0.115, 0.945, 0.285], r: [0.22, -0.35, 0.22], s: [0.115, 0.032, 0.05] },
+      { g: PRIM.box(), c: gold, p: [0.115, 0.945, 0.285], r: [0.22, 0.35, -0.22], s: [0.115, 0.032, 0.05] },
+      // Sculpted two-part curved golden beak anchored right into the face
+      { g: PRIM.cone(4), c: beak, p: [0, 0.80, 0.385], r: [Math.PI / 2 + 0.24, 0, 0], s: [0.13, 0.20, 0.11] },
+      { g: PRIM.cone(4), c: crimson, p: [0, 0.745, 0.35], r: [Math.PI / 2 + 0.42, 0, 0], s: [0.085, 0.12, 0.075] },
+      // Royal 5-plume flaming crown crest anchored into the top of the head
+      { g: PRIM.cone(5), c: gold, p: [0, 1.15, 0.08], r: [-0.34, 0, 0], s: [0.13, 0.36, 0.11] },
+      { g: PRIM.cone(5), c: body, p: [-0.11, 1.09, 0.05], r: [-0.28, 0, 0.36], s: [0.10, 0.28, 0.09] },
+      { g: PRIM.cone(5), c: body, p: [0.11, 1.09, 0.05], r: [-0.28, 0, -0.36], s: [0.10, 0.28, 0.09] },
+      { g: PRIM.cone(4), c: crimson, p: [-0.19, 1.01, 0.00], r: [-0.20, 0, 0.64], s: [0.08, 0.22, 0.08] },
+      { g: PRIM.cone(4), c: crimson, p: [0.19, 1.01, 0.00], r: [-0.20, 0, -0.64], s: [0.08, 0.22, 0.08] },
+      // Tucked golden talons underneath
+      { g: PRIM.cyl(5, 0.04, 0.035), c: beak, p: [-0.12, 0.15, 0.05], s: [1, 0.18, 1] },
+      { g: PRIM.cyl(5, 0.04, 0.035), c: beak, p: [0.12, 0.15, 0.05], s: [1, 0.18, 1] },
+      { g: PRIM.box(), c: beak, p: [-0.12, 0.06, 0.10], s: [0.11, 0.04, 0.15] },
+      { g: PRIM.box(), c: beak, p: [0.12, 0.06, 0.10], s: [0.11, 0.04, 0.15] },
     ];
+    // Layered 3-feather sweeping fire wings
     const wingL = [
-      { g: PRIM.box(), c: dark, p: [-0.22, 0, -0.02], r: [0, 0.18, 0.15], s: [0.36, 0.08, 0.28] },
-      { g: PRIM.cone(4), c: belly, p: [-0.42, 0.03, -0.04], r: [0, 0, Math.PI / 2], s: [0.12, 0.22, 0.07] },
+      { g: PRIM.box(), c: crimson, p: [-0.16, 0.03, 0.02], r: [0.08, 0.14, 0.20], s: [0.26, 0.09, 0.25] },
+      { g: PRIM.box(), c: body, p: [-0.34, 0.06, -0.03], r: [0.06, 0.22, 0.12], s: [0.25, 0.065, 0.21] },
+      { g: PRIM.cone(4), c: gold, p: [-0.50, 0.09, -0.05], r: [0, 0.18, Math.PI / 2 - 0.18], s: [0.10, 0.28, 0.06] },
+      { g: PRIM.cone(4), c: belly, p: [-0.44, 0.04, -0.15], r: [0, 0.42, Math.PI / 2 - 0.08], s: [0.085, 0.24, 0.055] },
+      { g: PRIM.cone(4), c: crimson, p: [-0.30, 0.0, -0.20], r: [0, 0.65, Math.PI / 2], s: [0.07, 0.19, 0.05] },
     ];
     const wingR = [
-      { g: PRIM.box(), c: dark, p: [0.22, 0, -0.02], r: [0, -0.18, -0.15], s: [0.36, 0.08, 0.28] },
-      { g: PRIM.cone(4), c: belly, p: [0.42, 0.03, -0.04], r: [0, 0, -Math.PI / 2], s: [0.12, 0.22, 0.07] },
+      { g: PRIM.box(), c: crimson, p: [0.16, 0.03, 0.02], r: [0.08, -0.14, -0.20], s: [0.26, 0.09, 0.25] },
+      { g: PRIM.box(), c: body, p: [0.34, 0.06, -0.03], r: [0.06, -0.22, -0.12], s: [0.25, 0.065, 0.21] },
+      { g: PRIM.cone(4), c: gold, p: [0.50, 0.09, -0.05], r: [0, -0.18, -Math.PI / 2 + 0.18], s: [0.10, 0.28, 0.06] },
+      { g: PRIM.cone(4), c: belly, p: [0.44, 0.04, -0.15], r: [0, -0.42, -Math.PI / 2 + 0.08], s: [0.085, 0.24, 0.055] },
+      { g: PRIM.cone(4), c: crimson, p: [0.30, 0.0, -0.20], r: [0, -0.65, -Math.PI / 2], s: [0.07, 0.19, 0.05] },
     ];
-    return { coreParts, wingL, wingR, wingY: 0.54, wingX: 0.22 };
+    // Animated 5-plume fan tail
+    const tailParts = [
+      { g: PRIM.cone(5), c: gold, p: [0, 0.08, -0.28], r: [-1.22, 0, 0], s: [0.12, 0.52, 0.08] },
+      { g: PRIM.cone(5), c: body, p: [-0.14, 0.07, -0.23], r: [-1.12, 0.28, 0], s: [0.095, 0.42, 0.07] },
+      { g: PRIM.cone(5), c: body, p: [0.14, 0.07, -0.23], r: [-1.12, -0.28, 0], s: [0.095, 0.42, 0.07] },
+      { g: PRIM.cone(4), c: crimson, p: [-0.24, 0.03, -0.16], r: [-1.02, 0.52, 0], s: [0.075, 0.32, 0.06] },
+      { g: PRIM.cone(4), c: crimson, p: [0.24, 0.03, -0.16], r: [-1.02, -0.52, 0], s: [0.075, 0.32, 0.06] },
+    ];
+    return { coreParts, wingL, wingR, wingY: 0.54, wingX: 0.24, tailParts, tailPos: [0, 0.42, -0.32] };
   }
 
   if (petId === 'aureowl') {
-    const body = stoneMode ? S1 : 0xf2ead7;
+    const body = stoneMode ? S1 : 0xf7f0de;
+    const cream = stoneMode ? S5 : 0xfffaf0;
     const gold = stoneMode ? S3 : 0xf2c14e;
-    const wing = stoneMode ? S2 : 0xd6c7a9;
-    const eye = stoneMode ? 0x3b434f : 0x56f5e6;
-    const visor = stoneMode ? 0x4b5461 : 0x1b2638;
+    const astral = stoneMode ? S4 : 0x26416b;
+    const wing = stoneMode ? S2 : 0xdccbb0;
+    const eye = stoneMode ? 0x3b434f : 0x4df7ea;
+    const pupil = stoneMode ? 0x272e38 : 0x101c2e;
+    const sparkle = stoneMode ? S5 : 0xffffff;
+
     const coreParts = [
-      // Round marble Athena owl body
-      { g: PRIM.cyl(8, 0.26, 0.32), c: body, p: [0, 0.44, 0], s: [1.05, 0.54, 0.96] },
-      { g: PRIM.box(), c: gold, p: [0, 0.44, 0.22], s: [0.24, 0.28, 0.10] },
-      // Broad wise head + ear tufts
-      { g: PRIM.box(), c: body, p: [0, 0.80, 0.04], s: [0.44, 0.34, 0.36] },
-      { g: PRIM.box(), c: visor, p: [0, 0.80, 0.21], s: [0.34, 0.14, 0.06] },
-      { g: PRIM.box(), c: eye, p: [-0.09, 0.81, 0.25], s: [0.09, 0.09, 0.03] },
-      { g: PRIM.box(), c: eye, p: [0.09, 0.81, 0.25], s: [0.09, 0.09, 0.03] },
-      { g: PRIM.cone(4), c: gold, p: [0, 0.72, 0.28], r: [Math.PI / 2 + 0.2, 0, 0], s: [0.07, 0.13, 0.07] },
-      // Ear tufts
-      { g: PRIM.cone(4), c: gold, p: [-0.20, 1.02, 0.05], r: [0, 0, 0.32], s: [0.09, 0.20, 0.09] },
-      { g: PRIM.cone(4), c: gold, p: [0.20, 1.02, 0.05], r: [0, 0, -0.32], s: [0.09, 0.20, 0.09] },
-      // Tail feathers
-      { g: PRIM.box(), c: wing, p: [0, 0.24, -0.26], r: [0.45, 0, 0], s: [0.24, 0.08, 0.24] },
+      // Plump regal Athena owl torso + astral midnight back mantle + golden chevron chest
+      { g: PRIM.ico1(), c: body, p: [0, 0.43, 0], s: [0.64, 0.58, 0.58] },
+      { g: PRIM.ico1(), c: cream, p: [0, 0.41, 0.10], s: [0.48, 0.46, 0.44] },
+      { g: PRIM.ico1(), c: astral, p: [0, 0.47, -0.10], s: [0.56, 0.50, 0.44] },
+      // Golden chest brooch & layered feather chevrons
+      { g: PRIM.octa(), c: gold, p: [0, 0.56, 0.31], s: [0.10, 0.13, 0.06] },
+      { g: PRIM.box(), c: gold, p: [-0.09, 0.40, 0.315], r: [0, 0, -0.35], s: [0.085, 0.03, 0.04] },
+      { g: PRIM.box(), c: gold, p: [0.09, 0.40, 0.315], r: [0, 0, 0.35], s: [0.085, 0.03, 0.04] },
+      { g: PRIM.box(), c: gold, p: [0, 0.32, 0.315], s: [0.11, 0.03, 0.04] },
+      // Broad adorable sculpted owl head + heart-shaped cream facial disc
+      { g: PRIM.ico1(), c: body, p: [0, 0.80, 0.03], s: [0.60, 0.46, 0.48] },
+      { g: PRIM.cyl(8, 0.14, 0.14), c: cream, p: [-0.115, 0.81, 0.245], r: [Math.PI / 2, 0, 0], s: [1.0, 0.055, 0.96] },
+      { g: PRIM.cyl(8, 0.14, 0.14), c: cream, p: [0.115, 0.81, 0.245], r: [Math.PI / 2, 0, 0], s: [1.0, 0.055, 0.96] },
+      // True golden spectacle frames encircling luminous sapphire-cyan owl eyes + expressive pupils
+      { g: PRIM.torus(10, 0.075), c: gold, p: [-0.115, 0.81, 0.278], s: [0.195, 0.195, 0.14] },
+      { g: PRIM.torus(10, 0.075), c: gold, p: [0.115, 0.81, 0.278], s: [0.195, 0.195, 0.14] },
+      { g: PRIM.cyl(8, 0.086, 0.086), c: eye, p: [-0.115, 0.81, 0.274], r: [Math.PI / 2, 0, 0], s: [1, 0.025, 1] },
+      { g: PRIM.cyl(8, 0.086, 0.086), c: eye, p: [0.115, 0.81, 0.274], r: [Math.PI / 2, 0, 0], s: [1, 0.025, 1] },
+      { g: PRIM.ico1(), c: pupil, p: [-0.115, 0.81, 0.292], s: [0.068, 0.088, 0.028] },
+      { g: PRIM.ico1(), c: pupil, p: [0.115, 0.81, 0.292], s: [0.068, 0.088, 0.028] },
+      { g: PRIM.ico1(), c: sparkle, p: [-0.095, 0.835, 0.304], s: [0.026, 0.026, 0.014] },
+      { g: PRIM.ico1(), c: sparkle, p: [0.135, 0.835, 0.304], s: [0.026, 0.026, 0.014] },
+      // Cute hooked golden owl beak
+      { g: PRIM.cone(4), c: gold, p: [0, 0.725, 0.305], r: [Math.PI / 2 + 0.35, 0, 0], s: [0.09, 0.15, 0.085] },
+      // Celestial golden brow crest + swept feathered ear tufts
+      { g: PRIM.octa(), c: eye, p: [0, 0.96, 0.23], s: [0.08, 0.11, 0.06] },
+      { g: PRIM.cone(5), c: gold, p: [-0.23, 1.03, 0.04], r: [-0.12, 0, 0.42], s: [0.10, 0.26, 0.09] },
+      { g: PRIM.cone(5), c: gold, p: [0.23, 1.03, 0.04], r: [-0.12, 0, -0.42], s: [0.10, 0.26, 0.09] },
+      { g: PRIM.cone(4), c: astral, p: [-0.28, 0.98, -0.02], r: [-0.15, 0, 0.68], s: [0.07, 0.19, 0.07] },
+      { g: PRIM.cone(4), c: astral, p: [0.28, 0.98, -0.02], r: [-0.15, 0, -0.68], s: [0.07, 0.19, 0.07] },
+      // Tucked golden owl feet
+      { g: PRIM.box(), c: gold, p: [-0.14, 0.10, 0.10], s: [0.12, 0.07, 0.17] },
+      { g: PRIM.box(), c: gold, p: [0.14, 0.10, 0.10], s: [0.12, 0.07, 0.17] },
     ];
+    // Layered starry Athena wings
     const wingL = [
-      { g: PRIM.box(), c: wing, p: [-0.18, 0, -0.02], r: [0, 0.1, 0.22], s: [0.32, 0.08, 0.30] },
-      { g: PRIM.box(), c: gold, p: [-0.30, 0.01, -0.02], s: [0.10, 0.06, 0.24] },
+      { g: PRIM.box(), c: wing, p: [-0.15, 0.02, 0.0], r: [0.08, 0.12, 0.24], s: [0.28, 0.09, 0.30] },
+      { g: PRIM.box(), c: astral, p: [-0.31, 0.0, -0.03], r: [0.06, 0.18, 0.15], s: [0.22, 0.07, 0.26] },
+      { g: PRIM.box(), c: gold, p: [-0.42, 0.01, -0.03], r: [0.04, 0.18, 0.12], s: [0.09, 0.055, 0.22] },
     ];
     const wingR = [
-      { g: PRIM.box(), c: wing, p: [0.18, 0, -0.02], r: [0, -0.1, -0.22], s: [0.32, 0.08, 0.30] },
-      { g: PRIM.box(), c: gold, p: [0.30, 0.01, -0.02], s: [0.10, 0.06, 0.24] },
+      { g: PRIM.box(), c: wing, p: [0.15, 0.02, 0.0], r: [0.08, -0.12, -0.24], s: [0.28, 0.09, 0.30] },
+      { g: PRIM.box(), c: astral, p: [0.31, 0.0, -0.03], r: [0.06, -0.18, -0.15], s: [0.22, 0.07, 0.26] },
+      { g: PRIM.box(), c: gold, p: [0.42, 0.01, -0.03], r: [0.04, -0.18, -0.12], s: [0.09, 0.055, 0.22] },
     ];
-    return { coreParts, wingL, wingR, wingY: 0.56, wingX: 0.24 };
+    const tailParts = [
+      { g: PRIM.box(), c: astral, p: [0, -0.02, -0.14], r: [0.45, 0, 0], s: [0.24, 0.065, 0.24] },
+      { g: PRIM.box(), c: gold, p: [0, -0.07, -0.24], r: [0.45, 0, 0], s: [0.20, 0.05, 0.09] },
+    ];
+    return { coreParts, wingL, wingR, wingY: 0.54, wingX: 0.29, tailParts, tailPos: [0, 0.26, -0.27] };
   }
 
   if (petId === 'chelonio') {
-    const shell = stoneMode ? S1 : 0xf2e8cf;
-    const gold = stoneMode ? S3 : 0xe8b648;
-    const skin = stoneMode ? S2 : 0x52c49c;
-    const crystal = stoneMode ? S3 : 0x5ef5e8;
-    const eye = stoneMode ? 0x3b434f : 0xfff4cc;
-    const visor = stoneMode ? 0x4b5461 : 0x1b2633;
+    const shell = stoneMode ? S1 : 0xf4ebd2;
+    const jade = stoneMode ? S2 : 0x2ca58d;
+    const gold = stoneMode ? S3 : 0xf2c14e;
+    const skin = stoneMode ? S2 : 0x4fd1a5;
+    const skinDark = stoneMode ? S4 : 0x227866;
+    const crystal = stoneMode ? S5 : 0x5ef7e8;
+    const eye = stoneMode ? 0x3b434f : 0xfff8dc;
+    const socket = stoneMode ? 0x454e5c : 0x16242e;
+
     const coreParts = [
-      // Sculpted octagonal marble-and-gold tortoise shell
-      { g: PRIM.cyl(8, 0.36, 0.46), c: shell, p: [0, 0.36, -0.02], s: [1.05, 0.34, 1.16] },
-      { g: PRIM.cyl(8, 0.48, 0.48), c: gold, p: [0, 0.22, -0.02], s: [1.06, 0.10, 1.18] },
-      // Glowing mint crystal ridge on top of shell
-      { g: PRIM.octa(), c: crystal, p: [0, 0.62, -0.04], s: [0.18, 0.26, 0.22] },
-      { g: PRIM.octa(), c: gold, p: [0, 0.54, 0.20], s: [0.09, 0.12, 0.09] },
-      // Cute jade turtle head sticking forward
-      { g: PRIM.box(), c: skin, p: [0, 0.34, 0.52], s: [0.28, 0.24, 0.30] },
-      { g: PRIM.box(), c: visor, p: [0, 0.36, 0.65], s: [0.22, 0.09, 0.06] },
-      { g: PRIM.box(), c: eye, p: [-0.06, 0.37, 0.69], s: [0.05, 0.06, 0.03] },
-      { g: PRIM.box(), c: eye, p: [0.06, 0.37, 0.69], s: [0.05, 0.06, 0.03] },
-      // 4 sturdy little legs + stubby tail
-      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [-0.32, 0.11, 0.28], s: [1, 0.22, 1] },
-      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [0.32, 0.11, 0.28], s: [1, 0.22, 1] },
-      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [-0.32, 0.11, -0.30], s: [1, 0.22, 1] },
-      { g: PRIM.cyl(6, 0.11, 0.12), c: skin, p: [0.32, 0.11, -0.30], s: [1, 0.22, 1] },
-      { g: PRIM.cone(4), c: skin, p: [0, 0.18, -0.58], r: [-Math.PI / 2, 0, 0], s: [0.08, 0.16, 0.08] },
+      // Multi-tiered Olympic marble, jade & gold tortoise carapace
+      { g: PRIM.cyl(8, 0.46, 0.50), c: gold, p: [0, 0.22, -0.02], s: [1.08, 0.11, 1.18] },
+      { g: PRIM.cyl(8, 0.36, 0.46), c: shell, p: [0, 0.35, -0.02], s: [1.04, 0.26, 1.14] },
+      { g: PRIM.cyl(6, 0.24, 0.34), c: jade, p: [0, 0.50, -0.02], s: [1.0, 0.16, 1.08] },
+      // Ornate scute bosses around shell perimeter
+      { g: PRIM.octa(), c: jade, p: [-0.32, 0.37, 0.18], s: [0.14, 0.12, 0.14] },
+      { g: PRIM.octa(), c: jade, p: [0.32, 0.37, 0.18], s: [0.14, 0.12, 0.14] },
+      { g: PRIM.octa(), c: jade, p: [-0.32, 0.37, -0.22], s: [0.14, 0.12, 0.14] },
+      { g: PRIM.octa(), c: jade, p: [0.32, 0.37, -0.22], s: [0.14, 0.12, 0.14] },
+      // Glowing 3-spire crystalline dorsal ridge + golden filigree collar
+      { g: PRIM.octa(), c: crystal, p: [0, 0.72, -0.04], s: [0.22, 0.34, 0.24] },
+      { g: PRIM.octa(), c: crystal, p: [0, 0.62, 0.22], r: [0.35, 0, 0], s: [0.13, 0.21, 0.13] },
+      { g: PRIM.octa(), c: crystal, p: [0, 0.60, -0.28], r: [-0.35, 0, 0], s: [0.13, 0.21, 0.13] },
+      { g: PRIM.torus(8, 0.05), c: gold, p: [0, 0.58, -0.04], r: [Math.PI / 2, 0, 0], s: [0.36, 0.36, 0.36] },
+      // Friendly sculpted emerald turtle neck & plump chibi head + warm chin + golden laurel brow
+      { g: PRIM.cyl(7, 0.13, 0.15), c: skin, p: [0, 0.30, 0.44], r: [Math.PI / 2 - 0.22, 0, 0], s: [1, 0.24, 1] },
+      { g: PRIM.ico1(), c: skin, p: [0, 0.39, 0.62], s: [0.36, 0.30, 0.38] },
+      { g: PRIM.ico1(), c: shell, p: [0, 0.31, 0.68], s: [0.25, 0.13, 0.23] },
+      { g: PRIM.box(), c: gold, p: [0, 0.535, 0.61], s: [0.30, 0.055, 0.20] },
+      { g: PRIM.octa(), c: crystal, p: [0, 0.56, 0.72], s: [0.08, 0.10, 0.06] },
+      // Expressive flush rounded turtle eyes with gentle sparkles (zero blocky protrusion!)
+      { g: PRIM.ico1(), c: socket, p: [-0.115, 0.415, 0.762], r: [0, -0.52, 0], s: [0.095, 0.108, 0.04] },
+      { g: PRIM.ico1(), c: socket, p: [0.115, 0.415, 0.762], r: [0, 0.52, 0], s: [0.095, 0.108, 0.04] },
+      { g: PRIM.ico1(), c: eye, p: [-0.122, 0.432, 0.778], r: [0, -0.52, 0], s: [0.048, 0.056, 0.022] },
+      { g: PRIM.ico1(), c: eye, p: [0.122, 0.432, 0.778], r: [0, 0.52, 0], s: [0.048, 0.056, 0.022] },
+      // 4 sturdy armored legs with jade leg bands & golden claws
+      { g: PRIM.cyl(6, 0.115, 0.135), c: skin, p: [-0.34, 0.12, 0.30], s: [1, 0.24, 1] },
+      { g: PRIM.cyl(6, 0.115, 0.135), c: skin, p: [0.34, 0.12, 0.30], s: [1, 0.24, 1] },
+      { g: PRIM.cyl(6, 0.115, 0.135), c: skin, p: [-0.34, 0.12, -0.32], s: [1, 0.24, 1] },
+      { g: PRIM.cyl(6, 0.115, 0.135), c: skin, p: [0.34, 0.12, -0.32], s: [1, 0.24, 1] },
+      { g: PRIM.cyl(6, 0.14, 0.14), c: skinDark, p: [-0.34, 0.16, 0.30], s: [1, 0.08, 1] },
+      { g: PRIM.cyl(6, 0.14, 0.14), c: skinDark, p: [0.34, 0.16, 0.30], s: [1, 0.08, 1] },
+      { g: PRIM.box(), c: gold, p: [-0.34, 0.04, 0.40], s: [0.13, 0.05, 0.08] },
+      { g: PRIM.box(), c: gold, p: [0.34, 0.04, 0.40], s: [0.13, 0.05, 0.08] },
     ];
-    return { coreParts };
+    const tailParts = [
+      { g: PRIM.cone(5), c: skin, p: [0, 0.02, -0.10], r: [-Math.PI / 2 + 0.18, 0, 0], s: [0.09, 0.22, 0.09] },
+      { g: PRIM.octa(), c: crystal, p: [0, 0.05, -0.22], s: [0.085, 0.095, 0.10] },
+    ];
+    return { coreParts, tailParts, tailPos: [0, 0.18, -0.54] };
   }
 
-  // 'cerberito' — Adorable 3-headed Mythic Underworld Pup!
-  const fur = stoneMode ? S1 : 0x45355e;
-  const furLight = stoneMode ? S3 : 0x674e8c;
+  // 'cerberito' — Adorable Sculpted 3-Headed Mythic Underworld Pup!
+  const fur = stoneMode ? S1 : 0x5b4285;
+  const furLight = stoneMode ? S3 : 0x876bb8;
+  const furFluff = stoneMode ? S5 : 0xb59ae0;
+  const earInner = stoneMode ? S4 : 0xe8759c;
   const gold = stoneMode ? S3 : 0xf2c14e;
-  const eye = stoneMode ? 0x3b434f : 0xff6b8b;
-  const visor = stoneMode ? 0x4b5461 : 0x1a1524;
-  const addPupHead = (ox, oy, oz, ry) => [
-    { g: PRIM.box(), c: fur, p: [ox, oy, oz], r: [0, ry, 0], s: [0.24, 0.22, 0.24] },
-    { g: PRIM.box(), c: furLight, p: [ox, oy - 0.04, oz + 0.12], r: [0, ry, 0], s: [0.14, 0.11, 0.12] },
-    { g: PRIM.box(), c: visor, p: [ox, oy + 0.02, oz + 0.11], r: [0, ry, 0], s: [0.18, 0.08, 0.05] },
-    { g: PRIM.box(), c: eye, p: [ox - 0.05, oy + 0.02, oz + 0.14], r: [0, ry, 0], s: [0.045, 0.05, 0.02] },
-    { g: PRIM.box(), c: eye, p: [ox + 0.05, oy + 0.02, oz + 0.14], r: [0, ry, 0], s: [0.045, 0.05, 0.02] },
-    // Pointy pup ears
-    { g: PRIM.cone(4), c: furLight, p: [ox - 0.08, oy + 0.16, oz], r: [0, ry, 0.2], s: [0.06, 0.14, 0.06] },
-    { g: PRIM.cone(4), c: furLight, p: [ox + 0.08, oy + 0.16, oz], r: [0, ry, -0.2], s: [0.06, 0.14, 0.06] },
-  ];
+  const gem = stoneMode ? S5 : 0xd08cff;
+  const eye = stoneMode ? 0x3b434f : 0xff7aa2;
+  const nose = stoneMode ? 0x2a313b : 0x1a1326;
+  const fang = stoneMode ? S5 : 0xfff8f0;
+
+  const addPupHead = (ox, oy, oz, ry, rz = 0, sc = 1.0) => {
+    const sr = Math.sin(ry);
+    const cr = Math.cos(ry);
+    const pt = (fwd, side, up) => [ox + sr * fwd + cr * side, oy + up, oz + cr * fwd - sr * side];
+    return [
+      // Rounded sculpted chibi puppy cranium
+      { g: PRIM.ico1(), c: fur, p: [ox, oy, oz], r: [0, ry, rz], s: [0.30 * sc, 0.28 * sc, 0.30 * sc] },
+      // Cute rounded snout + dark button nose + twin tiny playful fangs
+      { g: PRIM.ico1(), c: furLight, p: pt(0.125 * sc, 0, -0.036 * sc), r: [0, ry, rz], s: [0.175 * sc, 0.12 * sc, 0.15 * sc] },
+      { g: PRIM.ico1(), c: nose, p: pt(0.192 * sc, 0, -0.012 * sc), r: [0, ry, rz], s: [0.068 * sc, 0.05 * sc, 0.05 * sc] },
+      { g: PRIM.cone(4), c: fang, p: pt(0.155 * sc, -0.036 * sc, -0.082 * sc), r: [Math.PI, ry, 0], s: [0.026 * sc, 0.046 * sc, 0.026 * sc] },
+      { g: PRIM.cone(4), c: fang, p: pt(0.155 * sc, 0.036 * sc, -0.082 * sc), r: [Math.PI, ry, 0], s: [0.026 * sc, 0.046 * sc, 0.026 * sc] },
+      // Individual expressive flush puppy eyes with rose-amethyst irises & bright sparkle dots
+      { g: PRIM.ico1(), c: nose, p: pt(0.126 * sc, -0.068 * sc, 0.034 * sc), r: [0, ry - 0.34, rz], s: [0.068 * sc, 0.078 * sc, 0.036 * sc] },
+      { g: PRIM.ico1(), c: nose, p: pt(0.126 * sc, 0.068 * sc, 0.034 * sc), r: [0, ry + 0.34, rz], s: [0.068 * sc, 0.078 * sc, 0.036 * sc] },
+      { g: PRIM.ico1(), c: eye, p: pt(0.140 * sc, -0.070 * sc, 0.036 * sc), r: [0, ry - 0.34, rz], s: [0.044 * sc, 0.054 * sc, 0.022 * sc] },
+      { g: PRIM.ico1(), c: eye, p: pt(0.140 * sc, 0.070 * sc, 0.036 * sc), r: [0, ry + 0.34, rz], s: [0.044 * sc, 0.054 * sc, 0.022 * sc] },
+      { g: PRIM.ico1(), c: fang, p: pt(0.149 * sc, -0.062 * sc, 0.049 * sc), r: [0, ry - 0.34, rz], s: [0.020 * sc, 0.022 * sc, 0.014 * sc] },
+      { g: PRIM.ico1(), c: fang, p: pt(0.149 * sc, 0.078 * sc, 0.049 * sc), r: [0, ry + 0.34, rz], s: [0.020 * sc, 0.022 * sc, 0.014 * sc] },
+      // Perky pointed puppy ears with pink inner detail
+      { g: PRIM.cone(4), c: fur, p: pt(-0.01 * sc, -0.095 * sc, 0.165 * sc), r: [0, ry, rz + 0.24], s: [0.08 * sc, 0.175 * sc, 0.08 * sc] },
+      { g: PRIM.cone(4), c: fur, p: pt(-0.01 * sc, 0.095 * sc, 0.165 * sc), r: [0, ry, rz - 0.24], s: [0.08 * sc, 0.175 * sc, 0.08 * sc] },
+      { g: PRIM.cone(4), c: earInner, p: pt(0.018 * sc, -0.092 * sc, 0.155 * sc), r: [0, ry, rz + 0.24], s: [0.044 * sc, 0.11 * sc, 0.044 * sc] },
+      { g: PRIM.cone(4), c: earInner, p: pt(0.018 * sc, 0.092 * sc, 0.155 * sc), r: [0, ry, rz - 0.24], s: [0.044 * sc, 0.11 * sc, 0.044 * sc] },
+    ];
+  };
+
   const coreParts = [
-    // Sturdy pup torso + golden collar
-    { g: PRIM.box(), c: fur, p: [0, 0.34, -0.06], s: [0.44, 0.30, 0.56] },
-    { g: PRIM.box(), c: gold, p: [0, 0.42, 0.20], s: [0.48, 0.09, 0.12] },
-    // Center head + Left & Right adorable side heads!
-    ...addPupHead(0, 0.66, 0.28, 0),
-    ...addPupHead(-0.26, 0.56, 0.20, 0.28),
-    ...addPupHead(0.26, 0.56, 0.20, -0.28),
-    // 4 paws
-    { g: PRIM.box(), c: furLight, p: [-0.16, 0.11, 0.14], s: [0.12, 0.22, 0.12] },
-    { g: PRIM.box(), c: furLight, p: [0.16, 0.11, 0.14], s: [0.12, 0.22, 0.12] },
-    { g: PRIM.box(), c: furLight, p: [-0.16, 0.11, -0.24], s: [0.12, 0.22, 0.12] },
-    { g: PRIM.box(), c: furLight, p: [0.16, 0.11, -0.24], s: [0.12, 0.22, 0.12] },
+    // Compact muscular pup torso + fluffy lavender chest mane
+    { g: PRIM.ico1(), c: fur, p: [0, 0.34, -0.06], s: [0.52, 0.42, 0.64] },
+    { g: PRIM.ico1(), c: furFluff, p: [0, 0.38, 0.18], s: [0.46, 0.34, 0.34] },
+    // Spiked Olympic-gold collar + glowing amethyst charm medallion
+    { g: PRIM.box(), c: gold, p: [0, 0.47, 0.21], s: [0.56, 0.085, 0.14] },
+    { g: PRIM.octa(), c: gem, p: [0, 0.39, 0.305], s: [0.09, 0.11, 0.06] },
+    { g: PRIM.cone(4), c: gold, p: [-0.23, 0.48, 0.29], r: [Math.PI / 2, 0, 0.3], s: [0.04, 0.085, 0.04] },
+    { g: PRIM.cone(4), c: gold, p: [0.23, 0.48, 0.29], r: [Math.PI / 2, 0, -0.3], s: [0.04, 0.085, 0.04] },
+    // 3 distinct adorable heads: proud tall center + cute head-tilted left & right heads!
+    ...addPupHead(0, 0.74, 0.28, 0, 0, 1.06),
+    ...addPupHead(-0.30, 0.61, 0.19, 0.34, 0.12, 0.90),
+    ...addPupHead(0.30, 0.61, 0.19, -0.34, -0.12, 0.90),
+    // 4 sturdy legs with fluffy paws & golden ankle cuffs
+    { g: PRIM.cyl(6, 0.07, 0.08), c: fur, p: [-0.18, 0.14, 0.15], s: [1, 0.24, 1] },
+    { g: PRIM.cyl(6, 0.07, 0.08), c: fur, p: [0.18, 0.14, 0.15], s: [1, 0.24, 1] },
+    { g: PRIM.cyl(6, 0.07, 0.08), c: fur, p: [-0.18, 0.14, -0.24], s: [1, 0.24, 1] },
+    { g: PRIM.cyl(6, 0.07, 0.08), c: fur, p: [0.18, 0.14, -0.24], s: [1, 0.24, 1] },
+    { g: PRIM.box(), c: furFluff, p: [-0.18, 0.045, 0.17], s: [0.125, 0.07, 0.155] },
+    { g: PRIM.box(), c: furFluff, p: [0.18, 0.045, 0.17], s: [0.125, 0.07, 0.155] },
+    { g: PRIM.box(), c: furFluff, p: [-0.18, 0.045, -0.22], s: [0.125, 0.07, 0.155] },
+    { g: PRIM.box(), c: furFluff, p: [0.18, 0.045, -0.22], s: [0.125, 0.07, 0.155] },
+    { g: PRIM.cyl(6, 0.085, 0.085), c: gold, p: [-0.18, 0.095, 0.15], s: [1, 0.045, 1] },
+    { g: PRIM.cyl(6, 0.085, 0.085), c: gold, p: [0.18, 0.095, 0.15], s: [1, 0.045, 1] },
   ];
   const tailParts = [
-    { g: PRIM.cone(4), c: stoneMode ? S3 : 0xc77dff, p: [0, 0.12, -0.14], r: [-0.9, 0, 0], s: [0.08, 0.28, 0.08] },
+    { g: PRIM.cone(5), c: furLight, p: [0, 0.08, -0.10], r: [-0.85, 0, 0], s: [0.095, 0.26, 0.095] },
+    { g: PRIM.octa(), c: gem, p: [0, 0.21, -0.22], s: [0.105, 0.15, 0.105] },
   ];
-  return { coreParts, tailParts, tailPos: [0, 0.40, -0.34] };
+  return { coreParts, tailParts, tailPos: [0, 0.38, -0.34] };
 }
 
 function _buildPetRestGroup(petId) {
@@ -6719,45 +6839,52 @@ function _buildPetRestGroup(petId) {
   let ringHex = '#ff9f1c';
 
   if (petId === 'pyrophoenix') {
-    // 🥚 Glowing Phoenix Egg resting on an ember bed!
+    // 🥚 Glowing Runic Phoenix Egg nestled in a ring of golden embers!
     ringHex = '#ff7b29';
     const parts = [
-      { g: PRIM.ico1(), c: 0xffa73b, p: [0, 0.36, 0], s: [0.32, 0.44, 0.32] },
-      { g: PRIM.octa(), c: 0xffe478, p: [0, 0.40, 0.24], s: [0.11, 0.18, 0.08] },
-      { g: PRIM.octa(), c: 0xd9381e, p: [-0.18, 0.32, 0.15], s: [0.10, 0.16, 0.09] },
-      { g: PRIM.octa(), c: 0xffe478, p: [0.18, 0.34, -0.14], s: [0.10, 0.16, 0.09] },
-      { g: PRIM.cyl(8, 0.40, 0.46), c: 0x5c362c, p: [0, 0.07, 0], s: [1, 0.14, 1] },
+      { g: PRIM.cyl(10, 0.42, 0.50), c: 0x5c362c, p: [0, 0.08, 0], s: [1, 0.16, 1] },
+      { g: PRIM.torus(10, 0.06), c: 0xd9381e, p: [0, 0.14, 0], r: [Math.PI / 2, 0, 0], s: [0.40, 0.40, 0.40] },
+      { g: PRIM.ico1(), c: 0xff9b35, p: [0, 0.38, 0], s: [0.32, 0.44, 0.32] },
+      { g: PRIM.octa(), c: 0xffe885, p: [0, 0.42, 0.25], s: [0.12, 0.19, 0.08] },
+      { g: PRIM.octa(), c: 0xd9381e, p: [-0.19, 0.34, 0.16], s: [0.10, 0.16, 0.09] },
+      { g: PRIM.octa(), c: 0xffe885, p: [0.19, 0.36, -0.15], s: [0.10, 0.16, 0.09] },
+      { g: PRIM.cone(5), c: 0xffd15c, p: [0, 0.84, 0], s: [0.09, 0.16, 0.09] },
     ];
     g.add(buildPartMesh(parts, 0.042));
   } else if (petId === 'aureowl') {
-    // 🪶 Woven Rune-Feather Nest with tucked snoozing owl!
+    // 🪶 Woven Celestial Rune-Feather Nest with tucked snoozing owl!
     ringHex = '#4cc9f0';
     const parts = [
-      { g: PRIM.cyl(10, 0.46, 0.54), c: 0xd1b072, p: [0, 0.12, 0], s: [1, 0.24, 1] },
-      { g: PRIM.cyl(8, 0.36, 0.38), c: 0xf2ead7, p: [0, 0.26, 0], s: [0.9, 0.28, 0.9] },
-      { g: PRIM.box(), c: 0x56f5e6, p: [-0.28, 0.22, 0.22], r: [0.2, 0.5, 0.3], s: [0.20, 0.05, 0.08] },
-      { g: PRIM.box(), c: 0xf2c14e, p: [0.28, 0.22, -0.18], r: [-0.2, -0.6, -0.3], s: [0.20, 0.05, 0.08] },
-      { g: PRIM.cone(4), c: 0xf2c14e, p: [0, 0.30, 0.30], r: [Math.PI / 2, 0, 0], s: [0.06, 0.10, 0.06] },
+      { g: PRIM.cyl(10, 0.46, 0.56), c: 0xc9a567, p: [0, 0.12, 0], s: [1, 0.24, 1] },
+      { g: PRIM.torus(10, 0.07), c: 0xe3c382, p: [0, 0.22, 0], r: [Math.PI / 2, 0, 0], s: [0.44, 0.44, 0.44] },
+      { g: PRIM.ico1(), c: 0xf7f0de, p: [0, 0.32, 0], s: [0.32, 0.25, 0.30] },
+      { g: PRIM.box(), c: 0x26416b, p: [-0.11, 0.36, 0.26], s: [0.09, 0.025, 0.03] },
+      { g: PRIM.box(), c: 0x26416b, p: [0.11, 0.36, 0.26], s: [0.09, 0.025, 0.03] },
+      { g: PRIM.cone(4), c: 0xf2c14e, p: [0, 0.31, 0.30], r: [Math.PI / 2 + 0.2, 0, 0], s: [0.06, 0.10, 0.06] },
+      { g: PRIM.box(), c: 0x4df7ea, p: [-0.30, 0.24, 0.22], r: [0.2, 0.5, 0.3], s: [0.20, 0.05, 0.08] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0.30, 0.24, -0.18], r: [-0.2, -0.6, -0.3], s: [0.20, 0.05, 0.08] },
     ];
     g.add(buildPartMesh(parts, 0.042));
   } else if (petId === 'chelonio') {
-    // 🛡️ Sealed Armored Marble-Gold Tortoise Shell Dome!
+    // 🛡️ Sealed Armored Marble-Gold-Jade Fortress Shell Dome!
     ringHex = '#63e6be';
     const parts = [
-      { g: PRIM.cyl(8, 0.38, 0.52), c: 0xf2e8cf, p: [0, 0.24, 0], s: [1.08, 0.38, 1.18] },
-      { g: PRIM.cyl(8, 0.54, 0.54), c: 0xe8b648, p: [0, 0.08, 0], s: [1.08, 0.12, 1.18] },
-      { g: PRIM.octa(), c: 0x5ef5e8, p: [0, 0.52, 0], s: [0.20, 0.28, 0.24] },
+      { g: PRIM.cyl(8, 0.54, 0.56), c: 0xf2c14e, p: [0, 0.09, 0], s: [1.08, 0.14, 1.18] },
+      { g: PRIM.cyl(8, 0.40, 0.52), c: 0xf4ebd2, p: [0, 0.25, 0], s: [1.06, 0.28, 1.16] },
+      { g: PRIM.cyl(6, 0.26, 0.36), c: 0x2ca58d, p: [0, 0.42, 0], s: [1.0, 0.18, 1.08] },
+      { g: PRIM.octa(), c: 0x5ef7e8, p: [0, 0.62, 0], s: [0.20, 0.30, 0.24] },
     ];
     g.add(buildPartMesh(parts, 0.044));
   } else {
     // 💤 Curled-up 3-Headed Sleeping Cerberito Cushion!
     ringHex = '#c77dff';
     const parts = [
-      { g: PRIM.cyl(10, 0.46, 0.50), c: 0x45355e, p: [0, 0.16, 0], s: [1.1, 0.28, 0.96] },
-      { g: PRIM.box(), c: 0x674e8c, p: [0, 0.26, 0.26], s: [0.22, 0.16, 0.20] },
-      { g: PRIM.box(), c: 0x674e8c, p: [-0.24, 0.24, 0.14], r: [0, 0.4, 0], s: [0.20, 0.15, 0.18] },
-      { g: PRIM.box(), c: 0x674e8c, p: [0.24, 0.24, 0.14], r: [0, -0.4, 0], s: [0.20, 0.15, 0.18] },
-      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.24, 0.12], s: [0.46, 0.06, 0.08] },
+      { g: PRIM.cyl(10, 0.46, 0.52), c: 0x453266, p: [0, 0.16, 0], s: [1.1, 0.28, 0.98] },
+      { g: PRIM.ico1(), c: 0x765aa6, p: [0, 0.28, 0.27], s: [0.15, 0.12, 0.14] },
+      { g: PRIM.ico1(), c: 0x765aa6, p: [-0.25, 0.25, 0.15], r: [0, 0.4, 0], s: [0.14, 0.11, 0.13] },
+      { g: PRIM.ico1(), c: 0x765aa6, p: [0.25, 0.25, 0.15], r: [0, -0.4, 0], s: [0.14, 0.11, 0.13] },
+      { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.26, 0.12], s: [0.48, 0.065, 0.09] },
+      { g: PRIM.octa(), c: 0xc77dff, p: [0, 0.26, 0.38], s: [0.06, 0.07, 0.05] },
     ];
     g.add(buildPartMesh(parts, 0.042));
   }
@@ -6787,7 +6914,7 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
 
   // Soft ground shadow oval
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.52, 14),
+    new THREE.CircleGeometry(0.56, 16),
     new THREE.MeshBasicMaterial({ color: 0x0c131d, transparent: true, opacity: 0.34, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
@@ -6797,19 +6924,19 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   const activeGroup = new THREE.Group();
   const bodyGroup = new THREE.Group();
   const built = _buildPetParts(petId, false);
-  bodyGroup.add(buildPartMesh(built.coreParts, 0.038));
+  bodyGroup.add(buildPartMesh(built.coreParts, 0.036));
 
   let wingL = null;
   let wingR = null;
   if (built.wingL && built.wingR) {
     wingL = new THREE.Group();
     wingL.position.set(-built.wingX, built.wingY, 0);
-    wingL.add(buildPartMesh(built.wingL, 0.034));
+    wingL.add(buildPartMesh(built.wingL, 0.032));
     bodyGroup.add(wingL);
 
     wingR = new THREE.Group();
     wingR.position.set(built.wingX, built.wingY, 0);
-    wingR.add(buildPartMesh(built.wingR, 0.034));
+    wingR.add(buildPartMesh(built.wingR, 0.032));
     bodyGroup.add(wingR);
   }
 
@@ -6817,22 +6944,22 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   if (built.tailParts) {
     tailPivot = new THREE.Group();
     tailPivot.position.set(...built.tailPos);
-    tailPivot.add(buildPartMesh(built.tailParts, 0.032));
+    tailPivot.add(buildPartMesh(built.tailParts, 0.030));
     bodyGroup.add(tailPivot);
   }
 
   // Lv. 5 Golden Miniature Crown!
   let crownMesh = null;
   if (level >= 5) {
-    const cy = petId === 'chelonio' ? 0.80 : petId === 'cerberito' ? 0.86 : 1.12;
-    const cz = petId === 'chelonio' ? -0.04 : petId === 'cerberito' ? 0.28 : 0.08;
+    const cy = petId === 'chelonio' ? 0.90 : petId === 'cerberito' ? 0.92 : petId === 'pyrophoenix' ? 1.24 : 1.12;
+    const cz = petId === 'chelonio' ? -0.04 : petId === 'cerberito' ? 0.27 : petId === 'pyrophoenix' ? 0.14 : 0.04;
     const crownParts = [
       { g: PRIM.cyl(6, 0.14, 0.12), c: 0xffd15c, p: [0, 0, 0], s: [1, 0.08, 1] },
       { g: PRIM.cone(4), c: 0xfff099, p: [0, 0.08, 0.09], s: [0.05, 0.11, 0.05] },
       { g: PRIM.cone(4), c: 0xffe066, p: [-0.08, 0.07, -0.04], s: [0.04, 0.09, 0.04] },
       { g: PRIM.cone(4), c: 0xffe066, p: [0.08, 0.07, -0.04], s: [0.04, 0.09, 0.04] },
     ];
-    crownMesh = buildPartMesh(crownParts, 0.026);
+    crownMesh = buildPartMesh(crownParts, 0.025);
     crownMesh.position.set(0, cy, cz);
     bodyGroup.add(crownMesh);
   }
@@ -6841,17 +6968,17 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   let treeHalo = null;
   if (treeAwakened) {
     treeHalo = new THREE.Group();
-    treeHalo.position.set(0, petId === 'chelonio' ? 0.62 : 0.72, -0.18);
+    treeHalo.position.set(0, petId === 'chelonio' ? 0.66 : 0.76, -0.20);
     const haloRing = addOutline(
-      new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 14), createToonMat(0x63e6be)),
+      new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 6, 16), createToonMat(0x63e6be)),
       0.02,
       INK_HEX
     );
     treeHalo.add(haloRing);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), createToonMat(0xffd15c));
-      gem.position.set(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.078, 0), createToonMat(0xffd15c));
+      gem.position.set(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0);
       treeHalo.add(gem);
     }
     bodyGroup.add(treeHalo);
@@ -6867,7 +6994,7 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
 
   // Compact Floating HP Bar (for Option B tactical HP in dungeon runs)
   const hpBg = new THREE.Group();
-  hpBg.position.set(0, 1.48, 0);
+  hpBg.position.set(0, 1.56, 0);
   const bgPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.86, 0.13),
     new THREE.MeshBasicMaterial({ color: 0x101824, transparent: true, opacity: 0.85, depthTest: false })
@@ -6904,46 +7031,48 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
 export function createLockedPetStatueMesh(petId) {
   const g = new THREE.Group();
 
-  // Carved mossy garden pedestal
+  // Carved mossy garden pedestal with golden runic plaque
   const pedParts = [
-    { g: PRIM.cyl(8, 0.78, 0.88), c: 0x737d8a, p: [0, 0.14, 0], s: [1, 0.28, 1] },
-    { g: PRIM.cyl(8, 0.62, 0.68), c: 0x5d6673, p: [0, 0.34, 0], s: [1, 0.12, 1] },
-    // Golden seal padlock emblem on pedestal front
-    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.20, 0.76], s: [0.22, 0.20, 0.08] },
-    { g: PRIM.torus(8, 0.03), c: 0xf2c14e, p: [0, 0.32, 0.76], s: [0.09, 0.09, 0.09] },
+    { g: PRIM.cyl(8, 0.80, 0.90), c: 0x737d8a, p: [0, 0.14, 0], s: [1, 0.28, 1] },
+    { g: PRIM.cyl(8, 0.65, 0.72), c: 0x5d6673, p: [0, 0.34, 0], s: [1, 0.13, 1] },
+    // Mossy stone accents & golden seal padlock emblem on pedestal front
+    { g: PRIM.ico0(), c: 0x4ca86c, p: [-0.58, 0.22, 0.45], s: [0.18, 0.12, 0.16] },
+    { g: PRIM.ico0(), c: 0x4ca86c, p: [0.56, 0.18, -0.42], s: [0.16, 0.11, 0.15] },
+    { g: PRIM.box(), c: 0xf2c14e, p: [0, 0.20, 0.78], s: [0.22, 0.20, 0.08] },
+    { g: PRIM.torus(8, 0.03), c: 0xf2c14e, p: [0, 0.32, 0.78], s: [0.09, 0.09, 0.09] },
   ];
   g.add(buildPartMesh(pedParts, 0.042));
 
-  // Stone-petrified silhouette of the specific pet on top of pedestal
+  // Stone-petrified sculpted silhouette of the specific pet on top of pedestal
   const petWrap = new THREE.Group();
   petWrap.position.y = 0.42;
-  petWrap.scale.setScalar(1.08);
+  petWrap.scale.setScalar(1.12);
   const built = _buildPetParts(petId, true);
-  petWrap.add(buildPartMesh(built.coreParts, 0.040));
+  petWrap.add(buildPartMesh(built.coreParts, 0.038));
   if (built.wingL && built.wingR) {
     const wl = new THREE.Group();
     wl.position.set(-built.wingX, built.wingY, 0);
-    wl.add(buildPartMesh(built.wingL, 0.034));
+    wl.add(buildPartMesh(built.wingL, 0.032));
     const wr = new THREE.Group();
     wr.position.set(built.wingX, built.wingY, 0);
-    wr.add(buildPartMesh(built.wingR, 0.034));
+    wr.add(buildPartMesh(built.wingR, 0.032));
     petWrap.add(wl, wr);
   }
   if (built.tailParts) {
     const tp = new THREE.Group();
     tp.position.set(...built.tailPos);
-    tp.add(buildPartMesh(built.tailParts, 0.032));
+    tp.add(buildPartMesh(built.tailParts, 0.030));
     petWrap.add(tp);
   }
   g.add(petWrap);
 
   // Mystical sealed ring on the garden grass
   const sealRing = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.35, 2.35),
+    new THREE.PlaneGeometry(2.45, 2.45),
     new THREE.MeshBasicMaterial({
       map: getRuneRingTexture('#f2c14e'),
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.46,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
@@ -6953,6 +7082,7 @@ export function createLockedPetStatueMesh(petId) {
   g.add(sealRing);
 
   g.userData.sealRing = sealRing;
+  g.userData.statueRoot = petWrap;
   return g;
 }
 

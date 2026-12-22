@@ -42,6 +42,44 @@ export class PetCompanion {
     this.blockCooldown = 0;
     this.lungeState = null; // For Cerberito's melee lunge
     this.attackAnimTimer = 0;
+    this.inspectAnimTimer = 0;
+    this.inspectAnimDuration = 0.85;
+  }
+
+  triggerInspectAnimation(duration = 0.85) {
+    this.inspectAnimDuration = duration;
+    this.inspectAnimTimer = duration;
+  }
+
+  updateIdleInspect(dt) {
+    if (!this.active || !this.model || this.resting) return;
+    this.animTime += dt;
+    const t = this.animTime;
+    let hopY = 0;
+    let spinY = 0;
+    let excited = false;
+    if (this.inspectAnimTimer > 0) {
+      this.inspectAnimTimer = Math.max(0, this.inspectAnimTimer - dt);
+      const u = 1 - this.inspectAnimTimer / Math.max(0.01, this.inspectAnimDuration);
+      hopY = Math.sin(u * Math.PI) * 0.56;
+      spinY = Math.sin(u * Math.PI * 2) * 0.65;
+      excited = true;
+    }
+    const baseBob = this.stats?.flying ? 0.28 + Math.sin(t * 4.2) * 0.11 : Math.sin(t * 3.0) * 0.04;
+    this.model.bodyGroup.position.set(0, baseBob + hopY, 0);
+    // Face slightly toward the camera (south-front) during close-up showcase!
+    this.model.activeGroup.rotation.y = 0.18 + spinY;
+    if (this.model.wingL && this.model.wingR) {
+      const flap = Math.sin(t * (excited ? 20 : this.petId === 'pyrophoenix' ? 12.5 : 8.5)) * (excited ? 0.72 : 0.52);
+      this.model.wingL.rotation.z = flap;
+      this.model.wingR.rotation.z = -flap;
+    }
+    if (this.model.tailPivot) {
+      this.model.tailPivot.rotation.y = Math.sin(t * (excited ? 22 : 7.0)) * (excited ? 0.85 : 0.55);
+    }
+    if (this.model.treeHalo) {
+      this.model.treeHalo.rotation.z = t * 2.1;
+    }
   }
 
   isActive() {

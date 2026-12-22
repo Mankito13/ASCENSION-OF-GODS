@@ -2,6 +2,7 @@
 // Chest Weapon Comparison Modal, Pause Menu, and Victory/Defeat Run Summary.
 
 import { GODS_DATA, GOD_IDS, getGodStatsAtLevel } from '../data/gods.js';
+import { getGodLoreInteraction } from '../data/godDialogues.js';
 import {
   PETS_DATA,
   PET_IDS,
@@ -492,7 +493,17 @@ export class ScreenManager {
       this.game.enterLobby();
     });
 
+    // God Pantheon Lore / Dialogue cycle button
+    document.getElementById('btn-lobby-god-talk')?.addEventListener('click', () => {
+      this.game.cycleLobbyGodDialogue();
+    });
+
     // Pet Garden & Mystical Sacred Tree Modals
+    document.getElementById('modal-pet-garden')?.addEventListener('click', (e) => {
+      if (e.target.id === 'modal-pet-garden' && this.selectedPetTabId) {
+        this.game.focusLobbyPet(this.selectedPetTabId, true);
+      }
+    });
     document.getElementById('btn-pet-awaken')?.addEventListener('click', () => {
       this.game.awakenPetInLobby(this.selectedPetTabId);
     });
@@ -895,8 +906,11 @@ export class ScreenManager {
     if (this.modalWeaponCodex) this.modalWeaponCodex.classList.toggle('hidden', !isLobbyModal || this.activeLobbyModal !== 'weapon_codex');
 
     const isLobbyHud =
-      (state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL) &&
-      (this.game.lobbyPhase === 'roaming' || this.game.lobbyPhase === 'cinematic');
+      state === GAME_STATES.LOBBY &&
+      (this.game.lobbyPhase === 'cinematic' ||
+        (this.game.lobbyPhase === 'roaming' &&
+          !this.game.lobbyInspectedGodId &&
+          !this.game.lobbyInspectedPetId));
     const showHud =
       state === GAME_STATES.PLAYING ||
       state === GAME_STATES.CHEST_MODAL ||
@@ -1961,8 +1975,12 @@ export class ScreenManager {
     if (footer) footer.classList.toggle('hidden', isRoaming || isCinematic);
 
     // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Cinematic announcements
+    // Hide the bottom gameplay dock during close-up God/Pet showcases and Lobby Modals for clean framing
     if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
-      this.game.hud.setVisible(isRoaming || isCinematic);
+      const showLobbyHud =
+        this.game.state === GAME_STATES.LOBBY &&
+        (isCinematic || (isRoaming && !this.game.lobbyInspectedGodId && !this.game.lobbyInspectedPetId));
+      this.game.hud.setVisible(showLobbyHud);
       if (this.game.hud.overlay) {
         this.game.hud.overlay.classList.toggle('cinematic-mode', isCinematic);
       }
@@ -2040,6 +2058,49 @@ export class ScreenManager {
       ? t('sanctuary.readyToAwakenRole', { role: lGod.role, cost: unlockSt.cost })
       : t('sanctuary.lockedRole', { role: lGod.role, cost: unlockSt.cost });
     document.getElementById('lobby-god-quote').textContent = spot ? `«${locGodQuote(godId, spot.quote)}»` : '';
+
+    // Interactive Pantheon Lore & God-to-God Conversation Box (shown when unlocked!)
+    const loreBox = document.getElementById('lobby-god-lore-box');
+    const loreTag = document.getElementById('lobby-god-lore-tag');
+    const loreLine = document.getElementById('lobby-god-lore-line');
+    const loreReply = document.getElementById('lobby-god-lore-reply');
+    const talkBtn = document.getElementById('btn-lobby-god-talk');
+    if (loreBox) {
+      const speakerGodId = isRoaming ? this.game.player.godId : null;
+      const lore = getGodLoreInteraction(speakerGodId, godId, {
+        isRoaming,
+        isAscended: prog.ascended,
+        isTargetUnlocked: isUnlocked,
+        lineIndex: this.game.lobbyGodDialogueIndex || 0,
+      });
+      if (lore) {
+        loreBox.classList.remove('hidden');
+        loreBox.classList.toggle('is-dialogue', lore.mode === 'dialogue');
+        if (loreTag) loreTag.textContent = lore.tag;
+        if (loreLine) loreLine.textContent = lore.line;
+        if (loreReply) {
+          if (lore.reply) {
+            loreReply.textContent = `— ${lore.speakerName}: ${lore.reply}`;
+            loreReply.classList.remove('hidden');
+          } else {
+            loreReply.textContent = '';
+            loreReply.classList.add('hidden');
+          }
+        }
+        if (talkBtn) {
+          talkBtn.textContent =
+            lore.totalLines > 1
+              ? en
+                ? `💬 Talk (${lore.lineIndex + 1}/${lore.totalLines})`
+                : `💬 Hablar (${lore.lineIndex + 1}/${lore.totalLines})`
+              : en
+              ? '✨ Greet'
+              : '✨ Saludar';
+        }
+      } else {
+        loreBox.classList.add('hidden');
+      }
+    }
 
     const lvEl = document.getElementById('lobby-god-level');
     lvEl.textContent = !isUnlocked ? '🔒' : prog.ascended ? '5 👑' : `${prog.level} / 5`;
@@ -2266,6 +2327,11 @@ export class ScreenManager {
     if (kind === 'pet_garden' && focusPetId && PETS_DATA[focusPetId]) {
       this.selectedPetTabId = focusPetId;
     }
+    if (kind === 'pet_garden') {
+      this.game.focusLobbyPet(this.selectedPetTabId, true);
+    } else {
+      this.game.clearLobbyPetFocus();
+    }
     if (kind === 'forger') this.renderForgerModal();
     else if (kind === 'prayer') this.renderPrayerModal();
     else if (kind === 'difficulty') this.renderDifficultyModal();
@@ -2289,6 +2355,7 @@ export class ScreenManager {
   closeLobbyModal() {
     this.closeWeaponCodexDetail();
     this.activeLobbyModal = null;
+    this.game.clearLobbyPetFocus();
     this.game.setState(GAME_STATES.LOBBY);
   }
 
@@ -2720,6 +2787,7 @@ export class ScreenManager {
         btn.addEventListener('click', () => {
           this.game.sound.playUiClick();
           this.selectedPetTabId = pid;
+          this.game.focusLobbyPet(pid, true);
           this.renderPetGardenModal();
         });
         tabsEl.appendChild(btn);

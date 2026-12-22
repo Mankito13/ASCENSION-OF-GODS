@@ -580,8 +580,11 @@ export class PantheonLobby {
     this.petNpcs = new Map(); // petId -> { id, group, model, spot, stateKey, locked, equipped, phase }
     this.localizedSigns = []; // [{ sprite, key, accent }] for live ES <-> EN 3D sign updates
     this.raycastMeshes = [];
+    this.petRaycastMeshes = [];
     this.hoveredGodId = null;
     this.focusedGodId = null;
+    this.hoveredPetId = null;
+    this.focusedPetId = null;
 
     // Connected walkable zones: West Pet Garden <-> West Bridge <-> Central Great Hall <-> East Bridge <-> East Shooting Gallery!
     this.bridgeBounds = { minX: -20.0, maxX: -13.9, minZ: -1.35, maxZ: 1.95 };
@@ -632,7 +635,6 @@ export class PantheonLobby {
     this.forgeSpot = { x: -8.8, z: -3.2 };
     this.prayerDropSpot = { x: -8.5, z: 4.8 };
     this.campaignPortalPos = { x: 0.0, z: -7.55 };
-    this.tutorialPortalPos = { x: 0.0, z: 7.45 };
     this.difficultyPedestalPos = { x: -4.2, z: -7.2 };
     this.towerObeliskPos = { x: 4.3, z: -7.2 };
     this.forgerPos = { x: -10.6, z: -5.3 };
@@ -644,7 +646,7 @@ export class PantheonLobby {
     this.gardenTreePos = { x: -27.6, z: 0.2 };
     this.petBoardPos = { x: -20.6, z: -1.9 };
 
-    // Shooting Gallery Island stations (East Wing: Merchant + 2 Essence Weapon Pedestals, Codex Book, Forge Bench & Golem!)
+    // Shooting Gallery Island stations (East Wing: Merchant + 2 Essence Weapon Pedestals, Codex Book, Forge Bench, Golem & Replayable Tutorial Portal!)
     this.merchantPos = { x: 22.8, z: -5.6 };
     this.merchantPedestalSpots = [
       { x: 21.0, z: -3.0 },
@@ -654,6 +656,7 @@ export class PantheonLobby {
     this.weaponCodexPos = { x: 22.4, z: 4.9 };
     this.forgeBenchPos = { x: 31.4, z: -5.4 };
     this.trainingDummyPos = { x: 31.4, z: 3.1 };
+    this.tutorialPortalPos = { x: 30.8, z: 6.85 };
 
     this._buildArchitecture();
     this._buildStations();
@@ -1763,10 +1766,10 @@ export class PantheonLobby {
     this.colliders.push({ x: 27.1, z: -7.8, r: 0.85 });
 
     const rack2 = createWeaponRackMesh();
-    rack2.position.set(27.2, 0.03, 7.8);
+    rack2.position.set(25.4, 0.03, 7.8);
     rack2.rotation.y = Math.PI;
     this.group.add(rack2);
-    this.colliders.push({ x: 27.2, z: 7.8, r: 0.85 });
+    this.colliders.push({ x: 25.4, z: 7.8, r: 0.85 });
 
     const galleryBraziers = [
       [20.2, -7.2],
@@ -1948,6 +1951,7 @@ export class PantheonLobby {
   syncAllPets(save) {
     const selectedPetId = save.getSelectedPet ? save.getSelectedPet() : null;
     const lang = getLanguage();
+    this.petRaycastMeshes.length = 0;
 
     for (const petId of PET_IDS) {
       const spot = LOBBY_PET_SPOTS[petId];
@@ -1977,12 +1981,12 @@ export class PantheonLobby {
         } else {
           // Awakened Garden marble terrace base
           const ped = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.82, 0.92, 0.16, 10),
+            new THREE.CylinderGeometry(0.84, 0.94, 0.16, 10),
             createToonMat(0xf1e6cc)
           );
           ped.position.y = 0.08;
           const ring = new THREE.Mesh(
-            new THREE.PlaneGeometry(2.3, 2.3),
+            new THREE.PlaneGeometry(2.35, 2.35),
             new THREE.MeshBasicMaterial({
               map: getRuneRingTexture(equipped ? '#52f29b' : def.color),
               transparent: true,
@@ -1998,7 +2002,7 @@ export class PantheonLobby {
           if (!equipped) {
             model = createPetModel(petId, prog.level, prog.treeAwakened);
             model.root.position.y = 0.18;
-            model.root.scale.setScalar(1.12);
+            model.root.scale.setScalar(1.16);
             model.root.rotation.y = spot.facing;
             wrap.add(model.root);
           } else {
@@ -2017,18 +2021,35 @@ export class PantheonLobby {
         sign.scale.set(3.25, 0.59, 1);
         wrap.add(sign);
 
+        // Generous clickable 3D hitbox directly over each Pet / Pet Statue for close-up inspection!
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.15, 2.35, 10),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.y = 1.1;
+        hitMesh.userData.lobbyPetId = petId;
+        wrap.add(hitMesh);
+
         this.group.add(wrap);
         entry = {
           id: petId,
           group: wrap,
           model,
           spot,
+          sign,
+          hitMesh,
           stateKey,
           unlocked: prog.unlocked,
           equipped,
+          inspectTimer: 0,
+          inspectDuration: 0.9,
           phase: Math.random() * 6.28,
         };
         this.petNpcs.set(petId, entry);
+      }
+
+      if (entry.hitMesh) {
+        this.petRaycastMeshes.push(entry.hitMesh);
       }
     }
   }
@@ -2129,7 +2150,10 @@ export class PantheonLobby {
           accentHex: GODS_DATA[godId]?.auraHex || GODS_DATA[godId]?.primaryHex || 0xffd15c,
           particleTimer: (GOD_IDS.indexOf(godId) % 5) * 0.09,
           shakeIntensity: 0,
+          statueInspectTimer: 0,
           awakenCelebrateTimer: 0,
+          greetTimer: 0,
+          greetDuration: 0.62,
           phase: GOD_IDS.indexOf(godId) * 0.85,
         };
         this.godNpcs.set(godId, entry);
@@ -2143,11 +2167,11 @@ export class PantheonLobby {
       }
     }
 
-    // Re-register clickable 3D Lobby station hitboxes (Pantheon Bazaar & Tutorial Portal) after resetting raycastMeshes!
+    // Re-register clickable 3D Lobby station hitboxes (Pantheon Bazaar & Shooting Gallery Tutorial Portal)
     if (this.storeStall?.hitMesh) {
       this.raycastMeshes.push(this.storeStall.hitMesh);
     }
-    if (this.tutorialPortal?.hitMesh) {
+    if (this.tutorialPortal?.hitMesh && save.isShootingGalleryUnlocked?.()) {
       this.raycastMeshes.push(this.tutorialPortal.hitMesh);
     }
 
@@ -2173,6 +2197,24 @@ export class PantheonLobby {
   triggerGodCelebrate(godId, duration = 0.72) {
     const entry = this.godNpcs.get(godId);
     if (entry) entry.awakenCelebrateTimer = duration;
+  }
+
+  triggerGodGreet(godId, duration = 0.62) {
+    const entry = this.godNpcs.get(godId);
+    if (!entry) return;
+    if (entry.unlocked) {
+      entry.greetDuration = duration;
+      entry.greetTimer = duration;
+    } else {
+      entry.statueInspectTimer = 0.55;
+    }
+  }
+
+  triggerPetInspectAnim(petId, duration = 0.90) {
+    const entry = this.petNpcs.get(petId);
+    if (!entry) return;
+    entry.inspectDuration = duration;
+    entry.inspectTimer = duration;
   }
 
   syncPrayerStatue(save) {
@@ -2612,23 +2654,70 @@ export class PantheonLobby {
     for (const pEntry of this.petNpcs.values()) {
       const pm = pEntry.model;
       if (!pm) continue;
+      const isFocused = this.focusedPetId === pEntry.id;
+      const isHovered = this.hoveredPetId === pEntry.id || isFocused;
+      if (pEntry.sign) pEntry.sign.visible = !isFocused;
+      let inspectU = 0;
+      let inspecting = false;
+      if (pEntry.inspectTimer > 0) {
+        pEntry.inspectTimer = Math.max(0, pEntry.inspectTimer - dt);
+        inspectU = 1 - pEntry.inspectTimer / Math.max(0.01, pEntry.inspectDuration || 0.9);
+        inspecting = true;
+      }
+
       if (pm.lockedStatue) {
-        if (pm.group?.userData?.sealRing) pm.group.userData.sealRing.rotation.z = -t * 0.55;
+        const su = pm.group?.userData || {};
+        if (su.sealRing) {
+          su.sealRing.rotation.z = -t * (isHovered ? 1.55 : 0.55);
+          su.sealRing.material.opacity = isHovered ? 0.88 : 0.46;
+          const sc = inspecting
+            ? 1.08 + Math.sin(inspectU * Math.PI) * 0.24
+            : isHovered
+            ? 1.1 + Math.sin(t * 5.2) * 0.05
+            : 1.0;
+          su.sealRing.scale.setScalar(sc);
+        }
+        const targetRot = isFocused ? 0.14 : pEntry.spot.facing;
+        pm.group.rotation.y = damp(pm.group.rotation.y, targetRot, 7.5, dt);
+        if (su.statueRoot) {
+          if (inspecting) {
+            const amp = Math.sin(inspectU * Math.PI) * 0.055;
+            su.statueRoot.position.x = Math.sin(t * 46) * amp;
+            su.statueRoot.position.z = Math.cos(t * 40) * amp;
+            su.statueRoot.position.y = 0.42 + Math.sin(inspectU * Math.PI) * 0.12;
+          } else {
+            su.statueRoot.position.x = damp(su.statueRoot.position.x, 0, 12, dt);
+            su.statueRoot.position.z = damp(su.statueRoot.position.z, 0, 12, dt);
+            su.statueRoot.position.y = damp(su.statueRoot.position.y, 0.42, 12, dt);
+          }
+        }
       } else {
-        if (pm.ring) pm.ring.rotation.z = t * 0.55;
+        if (pm.ring) {
+          pm.ring.rotation.z = t * (isHovered ? 1.65 : 0.55);
+          pm.ring.material.opacity = isHovered ? 0.88 : pEntry.equipped ? 0.52 : 0.42;
+          const rsc = inspecting ? 1.12 + Math.sin(inspectU * Math.PI) * 0.2 : isHovered ? 1.08 : 1.0;
+          pm.ring.scale.setScalar(rsc);
+        }
+        if (pm.root) {
+          const baseRot = isFocused ? 0.16 : pEntry.spot.facing;
+          const spinAdd = inspecting ? Math.sin(inspectU * Math.PI * 2) * 0.55 : 0;
+          pm.root.rotation.y = damp(pm.root.rotation.y, baseRot + spinAdd, 9.0, dt);
+        }
         if (pm.bodyGroup) {
           const fly = PETS_DATA[pEntry.id]?.flying;
-          pm.bodyGroup.position.y = fly
-            ? 0.24 + Math.sin(t * 3.8 + pEntry.phase) * 0.11
-            : Math.sin(t * 2.6 + pEntry.phase) * 0.04;
+          const hopY = inspecting ? Math.sin(inspectU * Math.PI) * 0.56 : 0;
+          pm.bodyGroup.position.y =
+            (fly ? 0.24 + Math.sin(t * 3.8 + pEntry.phase) * 0.11 : Math.sin(t * 2.6 + pEntry.phase) * 0.04) + hopY;
         }
         if (pm.wingL && pm.wingR) {
-          const fl = Math.sin(t * 9.5 + pEntry.phase) * 0.48;
+          const fl = Math.sin(t * (inspecting ? 20 : 9.5) + pEntry.phase) * (inspecting ? 0.72 : 0.48);
           pm.wingL.rotation.z = fl;
           pm.wingR.rotation.z = -fl;
         }
-        if (pm.tailPivot) pm.tailPivot.rotation.y = Math.sin(t * 6.5 + pEntry.phase) * 0.5;
-        if (pm.treeHalo) pm.treeHalo.rotation.z = t * 1.8;
+        if (pm.tailPivot) {
+          pm.tailPivot.rotation.y = Math.sin(t * (inspecting ? 22 : 6.5) + pEntry.phase) * (inspecting ? 0.85 : 0.5);
+        }
+        if (pm.treeHalo) pm.treeHalo.rotation.z = t * (inspecting ? 3.2 : 1.8);
       }
     }
 
@@ -2831,17 +2920,43 @@ export class PantheonLobby {
             game.combat.spawnParticles(px, 0.55 + Math.random() * 0.65, pz, col, 1, 1.5, 0.72);
           }
         }
-        // Pre-lightning tension tremor during Awakening Cinematic!
+        // Pre-lightning tension tremor during Awakening Cinematic OR subtle mystical inspect rumble!
+        if (entry.statueInspectTimer > 0) {
+          entry.statueInspectTimer = Math.max(0, entry.statueInspectTimer - dt);
+        }
+        if (entry.model.root) {
+          const targetRot = this.focusedGodId === entry.id ? 0.12 : entry.spot.facing;
+          entry.model.root.rotation.y = damp(entry.model.root.rotation.y, targetRot, 7.0, dt);
+        }
         if (entry.shakeIntensity > 0 && su.statueRoot) {
           su.statueRoot.position.x = (Math.random() - 0.5) * entry.shakeIntensity;
           su.statueRoot.position.z = (Math.random() - 0.5) * entry.shakeIntensity;
+        } else if (entry.statueInspectTimer > 0 && su.statueRoot) {
+          const u = 1 - entry.statueInspectTimer / 0.55;
+          const amp = Math.sin(u * Math.PI) * 0.045;
+          su.statueRoot.position.x = Math.sin(t * 44) * amp;
+          su.statueRoot.position.z = Math.cos(t * 38) * amp;
+        } else if (su.statueRoot) {
+          su.statueRoot.position.x = damp(su.statueRoot.position.x, 0, 14, dt);
+          su.statueRoot.position.z = damp(su.statueRoot.position.z, 0, 14, dt);
         }
       } else {
         let celebArcY = 0;
+        let greetWiggle = 0;
         if (entry.awakenCelebrateTimer > 0) {
           entry.awakenCelebrateTimer = Math.max(0, entry.awakenCelebrateTimer - dt);
           const p = 1 - entry.awakenCelebrateTimer / 0.72;
           celebArcY = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+        }
+        if (entry.greetTimer > 0) {
+          entry.greetTimer = Math.max(0, entry.greetTimer - dt);
+          const p = 1 - entry.greetTimer / Math.max(0.01, entry.greetDuration || 0.62);
+          celebArcY = Math.max(celebArcY, Math.sin(p * Math.PI) * 0.34);
+          greetWiggle = Math.sin(p * Math.PI * 2) * 0.22;
+        }
+        if (entry.model.root) {
+          const targetRot = this.focusedGodId === entry.id ? 0.12 : entry.spot.facing;
+          entry.model.root.rotation.y = damp(entry.model.root.rotation.y, targetRot + greetWiggle, 8.0, dt);
         }
         if (entry.model.bodyGroup) {
           entry.model.bodyGroup.position.y = celebArcY + Math.sin(t * 2.6 + entry.phase) * 0.045;

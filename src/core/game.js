@@ -141,6 +141,8 @@ export class GameEngine {
     // Playable 3D Pantheon Lobby State (Option A: Panoramic Overview -> Click God -> Roaming)
     this.lobbyPhase = 'overview'; // 'overview' | 'roaming' | 'cinematic'
     this.lobbyInspectedGodId = null;
+    this.lobbyInspectedPetId = null;
+    this.lobbyGodDialogueIndex = 0;
     this.lobbyTrialGodId = null; // Locked God activated in Lobby via spending 1 Divine Trial Rune (Option B)
     this.activeRunIsTrial = false; // True while current run is using a Lv.1 Trial God
     this.activeRunTrialGodId = null;
@@ -695,6 +697,8 @@ export class GameEngine {
     this.lobby.group.visible = true;
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
+    this.lobbyInspectedPetId = null;
+    this.lobbyGodDialogueIndex = 0;
     this.lobbyTrialGodId = null;
     this.activeRunIsTrial = false;
     this.activeRunTrialGodId = null;
@@ -702,6 +706,8 @@ export class GameEngine {
     this.awakenCinematic = null;
     this.lobby.focusedGodId = null;
     this.lobby.hoveredGodId = null;
+    this.lobby.focusedPetId = null;
+    this.lobby.hoveredPetId = null;
     this.lobby.syncWithSave(this.save, null);
     this.lobby.refreshMerchantWares(this.save);
     if (!this.lobbyPrayerUsed) {
@@ -932,8 +938,8 @@ export class GameEngine {
     const en = isEnglish();
     this.showAnnouncement(
       en
-        ? '🎓 TUTORIAL SKIPPED · REPLAY IT ANYTIME AT THE SOUTH PORTAL OF THE HALL'
-        : '🎓 TUTORIAL OMITIDO · PUEDES REPETIRLO CUANDO QUIERAS EN EL PORTAL SUR DEL SALÓN',
+        ? '🎓 TUTORIAL SKIPPED · REPLAY IT ANYTIME IN THE SHOOTING GALLERY BY THE GOLEM'
+        : '🎓 TUTORIAL OMITIDO · PUEDES REPETIRLO EN LA SALA DE ARMAS JUNTO AL GÓLEM',
       2.8
     );
   }
@@ -4247,60 +4253,199 @@ export class GameEngine {
       return null;
     };
 
+    const pickPetTarget = () => {
+      if (!this.lobby || !this.save.isPetGardenUnlocked()) return null;
+      this._lobbyRaycaster.setFromCamera(this._lobbyPointer, this.camera);
+      // 1) Check direct click on the actively accompanying live Pet first!
+      if (this.pet?.isActive() && this.pet.group?.visible) {
+        const petCenter = new THREE.Vector3(this.pet.x, 0.72, this.pet.z);
+        const hitSphere = new THREE.Sphere(petCenter, 1.08);
+        if (this._lobbyRaycaster.ray.intersectsSphere(hitSphere)) {
+          return this.pet.petId;
+        }
+      }
+      // 2) Check all 4 Pet / Pet Statue pedestals in the West Pet Garden
+      if (this.lobby.petRaycastMeshes?.length > 0) {
+        const hits = this._lobbyRaycaster.intersectObjects(this.lobby.petRaycastMeshes, false);
+        if (hits.length > 0 && hits[0].object?.userData?.lobbyPetId) {
+          return hits[0].object.userData.lobbyPetId;
+        }
+      }
+      return null;
+    };
+
     this.canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
-      if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') {
-        if (this.lobby) this.lobby.hoveredGodId = null;
+      if (this.state !== GAME_STATES.LOBBY) {
+        if (this.lobby) {
+          this.lobby.hoveredGodId = null;
+          this.lobby.hoveredPetId = null;
+        }
         this.canvas.style.cursor = '';
         return;
       }
       updatePointer(e);
-      const hit = pickTarget();
-      this.lobby.hoveredGodId = hit?.kind === 'god' ? hit.id : null;
-      this.canvas.style.cursor = hit ? 'pointer' : '';
+      if (this.lobbyPhase === 'overview') {
+        const hit = pickTarget();
+        this.lobby.hoveredGodId = hit?.kind === 'god' ? hit.id : null;
+        this.lobby.hoveredPetId = null;
+        this.canvas.style.cursor = hit ? 'pointer' : '';
+      } else if (this.lobbyPhase === 'roaming' && !this.lobbyInspectedGodId && !this.lobbyInspectedPetId) {
+        const petId = pickPetTarget();
+        this.lobby.hoveredGodId = null;
+        this.lobby.hoveredPetId = petId;
+        this.canvas.style.cursor = petId ? 'pointer' : '';
+      } else {
+        this.lobby.hoveredGodId = null;
+        this.lobby.hoveredPetId = null;
+        this.canvas.style.cursor = '';
+      }
     });
 
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' && e.button !== 0) return;
-      if (this.state !== GAME_STATES.LOBBY || this.lobbyPhase !== 'overview') return;
-      if (this.storeOverlayOpen || this.accountOverlayOpen || this.settingsOverlayOpen) return;
-      updatePointer(e);
-      const hit = pickTarget();
-      if (!hit) return;
-      this.sound.ensureContext();
-      this.sound.playUiClick();
-      if (hit.kind === 'station' && hit.id === 'store') {
-        this.openStoreOverlay('featured');
-        return;
-      }
-      if (hit.kind === 'station' && hit.id === 'tutorial') {
-        this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
-        return;
-      }
-      if (hit.kind === 'god') {
-        const hitId = hit.id;
-        if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
-          // Second click/tap on already-focused God confirms immediately!
-          this.sound.playUpgrade();
-          this.confirmLobbyGodSelection(hitId);
-        } else {
-          this.inspectLobbyGod(hitId);
+    this.canvas.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType !== 'touch' && e.button !== 0) return;
+        if (this.state !== GAME_STATES.LOBBY) return;
+        if (this.storeOverlayOpen || this.accountOverlayOpen || this.settingsOverlayOpen || this.portalTransition) return;
+        updatePointer(e);
+
+        // Direct click/tap on a Pet or Pet Statue while walking in the Pet Garden -> Close-up Zoom + Animation!
+        if (this.lobbyPhase === 'roaming' && !this.lobbyInspectedGodId && !this.lobbyInspectedPetId) {
+          const petId = pickPetTarget();
+          if (petId) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.input.resetAll();
+            this.sound.ensureContext();
+            this.inspectLobbyPet(petId);
+            return;
+          }
+          return;
         }
-      }
-    });
+
+        if (this.lobbyPhase !== 'overview') return;
+        const hit = pickTarget();
+        if (!hit) return;
+        this.sound.ensureContext();
+        this.sound.playUiClick();
+        if (hit.kind === 'station' && hit.id === 'store') {
+          this.openStoreOverlay('featured');
+          return;
+        }
+        if (hit.kind === 'station' && hit.id === 'tutorial') {
+          if (this.save.isShootingGalleryUnlocked()) {
+            this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
+          }
+          return;
+        }
+        if (hit.kind === 'god') {
+          const hitId = hit.id;
+          if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
+            // Second click/tap on already-focused God confirms immediately!
+            this.sound.playUpgrade();
+            this.confirmLobbyGodSelection(hitId);
+          } else {
+            this.inspectLobbyGod(hitId);
+          }
+        }
+      },
+      { capture: true }
+    );
   }
 
   inspectLobbyGod(godId) {
     if (!godId || !GODS_DATA[godId]) return;
+    this.clearLobbyPetFocus();
+    const sameGod = this.lobbyInspectedGodId === godId;
     this.lobbyInspectedGodId = godId;
+    this.lobbyGodDialogueIndex = sameGod ? this.lobbyGodDialogueIndex + 1 : 0;
     this.lobby.focusedGodId = godId;
+    this.input.resetAll();
+
+    const unlocked = this.save.isGodUnlocked(godId);
+    const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === godId;
+    const spot = isSelf ? { x: this.player.x, z: this.player.z } : LOBBY_GOD_SPOTS[godId];
+    const accentHex = GODS_DATA[godId]?.auraHex || GODS_DATA[godId]?.primaryHex || 0xffd15c;
+
+    if (isSelf && this.player?.model?.root) {
+      // Turn your active hero gently toward the close-up camera & burst subtle divine aura sparkles!
+      this.player.facingAngle = Math.PI / 2;
+      this.player.model.root.rotation.y = 0.14;
+      this.combat.spawnShockwave(this.player.x, this.player.z, 2.2, accentHex, 0.34);
+      this.combat.spawnParticles(this.player.x, 1.1, this.player.z, accentHex, 12, 4.4, 0.9);
+    } else if (spot) {
+      this.lobby.triggerGodGreet(godId, 0.65);
+      this.combat.spawnShockwave(spot.x, spot.z, unlocked ? 2.1 : 1.9, unlocked ? accentHex : 0xffd15c, 0.34);
+      this.combat.spawnParticles(spot.x, 1.15, spot.z, unlocked ? accentHex : 0xffe57f, unlocked ? 12 : 8, 4.0, 0.85);
+    }
+
+    this.screens.renderLobby();
+  }
+
+  cycleLobbyGodDialogue() {
+    const godId = this.lobbyInspectedGodId;
+    if (!godId || !this.save.isGodUnlocked(godId)) return;
+    this.sound.playUiClick();
+    this.lobbyGodDialogueIndex += 1;
+
+    const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === godId;
+    const spot = isSelf ? { x: this.player.x, z: this.player.z } : LOBBY_GOD_SPOTS[godId];
+    const accentHex = GODS_DATA[godId]?.auraHex || GODS_DATA[godId]?.primaryHex || 0xffd15c;
+
+    if (!isSelf) {
+      this.lobby.triggerGodGreet(godId, 0.58);
+    }
+    if (spot) {
+      this.combat.spawnParticles(spot.x, 1.25, spot.z, accentHex, 10, 3.8, 0.8);
+    }
     this.screens.renderLobby();
   }
 
   closeLobbyGodPanel() {
     this.lobbyInspectedGodId = null;
+    this.lobbyGodDialogueIndex = 0;
     this.lobby.focusedGodId = null;
     this.screens.renderLobby();
+  }
+
+  inspectLobbyPet(petId) {
+    if (!petId || !PETS_DATA[petId]) return;
+    this.screens.openLobbyModal('pet_garden', petId);
+  }
+
+  focusLobbyPet(petId, playAnim = true) {
+    if (!petId || !PETS_DATA[petId]) return;
+    this.lobbyInspectedPetId = petId;
+    if (this.lobby) this.lobby.focusedPetId = petId;
+
+    if (playAnim) {
+      const def = PETS_DATA[petId];
+      const unlocked = this.save.isPetUnlocked(petId);
+      const isLiveActive = unlocked && this.save.getSelectedPet() === petId && this.pet?.isActive();
+      const pos = isLiveActive ? { x: this.pet.x, z: this.pet.z } : LOBBY_PET_SPOTS[petId];
+
+      if (isLiveActive) {
+        this.pet.triggerInspectAnimation(0.92);
+      } else {
+        this.lobby?.triggerPetInspectAnim(petId, 0.92);
+      }
+
+      if (pos) {
+        const fxCol = unlocked ? def.hex || 0x52f29b : 0xf2c14e;
+        this.combat.spawnShockwave(pos.x, pos.z, unlocked ? 2.1 : 2.3, fxCol, 0.36);
+        this.combat.spawnParticles(pos.x, 0.95, pos.z, fxCol, unlocked ? 14 : 10, 4.4, 0.9);
+      }
+      this.sound.playUiClick();
+    }
+  }
+
+  clearLobbyPetFocus() {
+    this.lobbyInspectedPetId = null;
+    if (this.lobby) {
+      this.lobby.focusedPetId = null;
+      this.lobby.hoveredPetId = null;
+    }
   }
 
   setLobbyOverviewMode() {
@@ -4310,6 +4455,8 @@ export class GameEngine {
     this.pet.clear();
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
+    this.lobbyGodDialogueIndex = 0;
+    this.clearLobbyPetFocus();
     this.lobby.focusedGodId = null;
     this.lobby.syncAllGods(this.save, null);
     this.lobby.syncAllPets(this.save);
@@ -4954,15 +5101,6 @@ export class GameEngine {
           : '⛩ Gran Portal de Ascensión — Iniciar Incursión',
       },
       {
-        type: 'lobby_tutorial_portal',
-        x: this.lobby.tutorialPortalPos.x,
-        z: this.lobby.tutorialPortalPos.z,
-        r: 2.35,
-        label: en
-          ? '🎓 Pantheon Tutorial — Practice Mechanics (8 Rooms)'
-          : '🎓 Tutorial del Panteón — Practicar Mecánicas (8 Salas)',
-      },
-      {
         type: 'lobby_tower_portal',
         x: this.lobby.towerObeliskPos.x,
         z: this.lobby.towerObeliskPos.z,
@@ -4992,6 +5130,15 @@ export class GameEngine {
 
     if (galleryUnlocked) {
       candidates.push(
+        {
+          type: 'lobby_tutorial_portal',
+          x: this.lobby.tutorialPortalPos.x,
+          z: this.lobby.tutorialPortalPos.z,
+          r: 2.35,
+          label: en
+            ? '🎓 Pantheon Tutorial — Practice Mechanics (8 Rooms)'
+            : '🎓 Tutorial del Panteón — Practicar Mecánicas (8 Salas)',
+        },
         {
           type: 'lobby_merchant',
           x: this.lobby.merchantPos.x,
@@ -5333,6 +5480,9 @@ export class GameEngine {
       this.settingsOverlayOpen
     ) {
       this.lobby.update(dt, this, false);
+      if (this.lobbyInspectedPetId && this.pet?.isActive() && this.pet.petId === this.lobbyInspectedPetId) {
+        this.pet.updateIdleInspect(dt);
+      }
       this.combat.update(dt);
       this._updateTutorialUI();
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
@@ -5342,8 +5492,14 @@ export class GameEngine {
 
     // Roaming mode: full WASD/Stick/Gamepad movement, weapon/ability testing vs Training Golem, fast Mana/CD regen & interact!
     if (this.lobbyInspectedGodId) {
-      // Pause movement while inspecting a God card
+      // Pause movement while inspecting a God card; keep active hero gently animated during "Mi Dios" close-up!
       this.lobby.update(dt, this, false);
+      if (this.player?.godId === this.lobbyInspectedGodId && this.player.model?.bodyGroup) {
+        this.player.model.bodyGroup.position.y = Math.sin(this.elapsedTime * 2.8) * 0.045;
+        if (this.player.model.ascendedHalo) {
+          this.player.model.ascendedHalo.rotation.z = this.elapsedTime * 1.4;
+        }
+      }
       this.combat.update(dt);
       this._updateTutorialUI();
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: 'overview' });
@@ -5381,8 +5537,11 @@ export class GameEngine {
       return;
     }
 
-    // Walking straight into the permanent South Entrance Tutorial Portal launches the Playable Tutorial anytime!
-    if (dist2D(this.player.x, this.player.z, this.lobby.tutorialPortalPos.x, this.lobby.tutorialPortalPos.z) < 1.25) {
+    // Walking straight into the Shooting Gallery Tutorial Portal (next to the Training Golem) replays the Tutorial!
+    if (
+      this.save.isShootingGalleryUnlocked() &&
+      dist2D(this.player.x, this.player.z, this.lobby.tutorialPortalPos.x, this.lobby.tutorialPortalPos.z) < 1.25
+    ) {
       this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
       this.input.consumeFrameFlags();
       return;
@@ -5421,6 +5580,7 @@ export class GameEngine {
 
   _updateLobbyCamera(dt) {
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.4);
+    const narrow = window.innerWidth < 960;
     let targetLookX = 0;
     let targetLookY = 0.4;
     let targetLookZ = -0.6;
@@ -5461,26 +5621,43 @@ export class GameEngine {
         targetPosY = 7.4;
         targetPosZ = midZ + 8.6;
       }
-    } else if (this.lobbyPhase === 'overview') {
-      if (this.lobbyInspectedGodId && LOBBY_GOD_SPOTS[this.lobbyInspectedGodId]) {
-        const sp = LOBBY_GOD_SPOTS[this.lobbyInspectedGodId];
-        // Smooth focus zoom slightly offset right so the left inspection panel never blocks the God!
-        targetLookX = sp.x - 1.5;
-        targetLookY = 1.1;
+    } else if (this.lobbyInspectedPetId && LOBBY_PET_SPOTS[this.lobbyInspectedPetId]) {
+      // Intimate close-up zoom onto the inspected Pet or Stone Pet Statue framed cleanly on the right!
+      const isLiveActive =
+        this.save.isPetUnlocked(this.lobbyInspectedPetId) &&
+        this.save.getSelectedPet() === this.lobbyInspectedPetId &&
+        this.pet?.isActive();
+      const px = isLiveActive ? this.pet.x : LOBBY_PET_SPOTS[this.lobbyInspectedPetId].x;
+      const pz = isLiveActive ? this.pet.z : LOBBY_PET_SPOTS[this.lobbyInspectedPetId].z;
+      const offsetX = narrow ? -0.62 : -1.25;
+      targetLookX = px + offsetX;
+      targetLookY = 0.72;
+      targetLookZ = pz;
+      targetPosX = px + offsetX;
+      targetPosY = narrow ? 4.35 : 3.75;
+      targetPosZ = pz + (narrow ? 5.6 : 4.75);
+    } else if (this.lobbyInspectedGodId) {
+      // Close-up zoom onto the inspected God (works in BOTH Overview AND Roaming — including "Mi Dios"!)
+      const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === this.lobbyInspectedGodId;
+      const sp = isSelf ? { x: this.player.x, z: this.player.z } : LOBBY_GOD_SPOTS[this.lobbyInspectedGodId];
+      if (sp) {
+        const offsetX = narrow ? -0.75 : -1.55;
+        const isRoamingZoom = this.lobbyPhase === 'roaming';
+        targetLookX = sp.x + offsetX;
+        targetLookY = isSelf ? 1.08 : 1.12;
         targetLookZ = sp.z;
-        targetPosX = sp.x - 1.5;
-        targetPosY = 9.2;
-        targetPosZ = sp.z + 9.4;
-      } else {
-        // Wide Soul-Knight-style panoramic view of the entire Olympic Great Hall!
-        const narrow = window.innerWidth < 960;
-        targetLookX = 0;
-        targetLookY = 0.2;
-        targetLookZ = -0.4;
-        targetPosX = 0;
-        targetPosY = narrow ? 26.5 : 22.8;
-        targetPosZ = narrow ? 23.0 : 19.6;
+        targetPosX = sp.x + offsetX;
+        targetPosY = isRoamingZoom ? (narrow ? 6.2 : 5.45) : (narrow ? 8.2 : 7.4);
+        targetPosZ = sp.z + (isRoamingZoom ? (narrow ? 7.2 : 6.25) : (narrow ? 8.6 : 7.8));
       }
+    } else if (this.lobbyPhase === 'overview') {
+      // Wide Soul-Knight-style panoramic view of the entire Olympic Great Hall!
+      targetLookX = 0;
+      targetLookY = 0.2;
+      targetLookZ = -0.4;
+      targetPosX = 0;
+      targetPosY = narrow ? 26.5 : 22.8;
+      targetPosZ = narrow ? 23.0 : 19.6;
     } else {
       // Roaming camera smoothly tracks the player across ALL 3 Floating Islands (Pet Garden <-> Great Hall <-> Shooting Gallery)!
       targetLookX = clamp(this.player.x, -30.8, 30.8);
