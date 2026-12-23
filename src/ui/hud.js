@@ -584,7 +584,7 @@ export class HUDManager {
     const onCd = player.abilityCooldown > 0;
     const enoughMana = player.mana >= player.godConfig.ability.manaCost;
 
-    const isAimingAbility = Boolean((player.alchemionAimHolding || player.hefaestionAimHolding) && !onCd && enoughMana);
+    const isAimingAbility = Boolean((player.alchemionAimHolding || player.hefaestionAimHolding || player.petaliaAimHolding) && !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('ready', !onCd && enoughMana);
     this.elAbilityBtn.classList.toggle('aiming', isAimingAbility);
     this.elAbilityBtn.classList.toggle('cooldown', onCd);

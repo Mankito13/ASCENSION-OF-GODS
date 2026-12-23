@@ -1494,14 +1494,16 @@ export class CombatSystem {
   firePetaliaSuperArrow(player, angle, cfg) {
     const spd = cfg.ascended ? 27.5 : 24.5;
     const asc = Boolean(cfg.ascended);
-    this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, asc ? 0xffe485 : 0xff70a6);
+    const desiredDist = Number.isFinite(cfg.targetDist) ? Math.min(13.5, Math.max(1.8, cfg.targetDist)) : null;
+    const arrowLife = desiredDist !== null ? Math.min(1.05, Math.max(0.06, (desiredDist - 0.8) / spd)) : 1.05;
+    this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, 0xff70a6);
     this.spawnProjectile({
       x: player.x + Math.cos(angle) * 0.85,
       z: player.z + Math.sin(angle) * 0.85,
       vx: Math.cos(angle) * spd,
       vz: Math.sin(angle) * spd,
       radius: asc ? 0.44 : 0.38,
-      life: 1.05,
+      life: arrowLife,
       fromPlayer: true,
       friendlyFire: (player.poisonTimer || 0) > 0,
       damage: cfg.damage || 65,
@@ -1512,11 +1514,11 @@ export class CombatSystem {
       isArrow: true,
       arrowShaftColor: 0x754251,
       arrowTipColor: asc ? 0xffe485 : 0xf8c971,
-      arrowFletchingColor: asc ? 0x5be3d0 : 0xff6fa1,
-      color: asc ? 0xffe485 : 0xff70a6,
-      trailColor: asc ? 0x5be3d0 : 0xff9ec4,
+      arrowFletchingColor: 0xff6fa1,
+      color: 0xff70a6,
+      trailColor: asc ? 0xffe485 : 0xff9ec4,
       ascendedFx: true,
-      ascendedRingColor: asc ? 0x5be3d0 : 0xffe485,
+      ascendedRingColor: asc ? 0xffe485 : 0xff9ec4,
       onImpactFlowerSuper: {
         seekerCount: cfg.seekerCount || 2,
         seekerDmg: cfg.seekerDmg || 26,
@@ -1526,6 +1528,7 @@ export class CombatSystem {
         critChance: cfg.critChance ?? 0.28,
         critMult: cfg.critMult ?? 2.0,
         ascended: asc,
+        playerRef: player,
         triggered: false,
       },
     });
@@ -1537,7 +1540,7 @@ export class CombatSystem {
     info.triggered = true;
 
     const asc = Boolean(info.ascended);
-    // 1) Bloom persistent magic flower zone on the floor!
+    // 1) Bloom persistent magic flower garden on the floor!
     this.spawnFlowerZone(hitX, hitZ, {
       radius: info.zoneRadius,
       duration: info.zoneDuration,
@@ -1546,84 +1549,107 @@ export class CombatSystem {
       ascended: asc,
     });
 
-    // 2) Immediate floral burst shockwave + slow on nearby enemies
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius, asc ? 0xffe485 : 0xff70a6, 0.38);
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, asc ? 0x5be3d0 : 0xf8c971, 0.28);
+    // Ascended bonus: +10 ✦ Mana restored on Blossom Arrow bloom!
+    if (asc && info.playerRef && info.playerRef.alive && this.game.state !== 'LOBBY') {
+      info.playerRef.addMana(10);
+      this.game.spawnFloatingText?.(hitX, 2.0, hitZ, '+10 ✦', 'mana');
+    }
+
+    // 2) Immediate floral burst shockwave (base rosy garden palette + golden sparkles when Ascended!)
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius, 0xff70a6, 0.38);
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, asc ? 0xffe066 : 0xf8c971, 0.28);
     this.spawnParticles(hitX, 0.9, hitZ, 0xff70a6, 14, 5.8, 1.0);
-    this.spawnParticles(hitX, 1.0, hitZ, asc ? 0x5be3d0 : 0xf8c971, 10, 4.8, 0.9);
+    this.spawnParticles(hitX, 1.0, hitZ, asc ? 0xffe066 : 0xf8c971, asc ? 14 : 9, 5.2, 0.92);
     for (const t of this._getAllLivingTargets()) {
       if (t.alive && dist2D(hitX, hitZ, t.x, t.z) <= info.zoneRadius + t.radius) {
         if (t.applySlow) t.applySlow(2.6);
       }
     }
 
-    // 3) Spawn 2–4 homing secondary floral arrows that seek nearby enemies!
+    // 3) Spawn 2–8 homing secondary floral arrows in a clean floral rosette!
     const count = info.seekerCount || 2;
     const baseAng = Math.atan2(p.vz, p.vx);
     const livingOthers = this._getAllLivingTargets().filter((t) => t.alive && t !== directTarget);
     for (let k = 0; k < count; k++) {
       let launchAng;
-      if (livingOthers.length > 0) {
+      if (livingOthers.length > 0 && count <= 4) {
         const tgt = livingOthers[k % livingOthers.length];
         launchAng = angleBetween(hitX, hitZ, tgt.x, tgt.z) + (k - (count - 1) / 2) * 0.35;
       } else {
-        launchAng = baseAng + ((k / Math.max(1, count)) * Math.PI * 2) + 0.55;
+        // Full radiant floral rosette spread (especially stunning with 8 Ascended homing arrows!)
+        launchAng = baseAng + ((k / Math.max(1, count)) * Math.PI * 2) + 0.35;
       }
-      const seekerSpd = asc ? 18.5 : 16.5;
+      const seekerSpd = asc ? 18.8 : 16.5;
+      const isGoldenSeeker = asc && k % 2 === 1;
       this.spawnProjectile({
-        x: hitX + Math.cos(launchAng) * 0.55,
-        z: hitZ + Math.sin(launchAng) * 0.55,
+        x: hitX + Math.cos(launchAng) * 0.58,
+        z: hitZ + Math.sin(launchAng) * 0.58,
         vx: Math.cos(launchAng) * seekerSpd,
         vz: Math.sin(launchAng) * seekerSpd,
         radius: 0.24,
-        life: 1.55,
+        life: asc ? 1.75 : 1.55,
         fromPlayer: true,
         damage: info.seekerDmg || 26,
         critChance: info.critChance ?? 0.25,
         critMult: info.critMult ?? 1.9,
         slowDuration: 2.0,
-        homingTurnRate: 8.8,
+        homingTurnRate: 9.2,
         isArrow: true,
         arrowShaftColor: 0x754251,
-        arrowTipColor: asc ? 0x5be3d0 : 0xf8c971,
-        arrowFletchingColor: 0xff6fa1,
-        color: 0xff70a6,
-        trailColor: asc ? 0xffe485 : 0xff9ec4,
+        arrowTipColor: isGoldenSeeker ? 0xffe485 : 0xf8c971,
+        arrowFletchingColor: isGoldenSeeker ? 0xffd15c : 0xff6fa1,
+        color: isGoldenSeeker ? 0xffe066 : 0xff70a6,
+        trailColor: isGoldenSeeker ? 0xffe485 : 0xff9ec4,
         ascendedFx: asc,
-        ascendedRingColor: 0xffe485,
+        ascendedRingColor: isGoldenSeeker ? 0xffe485 : 0xff85b8,
       });
     }
     this.game.sound.playHeal?.();
   }
 
   /**
-   * Spawns Petalia's persistent Magic Flower Zone on the dungeon floor:
-   * blooming pastel/magenta/gold 3D blossoms + spinning halo that deal periodic magic damage & slow enemies!
+   * Spawns Petalia's persistent Magic Flower Garden on the dungeon floor:
+   * Base lush rose-pink & leafy 3D garden blossoms; when Ascended keeps the exact lush garden aesthetic
+   * while adding radiant golden-yellow blossoms and rising golden star sparkles!
    */
   spawnFlowerZone(x, z, { radius = 3.4, duration = 4.8, tickDmg = 12, critChance = 0.22, ascended = false } = {}) {
     const g = new THREE.Group();
+    // Keep lush rose-pink garden ground circle in BOTH Base and Evolved/Ascended forms!
     const fillMat = new THREE.MeshBasicMaterial({
-      color: ascended ? 0x5be3d0 : 0xff70a6,
+      color: 0xff70a6,
       transparent: true,
-      opacity: 0.26,
+      opacity: ascended ? 0.27 : 0.24,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    fillMat.userData.baseOpacity = 0.26;
+    fillMat.userData.baseOpacity = ascended ? 0.27 : 0.24;
     const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 28), fillMat);
     fill.rotation.x = -Math.PI / 2;
 
-    const rimMat = new THREE.MeshBasicMaterial({
-      color: ascended ? 0xffe485 : 0xf8c971,
+    // Subtle lush mossy-emerald inner meadow ring so it unmistakably reads as a living magic garden!
+    const meadowMat = new THREE.MeshBasicMaterial({
+      color: 0x6ea858,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.19,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    rimMat.userData.baseOpacity = 0.88;
-    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius, 28), rimMat);
+    meadowMat.userData.baseOpacity = 0.19;
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.78, 24), meadowMat);
+    meadow.rotation.x = -Math.PI / 2;
+    meadow.position.y = 0.012;
+
+    const rimMat = new THREE.MeshBasicMaterial({
+      color: ascended ? 0xffe066 : 0xf8c971,
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    rimMat.userData.baseOpacity = 0.86;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius, 28), rimMat);
     rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.025;
+    rim.position.y = 0.024;
 
     const innerRimMat = new THREE.MeshBasicMaterial({
       color: 0xff6fa1,
@@ -1633,40 +1659,86 @@ export class CombatSystem {
       depthWrite: false,
     });
     innerRimMat.userData.baseOpacity = 0.65;
-    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.52, 12), innerRimMat);
+    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.51, 14), innerRimMat);
     innerRim.rotation.x = -Math.PI / 2;
     innerRim.position.y = 0.032;
 
-    g.add(fill, rim, innerRim);
+    g.add(fill, meadow, rim, innerRim);
 
-    // 7 blooming miniature 3D flowers growing out of the magic garden circle!
+    // Lush blooming miniature 3D flowers growing out of the magic garden (Base: 8 pink/crimson/coral flowers; Ascended: 11 flowers mixing base pinks with radiant golden-yellow blossoms!)
     const flowers = [];
-    const petalCols = ascended ? [0xff6fa1, 0xffe485, 0x5be3d0, 0xe83f8c] : [0xd92e68, 0xff70a6, 0xf0783e, 0xf8c971];
-    const stemGeo = new THREE.BoxGeometry(0.10, 0.22, 0.10);
+    const flowerCount = ascended ? 11 : 8;
+    const basePalette = [0xd92e68, 0xff70a6, 0xf0783e, 0xe83f8c, 0xd92e68, 0xff85b8, 0xf0783e, 0xe83f8c];
+    const ascPalette = [
+      0xd92e68,
+      0xffe066, // radiant yellow blossom!
+      0xff70a6,
+      0xe83f8c,
+      0xffd15c, // golden-yellow blossom!
+      0xf0783e,
+      0xff70a6,
+      0xffe47a, // bright yellow blossom!
+      0xd92e68,
+      0xff85b8,
+      0xffd84d, // golden-yellow blossom!
+    ];
+    const stemGeo = new THREE.BoxGeometry(0.11, 0.24, 0.11);
+    const leafGeo = new THREE.BoxGeometry(0.28, 0.05, 0.14);
     const petalGeo = new THREE.BoxGeometry(0.24, 0.08, 0.14);
-    const coreGeo = new THREE.IcosahedronGeometry(0.10, 0);
-    for (let i = 0; i < 7; i++) {
+    const coreGeo = new THREE.IcosahedronGeometry(0.105, 0);
+    for (let i = 0; i < flowerCount; i++) {
       const fg = new THREE.Group();
-      const ang = (i / 7) * Math.PI * 2 + 0.3;
-      const dist = i === 0 ? 0.0 : radius * (0.48 + (i % 2) * 0.28);
-      const leaf = new THREE.Mesh(stemGeo, new THREE.MeshBasicMaterial({ color: 0x638c62 }));
-      leaf.position.y = 0.11;
-      fg.add(leaf);
-      const pCol = petalCols[i % petalCols.length];
+      const ang = (i / flowerCount) * Math.PI * 2 + 0.32;
+      const dist = i === 0 ? 0.0 : radius * (0.42 + (i % 3) * 0.20);
+      const leafMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x638c62 : 0x7ea842 });
+      const stem = new THREE.Mesh(stemGeo, leafMat);
+      stem.position.y = 0.11;
+      const lf1 = new THREE.Mesh(leafGeo, leafMat);
+      lf1.position.set(0.12, 0.07, 0);
+      lf1.rotation.y = 0.5;
+      const lf2 = new THREE.Mesh(leafGeo, leafMat);
+      lf2.position.set(-0.12, 0.07, 0.05);
+      lf2.rotation.y = -0.6;
+      fg.add(stem, lf1, lf2);
+
+      const pCol = ascended ? ascPalette[i % ascPalette.length] : basePalette[i % basePalette.length];
+      const isYellowFlower = ascended && (pCol === 0xffe066 || pCol === 0xffd15c || pCol === 0xffe47a || pCol === 0xffd84d);
       for (let p = 0; p < 5; p++) {
         const pa = (p / 5) * Math.PI * 2;
         const pm = new THREE.Mesh(petalGeo, new THREE.MeshBasicMaterial({ color: pCol }));
-        pm.position.set(Math.cos(pa) * 0.14, 0.22, Math.sin(pa) * 0.14);
+        pm.position.set(Math.cos(pa) * 0.145, 0.23, Math.sin(pa) * 0.145);
         pm.rotation.y = -pa;
         fg.add(pm);
       }
-      const fc = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xf6ce7b }));
-      fc.position.y = 0.26;
+      const fc = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: isYellowFlower ? 0xfff8c4 : 0xf6ce7b }));
+      fc.position.y = 0.27;
       fg.add(fc);
       fg.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
       fg.scale.setScalar(0.1);
       g.add(fg);
-      flowers.push({ group: fg, phase: i * 0.9, baseScale: i === 0 ? 1.25 : 0.9 + (i % 2) * 0.18 });
+      flowers.push({ group: fg, phase: i * 0.85, baseScale: i === 0 ? 1.28 : 0.92 + (i % 2) * 0.18 });
+    }
+
+    // Golden-yellow twinkling star glints floating gracefully inside the evolved/ascended garden!
+    const glints = [];
+    if (ascended) {
+      const glintGeo = new THREE.OctahedronGeometry(0.13, 0);
+      for (let k = 0; k < 8; k++) {
+        const ga = (k / 8) * Math.PI * 2 + 0.4;
+        const gd = radius * (0.28 + (k % 3) * 0.24);
+        const gmMat = new THREE.MeshBasicMaterial({
+          color: k % 2 === 0 ? 0xffe46b : 0xfff6b0,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        gmMat.userData.baseOpacity = 0.9;
+        const gm = new THREE.Mesh(glintGeo, gmMat);
+        gm.position.set(Math.cos(ga) * gd, 0.45 + (k % 3) * 0.22, Math.sin(ga) * gd);
+        g.add(gm);
+        glints.push({ mesh: gm, baseY: 0.42 + (k % 3) * 0.22, phase: k * 0.95 });
+      }
     }
 
     g.position.set(x, 0.08, z);
@@ -1686,6 +1758,7 @@ export class CombatSystem {
       rim,
       innerRim,
       flowers,
+      glints,
     });
   }
 
@@ -1715,20 +1788,36 @@ export class CombatSystem {
         fl.group.scale.setScalar(sc);
         fl.group.rotation.y += dt * 1.1;
       }
+      if (fz.glints && fz.glints.length > 0) {
+        for (const gl of fz.glints) {
+          gl.mesh.position.y = gl.baseY + Math.sin(fz.animTime * 3.8 + gl.phase) * 0.22;
+          gl.mesh.rotation.y += dt * 3.6;
+          gl.mesh.rotation.z += dt * 2.2;
+          const tw = 0.65 + 0.55 * Math.abs(Math.sin(fz.animTime * 5.2 + gl.phase));
+          gl.mesh.scale.setScalar(tw * bloomIn);
+        }
+      }
 
-      if (Math.random() < dt * 11) {
+      if (Math.random() < dt * (fz.ascended ? 16 : 11)) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * fz.radius * 0.88;
+        const pCol = fz.ascended
+          ? Math.random() < 0.58
+            ? 0xffe46b // radiant yellow sparkle glints!
+            : 0xff70a6 // rose garden petals!
+          : Math.random() < 0.62
+          ? 0xff70a6
+          : 0xf8c971;
         this.particlePool.acquire(
           fz.x + Math.cos(a) * r,
           0.32,
           fz.z + Math.sin(a) * r,
           randRange(-0.5, 0.5),
-          randRange(1.2, 2.8),
+          randRange(1.2, 2.9),
           randRange(-0.5, 0.5),
-          Math.random() < 0.5 ? 0xff70a6 : fz.ascended ? 0x5be3d0 : 0xf8c971,
-          0.42,
-          0.78,
+          pCol,
+          fz.ascended ? 0.44 : 0.40,
+          0.82,
           0
         );
       }

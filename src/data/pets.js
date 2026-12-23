@@ -175,6 +175,8 @@ export const PETS_DATA = {
       range: [6.4, 7.0, 7.6, 8.2, 8.8],
       pollenRadius: [2.2, 2.45, 2.7, 2.95, 3.25],
       manaOnHit: [0, 0, 0, 6, 9],
+      shieldCooldown: [11.5, 10.5, 9.5, 8.5, 7.5],
+      shieldMana: [6, 7, 8, 10, 12],
       appliesElement: [false, false, false, true, true],
     },
   },
@@ -207,6 +209,8 @@ export function getPetStatsAtLevel(petId, level = 1, treeAwakened = false) {
     manaOnHit: lv.manaOnHit ? lv.manaOnHit[idx] : 0,
     knockback: lv.knockback ? lv.knockback[idx] : 0,
     blockCooldown: lv.blockCooldown ? lv.blockCooldown[idx] : 0,
+    shieldCooldown: lv.shieldCooldown ? lv.shieldCooldown[idx] : 0,
+    shieldMana: lv.shieldMana ? lv.shieldMana[idx] : 0,
     appliesElement: Boolean(lv.appliesElement[idx]),
   };
 }

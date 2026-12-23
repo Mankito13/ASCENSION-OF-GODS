@@ -1072,6 +1072,7 @@ export class Player {
     this.lockReticle.visible = false;
     this.alchemionAimHolding = false;
     this.hefaestionAimHolding = false;
+    this.petaliaAimHolding = false;
     this._resetBowCharge();
   }
 
@@ -1330,6 +1331,7 @@ export class Player {
       this.mana >= abCfg.manaCost;
     const alchemionCanCast = this.godId === 'alchemion' && abilityReadyNow;
     const hefaestionCanCast = this.godId === 'hefaestion' && abilityReadyNow;
+    const petaliaCanCast = this.godId === 'petalia' && abilityReadyNow;
 
     if (input.isTouchDevice) {
       const ta = input.touchAim;
@@ -1347,6 +1349,7 @@ export class Player {
         previewCanceled = Boolean(abDrag.canceled);
         this.alchemionAimHolding = alchemionCanCast;
         this.hefaestionAimHolding = hefaestionCanCast;
+        this.petaliaAimHolding = petaliaCanCast;
       } else if (alchemionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Alchemion (before dragging far): immediately preview default landing circle(s)!
         const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 6.0;
@@ -1359,6 +1362,7 @@ export class Player {
         previewCanceled = Boolean(abDrag.canceled);
         this.alchemionAimHolding = true;
         this.hefaestionAimHolding = false;
+        this.petaliaAimHolding = false;
       } else if (hefaestionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Hefaestion (before dragging far): preview default turret deployment spot + range!
         const defAng = nearestTarget ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z) : this.lastMoveAngle;
@@ -1375,9 +1379,24 @@ export class Player {
         previewCanceled = Boolean(abDrag.canceled);
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = true;
+        this.petaliaAimHolding = false;
+      } else if (petaliaCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
+        // Holding ⚡ on mobile with Petalia: preview Blossom Arrow trajectory & Magic Flower Garden bloom spot!
+        const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 7.2;
+        const defZ = nearestTarget ? nearestTarget.z : this.z + Math.sin(this.lastMoveAngle) * 7.2;
+        const abSpec = this.computePetaliaAimSpec(defX, defZ, this.lastMoveAngle, dungeon);
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        abilityPreview = abSpec;
+        previewCanceled = Boolean(abDrag.canceled);
+        this.alchemionAimHolding = false;
+        this.hefaestionAimHolding = false;
+        this.petaliaAimHolding = true;
       } else {
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = false;
+        this.petaliaAimHolding = false;
         if (ta.active && ta.isManualDrag) {
           // Dragging right attack stick manually: 360° angle + proportional ground target distance!
           const dragAng = Math.atan2(ta.z, ta.x);
@@ -1421,6 +1440,7 @@ export class Player {
       showWeaponPreview = false;
       this.alchemionAimHolding = true;
       this.hefaestionAimHolding = false;
+      this.petaliaAimHolding = false;
     } else if (hefaestionCanCast && input.abilityHeld) {
       // Desktop PC Hefaestion Hold-to-Aim: holding Space or Right-Click lets you choose where to deploy the Celestial Turret!
       const abSpec = this.computeHefaestionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
@@ -1431,9 +1451,22 @@ export class Player {
       showWeaponPreview = false;
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = true;
+      this.petaliaAimHolding = false;
+    } else if (petaliaCanCast && input.abilityHeld) {
+      // Desktop PC Petalia Hold-to-Aim: holding Space or Right-Click lets you select exactly where to shoot Blossom Arrow!
+      const abSpec = this.computePetaliaAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+      this.aimAngle = abSpec.angle;
+      this.aimTargetPos.x = abSpec.targetX;
+      this.aimTargetPos.z = abSpec.targetZ;
+      abilityPreview = abSpec;
+      showWeaponPreview = false;
+      this.alchemionAimHolding = false;
+      this.hefaestionAimHolding = false;
+      this.petaliaAimHolding = true;
     } else {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = false;
+      this.petaliaAimHolding = false;
       // Desktop PC Dual-Aim (preserved 100% intact)
       const useManual = input.manualAimActive || !nearestTarget;
       if (useManual) {
@@ -1607,10 +1640,10 @@ export class Player {
 
     // Divine Ability Trigger (blocked while Frozen; movement abilities blocked while Rooted inside _tryCastAbility!)
     if (!isFrozen && !this.leapState && !this.dashState) {
-      if ((this.godId === 'alchemion' || this.godId === 'hefaestion') && !input.isTouchDevice) {
-        // Hold-to-Aim Abilities on PC (Alchemion Runes & Hefaestion Celestial Turret):
+      if ((this.godId === 'alchemion' || this.godId === 'hefaestion' || this.godId === 'petalia') && !input.isTouchDevice) {
+        // Hold-to-Aim Abilities on PC (Alchemion Runes, Hefaestion Turret & Petalia Blossom Arrow):
         // - Holding Space / Right-Click aims with live ground preview; releasing casts at the chosen spot!
-        // - Quick tap (< 0.12s) uses smart default (nearest enemy for Alchemion, 2.5m forward for Hefaestion).
+        // - Quick tap (< 0.12s) uses smart default (nearest enemy or current aim direction).
         // - Pressing while on cooldown / low mana shows immediate feedback once on press.
         // - One-shot programmatic / HUD button clicks (abilityPressed without abilityHeld) cast immediately!
         if (input.abilityPressed && !input.abilityHeld) {
@@ -1643,11 +1676,32 @@ export class Player {
                 );
                 input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
               }
+            } else if (this.godId === 'petalia') {
+              const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
+              if (usedHoldAim) {
+                const spec = this.computePetaliaAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                input.abilityAimOverride = {
+                  angle: spec.angle,
+                  targetX: spec.targetX,
+                  targetZ: spec.targetZ,
+                  targetDist: spec.dist,
+                };
+              } else {
+                const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+                const d = dist2D(this.x, this.z, nearestTarget.x, nearestTarget.z);
+                input.abilityAimOverride = {
+                  angle: ang,
+                  targetX: nearestTarget.x,
+                  targetZ: nearestTarget.z,
+                  targetDist: clamp(d, 2.0, 13.5),
+                };
+              }
             }
             this._tryCastAbility(input, dungeon, game);
           }
           this.alchemionAimHolding = false;
           this.hefaestionAimHolding = false;
+          this.petaliaAimHolding = false;
         }
       } else if (input.abilityPressed) {
         this._tryCastAbility(input, dungeon, game);
@@ -1655,6 +1709,7 @@ export class Player {
     } else {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = false;
+      this.petaliaAimHolding = false;
     }
 
     // Procedural Character Animation + 3D Status VFX Rig
@@ -1761,12 +1816,56 @@ export class Player {
   }
 
   /**
+   * Computes exact Blossom Arrow flight trajectory & Magic Flower Garden landing circle for PETALIA hold-to-aim!
+   */
+  computePetaliaAimSpec(targetX, targetZ, fallbackAngle = this.aimAngle, dungeon = null) {
+    const st = this.godConfig?.stats || {};
+    const dx = targetX - this.x;
+    const dz = targetZ - this.z;
+    const rawDist = Math.hypot(dx, dz);
+    const dist = clamp(rawDist, 2.0, 13.5);
+    const angle = rawDist > 0.05 ? Math.atan2(dz, dx) : fallbackAngle;
+    const pos = {
+      x: this.x + Math.cos(angle) * dist,
+      z: this.z + Math.sin(angle) * dist,
+    };
+    if (dungeon && !dungeon.galleryBounds && dungeon.cols && dungeon.rows) {
+      const halfW = (dungeon.cols * TILE_SIZE) / 2 - TILE_SIZE - 0.6;
+      const halfH = (dungeon.rows * TILE_SIZE) / 2 - TILE_SIZE - 0.6;
+      pos.x = Math.max(-halfW, Math.min(halfW, pos.x));
+      pos.z = Math.max(-halfH, Math.min(halfH, pos.z));
+    }
+    const finalDx = pos.x - this.x;
+    const finalDz = pos.z - this.z;
+    const finalDist = Math.hypot(finalDx, finalDz);
+    return {
+      shape: 'petalia_bloom',
+      angle: finalDist > 0.05 ? Math.atan2(finalDz, finalDx) : angle,
+      dist: clamp(finalDist, 2.0, 13.5),
+      targetX: pos.x,
+      targetZ: pos.z,
+      radius: st.zoneRadius || 3.4,
+      color: 0xff70a6,
+      ringColor: this.ascended ? 0xffe066 : 0xff9ec4,
+    };
+  }
+
+  /**
    * Computes exact ground target coordinates, angle, and preview shape when dragging the ⚡ Ability button on mobile.
    */
   computeMobileAbilityAim(angle, mag, dungeon = null) {
     const st = this.godConfig?.stats || {};
     const pull = clamp((mag - 0.24) / 0.76, 0, 1);
 
+    if (this.godId === 'petalia') {
+      const dist = 2.0 + pull * (13.5 - 2.0);
+      return this.computePetaliaAimSpec(
+        this.x + Math.cos(angle) * dist,
+        this.z + Math.sin(angle) * dist,
+        angle,
+        dungeon
+      );
+    }
     if (this.godId === 'kronar') {
       const dist = 1.6 + pull * (8.5 - 1.6);
       return {
@@ -1885,6 +1984,44 @@ export class Player {
   _updateAbilityGroundPreview(spec, canceled = false) {
     const col = canceled ? 0xff4d5a : spec.color || 0x63e6be;
     const ringCol = canceled ? 0xff8a92 : 0xffffff;
+    if (spec.shape === 'petalia_bloom') {
+      const pulse = 1.0 + Math.sin(this.animTime * 9.0) * 0.04;
+      const rad = (spec.radius || 3.4) * pulse;
+      const lineCol = canceled ? 0xff4d5a : this.ascended ? 0xffe066 : 0xff70a6;
+      const ringColB = canceled ? 0xff8a92 : spec.ringColor || 0xff9ec4;
+
+      // Crisp floral arrow flight line from Petalia to the chosen landing spot!
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.09, this.z);
+      this.previewGroup.rotation.y = -spec.angle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(Math.max(0.8, spec.dist || 6.0), 1, 1);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(lineCol);
+        this.previewLine.material.opacity = 0.65;
+      }
+
+      // Blooming rose-pink & golden Magic Flower Garden landing circle!
+      this.previewCircle.visible = true;
+      this.previewCircle.position.set(spec.targetX, 0.11, spec.targetZ);
+      this.previewCircle.scale.setScalar(rad);
+      if (this.previewCircle.userData.fill) {
+        this.previewCircle.userData.fill.material.color.setHex(canceled ? 0xff4d5a : 0xff70a6);
+        this.previewCircle.userData.fill.material.opacity = 0.28;
+      }
+      if (this.previewCircle.userData.ring) {
+        this.previewCircle.userData.ring.material.color.setHex(ringColB);
+        this.previewCircle.userData.ring.material.opacity = 0.88;
+      }
+      if (this.previewCircle.userData.centerDot) {
+        this.previewCircle.userData.centerDot.visible = true;
+        this.previewCircle.userData.centerDot.material.color.setHex(ringColB);
+      }
+      if (this.previewCircle2) this.previewCircle2.visible = false;
+      return;
+    }
+
     if (spec.shape === 'hefaestion_turret') {
       const pulse = 1.0 + Math.sin(this.animTime * 9.0) * 0.05;
 
@@ -2351,8 +2488,14 @@ export class Player {
       game.sound.playUpgrade?.();
       game.addShake(this.ascended ? 0.34 : 0.22);
     } else if (this.godId === 'petalia') {
-      // Flecha de Floración: fires a grand floral arrow that slows, splits into 2–4 homing arrows & blooms a persistent magic flower zone!
+      // Flecha de Floración: hold-to-aim grand floral arrow -> slows, splits into 2–8 homing arrows & blooms a persistent magic flower garden!
       this.petaliaBreezeTimer = Math.max(this.petaliaBreezeTimer, 3.2);
+      const aimedDist =
+        ov && Number.isFinite(ov.targetDist)
+          ? ov.targetDist
+          : ov && Number.isFinite(ov.targetX) && Number.isFinite(ov.targetZ)
+          ? clamp(dist2D(this.x, this.z, ov.targetX, ov.targetZ), 2.0, 13.5)
+          : null;
       game.combat.firePetaliaSuperArrow(this, castAngle, {
         damage: Math.round((st.abilityDmg || 65) * dmgMult),
         seekerCount: st.seekerCount || 2,
@@ -2363,9 +2506,13 @@ export class Player {
         critChance: 0.28 + st.critBonus + extraCrit,
         critMult: this.ascended ? 2.25 : 2.0,
         ascended: this.ascended,
+        targetDist: aimedDist,
       });
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, this.ascended ? 0xffe485 : 0xff70a6, 0.32);
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, 0xff70a6, 0.32);
       game.combat.spawnParticles(this.x, 1.1, this.z, 0xff70a6, 14, 5.4, 1.0);
+      if (this.ascended) {
+        game.combat.spawnParticles(this.x, 1.2, this.z, 0xffe066, 10, 5.0, 0.9);
+      }
       game.spawnFloatingText(
         this.x,
         2.35,

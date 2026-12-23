@@ -40,6 +40,8 @@ export class PetCompanion {
     // Slow tactical attack & passive cooldowns
     this.attackCooldown = 1.6;
     this.blockCooldown = 0;
+    this.shieldAuraCooldown = 2.4;
+    this.shieldAuraVisualTimer = 0;
     this.lungeState = null; // For Cerberito's melee lunge
     this.attackAnimTimer = 0;
     this.inspectAnimTimer = 0;
@@ -151,6 +153,8 @@ export class PetCompanion {
     this.hitFlashTimer = 0;
     this.attackCooldown = Math.min(2.0, this.stats.cooldown * 0.45);
     this.blockCooldown = 0;
+    this.shieldAuraCooldown = 2.4;
+    this.shieldAuraVisualTimer = 0;
     this.lungeState = null;
     this.attackAnimTimer = 0;
     this.animTime = 0;
@@ -334,7 +338,8 @@ export class PetCompanion {
       }
       game.spawnFloatingText(this.x, 2.55, this.z, '🛡️❄️ ¡ÉGIDA GLACIAL! +1 ESCUDO', 'shield');
     } else if (this.petId === 'bichito') {
-      // 🪲 Floración Iridiscente: prismatic pollen explosion (slow + poison) & restores +1 HP and +2 Shield to the God!
+      // 🪲 Floración Iridiscente: prismatic pollen explosion (slow + poison) & restores +1 HP and +2 Shield to the God + Pink Shield Aura!
+      this.shieldAuraVisualTimer = Math.max(this.shieldAuraVisualTimer, 3.0);
       game.sound.playHeal();
       game.addShake(0.34);
       game.combat.spawnShockwave(this.x, this.z, 4.6, 0xff70a6, 0.48);
@@ -344,6 +349,7 @@ export class PetCompanion {
       if (player && player.alive) {
         player.healHp(1);
         player.healShield(2);
+        game.combat.spawnShockwave(player.x, player.z, 2.2, 0xff6eb8, 0.36);
       }
       for (const t of targets) {
         if (!t.alive) continue;
@@ -382,6 +388,38 @@ export class PetCompanion {
     }
   }
 
+  _updateBichitoShieldAura(dt, t) {
+    const aura = this.model?.shieldAura;
+    if (!aura) return;
+    if (this.shieldAuraVisualTimer > 0) {
+      this.shieldAuraVisualTimer = Math.max(0, this.shieldAuraVisualTimer - dt);
+      aura.visible = true;
+      const fade = Math.min(1, this.shieldAuraVisualTimer / 0.45);
+      const pulse = 1.0 + Math.sin(t * 7.5) * 0.06;
+      const ud = aura.userData || {};
+      if (ud.dome) {
+        ud.dome.rotation.y += dt * 1.4;
+        ud.dome.scale.setScalar(pulse);
+      }
+      if (ud.domeMat) ud.domeMat.opacity = 0.28 * fade;
+      if (ud.domeWire) {
+        ud.domeWire.rotation.y -= dt * 2.1;
+        ud.domeWire.rotation.x += dt * 0.8;
+        ud.domeWire.scale.setScalar(pulse * 1.02);
+      }
+      if (ud.wireMat) ud.wireMat.opacity = 0.58 * fade;
+      if (ud.floorRing) {
+        ud.floorRing.rotation.z += dt * 2.2;
+        ud.floorRing.scale.setScalar(0.96 + Math.sin(t * 6.0) * 0.07);
+      }
+      if (ud.ringMat) ud.ringMat.opacity = 0.88 * fade;
+      if (ud.petalRing) ud.petalRing.rotation.y += dt * 3.4;
+      if (ud.petalMat) ud.petalMat.opacity = 0.90 * fade;
+    } else {
+      aura.visible = false;
+    }
+  }
+
   update(dt, player, arena, targets, game) {
     if (!this.active || !this.model || !player) return;
 
@@ -391,6 +429,7 @@ export class PetCompanion {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.blockCooldown > 0) this.blockCooldown = Math.max(0, this.blockCooldown - dt);
+    if (this.shieldAuraCooldown > 0) this.shieldAuraCooldown = Math.max(0, this.shieldAuraCooldown - dt);
     if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
@@ -398,6 +437,9 @@ export class PetCompanion {
         setHitFlash(this.model.bodyGroup, false);
       }
     }
+
+    // Update Bichito's glowing pink shield aura (visible both while active AND during Lv.5 Capullo Prismático shield burst!)
+    this._updateBichitoShieldAura(dt, t);
 
     // Resting state: stays safely in its unique Resting Form until next room!
     if (this.resting) {
@@ -453,6 +495,38 @@ export class PetCompanion {
           game.combat.projectilePool.releaseAt(i);
           break;
         }
+      }
+    }
+
+    // Passive 3: Bichito periodically activates his Glowing Pink Shield Aura (+1 Shield & +Mana to the God)!
+    if (
+      this.petId === 'bichito' &&
+      !inLobby &&
+      player.alive &&
+      this.shieldAuraCooldown <= 0 &&
+      this.stats.shieldCooldown > 0
+    ) {
+      const needsShield = player.shield < player.maxShield;
+      const needsMana = player.mana < player.maxMana;
+      const inCombat = Boolean(targets && targets.some((e) => e && e.alive && !e.isTrainingDummy));
+      if (needsShield || needsMana || inCombat) {
+        this.shieldAuraCooldown = this.stats.shieldCooldown;
+        this.shieldAuraVisualTimer = 2.6;
+        const manaAmt = this.stats.shieldMana || 6;
+        if (needsShield) player.healShield(1);
+        player.addMana(manaAmt);
+        game.sound.playShieldRegen?.();
+        game.combat.spawnShockwave(this.x, this.z, 2.4, 0xff6eb8, 0.38);
+        game.combat.spawnParticles(this.x, 0.65, this.z, 0xff8cc8, 12, 4.4, 0.9);
+        game.combat.spawnShockwave(player.x, player.z, 1.9, 0xff6eb8, 0.32);
+        game.combat.spawnParticles(player.x, 1.0, player.z, 0xff8cc8, 8, 3.8, 0.8);
+        game.spawnFloatingText(
+          this.x,
+          1.95,
+          this.z,
+          needsShield ? `🪲🛡️ +1 ESCUDO · +${manaAmt}✦` : `🪲🌸 +${manaAmt}✦`,
+          needsShield ? 'shield' : 'mana'
+        );
       }
     }
 

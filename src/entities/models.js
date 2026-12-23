@@ -776,29 +776,46 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
     const tipCol = isFloral ? 0xf8c971 : isHigh ? brightGold : 0xeef5fc;
 
     // Curved vertical bow frame (oriented facing +Z, limbs sweeping up/down along Y and slightly back along -Z)
+    const isEvolvedFloral =
+      isFloral && (weaponId.includes('lv5') || weaponId.includes('seraph') || rarity === 'legendary');
     const bowParts = [
       // Central grip body (Cuerpo)
       { g: PRIM.box(), c: trimCol, p: [0, 0, 0.44], s: [0.16, 0.34, 0.16] },
-      { g: PRIM.box(), c: limbCol, p: [0, 0, 0.50], s: [0.18, 0.16, 0.10] },
-      // Upper limb (Pala Superior) — 2 angled geometric segments curving gracefully backward
-      { g: PRIM.box(), c: limbCol, p: [0, 0.32, 0.40], r: [-0.28, 0, 0], s: [0.13, 0.38, 0.12] },
-      { g: PRIM.box(), c: limbAccent, p: [0, 0.62, 0.25], r: [-0.62, 0, 0], s: [0.11, 0.36, 0.10] },
-      { g: PRIM.octa(), c: trimCol, p: [0, 0.78, 0.12], s: [0.15, 0.15, 0.15] },
-      // Lower limb (Pala Inferior) — mirrored curve
-      { g: PRIM.box(), c: limbCol, p: [0, -0.32, 0.40], r: [0.28, 0, 0], s: [0.13, 0.38, 0.12] },
-      { g: PRIM.box(), c: limbAccent, p: [0, -0.62, 0.25], r: [0.62, 0, 0], s: [0.11, 0.36, 0.10] },
-      { g: PRIM.octa(), c: trimCol, p: [0, -0.78, 0.12], s: [0.15, 0.15, 0.15] },
+      { g: PRIM.box(), c: limbCol, p: [0, 0, 0.50], s: [0.18, 0.18, 0.10] },
+      // Upper limb (Pala Superior) — sculpted recurve segments with golden outer spine
+      { g: PRIM.box(), c: limbCol, p: [0, 0.32, 0.40], r: [-0.26, 0, 0], s: [0.14, 0.40, 0.13] },
+      { g: PRIM.box(), c: trimCol, p: [0, 0.32, 0.46], r: [-0.26, 0, 0], s: [0.10, 0.36, 0.06] },
+      { g: PRIM.box(), c: limbAccent, p: [0, 0.64, 0.24], r: [-0.64, 0, 0], s: [0.12, 0.38, 0.11] },
+      { g: PRIM.box(), c: trimCol, p: [0, 0.80, 0.12], r: [-0.30, 0, 0], s: [0.13, 0.20, 0.14] },
+      // Lower limb (Pala Inferior) — mirrored recurve
+      { g: PRIM.box(), c: limbCol, p: [0, -0.32, 0.40], r: [0.26, 0, 0], s: [0.14, 0.40, 0.13] },
+      { g: PRIM.box(), c: trimCol, p: [0, -0.32, 0.46], r: [0.26, 0, 0], s: [0.10, 0.36, 0.06] },
+      { g: PRIM.box(), c: limbAccent, p: [0, -0.64, 0.24], r: [0.64, 0, 0], s: [0.12, 0.38, 0.11] },
+      { g: PRIM.box(), c: trimCol, p: [0, -0.80, 0.12], r: [0.30, 0, 0], s: [0.13, 0.20, 0.14] },
     ];
     if (isFloral) {
-      // Tiny decorative flowers perched along upper/lower limbs & grip (matching PDF reference!)
-      bowParts.push(
-        { g: PRIM.ico0(), c: 0xe83f55, p: [0.06, 0.46, 0.38], s: [0.16, 0.16, 0.14] },
-        { g: PRIM.octa(), c: 0xffd45c, p: [0.09, 0.46, 0.43], s: [0.08, 0.08, 0.08] },
-        { g: PRIM.ico0(), c: 0xd92e68, p: [0.06, -0.46, 0.38], s: [0.16, 0.16, 0.14] },
-        { g: PRIM.octa(), c: 0xffd45c, p: [0.09, -0.46, 0.43], s: [0.08, 0.08, 0.08] },
-        { g: PRIM.box(), c: 0xa2b35b, p: [0.05, 0.34, 0.43], r: [0, 0, 0.45], s: [0.14, 0.06, 0.06] },
-        { g: PRIM.box(), c: 0xa2b35b, p: [0.05, -0.34, 0.43], r: [0, 0, -0.45], s: [0.14, 0.06, 0.06] }
-      );
+      // Sculpted blooming 5-petal coral-crimson flowers with golden centers perched on the bow limbs (matching image.png & image_2.png!)
+      const addBowFlower = (fy, fz, col) => {
+        for (let k = 0; k < 5; k++) {
+          const fa = (k / 5) * Math.PI * 2;
+          bowParts.push({
+            g: PRIM.octa(),
+            c: col,
+            p: [0.09 + Math.cos(fa) * 0.04, fy + Math.sin(fa) * 0.10, fz + Math.cos(fa) * 0.09],
+            s: [0.065, 0.095, 0.095],
+          });
+        }
+        bowParts.push({ g: PRIM.octa(), c: 0xffdf6b, p: [0.12, fy, fz], s: [0.085, 0.085, 0.085] });
+      };
+      addBowFlower(0.42, 0.40, 0xe83b5d);
+      addBowFlower(-0.42, 0.40, 0xd42258);
+      if (isEvolvedFloral) {
+        // Subtle turquoise-emerald vine accents matching Ascended Petalia's bow in image_2.png!
+        bowParts.push(
+          { g: PRIM.box(), c: 0x35d6b8, p: [0.04, 0.20, 0.44], r: [-0.22, 0, 0.35], s: [0.08, 0.24, 0.07] },
+          { g: PRIM.box(), c: 0x35d6b8, p: [0.04, -0.20, 0.44], r: [0.22, 0, -0.35], s: [0.08, 0.24, 0.07] }
+        );
+      }
     }
     const bowMesh = buildPartMesh(bowParts, 0.036, true, isFloral ? 0xf07898 : colorHex, isHigh ? 0.22 : 0.12);
     g.add(bowMesh);
@@ -966,15 +983,39 @@ export function createGodModel(godId, ascended = false) {
     ? 0x6f4a32
     : BOOT_LEATHER_HEX;
 
-  // Chunky stubby boots & dark legs (gilded trim when Ascended!)
+  // Chunky stubby boots & dark legs (custom dainty chibi fairy-boots for Petalia; gilded trim when Ascended!)
   const buildBootLeg = (side) => {
     const legPivot = new THREE.Group();
+    if (godId === 'petalia') {
+      if (ascended) {
+        // Ascended Petalia boots (image_2.png): rose-plum armored legs + bold faceted golden boots!
+        legPivot.position.set(side * 0.21, 0.36, 0);
+        const legParts = [
+          { g: PRIM.box(), c: 0x9c3d62, p: [0, -0.05, 0.0], s: [0.25, 0.24, 0.27] },
+          { g: PRIM.box(), c: 0xf7c548, p: [0, -0.22, 0.05], s: [0.29, 0.19, 0.38] },
+          { g: PRIM.box(), c: 0xffe58f, p: [0, -0.18, 0.20], s: [0.22, 0.11, 0.12] },
+          { g: PRIM.box(), c: 0xc22552, p: [0, -0.12, 0.03], s: [0.28, 0.07, 0.30] },
+        ];
+        legPivot.add(buildPartMesh(legParts, 0.038));
+      } else {
+        // Base Petalia boots (image.png): slender pale-pink legs + crimson ankle boots with golden sole & cuff!
+        legPivot.position.set(side * 0.19, 0.42, 0);
+        const legParts = [
+          { g: PRIM.box(), c: 0xf7b0c0, p: [0, -0.07, 0.0], s: [0.22, 0.34, 0.23] },
+          { g: PRIM.box(), c: 0xc42250, p: [0, -0.28, 0.03], s: [0.26, 0.18, 0.33] },
+          { g: PRIM.box(), c: 0xf7c548, p: [0, -0.36, 0.04], s: [0.27, 0.06, 0.35] },
+          { g: PRIM.box(), c: 0xf7c548, p: [0, -0.21, 0.15], s: [0.16, 0.08, 0.10] },
+        ];
+        legPivot.add(buildPartMesh(legParts, 0.036));
+      }
+      return legPivot;
+    }
     legPivot.position.set(side * 0.25, 0.34, 0);
     const legParts = [
       { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.06, 0.0], s: [0.34, 0.26, 0.38] },
       { g: PRIM.box(), c: bootCol, p: [0, -0.24, 0.05], s: [0.36, 0.18, 0.46] },
     ];
-    if (ascended || godId === 'petalia') {
+    if (ascended) {
       legParts.push({ g: PRIM.box(), c: brightGold, p: [0, -0.14, 0.18], s: [0.24, 0.10, 0.16] });
     }
     legPivot.add(buildPartMesh(legParts, 0.044));
@@ -2103,283 +2144,562 @@ export function createGodModel(godId, ascended = false) {
     };
     root.add(dualFuryAura);
   } else if (godId === 'petalia') {
-    // Exact color palette from PERSONAJE_AMOR.pdf
-    const skin = 0xe88092;
-    const hair = 0xe77f91;
-    const blush = 0xf05c83;
-    const dress = 0xca345f;
-    const beltGold = 0xf6c26c;
-    const petalFuchsia = 0xd92e68;
-    const petalRed = 0xe83f55;
-    const petalOrange = 0xf0783e;
-    const centerLight = 0xf6ce7b;
-    const centerMid = 0xf3bc65;
-    const centerDeep = 0xdd8e55;
-    const leafMain = 0xa2b35b;
-    const leafShade = 0x506239;
-    const quiverRed = 0x75223b;
-    const arrowFletch = 0xec5f87;
-    const arrowShaft = 0x754251;
-    const arrowTip = 0xf8c971;
+    // High-detail sculpted low-poly PETALIA — faithful to reference sheets (Base + Supreme Ascension)!
+    const skin = 0xf7b0c0;
+    const hair = 0xee7a9c;
+    const hairShade = 0xd65e84;
+    const blush = 0xe85a82;
+    const dress = 0xc92452;
+    const dressDeep = 0x9c1842;
+    const beltGold = 0xf7c548;
+    const goldHi = 0xffe485;
+    const roseGold = 0xf49880;
+    const petalCrimson = 0xdc2858;
+    const petalFuchsia = 0xe6387c;
+    const petalOrange = 0xf26a3d;
+    const leafMain = 0x86ad42;
+    const leafShade = 0x527330;
+    const quiverRed = 0x861f40;
+    const arrowFletch = 0xf05c8c;
+    const arrowShaft = 0x6f3e4d;
+    const arrowTip = 0xf8cc68;
+    const gemTurq = 0x28d6b8;
+    const gemTurqHi = 0x8afcf0;
+    const haloPink = 0xff78b8;
+    const haloPinkHi = 0xffb8dc;
 
-    // 4 geometric translucent pink fairy wings with golden frame/vein divisions!
+    // Cached custom beveled low-poly extruded shapes (counter-clockwise winding for gap-free outlines!)
+    const extrudeCentered = (key, pts, depth = 0.08, bevel = 0.026) =>
+      cachedGeometry(key, () => {
+        const shape = new THREE.Shape();
+        shape.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: bevel > 0,
+          bevelThickness: bevel,
+          bevelSize: bevel * 0.82,
+          bevelSegments: 1,
+          curveSegments: 3,
+        });
+        geo.translate(0, 0, -depth * 0.5);
+        return geo;
+      });
+    const mirrorPts = (pts) => pts.map(([x, y]) => [-x, y]).reverse();
+
+    // 1) Broad faceted origami hat petal (for Base Petalia's iconic 6-petal flower hat!)
+    const hatPetalGeo = extrudeCentered(
+      'petalia_hat_petal_v2',
+      [
+        [0, 0.0],
+        [0.24, 0.16],
+        [0.27, 0.44],
+        [0.10, 0.62],
+        [-0.10, 0.62],
+        [-0.27, 0.44],
+        [-0.24, 0.16],
+      ],
+      0.11,
+      0.036
+    );
+
+    // 2) Sharp faceted diamond-lotus petal (for skirt petals, leaves, elf ears, Ascended 10-petal crown & floating petals!)
+    const sharpPetalGeo = extrudeCentered(
+      'petalia_sharp_petal_v2',
+      [
+        [0, 0.0],
+        [0.17, 0.19],
+        [0.11, 0.44],
+        [0, 0.60],
+        [-0.11, 0.44],
+        [-0.17, 0.19],
+      ],
+      0.075,
+      0.024
+    );
+
+    // 3) 4-point faceted golden sparkle star (orbiting Ascended Petalia!)
+    const star4Geo = extrudeCentered(
+      'petalia_star4_v2',
+      [
+        [0, 0.24],
+        [0.065, 0.065],
+        [0.24, 0],
+        [0.065, -0.065],
+        [0, -0.24],
+        [-0.065, -0.065],
+        [-0.24, 0],
+        [-0.065, 0.065],
+      ],
+      0.04,
+      0.014
+    );
+
+    // 4) Broad butterfly-diamond fairy wing shapes (Base Petalia — matching image.png!)
+    const baseUpR = [
+      [0.0, 0.0],
+      [0.44, -0.08],
+      [0.98, 0.26],
+      [1.08, 0.54],
+      [0.62, 0.46],
+      [0.14, 0.16],
+    ];
+    const baseUpInR = [
+      [0.14, 0.04],
+      [0.46, 0.00],
+      [0.86, 0.26],
+      [0.92, 0.44],
+      [0.58, 0.38],
+      [0.20, 0.14],
+    ];
+    const baseLoR = [
+      [0.0, 0.0],
+      [0.36, -0.44],
+      [0.74, -0.50],
+      [0.68, -0.20],
+      [0.28, -0.02],
+    ];
+    const baseLoInR = [
+      [0.12, -0.06],
+      [0.36, -0.36],
+      [0.62, -0.41],
+      [0.57, -0.20],
+      [0.26, -0.06],
+    ];
+
+    // 5) Dramatic 3-blade sweeping fairy-empress wings (Ascended Petalia — matching image_2.png!)
+    const ascBladeTopR = [
+      [0.0, 0.02],
+      [0.54, 0.04],
+      [1.22, 0.62],
+      [1.36, 0.94],
+      [0.76, 0.68],
+      [0.16, 0.22],
+    ];
+    const ascBladeTopInR = [
+      [0.14, 0.08],
+      [0.54, 0.12],
+      [1.06, 0.56],
+      [1.16, 0.78],
+      [0.70, 0.58],
+      [0.22, 0.20],
+    ];
+    const ascBladeMidR = [
+      [0.02, -0.04],
+      [0.54, -0.22],
+      [1.08, -0.02],
+      [1.00, 0.22],
+      [0.48, 0.10],
+    ];
+    const ascBladeMidInR = [
+      [0.14, -0.04],
+      [0.52, -0.15],
+      [0.92, -0.01],
+      [0.86, 0.15],
+      [0.44, 0.06],
+    ];
+    const ascBladeLoR = [
+      [0.0, -0.08],
+      [0.36, -0.56],
+      [0.84, -0.64],
+      [0.74, -0.32],
+      [0.28, -0.10],
+    ];
+    const ascBladeLoInR = [
+      [0.12, -0.12],
+      [0.38, -0.46],
+      [0.70, -0.52],
+      [0.62, -0.30],
+      [0.26, -0.12],
+    ];
+
+    // 6) Sweeping celestial crescent mantle arch behind Ascended Petalia (rose-pink + molten gold!)
+    const crescentOuterPts = [
+      [-0.22, 1.06],
+      [0.14, 1.02],
+      [0.56, 0.80],
+      [0.84, 0.42],
+      [0.90, -0.06],
+      [0.74, -0.50],
+      [0.44, -0.82],
+      [0.24, -0.74],
+      [0.48, -0.44],
+      [0.58, -0.06],
+      [0.52, 0.34],
+      [0.30, 0.64],
+      [-0.02, 0.82],
+      [-0.30, 0.90],
+    ];
+    const crescentArchGeo = extrudeCentered('petalia_crescent_arch_v2', crescentOuterPts, 0.14, 0.036);
+
+    // Helper: builds sculpted fairy wings for Base (4-blade butterfly diamond) OR Ascended (6-blade fairy-empress)!
     const buildFairyWingSide = (side, isSupreme) => {
       const wg = new THREE.Group();
-      const sScale = isSupreme ? 1.24 : 1.0;
-      const paneCol = isSupreme ? 0xff70a8 : 0xff9ec8;
-      const paneColLow = isSupreme ? 0xff9b66 : 0xffb3c8;
-      const paneMatTop = new THREE.MeshToonMaterial({
-        color: paneCol,
-        emissive: isSupreme ? 0xd92e68 : 0xf07898,
-        emissiveIntensity: isSupreme ? 0.34 : 0.18,
-        transparent: true,
-        opacity: isSupreme ? 0.84 : 0.78,
-        flatShading: true,
-      });
-      const paneMatLow = new THREE.MeshToonMaterial({
-        color: paneColLow,
-        emissive: isSupreme ? 0xf0783e : 0xe88092,
-        emissiveIntensity: isSupreme ? 0.28 : 0.15,
-        transparent: true,
-        opacity: isSupreme ? 0.80 : 0.74,
-        flatShading: true,
-      });
+      const sKey = side > 0 ? 'R' : 'L';
+      const ptsFor = (pts) => (side > 0 ? pts : mirrorPts(pts));
 
-      const upperPane = addOutline(
-        new THREE.Mesh(
+      if (isSupreme) {
+        const gTop = extrudeCentered(`petalia_aw_top_${sKey}`, ptsFor(ascBladeTopR), 0.055, 0.018);
+        const gTopIn = extrudeCentered(`petalia_aw_topIn_${sKey}`, ptsFor(ascBladeTopInR), 0.075, 0.012);
+        const gMid = extrudeCentered(`petalia_aw_mid_${sKey}`, ptsFor(ascBladeMidR), 0.05, 0.016);
+        const gMidIn = extrudeCentered(`petalia_aw_midIn_${sKey}`, ptsFor(ascBladeMidInR), 0.068, 0.012);
+        const gLo = extrudeCentered(`petalia_aw_lo_${sKey}`, ptsFor(ascBladeLoR), 0.05, 0.016);
+        const gLoIn = extrudeCentered(`petalia_aw_loIn_${sKey}`, ptsFor(ascBladeLoInR), 0.068, 0.012);
+
+        const goldFrame = buildPartMesh(
+          [
+            { g: gTop, c: beltGold, p: [0, 0.04, 0], r: [0.06, -side * 0.24, 0] },
+            { g: gMid, c: beltGold, p: [0, -0.02, -0.03], r: [0.02, -side * 0.30, 0] },
+            { g: gLo, c: beltGold, p: [0, -0.06, -0.05], r: [-0.06, -side * 0.26, 0] },
+          ],
+          0.026,
+          true,
+          beltGold,
+          0.22
+        );
+        const pinkPanes = new THREE.Mesh(
           mergeParts([
-            { g: PRIM.box(), c: paneCol, p: [side * 0.56 * sScale, 0.26 * sScale, -0.04], r: [0.12, -side * 0.28, side * 0.36], s: [0.88 * sScale, 0.42 * sScale, 0.05] },
-            { g: PRIM.cone(4), c: paneCol, p: [side * 1.02 * sScale, 0.44 * sScale, -0.14], r: [0.12, -side * 0.28, -side * (Math.PI / 2 - 0.36)], s: [0.38 * sScale, 0.44 * sScale, 0.06] },
+            { g: gTopIn, c: 0xe63e8c, p: [0, 0.04, 0.005], r: [0.06, -side * 0.24, 0] },
+            { g: gMidIn, c: 0xf46cb0, p: [0, -0.02, -0.025], r: [0.02, -side * 0.30, 0] },
+            { g: gLoIn, c: 0xd92e78, p: [0, -0.06, -0.045], r: [-0.06, -side * 0.26, 0] },
           ]),
-          paneMatTop
-        ),
-        0.024,
-        INK_HEX
-      );
-      const lowerPane = addOutline(
-        new THREE.Mesh(
+          new THREE.MeshToonMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            gradientMap: getToonGradientMap(),
+            emissive: 0xe63e8c,
+            emissiveIntensity: 0.32,
+            transparent: true,
+            opacity: 0.90,
+            flatShading: true,
+          })
+        );
+        wg.add(goldFrame, pinkPanes);
+        wg.position.set(side * 0.18, 0.88, -0.30);
+      } else {
+        const gUp = extrudeCentered(`petalia_bw_up_${sKey}`, ptsFor(baseUpR), 0.05, 0.016);
+        const gUpIn = extrudeCentered(`petalia_bw_upIn_${sKey}`, ptsFor(baseUpInR), 0.068, 0.010);
+        const gLo = extrudeCentered(`petalia_bw_lo_${sKey}`, ptsFor(baseLoR), 0.045, 0.014);
+        const gLoIn = extrudeCentered(`petalia_bw_loIn_${sKey}`, ptsFor(baseLoInR), 0.062, 0.010);
+
+        const goldFrame = buildPartMesh(
+          [
+            { g: gUp, c: beltGold, p: [0, 0.04, 0], r: [0.06, -side * 0.24, 0] },
+            { g: gLo, c: beltGold, p: [0, -0.02, -0.02], r: [-0.05, -side * 0.20, 0] },
+          ],
+          0.024,
+          true,
+          beltGold,
+          0.16
+        );
+        const pinkPanes = new THREE.Mesh(
           mergeParts([
-            { g: PRIM.box(), c: paneColLow, p: [side * 0.44 * sScale, -0.18 * sScale, -0.04], r: [-0.08, -side * 0.24, -side * 0.34], s: [0.64 * sScale, 0.32 * sScale, 0.05] },
-            { g: PRIM.cone(4), c: paneColLow, p: [side * 0.78 * sScale, -0.30 * sScale, -0.12], r: [-0.08, -side * 0.24, -side * (Math.PI / 2 + 0.34)], s: [0.28 * sScale, 0.34 * sScale, 0.055] },
+            { g: gUpIn, c: 0xff94c2, p: [0, 0.04, 0.004], r: [0.06, -side * 0.24, 0] },
+            { g: gLoIn, c: 0xffb3c8, p: [0, -0.02, -0.016], r: [-0.05, -side * 0.20, 0] },
           ]),
-          paneMatLow
-        ),
-        0.022,
-        INK_HEX
-      );
-      const veins = buildPartMesh(
-        [
-          { g: PRIM.box(), c: beltGold, p: [side * 0.54 * sScale, 0.26 * sScale, -0.02], r: [0.12, -side * 0.28, side * 0.36], s: [0.84 * sScale, 0.055, 0.075] },
-          { g: PRIM.box(), c: beltGold, p: [side * 0.46 * sScale, 0.42 * sScale, -0.02], r: [0.12, -side * 0.28, side * 0.54], s: [0.68 * sScale, 0.048, 0.07] },
-          { g: PRIM.box(), c: beltGold, p: [side * 0.44 * sScale, -0.18 * sScale, -0.02], r: [-0.08, -side * 0.24, -side * 0.34], s: [0.60 * sScale, 0.05, 0.07] },
-          { g: PRIM.octa(), c: brightGold, p: [side * 0.22 * sScale, 0.06 * sScale, 0.0], s: [0.16, 0.16, 0.12] },
-        ],
-        0.022,
-        false,
-        beltGold,
-        isSupreme ? 0.35 : 0.18
-      );
-      wg.add(upperPane, lowerPane, veins);
-      wg.position.set(side * 0.22, 0.88, -0.34);
+          new THREE.MeshToonMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            gradientMap: getToonGradientMap(),
+            emissive: 0xff82b2,
+            emissiveIntensity: 0.24,
+            transparent: true,
+            opacity: 0.82,
+            flatShading: true,
+          })
+        );
+        wg.add(goldFrame, pinkPanes);
+        wg.position.set(side * 0.16, 0.88, -0.26);
+      }
       return wg;
     };
 
-    // Diagonal dark-red back quiver holding the 3 iconic arrows (exact to PDF page 2 back-view!)
+    // Diagonal crimson-gold back quiver holding 3 golden-tipped pink-fletched arrows (exact to image.png top-right!)
     const quiverParts = [
-      { g: PRIM.box(), c: quiverRed, p: [0.06, 0.84, -0.54], r: [-0.12, 0, -0.44], s: [0.34, 0.66, 0.22] },
-      { g: PRIM.box(), c: beltGold, p: [0.19, 1.12, -0.58], r: [-0.12, 0, -0.44], s: [0.38, 0.09, 0.26] },
-      { g: PRIM.box(), c: beltGold, p: [-0.05, 0.58, -0.51], r: [-0.12, 0, -0.44], s: [0.36, 0.08, 0.24] },
-      { g: PRIM.box(), c: beltGold, p: [0.0, 0.86, -0.37], r: [0, 0, -0.58], s: [0.84, 0.08, 0.08] },
-      { g: PRIM.cyl(5), c: arrowShaft, p: [0.15, 1.28, -0.61], r: [-0.12, 0, -0.44], s: [0.06, 0.36, 0.06] },
-      { g: PRIM.cyl(5), c: arrowShaft, p: [0.25, 1.27, -0.61], r: [-0.12, 0, -0.44], s: [0.065, 0.44, 0.065] },
-      { g: PRIM.cyl(5), c: arrowShaft, p: [0.34, 1.20, -0.60], r: [-0.12, 0, -0.44], s: [0.06, 0.34, 0.06] },
-      { g: PRIM.box(), c: arrowFletch, p: [0.22, 1.42, -0.63], r: [-0.12, 0, -0.44], s: [0.13, 0.16, 0.08] },
-      { g: PRIM.box(), c: arrowFletch, p: [0.33, 1.44, -0.63], r: [-0.12, 0, -0.44], s: [0.15, 0.18, 0.09] },
-      { g: PRIM.box(), c: arrowFletch, p: [0.41, 1.33, -0.62], r: [-0.12, 0, -0.44], s: [0.13, 0.16, 0.08] },
-      { g: PRIM.octa(), c: arrowTip, p: [0.36, 1.52, -0.64], s: [0.08, 0.10, 0.08] },
+      { g: PRIM.box(), c: quiverRed, p: [0.05, 0.86, -0.44], r: [-0.14, 0, -0.42], s: [0.28, 0.56, 0.18] },
+      { g: PRIM.box(), c: beltGold, p: [0.16, 1.11, -0.48], r: [-0.14, 0, -0.42], s: [0.32, 0.075, 0.21] },
+      { g: PRIM.box(), c: beltGold, p: [-0.05, 0.62, -0.41], r: [-0.14, 0, -0.42], s: [0.30, 0.07, 0.20] },
+      { g: PRIM.box(), c: beltGold, p: [0.0, 0.88, -0.30], r: [0, 0, -0.56], s: [0.68, 0.065, 0.065] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.13, 1.24, -0.50], r: [-0.14, 0, -0.42], s: [0.05, 0.30, 0.05] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.22, 1.22, -0.50], r: [-0.14, 0, -0.42], s: [0.055, 0.36, 0.055] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.30, 1.16, -0.49], r: [-0.14, 0, -0.42], s: [0.05, 0.28, 0.05] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.19, 1.35, -0.52], r: [-0.14, 0, -0.42], s: [0.11, 0.14, 0.065] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.28, 1.37, -0.52], r: [-0.14, 0, -0.42], s: [0.12, 0.16, 0.07] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.36, 1.27, -0.51], r: [-0.14, 0, -0.42], s: [0.11, 0.14, 0.065] },
+      { g: PRIM.octa(), c: arrowTip, p: [0.31, 1.44, -0.53], s: [0.065, 0.085, 0.065] },
     ];
 
-    // Overlapping layered battle-petal skirt (pink, red, magenta petals around hips!)
-    const skirtPetalParts = [];
-    const skirtCols = [petalRed, petalFuchsia, dress, petalRed, petalFuchsia, dress];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.25;
-      const sx = Math.sin(a) * 0.42;
-      const sz = Math.cos(a) * 0.36;
-      skirtPetalParts.push({
-        g: PRIM.box(),
-        c: skirtCols[i],
-        p: [sx, 0.48, sz],
-        r: [-Math.cos(a) * 0.32, a, Math.sin(a) * 0.32],
-        s: [0.38, 0.30, 0.12],
-      });
-    }
-
     if (ascended) {
-      // ASCENDED PETALIA — EMPERATRIZ DE LA FLOR CELESTIAL (faithful to PDF page 3 reference!)
-      const chestFlowerParts = [
-        { g: PRIM.octa(), c: centerLight, p: [0, 0.86, 0.42], s: [0.22, 0.22, 0.14] },
-      ];
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        chestFlowerParts.push({
-          g: PRIM.ico0(),
-          c: i % 2 === 0 ? petalFuchsia : petalOrange,
-          p: [Math.cos(a) * 0.18, 0.86 + Math.sin(a) * 0.18, 0.39],
-          s: [0.18, 0.18, 0.10],
+      // ==================== ASCENDED PETALIA — EMPERATRIZ DE LA FLOR CELESTIAL (exact image_2.png + Rose-Pink & Gold Halo!) ====================
+      // Double-tiered sharp overlapping crimson & rose-gold armored lotus petal skirt!
+      const ascSkirtParts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.18;
+        const sx = Math.sin(a) * 0.34;
+        const sz = Math.cos(a) * 0.29;
+        ascSkirtParts.push({
+          g: sharpPetalGeo,
+          c: i % 2 === 0 ? petalCrimson : dressDeep,
+          p: [sx, 0.72, sz],
+          r: [Math.PI - Math.cos(a) * 0.38, a, -Math.sin(a) * 0.38],
+          s: [1.05, 0.94, 0.95],
         });
       }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.52;
+        const sx = Math.sin(a) * 0.36;
+        const sz = Math.cos(a) * 0.31;
+        ascSkirtParts.push({
+          g: sharpPetalGeo,
+          c: i % 2 === 0 ? roseGold : petalFuchsia,
+          p: [sx, 0.84, sz],
+          r: [Math.PI - Math.cos(a) * 0.56, a, -Math.sin(a) * 0.56],
+          s: [0.82, 0.72, 0.85],
+        });
+      }
+
+      // Blooming layered rose-gold petal pauldrons + iconic Left-Shoulder Circular Gold Medallion with Turquoise Gemstone (prominent in front of bow, exact image_2.png!)
+      const leftMedallionParts = [
+        // Layered rose-gold & crimson lotus petals framing the big shoulder medallion!
+        { g: sharpPetalGeo, c: roseGold, p: [0.42, 0.92, 0.18], r: [0.22, 0.20, -1.08], s: [0.85, 0.82, 0.85] },
+        { g: sharpPetalGeo, c: beltGold, p: [0.44, 1.00, 0.08], r: [-0.08, 0.18, -0.72], s: [0.82, 0.78, 0.82] },
+        { g: sharpPetalGeo, c: roseGold, p: [0.40, 0.82, 0.22], r: [0.35, 0.20, -1.52], s: [0.80, 0.78, 0.80] },
+        { g: sharpPetalGeo, c: petalCrimson, p: [0.40, 0.74, 0.12], r: [0.15, 0.18, -2.02], s: [0.76, 0.74, 0.76] },
+        // Prominent golden circular medallion frame + faceted turquoise-emerald center gem cleanly visible in front of bow!
+        { g: PRIM.cyl(10, 0.25, 0.27), c: beltGold, p: [0.35, 0.90, 0.35], r: [Math.PI / 2 - 0.14, 0.16, 0], s: [1.0, 0.14, 1.0] },
+        { g: PRIM.cyl(10, 0.17, 0.18), c: gemTurq, p: [0.36, 0.90, 0.40], r: [Math.PI / 2 - 0.14, 0.16, 0], s: [1.0, 0.14, 1.0] },
+        { g: PRIM.octa(), c: gemTurqHi, p: [0.37, 0.92, 0.45], s: [0.12, 0.12, 0.08] },
+      ];
+
       const torso = buildPartMesh(
         [
-          { g: PRIM.cyl(8, 0.44, 0.56), c: dress, p: [0, 0.72, 0], s: [0.94, 0.56, 0.72] },
-          { g: PRIM.box(), c: beltGold, p: [0, 0.62, 0.04], s: [0.96, 0.13, 0.74] },
-          { g: PRIM.octa(), c: brightGold, p: [0, 0.62, 0.40], s: [0.20, 0.20, 0.12] },
-          ...skirtPetalParts,
-          { g: PRIM.torus(8, 0.06), c: beltGold, p: [0, 0.40, 0], r: [Math.PI / 2, 0, 0], s: [1.14, 1.02, 1.02] },
-          { g: PRIM.box(), c: beltGold, p: [-0.56, 0.96, 0.02], r: [0, 0, 0.32], s: [0.34, 0.20, 0.42] },
-          { g: PRIM.box(), c: beltGold, p: [0.56, 0.96, 0.02], r: [0, 0, -0.32], s: [0.34, 0.20, 0.42] },
-          { g: PRIM.cone(4), c: petalFuchsia, p: [-0.66, 1.08, 0.02], r: [0, 0, 0.52], s: [0.18, 0.32, 0.18] },
-          { g: PRIM.cone(4), c: petalFuchsia, p: [0.66, 1.08, 0.02], r: [0, 0, -0.52], s: [0.18, 0.32, 0.18] },
-          ...chestFlowerParts,
-          { g: PRIM.box(), c: skin, p: [-0.52, 0.70, 0.14], s: [0.24, 0.30, 0.26] },
-          { g: PRIM.box(), c: beltGold, p: [-0.52, 0.66, 0.24], s: [0.26, 0.14, 0.14] },
+          // Armored crimson-magenta lotus corset
+          { g: PRIM.cyl(8, 0.32, 0.42), c: dress, p: [0, 0.80, 0], s: [0.95, 0.56, 0.78] },
+          // Gleaming golden diamond chestplate centerpiece + turquoise waist gem
+          { g: PRIM.octa(), c: beltGold, p: [0, 0.88, 0.30], s: [0.24, 0.30, 0.14] },
+          { g: PRIM.octa(), c: goldHi, p: [0, 0.90, 0.34], s: [0.14, 0.18, 0.08] },
+          { g: PRIM.box(), c: roseGold, p: [0, 0.68, 0.03], s: [0.68, 0.11, 0.56] },
+          { g: PRIM.octa(), c: gemTurq, p: [0, 0.68, 0.32], s: [0.11, 0.12, 0.09] },
+          // Right shoulder layered gold & crimson petal pauldron
+          { g: sharpPetalGeo, c: beltGold, p: [-0.36, 0.96, 0.06], r: [0.14, -0.25, 0.92], s: [0.78, 0.76, 0.80] },
+          { g: sharpPetalGeo, c: roseGold, p: [-0.38, 0.84, 0.10], r: [0.22, -0.20, 1.38], s: [0.72, 0.72, 0.76] },
+          { g: PRIM.box(), c: dressDeep, p: [-0.38, 0.74, 0.12], r: [0, 0, -0.28], s: [0.18, 0.26, 0.18] },
+          ...leftMedallionParts,
+          ...ascSkirtParts,
           ...quiverParts,
         ],
-        0.044,
+        0.038,
         true,
-        0xff82b2,
-        0.15
+        0xff78b8,
+        0.14
       );
 
-      const crownPetals = [];
+      // Royal Crimson Hood + Lush 10-Petal Crimson Lotus Crown + Twin Tall Golden Horns + Golden Brow Tiara (image_2.png!)
+      const crownPetalParts = [];
+      // Front-upper fan of tall sharp crimson lotus petals rising boldly behind the twin horns!
+      const fanAngles = [-0.88, -0.52, -0.18, 0.18, 0.52, 0.88];
+      fanAngles.forEach((fa, idx) => {
+        crownPetalParts.push({
+          g: sharpPetalGeo,
+          c: idx % 2 === 0 ? petalCrimson : dressDeep,
+          p: [Math.sin(fa) * 0.42, 1.72 + Math.cos(fa) * 0.14, 0.02 - Math.abs(fa) * 0.08],
+          r: [-0.14, -fa * 0.35, -fa * 0.88],
+          s: [1.05, 1.08 + (idx === 2 || idx === 3 ? 0.16 : 0), 1.0],
+        });
+      });
+      // Back & crown-top volume petals so the lotus crown looks lush & sculpted from 360 degrees!
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + 0.5;
-        crownPetals.push({
-          g: PRIM.ico0(),
-          c: i % 3 === 0 ? petalFuchsia : i % 3 === 1 ? petalRed : petalOrange,
-          p: [Math.cos(a) * 0.48, 1.88, Math.sin(a) * 0.44],
-          s: [0.34, 0.24, 0.32],
+        const a = (i / 6) * Math.PI * 2 + 0.35;
+        crownPetalParts.push({
+          g: sharpPetalGeo,
+          c: i % 2 === 0 ? petalFuchsia : petalCrimson,
+          p: [Math.cos(a) * 0.36, 1.76, Math.sin(a) * 0.32 - 0.06],
+          r: [Math.sin(a) * 0.52 - 0.12, -a, -Math.cos(a) * 0.52],
+          s: [0.95, 0.96, 0.95],
         });
       }
+
       const head = buildPartMesh(
         [
-          { g: PRIM.box(), c: hair, p: [0, 1.42, -0.02], s: [1.06, 0.94, 0.98] },
-          { g: PRIM.cone(4), c: skin, p: [-0.66, 1.42, 0.02], r: [0, 0, 1.24], s: [0.20, 0.44, 0.14] },
-          { g: PRIM.cone(4), c: skin, p: [0.66, 1.42, 0.02], r: [0, 0, -1.24], s: [0.20, 0.44, 0.14] },
-          { g: PRIM.cyl(8, 0.54, 0.52), c: beltGold, p: [0, 1.82, 0.02], s: [1.10, 0.24, 1.04] },
-          { g: PRIM.cone(4), c: petalFuchsia, p: [-0.36, 2.16, 0.08], r: [-0.10, 0, 0.28], s: [0.26, 0.58, 0.22] },
-          { g: PRIM.cone(4), c: petalFuchsia, p: [0.36, 2.16, 0.08], r: [-0.10, 0, -0.28], s: [0.26, 0.58, 0.22] },
-          { g: PRIM.octa(), c: brightGold, p: [0, 2.18, 0.16], s: [0.30, 0.38, 0.24] },
-          ...crownPetals,
-          { g: PRIM.cone(4), c: leafMain, p: [-0.62, 1.86, 0.10], r: [0, 0, 0.85], s: [0.22, 0.42, 0.12] },
-          { g: PRIM.cone(4), c: leafMain, p: [0.62, 1.86, 0.10], r: [0, 0, -0.85], s: [0.22, 0.42, 0.12] },
+          // Sleek deep-crimson hooded cowl wrapping head cleanly (image_2.png!)
+          { g: PRIM.box(), c: dress, p: [0, 1.44, -0.02], s: [0.90, 0.78, 0.82] },
+          { g: PRIM.ico1(), c: dressDeep, p: [0, 1.54, -0.12], s: [0.88, 0.76, 0.74] },
+          // Cute pale-pink chin peeking warmly beneath the dark visor!
+          { g: PRIM.box(), c: skin, p: [0, 1.15, 0.24], s: [0.64, 0.16, 0.38] },
+          // Faceted golden brow tiara resting cleanly above visor
+          { g: PRIM.box(), c: beltGold, p: [0, 1.74, 0.36], s: [0.76, 0.13, 0.18] },
+          { g: PRIM.octa(), c: goldHi, p: [0, 1.76, 0.44], s: [0.16, 0.18, 0.10] },
+          // Twin tall faceted golden guardian horns rising dramatically through the crimson lotus crown!
+          { g: PRIM.box(), c: beltGold, p: [-0.25, 2.04, 0.14], r: [-0.08, 0.12, 0.16], s: [0.16, 0.54, 0.18] },
+          { g: PRIM.cone(4), c: goldHi, p: [-0.29, 2.36, 0.12], r: [-0.08, 0.12, 0.18], s: [0.17, 0.24, 0.18] },
+          { g: PRIM.box(), c: beltGold, p: [0.25, 2.04, 0.14], r: [-0.08, -0.12, -0.16], s: [0.16, 0.54, 0.18] },
+          { g: PRIM.cone(4), c: goldHi, p: [0.29, 2.36, 0.12], r: [-0.08, -0.12, -0.18], s: [0.17, 0.24, 0.18] },
+          // Golden lotus heart nestled between the horns
+          { g: PRIM.octa(), c: goldHi, p: [0, 1.96, 0.14], s: [0.24, 0.24, 0.22] },
+          ...crownPetalParts,
         ],
-        0.046,
+        0.042,
         true,
-        0xffdf85,
-        0.16
+        0xff82b8,
+        0.14
       );
-      const visor = buildVisorGroup(1.38, 0.47, 0.68, 0.34);
+      const visor = buildVisorGroup(1.42, 0.41, 0.66, 0.34);
 
+      // Sweeping Rose-Pink & Molten Gold Celestial Crescent Arch curving neatly over her crown & right shoulder!
+      const crescentMantle = buildPartMesh(
+        [
+          { g: crescentArchGeo, c: haloPink, p: [0.12, 1.50, -0.50], r: [0.06, -0.10, 0.06], s: [1.04, 1.04, 0.96] },
+          { g: crescentArchGeo, c: beltGold, p: [0.12, 1.50, -0.54], r: [0.06, -0.10, 0.06], s: [1.12, 1.12, 0.70] },
+          { g: crescentArchGeo, c: haloPinkHi, p: [0.14, 1.51, -0.47], r: [0.06, -0.10, 0.06], s: [0.88, 0.88, 0.82] },
+        ],
+        0.030,
+        false,
+        haloPink,
+        0.44
+      );
+
+      // Orbiting Rose-Gold Halo + Floating Crimson Diamond Petals & 4-Point Golden Star Sparkles (image_2.png!)
       ascendedHalo = new THREE.Group();
-      ascendedHalo.position.set(0, 1.56, -0.64);
+      ascendedHalo.position.set(0, 1.48, -0.56);
       ascendedHalo.add(
         buildPartMesh(
           [
-            { g: PRIM.torus(14, 0.12), c: 0x6ef7d4, s: [1.72, 1.72, 1.72] },
-            { g: PRIM.torus(12, 0.065), c: brightGold, s: [1.34, 1.34, 1.34] },
-            { g: PRIM.octa(), c: 0x6ef7d4, p: [0, 0.90, 0], s: [0.32, 0.42, 0.22] },
-            { g: PRIM.octa(), c: petalFuchsia, p: [0.88, 0, 0], s: [0.34, 0.28, 0.22] },
-            { g: PRIM.octa(), c: petalFuchsia, p: [-0.88, 0, 0], s: [0.34, 0.28, 0.22] },
-            { g: PRIM.octa(), c: brightGold, p: [0, -0.88, 0], s: [0.28, 0.34, 0.22] },
+            { g: PRIM.torus(14, 0.052), c: beltGold, s: [1.28, 1.28, 1.28] },
+            { g: PRIM.torus(14, 0.036), c: haloPink, p: [0, 0, 0.03], s: [1.12, 1.12, 1.12] },
+            // 4 floating sculpted deep-crimson crystal petals
+            { g: sharpPetalGeo, c: petalCrimson, p: [-1.10, 0.52, 0.14], r: [0.12, 0.25, 0.55], s: [0.66, 0.66, 0.66] },
+            { g: sharpPetalGeo, c: petalCrimson, p: [1.12, 0.40, 0.12], r: [0.10, -0.25, -0.62], s: [0.66, 0.66, 0.66] },
+            { g: sharpPetalGeo, c: petalFuchsia, p: [-1.02, -0.48, 0.10], r: [-0.10, 0.2, 2.35], s: [0.56, 0.56, 0.56] },
+            { g: sharpPetalGeo, c: petalFuchsia, p: [1.04, -0.46, 0.10], r: [-0.10, -0.2, -2.35], s: [0.56, 0.56, 0.56] },
+            // 4 crisp golden 4-point sparkle stars!
+            { g: star4Geo, c: goldHi, p: [0, 0.92, 0.08], s: [0.92, 0.92, 0.92] },
+            { g: star4Geo, c: goldHi, p: [-0.90, 0.02, 0.10], s: [0.84, 0.84, 0.84] },
+            { g: star4Geo, c: goldHi, p: [0.90, -0.04, 0.10], s: [0.84, 0.84, 0.84] },
+            { g: star4Geo, c: haloPinkHi, p: [0, -0.88, 0.08], s: [0.76, 0.76, 0.76] },
           ],
-          0.034,
+          0.026,
           false,
-          0x6ef7d4,
-          0.42
+          beltGold,
+          0.38
         )
       );
 
       fairyWingL = buildFairyWingSide(-1, true);
       fairyWingR = buildFairyWingSide(1, true);
-      bodyGroup.add(torso, head, visor, fairyWingL, fairyWingR, ascendedHalo);
+      bodyGroup.add(torso, head, visor, crescentMantle, fairyWingL, fairyWingR, ascendedHalo);
     } else {
-      // BASE PETALIA — ARQUERA DE LOS PÉTALOS (faithful to PDF pages 1–2!)
+      // ==================== BASE PETALIA — ARQUERA DE LOS PÉTALOS (exact image.png!) ====================
+      // Slender pointed petal skirt with crisp gleaming golden trim borders!
+      const baseSkirtParts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        const sx = Math.sin(a) * 0.28;
+        const sz = Math.cos(a) * 0.24;
+        // Golden border trim slightly behind/larger than each crimson skirt petal!
+        baseSkirtParts.push({
+          g: sharpPetalGeo,
+          c: beltGold,
+          p: [sx * 0.98, 0.78, sz * 0.98],
+          r: [Math.PI - Math.cos(a) * 0.42, a, -Math.sin(a) * 0.42],
+          s: [1.06, 0.98, 0.72],
+        });
+        baseSkirtParts.push({
+          g: sharpPetalGeo,
+          c: i % 2 === 0 ? dress : petalCrimson,
+          p: [sx * 1.05, 0.79, sz * 1.05],
+          r: [Math.PI - Math.cos(a) * 0.42, a, -Math.sin(a) * 0.42],
+          s: [0.88, 0.86, 0.96],
+        });
+      }
+
       const torso = buildPartMesh(
         [
-          { g: PRIM.cyl(8, 0.40, 0.50), c: dress, p: [0, 0.72, 0], s: [0.88, 0.52, 0.66] },
-          { g: PRIM.box(), c: beltGold, p: [0, 0.62, 0.03], s: [0.90, 0.12, 0.68] },
-          { g: PRIM.octa(), c: centerLight, p: [0, 0.62, 0.37], s: [0.16, 0.16, 0.10] },
-          ...skirtPetalParts,
-          { g: PRIM.box(), c: beltGold, p: [-0.50, 0.92, 0.02], r: [0, 0, 0.28], s: [0.28, 0.16, 0.34] },
-          { g: PRIM.box(), c: beltGold, p: [0.50, 0.92, 0.02], r: [0, 0, -0.28], s: [0.28, 0.16, 0.34] },
-          { g: PRIM.box(), c: skin, p: [-0.48, 0.70, 0.14], s: [0.22, 0.28, 0.24] },
-          { g: PRIM.box(), c: beltGold, p: [-0.48, 0.65, 0.22], s: [0.24, 0.11, 0.12] },
+          // Graceful slender crimson tunic bodice + pale-pink collarbone & golden V-collar gem
+          { g: PRIM.cyl(8, 0.25, 0.34), c: dress, p: [0, 0.90, 0], s: [0.96, 0.46, 0.76] },
+          { g: PRIM.box(), c: skin, p: [0, 1.09, 0.02], s: [0.50, 0.14, 0.38] },
+          { g: PRIM.octa(), c: beltGold, p: [0, 1.02, 0.23], s: [0.16, 0.14, 0.08] },
+          // Golden waist belt with central diamond clasp!
+          { g: PRIM.box(), c: beltGold, p: [0, 0.74, 0.02], s: [0.58, 0.10, 0.46] },
+          { g: PRIM.octa(), c: goldHi, p: [0, 0.74, 0.26], s: [0.17, 0.17, 0.09] },
+          // Slender pale-pink left arm angled gracefully outward with crimson-gold bracer cuff (image.png!)
+          { g: PRIM.box(), c: skin, p: [-0.36, 0.88, 0.05], r: [0.06, 0, -0.34], s: [0.16, 0.42, 0.16] },
+          { g: PRIM.box(), c: dress, p: [-0.39, 0.82, 0.06], r: [0.06, 0, -0.34], s: [0.18, 0.14, 0.18] },
+          { g: PRIM.box(), c: beltGold, p: [-0.41, 0.76, 0.06], r: [0.06, 0, -0.34], s: [0.19, 0.05, 0.19] },
+          // Right upper arm sleeve stub joining bow pivot cleanly
+          { g: PRIM.box(), c: skin, p: [0.35, 0.92, 0.06], r: [0.14, 0, 0.34], s: [0.16, 0.30, 0.16] },
+          { g: PRIM.box(), c: dress, p: [0.37, 0.86, 0.08], r: [0.14, 0, 0.34], s: [0.18, 0.12, 0.18] },
+          ...baseSkirtParts,
           ...quiverParts,
         ],
-        0.044,
+        0.036,
         true,
         0xf07898,
         0.08
       );
 
+      // HUGE Iconic 6-Petal Low-Poly Origami Flower Hat (mounted on a forward-tilted crown group so ALL 6 bold petals & gold hex center face the viewer proudly like image.png!)
+      const flowerCrownGroup = new THREE.Group();
+      flowerCrownGroup.position.set(0, 1.98, 0.04);
+      flowerCrownGroup.rotation.x = 0.44;
       const hatParts = [
-        { g: PRIM.cyl(8, 0.36, 0.42), c: centerDeep, p: [0, 1.98, 0.02], s: [1.0, 0.16, 1.0] },
-        { g: PRIM.cyl(8, 0.28, 0.34), c: centerMid, p: [0, 2.08, 0.02], s: [1.0, 0.12, 1.0] },
-        { g: PRIM.ico1(), c: centerLight, p: [0, 2.14, 0.02], s: [0.46, 0.24, 0.46] },
+        // Prominent faceted golden-yellow hexagonal center dome!
+        { g: PRIM.cyl(6, 0.29, 0.37), c: 0xe39b38, p: [0, 0.06, 0], s: [1.0, 0.18, 1.0] },
+        { g: PRIM.cyl(6, 0.21, 0.30), c: beltGold, p: [0, 0.17, 0], s: [1.0, 0.16, 1.0] },
+        { g: PRIM.ico0(), c: goldHi, p: [0, 0.24, 0], s: [0.24, 0.12, 0.24] },
       ];
-      const petalPalette = [petalRed, petalFuchsia, petalOrange, petalRed, petalFuchsia, petalOrange];
+      const baseHatPalette = [petalCrimson, petalOrange, petalCrimson, petalOrange, petalCrimson, petalOrange];
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-        const px = Math.cos(a) * 0.56;
-        const pz = Math.sin(a) * 0.52;
+        // Build petals in local flat blossom plane (cupping gently upward like a sculpted origami bloom!)
         hatParts.push({
-          g: PRIM.ico1(),
-          c: petalPalette[i],
-          p: [px, 1.94, pz + 0.02],
-          r: [Math.sin(a) * 0.28, -a, -Math.cos(a) * 0.28],
-          s: [0.56, 0.30, 0.48],
+          g: hatPetalGeo,
+          c: baseHatPalette[i],
+          p: [Math.cos(a) * 0.20, 0.06, Math.sin(a) * 0.20],
+          r: [Math.PI / 2 - 0.18, 0, -a + Math.PI / 2],
+          s: [1.22, 1.24, 1.12],
         });
       }
+      // 2 crisp olive-lime diamond leaves tucked neatly underneath the left & right blossom petals!
       hatParts.push(
-        { g: PRIM.cone(4), c: leafMain, p: [-0.68, 1.76, 0.16], r: [0.15, 0.2, 1.15], s: [0.24, 0.46, 0.12] },
-        { g: PRIM.cone(4), c: leafMain, p: [0.68, 1.76, 0.16], r: [0.15, -0.2, -1.15], s: [0.24, 0.46, 0.12] },
-        { g: PRIM.cone(4), c: leafShade, p: [-0.58, 1.74, -0.32], r: [-0.25, -0.4, 1.05], s: [0.22, 0.42, 0.11] },
-        { g: PRIM.cone(4), c: leafShade, p: [0.58, 1.74, -0.32], r: [-0.25, 0.4, -1.05], s: [0.22, 0.42, 0.11] }
+        { g: sharpPetalGeo, c: leafMain, p: [-0.42, -0.06, 0.04], r: [Math.PI / 2 + 0.12, 0, 1.48], s: [1.05, 0.94, 0.92] },
+        { g: sharpPetalGeo, c: leafMain, p: [0.42, -0.06, 0.04], r: [Math.PI / 2 + 0.12, 0, -1.48], s: [1.05, 0.94, 0.92] },
+        { g: sharpPetalGeo, c: leafShade, p: [-0.38, -0.10, -0.22], r: [Math.PI / 2 + 0.18, 0, 2.05], s: [0.88, 0.78, 0.82] },
+        { g: sharpPetalGeo, c: leafShade, p: [0.38, -0.10, -0.22], r: [Math.PI / 2 + 0.18, 0, -2.05], s: [0.88, 0.78, 0.82] }
       );
+      flowerCrownGroup.add(buildPartMesh(hatParts, 0.04, true, 0xff9ec4, 0.08));
 
       const head = buildPartMesh(
         [
-          { g: PRIM.box(), c: skin, p: [0, 1.38, 0.04], s: [0.98, 0.88, 0.90] },
-          { g: PRIM.box(), c: hair, p: [0, 1.50, -0.14], s: [1.06, 0.78, 0.72] },
-          { g: PRIM.box(), c: hair, p: [0, 1.74, 0.38], s: [1.02, 0.24, 0.28] },
-          { g: PRIM.box(), c: hair, p: [-0.46, 1.38, 0.32], s: [0.18, 0.62, 0.36] },
-          { g: PRIM.box(), c: hair, p: [0.46, 1.38, 0.32], s: [0.18, 0.62, 0.36] },
-          { g: PRIM.cone(4), c: skin, p: [-0.62, 1.38, 0.04], r: [0, 0, 1.22], s: [0.20, 0.42, 0.14] },
-          { g: PRIM.cone(4), c: skin, p: [0.62, 1.38, 0.04], r: [0, 0, -1.22], s: [0.20, 0.42, 0.14] },
-          { g: PRIM.box(), c: blush, p: [-0.30, 1.22, 0.48], s: [0.17, 0.09, 0.05] },
-          { g: PRIM.box(), c: blush, p: [0.30, 1.22, 0.48], s: [0.17, 0.09, 0.05] },
-          { g: PRIM.box(), c: INK_HEX, p: [-0.19, 1.38, 0.475], s: [0.18, 0.26, 0.06] },
-          { g: PRIM.box(), c: INK_HEX, p: [0.19, 1.38, 0.475], s: [0.18, 0.26, 0.06] },
-          ...hatParts,
+          // Clean pale-pink chibi face
+          { g: PRIM.box(), c: skin, p: [0, 1.48, 0.02], s: [0.80, 0.72, 0.72] },
+          // Sleek pink hair cap + thick hanging side hair locks framing the visor & cheeks (image.png!)
+          { g: PRIM.box(), c: hair, p: [0, 1.54, -0.14], s: [0.88, 0.72, 0.56] },
+          { g: PRIM.box(), c: hair, p: [0, 1.78, 0.20], s: [0.86, 0.20, 0.42] },
+          { g: PRIM.box(), c: hair, p: [-0.40, 1.44, 0.22], r: [0, 0, 0.08], s: [0.18, 0.64, 0.34] },
+          { g: PRIM.box(), c: hair, p: [0.40, 1.44, 0.22], r: [0, 0, -0.08], s: [0.18, 0.64, 0.34] },
+          { g: PRIM.box(), c: hairShade, p: [-0.39, 1.16, 0.16], r: [0, 0, 0.16], s: [0.14, 0.18, 0.26] },
+          { g: PRIM.box(), c: hairShade, p: [0.39, 1.16, 0.16], r: [0, 0, -0.16], s: [0.14, 0.18, 0.26] },
+          // Rosy pink cheek blushes right under outer corners of visor
+          { g: PRIM.box(), c: blush, p: [-0.24, 1.24, 0.38], s: [0.14, 0.085, 0.05] },
+          { g: PRIM.box(), c: blush, p: [0.24, 1.24, 0.38], s: [0.14, 0.085, 0.05] },
+          // Sharp horizontal pointed fairy/elf ears with rosy inner crease (image.png!)
+          { g: sharpPetalGeo, c: skin, p: [-0.46, 1.48, 0.02], r: [0.05, 0.10, 1.46], s: [0.92, 0.88, 0.88] },
+          { g: sharpPetalGeo, c: hairShade, p: [-0.48, 1.48, 0.07], r: [0.05, 0.10, 1.46], s: [0.54, 0.54, 0.54] },
+          { g: sharpPetalGeo, c: skin, p: [0.46, 1.48, 0.02], r: [0.05, -0.10, -1.46], s: [0.92, 0.88, 0.88] },
+          { g: sharpPetalGeo, c: hairShade, p: [0.48, 1.48, 0.07], r: [0.05, -0.10, -1.46], s: [0.54, 0.54, 0.54] },
         ],
-        0.046,
+        0.04,
         true,
-        0xf5c85b,
-        0.08
+        0xff9ec4,
+        0.07
       );
-
-      const eyeGeo = cachedGeometry('petalia_rect_eye', () => new THREE.BoxGeometry(0.11, 0.18, 0.04));
-      const eyeL = new THREE.Mesh(eyeGeo, EYE_MAT);
-      eyeL.position.set(-0.19, 1.38, 0.50);
-      eyeL.userData.noFlash = true;
-      const eyeR = new THREE.Mesh(eyeGeo, EYE_MAT);
-      eyeR.position.set(0.19, 1.38, 0.50);
-      eyeR.userData.noFlash = true;
+      // Iconic sleek dark visor band + two warm glowing cream rectangular eyes (exact image.png!)
+      const visor = buildVisorGroup(1.46, 0.37, 0.62, 0.29);
 
       fairyWingL = buildFairyWingSide(-1, false);
       fairyWingR = buildFairyWingSide(1, false);
-      bodyGroup.add(torso, head, eyeL, eyeR, fairyWingL, fairyWingR);
+      bodyGroup.add(torso, head, flowerCrownGroup, visor, fairyWingL, fairyWingR);
     }
   } else {
     if (ascended) {
@@ -2476,7 +2796,11 @@ export function createGodModel(godId, ascended = false) {
 
   // Primary weapon pivot firmly seated on right side/hip
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.56, 0.74, 0.15);
+  if (godId === 'petalia') {
+    weaponPivot.position.set(0.49, 0.84, 0.16);
+  } else {
+    weaponPivot.position.set(0.56, 0.74, 0.15);
+  }
   bodyGroup.add(weaponPivot);
 
   // Secondary offhand weapon pivot (opposite hand — materialized dynamically during Aurelius "Furia Dual"!)
@@ -7946,6 +8270,60 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   activeGroup.add(bodyGroup);
   root.add(activeGroup);
 
+  // Bichito Glowing Pink Protective Shield Aura (illuminates whenever Bichito activates his shield/pollen-shield ability!)
+  let shieldAura = null;
+  if (petId === 'bichito') {
+    shieldAura = new THREE.Group();
+    shieldAura.position.set(0, 0.44, 0);
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: 0xff6eb8,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.96, 1), domeMat);
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0xffb3da,
+      transparent: true,
+      opacity: 0.55,
+      wireframe: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const domeWire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.99, 1), wireMat);
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture('#ff6eb8'),
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const floorRing = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), ringMat);
+    floorRing.rotation.x = -Math.PI / 2;
+    floorRing.position.y = -0.37;
+    const petalRing = new THREE.Group();
+    const petalMat = new THREE.MeshBasicMaterial({
+      color: 0xff8cc8,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), petalMat);
+      shard.position.set(Math.cos(a) * 0.94, Math.sin(i * 1.4) * 0.14, Math.sin(a) * 0.94);
+      petalRing.add(shard);
+    }
+    shieldAura.add(dome, domeWire, floorRing, petalRing);
+    shieldAura.userData = { dome, domeMat, domeWire, wireMat, floorRing, ringMat, petalRing, petalMat };
+    shieldAura.visible = false;
+    root.add(shieldAura);
+  }
+
   // Unique Resting Form (visible only when HP drops to 0 until next room!)
   const restGroup = _buildPetRestGroup(petId);
   restGroup.visible = false;
@@ -7983,6 +8361,7 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
     legSetB,
     crownMesh,
     treeHalo,
+    shieldAura,
     hpBg,
     hpFill,
   };
