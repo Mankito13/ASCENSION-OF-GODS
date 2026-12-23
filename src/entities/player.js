@@ -85,6 +85,10 @@ export class Player {
     this.dualWieldMaxDuration = 4.5;
     this.aureliusTemperTimer = 0;
     this._dualParticleAccum = 0;
+    this.bowCharging = false;
+    this.bowCharge = 0;
+    this.bowFullFlashDone = false;
+    this.petaliaBreezeTimer = 0;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
     this.burnTimer = 0;
@@ -283,6 +287,10 @@ export class Player {
     this.dualWieldMaxDuration = st.dualDuration || 4.5;
     this.aureliusTemperTimer = 0;
     this._dualParticleAccum = 0;
+    this.bowCharging = false;
+    this.bowCharge = 0;
+    this.bowFullFlashDone = false;
+    this.petaliaBreezeTimer = 0;
     this.shockWardHasteTimer = 0;
     this.petHasteTimer = 0;
     this.phoenixUsed = false;
@@ -522,7 +530,14 @@ export class Player {
     let c = 0;
     if (this.hasBlessing('thunder_crits')) c += 0.08;
     if (this.hasBlessing('executioner_mark')) c += 0.06;
+    if (this.petaliaBreezeTimer > 0) c += 0.10;
     return c;
+  }
+
+  _resetBowCharge() {
+    this.bowCharging = false;
+    this.bowCharge = 0;
+    this.bowFullFlashDone = false;
   }
 
   _refreshWeaponVisual() {
@@ -587,6 +602,7 @@ export class Player {
       if (!this.weapons[other]) return false;
       this.activeSlot = other;
     }
+    this._resetBowCharge();
     this._refreshWeaponVisual();
     return true;
   }
@@ -602,6 +618,7 @@ export class Player {
     }
     this.slotCooldowns[targetSlot] = 0;
     this.slotMaxCooldowns[targetSlot] = 0;
+    this._resetBowCharge();
     this._refreshWeaponVisual();
   }
 
@@ -617,6 +634,7 @@ export class Player {
       this.activeSlot = emptySlot;
       this.slotCooldowns[emptySlot] = 0;
       this.slotMaxCooldowns[emptySlot] = 0;
+      this._resetBowCharge();
       this._refreshWeaponVisual();
       return { action: 'equipped_empty', slot: emptySlot, discarded: null };
     }
@@ -624,6 +642,7 @@ export class Player {
     this.weapons[this.activeSlot] = { ...newWeapon };
     this.slotCooldowns[this.activeSlot] = 0;
     this.slotMaxCooldowns[this.activeSlot] = 0;
+    this._resetBowCharge();
     this._refreshWeaponVisual();
     return { action: 'swapped', slot: this.activeSlot, discarded };
   }
@@ -937,6 +956,12 @@ export class Player {
     if (this.hasBlessing('wind_strider')) {
       spd *= 1.18;
     }
+    if (this.petaliaBreezeTimer > 0) {
+      spd *= 1.18;
+    }
+    if (this.bowCharging && this.bowCharge > 0.15) {
+      spd *= 0.86;
+    }
     if (this.frostStacks > 0) {
       spd *= this.frostStacks >= 2 ? 0.56 : 0.72;
     } else if (this.slowTimer > 0) {
@@ -1047,6 +1072,7 @@ export class Player {
     this.lockReticle.visible = false;
     this.alchemionAimHolding = false;
     this.hefaestionAimHolding = false;
+    this._resetBowCharge();
   }
 
   /**
@@ -1063,6 +1089,7 @@ export class Player {
     this.knockbackVz = 0;
     this.attackAnimTimer = 0;
     this.offhandAttackAnimTimer = 0;
+    this._resetBowCharge();
     this.clearStatuses();
     if (this.statusRig) this.statusRig.root.visible = true;
     if (this.model) {
@@ -1111,6 +1138,7 @@ export class Player {
     if (this.petHasteTimer > 0) this.petHasteTimer = Math.max(0, this.petHasteTimer - dt);
     if (this.wardNoticeCd > 0) this.wardNoticeCd = Math.max(0, this.wardNoticeCd - dt);
     if (this.aureliusTemperTimer > 0) this.aureliusTemperTimer = Math.max(0, this.aureliusTemperTimer - dt);
+    if (this.petaliaBreezeTimer > 0) this.petaliaBreezeTimer = Math.max(0, this.petaliaBreezeTimer - dt);
     if (this.dualWieldTimer > 0) {
       this.dualWieldTimer = Math.max(0, this.dualWieldTimer - dt);
       this._dualParticleAccum += dt;
@@ -1439,7 +1467,8 @@ export class Player {
     if (abilityPreview && !isFrozen) {
       this._updateAbilityGroundPreview(abilityPreview, previewCanceled);
     } else {
-      this._updateGroundPreview(showWeaponPreview && !isFrozen, activeWeapon, previewCanceled);
+      const showBowDrawPreview = Boolean(activeWeapon?.type === 'bow' && this.bowCharging);
+      this._updateGroundPreview((showWeaponPreview || showBowDrawPreview) && !isFrozen, activeWeapon, previewCanceled);
     }
 
     // Smoothly turn character toward aimAngle (still allowed while Rooted; locked while Frozen!)
@@ -1459,22 +1488,72 @@ export class Player {
 
     // Attack Trigger: BLOCKED while Frozen; ALLOWED while Rooted!
     const fireWeapon = this.getActiveWeapon();
-    if (!isFrozen && !this.leapState && !this.dashState && input.isFiring(fireWeapon) && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
+    let triggerFire = false;
+    let triggerBowCharge = 0;
+
+    if (fireWeapon && fireWeapon.type === 'bow') {
+      if (isFrozen || this.leapState || this.dashState || input.isBowCanceled()) {
+        this._resetBowCharge();
+      } else if (this.slotCooldowns[this.activeSlot] <= 0) {
+        const holding = input.isBowHolding();
+        const released = input.isBowReleased();
+        const sameFrameTap = !input.isTouchDevice && input.fireJustPressed && input.fireJustReleased;
+        if (holding) {
+          if (!this.bowCharging) {
+            this.bowCharging = true;
+            this.bowCharge = 0;
+            this.bowFullFlashDone = false;
+            game.sound.playBowDraw?.(false);
+          }
+          const cTime = Math.max(0.22, (fireWeapon.chargeTime || 0.58) / Math.max(0.75, Math.sqrt(this.getFireRateMult())));
+          this.bowCharge = Math.min(1, this.bowCharge + dt / cTime);
+          if (this.bowCharge >= 0.72 && !this.bowFullFlashDone) {
+            this.bowFullFlashDone = true;
+            game.sound.playBowDraw?.(true);
+            const tipX = this.x + Math.cos(this.aimAngle) * 0.95;
+            const tipZ = this.z + Math.sin(this.aimAngle) * 0.95;
+            game.combat.spawnParticles(tipX, 1.05, tipZ, fireWeapon.arrowTipColor || 0xf8c971, 6, 3.6, 0.72);
+          }
+        }
+        if ((released && this.bowCharging) || sameFrameTap) {
+          triggerFire = true;
+          triggerBowCharge = sameFrameTap ? 0 : this.bowCharge;
+          this._resetBowCharge();
+        }
+      }
+    } else {
+      if (this.bowCharging) this._resetBowCharge();
+      if (!isFrozen && !this.leapState && !this.dashState && input.isFiring(fireWeapon) && fireWeapon && this.slotCooldowns[this.activeSlot] <= 0) {
+        triggerFire = true;
+      }
+    }
+
+    if (triggerFire && fireWeapon) {
       const dualActive = this.dualWieldTimer > 0;
       const latX = Math.sin(this.aimAngle) * 0.68;
       const latZ = -Math.cos(this.aimAngle) * 0.68;
       const primaryTarget = dualActive
         ? { x: this.aimTargetPos.x + latX * 0.85, z: this.aimTargetPos.z + latZ * 0.85 }
         : this.aimTargetPos;
+      const fireOpts = {
+        ...(dualActive ? { handSide: 1 } : {}),
+        ...(fireWeapon.type === 'bow' ? { bowCharge: triggerBowCharge } : {}),
+      };
       const fireResult = game.combat.firePlayerWeapon(
         this,
         fireWeapon,
         this.aimAngle,
         primaryTarget,
-        dualActive ? { handSide: 1 } : null
+        Object.keys(fireOpts).length > 0 ? fireOpts : null
       );
       if (fireResult === 'weapon') {
         const cd = 1 / Math.max(0.15, fireWeapon.fireRate * this.getFireRateMult());
+        // Petalia Passive ("Brisa de Pétalos"): releasing a charged bow shot grants +18% move speed & +10% crit for 2.4s!
+        if (this.godId === 'petalia' && fireWeapon.type === 'bow' && triggerBowCharge >= 0.72) {
+          this.petaliaBreezeTimer = Math.max(this.petaliaBreezeTimer, 2.4);
+          game.combat.spawnParticles(this.x, 1.05, this.z, 0xf8c971, 6, 3.8, 0.8);
+          game.combat.spawnShockwave(this.x, this.z, 1.65, 0xff70a6, 0.22);
+        }
         // Aurelius "Furia Dual": immediately unleashes a synchronized 2nd twin strike/shot from his opposite hand at 0 extra Mana!
         if (dualActive) {
           const isMeleeW = fireWeapon.type === 'melee_cone' || fireWeapon.type === 'melee_fan';
@@ -1484,7 +1563,10 @@ export class Player {
             z: this.aimTargetPos.z - latZ * 0.85,
           };
           const freeTwinWeapon = { ...fireWeapon, manaCost: 0 };
-          game.combat.firePlayerWeapon(this, freeTwinWeapon, twinAngle, twinTarget, { handSide: -1 });
+          game.combat.firePlayerWeapon(this, freeTwinWeapon, twinAngle, twinTarget, {
+            handSide: -1,
+            ...(fireWeapon.type === 'bow' ? { bowCharge: triggerBowCharge } : {}),
+          });
           this.offhandAttackAnimTimer = Math.min(0.2, cd * 0.55);
           // Ascended Aurelius ("Campeón del Panteón ★"): emits an extra piercing golden solar wave down the center on every dual attack!
           if (this.ascended) {
@@ -1778,6 +1860,17 @@ export class Player {
         color: this.ascended ? 0xffe57f : 0x62b4ff,
       };
     }
+    if (this.godId === 'petalia') {
+      const len = 16.0;
+      return {
+        shape: 'line',
+        angle,
+        targetX: this.x + Math.cos(angle) * len,
+        targetZ: this.z + Math.sin(angle) * len,
+        length: len,
+        color: this.ascended ? 0xffe485 : 0xff70a6,
+      };
+    }
     // Nyxario (self-summon clones)
     return {
       shape: 'circle',
@@ -1999,9 +2092,21 @@ export class Player {
       this.previewGroup.rotation.y = -this.aimAngle;
       this.previewCone.visible = false;
       this.previewLine.visible = true;
-      this.previewLine.scale.set(Math.min(14, weapon.range || 12), 1, 1);
-      if (this.previewLine.material) {
-        this.previewLine.material.color.setHex(canceled ? 0xff4d5a : 0x62efff);
+      if (weapon.type === 'bow' && this.bowCharging) {
+        const ch = this.bowCharge;
+        const len = Math.min(16, (weapon.range || 16) * (0.45 + ch * 0.55));
+        this.previewLine.scale.set(len, 1, ch >= 0.72 ? 1.55 : 0.9 + ch * 0.45);
+        if (this.previewLine.material) {
+          this.previewLine.material.color.setHex(
+            canceled ? 0xff4d5a : ch >= 0.72 ? 0xf8c971 : 0xff70a6
+          );
+          this.previewLine.material.opacity = 0.28 + ch * 0.44;
+        }
+      } else {
+        this.previewLine.scale.set(Math.min(14, weapon.range || 12), 1, 1);
+        if (this.previewLine.material) {
+          this.previewLine.material.color.setHex(canceled ? 0xff4d5a : 0x62efff);
+        }
       }
     }
   }
@@ -2245,6 +2350,31 @@ export class Player {
       );
       game.sound.playUpgrade?.();
       game.addShake(this.ascended ? 0.34 : 0.22);
+    } else if (this.godId === 'petalia') {
+      // Flecha de Floración: fires a grand floral arrow that slows, splits into 2–4 homing arrows & blooms a persistent magic flower zone!
+      this.petaliaBreezeTimer = Math.max(this.petaliaBreezeTimer, 3.2);
+      game.combat.firePetaliaSuperArrow(this, castAngle, {
+        damage: Math.round((st.abilityDmg || 65) * dmgMult),
+        seekerCount: st.seekerCount || 2,
+        seekerDmg: Math.round((st.seekerDmg || 26) * dmgMult),
+        zoneRadius: st.zoneRadius || 3.4,
+        zoneDuration: st.zoneDuration || 4.8,
+        zoneTickDmg: Math.round((st.zoneTickDmg || 12) * dmgMult),
+        critChance: 0.28 + st.critBonus + extraCrit,
+        critMult: this.ascended ? 2.25 : 2.0,
+        ascended: this.ascended,
+      });
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, this.ascended ? 0xffe485 : 0xff70a6, 0.32);
+      game.combat.spawnParticles(this.x, 1.1, this.z, 0xff70a6, 14, 5.4, 1.0);
+      game.spawnFloatingText(
+        this.x,
+        2.35,
+        this.z,
+        this.ascended ? '🌸👑 ¡FLORACIÓN SUPREMA!' : '🌸 ¡FLECHA DE FLORACIÓN!',
+        'crit'
+      );
+      game.sound.playBowRelease?.(true);
+      game.addShake(this.ascended ? 0.36 : 0.24);
     }
   }
 
@@ -2503,6 +2633,58 @@ export class Player {
             fm.scale.set(0.9 + wave * 0.15, (0.85 + wave * 0.30) * fade, 0.9 + wave * 0.15);
           }
         }
+      }
+    }
+
+    // Petalia 4 translucent geometric fairy wings graceful flutter!
+    if (this.model.fairyWingL && this.model.fairyWingR) {
+      const excited = this.walkCycle > 0 || this.petaliaBreezeTimer > 0 || this.abilityAnimTimer > 0 || this.bowCharging;
+      const wFreq = excited ? 11.5 : 5.4;
+      const wAmp = excited ? 0.34 : 0.18;
+      const flap = Math.sin(this.animTime * wFreq) * wAmp;
+      this.model.fairyWingL.rotation.y = 0.24 + flap;
+      this.model.fairyWingR.rotation.y = -0.24 - flap;
+      this.model.fairyWingL.rotation.z = flap * 0.22;
+      this.model.fairyWingR.rotation.z = -flap * 0.22;
+    }
+
+    // 3D Bow string pull-back, arrow draw & luminous charge tip glow!
+    if (this.weaponMesh?.userData?.isBow) {
+      const ud = this.weaponMesh.userData;
+      const ch = this.bowCharging ? this.bowCharge : 0;
+      const pullDist = ch * 0.28;
+      if (ud.bowArrow) {
+        ud.bowArrow.visible = this.slotCooldowns[this.activeSlot] <= 0.08 || this.bowCharging;
+        ud.bowArrow.position.z = -pullDist;
+      }
+      if (ud.bowStringTop && ud.bowStringBot) {
+        ud.bowStringTop.position.z = -0.02 - pullDist * 0.5;
+        ud.bowStringBot.position.z = -0.02 - pullDist * 0.5;
+        ud.bowStringTop.rotation.x = pullDist * 1.15;
+        ud.bowStringBot.rotation.x = -pullDist * 1.15;
+      }
+      if (ud.bowTipGlow && ud.bowTipGlowMat) {
+        ud.bowTipGlow.visible = ch > 0.05;
+        if (ch > 0.05) {
+          const full = ch >= 0.72;
+          const gScale = full ? 1.35 + Math.sin(this.animTime * 18) * 0.24 : 0.55 + ch * 0.75;
+          ud.bowTipGlow.scale.setScalar(gScale);
+          ud.bowTipGlow.position.z = 0.62 - pullDist;
+          ud.bowTipGlowMat.color.setHex(full ? 0xffe485 : 0xff70a6);
+          ud.bowTipGlowMat.opacity = full ? 0.96 : 0.45 + ch * 0.4;
+        }
+      }
+    }
+
+    // Overhead electric paralysis emblem (⚡) when Rooted/Paralyzed by Celestial Bloom electric towers or shock!
+    if (this.model.paralysisIcon) {
+      const isParalyzed = this.rootTimer > 0;
+      this.model.paralysisIcon.visible = isParalyzed;
+      if (isParalyzed) {
+        this.model.paralysisIcon.position.y = 3.06 + Math.sin(this.animTime * 13.0) * 0.12;
+        this.model.paralysisIcon.rotation.y += dt * 4.2;
+        const pSc = 1.15 + Math.sin(this.animTime * 16.0) * 0.14;
+        this.model.paralysisIcon.scale.setScalar(pSc);
       }
     }
 

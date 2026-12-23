@@ -56,15 +56,16 @@ import {
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from '../entities/statusEffects.js';
 import { t, getLanguage, locLobbySign, locRarity, locPet } from '../i18n/i18n.js';
 
-// Thematic dispersed spots for the 4 Mythic Companion Pets inside the West Pet Garden Island
+// Thematic dispersed spots for the 5 Mythic Companion Pets inside the West Pet Garden Island
 export const LOBBY_PET_SPOTS = {
   pyrophoenix: { x: -23.0, z: -5.4, facing: 0.45, color: '#ff7b29', hex: 0xff7b29 },
   aureowl: { x: -23.0, z: 5.5, facing: 2.55, color: '#4cc9f0', hex: 0x4cc9f0 },
   chelonio: { x: -32.2, z: 5.2, facing: -2.45, color: '#63e6be', hex: 0x63e6be },
   cerberito: { x: -32.2, z: -5.2, facing: -0.55, color: '#c77dff', hex: 0xc77dff },
+  bichito: { x: -27.5, z: -6.3, facing: 0.08, color: '#d94899', hex: 0xd94899 },
 };
 
-// Thematic resting spots & dialogue lines for all 10 Gods in the Great Hall
+// Thematic resting spots & dialogue lines for all 11 Gods (10 in Great Hall + Petalia hidden in the West Pet Garden!)
 export const LOBBY_GOD_SPOTS = {
   aurelius: {
     x: 0.0,
@@ -135,6 +136,14 @@ export const LOBBY_GOD_SPOTS = {
     facing: -0.95,
     quote: 'Mis torretas cubrirán tu espalda en el abismo.',
     boltColor: 0xf4a236,
+  },
+  petalia: {
+    x: -33.6,
+    z: 0.2,
+    facing: 1.48,
+    hiddenInGarden: true,
+    quote: 'Mis pétalos danzan junto a las criaturas del jardín.',
+    boltColor: 0xff70a6,
   },
 };
 
@@ -1487,6 +1496,10 @@ export class PantheonLobby {
       [-31.2, -4.0, 0.95],
       [-30.2, 2.8, 0.95],
       [-31.2, 4.0, 0.95],
+      [-27.5, -3.5, 0.92],
+      [-27.5, -4.9, 0.92],
+      [-30.4, 0.2, 0.96],
+      [-31.8, 0.2, 1.0],
     ];
     for (const [sx, sz, sr] of stones) {
       const st = new THREE.Mesh(
@@ -1496,6 +1509,38 @@ export class PantheonLobby {
       st.position.set(sx, 0.038, sz);
       this.group.add(st);
     }
+
+    // 2b) Petalia's Secret Celestial Bloom Glade (rose-marble dais + 6 inlaid golden petals on West edge of Garden!)
+    const petaliaSpot = LOBBY_GOD_SPOTS.petalia;
+    const gladeGroup = new THREE.Group();
+    gladeGroup.position.set(petaliaSpot.x, 0.034, petaliaSpot.z);
+    const gladeDais = addOutline(
+      new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.92, 0.08, 12), createToonMat(0xf2a6c1)),
+      0.04,
+      INK_HEX
+    );
+    gladeDais.position.y = 0.04;
+    const gladeRim = new THREE.Mesh(
+      new THREE.RingGeometry(1.42, 1.66, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf5c85b, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false })
+    );
+    gladeRim.rotation.x = -Math.PI / 2;
+    gladeRim.position.y = 0.086;
+    gladeGroup.add(gladeDais, gladeRim);
+    // Decorative pastel-magenta blossoms framing the hidden goddess's glade
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + 0.5;
+      const fx = Math.cos(a) * 1.92;
+      const fz = Math.sin(a) * 1.92;
+      if (fx > 1.0 && Math.abs(fz) < 1.1) continue; // Keep front approach completely open!
+      const blossom = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.24, 0),
+        createToonMat(k % 2 === 0 ? 0xe83f8c : 0xf5c85b, 0x762b55, 0.16)
+      );
+      blossom.position.set(fx, 0.22, fz);
+      gladeGroup.add(blossom);
+    }
+    this.group.add(gladeGroup);
 
     // 3) Colossal Mystical Sacred Tree at the heart of the Pet Garden!
     const tree = createMysticalGardenTreeMesh();
@@ -1530,10 +1575,11 @@ export class PantheonLobby {
     // 6) Lush Flora Clusters, Flowerbeds, Mystical Lanterns & Floating Fireflies!
     const floraSpots = [
       [-19.8, -6.8, 1],
-      [-27.5, -7.8, 0],
+      [-25.4, -8.0, 0],
+      [-29.6, -8.0, 2],
       [-34.6, -7.4, 3],
-      [-35.0, -0.8, 1],
-      [-35.0, 2.4, 2],
+      [-35.1, -3.1, 1],
+      [-35.1, 3.3, 2],
       [-27.4, 7.9, 1],
       [-19.8, 7.1, 0],
       [-20.2, 3.3, 3],
@@ -1959,8 +2005,9 @@ export class PantheonLobby {
       if (!spot || !def) continue;
 
       const prog = save.getPetProgress(petId);
+      const reqMet = save.isPetRequirementMet ? save.isPetRequirementMet(petId) : true;
       const equipped = prog.unlocked && selectedPetId === petId;
-      const stateKey = `${lang}_${prog.unlocked ? 'U' : 'L'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
+      const stateKey = `${lang}_${prog.unlocked ? 'U' : reqMet ? 'L' : 'G'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
 
       let entry = this.petNpcs.get(petId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -2012,11 +2059,15 @@ export class PantheonLobby {
         }
 
         const labelText = !prog.unlocked
-          ? `🔒 ${def.name} · 1000◈`
+          ? !reqMet
+            ? lang === 'en'
+              ? `🔒 ${def.name} · Needs Petalia`
+              : `🔒 ${def.name} · Req. Petalia`
+            : `🔒 ${def.name} · 1000◈`
           : equipped
           ? `🐾 ${def.name} (${t('common.active')})`
           : `${def.icon} ${def.name} ${t('common.lvShort', { lv: prog.level })}${prog.treeAwakened ? ' 🌳' : ''}`;
-        const sign = createLobbySignSprite(labelText, prog.unlocked ? def.color : '#a6b1c2');
+        const sign = createLobbySignSprite(labelText, prog.unlocked ? def.color : !reqMet ? '#ff8fab' : '#a6b1c2');
         sign.position.set(0, 2.35, 0);
         sign.scale.set(3.25, 0.59, 1);
         wrap.add(sign);
@@ -2089,6 +2140,8 @@ export class PantheonLobby {
               ? '#ffe57f'
               : readyState === 'task_met'
               ? '#ffd15c'
+              : godId === 'petalia'
+              ? '#ff70a6'
               : godId === 'alchemion'
               ? '#9e52ff'
               : '#8ea0b8';
@@ -2705,9 +2758,15 @@ export class PantheonLobby {
         }
         if (pm.bodyGroup) {
           const fly = PETS_DATA[pEntry.id]?.flying;
+          const isBichito = pEntry.id === 'bichito';
           const hopY = inspecting ? Math.sin(inspectU * Math.PI) * 0.56 : 0;
+          const idleBichitoHop = isBichito ? Math.pow(Math.max(0, Math.sin(t * 2.4 + pEntry.phase)), 8) * 0.22 : 0;
           pm.bodyGroup.position.y =
-            (fly ? 0.24 + Math.sin(t * 3.8 + pEntry.phase) * 0.11 : Math.sin(t * 2.6 + pEntry.phase) * 0.04) + hopY;
+            (fly
+              ? 0.24 + Math.sin(t * 3.8 + pEntry.phase) * 0.11
+              : isBichito
+              ? idleBichitoHop
+              : Math.sin(t * 2.6 + pEntry.phase) * 0.04) + hopY;
         }
         if (pm.wingL && pm.wingR) {
           const fl = Math.sin(t * (inspecting ? 20 : 9.5) + pEntry.phase) * (inspecting ? 0.72 : 0.48);
@@ -2716,6 +2775,20 @@ export class PantheonLobby {
         }
         if (pm.tailPivot) {
           pm.tailPivot.rotation.y = Math.sin(t * (inspecting ? 22 : 6.5) + pEntry.phase) * (inspecting ? 0.85 : 0.5);
+        }
+        if (pm.antennaL && pm.antennaR) {
+          const aF = inspecting ? 18 : 4.8;
+          pm.antennaL.rotation.x = Math.sin(t * aF + pEntry.phase) * (inspecting ? 0.34 : 0.16);
+          pm.antennaL.rotation.z = Math.cos(t * (aF * 0.78) + pEntry.phase) * 0.12;
+          pm.antennaR.rotation.x = Math.cos(t * (aF * 0.92) + pEntry.phase + 0.8) * (inspecting ? 0.34 : 0.16);
+          pm.antennaR.rotation.z = -Math.sin(t * (aF * 0.72) + pEntry.phase + 0.5) * 0.12;
+        }
+        if (pm.legSetA && pm.legSetB) {
+          const lw = inspecting ? Math.sin(t * 24) * 0.34 : Math.sin(t * 4.2 + pEntry.phase) * 0.09;
+          pm.legSetA.rotation.x = lw * 0.55;
+          pm.legSetA.position.y = Math.max(0, lw) * 0.14;
+          pm.legSetB.rotation.x = -lw * 0.55;
+          pm.legSetB.position.y = Math.max(0, -lw) * 0.14;
         }
         if (pm.treeHalo) pm.treeHalo.rotation.z = t * (inspecting ? 3.2 : 1.8);
       }
@@ -2963,6 +3036,11 @@ export class PantheonLobby {
         }
         if (entry.model.ascendedHalo) {
           entry.model.ascendedHalo.rotation.z = t * 1.4;
+        }
+        if (entry.model.fairyWingL && entry.model.fairyWingR) {
+          const wf = Math.sin(t * (entry.greetTimer > 0 ? 15.0 : 5.2) + entry.phase) * (entry.greetTimer > 0 ? 0.36 : 0.18);
+          entry.model.fairyWingL.rotation.y = 0.24 + wf;
+          entry.model.fairyWingR.rotation.y = -0.24 - wf;
         }
         if (entry.model.runeOrbGroup) {
           entry.model.runeOrbGroup.rotation.y = t * 2.2;

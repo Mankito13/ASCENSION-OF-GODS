@@ -1686,6 +1686,7 @@ export class ScreenManager {
       enteredTier4 = false,
       newlyUnlockedTier4 = false,
       newlyUnlockedAlchemion = false,
+      newlyUnlockedPetalia = false,
       newlyUnlockedTorment = 0,
       newlyUnlockedGallery = false,
       newlyUnlockedPetGarden = false,
@@ -1802,6 +1803,14 @@ export class ScreenManager {
           en
             ? `⚗️ <strong>CRUCIBLE FEAT COMPLETED!</strong> — You can now awaken <strong>ALCHEMION</strong> in the Pantheon Hall (<strong>◈ ${aCost}</strong>).`
             : `⚗️ <strong>¡HAZAÑA DEL CRISOL COMPLETADA!</strong> — Ya puedes despertar a <strong>ALCHEMION</strong> en el Salón del Panteón (<strong>◈ ${aCost}</strong>).`
+        );
+      }
+      if (newlyUnlockedPetalia && !listedGodIds.has('petalia')) {
+        const pCost = this.game.save.getGodUnlockStatus('petalia').cost;
+        unlockMsgs.push(
+          en
+            ? `🌸 <strong>CELESTIAL BLOOM FEAT COMPLETED!</strong> — Visit the Pet Garden to awaken <strong>PETALIA</strong> (<strong>◈ ${pCost}</strong>).`
+            : `🌸 <strong>¡HAZAÑA DE LA FLOR CELESTIAL COMPLETADA!</strong> — Visita el Jardín de Mascotas para despertar a <strong>PETALIA</strong> (<strong>◈ ${pCost}</strong>).`
         );
       }
       if (newlyUnlockedGallery) {
@@ -1991,15 +2000,18 @@ export class ScreenManager {
       this.game.lobby.syncAllGods(save, isRoaming ? this.game.player.godId : null);
     }
 
-    // Build Panoramic 10-God Roster Tabs (locked Gods ready to awaken glow with ⚡!)
+    // Build Panoramic Pantheon Roster Tabs (hidden garden Goddesses like Petalia stay secret until unlocked!)
     const tabsEl = document.getElementById('lobby-god-tabs');
     if (tabsEl && !isRoaming) {
       tabsEl.innerHTML = '';
       const lvPrefix = en ? 'L' : 'N';
       for (const id of GOD_IDS) {
         const god = GODS_DATA[id];
+        const spot = LOBBY_GOD_SPOTS[id];
         const prog = save.getGodProgress(id);
         const unlocked = save.isGodUnlocked(id);
+        // Secret Goddess (Petalia) stays hidden in the Pet Garden until unlocked — once awakened she joins the Pantheon roster!
+        if (spot?.hiddenInGarden && !unlocked) continue;
         const isArmedTrial = !unlocked && this.game.lobbyTrialGodId === id;
         const canBuyNow = !unlocked && save.canUnlockGod(id);
         const btn = document.createElement('button');
@@ -2764,18 +2776,21 @@ export class ScreenManager {
       }
     }
 
-    // 4 Pet Selector Tabs
+    // 5 Pet Selector Tabs (4 Base Pets + Bichito)
     const tabsEl = document.getElementById('pet-garden-tabs');
     if (tabsEl) {
       tabsEl.innerHTML = '';
       for (const pid of PET_IDS) {
         const def = locPet(pid);
         const prog = save.getPetProgress(pid);
+        const reqMet = save.isPetRequirementMet ? save.isPetRequirementMet(pid) : true;
         const isEq = equippedId === pid;
         const btn = document.createElement('button');
         btn.className = `pet-tab-btn ${pid === this.selectedPetTabId ? 'active' : ''} ${isEq ? 'equipped' : ''}`;
         const sub = !prog.unlocked
-          ? `🔒 ◈${PET_UNLOCK_COST}`
+          ? !reqMet
+            ? `🔒 🌸 Petalia`
+            : `🔒 ◈${PET_UNLOCK_COST}`
           : isEq
           ? `✓ ${en ? 'Active' : 'Activa'} · ${t('common.lvShort', { lv: prog.level })}`
           : `${t('common.lvShort', { lv: prog.level })}/5${prog.treeAwakened ? ' 🌳' : ''}`;
@@ -2797,6 +2812,7 @@ export class ScreenManager {
     const petId = this.selectedPetTabId;
     const def = locPet(petId);
     const prog = save.getPetProgress(petId);
+    const reqMet = save.isPetRequirementMet ? save.isPetRequirementMet(petId) : true;
     const st = getPetStatsAtLevel(petId, prog.level, prog.treeAwakened);
     const isEquipped = equippedId === petId;
 
@@ -2806,7 +2822,13 @@ export class ScreenManager {
 
     const badge = document.getElementById('pet-detail-badge');
     if (!prog.unlocked) {
-      badge.textContent = en ? '🔒 Stone Statue' : '🔒 Estatua de Piedra';
+      badge.textContent = !reqMet
+        ? en
+          ? '🌸 Requires Petalia'
+          : '🌸 Requiere a Petalia'
+        : en
+        ? '🔒 Stone Statue'
+        : '🔒 Estatua de Piedra';
       badge.className = 'forger-status-pill';
     } else if (prog.treeAwakened) {
       badge.textContent = en ? '🌳★ Lv.5 · Tree Awakened' : '🌳★ Nv.5 · Árbol Despertado';
@@ -2826,6 +2848,8 @@ export class ScreenManager {
         ? { lbl: t('modals.petStatMagnet'), val: `${st.pickupRadius.toFixed(1)}m · +${st.manaOnHit}✦` }
         : petId === 'chelonio'
         ? { lbl: t('modals.petStatBlock'), val: `${st.blockCooldown.toFixed(1)}s` }
+        : petId === 'bichito'
+        ? { lbl: en ? 'Pollen Area' : 'Área Polen', val: `${(st.pollenRadius || 3.4).toFixed(1)}m` }
         : { lbl: t('modals.petStatKb'), val: `${st.knockback.toFixed(1)}m` };
 
     document.getElementById('pet-detail-stats').innerHTML = `
@@ -2856,7 +2880,12 @@ export class ScreenManager {
     }
 
     const treeHint = document.getElementById('pet-tree-hint');
-    if (prog.unlocked && prog.level >= PET_MAX_LEVEL && !prog.treeAwakened) {
+    if (!prog.unlocked && !reqMet) {
+      treeHint.textContent = en
+        ? `🌸 Awaken PETALIA in the Pet Garden first to unlock Bichito for purchase (◈ ${PET_UNLOCK_COST}).`
+        : `🌸 Despierta primero a PETALIA en el Jardín de Mascotas para poder adquirir a Bichito (◈ ${PET_UNLOCK_COST}).`;
+      treeHint.classList.remove('hidden');
+    } else if (prog.unlocked && prog.level >= PET_MAX_LEVEL && !prog.treeAwakened) {
       treeHint.textContent = en
         ? `🌳 Visit the Sacred Tree in the center of the Garden to awaken "${def.treeAbilityName}" (◈ ${PET_TREE_AWAKEN_COST}).`
         : `🌳 Visita el Árbol Sagrado en el centro del Jardín para despertar «${def.treeAbilityName}» (◈ ${PET_TREE_AWAKEN_COST}).`;

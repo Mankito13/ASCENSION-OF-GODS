@@ -83,6 +83,14 @@ export const PORTAL_THEMES = {
     hexPrimary: 0x3ef0be,
     hexSecondary: 0xc77dff,
   },
+  celestial_bloom: {
+    icon: '🌸',
+    primary: '#ff70a6',
+    secondary: '#f5c85b',
+    glow: 'rgba(255, 112, 166, 0.68)',
+    hexPrimary: 0xff70a6,
+    hexSecondary: 0xf5c85b,
+  },
 
   // Special Portal Variants
   tower: {
@@ -100,6 +108,14 @@ export const PORTAL_THEMES = {
     glow: 'rgba(62, 240, 190, 0.65)',
     hexPrimary: 0x3ef0be,
     hexSecondary: 0xc77dff,
+  },
+  bloom_tier4: {
+    icon: '🌸',
+    primary: '#ff70a6',
+    secondary: '#f5c85b',
+    glow: 'rgba(255, 112, 166, 0.68)',
+    hexPrimary: 0xff70a6,
+    hexSecondary: 0xf5c85b,
   },
   victory: {
     icon: '👑',
@@ -129,6 +145,7 @@ export const PORTAL_THEMES = {
 
 export function getPortalTheme(variant = 'default', destBiomeId = null) {
   if (variant === 'victory') return PORTAL_THEMES.victory;
+  if (variant === 'bloom_tier4') return PORTAL_THEMES.bloom_tier4;
   if (variant === 'tier4') return PORTAL_THEMES.tier4;
   if (variant === 'tutorial') return PORTAL_THEMES.tutorial;
   if (variant === 'tower') {

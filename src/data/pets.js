@@ -11,7 +11,8 @@ export const PET_UPGRADE_COSTS = {
 };
 export const PET_TREE_AWAKEN_COST = 600;
 
-export const PET_IDS = ['pyrophoenix', 'aureowl', 'chelonio', 'cerberito'];
+export const BASE_PET_IDS = ['pyrophoenix', 'aureowl', 'chelonio', 'cerberito'];
+export const PET_IDS = ['pyrophoenix', 'aureowl', 'chelonio', 'cerberito', 'bichito'];
 
 export const PETS_DATA = {
   pyrophoenix: {
@@ -143,6 +144,40 @@ export const PETS_DATA = {
       appliesElement: [false, false, false, true, true],
     },
   },
+
+  bichito: {
+    id: 'bichito',
+    name: 'BICHITO',
+    title: 'Escarabajo Iridiscente',
+    icon: '🪲',
+    role: 'Soporte Floral · Polen y Escudo',
+    element: 'poison',
+    color: '#e83f8c',
+    hex: 0xe83f8c,
+    boltHex: 0xf6c26c,
+    flying: false,
+    requiresGod: 'petalia',
+    restIcon: '💎',
+    restFormName: 'Capullo Prismático',
+    restFormDesc: 'Al quedarse sin fuerzas se repliega en un Capullo Prismático iridiscente hasta la siguiente sala.',
+    attackName: 'Salto de Polen',
+    attackDesc: 'Da un brinquito veloz y libera un pulso de polen iridiscente que daña y ralentiza enemigos cercanos.',
+    lv4Desc: 'Nv.4+: El polen aplica ☠️ Veneno floral (3.2s) y restaura +6 ✦ Maná al Dios.',
+    passiveSummary: 'Su brillo prismático acelera periódicamente el Escudo y el Maná del Dios.',
+    treeAbilityName: 'Floración Iridiscente',
+    treeAbilityDesc:
+      'Al cerrarse en Capullo Prismático, detona una onda floral (4.8m, 42 daño) que ralentiza y envenena enemigos, además de restaurar +1 ❤️ Vida y +2 🛡️ Escudo al Dios.',
+    quote: '«Seis patitas inquietas, un caparazón arcoíris y el corazón más valiente del jardín.»',
+    levels: {
+      hp: [4, 4, 5, 5, 6],
+      damage: [11, 14, 17, 20, 24],
+      cooldown: [5.4, 5.0, 4.6, 4.2, 3.7],
+      range: [6.4, 7.0, 7.6, 8.2, 8.8],
+      pollenRadius: [2.2, 2.45, 2.7, 2.95, 3.25],
+      manaOnHit: [0, 0, 0, 6, 9],
+      appliesElement: [false, false, false, true, true],
+    },
+  },
 };
 
 export function getPetStatsAtLevel(petId, level = 1, treeAwakened = false) {
@@ -159,6 +194,7 @@ export function getPetStatsAtLevel(petId, level = 1, treeAwakened = false) {
     hex: def.hex,
     boltHex: def.boltHex,
     flying: def.flying,
+    requiresGod: def.requiresGod || null,
     level: idx + 1,
     treeAwakened: Boolean(treeAwakened),
     hp: lv.hp[idx],
@@ -166,6 +202,7 @@ export function getPetStatsAtLevel(petId, level = 1, treeAwakened = false) {
     cooldown: lv.cooldown[idx],
     range: lv.range[idx],
     blastRadius: lv.blastRadius ? lv.blastRadius[idx] : 0,
+    pollenRadius: lv.pollenRadius ? lv.pollenRadius[idx] : 0,
     pickupRadius: lv.pickupRadius ? lv.pickupRadius[idx] : 0,
     manaOnHit: lv.manaOnHit ? lv.manaOnHit[idx] : 0,
     knockback: lv.knockback ? lv.knockback[idx] : 0,

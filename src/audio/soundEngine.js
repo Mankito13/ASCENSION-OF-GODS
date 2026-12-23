@@ -368,6 +368,37 @@ export class SoundEngine {
     this._playNoise(0.22, 3200, 'bandpass', 0.28);
   }
 
+  playBowDraw(fullReady = false) {
+    if (fullReady) {
+      // Crisp crystalline glint when bow hits full charged tension!
+      this._playTone(880, 1320, 0.11, 'sine', 0.16);
+      this._playTone(1320, 1760, 0.14, 'triangle', 0.13, 0.03);
+    } else {
+      // Subtle taut bowstring creak on draw start
+      this._playTone(190, 310, 0.14, 'triangle', 0.12);
+      this._playNoise(0.08, 1200, 'bandpass', 0.08);
+    }
+  }
+
+  playBowRelease(charged = false) {
+    if (charged) {
+      // Resonant twang + whistling piercing arrow whoosh!
+      this._playTone(540, 195, 0.16, 'triangle', 0.26);
+      this._playTone(1120, 620, 0.14, 'sine', 0.18, 0.02);
+      this._playNoise(0.16, 2800, 'highpass', 0.22);
+    } else {
+      // Agile quick-tap bow twang
+      this._playTone(460, 220, 0.10, 'triangle', 0.19);
+      this._playNoise(0.09, 2200, 'highpass', 0.14);
+    }
+  }
+
+  playElectricDischarge() {
+    this._playTone(1680, 310, 0.26, 'sawtooth', 0.28);
+    this._playTone(940, 180, 0.22, 'square', 0.16, 0.02);
+    this._playNoise(0.24, 3600, 'bandpass', 0.30);
+  }
+
   playThunderStrike(isBig = false) {
     this._playTone(isBig ? 1580 : 1240, 210, isBig ? 0.22 : 0.16, 'sawtooth', isBig ? 0.28 : 0.22);
     this._playNoise(isBig ? 0.34 : 0.22, isBig ? 2400 : 2800, 'bandpass', isBig ? 0.34 : 0.26);
@@ -403,18 +434,20 @@ export class SoundEngine {
     const isVictory = variant === 'victory';
     const isTower = variant === 'tower';
     const isTier4 = variant === 'tier4';
+    const isBloom = variant === 'bloom_tier4';
 
-    const baseStart = isTower ? 130 : isTier4 ? 175 : isVictory ? 240 : 195;
-    const baseEnd = isTower ? 580 : isTier4 ? 860 : isVictory ? 1046 : 760;
+    const baseStart = isTower ? 130 : isBloom ? 260 : isTier4 ? 175 : isVictory ? 240 : 195;
+    const baseEnd = isTower ? 580 : isBloom ? 1046 : isTier4 ? 860 : isVictory ? 1046 : 760;
 
     // Ascending ethereal vortex sweep
     this._playTone(baseStart, baseEnd, 0.44, 'triangle', 0.22, 0);
     this._playTone(baseStart * 1.5, baseEnd * 1.48, 0.40, 'sine', 0.16, 0.04);
     this._playNoise(0.42, isTower ? 900 : 1850, 'bandpass', 0.22, 0);
 
-    if (isVictory) {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        this._playTone(f, f * 1.01, 0.36, 'sine', 0.15, 0.06 + i * 0.065);
+    if (isVictory || isBloom) {
+      const notes = isBloom ? [349.23, 440, 523.25, 659.25, 783.99] : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, i) => {
+        this._playTone(f, f * 1.01, 0.36, 'sine', 0.15, 0.05 + i * 0.06);
       });
     } else if (isTier4) {
       this._playTone(311.13, 932.33, 0.38, 'sawtooth', 0.11, 0.05);
@@ -426,6 +459,7 @@ export class SoundEngine {
     if (!this.ensureContext() || this.muted) return;
     const isTower = variant === 'tower';
     const isTier4 = variant === 'tier4';
+    const isBloom = variant === 'bloom_tier4';
     const isVictory = variant === 'victory';
 
     // Deep arrival shockwave thud + shimmering chime chord
@@ -434,6 +468,8 @@ export class SoundEngine {
 
     const chime = isVictory
       ? [587.33, 739.99, 880, 1174.66]
+      : isBloom
+      ? [349.23, 440, 659.25, 880]
       : isTier4
       ? [392, 554.37, 739.99, 1108.73]
       : isTower

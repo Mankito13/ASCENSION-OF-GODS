@@ -306,6 +306,32 @@ export const TRAP_DEFS = {
     solid: false,
     radius: 0.96,
   },
+  poison_mud_pool: {
+    id: 'poison_mud_pool',
+    label: 'Pozo Fangoso Venenoso',
+    persistsAfterClear: true,
+    destructible: false,
+    solid: false,
+    radius: 1.48,
+  },
+  electric_discharge_tower: {
+    id: 'electric_discharge_tower',
+    label: 'Torre de Descarga Dirigida',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.68,
+    baseHp: 108,
+  },
+  electric_field_tower: {
+    id: 'electric_field_tower',
+    label: 'Torre de Campo Eléctrico',
+    persistsAfterClear: false,
+    destructible: true,
+    solid: true,
+    radius: 0.68,
+    baseHp: 112,
+  },
 };
 
 const DIR_ANGLES = {
@@ -1704,6 +1730,225 @@ function buildShurikenSealMesh() {
   return { root, baseMesh, rotor, crossGroup, aimMat };
 }
 
+function buildPoisonMudPoolMesh() {
+  const root = new THREE.Group();
+
+  // Irregular oval poisonous mud pool: rose-earth rim (#E77C9F), deep purple/wine mud (#4A1942 / #762B55) & toxic green patches
+  const poolGeo = cachedGeometry('trap_poison_mud_pool_v1', () =>
+    mergeParts([
+      // Irregular stepped rose-earth rim lobes
+      { g: PRIM.cyl(10), c: 0xe77c9f, p: [0, 0.045, 0], s: [3.12, 0.09, 2.58] },
+      { g: PRIM.cyl(8), c: 0xd96b8f, p: [0.58, 0.045, 0.34], s: [1.56, 0.085, 1.32] },
+      { g: PRIM.cyl(8), c: 0xd96b8f, p: [-0.62, 0.045, -0.32], s: [1.46, 0.085, 1.24] },
+      // Deep wine & dark purple mud interior
+      { g: PRIM.cyl(10), c: 0x762b55, p: [0, 0.075, 0], s: [2.72, 0.06, 2.22] },
+      { g: PRIM.cyl(9), c: 0x4a1942, p: [-0.14, 0.09, 0.06], s: [2.22, 0.05, 1.78] },
+      { g: PRIM.cyl(8), c: 0x4a1942, p: [0.50, 0.085, 0.28], s: [1.18, 0.05, 0.96] },
+      // Toxic green liquid patches
+      { g: PRIM.cyl(7), c: 0x5ef068, p: [-0.46, 0.108, 0.22], s: [0.64, 0.03, 0.48] },
+      { g: PRIM.cyl(7), c: 0x7bff6e, p: [0.42, 0.108, -0.24], s: [0.56, 0.03, 0.44] },
+      { g: PRIM.cyl(6), c: 0x45d457, p: [0.12, 0.108, 0.36], s: [0.44, 0.03, 0.36] },
+    ])
+  );
+  const baseMesh = addOutline(new THREE.Mesh(poolGeo, createVertexToonMat()), 0.038, INK_HEX);
+  baseMesh.receiveShadow = true;
+
+  // Animated rising toxic bubbles & green vapor wisps
+  const bubbles = [];
+  const bubbleMat = new THREE.MeshBasicMaterial({ color: 0x7bff6e, transparent: true, opacity: 0.88 });
+  const bubbleSpots = [
+    [-0.55, 0.24],
+    [0.44, -0.22],
+    [0.10, 0.38],
+    [-0.18, -0.38],
+    [0.64, 0.24],
+    [-0.72, -0.18],
+  ];
+  for (let i = 0; i < bubbleSpots.length; i++) {
+    const [bx, bz] = bubbleSpots[i];
+    const b = new THREE.Mesh(PRIM.ico0(), bubbleMat);
+    b.position.set(bx, 0.16, bz);
+    b.scale.setScalar(0.16);
+    root.add(b);
+    bubbles.push({ mesh: b, bx, bz, phase: i * 1.15 });
+  }
+
+  const vapors = [];
+  const vaporMat = new THREE.MeshBasicMaterial({
+    color: 0x62f778,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  for (let i = 0; i < 4; i++) {
+    const v = new THREE.Mesh(PRIM.dodeca(), vaporMat);
+    const vx = (i - 1.5) * 0.44;
+    const vz = (i % 2 === 0 ? 1 : -1) * 0.26;
+    v.position.set(vx, 0.35 + i * 0.14, vz);
+    v.scale.setScalar(0.24);
+    root.add(v);
+    vapors.push({ mesh: v, vx, vz, phase: i * 1.55 });
+  }
+
+  root.add(baseMesh);
+  return { root, baseMesh, bubbles, vapors, vaporMat };
+}
+
+function buildElectricDischargeTowerMesh() {
+  const root = new THREE.Group();
+
+  // Violet stone & wine-gold pedestal spire (Option 1: Directed Electric Discharge Tower)
+  const bodyGeo = cachedGeometry('trap_electric_discharge_body_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8, 0.62, 0.74), c: 0x762b55, p: [0, 0.22, 0], s: [1, 0.44, 1] },
+      { g: PRIM.cyl(6, 0.42, 0.56), c: 0x8876b4, p: [0, 0.96, 0], s: [1, 1.12, 1] },
+      { g: PRIM.torus(8, 0.08), c: 0xf5c85b, p: [0, 0.56, 0], r: [Math.PI / 2, 0, 0], s: [0.98, 0.98, 0.98] },
+      { g: PRIM.torus(8, 0.08), c: 0xf5c85b, p: [0, 1.48, 0], r: [Math.PI / 2, 0, 0], s: [0.84, 0.84, 0.84] },
+      { g: PRIM.cone(4), c: 0xf5c85b, p: [-0.46, 1.56, 0], r: [0, 0, 0.35], s: [0.16, 0.42, 0.16] },
+      { g: PRIM.cone(4), c: 0xf5c85b, p: [0.46, 1.56, 0], r: [0, 0, -0.35], s: [0.16, 0.42, 0.16] },
+      { g: PRIM.cone(4), c: 0xf5c85b, p: [0, 1.56, -0.46], r: [-0.35, 0, 0], s: [0.16, 0.42, 0.16] },
+      { g: PRIM.cone(4), c: 0xf5c85b, p: [0, 1.56, 0.46], r: [0.35, 0, 0], s: [0.16, 0.42, 0.16] },
+    ])
+  );
+  const body = addOutline(new THREE.Mesh(bodyGeo, createVertexToonMat()), 0.044, INK_HEX);
+  body.castShadow = true;
+  body.receiveShadow = true;
+
+  // Growing fuchsia-violet crystal perched atop the spire
+  const crystalMat = new THREE.MeshToonMaterial({
+    color: 0xe83f9b,
+    emissive: 0xc83e83,
+    emissiveIntensity: 0.45,
+    flatShading: true,
+  });
+  const crystal = addOutline(new THREE.Mesh(PRIM.octa(), crystalMat), 0.036, INK_HEX);
+  crystal.position.y = 2.02;
+  crystal.scale.set(0.56, 0.82, 0.56);
+
+  // Directed telegraph line & lightning discharge beam (pivoted around Y toward player!)
+  const beamPivot = new THREE.Group();
+  beamPivot.position.y = 0.24;
+  const lineMat = new THREE.MeshBasicMaterial({
+    color: 0xff66c4,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const aimLine = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 0.18), lineMat);
+  aimLine.rotation.x = -Math.PI / 2;
+  aimLine.position.x = 5.5;
+  beamPivot.add(aimLine);
+
+  const boltMat = new THREE.MeshBasicMaterial({
+    color: 0xf08cff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const boltBeam = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 0.54), boltMat);
+  boltBeam.rotation.x = -Math.PI / 2;
+  boltBeam.position.set(5.5, 0.65, 0);
+  beamPivot.add(boltBeam);
+
+  const boltCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const boltCore = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 0.22), boltCoreMat);
+  boltCore.rotation.x = -Math.PI / 2;
+  boltCore.position.set(5.5, 0.68, 0);
+  beamPivot.add(boltCore);
+
+  const { hpBg, hpFill } = createTrapHpBar(2.85);
+  root.add(body, crystal, beamPivot, hpBg);
+  return { root, body, crystal, crystalMat, beamPivot, aimLine, lineMat, boltBeam, boltMat, boltCore, boltCoreMat, hpBg, hpFill };
+}
+
+function buildElectricFieldTowerMesh() {
+  const root = new THREE.Group();
+
+  // Ornate floral-violet Tesla obelisk (Option 2: Area Electric Field Tower)
+  const bodyGeo = cachedGeometry('trap_electric_field_body_v1', () =>
+    mergeParts([
+      { g: PRIM.cyl(8, 0.64, 0.78), c: 0x5c2345, p: [0, 0.22, 0], s: [1, 0.44, 1] },
+      { g: PRIM.cyl(8, 0.44, 0.56), c: 0x8876b4, p: [0, 0.88, 0], s: [1, 0.96, 1] },
+      { g: PRIM.torus(10, 0.085), c: 0xf5c85b, p: [0, 0.72, 0], r: [Math.PI / 2, 0, 0], s: [1.06, 1.06, 1.06] },
+      { g: PRIM.torus(10, 0.08), c: 0xf5c85b, p: [0, 1.24, 0], r: [Math.PI / 2, 0, 0], s: [0.94, 0.94, 0.94] },
+      { g: PRIM.cyl(6, 0.34, 0.42), c: 0xc83e83, p: [0, 1.44, 0], s: [1, 0.26, 1] },
+    ])
+  );
+  const body = addOutline(new THREE.Mesh(bodyGeo, createVertexToonMat()), 0.044, INK_HEX);
+  body.castShadow = true;
+  body.receiveShadow = true;
+
+  // Pulsing top crystal
+  const crystalMat = new THREE.MeshToonMaterial({
+    color: 0xff6bd6,
+    emissive: 0xb048ff,
+    emissiveIntensity: 0.5,
+    flatShading: true,
+  });
+  const crystal = addOutline(new THREE.Mesh(PRIM.dodeca(), crystalMat), 0.036, INK_HEX);
+  crystal.position.y = 1.94;
+  crystal.scale.setScalar(0.58);
+
+  // Bright pink electric boundary ring + violet energy lines across the floor (radius 3.1m)
+  const fieldRadius = 3.1;
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xff5ec4,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const fieldRing = new THREE.Mesh(new THREE.RingGeometry(fieldRadius - 0.16, fieldRadius, 28), ringMat);
+  fieldRing.rotation.x = -Math.PI / 2;
+  fieldRing.position.y = 0.11;
+
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: 0x9b51e0,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const fieldFill = new THREE.Mesh(new THREE.CircleGeometry(fieldRadius - 0.12, 24), fillMat);
+  fieldFill.rotation.x = -Math.PI / 2;
+  fieldFill.position.y = 0.09;
+
+  // Violet ground energy spokes spinning inside the active circle
+  const spokesGroup = new THREE.Group();
+  spokesGroup.position.y = 0.12;
+  const spokeMat = new THREE.MeshBasicMaterial({
+    color: 0xd07cff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  for (let i = 0; i < 3; i++) {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(fieldRadius * 1.92, 0.13), spokeMat);
+    bar.rotation.x = -Math.PI / 2;
+    bar.rotation.z = (i * Math.PI) / 3;
+    spokesGroup.add(bar);
+  }
+
+  const { hpBg, hpFill } = createTrapHpBar(2.8);
+  root.add(body, crystal, fieldRing, fieldFill, spokesGroup, hpBg);
+  return { root, body, crystal, crystalMat, fieldRing, ringMat, fieldFill, fillMat, spokesGroup, spokeMat, fieldRadius, hpBg, hpFill };
+}
+
 // ==================== TRAP MANAGER ====================
 
 export class TrapManager {
@@ -2058,6 +2303,9 @@ export class TrapManager {
     else if (spec.type === 'shuriken_seal') parts = buildShurikenSealMesh();
     else if (spec.type === 'rune_catalyst_pillar') parts = buildRuneCatalystPillarMesh();
     else if (spec.type === 'elemental_flux_rift') parts = buildElementalFluxRiftMesh();
+    else if (spec.type === 'poison_mud_pool') parts = buildPoisonMudPoolMesh();
+    else if (spec.type === 'electric_discharge_tower') parts = buildElectricDischargeTowerMesh();
+    else if (spec.type === 'electric_field_tower') parts = buildElectricFieldTowerMesh();
     else return null;
 
     trap.parts = parts;
@@ -2732,6 +2980,15 @@ export class TrapManager {
           break;
         case 'elemental_flux_rift':
           this._updateElementalFluxRift(tr, dt, time, player, targets, game);
+          break;
+        case 'poison_mud_pool':
+          this._updatePoisonMudPool(tr, dt, time, player, targets, game);
+          break;
+        case 'electric_discharge_tower':
+          this._updateElectricDischargeTower(tr, dt, time, player, targets, dungeon, game);
+          break;
+        case 'electric_field_tower':
+          this._updateElectricFieldTower(tr, dt, time, player, targets, game);
           break;
       }
     }
@@ -4201,6 +4458,283 @@ export class TrapManager {
         tr.crossDiag = !tr.crossDiag;
         tr.state = 'idle';
         tr.timer = 1.95;
+      }
+    }
+  }
+
+  /**
+   * Tier 4B (Islas de la Flor Celestial) — Pozo Fangoso Venenoso:
+   * Irregular dark-purple & wine-red mud pool with toxic green bubbling patches and animated vapors.
+   * Entering poisons the player (and enemies) with lingering damage-over-time after leaving!
+   */
+  _updatePoisonMudPool(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    if (p.bubbles) {
+      for (const b of p.bubbles) {
+        const cyc = (time * 1.45 + b.phase) % 1;
+        const sc = 0.08 + Math.sin(cyc * Math.PI) * 0.16;
+        b.mesh.scale.setScalar(sc);
+        b.mesh.position.y = 0.12 + cyc * 0.22;
+      }
+    }
+    if (p.vapors) {
+      for (const v of p.vapors) {
+        const cyc = (time * 0.72 + v.phase) % 1;
+        v.mesh.position.y = 0.22 + cyc * 0.85;
+        v.mesh.position.x = v.vx + Math.sin(time * 2.1 + v.phase) * 0.14;
+        v.mesh.scale.setScalar(0.16 + Math.sin(cyc * Math.PI) * 0.22);
+        v.mesh.rotation.y += dt * 1.4;
+      }
+    }
+    if (p.vaporMat) {
+      p.vaporMat.opacity = 0.28 + Math.sin(time * 3.0 + tr.phase) * 0.12;
+    }
+
+    // Irregular oval collision check (rx = 1.48, rz = 1.24)
+    const inPool = (ex, ez, extra = 0) => {
+      const dx = (ex - tr.x) / (1.48 + extra);
+      const dz = (ez - tr.z) / (1.24 + extra);
+      return dx * dx + dz * dz <= 1.0;
+    };
+
+    if (player && player.alive && !player.isAirborne && inPool(player.x, player.z, player.radius * 0.35)) {
+      player.applySlow(0.35);
+      tr.playerCloudExposure += dt;
+      if (tr.playerCloudExposure >= 0.28) {
+        tr.playerCloudExposure = 0;
+        player.applyPoison(5.2, game);
+        if (game.combat) {
+          game.combat.spawnParticles(player.x, 0.55, player.z, 0x5ef068, 5, 2.2, 0.45);
+        }
+      }
+    } else {
+      tr.playerCloudExposure = Math.max(0, tr.playerCloudExposure - dt * 0.5);
+    }
+
+    for (const t of targets) {
+      if (!t.alive || t.def?.floating) continue;
+      if (inPool(t.x, t.z, t.radius * 0.3) && this._canHitEnemyCooldown(tr, t, 1.35)) {
+        if (t.applySlow) t.applySlow(0.9);
+        if (t.applyPoison) t.applyPoison(4.2);
+      }
+    }
+  }
+
+  /**
+   * Tier 4B (Islas de la Flor Celestial) — Opción 1: Torre de Descarga Dirigida:
+   * Detects player in range, illuminates fuchsia crystal, draws a directed telegraph electric line,
+   * and unleashes a pink-violet lightning bolt that deals damage & temporarily paralyzes on hit!
+   */
+  _updateElectricDischargeTower(tr, dt, time, player, targets, dungeon, game) {
+    const p = tr.parts;
+    const detectRange = 10.6;
+    const maxLen = 11.0;
+
+    const raymarchLen = (ang) => {
+      let finalLen = maxLen;
+      const steps = 22;
+      for (let i = 1; i <= steps; i++) {
+        const d = (i / steps) * maxLen;
+        const px = tr.x + Math.cos(ang) * d;
+        const pz = tr.z + Math.sin(ang) * d;
+        if (dungeon.projectileHitsWall(px, pz, 0.16)) {
+          finalLen = d;
+          break;
+        }
+      }
+      return Math.max(0.8, finalLen);
+    };
+
+    const setBeamLen = (len) => {
+      const s = len / 11.0;
+      p.aimLine.scale.x = s;
+      p.aimLine.position.x = len * 0.5;
+      p.boltBeam.scale.x = s;
+      p.boltBeam.position.x = len * 0.5;
+      p.boltCore.scale.x = s;
+      p.boltCore.position.x = len * 0.5;
+    };
+
+    p.crystal.rotation.y += dt * (tr.state === 'windup' ? 11.0 : tr.state === 'active' ? 16.0 : 2.2);
+    p.crystal.position.y = 2.02 + Math.sin(time * 4.2 + tr.phase) * 0.08;
+
+    if (tr.state === 'idle') {
+      p.lineMat.opacity = 0;
+      p.boltMat.opacity = 0;
+      p.boltCoreMat.opacity = 0;
+      p.crystalMat.emissiveIntensity = 0.35 + Math.sin(time * 3.5 + tr.phase) * 0.12;
+      p.crystal.scale.set(0.56, 0.82, 0.56);
+      tr.timer -= dt;
+      if (tr.timer <= 0 && player && player.alive && dist2D(tr.x, tr.z, player.x, player.z) <= detectRange) {
+        tr.state = 'windup';
+        tr.timer = 0.88;
+        tr.angle = angleBetween(tr.x, tr.z, player.x, player.z);
+        tr.hitSet.clear();
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.88);
+      // Track player during the first 65% of charge, then lock line so dodging feels crisp & fair!
+      if (prog < 0.65 && player && player.alive) {
+        tr.angle = angleBetween(tr.x, tr.z, player.x, player.z);
+      }
+      const len = raymarchLen(tr.angle);
+      tr.beamLen = len;
+      setBeamLen(len);
+      p.beamPivot.rotation.y = -tr.angle;
+      p.crystalMat.emissiveIntensity = 0.65 + prog * 1.65;
+      p.crystal.scale.set(0.56 + prog * 0.22, 0.82 + prog * 0.28, 0.56 + prog * 0.22);
+      p.lineMat.opacity = 0.32 + prog * 0.55 + Math.abs(Math.sin(time * 28)) * 0.22;
+      p.boltMat.opacity = 0;
+      p.boltCoreMat.opacity = 0;
+
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 0.28;
+        const endX = tr.x + Math.cos(tr.angle) * len;
+        const endZ = tr.z + Math.sin(tr.angle) * len;
+        if (game.sound.playElectricDischarge) game.sound.playElectricDischarge();
+        else game.sound.playLightning();
+        if (game.combat) {
+          game.combat.spawnParticles(endX, 0.8, endZ, 0xff66c4, 12, 4.8, 0.55);
+          game.combat.spawnShockwave(endX, endZ, 1.5, 0xc83e83, 0.24);
+        }
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      const u = Math.max(0, tr.timer / 0.28);
+      p.lineMat.opacity = 0;
+      p.boltMat.opacity = 0.78 * u + Math.abs(Math.sin(time * 60)) * 0.22;
+      p.boltCoreMat.opacity = 0.95 * u;
+      p.crystalMat.emissiveIntensity = 2.2 * u + 0.4;
+
+      const len = tr.beamLen || 8.0;
+      const endX = tr.x + Math.cos(tr.angle) * len;
+      const endZ = tr.z + Math.sin(tr.angle) * len;
+
+      if (player && player.alive && !tr.hitSet.has('player')) {
+        const d2 = pointToSegmentDistSq(player.x, player.z, tr.x, tr.z, endX, endZ);
+        const hitR = 0.34 + player.radius * 0.75;
+        if (d2 <= hitR * hitR) {
+          tr.hitSet.add('player');
+          const res = player.takeHit(game, true);
+          if (res.type !== 'ignored') {
+            player.applyShock(2, { forceRoot: true, rootDuration: 0.95 }, game);
+            if (game.combat) {
+              game.combat.spawnParticles(player.x, 1.2, player.z, 0xff66c4, 14, 5.2, 0.6);
+            }
+          }
+        }
+      }
+
+      this._hurtClonesOnSegment(tr.x, tr.z, endX, endZ, 0.35, game);
+      for (const t of targets) {
+        if (!t.alive) continue;
+        const d2 = pointToSegmentDistSq(t.x, t.z, tr.x, tr.z, endX, endZ);
+        const hitR = 0.36 + t.radius;
+        if (d2 <= hitR * hitR && this._canHitEnemyCooldown(tr, t, 0.45)) {
+          this._hurtEnemy(t, 28, game, 0xff66c4);
+          if (t.applyShock) t.applyShock(2, { forceRoot: true, rootDuration: 0.95 }, game);
+        }
+      }
+
+      if (tr.timer <= 0) {
+        p.boltMat.opacity = 0;
+        p.boltCoreMat.opacity = 0;
+        tr.state = 'idle';
+        tr.timer = 2.45;
+      }
+    }
+  }
+
+  /**
+   * Tier 4B (Islas de la Flor Celestial) — Opción 2: Torre de Campo Eléctrico:
+   * Periodically activates a bright pink electric ring with violet ground energy lines around its base.
+   * Any player entering the active circle is temporarily paralyzed with crackling pink-violet sparks!
+   */
+  _updateElectricFieldTower(tr, dt, time, player, targets, game) {
+    const p = tr.parts;
+    const fieldR = p.fieldRadius || 3.1;
+
+    p.crystal.rotation.y += dt * (tr.state === 'active' ? 9.5 : tr.state === 'windup' ? 6.2 : 1.8);
+    p.crystal.position.y = 1.94 + Math.sin(time * 4.5 + tr.phase) * 0.08;
+
+    if (tr.state === 'idle') {
+      p.ringMat.opacity = 0;
+      p.fillMat.opacity = 0;
+      p.spokeMat.opacity = 0;
+      p.crystalMat.emissiveIntensity = 0.35 + Math.sin(time * 3.0 + tr.phase) * 0.14;
+      tr.timer -= dt;
+      if (tr.timer <= 0) {
+        tr.state = 'windup';
+        tr.timer = 0.78;
+        tr.hitSet.clear();
+        game.sound.playTrapWarning();
+      }
+    } else if (tr.state === 'windup') {
+      tr.timer -= dt;
+      const prog = 1 - Math.max(0, tr.timer / 0.78);
+      p.ringMat.opacity = 0.25 + prog * 0.45 + Math.abs(Math.sin(time * 24)) * 0.22;
+      p.fillMat.opacity = 0.06 + prog * 0.10;
+      p.spokeMat.opacity = prog * 0.32;
+      p.spokesGroup.rotation.y += dt * 3.2;
+      p.crystalMat.emissiveIntensity = 0.7 + prog * 1.4;
+      if (tr.timer <= 0) {
+        tr.state = 'active';
+        tr.timer = 2.55;
+        tr.sparkTick = 0;
+        if (game.sound.playElectricDischarge) game.sound.playElectricDischarge();
+        else game.sound.playLightning();
+        if (game.combat) {
+          game.combat.spawnShockwave(tr.x, tr.z, fieldR, 0xff5ec4, 0.32);
+        }
+      }
+    } else if (tr.state === 'active') {
+      tr.timer -= dt;
+      p.ringMat.opacity = 0.85 + Math.sin(time * 26) * 0.15;
+      p.fillMat.opacity = 0.18 + Math.sin(time * 18) * 0.06;
+      p.spokeMat.opacity = 0.68 + Math.sin(time * 32) * 0.22;
+      p.spokesGroup.rotation.y += dt * 5.8;
+      p.crystalMat.emissiveIntensity = 1.65 + Math.sin(time * 22) * 0.45;
+
+      // Ambient crackling sparks inside the electric circle
+      tr.sparkTick = (tr.sparkTick || 0) - dt;
+      if (tr.sparkTick <= 0 && game.combat) {
+        tr.sparkTick = 0.24;
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.6 + Math.random() * (fieldR - 0.7);
+        game.combat.spawnParticles(tr.x + Math.cos(a) * r, 0.35, tr.z + Math.sin(a) * r, 0xff6bd6, 4, 2.8, 0.38);
+      }
+
+      // Paralyze & damage player if stepping into the active field (fair 1-hit per cycle)
+      if (player && player.alive && !tr.hitSet.has('player')) {
+        if (dist2D(tr.x, tr.z, player.x, player.z) <= fieldR + player.radius * 0.35) {
+          tr.hitSet.add('player');
+          const res = player.takeHit(game, true);
+          if (res.type !== 'ignored') {
+            player.applyShock(2, { forceRoot: true, rootDuration: 0.95 }, game);
+            if (game.combat) {
+              game.combat.spawnParticles(player.x, 1.2, player.z, 0xd07cff, 12, 4.6, 0.55);
+            }
+          }
+        }
+      }
+
+      for (const t of targets) {
+        if (!t.alive) continue;
+        if (dist2D(tr.x, tr.z, t.x, t.z) <= fieldR + t.radius * 0.35 && this._canHitEnemyCooldown(tr, t, 0.95)) {
+          this._hurtEnemy(t, 20, game, 0xd07cff);
+          if (t.applyShock) t.applyShock(1, { forceRoot: true, rootDuration: 0.8 }, game);
+        }
+      }
+
+      if (tr.timer <= 0) {
+        p.ringMat.opacity = 0;
+        p.fillMat.opacity = 0;
+        p.spokeMat.opacity = 0;
+        tr.state = 'idle';
+        tr.timer = 3.25;
       }
     }
   }

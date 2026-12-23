@@ -438,6 +438,52 @@ export const GODS_DATA = {
       abilityCdDelta: -1.4,
     },
   },
+
+  petalia: {
+    id: 'petalia',
+    name: 'PETALIA',
+    role: 'Arquera de los Pétalos',
+    icon: '🌸',
+    accentColor: '#e83f55',
+    primaryHex: 0xca345f,
+    secondaryHex: 0xe88092,
+    trimHex: 0xf6c26c,
+    auraHex: 0xf07898,
+    levels: [
+      { hp: 5, shield: 5, mana: 175, speed: 7.5, critBonus: 0.08, abilityDmg: 54, seekerCount: 2, seekerDmg: 30, zoneDuration: 4.0, zoneRadius: 2.6, zoneTickDmg: 12, slowDuration: 2.6, abilityCd: 8.2 },
+      { hp: 5, shield: 6, mana: 190, speed: 7.7, critBonus: 0.10, abilityDmg: 62, seekerCount: 2, seekerDmg: 35, zoneDuration: 4.3, zoneRadius: 2.8, zoneTickDmg: 14, slowDuration: 2.8, abilityCd: 7.7 },
+      { hp: 6, shield: 6, mana: 205, speed: 7.9, critBonus: 0.12, abilityDmg: 70, seekerCount: 2, seekerDmg: 40, zoneDuration: 4.6, zoneRadius: 3.0, zoneTickDmg: 17, slowDuration: 3.0, abilityCd: 7.2 },
+      { hp: 6, shield: 7, mana: 225, speed: 8.1, critBonus: 0.14, abilityDmg: 82, seekerCount: 3, seekerDmg: 48, zoneDuration: 5.2, zoneRadius: 3.3, zoneTickDmg: 21, slowDuration: 3.4, abilityCd: 6.4 }, // Lv4 Ability Upgrade!
+      { hp: 7, shield: 7, mana: 245, speed: 8.3, critBonus: 0.16, abilityDmg: 94, seekerCount: 3, seekerDmg: 56, zoneDuration: 5.6, zoneRadius: 3.5, zoneTickDmg: 25, slowDuration: 3.7, abilityCd: 6.0 },
+    ],
+    ability: {
+      name: 'Flecha de Floración',
+      icon: '🌸',
+      manaCost: 34,
+      desc: 'Concentra energía floral en su arco y dispara una gran flecha mágica. Al impactar libera 2 flechas secundarias perseguidoras, ralentiza a los enemigos y deja una zona de flores mágicas que daña durante 4s.',
+      lv4Desc: 'Nv.4: Libera 3 flechas perseguidoras, amplía la zona floral (3.3m · 5.2s) con mayor daño y recarga 6.4s.',
+    },
+    passive: {
+      name: 'Brisa de Pétalos',
+      desc: 'Los disparos cargados de Arco y los impactos de habilidad otorgan +18% velocidad y +10% Crítico durante 2.4s.',
+    },
+    weaponLv5Desc: 'Forja Nv.5 (3 ✦): Arco Flor Celestial +★ carga más rápido, perfora enemigos y al soltar cargado dispara 1 gran flecha solar + 2 flechas secundarias perseguidoras que florecen al impactar.',
+    ascension: {
+      title: 'Emperatriz de la Flor Celestial',
+      desc: 'Forma Suprema: Corona real de pétalos dorados con manto celestial esmeralda, +1 Vida, +2 Escudo, +50 Maná, +7% Crít, libera +1 flecha perseguidora extra (4 total) y zona floral dorada ampliada que restaura +10 ✦ Maná.',
+      abilitySummary: '👑 Forma Suprema: Gran flecha solar-floral que libera 4 flechas perseguidoras + lecho de flores doradas ampliado (4.2m · 6.5s) y +10 ✦ Maná al impactar.',
+      hpBonus: 1,
+      shieldBonus: 2,
+      manaBonus: 50,
+      speedBonus: 0.4,
+      critBonus: 0.07,
+      abilityDmgMult: 1.24,
+      seekerCountBonus: 1,
+      zoneRadiusBonus: 0.7,
+      zoneDurationBonus: 0.9,
+      abilityCdDelta: -1.1,
+    },
+  },
 };
 
 export const GOD_IDS = [
@@ -451,6 +497,7 @@ export const GOD_IDS = [
   'nyxario',
   'alchemion',
   'hefaestion',
+  'petalia',
 ];
 
 export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
@@ -470,6 +517,21 @@ export function getGodStatsAtLevel(godId, level = 1, ascended = false) {
     }
     if (baseStats.abilityDmg !== undefined && asc.abilityDmgMult) {
       baseStats.abilityDmg = Math.round(baseStats.abilityDmg * asc.abilityDmgMult);
+    }
+    if (baseStats.seekerDmg !== undefined && asc.abilityDmgMult) {
+      baseStats.seekerDmg = Math.round(baseStats.seekerDmg * asc.abilityDmgMult);
+    }
+    if (baseStats.seekerCount !== undefined && asc.seekerCountBonus) {
+      baseStats.seekerCount += asc.seekerCountBonus;
+    }
+    if (baseStats.zoneRadius !== undefined && asc.zoneRadiusBonus) {
+      baseStats.zoneRadius = Number((baseStats.zoneRadius + asc.zoneRadiusBonus).toFixed(2));
+    }
+    if (baseStats.zoneDuration !== undefined && asc.zoneDurationBonus) {
+      baseStats.zoneDuration = Number((baseStats.zoneDuration + asc.zoneDurationBonus).toFixed(2));
+    }
+    if (baseStats.zoneTickDmg !== undefined && asc.abilityDmgMult) {
+      baseStats.zoneTickDmg = Math.round(baseStats.zoneTickDmg * asc.abilityDmgMult);
     }
     if (baseStats.runeDmgMult !== undefined && asc.runeDmgMult) {
       baseStats.runeDmgMult = Number((baseStats.runeDmgMult * asc.runeDmgMult).toFixed(2));

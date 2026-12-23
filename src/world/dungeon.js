@@ -373,6 +373,7 @@ export class DungeonRoom {
     this.groundPotions = [];  // { x, z, kind: 'hp'|'mana', mesh, phase }
     this.portal = null;
     this.tier4Portal = null;
+    this.bloomTier4Portal = null;
     this.healShrine = null;
     this.merchantNpc = null;
     this.shopPedestals = [];
@@ -386,6 +387,7 @@ export class DungeonRoom {
     this.playerSpawn = { x: 0, z: 0 };
     this.olympusFlames = [];
     this.olympusClouds = [];
+    this.bloomFloaters = [];
     this.tutorialSigns = [];
     this.tutorialNextArrow = null;
     this.trapManager = new TrapManager(this.group);
@@ -446,8 +448,12 @@ export class DungeonRoom {
         alive: Boolean(this.destructibleStructure.alive),
       };
     }
-    if (this.tier4Portal) {
+    if (this.tier4Portal || this.bloomTier4Portal) {
       this.roomNode.dualPortalsSpawned = true;
+      this.roomNode.dualPortalsConfig = {
+        crucible: Boolean(this.tier4Portal),
+        bloom: Boolean(this.bloomTier4Portal),
+      };
     }
   }
 
@@ -489,6 +495,7 @@ export class DungeonRoom {
     this.groundPotions = [];
     this.portal = null;
     this.tier4Portal = null;
+    this.bloomTier4Portal = null;
     this.healShrine = null;
     this.merchantNpc = null;
     this.shopPedestals = [];
@@ -501,6 +508,7 @@ export class DungeonRoom {
     this.hazardMaterial = null;
     this.olympusFlames = [];
     this.olympusClouds = [];
+    this.bloomFloaters = [];
     this.tutorialSigns = [];
     this.tutorialNextArrow = null;
   }
@@ -838,6 +846,115 @@ export class DungeonRoom {
       });
     }
 
+    // 3c) Bespoke Islas de la Flor Celestial Architecture (golden blossom floor mosaic, magenta flower clusters, magic green foliage & floating sky islets!)
+    if (biome.id === 'celestial_bloom') {
+      const wallTopY = 1.80;
+      const midC = Math.floor(this.cols / 2);
+
+      // Center inlaid golden-rose 6-petal Celestial Flower Mosaic on the pastel pink/coral plaza!
+      const bloomMosaic = new THREE.Group();
+      bloomMosaic.position.set(0, 0.016, 0);
+      const goldM = new THREE.MeshBasicMaterial({ color: 0xf5c85b, transparent: true, opacity: 0.44, depthWrite: false });
+      const roseM = new THREE.MeshBasicMaterial({ color: 0xc83e83, transparent: true, opacity: 0.30, depthWrite: false });
+      const outerR = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.72, 30), goldM);
+      outerR.rotation.x = -Math.PI / 2;
+      const innerR = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.15, 24), goldM);
+      innerR.rotation.x = -Math.PI / 2;
+      bloomMosaic.add(outerR, innerR);
+      const petGeo = new THREE.CircleGeometry(0.68, 6);
+      petGeo.rotateX(-Math.PI / 2);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const pm = new THREE.Mesh(petGeo, roseM);
+        pm.position.set(Math.cos(a) * 1.65, 0.002, Math.sin(a) * 1.65);
+        pm.scale.set(1.2, 1, 0.85);
+        pm.rotation.y = -a;
+        bloomMosaic.add(pm);
+      }
+      this.group.add(bloomMosaic);
+
+      // Decorative magenta/fuchsia flower tufts + magic green leaves + golden lanterns crowning perimeter corners!
+      const makeFlowerCluster = (scale = 1.0) => {
+        const fg = new THREE.Group();
+        const leafMat = createToonMat(0x638c62, 0x3b583a, 0.08);
+        const fMatA = createToonMat(0xc83e83, 0x762b55, 0.16);
+        const fMatB = createToonMat(0xff70a6, 0xc83e83, 0.18);
+        const coreMat = createToonMat(0xf5c85b, 0xd4961a, 0.25);
+        const bush = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.95), leafMat), 0.036, INK_HEX);
+        bush.position.y = 0.16;
+        fg.add(bush);
+        for (let k = 0; k < 3; k++) {
+          const ang = (k / 3) * Math.PI * 2 + 0.4;
+          const fx = Math.cos(ang) * 0.28;
+          const fz = Math.sin(ang) * 0.28;
+          const fy = 0.36 + (k === 0 ? 0.14 : 0.04);
+          const fl = new THREE.Group();
+          for (let p = 0; p < 5; p++) {
+            const pa = (p / 5) * Math.PI * 2;
+            const pet = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.15), k % 2 === 0 ? fMatA : fMatB);
+            pet.position.set(Math.cos(pa) * 0.15, 0, Math.sin(pa) * 0.15);
+            pet.rotation.y = -pa;
+            fl.add(pet);
+          }
+          const fc = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), coreMat);
+          fc.position.y = 0.04;
+          fl.add(fc);
+          fl.position.set(fx, fy, fz);
+          fg.add(fl);
+        }
+        fg.scale.setScalar(scale);
+        return fg;
+      };
+
+      const perimeterClusters = [
+        [0, 0, 1.12],
+        [this.cols - 1, 0, 1.12],
+        [midC - 3, 0, 0.95],
+        [midC + 3, 0, 0.95],
+        [0, this.rows - 1, 1.05],
+        [this.cols - 1, this.rows - 1, 1.05],
+      ];
+      for (const [fc, fr, sc] of perimeterClusters) {
+        const p = this.gridToWorld(fc, fr);
+        const cl = makeFlowerCluster(sc);
+        cl.position.set(p.x, wallTopY, p.z);
+        this.group.add(cl);
+      }
+
+      // Floating mini pastel-pink & violet sky islets hovering gracefully outside the Celestial Bloom island!
+      const hw = floorW * 0.5;
+      const hh = floorH * 0.5;
+      const isletSpots = [
+        [-hw - 3.8, -1.2, -hh - 1.6, 1.25],
+        [hw + 4.0, -1.0, -hh - 1.4, 1.18],
+        [-hw - 4.6, -1.5, 1.8, 1.32],
+        [hw + 4.6, -1.4, 2.4, 1.28],
+        [-hw - 3.4, -1.3, hh + 2.4, 1.12],
+        [hw + 3.4, -1.3, hh + 2.5, 1.16],
+      ];
+      const isletStoneMat = createToonMat(0x8876b4, 0x5c4a82, 0.08);
+      const isletTopMat = createToonMat(0xf2a6c1, 0xc83e83, 0.12);
+      const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffe485 });
+      isletSpots.forEach(([ix, iy, iz, sc], idx) => {
+        const ig = new THREE.Group();
+        const rock = addOutline(new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.65, 5), isletStoneMat), 0.04, INK_HEX);
+        rock.rotation.x = Math.PI;
+        rock.position.y = -0.82;
+        const cap = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.34, 1.75), isletTopMat), 0.04, INK_HEX);
+        cap.position.y = 0.12;
+        const fl = makeFlowerCluster(0.82);
+        fl.position.y = 0.28;
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), sparkleMat);
+        orb.position.set(0.45, 1.15, -0.2);
+        ig.add(rock, cap, fl, orb);
+        ig.position.set(ix, iy, iz);
+        ig.scale.setScalar(sc);
+        ig.rotation.y = idx * 1.05;
+        this.group.add(ig);
+        this.bloomFloaters.push({ mesh: ig, orb, baseY: iy, phase: idx * 1.1 });
+      });
+    }
+
     // 4) Greedy-merged Recessed Turquoise / Spore / Magma Basins
     const hazardTex = getHazardTexture(biome.id, biome.hazardA, biome.hazardB, biome.hazardHi);
     this.hazardMaterial = new THREE.MeshBasicMaterial({
@@ -989,7 +1106,7 @@ export class DungeonRoom {
     // 9) Level Advance / Graduation Portal (activates once room is cleared!)
     if (roomNode.type === ROOM_TYPES.PORTAL || roomNode.type === ROOM_TYPES.BOSS) {
       if (roomNode.dualPortalsSpawned && this.cleared) {
-        this.spawnDualEndPortals();
+        this.spawnDualEndPortals(roomNode.dualPortalsConfig || { crucible: true, bloom: false });
       } else {
         const pPos = this.gridToWorld(midC, midR - 1);
         const isTutFinish = Boolean(roomNode.tutorialPortalFinish);
@@ -1528,11 +1645,11 @@ export class DungeonRoom {
   }
 
   /**
-   * Replaces the single boss portal in 3-3 with TWO dramatic side-by-side portals once Tier 4 is unlocked:
-   * - Left (-3.4, -2.2): Golden Ascension Portal (normal/hard Victory exit)
-   * - Right (+3.4, -2.2): Unstable Crucible Rift (enter Secret Tier 4 Biome 4-1 -> 4-3!)
+   * Replaces the single boss portal in 3-3 with Victory + unlocked Tier 4 Portal(s):
+   * - If BOTH Crucible & Celestial Bloom are unlocked: 3 portals in a royal arc (Left = Crucible ⚗️, Center = Victory 👑, Right = Celestial Bloom 🌸)!
+   * - If only 1 Tier 4 realm is unlocked: 2 side-by-side portals (Left = Victory 👑, Right = unlocked Tier 4)!
    */
-  spawnDualEndPortals() {
+  spawnDualEndPortals({ crucible = true, bloom = false } = {}) {
     if (this.portal?.mesh) {
       this._disposeGroup(this.portal.mesh);
       this.portal = null;
@@ -1541,33 +1658,64 @@ export class DungeonRoom {
       this._disposeGroup(this.tier4Portal.mesh);
       this.tier4Portal = null;
     }
+    if (this.bloomTier4Portal?.mesh) {
+      this._disposeGroup(this.bloomTier4Portal.mesh);
+      this.bloomTier4Portal = null;
+    }
+
+    const both = Boolean(crucible && bloom);
+    const vicX = both ? 0 : -3.4;
+    const vicZ = both ? -2.7 : -2.2;
 
     const victoryMesh = createPortalMesh('victory');
-    victoryMesh.position.set(-3.4, 0, -2.2);
+    victoryMesh.position.set(vicX, 0, vicZ);
     victoryMesh.visible = true;
     this.group.add(victoryMesh);
     this.portal = {
-      x: -3.4,
-      z: -2.2,
+      x: vicX,
+      z: vicZ,
       kind: 'victory',
       active: true,
       mesh: victoryMesh,
     };
 
-    const tier4Mesh = createPortalMesh('tier4');
-    tier4Mesh.position.set(3.4, 0, -2.2);
-    tier4Mesh.visible = true;
-    this.group.add(tier4Mesh);
-    this.tier4Portal = {
-      x: 3.4,
-      z: -2.2,
-      kind: 'tier4',
-      active: true,
-      mesh: tier4Mesh,
-    };
+    if (crucible) {
+      const cX = both ? -4.3 : 3.4;
+      const cZ = both ? -1.7 : -2.2;
+      const tier4Mesh = createPortalMesh('tier4');
+      tier4Mesh.position.set(cX, 0, cZ);
+      tier4Mesh.visible = true;
+      this.group.add(tier4Mesh);
+      this.tier4Portal = {
+        x: cX,
+        z: cZ,
+        kind: 'tier4',
+        biomeId: 'unstable_crucible',
+        active: true,
+        mesh: tier4Mesh,
+      };
+    }
+
+    if (bloom) {
+      const bX = both ? 4.3 : 3.4;
+      const bZ = both ? -1.7 : -2.2;
+      const bloomMesh = createPortalMesh('bloom_tier4');
+      bloomMesh.position.set(bX, 0, bZ);
+      bloomMesh.visible = true;
+      this.group.add(bloomMesh);
+      this.bloomTier4Portal = {
+        x: bX,
+        z: bZ,
+        kind: 'bloom_tier4',
+        biomeId: 'celestial_bloom',
+        active: true,
+        mesh: bloomMesh,
+      };
+    }
 
     if (this.roomNode) {
       this.roomNode.dualPortalsSpawned = true;
+      this.roomNode.dualPortalsConfig = { crucible: Boolean(crucible), bloom: Boolean(bloom) };
     }
   }
 
@@ -1683,6 +1831,13 @@ export class DungeonRoom {
       cl.mesh.position.y = cl.baseY + Math.sin(time * 0.75 + cl.phase) * 0.24;
       cl.mesh.position.x = cl.baseX + Math.cos(time * 0.42 + cl.phase) * 0.35;
     }
+    for (const bf of this.bloomFloaters) {
+      bf.mesh.position.y = bf.baseY + Math.sin(time * 1.15 + bf.phase) * 0.28;
+      if (bf.orb) {
+        bf.orb.rotation.y += dt * 2.4;
+        bf.orb.position.y = 1.15 + Math.sin(time * 2.8 + bf.phase) * 0.18;
+      }
+    }
     if (this.portal && this.portal.active) {
       this.portal.mesh.userData.vortex.rotation.z += dt * 2.2;
       this.portal.mesh.userData.floorGlow.rotation.z -= dt * 1.4;
@@ -1692,6 +1847,13 @@ export class DungeonRoom {
       this.tier4Portal.mesh.userData.floorGlow.rotation.z += dt * 1.8;
       if (this.tier4Portal.mesh.userData.orbitGroup) {
         this.tier4Portal.mesh.userData.orbitGroup.rotation.z += dt * 1.5;
+      }
+    }
+    if (this.bloomTier4Portal && this.bloomTier4Portal.active) {
+      this.bloomTier4Portal.mesh.userData.vortex.rotation.z += dt * 2.6;
+      this.bloomTier4Portal.mesh.userData.floorGlow.rotation.z -= dt * 1.6;
+      if (this.bloomTier4Portal.mesh.userData.orbitGroup) {
+        this.bloomTier4Portal.mesh.userData.orbitGroup.rotation.z -= dt * 1.4;
       }
     }
     if (this.doorsLocked) {

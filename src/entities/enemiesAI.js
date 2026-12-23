@@ -1095,6 +1095,8 @@ export class Enemy {
         shooterRef: this,
         destroyCrates: false,
         leavesEmbers: Boolean(this.def.leavesEmbers || bombElem === 'fire'),
+        leavesPoisonPool: Boolean(this.def.leavesPoisonPool),
+        poisonPoolDuration: this.def.isElite ? 4.2 : 3.2,
         emberDuration: this.def.isElite ? 3.2 : 2.6,
         applyBurnDuration: this.def.applyBurnDuration || (bombElem === 'fire' ? 3.2 : 0),
         applyFrostStacks: this.def.applyFrostStacks || (bombElem === 'ice' ? 1 : 0),

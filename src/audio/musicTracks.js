@@ -554,6 +554,55 @@ export const BIOME_TRACKS = {
       accent: parsePattern('..x. ..x. ..x. ..x.'),
     },
   },
+
+  // 11) ISLAS DE LA FLOR CELESTIAL (TIER 4 SECRETO) — Luminous Floating-Garden F Lydian Harp, Celesta & Flute
+  celestial_bloom: {
+    id: 'celestial_bloom_biome',
+    biomeId: 'celestial_bloom',
+    mode: 'combat',
+    title: 'Jardín de Pétalos Eternos',
+    bpm: 124,
+    swing: 0.04,
+    delayMix: 0.36,
+    instruments: {
+      lead: 'lyre',
+      arp: 'celesta',
+      bass: 'glacierBass',
+      pad: 'strings',
+      drums: 'taiko',
+    },
+    // F Lydian floating-sky melody (F G A B C D E F) — magical, lush & uplifting!
+    melody: [
+      77, 0, 81, 83, 84, 0, 81, 79,
+      77, 0, 76, 79, 81, 0, 0, 0,
+      84, 0, 88, 86, 84, 83, 81, 79,
+      81, 0, 79, 76, 77, 0, 81, 0,
+    ],
+    counter: [
+      65, 69, 72, 76, 72, 69, 65, 69,
+      67, 71, 74, 79, 74, 71, 67, 71,
+      69, 72, 76, 81, 76, 72, 69, 72,
+      64, 67, 72, 76, 72, 67, 65, 69,
+    ],
+    bass: [
+      53, 0, 53, 60, 53, 0, 57, 0,
+      55, 0, 55, 62, 55, 0, 59, 0,
+      57, 0, 57, 64, 57, 0, 60, 0,
+      52, 0, 55, 0, 53, 0, 60, 53,
+    ],
+    chords: [
+      [53, 57, 60, 64],
+      [55, 59, 62, 67],
+      [57, 60, 64, 69],
+      [53, 57, 60, 65],
+    ],
+    drums: {
+      kick:   parsePattern('X..x ..x. X... .x..'),
+      snare:  parsePattern('.... x... .... x..x'),
+      hat:    parsePattern('x.x. x.xx x.x. x.xx'),
+      accent: parsePattern('..x. ..x. ..x. ..x.'),
+    },
+  },
 };
 
 // ==================== 10 EPIC BIOME-MATCHED BOSS BATTLE TRACKS ====================
@@ -1038,12 +1087,60 @@ export const BOSS_TRACKS = {
       accent: parsePattern('X.x. ..X. X.x. ..X.'),
     },
   },
+
+  // 11) CABALLERO DE LA FLOR MARCHITA & MINIBOSSES (Islas de la Flor Celestial Tier 4) — Tragic Gothic Rose Battle Symphony (D Harmonic Minor)
+  celestial_bloom: {
+    id: 'celestial_bloom_boss',
+    biomeId: 'celestial_bloom',
+    mode: 'boss',
+    title: 'Caballero de la Flor Marchita — Duelo de Espinas',
+    bpm: 158,
+    swing: 0.0,
+    delayMix: 0.28,
+    instruments: {
+      lead: 'epicBrass',
+      arp: 'celesta',
+      bass: 'gallopBass',
+      pad: 'strings',
+      drums: 'olympicBoss',
+    },
+    melody: [
+      74, 77, 81, 0, 82, 81, 77, 76,
+      74, 73, 74, 77, 81, 0, 86, 0,
+      88, 86, 85, 86, 82, 81, 77, 76,
+      74, 77, 81, 85, 86, 0, 81, 74,
+    ],
+    counter: [
+      62, 65, 69, 74, 77, 74, 69, 65,
+      58, 62, 65, 70, 74, 70, 65, 62,
+      55, 58, 62, 67, 70, 67, 62, 58,
+      57, 61, 64, 69, 73, 69, 64, 61,
+    ],
+    bass: [
+      50, 50, 57, 50, 50, 53, 50, 49,
+      46, 46, 53, 46, 46, 50, 46, 45,
+      43, 43, 50, 43, 43, 46, 43, 45,
+      45, 45, 52, 45, 49, 52, 57, 45,
+    ],
+    chords: [
+      [50, 53, 57, 62],
+      [46, 50, 53, 58],
+      [43, 46, 50, 55],
+      [45, 49, 52, 57],
+    ],
+    drums: {
+      kick:   parsePattern('X.xx X.x. X.xx X.xx'),
+      snare:  parsePattern('.... X..x .... X..x'),
+      hat:    parsePattern('xxxx xxxx xxxx xxxx'),
+      accent: parsePattern('X... ..X. X.x. ..X.'),
+    },
+  },
 };
 
 /**
  * Resolves the active musical track definition for the given mode, biomeId, and optional bossId.
  * Supports distinct variance for dual-boss biomes (e.g., Ryūjin-Kaze vs Komainu-Jade)
- * and Tier 4 Minibosses vs Final Boss Prisma-Alchemos!
+ * and Tier 4 Minibosses vs Final Bosses!
  */
 export function resolveMusicTrack(mode = 'sanctuary', biomeId = 'olympus', bossId = null) {
   if (mode === 'sanctuary') {
@@ -1066,6 +1163,16 @@ export function resolveMusicTrack(mode = 'sanctuary', biomeId = 'olympus', bossI
         bpmOffset = -10;
         transpose = -2;
       } else if (bossId === 'miniboss_veno_volt') {
+        bpmOffset = -5;
+        transpose = 1;
+      }
+    }
+    // Tier 4 Celestial Bloom: Minibosses build up toward Caballero de la Flor Marchita (4-3)!
+    if (biomeId === 'celestial_bloom') {
+      if (bossId === 'miniboss_petal_colossus') {
+        bpmOffset = -10;
+        transpose = -2;
+      } else if (bossId === 'miniboss_mycelium_titan') {
         bpmOffset = -5;
         transpose = 1;
       }

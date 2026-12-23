@@ -77,6 +77,20 @@ export class PetCompanion {
     if (this.model.tailPivot) {
       this.model.tailPivot.rotation.y = Math.sin(t * (excited ? 22 : 7.0)) * (excited ? 0.85 : 0.55);
     }
+    if (this.model.antennaL && this.model.antennaR) {
+      const aFreq = excited ? 18 : 5.2;
+      this.model.antennaL.rotation.x = Math.sin(t * aFreq) * (excited ? 0.34 : 0.16);
+      this.model.antennaL.rotation.z = Math.cos(t * (aFreq * 0.78)) * 0.14;
+      this.model.antennaR.rotation.x = Math.cos(t * (aFreq * 0.92) + 0.8) * (excited ? 0.34 : 0.16);
+      this.model.antennaR.rotation.z = -Math.sin(t * (aFreq * 0.72) + 0.5) * 0.14;
+    }
+    if (this.model.legSetA && this.model.legSetB) {
+      const lWave = excited ? Math.sin(t * 24) * 0.36 : Math.sin(t * 4.4) * 0.10;
+      this.model.legSetA.rotation.x = lWave * 0.55;
+      this.model.legSetA.position.y = Math.max(0, lWave) * 0.14;
+      this.model.legSetB.rotation.x = -lWave * 0.55;
+      this.model.legSetB.position.y = Math.max(0, -lWave) * 0.14;
+    }
     if (this.model.treeHalo) {
       this.model.treeHalo.rotation.z = t * 2.1;
     }
@@ -319,6 +333,29 @@ export class PetCompanion {
         }
       }
       game.spawnFloatingText(this.x, 2.55, this.z, '🛡️❄️ ¡ÉGIDA GLACIAL! +1 ESCUDO', 'shield');
+    } else if (this.petId === 'bichito') {
+      // 🪲 Floración Iridiscente: prismatic pollen explosion (slow + poison) & restores +1 HP and +2 Shield to the God!
+      game.sound.playHeal();
+      game.addShake(0.34);
+      game.combat.spawnShockwave(this.x, this.z, 4.6, 0xff70a6, 0.48);
+      game.combat.spawnShockwave(this.x, this.z, 3.2, 0xf5c85b, 0.36);
+      game.combat.spawnParticles(this.x, 0.85, this.z, 0xc83e83, 18, 6.2, 1.05);
+      game.combat.spawnParticles(this.x, 0.95, this.z, 0xf8e27a, 14, 5.6, 0.95);
+      if (player && player.alive) {
+        player.healHp(1);
+        player.healShield(2);
+      }
+      for (const t of targets) {
+        if (!t.alive) continue;
+        if (dist2D(this.x, this.z, t.x, t.z) <= 4.6 + t.radius) {
+          game.combat.damageTarget(t, 44, 0.2, 1.75, null, 1.0, false);
+          if (t.alive) {
+            if (t.applySlow) t.applySlow(2.6);
+            if (t.applyPoison) t.applyPoison(4.2, game);
+          }
+        }
+      }
+      game.spawnFloatingText(this.x, 2.55, this.z, '🪲🌸 ¡FLORACIÓN IRIDISCENTE! +1♥ +2🛡️', 'heal');
     } else {
       // 🐺 Aullido del Inframundo: AoE stun + knockback + +22% speed & fire rate buff to God!
       game.sound.playAbilityCast();
@@ -519,16 +556,26 @@ export class PetCompanion {
       this._performAttack(bestTarget, player, arena, game);
     }
 
-    // Procedural Animations (bobbing, wing flaps, tail wag, Lv.5 shimmer & Tree Halo spin)
+    // Procedural Animations (bobbing, wing flaps, tail wag, Bichito 6-leg tripod walk + independent antennae + hops, Tree Halo spin)
     this.group.position.set(this.x, 0, this.z);
     this.model.activeGroup.rotation.y = Math.atan2(Math.cos(this.facingAngle), Math.sin(this.facingAngle));
 
+    const isBichito = this.petId === 'bichito';
+    const attackHop = isBichito && this.attackAnimTimer > 0
+      ? Math.sin((this.attackAnimTimer / 0.34) * Math.PI) * 0.56
+      : 0;
+    // Bichito does cute periodic little ground hops while scurrying on its 6 legs (never flying!)
+    const bichitoRunHop = isBichito && moved
+      ? Math.pow(Math.max(0, Math.sin(t * 7.5)), 2) * 0.24
+      : 0;
     const bob = this.stats.flying
       ? 0.28 + Math.sin(t * 4.2) * 0.11
+      : isBichito
+      ? bichitoRunHop + attackHop
       : moved
       ? Math.abs(Math.sin(t * 11.5)) * 0.14
       : Math.sin(t * 2.8) * 0.03;
-    const attackKick = this.attackAnimTimer > 0 ? Math.sin((this.attackAnimTimer / 0.24) * Math.PI) * 0.22 : 0;
+    const attackKick = !isBichito && this.attackAnimTimer > 0 ? Math.sin((this.attackAnimTimer / 0.24) * Math.PI) * 0.22 : 0;
     this.model.bodyGroup.position.set(0, bob, attackKick);
 
     if (this.model.wingL && this.model.wingR) {
@@ -539,6 +586,20 @@ export class PetCompanion {
     if (this.model.tailPivot) {
       this.model.tailPivot.rotation.y = Math.sin(t * (moved ? 14 : 6.5)) * 0.55;
     }
+    if (this.model.antennaL && this.model.antennaR) {
+      const aFreq = moved ? 11.5 : 4.8;
+      this.model.antennaL.rotation.x = Math.sin(t * aFreq) * (moved ? 0.28 : 0.15);
+      this.model.antennaL.rotation.z = Math.cos(t * (aFreq * 0.78)) * 0.12;
+      this.model.antennaR.rotation.x = Math.cos(t * (aFreq * 0.92) + 0.8) * (moved ? 0.28 : 0.15);
+      this.model.antennaR.rotation.z = -Math.sin(t * (aFreq * 0.72) + 0.5) * 0.12;
+    }
+    if (this.model.legSetA && this.model.legSetB) {
+      const scurry = moved ? Math.sin(t * 22.0) * 0.42 : Math.sin(t * 3.4) * 0.08;
+      this.model.legSetA.rotation.x = scurry * 0.55;
+      this.model.legSetA.position.y = Math.max(0, scurry) * 0.14;
+      this.model.legSetB.rotation.x = -scurry * 0.55;
+      this.model.legSetB.position.y = Math.max(0, -scurry) * 0.14;
+    }
     if (this.model.treeHalo) {
       this.model.treeHalo.rotation.z = t * 1.9;
     }
@@ -546,11 +607,38 @@ export class PetCompanion {
 
   _performAttack(target, player, arena, game) {
     this.attackCooldown = this.stats.cooldown;
-    this.attackAnimTimer = 0.24;
+    this.attackAnimTimer = this.petId === 'bichito' ? 0.34 : 0.24;
     const ang = angleBetween(this.x, this.z, target.x, target.z);
     this.facingAngle = ang;
 
-    if (this.petId === 'pyrophoenix') {
+    if (this.petId === 'bichito') {
+      // 🪲 Bichito ("Salto de Polen"): cute hop + prismatic pollen AoE burst damaging & slowing foes (+ Poison & Mana at Lv.4+)!
+      game.sound.playHeal();
+      const rad = this.stats.pollenRadius || 3.4;
+      game.combat.spawnShockwave(this.x, this.z, rad, 0xff70a6, 0.34);
+      game.combat.spawnShockwave(this.x, this.z, rad * 0.62, 0xf8e27a, 0.24);
+      game.combat.spawnParticles(this.x, 0.65, this.z, 0xc83e83, 10, 4.8, 0.88);
+      game.combat.spawnParticles(this.x, 0.72, this.z, 0xf8e27a, 8, 4.2, 0.82);
+      const living = game.combat._getAllLivingTargets();
+      let hitAny = false;
+      for (const t of living) {
+        if (!t.alive) continue;
+        if (dist2D(this.x, this.z, t.x, t.z) <= rad + t.radius) {
+          hitAny = true;
+          game.combat.damageTarget(t, this.stats.damage, 0.16, 1.75, null, 1.0, false);
+          if (t.alive) {
+            if (t.applySlow) t.applySlow(2.2);
+            if (this.stats.appliesElement && t.applyPoison) {
+              t.applyPoison(3.4, game);
+            }
+          }
+        }
+      }
+      if (this.stats.appliesElement && hitAny && player && player.alive && game.state !== GAME_STATES.LOBBY) {
+        player.addMana(10);
+        game.spawnFloatingText(this.x, 1.7, this.z, '🪲 +10 ✦', 'mana');
+      }
+    } else if (this.petId === 'pyrophoenix') {
       // 🔥 Pirofénix: glowing ember fireball that explodes in a small area (+ Burn 2.0s at Lv.4+)
       game.sound.playBombLaunch();
       const spd = 15.5;

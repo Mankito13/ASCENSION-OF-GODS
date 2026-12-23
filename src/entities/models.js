@@ -761,6 +761,92 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
       { g: PRIM.cone(4), c: colorHex, p: [0.34, 0.04, 0.98], r: [Math.PI / 2, 0, -0.28], s: [0.18, 0.42, 0.18] },
     ];
     g.add(buildPartMesh(parts, 0.04));
+  } else if (weaponType === 'bow') {
+    // Arco (`bow`): Curved Geometric Bow with Upper/Lower Limbs, Grip, Decorative Blossoms, String & Retractable Arrow!
+    const isHigh = rarity === 'epic' || rarity === 'legendary';
+    const isFloral =
+      weaponId.includes('petalia') ||
+      weaponId.includes('petal') ||
+      weaponId.includes('seraph');
+    const limbCol = isFloral ? 0xd92e68 : weaponId.includes('thorn') ? 0x762b55 : weaponId.includes('cypress') ? 0x9b653c : colorHex;
+    const limbAccent = isFloral ? 0xe83f55 : isHigh ? brightGold : gold;
+    const trimCol = isFloral ? 0xf6c26c : isHigh ? brightGold : gold;
+    const fletchCol = isFloral ? 0xec5f87 : weaponId.includes('thorn') ? 0x56f07a : weaponId.includes('cypress') ? 0x8be28b : colorHex;
+    const shaftCol = isFloral ? 0x754251 : 0x5e3e2c;
+    const tipCol = isFloral ? 0xf8c971 : isHigh ? brightGold : 0xeef5fc;
+
+    // Curved vertical bow frame (oriented facing +Z, limbs sweeping up/down along Y and slightly back along -Z)
+    const bowParts = [
+      // Central grip body (Cuerpo)
+      { g: PRIM.box(), c: trimCol, p: [0, 0, 0.44], s: [0.16, 0.34, 0.16] },
+      { g: PRIM.box(), c: limbCol, p: [0, 0, 0.50], s: [0.18, 0.16, 0.10] },
+      // Upper limb (Pala Superior) — 2 angled geometric segments curving gracefully backward
+      { g: PRIM.box(), c: limbCol, p: [0, 0.32, 0.40], r: [-0.28, 0, 0], s: [0.13, 0.38, 0.12] },
+      { g: PRIM.box(), c: limbAccent, p: [0, 0.62, 0.25], r: [-0.62, 0, 0], s: [0.11, 0.36, 0.10] },
+      { g: PRIM.octa(), c: trimCol, p: [0, 0.78, 0.12], s: [0.15, 0.15, 0.15] },
+      // Lower limb (Pala Inferior) — mirrored curve
+      { g: PRIM.box(), c: limbCol, p: [0, -0.32, 0.40], r: [0.28, 0, 0], s: [0.13, 0.38, 0.12] },
+      { g: PRIM.box(), c: limbAccent, p: [0, -0.62, 0.25], r: [0.62, 0, 0], s: [0.11, 0.36, 0.10] },
+      { g: PRIM.octa(), c: trimCol, p: [0, -0.78, 0.12], s: [0.15, 0.15, 0.15] },
+    ];
+    if (isFloral) {
+      // Tiny decorative flowers perched along upper/lower limbs & grip (matching PDF reference!)
+      bowParts.push(
+        { g: PRIM.ico0(), c: 0xe83f55, p: [0.06, 0.46, 0.38], s: [0.16, 0.16, 0.14] },
+        { g: PRIM.octa(), c: 0xffd45c, p: [0.09, 0.46, 0.43], s: [0.08, 0.08, 0.08] },
+        { g: PRIM.ico0(), c: 0xd92e68, p: [0.06, -0.46, 0.38], s: [0.16, 0.16, 0.14] },
+        { g: PRIM.octa(), c: 0xffd45c, p: [0.09, -0.46, 0.43], s: [0.08, 0.08, 0.08] },
+        { g: PRIM.box(), c: 0xa2b35b, p: [0.05, 0.34, 0.43], r: [0, 0, 0.45], s: [0.14, 0.06, 0.06] },
+        { g: PRIM.box(), c: 0xa2b35b, p: [0.05, -0.34, 0.43], r: [0, 0, -0.45], s: [0.14, 0.06, 0.06] }
+      );
+    }
+    const bowMesh = buildPartMesh(bowParts, 0.036, true, isFloral ? 0xf07898 : colorHex, isHigh ? 0.22 : 0.12);
+    g.add(bowMesh);
+
+    // Bowstring (Cuerda) spanning upper & lower nock tips
+    const stringMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+    const stringTop = new THREE.Mesh(cachedGeometry('bow_str_seg', () => new THREE.CylinderGeometry(0.02, 0.02, 0.78, 5)), stringMat);
+    stringTop.position.set(0, 0.39, 0.12);
+    const stringBot = new THREE.Mesh(cachedGeometry('bow_str_seg', () => new THREE.CylinderGeometry(0.02, 0.02, 0.78, 5)), stringMat);
+    stringBot.position.set(0, -0.39, 0.12);
+    g.add(stringTop, stringBot);
+
+    // Nocked arrow group (slides backward along -Z and glows brighter as the player charges the bow!)
+    const arrowGroup = new THREE.Group();
+    arrowGroup.position.set(0, 0, 0.46);
+    const arrowParts = [
+      // Shaft (Tubo #754251)
+      { g: PRIM.cyl(6), c: shaftCol, p: [0, 0, 0.06], r: [Math.PI / 2, 0, 0], s: [0.065, 0.96, 0.065] },
+      // Fletching feathers (Pluma #ec5f87)
+      { g: PRIM.box(), c: fletchCol, p: [0, 0.075, -0.32], r: [0.32, 0, 0], s: [0.035, 0.12, 0.22] },
+      { g: PRIM.box(), c: fletchCol, p: [0, -0.075, -0.32], r: [-0.32, 0, 0], s: [0.035, 0.12, 0.22] },
+      { g: PRIM.box(), c: fletchCol, p: [0.075, 0, -0.32], r: [0, -0.32, 0], s: [0.12, 0.035, 0.22] },
+      { g: PRIM.box(), c: fletchCol, p: [-0.075, 0, -0.32], r: [0, 0.32, 0], s: [0.12, 0.035, 0.22] },
+      // Golden diamond arrowhead (Punta #f8c971)
+      { g: PRIM.cone(4), c: tipCol, p: [0, 0, 0.62], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.19, 0.28, 0.19] },
+    ];
+    arrowGroup.add(buildPartMesh(arrowParts, 0.024, false, tipCol, 0.16));
+
+    // Charge-ready glowing tip crystal (scales up from 0 -> 1 as bow charges!)
+    const tipGlowMat = new THREE.MeshBasicMaterial({
+      color: isFloral ? 0xff9ec4 : tipCol,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const tipGlow = new THREE.Mesh(PRIM.octa(), tipGlowMat);
+    tipGlow.position.set(0, 0, 0.68);
+    tipGlow.scale.setScalar(0.28);
+    arrowGroup.add(tipGlow);
+    g.add(arrowGroup);
+
+    g.userData.isBow = true;
+    g.userData.bowArrow = arrowGroup;
+    g.userData.bowStringTop = stringTop;
+    g.userData.bowStringBot = stringBot;
+    g.userData.bowTipGlow = tipGlow;
+    g.userData.bowTipGlowMat = tipGlowMat;
   } else if (weaponId.includes('seleneira') || weaponId.includes('bow') || weaponId.includes('repeater') || weaponType === 'projectile') {
     // Precisión (`projectile`): Sleek Celestial Light-Harpoon / Bow / Javelin
     const isHigh = rarity === 'epic' || rarity === 'legendary';
@@ -872,6 +958,8 @@ export function createGodModel(godId, ascended = false) {
   const trim = data.trimHex;
   const bootCol = ascended
     ? gold
+    : godId === 'petalia'
+    ? 0xab604c
     : godId === 'seleneira'
     ? 0x876246
     : godId === 'sylvana'
@@ -886,8 +974,8 @@ export function createGodModel(godId, ascended = false) {
       { g: PRIM.box(), c: DARK_NAVY_HEX, p: [0, -0.06, 0.0], s: [0.34, 0.26, 0.38] },
       { g: PRIM.box(), c: bootCol, p: [0, -0.24, 0.05], s: [0.36, 0.18, 0.46] },
     ];
-    if (ascended) {
-      legParts.push({ g: PRIM.box(), c: brightGold, p: [0, -0.14, 0.18], s: [0.24, 0.12, 0.16] });
+    if (ascended || godId === 'petalia') {
+      legParts.push({ g: PRIM.box(), c: brightGold, p: [0, -0.14, 0.18], s: [0.24, 0.10, 0.16] });
     }
     legPivot.add(buildPartMesh(legParts, 0.044));
     return legPivot;
@@ -900,6 +988,8 @@ export function createGodModel(godId, ascended = false) {
   let runeOrbGroup = null;
   let runeOrbGroup2 = null;
   let dualFuryAura = null;
+  let fairyWingL = null;
+  let fairyWingR = null;
 
   // Chunky compact torso + left armored arm + distinct faceted mythic head (Base vs Supreme Ascended!)
   if (godId === 'kronar') {
@@ -2012,6 +2102,285 @@ export function createGodModel(godId, ascended = false) {
       flares,
     };
     root.add(dualFuryAura);
+  } else if (godId === 'petalia') {
+    // Exact color palette from PERSONAJE_AMOR.pdf
+    const skin = 0xe88092;
+    const hair = 0xe77f91;
+    const blush = 0xf05c83;
+    const dress = 0xca345f;
+    const beltGold = 0xf6c26c;
+    const petalFuchsia = 0xd92e68;
+    const petalRed = 0xe83f55;
+    const petalOrange = 0xf0783e;
+    const centerLight = 0xf6ce7b;
+    const centerMid = 0xf3bc65;
+    const centerDeep = 0xdd8e55;
+    const leafMain = 0xa2b35b;
+    const leafShade = 0x506239;
+    const quiverRed = 0x75223b;
+    const arrowFletch = 0xec5f87;
+    const arrowShaft = 0x754251;
+    const arrowTip = 0xf8c971;
+
+    // 4 geometric translucent pink fairy wings with golden frame/vein divisions!
+    const buildFairyWingSide = (side, isSupreme) => {
+      const wg = new THREE.Group();
+      const sScale = isSupreme ? 1.24 : 1.0;
+      const paneCol = isSupreme ? 0xff70a8 : 0xff9ec8;
+      const paneColLow = isSupreme ? 0xff9b66 : 0xffb3c8;
+      const paneMatTop = new THREE.MeshToonMaterial({
+        color: paneCol,
+        emissive: isSupreme ? 0xd92e68 : 0xf07898,
+        emissiveIntensity: isSupreme ? 0.34 : 0.18,
+        transparent: true,
+        opacity: isSupreme ? 0.84 : 0.78,
+        flatShading: true,
+      });
+      const paneMatLow = new THREE.MeshToonMaterial({
+        color: paneColLow,
+        emissive: isSupreme ? 0xf0783e : 0xe88092,
+        emissiveIntensity: isSupreme ? 0.28 : 0.15,
+        transparent: true,
+        opacity: isSupreme ? 0.80 : 0.74,
+        flatShading: true,
+      });
+
+      const upperPane = addOutline(
+        new THREE.Mesh(
+          mergeParts([
+            { g: PRIM.box(), c: paneCol, p: [side * 0.56 * sScale, 0.26 * sScale, -0.04], r: [0.12, -side * 0.28, side * 0.36], s: [0.88 * sScale, 0.42 * sScale, 0.05] },
+            { g: PRIM.cone(4), c: paneCol, p: [side * 1.02 * sScale, 0.44 * sScale, -0.14], r: [0.12, -side * 0.28, -side * (Math.PI / 2 - 0.36)], s: [0.38 * sScale, 0.44 * sScale, 0.06] },
+          ]),
+          paneMatTop
+        ),
+        0.024,
+        INK_HEX
+      );
+      const lowerPane = addOutline(
+        new THREE.Mesh(
+          mergeParts([
+            { g: PRIM.box(), c: paneColLow, p: [side * 0.44 * sScale, -0.18 * sScale, -0.04], r: [-0.08, -side * 0.24, -side * 0.34], s: [0.64 * sScale, 0.32 * sScale, 0.05] },
+            { g: PRIM.cone(4), c: paneColLow, p: [side * 0.78 * sScale, -0.30 * sScale, -0.12], r: [-0.08, -side * 0.24, -side * (Math.PI / 2 + 0.34)], s: [0.28 * sScale, 0.34 * sScale, 0.055] },
+          ]),
+          paneMatLow
+        ),
+        0.022,
+        INK_HEX
+      );
+      const veins = buildPartMesh(
+        [
+          { g: PRIM.box(), c: beltGold, p: [side * 0.54 * sScale, 0.26 * sScale, -0.02], r: [0.12, -side * 0.28, side * 0.36], s: [0.84 * sScale, 0.055, 0.075] },
+          { g: PRIM.box(), c: beltGold, p: [side * 0.46 * sScale, 0.42 * sScale, -0.02], r: [0.12, -side * 0.28, side * 0.54], s: [0.68 * sScale, 0.048, 0.07] },
+          { g: PRIM.box(), c: beltGold, p: [side * 0.44 * sScale, -0.18 * sScale, -0.02], r: [-0.08, -side * 0.24, -side * 0.34], s: [0.60 * sScale, 0.05, 0.07] },
+          { g: PRIM.octa(), c: brightGold, p: [side * 0.22 * sScale, 0.06 * sScale, 0.0], s: [0.16, 0.16, 0.12] },
+        ],
+        0.022,
+        false,
+        beltGold,
+        isSupreme ? 0.35 : 0.18
+      );
+      wg.add(upperPane, lowerPane, veins);
+      wg.position.set(side * 0.22, 0.88, -0.34);
+      return wg;
+    };
+
+    // Diagonal dark-red back quiver holding the 3 iconic arrows (exact to PDF page 2 back-view!)
+    const quiverParts = [
+      { g: PRIM.box(), c: quiverRed, p: [0.06, 0.84, -0.54], r: [-0.12, 0, -0.44], s: [0.34, 0.66, 0.22] },
+      { g: PRIM.box(), c: beltGold, p: [0.19, 1.12, -0.58], r: [-0.12, 0, -0.44], s: [0.38, 0.09, 0.26] },
+      { g: PRIM.box(), c: beltGold, p: [-0.05, 0.58, -0.51], r: [-0.12, 0, -0.44], s: [0.36, 0.08, 0.24] },
+      { g: PRIM.box(), c: beltGold, p: [0.0, 0.86, -0.37], r: [0, 0, -0.58], s: [0.84, 0.08, 0.08] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.15, 1.28, -0.61], r: [-0.12, 0, -0.44], s: [0.06, 0.36, 0.06] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.25, 1.27, -0.61], r: [-0.12, 0, -0.44], s: [0.065, 0.44, 0.065] },
+      { g: PRIM.cyl(5), c: arrowShaft, p: [0.34, 1.20, -0.60], r: [-0.12, 0, -0.44], s: [0.06, 0.34, 0.06] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.22, 1.42, -0.63], r: [-0.12, 0, -0.44], s: [0.13, 0.16, 0.08] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.33, 1.44, -0.63], r: [-0.12, 0, -0.44], s: [0.15, 0.18, 0.09] },
+      { g: PRIM.box(), c: arrowFletch, p: [0.41, 1.33, -0.62], r: [-0.12, 0, -0.44], s: [0.13, 0.16, 0.08] },
+      { g: PRIM.octa(), c: arrowTip, p: [0.36, 1.52, -0.64], s: [0.08, 0.10, 0.08] },
+    ];
+
+    // Overlapping layered battle-petal skirt (pink, red, magenta petals around hips!)
+    const skirtPetalParts = [];
+    const skirtCols = [petalRed, petalFuchsia, dress, petalRed, petalFuchsia, dress];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.25;
+      const sx = Math.sin(a) * 0.42;
+      const sz = Math.cos(a) * 0.36;
+      skirtPetalParts.push({
+        g: PRIM.box(),
+        c: skirtCols[i],
+        p: [sx, 0.48, sz],
+        r: [-Math.cos(a) * 0.32, a, Math.sin(a) * 0.32],
+        s: [0.38, 0.30, 0.12],
+      });
+    }
+
+    if (ascended) {
+      // ASCENDED PETALIA — EMPERATRIZ DE LA FLOR CELESTIAL (faithful to PDF page 3 reference!)
+      const chestFlowerParts = [
+        { g: PRIM.octa(), c: centerLight, p: [0, 0.86, 0.42], s: [0.22, 0.22, 0.14] },
+      ];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        chestFlowerParts.push({
+          g: PRIM.ico0(),
+          c: i % 2 === 0 ? petalFuchsia : petalOrange,
+          p: [Math.cos(a) * 0.18, 0.86 + Math.sin(a) * 0.18, 0.39],
+          s: [0.18, 0.18, 0.10],
+        });
+      }
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(8, 0.44, 0.56), c: dress, p: [0, 0.72, 0], s: [0.94, 0.56, 0.72] },
+          { g: PRIM.box(), c: beltGold, p: [0, 0.62, 0.04], s: [0.96, 0.13, 0.74] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 0.62, 0.40], s: [0.20, 0.20, 0.12] },
+          ...skirtPetalParts,
+          { g: PRIM.torus(8, 0.06), c: beltGold, p: [0, 0.40, 0], r: [Math.PI / 2, 0, 0], s: [1.14, 1.02, 1.02] },
+          { g: PRIM.box(), c: beltGold, p: [-0.56, 0.96, 0.02], r: [0, 0, 0.32], s: [0.34, 0.20, 0.42] },
+          { g: PRIM.box(), c: beltGold, p: [0.56, 0.96, 0.02], r: [0, 0, -0.32], s: [0.34, 0.20, 0.42] },
+          { g: PRIM.cone(4), c: petalFuchsia, p: [-0.66, 1.08, 0.02], r: [0, 0, 0.52], s: [0.18, 0.32, 0.18] },
+          { g: PRIM.cone(4), c: petalFuchsia, p: [0.66, 1.08, 0.02], r: [0, 0, -0.52], s: [0.18, 0.32, 0.18] },
+          ...chestFlowerParts,
+          { g: PRIM.box(), c: skin, p: [-0.52, 0.70, 0.14], s: [0.24, 0.30, 0.26] },
+          { g: PRIM.box(), c: beltGold, p: [-0.52, 0.66, 0.24], s: [0.26, 0.14, 0.14] },
+          ...quiverParts,
+        ],
+        0.044,
+        true,
+        0xff82b2,
+        0.15
+      );
+
+      const crownPetals = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.5;
+        crownPetals.push({
+          g: PRIM.ico0(),
+          c: i % 3 === 0 ? petalFuchsia : i % 3 === 1 ? petalRed : petalOrange,
+          p: [Math.cos(a) * 0.48, 1.88, Math.sin(a) * 0.44],
+          s: [0.34, 0.24, 0.32],
+        });
+      }
+      const head = buildPartMesh(
+        [
+          { g: PRIM.box(), c: hair, p: [0, 1.42, -0.02], s: [1.06, 0.94, 0.98] },
+          { g: PRIM.cone(4), c: skin, p: [-0.66, 1.42, 0.02], r: [0, 0, 1.24], s: [0.20, 0.44, 0.14] },
+          { g: PRIM.cone(4), c: skin, p: [0.66, 1.42, 0.02], r: [0, 0, -1.24], s: [0.20, 0.44, 0.14] },
+          { g: PRIM.cyl(8, 0.54, 0.52), c: beltGold, p: [0, 1.82, 0.02], s: [1.10, 0.24, 1.04] },
+          { g: PRIM.cone(4), c: petalFuchsia, p: [-0.36, 2.16, 0.08], r: [-0.10, 0, 0.28], s: [0.26, 0.58, 0.22] },
+          { g: PRIM.cone(4), c: petalFuchsia, p: [0.36, 2.16, 0.08], r: [-0.10, 0, -0.28], s: [0.26, 0.58, 0.22] },
+          { g: PRIM.octa(), c: brightGold, p: [0, 2.18, 0.16], s: [0.30, 0.38, 0.24] },
+          ...crownPetals,
+          { g: PRIM.cone(4), c: leafMain, p: [-0.62, 1.86, 0.10], r: [0, 0, 0.85], s: [0.22, 0.42, 0.12] },
+          { g: PRIM.cone(4), c: leafMain, p: [0.62, 1.86, 0.10], r: [0, 0, -0.85], s: [0.22, 0.42, 0.12] },
+        ],
+        0.046,
+        true,
+        0xffdf85,
+        0.16
+      );
+      const visor = buildVisorGroup(1.38, 0.47, 0.68, 0.34);
+
+      ascendedHalo = new THREE.Group();
+      ascendedHalo.position.set(0, 1.56, -0.64);
+      ascendedHalo.add(
+        buildPartMesh(
+          [
+            { g: PRIM.torus(14, 0.12), c: 0x6ef7d4, s: [1.72, 1.72, 1.72] },
+            { g: PRIM.torus(12, 0.065), c: brightGold, s: [1.34, 1.34, 1.34] },
+            { g: PRIM.octa(), c: 0x6ef7d4, p: [0, 0.90, 0], s: [0.32, 0.42, 0.22] },
+            { g: PRIM.octa(), c: petalFuchsia, p: [0.88, 0, 0], s: [0.34, 0.28, 0.22] },
+            { g: PRIM.octa(), c: petalFuchsia, p: [-0.88, 0, 0], s: [0.34, 0.28, 0.22] },
+            { g: PRIM.octa(), c: brightGold, p: [0, -0.88, 0], s: [0.28, 0.34, 0.22] },
+          ],
+          0.034,
+          false,
+          0x6ef7d4,
+          0.42
+        )
+      );
+
+      fairyWingL = buildFairyWingSide(-1, true);
+      fairyWingR = buildFairyWingSide(1, true);
+      bodyGroup.add(torso, head, visor, fairyWingL, fairyWingR, ascendedHalo);
+    } else {
+      // BASE PETALIA — ARQUERA DE LOS PÉTALOS (faithful to PDF pages 1–2!)
+      const torso = buildPartMesh(
+        [
+          { g: PRIM.cyl(8, 0.40, 0.50), c: dress, p: [0, 0.72, 0], s: [0.88, 0.52, 0.66] },
+          { g: PRIM.box(), c: beltGold, p: [0, 0.62, 0.03], s: [0.90, 0.12, 0.68] },
+          { g: PRIM.octa(), c: centerLight, p: [0, 0.62, 0.37], s: [0.16, 0.16, 0.10] },
+          ...skirtPetalParts,
+          { g: PRIM.box(), c: beltGold, p: [-0.50, 0.92, 0.02], r: [0, 0, 0.28], s: [0.28, 0.16, 0.34] },
+          { g: PRIM.box(), c: beltGold, p: [0.50, 0.92, 0.02], r: [0, 0, -0.28], s: [0.28, 0.16, 0.34] },
+          { g: PRIM.box(), c: skin, p: [-0.48, 0.70, 0.14], s: [0.22, 0.28, 0.24] },
+          { g: PRIM.box(), c: beltGold, p: [-0.48, 0.65, 0.22], s: [0.24, 0.11, 0.12] },
+          ...quiverParts,
+        ],
+        0.044,
+        true,
+        0xf07898,
+        0.08
+      );
+
+      const hatParts = [
+        { g: PRIM.cyl(8, 0.36, 0.42), c: centerDeep, p: [0, 1.98, 0.02], s: [1.0, 0.16, 1.0] },
+        { g: PRIM.cyl(8, 0.28, 0.34), c: centerMid, p: [0, 2.08, 0.02], s: [1.0, 0.12, 1.0] },
+        { g: PRIM.ico1(), c: centerLight, p: [0, 2.14, 0.02], s: [0.46, 0.24, 0.46] },
+      ];
+      const petalPalette = [petalRed, petalFuchsia, petalOrange, petalRed, petalFuchsia, petalOrange];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        const px = Math.cos(a) * 0.56;
+        const pz = Math.sin(a) * 0.52;
+        hatParts.push({
+          g: PRIM.ico1(),
+          c: petalPalette[i],
+          p: [px, 1.94, pz + 0.02],
+          r: [Math.sin(a) * 0.28, -a, -Math.cos(a) * 0.28],
+          s: [0.56, 0.30, 0.48],
+        });
+      }
+      hatParts.push(
+        { g: PRIM.cone(4), c: leafMain, p: [-0.68, 1.76, 0.16], r: [0.15, 0.2, 1.15], s: [0.24, 0.46, 0.12] },
+        { g: PRIM.cone(4), c: leafMain, p: [0.68, 1.76, 0.16], r: [0.15, -0.2, -1.15], s: [0.24, 0.46, 0.12] },
+        { g: PRIM.cone(4), c: leafShade, p: [-0.58, 1.74, -0.32], r: [-0.25, -0.4, 1.05], s: [0.22, 0.42, 0.11] },
+        { g: PRIM.cone(4), c: leafShade, p: [0.58, 1.74, -0.32], r: [-0.25, 0.4, -1.05], s: [0.22, 0.42, 0.11] }
+      );
+
+      const head = buildPartMesh(
+        [
+          { g: PRIM.box(), c: skin, p: [0, 1.38, 0.04], s: [0.98, 0.88, 0.90] },
+          { g: PRIM.box(), c: hair, p: [0, 1.50, -0.14], s: [1.06, 0.78, 0.72] },
+          { g: PRIM.box(), c: hair, p: [0, 1.74, 0.38], s: [1.02, 0.24, 0.28] },
+          { g: PRIM.box(), c: hair, p: [-0.46, 1.38, 0.32], s: [0.18, 0.62, 0.36] },
+          { g: PRIM.box(), c: hair, p: [0.46, 1.38, 0.32], s: [0.18, 0.62, 0.36] },
+          { g: PRIM.cone(4), c: skin, p: [-0.62, 1.38, 0.04], r: [0, 0, 1.22], s: [0.20, 0.42, 0.14] },
+          { g: PRIM.cone(4), c: skin, p: [0.62, 1.38, 0.04], r: [0, 0, -1.22], s: [0.20, 0.42, 0.14] },
+          { g: PRIM.box(), c: blush, p: [-0.30, 1.22, 0.48], s: [0.17, 0.09, 0.05] },
+          { g: PRIM.box(), c: blush, p: [0.30, 1.22, 0.48], s: [0.17, 0.09, 0.05] },
+          { g: PRIM.box(), c: INK_HEX, p: [-0.19, 1.38, 0.475], s: [0.18, 0.26, 0.06] },
+          { g: PRIM.box(), c: INK_HEX, p: [0.19, 1.38, 0.475], s: [0.18, 0.26, 0.06] },
+          ...hatParts,
+        ],
+        0.046,
+        true,
+        0xf5c85b,
+        0.08
+      );
+
+      const eyeGeo = cachedGeometry('petalia_rect_eye', () => new THREE.BoxGeometry(0.11, 0.18, 0.04));
+      const eyeL = new THREE.Mesh(eyeGeo, EYE_MAT);
+      eyeL.position.set(-0.19, 1.38, 0.50);
+      eyeL.userData.noFlash = true;
+      const eyeR = new THREE.Mesh(eyeGeo, EYE_MAT);
+      eyeR.position.set(0.19, 1.38, 0.50);
+      eyeR.userData.noFlash = true;
+
+      fairyWingL = buildFairyWingSide(-1, false);
+      fairyWingR = buildFairyWingSide(1, false);
+      bodyGroup.add(torso, head, eyeL, eyeR, fairyWingL, fairyWingR);
+    }
   } else {
     if (ascended) {
       // ASCENDED SYLVANA — DIOSA DEL ÁRBOL ETERNO: gilded floral-lotus gown, blooming crown of pink & gold petals + orbiting golden halo!
@@ -2090,6 +2459,21 @@ export function createGodModel(godId, ascended = false) {
     }
   }
 
+  // Overhead electric paralysis emblem (⚡ — visible when paralyzed/rooted by Electric Towers or Shock!)
+  const paralysisIcon = new THREE.Group();
+  paralysisIcon.position.set(0, 2.75, 0);
+  paralysisIcon.visible = false;
+  paralysisIcon.userData.noFlash = true;
+  const boltParts = [
+    { g: PRIM.box(), c: 0xff66c4, p: [0.06, 0.18, 0], r: [0, 0, -0.42], s: [0.14, 0.36, 0.10] },
+    { g: PRIM.box(), c: 0xffe45e, p: [0.0, 0.0, 0], r: [0, 0, 0.36], s: [0.26, 0.13, 0.10] },
+    { g: PRIM.box(), c: 0xd07cff, p: [-0.06, -0.18, 0], r: [0, 0, -0.42], s: [0.14, 0.36, 0.10] },
+  ];
+  const boltMesh = buildPartMesh(boltParts, 0.022, false, 0xff66c4, 0.65);
+  boltMesh.userData.noFlash = true;
+  paralysisIcon.add(boltMesh);
+  root.add(paralysisIcon);
+
   // Primary weapon pivot firmly seated on right side/hip
   const weaponPivot = new THREE.Group();
   weaponPivot.position.set(0.56, 0.74, 0.15);
@@ -2114,6 +2498,9 @@ export function createGodModel(godId, ascended = false) {
     runeOrbGroup,
     runeOrbGroup2,
     dualFuryAura,
+    fairyWingL,
+    fairyWingR,
+    paralysisIcon,
   };
 }
 
@@ -2476,7 +2863,128 @@ export function createEnemyModel(enemyDef) {
   let runeCoreGroup = null;
   let heldOrb = null;
 
-  if (isThrower) {
+  if (theme === 'bloom') {
+    const kind = enemyDef.bloomKind || (isArcher ? 'crystal' : isThrower ? 'shroom' : isLeaper ? 'golem' : 'knight');
+    const isEl = Boolean(enemyDef.isElite);
+    const goldHex = 0xf5c85b;
+
+    if (kind === 'crystal') {
+      // CRISTAL ERRANTE: Floating violet geometric crystal body, luminous eyes & orbiting prism ring!
+      const crystalParts = [
+        { g: PRIM.octa(), c: pri, p: [0, 1.08, 0], s: [0.88, 1.32, 0.82] },
+        { g: PRIM.octa(), c: 0xb794f4, p: [0, 1.08, 0.08], s: [0.62, 0.92, 0.62] },
+        { g: PRIM.cone(4), c: acc, p: [-0.48, 1.18, -0.08], r: [0, 0, 0.55], s: [0.24, 0.56, 0.24] },
+        { g: PRIM.cone(4), c: acc, p: [0.48, 1.18, -0.08], r: [0, 0, -0.55], s: [0.24, 0.56, 0.24] },
+        { g: PRIM.torus(8, 0.07), c: isEl ? goldHex : 0xff9ef7, p: [0, 0.98, 0], r: [Math.PI / 2 + 0.35, 0.2, 0], s: [1.18, 1.18, 1.18] },
+      ];
+      if (isEl) {
+        crystalParts.push({ g: PRIM.octa(), c: goldHex, p: [0, 1.88, 0], s: [0.34, 0.42, 0.34] });
+      }
+      body.add(buildPartMesh(crystalParts, 0.04, true, 0xc084fc, isEl ? 0.36 : 0.24));
+      const visor = buildVisorGroup(1.08, 0.34, 0.48, 0.24, 0.82);
+      body.add(visor);
+    } else if (kind === 'shroom') {
+      // HONGUITO VENENOSO: Small pale stem body, fuchsia cap with bright yellow spots & toxic spore orb!
+      const shroomParts = [
+        { g: PRIM.box(), c: 0xd9c2b2, p: [-0.16, 0.14, 0.02], s: [0.20, 0.24, 0.24] },
+        { g: PRIM.box(), c: 0xd9c2b2, p: [0.16, 0.14, 0.02], s: [0.20, 0.24, 0.24] },
+        { g: PRIM.cyl(8, 0.30, 0.38), c: 0xf7e4d4, p: [0, 0.52, 0], s: [0.88, 0.58, 0.84] },
+        // Fuchsia mushroom cap (#C83E83) with bright yellow spots (#F5C85B)!
+        { g: PRIM.cyl(10, 0.42, 0.68), c: pri, p: [0, 1.02, 0], s: [1.34, 0.46, 1.30] },
+        { g: PRIM.ico1(), c: pri, p: [0, 1.24, 0], s: [1.12, 0.52, 1.08] },
+        { g: PRIM.ico0(), c: acc, p: [0, 1.44, 0.28], s: [0.26, 0.16, 0.24] },
+        { g: PRIM.ico0(), c: acc, p: [-0.44, 1.18, 0.26], s: [0.24, 0.18, 0.24] },
+        { g: PRIM.ico0(), c: acc, p: [0.44, 1.18, 0.22], s: [0.24, 0.18, 0.24] },
+        { g: PRIM.ico0(), c: acc, p: [-0.36, 1.24, -0.34], s: [0.24, 0.18, 0.24] },
+        { g: PRIM.ico0(), c: acc, p: [0.34, 1.22, -0.34], s: [0.22, 0.18, 0.22] },
+        { g: PRIM.ico0(), c: 0x5ef07a, p: [0, 0.80, -0.34], s: [0.26, 0.22, 0.26] },
+      ];
+      if (isEl) {
+        shroomParts.push({ g: PRIM.torus(8, 0.08), c: goldHex, p: [0, 1.54, 0], r: [Math.PI / 2, 0, 0], s: [0.68, 0.68, 0.68] });
+      }
+      body.add(buildPartMesh(shroomParts, 0.04, true, 0xc83e83, isEl ? 0.16 : 0.08));
+      const visor = buildVisorGroup(0.58, 0.34, 0.46, 0.22, 0.78);
+      heldOrb = new THREE.Group();
+      heldOrb.position.set(0.46, 0.82, 0.28);
+      heldOrb.add(
+        buildPartMesh(
+          [
+            { g: PRIM.dodeca(), c: 0x5ef07a, s: [0.42, 0.42, 0.42] },
+            { g: PRIM.ico0(), c: 0xc83e83, p: [0, 0.18, 0.10], s: [0.16, 0.16, 0.16] },
+          ],
+          0.028,
+          true,
+          0x5ef07a,
+          0.42
+        )
+      );
+      body.add(visor, heldOrb);
+    } else if (kind === 'golem') {
+      // GÓLEM CON PETALITOS: Square head protected by floral plates, wide rectangular torso, heavy arms, pink & violet armor!
+      const golemParts = [
+        // Heavy violet-stone boots
+        { g: PRIM.box(), c: 0x5d4785, p: [-0.30, 0.18, 0], s: [0.36, 0.34, 0.44] },
+        { g: PRIM.box(), c: 0x5d4785, p: [0.30, 0.18, 0], s: [0.36, 0.34, 0.44] },
+        // Wide rectangular armored torso (pink #E77C9F + violet #8876B4)
+        { g: PRIM.box(), c: pri, p: [0, 0.74, 0], s: [1.14, 0.82, 0.78] },
+        { g: PRIM.box(), c: acc, p: [0, 0.76, 0.36], s: [0.78, 0.56, 0.16] },
+        { g: PRIM.octa(), c: goldHex, p: [0, 0.78, 0.47], s: [0.24, 0.30, 0.14] },
+        // Large heavy armored arms & colossal fists
+        { g: PRIM.box(), c: acc, p: [-0.80, 0.88, 0.04], r: [0, 0, 0.14], s: [0.42, 0.54, 0.48] },
+        { g: PRIM.box(), c: acc, p: [0.80, 0.88, 0.04], r: [0, 0, -0.14], s: [0.42, 0.54, 0.48] },
+        { g: PRIM.box(), c: pri, p: [-0.88, 0.44, 0.14], s: [0.46, 0.48, 0.52] },
+        { g: PRIM.box(), c: pri, p: [0.88, 0.44, 0.14], s: [0.46, 0.48, 0.52] },
+        // Square armored head surrounded by geometric petal plates!
+        { g: PRIM.box(), c: acc, p: [0, 1.44, 0.02], s: [0.76, 0.64, 0.72] },
+        { g: PRIM.box(), c: 0xf2a6c1, p: [0, 1.82, 0.04], r: [0.25, 0, 0], s: [0.44, 0.24, 0.26] },
+        { g: PRIM.box(), c: 0xd92e68, p: [-0.46, 1.56, 0.06], r: [0, 0, 0.42], s: [0.28, 0.46, 0.28] },
+        { g: PRIM.box(), c: 0xd92e68, p: [0.46, 1.56, 0.06], r: [0, 0, -0.42], s: [0.28, 0.46, 0.28] },
+        { g: PRIM.box(), c: 0xf2a6c1, p: [-0.30, 1.80, -0.10], r: [-0.2, 0, 0.35], s: [0.34, 0.26, 0.24] },
+        { g: PRIM.box(), c: 0xf2a6c1, p: [0.30, 1.80, -0.10], r: [-0.2, 0, -0.35], s: [0.34, 0.26, 0.24] },
+        { g: PRIM.box(), c: 0x638c62, p: [-0.56, 1.24, 0.04], r: [0, 0, 0.7], s: [0.26, 0.16, 0.24] },
+        { g: PRIM.box(), c: 0x638c62, p: [0.56, 1.24, 0.04], r: [0, 0, -0.7], s: [0.26, 0.16, 0.24] },
+      ];
+      if (isEl) {
+        golemParts.push({ g: PRIM.octa(), c: goldHex, p: [0, 2.04, 0.06], s: [0.30, 0.34, 0.26] });
+      }
+      body.add(buildPartMesh(golemParts, 0.044, true, 0xe77c9f, isEl ? 0.18 : 0.08));
+      const visor = buildVisorGroup(1.42, 0.36, 0.56, 0.26, 0.90);
+      body.add(visor);
+    } else {
+      // GUARDIÁN MARCHITO ("Lo mismo de arriba pero diferente"): Cubic helmet + withered flower, wine-red rectangular armor, spiked square pauldrons & geometric leaf-shaped sword!
+      const knightParts = [
+        // Armored wine-red legs
+        { g: PRIM.box(), c: 0x451633, p: [-0.22, 0.18, 0], s: [0.28, 0.34, 0.36] },
+        { g: PRIM.box(), c: 0x451633, p: [0.22, 0.18, 0], s: [0.28, 0.34, 0.36] },
+        // Rectangular wine-red armor torso (#762B55)
+        { g: PRIM.box(), c: pri, p: [0, 0.72, 0], s: [0.92, 0.78, 0.64] },
+        { g: PRIM.box(), c: goldHex, p: [0, 0.54, 0.04], s: [0.96, 0.12, 0.68] },
+        { g: PRIM.octa(), c: 0xc83e83, p: [0, 0.82, 0.35], s: [0.22, 0.28, 0.12] },
+        // Square pauldrons with prominent spikes!
+        { g: PRIM.box(), c: pri, p: [-0.64, 0.94, 0], s: [0.40, 0.34, 0.48] },
+        { g: PRIM.box(), c: pri, p: [0.64, 0.94, 0], s: [0.40, 0.34, 0.48] },
+        { g: PRIM.cone(4), c: goldHex, p: [-0.74, 1.22, 0], r: [0, 0, 0.35], s: [0.16, 0.32, 0.16] },
+        { g: PRIM.cone(4), c: goldHex, p: [0.74, 1.22, 0], r: [0, 0, -0.35], s: [0.16, 0.32, 0.16] },
+        { g: PRIM.cone(4), c: 0xd92e68, p: [-0.88, 0.98, 0], r: [0, 0, Math.PI / 2], s: [0.14, 0.26, 0.14] },
+        { g: PRIM.cone(4), c: 0xd92e68, p: [0.88, 0.98, 0], r: [0, 0, -Math.PI / 2], s: [0.14, 0.26, 0.14] },
+        // Cubic helmet with a drooping withered flower atop it!
+        { g: PRIM.box(), c: pri, p: [0, 1.44, 0], s: [0.80, 0.72, 0.78] },
+        { g: PRIM.box(), c: 0x451633, p: [0, 1.76, 0], s: [0.84, 0.10, 0.82] },
+        // Withered flower stem & drooping dusky petals
+        { g: PRIM.cyl(5), c: 0x506239, p: [0.06, 1.96, 0.04], r: [0.22, 0, -0.38], s: [0.08, 0.36, 0.08] },
+        { g: PRIM.cone(5), c: 0x9e325c, p: [0.20, 2.02, 0.12], r: [0.85, 0, -0.65], s: [0.34, 0.32, 0.34] },
+        { g: PRIM.octa(), c: 0xdd8e55, p: [0.24, 1.98, 0.18], s: [0.14, 0.14, 0.14] },
+        // Geometric leaf-shaped blade held in right hand!
+        { g: PRIM.box(), c: goldHex, p: [0.64, 0.64, 0.28], s: [0.16, 0.16, 0.28] },
+        { g: PRIM.box(), c: goldHex, p: [0.64, 0.64, 0.44], s: [0.36, 0.12, 0.10] },
+        { g: PRIM.octa(), c: isEl ? 0xff5a7a : 0x638c62, p: [0.64, 0.64, 0.96], s: [0.34, 0.14, 1.04] },
+        { g: PRIM.box(), c: goldHex, p: [0.64, 0.66, 0.92], s: [0.06, 0.16, 0.86] },
+      ];
+      body.add(buildPartMesh(knightParts, 0.044, true, 0xc83e83, isEl ? 0.22 : 0.10));
+      const visor = buildVisorGroup(1.42, 0.38, 0.56, 0.26, 0.90);
+      body.add(visor);
+    }
+  } else if (isThrower) {
     // Stocky mortar / grenadier silhouette + raised glowing thrown projectile (`heldOrb`)
     const feet = buildPartMesh(
       theme === 'cyber'
@@ -4758,6 +5266,258 @@ export function createBossModel(bossDef) {
       orb.position.set(Math.cos(a) * 2.85, 2.25, Math.sin(a) * 2.85);
       orbiters.add(orb);
     }
+  } else if (bossDef.id === 'miniboss_petal_colossus') {
+    // COLOSO DE PÉTALOS (Minijefe 4-1): Monumental colossal Petal Golem with double floral head plates, massive prismatic fists & 4 orbiting petal shields!
+    const rose = 0xe77c9f;
+    const violet = 0x8876b4;
+    const fuchsia = 0xc83e83;
+    const gold = 0xf5c85b;
+    const leaf = 0x638c62;
+
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.box(), c: 0x5c4484, p: [-0.72, 0.42, 0], s: [0.82, 0.78, 0.96] },
+        { g: PRIM.box(), c: 0x5c4484, p: [0.72, 0.42, 0], s: [0.82, 0.78, 0.96] },
+        // Wide rectangular colossal torso
+        { g: PRIM.box(), c: rose, p: [0, 1.56, 0], s: [2.56, 1.84, 1.72] },
+        { g: PRIM.box(), c: violet, p: [0, 1.58, 0.78], s: [1.72, 1.24, 0.34] },
+        { g: PRIM.octa(), c: gold, p: [0, 1.62, 1.04], s: [0.58, 0.74, 0.32] },
+        // Colossal prismatic arms & pounding fists
+        { g: PRIM.box(), c: violet, p: [-1.72, 1.84, 0.08], r: [0, 0, 0.16], s: [0.92, 1.22, 1.04] },
+        { g: PRIM.box(), c: violet, p: [1.72, 1.84, 0.08], r: [0, 0, -0.16], s: [0.92, 1.22, 1.04] },
+        { g: PRIM.box(), c: rose, p: [-1.92, 0.88, 0.28], s: [1.02, 1.04, 1.12] },
+        { g: PRIM.box(), c: rose, p: [1.92, 0.88, 0.28], s: [1.02, 1.04, 1.12] },
+        { g: PRIM.box(), c: gold, p: [-1.92, 0.62, 0.78], s: [0.86, 0.26, 0.28] },
+        { g: PRIM.box(), c: gold, p: [1.92, 0.62, 0.78], s: [0.86, 0.26, 0.28] },
+      ],
+      0.075,
+      true,
+      rose,
+      0.12
+    );
+
+    const headParts = [
+      { g: PRIM.box(), c: violet, p: [0, 2.98, 0.06], s: [1.66, 1.38, 1.54] },
+      { g: PRIM.octa(), c: gold, p: [0, 4.18, 0.14], s: [0.54, 0.66, 0.44] },
+    ];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      headParts.push({
+        g: PRIM.box(),
+        c: i % 2 === 0 ? fuchsia : 0xf2a6c1,
+        p: [Math.cos(a) * 1.14, 3.35, Math.sin(a) * 1.02],
+        r: [Math.sin(a) * 0.35, -a, -Math.cos(a) * 0.42],
+        s: [0.56, 0.82, 0.34],
+      });
+    }
+    headParts.push(
+      { g: PRIM.box(), c: leaf, p: [-1.18, 2.52, 0.08], r: [0, 0, 0.65], s: [0.58, 0.32, 0.52] },
+      { g: PRIM.box(), c: leaf, p: [1.18, 2.52, 0.08], r: [0, 0, -0.65], s: [0.58, 0.32, 0.52] }
+    );
+    const head = buildPartMesh(headParts, 0.075, true, 0xf2a6c1, 0.14);
+    const visor = buildVisorGroup(2.94, 0.82, 1.18, 0.48, 1.35, 2);
+    body.add(torso, head, visor);
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const sh = buildPartMesh(
+        [
+          { g: PRIM.box(), c: i % 2 === 0 ? fuchsia : rose, s: [0.76, 1.06, 0.24] },
+          { g: PRIM.octa(), c: gold, p: [0, 0, 0.16], s: [0.34, 0.44, 0.16] },
+        ],
+        0.048,
+        true,
+        fuchsia,
+        0.22
+      );
+      sh.position.set(Math.cos(a) * 2.55, 1.85, Math.sin(a) * 2.55);
+      orbiters.add(sh);
+    }
+  } else if (bossDef.id === 'miniboss_mycelium_titan') {
+    // SOBERANO MICELIO (Minijefe 4-2): Giant toxic fuchsia & golden-spotted Mushroom Monarch with glowing spore gills & 4 orbiting toxic spore pods!
+    const cap = 0xc83e83;
+    const spot = 0xf5c85b;
+    const stem = 0xf5e2d4;
+    const poison = 0x5ef07a;
+    const plum = 0x762b55;
+
+    const torso = buildPartMesh(
+      [
+        { g: PRIM.cyl(10, 0.68, 0.92), c: stem, p: [0, 0.96, 0], s: [2.05, 1.88, 1.98] },
+        { g: PRIM.torus(10, 0.14), c: poison, p: [0, 1.66, 0], r: [Math.PI / 2, 0, 0], s: [1.85, 1.85, 1.85] },
+        { g: PRIM.box(), c: plum, p: [-1.18, 1.04, 0.18], r: [0, 0, 0.36], s: [0.64, 0.96, 0.64] },
+        { g: PRIM.box(), c: plum, p: [1.18, 1.04, 0.18], r: [0, 0, -0.36], s: [0.64, 0.96, 0.64] },
+      ],
+      0.075,
+      true,
+      poison,
+      0.12
+    );
+
+    const capParts = [
+      { g: PRIM.cyl(12, 0.85, 1.56), c: cap, p: [0, 2.38, 0], s: [2.20, 1.06, 2.15] },
+      { g: PRIM.ico1(), c: cap, p: [0, 2.98, 0], s: [2.65, 1.15, 2.58] },
+      // Secondary royal mini-cap crown on top
+      { g: PRIM.cyl(10, 0.45, 0.78), c: 0xd92e68, p: [0, 3.68, 0], s: [1.55, 0.54, 1.52] },
+      { g: PRIM.octa(), c: spot, p: [0, 4.18, 0], s: [0.46, 0.58, 0.46] },
+    ];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      capParts.push({
+        g: PRIM.ico0(),
+        c: spot,
+        p: [Math.cos(a) * 1.18, 2.66 + (i % 2) * 0.24, Math.sin(a) * 1.16],
+        s: [0.48, 0.34, 0.48],
+      });
+    }
+    const head = buildPartMesh(capParts, 0.075, true, cap, 0.16);
+    const visor = buildVisorGroup(1.38, 0.86, 1.16, 0.46, 1.32, 3);
+    body.add(torso, head, visor);
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const orb = buildPartMesh(
+        [
+          { g: PRIM.dodeca(), c: poison, s: [0.76, 0.76, 0.76] },
+          { g: PRIM.ico0(), c: cap, p: [0, 0.28, 0.18], s: [0.30, 0.30, 0.30] },
+        ],
+        0.048,
+        true,
+        poison,
+        0.38
+      );
+      orb.position.set(Math.cos(a) * 2.52, 2.1, Math.sin(a) * 2.52);
+      orbiters.add(orb);
+    }
+  } else if (bossDef.id === 'boss_withered_knight') {
+    // JEFE FINAL — CABALLERO DE LA FLOR MARCHITA (EXACT PDF Page 6 anatomy!):
+    // Large cubic head, crown of rectangular petals & gold diamonds, burgundy block armor,
+    // wide compact torso, large prismatic arms, yellow diamond chest crystal, geometric petal cape & violet-crimson aura!
+    const burgundy = 0x762b55;
+    const deepWine = 0x4b1838;
+    const crimson = 0xc83e83;
+    const violet = 0x8876b4;
+    const gold = 0xf5c85b;
+    const yellowGem = 0xffe047;
+
+    // Geometric petal cape fanning behind his broad back
+    const capeParts = [];
+    for (let i = -2; i <= 2; i++) {
+      capeParts.push({
+        g: PRIM.box(),
+        c: i === 0 ? deepWine : Math.abs(i) === 1 ? burgundy : violet,
+        p: [i * 0.46, 1.35 - Math.abs(i) * 0.10, -1.04 - Math.abs(i) * 0.08],
+        r: [0.22, i * 0.18, i * 0.08],
+        s: [0.58, 1.72 - Math.abs(i) * 0.18, 0.16],
+      });
+      capeParts.push({
+        g: PRIM.octa(),
+        c: gold,
+        p: [i * 0.48, 0.56 - Math.abs(i) * 0.08, -1.24],
+        s: [0.24, 0.30, 0.14],
+      });
+    }
+
+    const torso = buildPartMesh(
+      [
+        // Armored block boots
+        { g: PRIM.box(), c: deepWine, p: [-0.66, 0.42, 0], s: [0.76, 0.78, 0.90] },
+        { g: PRIM.box(), c: deepWine, p: [0.66, 0.42, 0], s: [0.76, 0.78, 0.90] },
+        { g: PRIM.box(), c: gold, p: [-0.66, 0.58, 0.40], s: [0.56, 0.18, 0.20] },
+        { g: PRIM.box(), c: gold, p: [0.66, 0.58, 0.40], s: [0.56, 0.18, 0.20] },
+        // Wide compact burgundy block armor torso
+        { g: PRIM.box(), c: burgundy, p: [0, 1.54, 0], s: [2.42, 1.78, 1.66] },
+        { g: PRIM.box(), c: deepWine, p: [0, 1.02, 0.06], s: [2.52, 0.42, 1.72] },
+        { g: PRIM.box(), c: gold, p: [0, 1.14, 0.84], s: [2.10, 0.16, 0.16] },
+        // Yellow diamond crystal embedded squarely in the chest!
+        { g: PRIM.box(), c: gold, p: [0, 1.68, 0.84], r: [0, 0, Math.PI / 4], s: [0.74, 0.74, 0.18] },
+        { g: PRIM.octa(), c: yellowGem, p: [0, 1.68, 0.94], s: [0.62, 0.86, 0.34] },
+        // Large arms constructed out of stacked geometric prisms!
+        { g: PRIM.box(), c: burgundy, p: [-1.62, 1.98, 0.06], s: [0.96, 0.86, 1.06] },
+        { g: PRIM.box(), c: burgundy, p: [1.62, 1.98, 0.06], s: [0.96, 0.86, 1.06] },
+        { g: PRIM.cone(4), c: gold, p: [-1.86, 2.58, 0.06], r: [0, 0, 0.32], s: [0.44, 0.68, 0.44] },
+        { g: PRIM.cone(4), c: gold, p: [1.86, 2.58, 0.06], r: [0, 0, -0.32], s: [0.44, 0.68, 0.44] },
+        { g: PRIM.cyl(6, 0.46, 0.56), c: violet, p: [-1.82, 1.12, 0.18], s: [0.96, 1.06, 0.96] },
+        { g: PRIM.cyl(6, 0.46, 0.56), c: violet, p: [1.82, 1.12, 0.18], s: [0.96, 1.06, 0.96] },
+        // Massive geometric withered thorn-greatsword on right prism-arm
+        { g: PRIM.box(), c: gold, p: [1.82, 0.98, 1.04], s: [0.72, 0.24, 0.24] },
+        { g: PRIM.octa(), c: crimson, p: [1.82, 0.98, 2.04], s: [0.64, 0.28, 1.96] },
+        { g: PRIM.box(), c: yellowGem, p: [1.82, 1.02, 1.88], s: [0.14, 0.32, 1.48] },
+        // Geometric petal cape behind back
+        ...capeParts,
+      ],
+      0.08,
+      true,
+      0xb048ff,
+      0.16
+    );
+
+    // Large cubic head crowned with rectangular petals & golden diamonds!
+    const crownParts = [
+      { g: PRIM.box(), c: burgundy, p: [0, 3.06, 0.04], s: [1.82, 1.48, 1.68] },
+      { g: PRIM.box(), c: deepWine, p: [0, 3.74, 0.04], s: [1.90, 0.22, 1.76] },
+    ];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const cx = Math.cos(a) * 0.98;
+      const cz = Math.sin(a) * 0.92;
+      crownParts.push(
+        // Rectangular petal slabs
+        {
+          g: PRIM.box(),
+          c: i % 2 === 0 ? crimson : violet,
+          p: [cx, 4.12, cz + 0.04],
+          r: [Math.sin(a) * 0.22, -a, -Math.cos(a) * 0.22],
+          s: [0.46, 0.72, 0.20],
+        },
+        // Golden diamond rhombi alternating between petals!
+        {
+          g: PRIM.octa(),
+          c: gold,
+          p: [Math.cos(a + Math.PI / 8) * 1.04, 4.24, Math.sin(a + Math.PI / 8) * 0.98 + 0.04],
+          s: [0.34, 0.56, 0.24],
+        }
+      );
+    }
+    crownParts.push({ g: PRIM.octa(), c: yellowGem, p: [0, 4.42, 0.76], s: [0.42, 0.62, 0.28] });
+
+    const head = buildPartMesh(crownParts, 0.08, true, 0xe83f55, 0.18);
+    const visor = buildVisorGroup(3.04, 0.88, 1.24, 0.50, 1.38, 2);
+
+    // Violet & crimson ground aura rings emphasizing the Knight's dark floral presence!
+    const auraMesh = new THREE.Mesh(
+      new THREE.RingGeometry(1.9, 2.75, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xc83e83,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    auraMesh.rotation.x = -Math.PI / 2;
+    auraMesh.position.y = 0.08;
+    auraMesh.userData.noFlash = true;
+    body.add(torso, head, visor, auraMesh);
+
+    // 4 Orbiting Violet-Crimson Thorny Petal Prisms
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const orb = buildPartMesh(
+        [
+          { g: PRIM.cone(4), c: i % 2 === 0 ? crimson : violet, p: [0, 0.34, 0], s: [0.48, 0.92, 0.36] },
+          { g: PRIM.cone(4), c: deepWine, p: [0, -0.34, 0], r: [Math.PI, 0, 0], s: [0.44, 0.78, 0.34] },
+          { g: PRIM.octa(), c: yellowGem, p: [0, 0, 0.20], s: [0.28, 0.38, 0.20] },
+        ],
+        0.048,
+        true,
+        0xc83e83,
+        0.32
+      );
+      orb.position.set(Math.cos(a) * 2.65, 2.15, Math.sin(a) * 2.65);
+      orbiters.add(orb);
+    }
   } else {
     // IGNIS-VORTEX: Giant Chunky Obsidian Forge Titan with massive horns & blazing furnace core
     const torso = buildPartMesh(
@@ -4996,14 +5756,15 @@ export function createPortalMesh(variant = 'default') {
   const g = new THREE.Group();
   const isVictory = variant === 'victory';
   const isTier4 = variant === 'tier4';
+  const isBloomTier4 = variant === 'bloom_tier4';
 
-  const archHex = isVictory ? 0xd49c35 : isTier4 ? 0x1d4d47 : 0x3b4d5e;
-  const studHex = isVictory ? 0xfff099 : isTier4 ? 0xc77dff : 0xf4c85a;
-  const vortexHex = isVictory ? 0xffd15c : isTier4 ? 0x3ef0be : 0x63e6be;
-  const runeStr = isVictory ? '#ffd15c' : isTier4 ? '#c77dff' : '#63e6be';
+  const archHex = isVictory ? 0xd49c35 : isBloomTier4 ? 0x762b55 : isTier4 ? 0x1d4d47 : 0x3b4d5e;
+  const studHex = isVictory ? 0xfff099 : isBloomTier4 ? 0xf5c85b : isTier4 ? 0xc77dff : 0xf4c85a;
+  const vortexHex = isVictory ? 0xffd15c : isBloomTier4 ? 0xf2a6c1 : isTier4 ? 0x3ef0be : 0x63e6be;
+  const runeStr = isVictory ? '#ffd15c' : isBloomTier4 ? '#e83f8c' : isTier4 ? '#c77dff' : '#63e6be';
 
   const ringParts = [
-    { g: PRIM.cyl(10, 0.50, 0.54), c: DARK_NAVY_HEX, p: [0, 0.14, 0], s: [3.2, 0.28, 3.2] },
+    { g: PRIM.cyl(10, 0.50, 0.54), c: isBloomTier4 ? 0x5c2345 : DARK_NAVY_HEX, p: [0, 0.14, 0], s: [3.2, 0.28, 3.2] },
     { g: PRIM.torus(10, 0.14), c: archHex, p: [0, 1.45, 0], s: [2.65, 2.65, 2.65] },
     // 6 studs around base rim
     ...[0, 1, 2, 3, 4, 5].map((i) => {
@@ -5020,6 +5781,18 @@ export function createPortalMesh(variant = 'default') {
   if (isVictory) {
     // Golden victory laurel crown atop the Ascension Portal
     ringParts.push({ g: PRIM.octa(), c: 0xfff3b0, p: [0, 2.98, 0], s: [0.46, 0.58, 0.46] });
+  } else if (isBloomTier4) {
+    // Sculpted 6-petal Celestial Bloom floral crest atop the Rose-Gold Tier 4 Portal!
+    ringParts.push({ g: PRIM.octa(), c: 0xf6ce7b, p: [0, 3.04, 0.08], s: [0.36, 0.36, 0.26] });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ringParts.push({
+        g: PRIM.ico0(),
+        c: i % 2 === 0 ? 0xe83f55 : 0xd92e68,
+        p: [Math.cos(a) * 0.38, 3.04 + Math.sin(a) * 0.34, 0.04],
+        s: [0.34, 0.34, 0.22],
+      });
+    }
   } else if (isTier4) {
     // Gilded Philosopher's prism crest atop the Unstable Crucible Rift
     ringParts.push({ g: PRIM.cone(4), c: 0xe8b648, p: [0, 2.96, 0], s: [0.64, 0.72, 0.64] });
@@ -5035,7 +5808,32 @@ export function createPortalMesh(variant = 'default') {
   const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.12, 12), vortexMat);
   vortex.position.y = 1.45;
 
-  if (isTier4) {
+  if (isBloomTier4) {
+    const innerBloom = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 12),
+      new THREE.MeshBasicMaterial({ color: 0xc83e83, transparent: true, opacity: 0.84, side: THREE.DoubleSide })
+    );
+    innerBloom.position.z = 0.02;
+    vortex.add(innerBloom);
+
+    // 6 orbiting rose-gold petals around the Celestial Bloom Tier 4 Portal!
+    const orbitGroup = new THREE.Group();
+    orbitGroup.position.y = 1.45;
+    const pCols = [0xe83f55, 0xf5c85b, 0xd92e68, 0xf2a6c1, 0xf0783e, 0x8876b4];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const pet = addOutline(
+        new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: pCols[i] })),
+        0.022,
+        INK_HEX
+      );
+      pet.scale.set(0.85, 1.35, 0.65);
+      pet.position.set(Math.cos(a) * 1.66, Math.sin(a) * 1.38, 0.16);
+      orbitGroup.add(pet);
+    }
+    g.add(orbitGroup);
+    g.userData.orbitGroup = orbitGroup;
+  } else if (isTier4) {
     const innerRift = new THREE.Mesh(
       new THREE.CircleGeometry(0.68, 10),
       new THREE.MeshBasicMaterial({ color: 0x9e52ff, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
@@ -6764,6 +7562,101 @@ function _buildPetParts(petId, stoneMode = false) {
     return { coreParts, tailParts, tailPos: [0, 0.18, -0.54] };
   }
 
+  if (petId === 'bichito') {
+    // 'bichito' — Adorable Iridescent Jewel-Beetle Companion (exact PDF pages 3–4 reference!):
+    // Small rounded peach head (#e99a68), blue-black eyes (#252b42), 2 long curved toasted-orange antennae (independent pivots!),
+    // wide domed iridescent shell (magenta/purple/fuchsia base, yellow & cream dorsal spots, olive-green & golden-yellow lower band, orange tips),
+    // and 6 small articulated orange-brown legs with dark tips!
+    const headCol = stoneMode ? S3 : 0xe99a68;
+    const eyeCol = stoneMode ? 0x2a313b : 0x252b42;
+    const sparkle = stoneMode ? S5 : 0xffffff;
+    const shellMagenta = stoneMode ? S1 : 0xc82e7b;
+    const shellPurple = stoneMode ? S2 : 0x8e338c;
+    const shellFuchsia = stoneMode ? S1 : 0xe83f8c;
+    const spotYellow = stoneMode ? S5 : 0xffe066;
+    const spotCream = stoneMode ? S5 : 0xfff5be;
+    const bandOlive = stoneMode ? S4 : 0x7e9e42;
+    const bandGold = stoneMode ? S3 : 0xf5c85b;
+    const tipOrange = stoneMode ? S3 : 0xf0803c;
+    const legCol = stoneMode ? S2 : 0xb55632;
+    const footDark = stoneMode ? S4 : 0x252b42;
+    const antCol = stoneMode ? S3 : 0xd96b38;
+
+    const coreParts = [
+      // Dark underbelly base connecting the 6 articulated legs cleanly
+      { g: PRIM.ico1(), c: stoneMode ? S4 : 0x5c2b3d, p: [0, 0.21, -0.04], s: [0.58, 0.22, 0.78] },
+      // Wide oval domed iridescent carapace (magenta/fuchsia/purple layered dome!)
+      { g: PRIM.ico1(), c: shellMagenta, p: [0, 0.37, -0.06], s: [0.76, 0.48, 0.94] },
+      { g: PRIM.ico1(), c: shellPurple, p: [0, 0.42, -0.18], s: [0.68, 0.42, 0.66] },
+      { g: PRIM.ico1(), c: shellFuchsia, p: [0, 0.42, 0.08], s: [0.64, 0.40, 0.56] },
+      // Pronotum front collar & orange anterior/posterior rim accents!
+      { g: PRIM.ico1(), c: tipOrange, p: [0, 0.34, 0.36], s: [0.46, 0.30, 0.30] },
+      { g: PRIM.ico1(), c: tipOrange, p: [0, 0.30, -0.49], s: [0.36, 0.22, 0.20] },
+      // Olive-green & golden-yellow iridescent lower skirt bands wrapping the shell!
+      { g: PRIM.torus(14, 0.085), c: bandOlive, p: [0, 0.26, -0.05], r: [Math.PI / 2, 0, 0], s: [0.76, 0.94, 0.76] },
+      { g: PRIM.torus(14, 0.06), c: bandGold, p: [0, 0.30, -0.05], r: [Math.PI / 2, 0, 0], s: [0.78, 0.95, 0.78] },
+      // Subtle center elytra seam ridge along top of shell
+      { g: PRIM.box(), c: bandGold, p: [0, 0.60, -0.08], s: [0.045, 0.04, 0.74] },
+      // Iconic yellow & cream geometric dorsal spots on top of the shell!
+      { g: PRIM.ico1(), c: spotYellow, p: [-0.20, 0.54, 0.10], r: [0.22, 0, 0.42], s: [0.20, 0.08, 0.22] },
+      { g: PRIM.ico1(), c: spotYellow, p: [0.20, 0.54, 0.10], r: [0.22, 0, -0.42], s: [0.20, 0.08, 0.22] },
+      { g: PRIM.ico1(), c: spotCream, p: [-0.22, 0.51, -0.22], r: [-0.24, 0, 0.46], s: [0.22, 0.08, 0.24] },
+      { g: PRIM.ico1(), c: spotCream, p: [0.22, 0.51, -0.22], r: [-0.24, 0, -0.46], s: [0.22, 0.08, 0.24] },
+      { g: PRIM.ico1(), c: spotYellow, p: [0, 0.59, -0.04], s: [0.18, 0.07, 0.18] },
+      { g: PRIM.ico0(), c: spotCream, p: [-0.34, 0.39, -0.06], s: [0.13, 0.12, 0.16] },
+      { g: PRIM.ico0(), c: spotCream, p: [0.34, 0.39, -0.06], s: [0.13, 0.12, 0.16] },
+      // Small rounded peach head (#e99a68) peeking warmly out the front!
+      { g: PRIM.ico1(), c: headCol, p: [0, 0.30, 0.52], s: [0.34, 0.27, 0.30] },
+      // Two small expressive blue-black beetle eyes (#252b42) + bright catchlight sparkles
+      { g: PRIM.ico1(), c: eyeCol, p: [-0.115, 0.33, 0.625], r: [0, -0.45, 0], s: [0.095, 0.105, 0.05] },
+      { g: PRIM.ico1(), c: eyeCol, p: [0.115, 0.33, 0.625], r: [0, 0.45, 0], s: [0.095, 0.105, 0.05] },
+      { g: PRIM.ico1(), c: sparkle, p: [-0.122, 0.352, 0.646], s: [0.032, 0.032, 0.018] },
+      { g: PRIM.ico1(), c: sparkle, p: [0.122, 0.352, 0.646], s: [0.032, 0.032, 0.018] },
+    ];
+
+    // Helper: 1 articulated small beetle leg (upper angled femur + lower shin + tiny dark foot tip)
+    const makeLeg = (side, zPos, yaw = 0) => [
+      { g: PRIM.box(), c: legCol, p: [side * 0.36, 0.17, zPos], r: [0, yaw, -side * 0.45], s: [0.18, 0.055, 0.055] },
+      { g: PRIM.box(), c: legCol, p: [side * 0.46, 0.09, zPos], r: [0, yaw, side * 0.26], s: [0.055, 0.16, 0.055] },
+      { g: PRIM.box(), c: footDark, p: [side * 0.49, 0.025, zPos + 0.02], s: [0.065, 0.045, 0.08] },
+    ];
+
+    // 6 articulated legs grouped into alternating insect tripod gaits (L1+R2+L3 vs R1+L2+R3)!
+    const legSetA = [
+      ...makeLeg(-1, 0.22, 0.22),
+      ...makeLeg(1, -0.04, 0.0),
+      ...makeLeg(-1, -0.30, -0.25),
+    ];
+    const legSetB = [
+      ...makeLeg(1, 0.22, -0.22),
+      ...makeLeg(-1, -0.04, 0.0),
+      ...makeLeg(1, -0.30, 0.25),
+    ];
+
+    // Two long slender curved toasted-orange antennae (independent left & right pivots for personality!)
+    const antennaL = [
+      { g: PRIM.cyl(5), c: antCol, p: [-0.04, 0.10, 0.12], r: [0.78, 0.18, 0.32], s: [0.032, 0.26, 0.032] },
+      { g: PRIM.cyl(5), c: antCol, p: [-0.14, 0.22, 0.28], r: [0.98, 0.55, 0.52], s: [0.026, 0.26, 0.026] },
+      { g: PRIM.ico0(), c: tipOrange, p: [-0.24, 0.26, 0.40], s: [0.055, 0.055, 0.055] },
+    ];
+    const antennaR = [
+      { g: PRIM.cyl(5), c: antCol, p: [0.04, 0.10, 0.12], r: [0.78, -0.18, -0.32], s: [0.032, 0.26, 0.032] },
+      { g: PRIM.cyl(5), c: antCol, p: [0.14, 0.22, 0.28], r: [0.98, -0.55, -0.52], s: [0.026, 0.26, 0.026] },
+      { g: PRIM.ico0(), c: tipOrange, p: [0.24, 0.26, 0.40], s: [0.055, 0.055, 0.055] },
+    ];
+
+    return {
+      coreParts,
+      emissiveHex: stoneMode ? 0x000000 : 0xd93a8b,
+      emissiveIntensity: stoneMode ? 0 : 0.18,
+      legSetA,
+      legSetB,
+      antennaL,
+      antennaR,
+      antennaPos: [0.08, 0.38, 0.60],
+    };
+  }
+
   // 'cerberito' — Adorable Sculpted 3-Headed Mythic Underworld Pup!
   const fur = stoneMode ? S1 : 0x5b4285;
   const furLight = stoneMode ? S3 : 0x876bb8;
@@ -6875,6 +7768,18 @@ function _buildPetRestGroup(petId) {
       { g: PRIM.octa(), c: 0x5ef7e8, p: [0, 0.62, 0], s: [0.20, 0.30, 0.24] },
     ];
     g.add(buildPartMesh(parts, 0.044));
+  } else if (petId === 'bichito') {
+    // 💎 Iridescent Prismatic Cocoon Gem nestled inside golden-olive petal rings!
+    ringHex = '#e83f8c';
+    const parts = [
+      { g: PRIM.torus(10, 0.07), c: 0x7e9e42, p: [0, 0.12, 0], r: [Math.PI / 2, 0, 0], s: [0.84, 0.96, 0.84] },
+      { g: PRIM.ico1(), c: 0xc82e7b, p: [0, 0.27, 0], s: [0.76, 0.44, 0.90] },
+      { g: PRIM.torus(10, 0.055), c: 0xf5c85b, p: [0, 0.22, 0], r: [Math.PI / 2, 0, 0], s: [0.78, 0.92, 0.78] },
+      { g: PRIM.ico1(), c: 0xffe066, p: [-0.18, 0.44, 0.10], s: [0.20, 0.08, 0.22] },
+      { g: PRIM.ico1(), c: 0xfff5be, p: [0.18, 0.44, -0.14], s: [0.20, 0.08, 0.22] },
+      { g: PRIM.octa(), c: 0xf6c26c, p: [0, 0.56, 0], s: [0.16, 0.22, 0.16] },
+    ];
+    g.add(buildPartMesh(parts, 0.042, true, 0xe83f8c, 0.26));
   } else {
     // 💤 Curled-up 3-Headed Sleeping Cerberito Cushion!
     ringHex = '#c77dff';
@@ -6924,7 +7829,15 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   const activeGroup = new THREE.Group();
   const bodyGroup = new THREE.Group();
   const built = _buildPetParts(petId, false);
-  bodyGroup.add(buildPartMesh(built.coreParts, 0.036));
+  bodyGroup.add(
+    buildPartMesh(
+      built.coreParts,
+      0.036,
+      true,
+      built.emissiveHex || 0x000000,
+      built.emissiveIntensity || 0
+    )
+  );
 
   let wingL = null;
   let wingR = null;
@@ -6948,11 +7861,57 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
     bodyGroup.add(tailPivot);
   }
 
+  // Independent animated antennae & 6-leg alternating tripod gait (Bichito!)
+  let antennaL = null;
+  let antennaR = null;
+  if (built.antennaL && built.antennaR) {
+    const [ax, ay, az] = built.antennaPos || [0.08, 0.38, 0.60];
+    antennaL = new THREE.Group();
+    antennaL.position.set(-ax, ay, az);
+    antennaL.add(buildPartMesh(built.antennaL, 0.022));
+    bodyGroup.add(antennaL);
+
+    antennaR = new THREE.Group();
+    antennaR.position.set(ax, ay, az);
+    antennaR.add(buildPartMesh(built.antennaR, 0.022));
+    bodyGroup.add(antennaR);
+  }
+
+  let legSetA = null;
+  let legSetB = null;
+  if (built.legSetA && built.legSetB) {
+    legSetA = new THREE.Group();
+    legSetA.add(buildPartMesh(built.legSetA, 0.024));
+    bodyGroup.add(legSetA);
+
+    legSetB = new THREE.Group();
+    legSetB.add(buildPartMesh(built.legSetB, 0.024));
+    bodyGroup.add(legSetB);
+  }
+
   // Lv. 5 Golden Miniature Crown!
   let crownMesh = null;
   if (level >= 5) {
-    const cy = petId === 'chelonio' ? 0.90 : petId === 'cerberito' ? 0.92 : petId === 'pyrophoenix' ? 1.24 : 1.12;
-    const cz = petId === 'chelonio' ? -0.04 : petId === 'cerberito' ? 0.27 : petId === 'pyrophoenix' ? 0.14 : 0.04;
+    const cy =
+      petId === 'bichito'
+        ? 0.72
+        : petId === 'chelonio'
+        ? 0.90
+        : petId === 'cerberito'
+        ? 0.92
+        : petId === 'pyrophoenix'
+        ? 1.24
+        : 1.12;
+    const cz =
+      petId === 'bichito'
+        ? -0.02
+        : petId === 'chelonio'
+        ? -0.04
+        : petId === 'cerberito'
+        ? 0.27
+        : petId === 'pyrophoenix'
+        ? 0.14
+        : 0.04;
     const crownParts = [
       { g: PRIM.cyl(6, 0.14, 0.12), c: 0xffd15c, p: [0, 0, 0], s: [1, 0.08, 1] },
       { g: PRIM.cone(4), c: 0xfff099, p: [0, 0.08, 0.09], s: [0.05, 0.11, 0.05] },
@@ -6968,9 +7927,9 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
   let treeHalo = null;
   if (treeAwakened) {
     treeHalo = new THREE.Group();
-    treeHalo.position.set(0, petId === 'chelonio' ? 0.66 : 0.76, -0.20);
+    treeHalo.position.set(0, petId === 'bichito' ? 0.56 : petId === 'chelonio' ? 0.66 : 0.76, -0.22);
     const haloRing = addOutline(
-      new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 6, 16), createToonMat(0x63e6be)),
+      new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 6, 16), createToonMat(petId === 'bichito' ? 0xf07898 : 0x63e6be)),
       0.02,
       INK_HEX
     );
@@ -7018,6 +7977,10 @@ export function createPetModel(petId, level = 1, treeAwakened = false) {
     wingL,
     wingR,
     tailPivot,
+    antennaL,
+    antennaR,
+    legSetA,
+    legSetB,
     crownMesh,
     treeHalo,
     hpBg,
@@ -7063,6 +8026,19 @@ export function createLockedPetStatueMesh(petId) {
     tp.position.set(...built.tailPos);
     tp.add(buildPartMesh(built.tailParts, 0.030));
     petWrap.add(tp);
+  }
+  if (built.antennaL && built.antennaR) {
+    const [ax, ay, az] = built.antennaPos || [0.08, 0.38, 0.60];
+    const al = new THREE.Group();
+    al.position.set(-ax, ay, az);
+    al.add(buildPartMesh(built.antennaL, 0.022));
+    const ar = new THREE.Group();
+    ar.position.set(ax, ay, az);
+    ar.add(buildPartMesh(built.antennaR, 0.022));
+    petWrap.add(al, ar);
+  }
+  if (built.legSetA && built.legSetB) {
+    petWrap.add(buildPartMesh(built.legSetA, 0.024), buildPartMesh(built.legSetB, 0.024));
   }
   g.add(petWrap);
 

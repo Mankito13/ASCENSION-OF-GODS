@@ -404,8 +404,12 @@ export class HUDManager {
     } else if (remaining > 0) {
       this.elRoomStatus.textContent = dungeon.isBossRoom ? (en ? '⚠ BOSS' : '⚠ JEFE') : `🔒 ⚔ ${remaining}`;
       this.elRoomStatus.classList.remove('cleared');
-    } else if (dungeon.tier4Portal && dungeon.tier4Portal.active) {
-      this.elRoomStatus.textContent = en ? '✨ 2 Portals' : '✨ 2 Portales';
+    } else if ((dungeon.tier4Portal && dungeon.tier4Portal.active) || (dungeon.bloomTier4Portal && dungeon.bloomTier4Portal.active)) {
+      const pCount =
+        (dungeon.portal?.active ? 1 : 0) +
+        (dungeon.tier4Portal?.active ? 1 : 0) +
+        (dungeon.bloomTier4Portal?.active ? 1 : 0);
+      this.elRoomStatus.textContent = en ? `✨ ${pCount} Portals` : `✨ ${pCount} Portales`;
       this.elRoomStatus.classList.add('cleared');
     } else if (dungeon.portal && dungeon.portal.active) {
       this.elRoomStatus.textContent = '✦ Portal';
@@ -469,7 +473,7 @@ export class HUDManager {
       this.elBossBar.classList.add('hidden');
     }
 
-    // 2 Weapon Slots (with live per-slot cooldown sweep & 0-mana emergency melee indicator)
+    // 2 Weapon Slots (with live per-slot cooldown sweep, live bow draw meter & 0-mana emergency melee indicator)
     for (let i = 0; i < 2; i++) {
       const slotEl = this.elWeaponSlots[i];
       const maskEl = this.elWeaponMasks[i];
@@ -478,6 +482,7 @@ export class HUDManager {
       const maxCd = player.slotMaxCooldowns ? player.slotMaxCooldowns[i] || 0 : 0;
       const ratio = player.getSlotCooldownRatio ? player.getSlotCooldownRatio(i) : 0;
       const notEnoughMana = Boolean(weapon && weapon.manaCost > 0 && player.mana < weapon.manaCost);
+      const isChargingBow = Boolean(weapon && weapon.type === 'bow' && player.activeSlot === i && player.bowCharging);
 
       slotEl.classList.toggle('active', player.activeSlot === i);
       slotEl.classList.toggle('empty', !weapon);
@@ -497,7 +502,12 @@ export class HUDManager {
         elName.textContent = locW.name;
         const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
         elRarity.style.background = rInfo.color;
-        if (cd > 0.05 && maxCd >= 0.4) {
+        if (isChargingBow) {
+          const pct = Math.min(100, Math.round((player.bowCharge || 0) * 100));
+          const full = (player.bowCharge || 0) >= 0.72;
+          elMana.textContent = full ? `🏹 ${pct}% ★` : `🏹 ${pct}%`;
+          elMana.className = full ? 'mana-chip free' : 'mana-chip cooling';
+        } else if (cd > 0.05 && maxCd >= 0.4) {
           const costPart = notEnoughMana
             ? en
               ? '👊 Punch'

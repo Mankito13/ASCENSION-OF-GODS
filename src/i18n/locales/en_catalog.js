@@ -29,6 +29,7 @@ export const EN_CATALOG = {
     rocket_launcher: 'Rocket Launcher',
     laser_gun: 'Laser Rifle',
     railgun: 'Railgun',
+    bow: 'Bow',
   },
 
   torment: {
@@ -51,6 +52,7 @@ export const EN_CATALOG = {
     hefaestion: 'Discover 8 different weapons in the Codex',
     nyxario: 'Complete 1 Incursion on Hard mode (3-3)',
     alchemion: 'Conquer Secret Biome Tier 4 — The Crucible (4-3)',
+    petalia: 'Unlock all 4 Garden Pets & conquer Tier 4 — Isles of the Celestial Bloom (4-3)',
   },
 
   gods: {
@@ -178,6 +180,19 @@ export const EN_CATALOG = {
       ascensionDesc: 'Supreme Form: Golden exosuit with spinning astrolabe, +1 HP, +2 Shield, +50 Mana, +6% Crit, up to 2 piercing Golden Plasma Turrets that explode (3.6m) on expiration/destruction.',
       ascensionAbilitySummary: '👑 Supreme Form: Up to 2 Golden Plasma Turrets (piercing + mini-rockets) that detonate in plasma (3.6m) when destroyed or expired.',
     },
+    petalia: {
+      role: 'Archer of Petals',
+      quote: 'My petals dance beside every creature of the sacred garden.',
+      weaponLv5Desc: 'Lv.5 Forge (3 ✦): Celestial Flower Bow +★ fires a charged piercing main arrow plus 2 homing petal arrows that slow enemies.',
+      abilityName: 'Blossom Arrow',
+      abilityDesc: 'Concentrates floral energy and fires a grand magic arrow that slows on impact, releases 2 homing secondary arrows, and blooms a persistent magic flower zone dealing periodic damage & slow.',
+      abilityLv4Desc: 'Lv.4: Releases 3 homing arrows, widens the flower zone (4.1m, 5.8s) with stronger ticks, and reduces cooldown to 7.2s.',
+      passiveName: 'Petal Breeze',
+      passiveDesc: 'Releasing a fully charged bow arrow grants +18% movement speed and +10% critical chance for 2.4s.',
+      ascensionTitle: 'Empress of the Celestial Flower',
+      ascensionDesc: 'Supreme Form: Gilded horned floral crown, radiant emerald mantle halo, +1 HP, +2 Shield, +55 Mana, +8% Crit, Blossom Arrow splits into 4 homing arrows & a colossal 4.8m Celestial Garden.',
+      ascensionAbilitySummary: '👑 Supreme Form: Blossom Arrow launches 4 homing arrows and blooms a 4.8m Celestial Garden dealing heavy magic damage & slow.',
+    },
   },
 
   pets: {
@@ -237,6 +252,20 @@ export const EN_CATALOG = {
       treeAbilityName: 'Underworld Howl',
       treeAbilityDesc: 'Upon curling to rest, unleashes a spectral howl (4.5m, 46 dmg) stunning 1.5s, knocking foes back, and granting +22% speed & fire rate for 3.5s.',
     },
+    bichito: {
+      name: 'BICHITO',
+      title: 'Iridescent Jewel Beetle',
+      role: 'Floral Support · Slow & Pollen',
+      quote: '“Six nimble legs, curious antennae, and a shell shimmering with celestial pollen.”',
+      attackName: 'Pollen Hop',
+      attackDesc: 'Leaps playfully and bursts a cloud of prismatic pollen damaging and slowing nearby enemies.',
+      passiveSummary: 'Scampers on 6 legs with little hops, weakening nearby foes with floral pollen.',
+      lv4Desc: 'Lv.4+: Pollen Hop also inflicts ☠️ Poison (3.4s) and restores +10 ✦ Mana on hit.',
+      restFormName: 'Prismatic Cocoon',
+      restFormDesc: 'When worn out, curls inside a shimmering Prismatic Cocoon until the next room.',
+      treeAbilityName: 'Iridescent Bloom',
+      treeAbilityDesc: 'Upon entering its Prismatic Cocoon, explodes in pollen (4.6m, 44 dmg, slow & poison) and restores +1 ♥ HP and +2 Shield to your God.',
+    },
   },
 
   blessings: {
@@ -275,6 +304,7 @@ export const EN_CATALOG = {
     cyber_nexus: { name: 'CYBERNETIC NEXUS', shortName: 'Cyber Nexus' },
     crimson_shrine: { name: 'SHRINE OF THE CRIMSON MOON', shortName: 'Crimson Shrine' },
     unstable_crucible: { name: 'THE FRACTURED CRUCIBLE', shortName: 'Fractured Crucible' },
+    celestial_bloom: { name: 'ISLES OF THE CELESTIAL BLOOM', shortName: 'Celestial Bloom' },
   },
 
   bosses: {
@@ -291,6 +321,9 @@ export const EN_CATALOG = {
     'IGNIS-GLACIES, Gemelo Termo-Rúnico': { name: 'IGNIS-GLACIES, Thermo-Runic Twin', title: 'Miniboss 4-1 · Fire & Frost' },
     'VENO-VOLT, Quimera Tormentosa': { name: 'VENO-VOLT, Storm Chimera', title: 'Miniboss 4-2 · Poison & Thunder' },
     'PRISMA-ALCHEMOS, Arquitecto del Crisol': { name: 'PRISMA-ALCHEMOS, Crucible Architect', title: 'Tier 4 Final Boss · All 4 Elements' },
+    'COLOSO DE PÉTALOS, Baluarte Floral': { name: 'PETAL COLOSSUS, Floral Bulwark', title: 'Miniboss 4-1 · Marble & Thorns' },
+    'SOBERANO MICELIO, Hongo Titánico': { name: 'MYCELIUM SOVEREIGN, Titanic Mushroom', title: 'Miniboss 4-2 · Toxic Spores' },
+    'CABALLERO DE LA FLOR MARCHITA': { name: 'KNIGHT OF THE WITHERED FLOWER', title: 'Tier 4 Final Boss · Sovereign of Thorns' },
   },
 
   weapons: {
@@ -378,6 +411,12 @@ export const EN_CATALOG = {
     starter_alchemion_lv5: { name: 'Philosopher’s Crucible +★', specialEffect: 'Lv.5 (3 ✦): Twin straight flasks (1 per shoulder rune, 1.55m splash) + Transmutation Spark combining 2 statuses (+45% dmg, -0.4s CD).' },
     starter_hefaestion: { name: 'Gear Wrench', specialEffect: 'Fires 2 plasma bolts (0 ✦). Hitting your Celestial Turrets repairs (+1 HP) & overcharges (+25% fire rate, 2.5s) without stopping.' },
     starter_hefaestion_lv5: { name: 'Auto-Forger +★', specialEffect: 'Lv.5 (3 ✦): 3 piercing bolts. Hitting Turrets repairs (+2 HP), extends +2.5s lifetime, boosts Mini-Rockets & Overdrives (+50% fire rate, 3.5s).' },
+    starter_petalia: { name: 'Petal Bow', specialEffect: 'Floral bow (0 ✦). Quick tap: 1 agile arrow. Hold charged: fires 3 arrows (1 large piercing arrow + 2 side arrows) with high crit.' },
+    starter_petalia_lv5: { name: 'Celestial Flower Bow +★', specialEffect: 'Lv.5 (3 ✦): Quick tap = 1 piercing arrow. Hold charged = 1 giant piercing arrow + 2 homing petal arrows that slow enemies.' },
+    w_cypress_bow: { name: 'Cypress Bow', specialEffect: 'Agile sacred-wood bow. Hold charged to nearly double damage, boost arrow speed, and pierce +1 foe.' },
+    w_thorn_recurved_bow: { name: 'Thorn Recurved Bow', specialEffect: 'Burgundy recurve bow with venomous barbs. Full charge pierces foes and inflicts persistent ☠️ Poison.' },
+    w_petal_storm_bow: { name: 'Petal Storm Bow', specialEffect: 'Quick tap: 1 swift arrow. Full charge: fires 3 piercing arrows (1 main + 2 side) that slow targets.' },
+    w_celestial_seraph_bow: { name: 'Supreme Flower Bow', specialEffect: 'Legendary golden bow. Full charge launches 3 piercing arrows (2 homing side arrows) and blooms a slowing magic flower zone on hit.' },
   },
 
   storeProducts: {

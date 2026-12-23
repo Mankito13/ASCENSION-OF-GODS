@@ -30,6 +30,9 @@ export class CombatSystem {
     this.flyingAlchemionRunes = []; // Parabolic airborne Forged Runes thrown by Alchemion (land & plant cleanly!)
     this.alchemionRunes = []; // Allied Forged Unstable Runes planted by Alchemion (safe for player!)
     this.trees = [];
+    this.flowerZones = []; // Petalia persistent magic flower fields (damage + slow enemies!)
+    this.bossRootEruptions = []; // Withered Flower Knight emerging rectangular thorny roots
+    this.bossExplodingFlowers = []; // Planted exploding poison bloom flowers
     this.clones = [];
     this.turrets = []; // Autonomous Celestial Turrets deployed by HEFAESTION
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
@@ -123,10 +126,20 @@ export class CombatSystem {
     const ascRingGeo = new THREE.TorusGeometry(0.42, 0.065, 5, 8);
     const enemyHaloGeo = new THREE.RingGeometry(0.34, 0.56, 12);
     enemyHaloGeo.rotateX(-Math.PI / 2);
+    // Shared 3D Arrow projectile geometries (crisp geometric shaft + golden diamond tip + twin fletching fins!)
+    const arrowShaftGeo = new THREE.BoxGeometry(0.085, 0.085, 1.48);
+    const arrowTipGeo = new THREE.ConeGeometry(0.16, 0.42, 4);
+    arrowTipGeo.rotateX(Math.PI / 2);
+    arrowTipGeo.translate(0, 0, 0.88);
+    const arrowFletchGeo = new THREE.BoxGeometry(0.30, 0.05, 0.34);
+    arrowFletchGeo.translate(0, 0, -0.62);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
     enemyHaloGeo.userData.shared = true;
+    arrowShaftGeo.userData.shared = true;
+    arrowTipGeo.userData.shared = true;
+    arrowFletchGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -152,7 +165,21 @@ export class CombatSystem {
         const enemyHalo = new THREE.Mesh(enemyHaloGeo, enemyHaloMat);
         enemyHalo.position.y = -0.08;
         enemyHalo.visible = false;
-        g.add(core, trail, ascRing, enemyHalo);
+
+        // 3D Arrow visual group (hidden for non-arrow projectiles)
+        const arrowGroup = new THREE.Group();
+        const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0x754251 });
+        const arrowTipMat = new THREE.MeshBasicMaterial({ color: 0xf8c971 });
+        const arrowFletchMat = new THREE.MeshBasicMaterial({ color: 0xec5f87 });
+        const arrowShaft = addOutline(new THREE.Mesh(arrowShaftGeo, arrowShaftMat), 0.035, INK_HEX);
+        const arrowTip = addOutline(new THREE.Mesh(arrowTipGeo, arrowTipMat), 0.045, INK_HEX);
+        const arrowFletchH = new THREE.Mesh(arrowFletchGeo, arrowFletchMat);
+        const arrowFletchV = new THREE.Mesh(arrowFletchGeo, arrowFletchMat);
+        arrowFletchV.rotation.z = Math.PI / 2;
+        arrowGroup.add(arrowShaft, arrowTip, arrowFletchH, arrowFletchV);
+        arrowGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup);
         g.visible = false;
         this.scene.add(g);
         return {
@@ -161,7 +188,14 @@ export class CombatSystem {
           trail,
           ascRing,
           enemyHalo,
+          arrowGroup,
+          arrowShaftMat,
+          arrowTipMat,
+          arrowFletchMat,
           ascendedFx: false,
+          isArrow: false,
+          onImpactFlowerSuper: null,
+          flowerBurstOnHit: false,
           x: 0,
           z: 0,
           startX: 0,
@@ -235,6 +269,9 @@ export class CombatSystem {
         p.clusterBombs = cfg.clusterBombs ?? 0;
         p.isRocket = Boolean(cfg.isRocket);
         p.isTracer = Boolean(cfg.isTracer);
+        p.isArrow = Boolean(cfg.isArrow);
+        p.onImpactFlowerSuper = cfg.onImpactFlowerSuper || null;
+        p.flowerBurstOnHit = Boolean(cfg.flowerBurstOnHit);
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
         p.burnDuration = cfg.burnDuration ?? 0;
         p.frostStacks = cfg.frostStacks ?? 0;
@@ -253,10 +290,17 @@ export class CombatSystem {
 
         const sc = p.radius / 0.28;
         p.mesh.scale.setScalar(sc);
+        p.core.visible = !p.isArrow;
+        p.arrowGroup.visible = p.isArrow;
+        if (p.isArrow) {
+          p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
+          p.arrowTipMat.color.setHex(cfg.arrowTipColor ?? cfg.color ?? 0xf8c971);
+          p.arrowFletchMat.color.setHex(cfg.arrowFletchingColor ?? cfg.trailColor ?? 0xec5f87);
+        }
         p.core.material.color.setHex(p.fromPlayer || p.hitsAll ? (cfg.color ?? 0xffd15c) : 0xfff0f3);
         p.trail.material.color.setHex(p.fromPlayer || p.hitsAll ? (cfg.trailColor ?? cfg.color ?? 0xffffff) : (cfg.color ?? 0xff3b54));
-        const trailLen = p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
-        const trailRad = p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
+        const trailLen = p.isArrow ? 1.55 : p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
+        const trailRad = p.isArrow ? 0.62 : p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
         p.trail.scale.set(trailRad, trailRad, trailLen);
         p.ascRing.visible = p.ascendedFx;
         p.enemyHalo.visible = !p.fromPlayer;
@@ -273,9 +317,14 @@ export class CombatSystem {
       },
       (p) => {
         p.mesh.visible = false;
+        p.core.visible = true;
+        p.arrowGroup.visible = false;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
         p.ascendedFx = false;
+        p.isArrow = false;
+        p.onImpactFlowerSuper = null;
+        p.flowerBurstOnHit = false;
         p.fromClone = false;
         p.hitsEnemies = false;
         p.hitsAll = false;
@@ -472,6 +521,24 @@ export class CombatSystem {
     }
     this.trees.length = 0;
 
+    for (const fz of this.flowerZones) {
+      this.scene.remove(fz.mesh);
+      this._disposeObject(fz.mesh);
+    }
+    this.flowerZones.length = 0;
+
+    for (const re of this.bossRootEruptions) {
+      this.scene.remove(re.mesh);
+      this._disposeObject(re.mesh);
+    }
+    this.bossRootEruptions.length = 0;
+
+    for (const ef of this.bossExplodingFlowers) {
+      this.scene.remove(ef.mesh);
+      this._disposeObject(ef.mesh);
+    }
+    this.bossExplodingFlowers.length = 0;
+
     for (const vf of this.vfxTransient) {
       this.scene.remove(vf.mesh);
       this._disposeObject(vf.mesh);
@@ -641,6 +708,9 @@ export class CombatSystem {
 
     if (this._isFirearmType(weapon.type)) {
       this._fireFirearmWeapon(player, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, false);
+    } else if (weapon.type === 'bow') {
+      const bowCharge = Math.max(0, Math.min(1, opts?.bowCharge ?? 0));
+      this._fireBowWeapon(player, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, bowCharge, false);
     } else if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
     } else if (weapon.type === 'lightning_strike') {
@@ -1303,6 +1373,619 @@ export class CombatSystem {
       const d2 = pointToSegmentDistSq(beamSt.x, beamSt.z, ox, oz, endX, endZ);
       if (d2 <= (width * 0.5 + beamSt.radius) ** 2) {
         this.damageStructure(beamSt, damage);
+      }
+    }
+  }
+
+  /**
+   * Dedicated Bow Weapon Handler (Option A — Charge & Release):
+   * - Quick tap (bowCharge < 0.45): fires 1 agile arrow.
+   * - Held charged shot (bowCharge >= 0.45, full at >= 0.72): boosted damage, speed, crit, pierce & status effects;
+   *   multi-arrow bows (Petalia's Petal Bow, Petal Storm Bow, Celestial Flower Bow) launch 1 LARGE main arrow + 2 smaller side arrows!
+   */
+  _fireBowWeapon(shooter, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx = false, bowCharge = 0, fromClone = false) {
+    const ch = Math.max(0, Math.min(1, bowCharge));
+    const isCharged = ch >= 0.70;
+    const muzzleX = shooter.x + Math.cos(aimAngle) * 0.85;
+    const muzzleZ = shooter.z + Math.sin(aimAngle) * 0.85;
+    const playerPoisoned = !fromClone && (this.game.player?.poisonTimer || 0) > 0;
+
+    const dmgScale = isCharged
+      ? (weapon.chargeDamageMult || 1.9)
+      : 0.88 + ch * ((weapon.chargeDamageMult || 1.9) - 0.88);
+    const spdScale = isCharged
+      ? (weapon.chargeSpeedMult || 1.4)
+      : 0.96 + ch * ((weapon.chargeSpeedMult || 1.4) - 0.96);
+    const mainDmg = Math.max(1, Math.round(scaledDmg * dmgScale));
+    const mainSpd = (weapon.speed || 25) * spdScale;
+    const effCrit = totalCrit + (weapon.chargeCritBonus || 0.20) * ch;
+    const effPierce = (weapon.pierce || 0) + (isCharged ? (weapon.chargePierceBonus || 1) : 0);
+    const slowDur = (weapon.slowDuration || 0) + (isCharged ? (weapon.chargedSlowDuration || 0) : 0);
+    const poisonDur = (weapon.poisonDuration || 0) + (isCharged ? (weapon.chargedPoisonDuration || 0) : 0);
+
+    const flashCol = isCharged ? (weapon.arrowTipColor || 0xf8c971) : (weapon.color || 0xff70a6);
+    this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe485 : flashCol);
+
+    const baseArrowSize = (weapon.projectileSize || 0.26) * (isCharged ? 1.24 : 0.96);
+    const multiCount = isCharged && (weapon.chargedMultiArrows || 1) >= 3 ? weapon.chargedMultiArrows : 1;
+
+    // 1) Main central arrow (larger & piercing when charged!)
+    this.spawnProjectile({
+      x: shooter.x + Math.cos(aimAngle) * 0.76,
+      z: shooter.z + Math.sin(aimAngle) * 0.76,
+      vx: Math.cos(aimAngle) * mainSpd,
+      vz: Math.sin(aimAngle) * mainSpd,
+      radius: baseArrowSize,
+      life: ((weapon.range || 18) * (isCharged ? 1.15 : 0.95)) / mainSpd,
+      fromPlayer: true,
+      fromClone,
+      friendlyFire: playerPoisoned,
+      damage: mainDmg,
+      critChance: effCrit,
+      critMult: weapon.critMult || 2.0,
+      pierce: effPierce,
+      bounces: (weapon.bounces || 0) + bonusBounces,
+      slowDuration: slowDur,
+      poisonDuration: poisonDur,
+      isArrow: true,
+      flowerBurstOnHit: Boolean(isCharged && weapon.chargedFlowerBurst),
+      arrowShaftColor: weapon.arrowShaftColor ?? 0x754251,
+      arrowTipColor: isCharged ? (ascFx ? 0xffe485 : weapon.arrowTipColor ?? 0xf8c971) : (weapon.arrowTipColor ?? 0xf8c971),
+      arrowFletchingColor: weapon.arrowFletchingColor ?? 0xec5f87,
+      color: weapon.color || 0xe83f55,
+      trailColor: isCharged ? (weapon.arrowTipColor || 0xf8c971) : (weapon.trailColor || 0xff8fab),
+      ascendedFx: ascFx && isCharged,
+      ascendedRingColor: 0xffe485,
+      weaponRef: weapon,
+    });
+
+    // 2) Secondary side arrows when fully charged on multi-arrow bows (1 large central + 2 smaller side arrows!)
+    if (multiCount >= 3) {
+      const spreadRad = ((weapon.chargedSpreadDeg || 14) * Math.PI) / 180;
+      const sideAngles = [aimAngle - spreadRad, aimAngle + spreadRad];
+      const sideDmg = Math.max(1, Math.round(mainDmg * 0.58));
+      const sideSpd = mainSpd * 0.92;
+      for (const ang of sideAngles) {
+        this.spawnProjectile({
+          x: shooter.x + Math.cos(ang) * 0.68,
+          z: shooter.z + Math.sin(ang) * 0.68,
+          vx: Math.cos(ang) * sideSpd,
+          vz: Math.sin(ang) * sideSpd,
+          radius: baseArrowSize * 0.72,
+          life: ((weapon.range || 18) * 0.92) / sideSpd,
+          fromPlayer: true,
+          fromClone,
+          friendlyFire: playerPoisoned,
+          damage: sideDmg,
+          critChance: effCrit,
+          critMult: weapon.critMult || 2.0,
+          pierce: Math.max(0, effPierce - 1),
+          bounces: bonusBounces,
+          slowDuration: slowDur * 0.75,
+          poisonDuration: poisonDur * 0.75,
+          homingTurnRate: weapon.chargedHomingSecondary ? 5.6 : 0,
+          isArrow: true,
+          arrowShaftColor: weapon.arrowShaftColor ?? 0x754251,
+          arrowTipColor: weapon.arrowTipColor ?? 0xf8c971,
+          arrowFletchingColor: weapon.arrowFletchingColor ?? 0xec5f87,
+          color: weapon.trailColor || 0xff70a6,
+          trailColor: weapon.arrowFletchingColor || 0xec5f87,
+          ascendedFx: false,
+          weaponRef: weapon,
+        });
+      }
+    }
+
+    if (this.game.sound.playBowRelease) {
+      this.game.sound.playBowRelease(isCharged);
+    } else {
+      this.game.sound.playBow();
+    }
+    if (!fromClone && isCharged) {
+      this.game.addShake(0.11);
+    }
+  }
+
+  /**
+   * Petalia Divine Ability ("Flecha de Floración"):
+   * Fires a grand magical floral arrow that slows on impact, releases 2–4 homing secondary floral arrows,
+   * and blooms a persistent magical flower zone on the ground dealing periodic magic damage + slow!
+   */
+  firePetaliaSuperArrow(player, angle, cfg) {
+    const spd = cfg.ascended ? 27.5 : 24.5;
+    const asc = Boolean(cfg.ascended);
+    this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, asc ? 0xffe485 : 0xff70a6);
+    this.spawnProjectile({
+      x: player.x + Math.cos(angle) * 0.85,
+      z: player.z + Math.sin(angle) * 0.85,
+      vx: Math.cos(angle) * spd,
+      vz: Math.sin(angle) * spd,
+      radius: asc ? 0.44 : 0.38,
+      life: 1.05,
+      fromPlayer: true,
+      friendlyFire: (player.poisonTimer || 0) > 0,
+      damage: cfg.damage || 65,
+      critChance: cfg.critChance ?? 0.28,
+      critMult: cfg.critMult ?? 2.0,
+      pierce: 0,
+      slowDuration: 2.8,
+      isArrow: true,
+      arrowShaftColor: 0x754251,
+      arrowTipColor: asc ? 0xffe485 : 0xf8c971,
+      arrowFletchingColor: asc ? 0x5be3d0 : 0xff6fa1,
+      color: asc ? 0xffe485 : 0xff70a6,
+      trailColor: asc ? 0x5be3d0 : 0xff9ec4,
+      ascendedFx: true,
+      ascendedRingColor: asc ? 0x5be3d0 : 0xffe485,
+      onImpactFlowerSuper: {
+        seekerCount: cfg.seekerCount || 2,
+        seekerDmg: cfg.seekerDmg || 26,
+        zoneRadius: cfg.zoneRadius || 3.4,
+        zoneDuration: cfg.zoneDuration || 4.8,
+        zoneTickDmg: cfg.zoneTickDmg || 12,
+        critChance: cfg.critChance ?? 0.28,
+        critMult: cfg.critMult ?? 2.0,
+        ascended: asc,
+        triggered: false,
+      },
+    });
+  }
+
+  _detonatePetaliaSuperArrow(p, hitX, hitZ, directTarget = null) {
+    const info = p.onImpactFlowerSuper;
+    if (!info || info.triggered) return;
+    info.triggered = true;
+
+    const asc = Boolean(info.ascended);
+    // 1) Bloom persistent magic flower zone on the floor!
+    this.spawnFlowerZone(hitX, hitZ, {
+      radius: info.zoneRadius,
+      duration: info.zoneDuration,
+      tickDmg: info.zoneTickDmg,
+      critChance: info.critChance,
+      ascended: asc,
+    });
+
+    // 2) Immediate floral burst shockwave + slow on nearby enemies
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius, asc ? 0xffe485 : 0xff70a6, 0.38);
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, asc ? 0x5be3d0 : 0xf8c971, 0.28);
+    this.spawnParticles(hitX, 0.9, hitZ, 0xff70a6, 14, 5.8, 1.0);
+    this.spawnParticles(hitX, 1.0, hitZ, asc ? 0x5be3d0 : 0xf8c971, 10, 4.8, 0.9);
+    for (const t of this._getAllLivingTargets()) {
+      if (t.alive && dist2D(hitX, hitZ, t.x, t.z) <= info.zoneRadius + t.radius) {
+        if (t.applySlow) t.applySlow(2.6);
+      }
+    }
+
+    // 3) Spawn 2–4 homing secondary floral arrows that seek nearby enemies!
+    const count = info.seekerCount || 2;
+    const baseAng = Math.atan2(p.vz, p.vx);
+    const livingOthers = this._getAllLivingTargets().filter((t) => t.alive && t !== directTarget);
+    for (let k = 0; k < count; k++) {
+      let launchAng;
+      if (livingOthers.length > 0) {
+        const tgt = livingOthers[k % livingOthers.length];
+        launchAng = angleBetween(hitX, hitZ, tgt.x, tgt.z) + (k - (count - 1) / 2) * 0.35;
+      } else {
+        launchAng = baseAng + ((k / Math.max(1, count)) * Math.PI * 2) + 0.55;
+      }
+      const seekerSpd = asc ? 18.5 : 16.5;
+      this.spawnProjectile({
+        x: hitX + Math.cos(launchAng) * 0.55,
+        z: hitZ + Math.sin(launchAng) * 0.55,
+        vx: Math.cos(launchAng) * seekerSpd,
+        vz: Math.sin(launchAng) * seekerSpd,
+        radius: 0.24,
+        life: 1.55,
+        fromPlayer: true,
+        damage: info.seekerDmg || 26,
+        critChance: info.critChance ?? 0.25,
+        critMult: info.critMult ?? 1.9,
+        slowDuration: 2.0,
+        homingTurnRate: 8.8,
+        isArrow: true,
+        arrowShaftColor: 0x754251,
+        arrowTipColor: asc ? 0x5be3d0 : 0xf8c971,
+        arrowFletchingColor: 0xff6fa1,
+        color: 0xff70a6,
+        trailColor: asc ? 0xffe485 : 0xff9ec4,
+        ascendedFx: asc,
+        ascendedRingColor: 0xffe485,
+      });
+    }
+    this.game.sound.playHeal?.();
+  }
+
+  /**
+   * Spawns Petalia's persistent Magic Flower Zone on the dungeon floor:
+   * blooming pastel/magenta/gold 3D blossoms + spinning halo that deal periodic magic damage & slow enemies!
+   */
+  spawnFlowerZone(x, z, { radius = 3.4, duration = 4.8, tickDmg = 12, critChance = 0.22, ascended = false } = {}) {
+    const g = new THREE.Group();
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: ascended ? 0x5be3d0 : 0xff70a6,
+      transparent: true,
+      opacity: 0.26,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    fillMat.userData.baseOpacity = 0.26;
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 28), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+
+    const rimMat = new THREE.MeshBasicMaterial({
+      color: ascended ? 0xffe485 : 0xf8c971,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    rimMat.userData.baseOpacity = 0.88;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius, 28), rimMat);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.025;
+
+    const innerRimMat = new THREE.MeshBasicMaterial({
+      color: 0xff6fa1,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    innerRimMat.userData.baseOpacity = 0.65;
+    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.52, 12), innerRimMat);
+    innerRim.rotation.x = -Math.PI / 2;
+    innerRim.position.y = 0.032;
+
+    g.add(fill, rim, innerRim);
+
+    // 7 blooming miniature 3D flowers growing out of the magic garden circle!
+    const flowers = [];
+    const petalCols = ascended ? [0xff6fa1, 0xffe485, 0x5be3d0, 0xe83f8c] : [0xd92e68, 0xff70a6, 0xf0783e, 0xf8c971];
+    const stemGeo = new THREE.BoxGeometry(0.10, 0.22, 0.10);
+    const petalGeo = new THREE.BoxGeometry(0.24, 0.08, 0.14);
+    const coreGeo = new THREE.IcosahedronGeometry(0.10, 0);
+    for (let i = 0; i < 7; i++) {
+      const fg = new THREE.Group();
+      const ang = (i / 7) * Math.PI * 2 + 0.3;
+      const dist = i === 0 ? 0.0 : radius * (0.48 + (i % 2) * 0.28);
+      const leaf = new THREE.Mesh(stemGeo, new THREE.MeshBasicMaterial({ color: 0x638c62 }));
+      leaf.position.y = 0.11;
+      fg.add(leaf);
+      const pCol = petalCols[i % petalCols.length];
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2;
+        const pm = new THREE.Mesh(petalGeo, new THREE.MeshBasicMaterial({ color: pCol }));
+        pm.position.set(Math.cos(pa) * 0.14, 0.22, Math.sin(pa) * 0.14);
+        pm.rotation.y = -pa;
+        fg.add(pm);
+      }
+      const fc = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xf6ce7b }));
+      fc.position.y = 0.26;
+      fg.add(fc);
+      fg.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+      fg.scale.setScalar(0.1);
+      g.add(fg);
+      flowers.push({ group: fg, phase: i * 0.9, baseScale: i === 0 ? 1.25 : 0.9 + (i % 2) * 0.18 });
+    }
+
+    g.position.set(x, 0.08, z);
+    this.scene.add(g);
+    this.flowerZones.push({
+      x,
+      z,
+      radius,
+      life: duration,
+      maxLife: duration,
+      tickTimer: 0.12,
+      tickDmg,
+      critChance,
+      ascended,
+      animTime: 0,
+      mesh: g,
+      rim,
+      innerRim,
+      flowers,
+    });
+  }
+
+  _updateFlowerZones(dt) {
+    if (this.flowerZones.length === 0) return;
+    const targets = this._getAllLivingTargets();
+    for (let i = this.flowerZones.length - 1; i >= 0; i--) {
+      const fz = this.flowerZones[i];
+      fz.life -= dt;
+      fz.animTime += dt;
+      fz.tickTimer -= dt;
+
+      fz.rim.rotation.z += dt * 1.4;
+      fz.innerRim.rotation.z -= dt * 2.1;
+
+      const bloomIn = Math.min(1, fz.animTime / 0.28);
+      const fadeOut = Math.min(1, Math.max(0, fz.life / 0.65));
+      const vis = bloomIn * fadeOut;
+      fz.mesh.traverse((child) => {
+        if (child.isMesh && child.material && child.material.transparent) {
+          const baseOp = child.material.userData?.baseOpacity ?? 0.4;
+          child.material.opacity = baseOp * vis;
+        }
+      });
+      for (const fl of fz.flowers) {
+        const sc = fl.baseScale * bloomIn * (0.94 + Math.sin(fz.animTime * 4.5 + fl.phase) * 0.08) * Math.max(0.2, fadeOut);
+        fl.group.scale.setScalar(sc);
+        fl.group.rotation.y += dt * 1.1;
+      }
+
+      if (Math.random() < dt * 11) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * fz.radius * 0.88;
+        this.particlePool.acquire(
+          fz.x + Math.cos(a) * r,
+          0.32,
+          fz.z + Math.sin(a) * r,
+          randRange(-0.5, 0.5),
+          randRange(1.2, 2.8),
+          randRange(-0.5, 0.5),
+          Math.random() < 0.5 ? 0xff70a6 : fz.ascended ? 0x5be3d0 : 0xf8c971,
+          0.42,
+          0.78,
+          0
+        );
+      }
+
+      if (fz.tickTimer <= 0 && fz.life > 0.1) {
+        fz.tickTimer = 0.52;
+        for (const t of targets) {
+          if (!t.alive) continue;
+          if (dist2D(fz.x, fz.z, t.x, t.z) <= fz.radius + t.radius) {
+            this.damageTarget(t, fz.tickDmg, fz.critChance, 1.7, null, 1.0, false);
+            if (t.alive && t.applySlow) t.applySlow(1.4);
+          }
+        }
+      }
+
+      if (fz.life <= 0) {
+        this.scene.remove(fz.mesh);
+        this._disposeObject(fz.mesh);
+        this.flowerZones.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Caballero de la Flor Marchita Signature Attack: Emerging Rectangular Thorny Roots from the ground!
+   */
+  spawnRootEruption(x, z, { delay = 0.65, radius = 1.65, holdTime = 0.72 } = {}) {
+    const g = new THREE.Group();
+    const teleMat = new THREE.MeshBasicMaterial({
+      color: 0x8876b4,
+      transparent: true,
+      opacity: 0.38,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const teleFill = new THREE.Mesh(new THREE.CircleGeometry(radius, 20), teleMat);
+    teleFill.rotation.x = -Math.PI / 2;
+    teleFill.position.y = 0.06;
+
+    const teleRimMat = new THREE.MeshBasicMaterial({
+      color: 0xe83f55,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const teleRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.84, radius, 20), teleRimMat);
+    teleRim.rotation.x = -Math.PI / 2;
+    teleRim.position.y = 0.08;
+
+    // Cluster of geometric rectangular thorny wine-red roots emerging straight up!
+    const rootCluster = new THREE.Group();
+    const rootMat = new THREE.MeshBasicMaterial({ color: 0x5c2345 });
+    const thornMat = new THREE.MeshBasicMaterial({ color: 0xf5c85b });
+    const vineMat = new THREE.MeshBasicMaterial({ color: 0x638c62 });
+    const specs = [
+      { x: 0, z: 0, h: 2.35, w: 0.44, tiltX: 0.08, tiltZ: -0.06 },
+      { x: 0.58, z: 0.35, h: 1.75, w: 0.34, tiltX: -0.18, tiltZ: -0.22 },
+      { x: -0.56, z: 0.40, h: 1.85, w: 0.36, tiltX: -0.16, tiltZ: 0.24 },
+      { x: 0.32, z: -0.58, h: 1.65, w: 0.32, tiltX: 0.22, tiltZ: -0.14 },
+      { x: -0.42, z: -0.48, h: 1.55, w: 0.30, tiltX: 0.18, tiltZ: 0.20 },
+    ];
+    for (const sp of specs) {
+      const shaft = addOutline(new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h, sp.w), rootMat), 0.04, INK_HEX);
+      shaft.position.set(sp.x, sp.h * 0.5, sp.z);
+      shaft.rotation.set(sp.tiltX, 0, sp.tiltZ);
+      rootCluster.add(shaft);
+      const thorn = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 1.45, 0.14, 0.12), thornMat);
+      thorn.position.set(sp.x, sp.h * 0.65, sp.z);
+      thorn.rotation.y = sp.x * 2.1;
+      rootCluster.add(thorn);
+    }
+    const vineRing = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.25, 0.14, 0.24), vineMat);
+    vineRing.position.y = 0.28;
+    rootCluster.add(vineRing);
+    rootCluster.position.y = -2.6;
+    rootCluster.visible = false;
+
+    g.add(teleFill, teleRim, rootCluster);
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+
+    this.bossRootEruptions.push({
+      x,
+      z,
+      radius,
+      phase: 'telegraph',
+      timer: delay,
+      maxDelay: delay,
+      holdTime,
+      hitPlayer: false,
+      mesh: g,
+      teleFill,
+      teleMat,
+      teleRim,
+      teleRimMat,
+      rootCluster,
+    });
+  }
+
+  _updateBossRootEruptions(dt) {
+    if (this.bossRootEruptions.length === 0) return;
+    const player = this.game.player;
+    for (let i = this.bossRootEruptions.length - 1; i >= 0; i--) {
+      const re = this.bossRootEruptions[i];
+      re.timer -= dt;
+      if (re.phase === 'telegraph') {
+        const p = Math.min(1, Math.max(0, 1 - re.timer / re.maxDelay));
+        re.teleFill.scale.setScalar(0.25 + p * 0.75);
+        re.teleMat.opacity = 0.25 + p * 0.42;
+        re.teleRim.rotation.z += dt * 3.8;
+        if (re.timer <= 0) {
+          re.phase = 'erupt';
+          re.timer = re.holdTime;
+          re.rootCluster.visible = true;
+          re.rootCluster.position.y = 0;
+          this.spawnShockwave(re.x, re.z, re.radius * 1.15, 0xe83f55, 0.30);
+          this.spawnParticles(re.x, 0.8, re.z, 0x762b55, 10, 5.2, 0.95);
+          this.spawnParticles(re.x, 1.1, re.z, 0xf5c85b, 6, 4.5, 0.8);
+          this.game.sound.playExplosion?.(false);
+          if (player && player.alive && !re.hitPlayer && dist2D(re.x, re.z, player.x, player.z) <= re.radius + player.radius * 0.6) {
+            re.hitPlayer = true;
+            const res = player.takeHit(this.game, true);
+            if (res.type !== 'ignored') player.applySlow?.(2.0);
+          }
+        }
+      } else if (re.phase === 'erupt') {
+        if (player && player.alive && !re.hitPlayer && dist2D(re.x, re.z, player.x, player.z) <= re.radius + player.radius * 0.55) {
+          re.hitPlayer = true;
+          const res = player.takeHit(this.game, true);
+          if (res.type !== 'ignored') player.applySlow?.(2.0);
+        }
+        if (re.timer < 0.25) {
+          re.rootCluster.position.y = -2.4 * (1 - re.timer / 0.25);
+          re.teleMat.opacity = Math.max(0, (re.timer / 0.25) * 0.4);
+          re.teleRimMat.opacity = Math.max(0, (re.timer / 0.25) * 0.85);
+        }
+        if (re.timer <= 0) {
+          this.scene.remove(re.mesh);
+          this._disposeObject(re.mesh);
+          this.bossRootEruptions.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  /**
+   * Planted Exploding Poison Bloom Flower (used by Caballero de la Flor Marchita & Soberano Micelio):
+   * Swells on the floor with a pulsing warning halo, then detonates in a toxic blast + 6 radial petal-thorns!
+   */
+  spawnExplodingBloomFlower(x, z, { fuse = 1.35, radius = 2.65, petalSpikes = 6, bulletSpeed = 9.2 } = {}) {
+    const g = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x5ef07a,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: 0xc83e83,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), fillMat);
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 0.06;
+    fill.scale.setScalar(0.15);
+
+    const bud = new THREE.Group();
+    const stem = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.28), new THREE.MeshBasicMaterial({ color: 0x506239 })), 0.04, INK_HEX);
+    stem.position.y = 0.28;
+    bud.add(stem);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const pm = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.26), new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xc83e83 : 0x762b55 })), 0.035, INK_HEX);
+      pm.position.set(Math.cos(a) * 0.34, 0.56, Math.sin(a) * 0.34);
+      pm.rotation.y = -a;
+      pm.rotation.z = 0.28;
+      bud.add(pm);
+    }
+    const core = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0x5ef07a })), 0.04, INK_HEX);
+    core.position.y = 0.68;
+    bud.add(core);
+
+    g.add(fill, ring, bud);
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+
+    this.bossExplodingFlowers.push({
+      x,
+      z,
+      radius,
+      fuse,
+      maxFuse: fuse,
+      petalSpikes,
+      bulletSpeed,
+      mesh: g,
+      fill,
+      fillMat,
+      ring,
+      ringMat,
+      bud,
+      core,
+    });
+  }
+
+  _updateBossExplodingFlowers(dt) {
+    if (this.bossExplodingFlowers.length === 0) return;
+    const player = this.game.player;
+    for (let i = this.bossExplodingFlowers.length - 1; i >= 0; i--) {
+      const ef = this.bossExplodingFlowers[i];
+      ef.fuse -= dt;
+      const p = Math.min(1, Math.max(0, 1 - ef.fuse / ef.maxFuse));
+      ef.fill.scale.setScalar(0.18 + p * 0.82);
+      ef.fillMat.opacity = 0.16 + p * 0.36;
+      ef.ring.rotation.z += dt * (2.5 + p * 6.0);
+      const throb = 1.0 + Math.sin(p * Math.PI * 10) * (0.08 + p * 0.16);
+      ef.bud.scale.setScalar(0.9 + p * 0.45 * throb);
+      ef.core.rotation.y += dt * 6.0;
+
+      if (ef.fuse <= 0) {
+        this.spawnShockwave(ef.x, ef.z, ef.radius, 0x5ef07a, 0.36);
+        this.spawnShockwave(ef.x, ef.z, ef.radius * 0.65, 0xc83e83, 0.28);
+        this.spawnParticles(ef.x, 0.85, ef.z, 0x5ef07a, 14, 6.0, 0.95);
+        this.spawnParticles(ef.x, 0.95, ef.z, 0xc83e83, 10, 5.2, 0.9);
+        this.game.sound.playExplosion?.(false);
+
+        if (player && player.alive && dist2D(ef.x, ef.z, player.x, player.z) <= ef.radius + player.radius * 0.6) {
+          const res = player.takeHit(this.game, true);
+          if (res.type !== 'ignored') player.applyPoison?.(5.0, this.game);
+        }
+        // Burst 6 radial poisonous petal-thorns!
+        for (let k = 0; k < ef.petalSpikes; k++) {
+          const a = (k / ef.petalSpikes) * Math.PI * 2 + 0.26;
+          this.spawnProjectile({
+            x: ef.x + Math.cos(a) * 0.45,
+            z: ef.z + Math.sin(a) * 0.45,
+            vx: Math.cos(a) * ef.bulletSpeed,
+            vz: Math.sin(a) * ef.bulletSpeed,
+            radius: 0.24,
+            life: 1.9,
+            fromPlayer: false,
+            poisonDuration: 4.5,
+            color: k % 2 === 0 ? 0x5ef07a : 0xe83f55,
+            trailColor: 0xf5c85b,
+          });
+        }
+        this.scene.remove(ef.mesh);
+        this._disposeObject(ef.mesh);
+        this.bossExplodingFlowers.splice(i, 1);
       }
     }
   }
@@ -4422,6 +5105,8 @@ export class CombatSystem {
 
     if (this._isFirearmType(weapon.type)) {
       this._fireFirearmWeapon(clone, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, true);
+    } else if (weapon.type === 'bow') {
+      this._fireBowWeapon(clone, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, 0.82, true);
     } else if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
       this._performMeleeSwing(clone, weapon, aimAngle, totalCrit, ascFx, effectiveMult, bonusBounces, true);
     } else if (weapon.type === 'lightning_strike') {
@@ -5188,6 +5873,9 @@ export class CombatSystem {
     this._updateFlyingAlchemionRunes(dt);
     this._updateAlchemionRunes(dt);
     this._updateSacredTrees(dt);
+    this._updateFlowerZones(dt);
+    this._updateBossRootEruptions(dt);
+    this._updateBossExplodingFlowers(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
     this._updatePickups(dt);
@@ -5228,6 +5916,7 @@ export class CombatSystem {
       p.life -= dt;
       if (p.life <= 0) {
         if (p.fromPlayer && p.explosiveRadius > 0) this._detonateRocket(p);
+        if (p.fromPlayer && p.onImpactFlowerSuper) this._detonatePetaliaSuperArrow(p, p.x, p.z, null);
         this.projectilePool.releaseAt(i);
         continue;
       }
@@ -5297,6 +5986,9 @@ export class CombatSystem {
         if (p.fromPlayer && p.explosiveRadius > 0) {
           this._detonateRocket(p);
         } else {
+          if (p.fromPlayer && p.onImpactFlowerSuper) {
+            this._detonatePetaliaSuperArrow(p, p.x - p.vx * dt, p.z - p.vz * dt, null);
+          }
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
@@ -5317,6 +6009,7 @@ export class CombatSystem {
           } else {
             if (p.fromPlayer) {
               this.damageCrate(cr, p.damage);
+              if (p.onImpactFlowerSuper) this._detonatePetaliaSuperArrow(p, cr.x, cr.z, null);
               if (p.alchemionElem) this._triggerAlchemionVialSplash(p, cr.x, cr.z, null);
             }
             this.spawnParticles(p.x, 0.85, p.z, 0xb4743b, 4, 3.5, 0.8);
@@ -5490,6 +6183,22 @@ export class CombatSystem {
             // Alchemion Vial Destilador / Crisol Filosofal +★ elemental splash & Chispa de Transmutación!
             if (p.alchemionElem) {
               this._triggerAlchemionVialSplash(p, t.x, t.z, t);
+            }
+            // Petalia Super ("Flecha de Floración"): bloom magic flower zone + homing secondary arrows on hit!
+            if (p.onImpactFlowerSuper) {
+              this._detonatePetaliaSuperArrow(p, t.x, t.z, t);
+            }
+            // Legendary Arco de la Flor Suprema charged shot: blooms a mini floral shockwave & magic flower patch!
+            if (p.flowerBurstOnHit) {
+              p.flowerBurstOnHit = false;
+              this.spawnFlowerZone(t.x, t.z, {
+                radius: 2.15,
+                duration: 2.6,
+                tickDmg: Math.max(8, Math.round(p.damage * 0.22)),
+                critChance: p.critChance,
+                ascended: Boolean(p.ascendedFx),
+              });
+              this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
             this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
             if (p.ascendedFx) {
@@ -5688,6 +6397,18 @@ export class CombatSystem {
           this.spawnShockwave(b.targetX, b.targetZ, b.radius * 1.14, 0xfff3d1, 0.25);
         }
         this.game.sound.playExplosion(Boolean(b.isMega));
+
+        // Celestial Bloom Poison Mushroom / Mycelium Titan bombs leave lingering toxic puddles on impact!
+        if (b.leavesPoisonPool) {
+          this.spawnHazardZone(
+            'poison',
+            b.targetX,
+            b.targetZ,
+            b.poisonPoolRadius || Math.max(1.85, (b.radius || 1.9) * 0.92),
+            b.poisonPoolDuration || 3.4,
+            { safeForPlayer: !b.isEnemy }
+          );
+        }
 
         // Necropolis Thrower: emits 4 short spectral sparks in a '+' cross upon landing!
         if (b.crossSparks > 0) {

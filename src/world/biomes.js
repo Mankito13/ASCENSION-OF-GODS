@@ -543,6 +543,63 @@ export const ALL_BIOMES = [
       { id: 'crucible_elite_leaper', weight: 11 },
     ],
   },
+
+  // ==================== PISO 4B (TIER 4 SECRETO — 4 MASCOTAS) — ISLAS DE LA FLOR CELESTIAL ====================
+  {
+    id: 'celestial_bloom',
+    index: 3,
+    tierIndex: 3,
+    isTier4: true,
+    isBloomTier4: true,
+    name: 'ISLAS DE LA FLOR CELESTIAL',
+    shortName: 'Flor Celestial',
+    bossId: 'boss_withered_knight',
+    minibossIds: ['miniboss_petal_colossus', 'miniboss_mycelium_titan'],
+    signatureTraps: ['poison_mud_pool', 'electric_discharge_tower', 'electric_field_tower'],
+    waveDestructibleTraps: ['electric_discharge_tower', 'electric_field_tower'],
+    totemPalette: { stone: 0x8876b4, dark: 0x5c2345, accent: 0xf5c85b },
+    // Luminous pastel rose-violet celestial sky with warm golden-blossom sunlight!
+    skyHex: 0x3b2149,
+    fogHex: 0x3b2149,
+    ambientHex: 0xffeef6,
+    hemiGroundHex: 0x885c87,
+    sunHex: 0xfff3d4,
+    // Square pastel pink (#F2A6C1) & coral pink (#E77C9F) flagstones with wine-red (#762B55) joints & golden (#F5C85B) inlays
+    floorBase: '#f2a6c1',
+    floorAccent: '#e77c9f',
+    floorGrout: '#762b55',
+    floorDiamond: '#f5c85b',
+    // Violet stone platform borders (#8876B4), wine-plum bevels (#762B55), golden trim (#F5C85B)
+    wallTopHex: 0x8876b4,
+    wallSideHex: 0x762b55,
+    wallTrimHex: 0xf5c85b,
+    wallTop: '#8876b4',
+    wallBrick: '#762b55',
+    wallTrim: '#f5c85b',
+    cliffTopHex: 0x6f5b9c,
+    cliffSideHex: 0x4b1d3d,
+    // Floating sky-cloud rose-amethyst abyss around the suspended islands
+    hazardLabel: 'Abismo Celestial',
+    hazardA: '#c83e83',
+    hazardB: '#8876b4',
+    hazardHi: 'rgba(255, 224, 150, 0.92)',
+    hazardEmissive: 0x6b2254,
+    hazardRimHex: 0xf5c85b,
+    // Magic emerald foliage (#638C62) dotted with magenta & fuchsia blossom clusters (#C83E83, #E83F55)
+    bushColor: 0x638c62,
+    bushShades: [0x638c62, 0xc83e83, 0xe83f55, 0xf5c85b],
+    enemyCountRange: [8, 11],
+    enemyPool: [
+      { id: 'bloom_crystal', weight: 15 },
+      { id: 'bloom_shroom', weight: 14 },
+      { id: 'bloom_golem', weight: 14 },
+      { id: 'bloom_knight', weight: 14 },
+      { id: 'bloom_elite_crystal', weight: 11 },
+      { id: 'bloom_elite_shroom', weight: 11 },
+      { id: 'bloom_elite_golem', weight: 10 },
+      { id: 'bloom_elite_knight', weight: 11 },
+    ],
+  },
 ];
 
 // Standard 3-tier routes (0 = Piso 1, 1 = Piso 2, 2 = Piso 3)
@@ -571,16 +628,38 @@ export function getBiomeById(id) {
  * Randomly selects 1 biome for each standard Floor Tier (3 x 3 x 3 = 27 possible routes)
  * and rolls the active Tier 4 biome at slot 3. Updates the active `BIOMES` array in-place.
  */
-export function rollRunBiomes() {
+export function rollRunBiomes({ crucibleUnlocked = true, bloomUnlocked = false } = {}) {
   for (let tier = 0; tier < BIOME_TIERS.length; tier++) {
     const pool = BIOME_TIERS[tier];
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     BIOMES[tier] = chosen;
   }
-  if (TIER4_BIOMES.length > 0) {
-    BIOMES[3] = TIER4_BIOMES[Math.floor(Math.random() * TIER4_BIOMES.length)];
+  const t4Pool = [];
+  if (crucibleUnlocked) {
+    const c = getBiomeById('unstable_crucible');
+    if (c) t4Pool.push(c);
+  }
+  if (bloomUnlocked) {
+    const b = getBiomeById('celestial_bloom');
+    if (b) t4Pool.push(b);
+  }
+  if (t4Pool.length > 0) {
+    BIOMES[3] = t4Pool[Math.floor(Math.random() * t4Pool.length)];
+  } else if (TIER4_BIOMES.length > 0) {
+    BIOMES[3] = TIER4_BIOMES[0];
   }
   return BIOMES.slice(0, 3).map((b) => b.id);
+}
+
+/**
+ * Explicitly assigns the active Tier 4 biome ('unstable_crucible' or 'celestial_bloom') when crossing a chosen Tier 4 portal.
+ */
+export function setTier4Biome(biomeId) {
+  const found = getBiomeById(biomeId);
+  if (found) {
+    BIOMES[3] = found;
+  }
+  return BIOMES[3];
 }
 
 /**

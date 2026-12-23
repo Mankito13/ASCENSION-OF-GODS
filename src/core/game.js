@@ -25,7 +25,7 @@ import { SaveManager } from './storage.js';
 import { InputManager } from './input.js';
 import { SoundEngine } from '../audio/soundEngine.js';
 import { getSanctuaryBackdropTexture } from './textures.js';
-import { getBiome, rollRunBiomes, setRunBiomes } from '../world/biomes.js';
+import { getBiome, rollRunBiomes, setRunBiomes, setTier4Biome } from '../world/biomes.js';
 import { SanctuaryScene } from '../world/sanctuary.js';
 import { PantheonLobby, LOBBY_GOD_SPOTS, LOBBY_PET_SPOTS } from '../world/lobby.js';
 import { FloorMap } from '../world/floorMap.js';
@@ -879,6 +879,7 @@ export class GameEngine {
     this.enteredTier4 = false;
     this.newlyUnlockedTier4 = false;
     this.newlyUnlockedAlchemion = false;
+    this.newlyUnlockedPetalia = false;
     this.newlyUnlockedGallery = false;
     this.newlyUnlockedPetGarden = false;
 
@@ -888,7 +889,10 @@ export class GameEngine {
 
     // Dynamically roll 1 biome per Floor Tier (3x3x3 = 27 possible routes per run!)
     if (!preserveRolledBiomes || !this.runBiomeIds?.length) {
-      this.runBiomeIds = rollRunBiomes();
+      this.runBiomeIds = rollRunBiomes({
+        crucibleUnlocked: this.save.isCrucibleTier4Unlocked(),
+        bloomUnlocked: this.save.isBloomTier4Unlocked(),
+      });
     }
 
     this._startFloor(0, 0, true, godId, prog.level, prog.weaponUpgraded, prog.ascended);
@@ -1217,7 +1221,16 @@ export class GameEngine {
     const tDef = this.getTormentConfig();
     const tormentTag = tDef.level > 0 ? (en ? ` · TORMENT ${tDef.roman}` : ` · TORMENTO ${tDef.roman}`) : '';
     const isTier4 = biomeIdx === TIER4_BIOME_INDEX;
-    const hint = isTier4
+    const isBloomTier4 = isTier4 && biome.id === 'celestial_bloom';
+    const hint = isBloomTier4
+      ? levelIdx < LEVELS_PER_BIOME - 1
+        ? en
+          ? 'FLORAL MINIBOSS'
+          : 'MINIJEFE FLORAL'
+        : en
+        ? 'WITHERED FLOWER KNIGHT'
+        : 'CABALLERO DE LA FLOR MARCHITA'
+      : isTier4
       ? levelIdx < LEVELS_PER_BIOME - 1
         ? en
           ? 'RUNIC MINIBOSS'
@@ -1243,7 +1256,8 @@ export class GameEngine {
       );
     } else if (isTier4) {
       const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
-      this.showAnnouncement(`⚗️ ${locB.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.7);
+      const tier4Icon = isBloomTier4 ? '🌸' : '⚗️';
+      this.showAnnouncement(`${tier4Icon} ${locB.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.7);
     } else {
       const floorTag = `${biomeIdx + 1}-${levelIdx + 1}`;
       this.showAnnouncement(`${locB.shortName.toUpperCase()} ${floorTag}${tormentTag} · ${hint}`, 2.3);
@@ -2162,27 +2176,47 @@ export class GameEngine {
     }
 
     if (this.runMode === RUN_MODES.TOWER) {
-      if (boss.def.isTier4FinalBoss) {
+      if (boss.def.isBloomFinalBoss) {
+        const bRes = this.save.markBloomTier4Cleared();
+        if (bRes.newlyUnlockedPetalia) this.newlyUnlockedPetalia = true;
+      } else if (boss.def.isTier4FinalBoss) {
         const t4Res = this.save.markTier4Cleared();
         if (t4Res.newlyUnlockedAlchemion) this.newlyUnlockedAlchemion = true;
       }
       this.showAnnouncement(
-        boss.def.isTier4FinalBoss && this.newlyUnlockedAlchemion
+        boss.def.isBloomFinalBoss && this.newlyUnlockedPetalia
+          ? `🌸👑 ¡${boss.def.name} DERROTADO! · ¡PETALIA LISTA PARA DESPERTAR EN EL JARDÍN!`
+          : boss.def.isTier4FinalBoss && this.newlyUnlockedAlchemion
           ? `👑 ¡${boss.def.name} DERROTADO! · ¡ALCHEMION LISTO PARA DESPERTAR EN EL SALÓN!`
           : `¡${boss.def.name} DERROTADO! · PORTAL AL PISO ${this.towerFloor + 1}`,
         2.8
       );
       this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
     } else if (this.biomeIndex === TIER4_BIOME_INDEX) {
+      const curT4 = getBiome(this.biomeIndex);
+      const isBloom = curT4?.id === 'celestial_bloom';
       if (this.levelIndex < LEVELS_PER_BIOME - 1) {
-        // Tier 4 Miniboss (4-1 Ignis-Glacies or 4-2 Veno-Volt) defeated -> unlock portal + Crucible Blessing Altar!
+        const ico = isBloom ? '🌸' : '⚗️';
         this.showAnnouncement(
           spawnAltar
-            ? `⚗️ ¡${boss.def.name} DERROTADO! · ALTAR DE BENDICIÓN Y PORTAL A 4-${this.levelIndex + 2}`
-            : `⚗️ ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
+            ? `${ico} ¡${boss.def.name} DERROTADO! · ALTAR DE BENDICIÓN Y PORTAL A 4-${this.levelIndex + 2}`
+            : `${ico} ¡${boss.def.name} DERROTADO! · PORTAL A 4-${this.levelIndex + 2}`,
           3.0
         );
-        this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
+        this.sound.setMusicMode('explore', { biomeId: curT4?.id });
+      } else if (boss.def.isBloomFinalBoss || isBloom) {
+        // Tier 4 Final Boss (4-3 CABALLERO DE LA FLOR MARCHITA) defeated -> SUPREME VICTORY + PETALIA AWAKENING UNLOCKED!
+        this.tier4Victory = true;
+        const bRes = this.save.markBloomTier4Cleared();
+        if (bRes.newlyUnlockedPetalia) this.newlyUnlockedPetalia = true;
+        this.showAnnouncement(
+          bRes.newlyUnlockedPetalia
+            ? '🌸👑 ¡EL CABALLERO DE LA FLOR MARCHITA HA CAÍDO! · ¡PETALIA LISTA EN EL JARDÍN!'
+            : '🌸👑 ¡VICTORIA SUPREMA DE LA FLOR CELESTIAL!',
+          3.2
+        );
+        this.pendingVictory = true;
+        this.pendingEndgameTimer = 2.6;
       } else {
         // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + ALCHEMION AWAKENING UNLOCKED!
         this.tier4Victory = true;
@@ -2224,13 +2258,19 @@ export class GameEngine {
           : ' · 🎯 ¡GALERÍA DE TIRO DESBLOQUEADA!'
         : '';
 
-      if (this.save.isTier4Unlocked()) {
-        // Spawn BOTH Portals side by side: Left = Golden Victory Portal, Right = Crucible Tier 4 Rift!
-        this.dungeon.spawnDualEndPortals();
+      const hasCrucible = this.save.isCrucibleTier4Unlocked();
+      const hasBloom = this.save.isBloomTier4Unlocked();
+      if (hasCrucible || hasBloom) {
+        // Spawn Golden Victory Portal alongside EVERY unlocked Tier 4 Portal (Crucible ⚗️ and/or Celestial Bloom 🌸)!
+        this.dungeon.spawnDualEndPortals({ crucible: hasCrucible, bloom: hasBloom });
         this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
         this.showAnnouncement(
-          progRes.newlyUnlockedTier4
+          hasCrucible && hasBloom
+            ? `✨ ¡3 PORTALES ABIERTOS! VICTORIA · CRISOL ⚗️ · FLOR CELESTIAL 🌸${islandNote}${torNote}`
+            : progRes.newlyUnlockedTier4
             ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${islandNote}${torNote}`
+            : hasBloom
+            ? `🌸 ¡DOS PORTALES ABIERTOS! VICTORIA O ISLAS DE LA FLOR CELESTIAL${islandNote}${torNote}`
             : `✨ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${islandNote}${torNote}`,
           3.6
         );
@@ -2298,6 +2338,7 @@ export class GameEngine {
       enteredTier4: Boolean(this.enteredTier4),
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
       newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
+      newlyUnlockedPetalia: Boolean(this.newlyUnlockedPetalia),
       newlyUnlockedGallery: Boolean(this.newlyUnlockedGallery),
       newlyUnlockedPetGarden: Boolean(this.newlyUnlockedPetGarden),
       newlyUnlockedTorment: this.newlyUnlockedTorment || 0,
@@ -2587,7 +2628,7 @@ export class GameEngine {
       }
     }
 
-    // 5a) Secret Tier 4 Crucible Rift Portal (Right portal in 3-3 once Tier 4 is unlocked)
+    // 5a) Secret Tier 4 Crucible Rift Portal
     if (this.dungeon.tier4Portal && this.dungeon.tier4Portal.active) {
       const t4p = this.dungeon.tier4Portal;
       if (dist2D(p.x, p.z, t4p.x, t4p.z) <= rad + 0.4) {
@@ -2597,6 +2638,20 @@ export class GameEngine {
           label: en
             ? '⚗️ Crucible Rift — Tier 4 Biome (Extreme Risk!)'
             : '⚗️ Grieta del Crisol — Bioma Tier 4 (¡Riesgo Extremo!)',
+        };
+      }
+    }
+
+    // 5a-2) Secret Tier 4 Celestial Bloom Floral Portal (unlocked by owning all 4 base pets!)
+    if (this.dungeon.bloomTier4Portal && this.dungeon.bloomTier4Portal.active) {
+      const b4p = this.dungeon.bloomTier4Portal;
+      if (dist2D(p.x, p.z, b4p.x, b4p.z) <= rad + 0.4) {
+        return {
+          type: 'bloom_tier4_portal',
+          target: b4p,
+          label: en
+            ? '🌸 Isles of the Celestial Bloom — Tier 4 Biome!'
+            : '🌸 Islas de la Flor Celestial — Bioma Tier 4',
         };
       }
     }
@@ -2757,7 +2812,7 @@ export class GameEngine {
     } else if (interactable.type === 'tier4_portal') {
       const t4p = interactable.target || this.dungeon.tier4Portal;
       const en = isEnglish();
-      const t4Biome = getBiome(TIER4_BIOME_INDEX);
+      const t4Biome = setTier4Biome('unstable_crucible');
       const locT4 = locBiome(t4Biome);
       this._beginPortalTransition({
         origin: 'dungeon',
@@ -2770,7 +2825,28 @@ export class GameEngine {
         subtitle: en ? 'Level 4-1 · Extreme Alchemical Risk' : 'Nivel 4-1 · Riesgo Alquímico Extremo',
         onMidpoint: () => {
           this.enteredTier4 = true;
-          // Grant a heroic recovery surge before braving the extreme Tier 4 Crucible!
+          this.player.healHp(2);
+          this.player.shield = this.player.maxShield;
+          this.player.addMana(Math.round(this.player.maxMana * 0.5));
+          this._startFloor(TIER4_BIOME_INDEX, 0, false);
+        },
+      });
+    } else if (interactable.type === 'bloom_tier4_portal') {
+      const b4p = interactable.target || this.dungeon.bloomTier4Portal;
+      const en = isEnglish();
+      const b4Biome = setTier4Biome('celestial_bloom');
+      const locB4 = locBiome(b4Biome);
+      this._beginPortalTransition({
+        origin: 'dungeon',
+        variant: 'bloom_tier4',
+        portalPos: b4p ? { x: b4p.x, z: b4p.z } : { x: this.player.x, z: this.player.z },
+        destBiomeId: b4Biome.id,
+        showRealmCard: true,
+        eyebrow: en ? 'SECRET REALM · TIER 4' : 'REINO SECRETO · TIER 4',
+        title: locB4.name.toUpperCase(),
+        subtitle: en ? 'Level 4-1 · Floating Sanctuary of Petals' : 'Nivel 4-1 · Santuario Flotante de Pétalos',
+        onMidpoint: () => {
+          this.enteredTier4 = true;
           this.player.healHp(2);
           this.player.shield = this.player.maxShield;
           this.player.addMana(Math.round(this.player.maxMana * 0.5));
@@ -2789,7 +2865,10 @@ export class GameEngine {
         const nextCycle = Math.floor((nextFloor - 1) / totalCycleFloors);
         if (nextCycle > this.towerCycle) {
           // Pre-roll new Tower cycle biomes before opening the Runic Tunnel so its theme matches!
-          this.runBiomeIds = rollRunBiomes();
+          this.runBiomeIds = rollRunBiomes({
+            crucibleUnlocked: this.save.isCrucibleTier4Unlocked(),
+            bloomUnlocked: this.save.isBloomTier4Unlocked(),
+          });
         }
         const withinCycle = (nextFloor - 1) % totalCycleFloors;
         const nextBiomeIdx = Math.floor(withinCycle / LEVELS_PER_BIOME);
@@ -2823,7 +2902,12 @@ export class GameEngine {
         const curBiome = getBiome(this.biomeIndex);
         this._beginPortalTransition({
           origin: 'dungeon',
-          variant: curBiome.id === 'unstable_crucible' ? 'tier4' : 'default',
+          variant:
+            curBiome.id === 'celestial_bloom'
+              ? 'bloom_tier4'
+              : curBiome.id === 'unstable_crucible'
+              ? 'tier4'
+              : 'default',
           portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
           destBiomeId: curBiome.id,
           showRealmCard: false,
@@ -3704,7 +3788,10 @@ export class GameEngine {
     }
 
     // Pre-roll this run's biome route so the Runic Dimensional Tunnel displays the exact destination Tier 1 realm!
-    this.runBiomeIds = rollRunBiomes();
+    this.runBiomeIds = rollRunBiomes({
+      crucibleUnlocked: this.save.isCrucibleTier4Unlocked(),
+      bloomUnlocked: this.save.isBloomTier4Unlocked(),
+    });
     const firstBiome = getBiome(0);
     const locFirst = locBiome(firstBiome);
     const en = isEnglish();
@@ -4633,6 +4720,7 @@ export class GameEngine {
 
     // Keep the target statue visually petrified until the lightning bolt shatters it mid-cinematic!
     this.lobby.syncAllGods(this.save, activeRoamingGodId, godId);
+    this.lobby.syncAllPets(this.save);
 
     // Compute a clean approach spot ~2.35m in front of the statue where the player's God stands to witness it!
     const standPos = {
@@ -5290,14 +5378,19 @@ export class GameEngine {
   awakenPetInLobby(petId) {
     const def = PETS_DATA[petId];
     const spot = LOBBY_PET_SPOTS[petId];
-    if (!def || !spot || !this.save.unlockPet(petId)) {
+    const unlockRes = def && spot ? this.save.unlockPet(petId) : false;
+    if (!unlockRes) {
       this.sound.playTrapWarning();
       return false;
     }
+    const unlockedBloom = Boolean(typeof unlockRes === 'object' && unlockRes.newlyUnlockedBloomTier4);
 
     // Close modal so the player witnesses the live sky lightning bolt shatter the stone statue into the true pet!
     this.screens.closeLobbyModal();
     this.lobby.syncAllPets(this.save);
+    if (unlockedBloom) {
+      this.lobby.syncAllGods(this.save, this.lobbyPhase === 'roaming' ? this.player.godId : null);
+    }
     this.lobby.spawnSkyBolt(spot.x, spot.z, def.boltHex || def.hex, 1.42);
     this.sound.playDivineForgeBolt(true);
     this.addShake(0.68);
@@ -5306,7 +5399,17 @@ export class GameEngine {
     this.combat.spawnParticles(spot.x, 1.1, spot.z, 0x9aa4b2, 22, 7.6, 1.2); // Shattered stone shards
     this.combat.spawnParticles(spot.x, 1.2, spot.z, def.hex, 26, 7.8, 1.25);
     this.spawnFloatingText(spot.x, 2.55, spot.z, `⚡ ¡${def.name} DESPERTADO!`, 'crit');
-    this.showAnnouncement(`⚡ ¡${def.icon} ${def.name} HA DESPERTADO DE LA PIEDRA! · [E] PARA EQUIPAR`, 3.0);
+    const en = isEnglish();
+    this.showAnnouncement(
+      unlockedBloom
+        ? en
+          ? `🌸✨ ALL 4 GARDEN PETS AWAKENED! · TIER 4 "ISLES OF THE CELESTIAL BLOOM" UNLOCKED!`
+          : `🌸✨ ¡4 MASCOTAS DESPERTADAS! · ¡BIOMA TIER 4 «ISLAS DE LA FLOR CELESTIAL» DESBLOQUEADO!`
+        : en
+        ? `⚡ ${def.icon} ${def.name} HAS AWAKENED FROM STONE! · [E] TO EQUIP`
+        : `⚡ ¡${def.icon} ${def.name} HA DESPERTADO DE LA PIEDRA! · [E] PARA EQUIPAR`,
+      unlockedBloom ? 4.2 : 3.0
+    );
     this.screens.renderLobby();
     return true;
   }
@@ -5660,7 +5763,7 @@ export class GameEngine {
       targetPosZ = narrow ? 23.0 : 19.6;
     } else {
       // Roaming camera smoothly tracks the player across ALL 3 Floating Islands (Pet Garden <-> Great Hall <-> Shooting Gallery)!
-      targetLookX = clamp(this.player.x, -30.8, 30.8);
+      targetLookX = clamp(this.player.x, -34.2, 30.8);
       targetLookY = 0.45;
       targetLookZ = clamp(this.player.z, -4.5, 4.5);
       targetPosX = targetLookX;

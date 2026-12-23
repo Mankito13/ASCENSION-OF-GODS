@@ -112,6 +112,62 @@ const PAIR_DIALOGUES = {
     },
   ],
 
+  petalia__aurelius: [
+    {
+      es: '«¡Aurelius! Escuché tus pasos en el Jardín desde que despertaste a la primera mascota. Gracias por traer de vuelta la primavera a mis islas.»',
+      en: '"Aurelius! I heard your footsteps in the Garden since you woke the very first pet. Thank you for bringing spring back to my isles."',
+      replyEs: '«El Caballero de la Flor Marchita no fue fácil, Petalia, ¡pero valió cada flecha!»',
+      replyEn: '"The Knight of the Withered Bloom was no pushover, Petalia, yet worth every shot!"',
+    },
+    {
+      es: '«Si algún día empuñas un Arco, recuerda mantener la cuerda tensa un instante más: la flecha central abre brecha y las secundarias rematan.»',
+      en: '"If you ever draw a Bow, hold the string a heartbeat longer: the main arrow pierces through and the side arrows finish the rest."',
+    },
+  ],
+  aurelius__petalia: [
+    {
+      es: '«Petalia, tus alas y esa gran flor hacen que todo el Jardín brille. ¿De verdad Bichito te sigue hasta la batalla?»',
+      en: '"Petalia, your wings and great blossom make the whole Garden glow. Does Bichito really hop into battle after you?"',
+      replyEs: '«¡Con sus seis patitas corre más rápido que muchos Titanes, ya lo verás!»',
+      replyEn: '"With those six tiny legs he outruns Titans, you’ll see!"',
+    },
+  ],
+
+  petalia__sylvana: [
+    {
+      es: '«Hermana del bosque, tus raíces antiguas y mis pétalos celestiales nacieron de la misma semilla.»',
+      en: '"Sister of the grove, your ancient roots and my celestial petals sprouted from the very same seed."',
+      replyEs: '«Mientras tú guardes los cielos rosados, Petalia, yo protegeré la tierra bajo el Olimpo.»',
+      replyEn: '"While you guard the rose skies, Petalia, I shall watch over the earth beneath Olympus."',
+    },
+  ],
+  sylvana__petalia: [
+    {
+      es: '«El Jardín de Mascotas floreció al doble desde que despertó tu estatua, Petalia. Bichito no deja de perseguir mis luciérnagas.»',
+      en: '"The Pet Garden bloomed twice as bright since your statue awakened, Petalia. Bichito won’t stop chasing my fireflies."',
+      replyEs: '«Jajaja, ¡solo está practicando sus brinquitos de combate!»',
+      replyEn: '"Hahaha, he’s just practicing his battle hops!"',
+    },
+  ],
+
+  petalia__seleneira: [
+    {
+      es: '«Maestra de la luna, ¿qué dices de un duelo amistoso de arquería en la Galería de Tiro? Tú con constelaciones, yo con tres flechas florales.»',
+      en: '"Mistress of the moon, how about a friendly archery contest in the Shooting Gallery? Your constellations against my triple floral volley."',
+      replyEs: '«Acepto, Petalia. Pero no dejes que Bichito distraiga al Gólem de Pruebas.»',
+      replyEn: '"Accepted, Petalia. Just don’t let Bichito distract the Training Golem."',
+    },
+  ],
+
+  petalia__alchemion: [
+    {
+      es: '«Alchemion, tus runas elementales son fascinantes… ¡pero promete no verter veneno en mis pozos de flores!»',
+      en: '"Alchemion, your elemental runes are fascinating… just promise not to pour vials into my flower beds!"',
+      replyEs: '«¡Calma, Petalia! Tus honguitos venenosos de Tier 4 ya superan mis fórmulas más salvajes.»',
+      replyEn: '"Relax, Petalia! Your Tier 4 poison mushrooms already rival my wildest brews."',
+    },
+  ],
+
   aetherion__aurelius: [
     {
       es: '«Aurelius… percibo chispas de ascendencia en tu hoja. Si encadenas tus críticos con relámpagos, ninguna oleada podrá rodearte.»',
@@ -410,6 +466,20 @@ const GENERAL_GREETINGS = {
       en: '"Good hunting, {other}. Need extra firepower? The Prayer Statue at Lv.5 never disappoints."',
     },
   ],
+  petalia: [
+    {
+      es: '«¡Qué alegría verte por el Jardín, {other}! Si tensas el arco con paciencia, tres flechas florales alcanzan donde una sola no basta.»',
+      en: '"So lovely to see you in the Garden, {other}! Draw a bow with patience and three floral arrows reach where one alone never could."',
+    },
+    {
+      es: '«Las Islas de la Flor Celestial parecen un sueño de pétalos, {other}, pero vigila siempre los pozos venenosos y las torres eléctricas.»',
+      en: '"The Isles of the Celestial Bloom look like a dream of petals, {other}, yet always watch for the venomous pools and lightning towers."',
+    },
+    {
+      es: '«¿Has visto a Bichito hoy, {other}? Le encanta dar brinquitos entre las flores doradas mientras presume su caparazón arcoíris.»',
+      en: '"Have you seen Bichito today, {other}? He loves hopping among the golden blossoms while showing off his iridescent shell."',
+    },
+  ],
 };
 
 /**
@@ -478,6 +548,16 @@ const SELF_LORE = {
     {
       es: '«Precisión, acero celestial y torretas listas. Cuando el campo de batalla es mi taller, la victoria es matemática.»',
       en: '"Precision, celestial steel, and turrets primed. When the battlefield is my workshop, victory is mathematical."',
+    },
+  ],
+  petalia: [
+    {
+      es: '«Guardé silencio entre las flores del Jardín hasta que despertaste a sus guardianes. Ahora mis alas y mi arco florecen de nuevo.»',
+      en: '"I slumbered among the Garden blossoms until you awakened its guardians. Now my wings and bow bloom once more."',
+    },
+    {
+      es: '«Una flecha principal abre el camino; dos pétalos perseguidores cierran la historia. ¡A volar, Bichito!»',
+      en: '"One great arrow opens the path; two seeking petals seal the tale. Let’s hop to it, Bichito!"',
     },
   ],
 };

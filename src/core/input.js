@@ -12,6 +12,7 @@ export const PRECISION_RELEASE_WEAPON_TYPES = new Set([
   'rocket_launcher',
   'sniper',
   'railgun',
+  'bow',
 ]);
 
 export function isPrecisionReleaseWeapon(weapon) {
@@ -484,6 +485,28 @@ export class InputManager {
       return false;
     }
     return Boolean(this.touchAim.active && !this.touchAim.canceled);
+  }
+
+  isBowHolding() {
+    if (this.gamepad.fireHeld) return true;
+    if (this.isTouchDevice) {
+      return Boolean(this.touchAim.active && !this.touchAim.canceled);
+    }
+    return Boolean(this.fireHeld);
+  }
+
+  isBowReleased() {
+    if (this.isTouchDevice) {
+      return Boolean(this.touchAim.justReleased && !this.touchAim.releaseCanceled);
+    }
+    return Boolean(this.fireJustReleased);
+  }
+
+  isBowCanceled() {
+    if (this.isTouchDevice) {
+      return Boolean(this.touchAim.canceled || this.touchAim.releaseCanceled);
+    }
+    return false;
   }
 
   consumeFrameFlags() {

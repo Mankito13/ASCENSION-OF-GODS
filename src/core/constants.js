@@ -289,6 +289,13 @@ export const GOD_UNLOCK_CONFIG = {
     target: 1,
     taskLabel: 'Superar el Bioma Secreto Tier 4 — El Crisol (4-3)',
   },
+  petalia: {
+    cost: 4000,
+    taskType: 'bloom_tier4_cleared',
+    target: 1,
+    hiddenInGarden: true,
+    taskLabel: 'Superar Islas de la Flor Celestial (Tier 4 · 4-3)',
+  },
 };
 
 // Divine Trial Rune (Runa de Prueba Divina): ultra-rare chest drop allowing 1-run Lv.1 trial of any locked God

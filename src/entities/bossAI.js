@@ -620,10 +620,16 @@ export class BossController {
           }
           const shardCount = 12 + b.phase * 2;
           const bSpd = diffSettings.bulletSpeedMult || 1;
+          const colA = b.leapState?.colorA ?? 0x52f2a8;
+          const colB = b.leapState?.colorB ?? 0xf2c14e;
           for (let i = 0; i < shardCount; i++) {
             const a = b.spiralAngle + (i / shardCount) * Math.PI * 2;
-            const col = i % 2 === 0 ? 0x52f2a8 : 0xf2c14e;
+            const col = i % 2 === 0 ? colA : colB;
             this._spawnBossBullet(b, a, (9.4 + b.phase * 0.6) * bSpd, game, col);
+          }
+          if (b.activePattern === 'withered_seismic_slam') {
+            game.combat.spawnShockwave(b.x, b.z, 5.2, 0xe83f55, 0.44);
+            game.combat.spawnShockwave(b.x, b.z, 3.6, 0xf5c85b, 0.34);
           }
         }
         return;
@@ -859,15 +865,87 @@ export class BossController {
       pat === 'jackal_dash' ||
       pat === 'kraken_dash' ||
       pat === 'sanctuary_dash' ||
-      pat === 'dragon_sweep_dash'
+      pat === 'dragon_sweep_dash' ||
+      pat === 'petal_charge' ||
+      pat === 'withered_blade_dash'
     ) {
       const ang = angleBetween(b.x, b.z, player.x, player.z);
-      const spd = (pat === 'thermo_dash' || pat === 'dragon_sweep_dash' ? 16.2 : 14.8) + b.phase * 1.5;
+      const spd = (pat === 'thermo_dash' || pat === 'dragon_sweep_dash' || pat === 'withered_blade_dash' ? 16.4 : 14.8) + b.phase * 1.5;
       b.dashVec = { x: Math.cos(ang) * spd, z: Math.sin(ang) * spd };
       b.dashWindup = 0.42;
       b.dashRemaining = 0;
       b.patternTimer = 1.85;
       game.sound.playTrapWarning();
+      if (pat === 'withered_blade_dash') {
+        game.spawnFloatingText(b.x, 3.6, b.z, '⚔️🥀 ¡TAJO MARCHITO!', 'dmg');
+      }
+    } else if (pat === 'petal_colossus_slam' || pat === 'withered_seismic_slam') {
+      const isWithered = pat === 'withered_seismic_slam';
+      b.leapState = {
+        phase: 'windup',
+        timer: isWithered ? 0.56 : 0.62,
+        windupMax: isWithered ? 0.56 : 0.62,
+        airDur: 0.50,
+        progress: 0,
+        startX: b.x,
+        startZ: b.z,
+        endX: player.x,
+        endZ: player.z,
+        colorA: isWithered ? 0xe83f55 : 0xe83f8c,
+        colorB: 0xf5c85b,
+      };
+      b.patternTimer = 2.0;
+      game.sound.playTrapWarning();
+      game.spawnFloatingText(b.x, 3.6, b.z, isWithered ? '🥀💥 ¡ONDA SÍSMICA!' : '🪨🌸 ¡GOLPE COLOSAL!', 'dmg');
+    } else if (pat === 'thorn_volley_fan' || pat === 'withered_thorn_rain') {
+      b.subTicksLeft = (pat === 'withered_thorn_rain' ? 5 : 4) + b.phase;
+      b.attackSubTimer = pat === 'withered_thorn_rain' ? 0.28 : 0.34;
+      b.patternTimer = 2.1;
+      if (pat === 'withered_thorn_rain') {
+        game.spawnFloatingText(b.x, 3.6, b.z, '🥀🌧️ ¡LLUVIA DE ESPINAS!', 'dmg');
+      }
+    } else if (pat === 'bloom_spiral' || pat === 'spore_barrage_spiral') {
+      b.subTicksLeft = 9 + b.phase * 3;
+      b.attackSubTimer = 0.14;
+      b.patternTimer = 2.0;
+    } else if (pat === 'toxic_petal_ring') {
+      b.subTicksLeft = 2 + b.phase;
+      b.attackSubTimer = 0.42;
+      b.patternTimer = 2.1;
+    } else if (pat === 'mycelium_spore_rain') {
+      b.subTicksLeft = 4 + b.phase * 2;
+      b.attackSubTimer = 0.32;
+      b.patternTimer = 2.25;
+      game.spawnFloatingText(b.x, 3.5, b.z, '🍄☠️ ¡LLUVIA DE ESPORAS!', 'heal');
+    } else if (pat === 'exploding_bloom_flowers') {
+      const count = b.def.isBloomFinalBoss ? (b.phase >= 2 ? 4 : 3) : (b.phase >= 2 ? 3 : 2);
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + randRange(-0.35, 0.35);
+        const rad = randRange(2.4, 4.6);
+        const fx = player.x + Math.cos(ang) * rad;
+        const fz = player.z + Math.sin(ang) * rad;
+        const pos = { x: fx, z: fz };
+        game.dungeon?.resolveEntityCollision?.(pos, 0.9);
+        game.combat.spawnExplodingBloomFlower(pos.x, pos.z, {
+          fuse: 1.3 + i * 0.14,
+          radius: 2.55,
+          petalSpikes: 6 + (b.phase >= 3 ? 2 : 0),
+          bulletSpeed: 9.2 * diffSettings.bulletSpeedMult,
+        });
+      }
+      game.sound.playTrapWarning();
+      game.spawnFloatingText(b.x, 3.6, b.z, '🌺☠️ ¡FLORES EXPLOSIVAS!', 'heal');
+      b.subTicksLeft = 2 + b.phase;
+      b.attackSubTimer = 0.42;
+      b.patternTimer = 2.35;
+    } else if (pat === 'withered_root_eruption') {
+      // CABALLERO DE LA FLOR MARCHITA: Emerging rectangular thorny roots along the player's path!
+      game.sound.playTrapWarning();
+      game.combat.spawnShockwave(b.x, b.z, 3.4, 0x762b55, 0.36);
+      game.spawnFloatingText(b.x, 3.6, b.z, '🥀🌿 ¡RAÍCES EMERGENTES!', 'dmg');
+      b.subTicksLeft = 3 + b.phase;
+      b.attackSubTimer = 0.36;
+      b.patternTimer = 2.35;
     } else if (pat === 'summon_sprouts' || pat === 'summon_minions') {
       // Boss summons 2 agile biome minions + fires a protective ring
       for (let i = 0; i < 2; i++) {
@@ -1442,6 +1520,113 @@ export class BossController {
         );
       }
       game.sound.playZap();
+    } else if (pat === 'thorn_volley_fan') {
+      // COLOSO DE PÉTALOS: Wide rose-gold thorn fan!
+      b.attackSubTimer = 0.34;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const count = 6 + b.phase;
+      const spread = 1.25;
+      for (let i = 0; i < count; i++) {
+        const off = (i / (count - 1) - 0.5) * spread;
+        this._spawnBossBullet(b, aimed + off, (10.6 + b.phase * 0.5) * bSpd, game, i % 2 === 0 ? 0xe83f8c : 0xf5c85b);
+      }
+      game.sound.playBow();
+    } else if (pat === 'bloom_spiral') {
+      // COLOSO DE PÉTALOS: 4–5 arm rose-gold floral spiral!
+      b.attackSubTimer = 0.13;
+      b.spiralAngle += 0.34;
+      const arms = 4 + (b.phase >= 3 ? 1 : 0);
+      for (let i = 0; i < arms; i++) {
+        const a = b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(b, a, 10.2 * bSpd, game, i % 2 === 0 ? 0xe83f8c : 0xf5c85b);
+      }
+    } else if (pat === 'mycelium_spore_rain') {
+      // SOBERANO MICELIO: Parabolic toxic spore bombs that leave lingering poison pools!
+      b.attackSubTimer = 0.32;
+      const tx = player.x + randRange(-3.2, 3.2);
+      const tz = player.z + randRange(-3.2, 3.2);
+      game.combat.launchParabolicBomb({
+        startX: b.x,
+        startZ: b.z,
+        targetX: tx,
+        targetZ: tz,
+        damage: 1,
+        radius: 2.25,
+        flightTime: 0.78,
+        color: 0x5ef07a,
+        telegraphColor: 0xc83e83,
+        isEnemy: true,
+        leavesPoisonPool: true,
+        poisonPoolRadius: 2.1,
+        poisonPoolDuration: 3.6,
+        applyPoisonDuration: 5.0,
+      });
+      game.sound.playBombLaunch();
+    } else if (pat === 'toxic_petal_ring') {
+      // SOBERANO MICELIO: Alternating venom green & fuchsia rings!
+      b.attackSubTimer = 0.42;
+      const count = 12 + b.phase * 3;
+      const offset = b.subTicksLeft * 0.22;
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        const isPoison = i % 2 === 0;
+        this._spawnBossBullet(b, a, (9.2 + b.phase * 0.6) * bSpd, game, isPoison ? 0x5ef07a : 0xc83e83, isPoison ? 'poison' : null);
+      }
+      game.sound.playBow();
+    } else if (pat === 'spore_barrage_spiral') {
+      // SOBERANO MICELIO: Counter-rotating toxic-green & fuchsia double spiral!
+      b.attackSubTimer = 0.14;
+      b.spiralAngle += 0.3;
+      const arms = 2 + b.phase;
+      for (let i = 0; i < arms; i++) {
+        const a1 = b.spiralAngle + (i / arms) * Math.PI * 2;
+        const a2 = -b.spiralAngle + (i / arms) * Math.PI * 2;
+        this._spawnBossBullet(b, a1, 9.6 * bSpd, game, 0x5ef07a, 'poison');
+        this._spawnBossBullet(b, a2, 8.8 * bSpd, game, 0xc83e83);
+      }
+    } else if (pat === 'exploding_bloom_flowers') {
+      // Accompanying aimed crimson-toxic thorn bursts while planted flowers swell!
+      b.attackSubTimer = 0.42;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      for (let i = -2; i <= 2; i++) {
+        this._spawnBossBullet(b, aimed + i * 0.18, 10.4 * bSpd, game, i % 2 === 0 ? 0xe83f55 : 0x5ef07a, i % 2 === 0 ? null : 'poison');
+      }
+      game.sound.playBow();
+    } else if (pat === 'withered_thorn_rain') {
+      // CABALLERO DE LA FLOR MARCHITA: High-density geometric thorn rain + golden radial thorns!
+      b.attackSubTimer = 0.28;
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      const count = 6 + b.phase;
+      for (let i = 0; i < count; i++) {
+        const off = (i / (count - 1) - 0.5) * 1.18 + Math.sin(b.subTicksLeft * 1.2) * 0.14;
+        this._spawnBossBullet(b, aimed + off, (11.2 + b.phase * 0.5) * bSpd, game, i % 2 === 0 ? 0xe83f55 : 0xf5c85b);
+      }
+      if (b.subTicksLeft % 2 === 0) {
+        const ringN = 8 + b.phase * 2;
+        for (let k = 0; k < ringN; k++) {
+          const a = b.spiralAngle + (k / ringN) * Math.PI * 2;
+          this._spawnBossBullet(b, a, 8.8 * bSpd, game, 0x8876b4);
+        }
+      }
+      game.sound.playBow();
+    } else if (pat === 'withered_root_eruption') {
+      // CABALLERO DE LA FLOR MARCHITA: Chains emerging rectangular thorny roots right along the player's position!
+      b.attackSubTimer = 0.36;
+      const rx = player.x + randRange(-1.1, 1.1);
+      const rz = player.z + randRange(-1.1, 1.1);
+      const pos = { x: rx, z: rz };
+      game.dungeon?.resolveEntityCollision?.(pos, 0.9);
+      game.combat.spawnRootEruption(pos.x, pos.z, {
+        delay: 0.62,
+        radius: 1.72,
+        holdTime: 0.72,
+      });
+      // Also fire 4 burgundy-gold warning thorns from the knight!
+      const aimed = angleBetween(b.x, b.z, player.x, player.z);
+      for (let s = -1; s <= 1; s++) {
+        this._spawnBossBullet(b, aimed + s * 0.25, 10.6 * bSpd, game, s === 0 ? 0xf5c85b : 0xe83f55);
+      }
+      game.sound.playTrapWarning();
     }
   }
 

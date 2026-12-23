@@ -9,7 +9,15 @@ import {
   WEAPON_CODEX_MAX_DISCOVERIES,
 } from './constants.js';
 import { GOD_IDS } from '../data/gods.js';
-import { PET_IDS, PET_UNLOCK_COST, PET_MAX_LEVEL, PET_UPGRADE_COSTS, PET_TREE_AWAKEN_COST } from '../data/pets.js';
+import {
+  BASE_PET_IDS,
+  PET_IDS,
+  PETS_DATA,
+  PET_UNLOCK_COST,
+  PET_MAX_LEVEL,
+  PET_UPGRADE_COSTS,
+  PET_TREE_AWAKEN_COST,
+} from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
 import { isEnglish, locUnlockTask } from '../i18n/i18n.js';
 import { nativePreferencesGet, nativePreferencesSet } from '../services/nativeBridge.js';
@@ -20,7 +28,7 @@ const DEFAULT_SAVE = {
   essence: 160, // Starter essence for early testing / Prayer Statue unlock
   trialRunes: 0, // Rare Divine Trial Runes (unlock 1-run Lv.1 trial of any locked God)
   selectedGod: 'aurelius',
-  selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito'
+  selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito' | 'bichito'
   difficulty: 'normal',
   runMode: RUN_MODES.CAMPAIGN,
   tormentLevel: 0,
@@ -43,6 +51,7 @@ const DEFAULT_SAVE = {
     nyxario: false,
     alchemion: false,
     hefaestion: false,
+    petalia: false,
   },
   gods: {
     aurelius: { level: 1, weaponUpgraded: false, ascended: false },
@@ -55,12 +64,14 @@ const DEFAULT_SAVE = {
     nyxario: { level: 1, weaponUpgraded: false, ascended: false },
     alchemion: { level: 1, weaponUpgraded: false, ascended: false },
     hefaestion: { level: 1, weaponUpgraded: false, ascended: false },
+    petalia: { level: 1, weaponUpgraded: false, ascended: false },
   },
   pets: {
     pyrophoenix: { unlocked: false, level: 1, treeAwakened: false },
     aureowl: { unlocked: false, level: 1, treeAwakened: false },
     chelonio: { unlocked: false, level: 1, treeAwakened: false },
     cerberito: { unlocked: false, level: 1, treeAwakened: false },
+    bichito: { unlocked: false, level: 1, treeAwakened: false },
   },
   prayerStatue: {
     unlocked: false, // Unlocked with Essence (100 ◈) -> Base (Lv.0)
@@ -78,7 +89,8 @@ const DEFAULT_SAVE = {
   progression: {
     normalCleared: false,      // Campaign completed on Normal (3-3 Titan defeated)
     hardCleared: false,        // Campaign completed on Hard (3-3 Titan defeated)
-    tier4Cleared: false,       // Tier 4 Biome completed (4-3 Prisma-Alchemos defeated)
+    tier4Cleared: false,       // Tier 4 Crucible completed (4-3 Prisma-Alchemos defeated)
+    bloomTier4Cleared: false,  // Tier 4 Celestial Bloom completed (4-3 Withered Knight defeated)
     maxTormentUnlocked: 0,     // 0..5 sequential Torment unlock (Hard T-0 -> T-I -> T-II -> ... -> T-V)
     alchemionUnlocked: false,  // Synced with unlockedGods.alchemion for backward compatibility
     tutorialCompleted: false,  // Interactive Pantheon + Playable Tutorial Dungeon completed
@@ -220,6 +232,7 @@ export class SaveManager {
       merged.progression.normalCleared = Boolean(parsed.progression.normalCleared);
       merged.progression.hardCleared = Boolean(parsed.progression.hardCleared);
       merged.progression.tier4Cleared = Boolean(parsed.progression.tier4Cleared);
+      merged.progression.bloomTier4Cleared = Boolean(parsed.progression.bloomTier4Cleared);
     }
 
     // Staged God Unlocks + Automatic Legacy Save Migration
@@ -643,9 +656,25 @@ export class SaveManager {
     return Object.values(this.data.gods).some((g) => g.ascended);
   }
 
-  isTier4Unlocked() {
+  areBasePetsUnlocked() {
+    return BASE_PET_IDS.every((id) => this.isPetUnlocked(id));
+  }
+
+  getUnlockedBasePetCount() {
+    return BASE_PET_IDS.filter((id) => this.isPetUnlocked(id)).length;
+  }
+
+  isCrucibleTier4Unlocked() {
     const p = this.data.progression || {};
     return Boolean(p.normalCleared && p.hardCleared);
+  }
+
+  isBloomTier4Unlocked() {
+    return this.areBasePetsUnlocked();
+  }
+
+  isTier4Unlocked() {
+    return this.isCrucibleTier4Unlocked() || this.isBloomTier4Unlocked();
   }
 
   /**
@@ -812,7 +841,7 @@ export class SaveManager {
       progressTarget = 1;
       taskMet = Boolean(pr.tier4Cleared);
       progressCurrent = taskMet ? 1 : 0;
-      const tier4Open = this.isTier4Unlocked();
+      const tier4Open = this.isCrucibleTier4Unlocked();
       steps = [
         {
           done: Boolean(pr.normalCleared),
@@ -829,8 +858,33 @@ export class SaveManager {
               ? 'Cross the Crucible Rift after 3-3 and defeat Prisma-Alchemos (4-3)'
               : 'Cruza la Grieta del Crisol tras 3-3 y vence a Prisma-Alchemos (4-3)'
             : en
-            ? 'Unlock Tier 4 Biome and defeat Prisma-Alchemos (4-3)'
-            : 'Desbloquea el Bioma Tier 4 y vence a Prisma-Alchemos (4-3)',
+            ? 'Unlock Tier 4 Crucible and defeat Prisma-Alchemos (4-3)'
+            : 'Desbloquea el Crisol Tier 4 y vence a Prisma-Alchemos (4-3)',
+        },
+      ];
+    } else if (cfg.taskType === 'bloom_tier4_cleared') {
+      hasTask = true;
+      progressTarget = 1;
+      taskMet = Boolean(pr.bloomTier4Cleared);
+      progressCurrent = taskMet ? 1 : 0;
+      const basePetCount = this.getUnlockedBasePetCount();
+      const bloomOpen = this.isBloomTier4Unlocked();
+      steps = [
+        {
+          done: bloomOpen,
+          label: en
+            ? `Unlock all 4 Garden Pets (${basePetCount}/${BASE_PET_IDS.length}) to open Isles of the Celestial Bloom`
+            : `Desbloquea las 4 mascotas del Jardín (${basePetCount}/${BASE_PET_IDS.length}) para abrir Islas de la Flor Celestial`,
+        },
+        {
+          done: taskMet,
+          label: bloomOpen
+            ? en
+              ? 'Cross the Celestial Bloom Portal after 3-3 and defeat the Knight of the Withered Bloom (4-3)'
+              : 'Cruza el Portal de la Flor Celestial tras 3-3 y vence al Caballero de la Flor Marchita (4-3)'
+            : en
+            ? 'Unlock Isles of the Celestial Bloom (Tier 4) and defeat its final Boss (4-3)'
+            : 'Desbloquea Islas de la Flor Celestial (Tier 4) y vence a su Jefe Final (4-3)',
         },
       ];
     }
@@ -907,12 +961,12 @@ export class SaveManager {
     if (!this.data.progression) {
       this.data.progression = deepClone(DEFAULT_SAVE.progression);
     }
-    const wasTier4 = this.isTier4Unlocked();
+    const wasTier4 = this.isCrucibleTier4Unlocked();
     const wasGallery = this.isShootingGalleryUnlocked();
     const wasGarden = this.isPetGardenUnlocked();
     if (difficulty === 'hard') this.data.progression.hardCleared = true;
     else this.data.progression.normalCleared = true;
-    const isNowTier4 = this.isTier4Unlocked();
+    const isNowTier4 = this.isCrucibleTier4Unlocked();
     const isNowGallery = this.isShootingGalleryUnlocked();
     const isNowGarden = this.isPetGardenUnlocked();
     this.save();
@@ -933,6 +987,19 @@ export class SaveManager {
     return {
       newlyClearedTier4: !wasTier4Cleared,
       newlyUnlockedAlchemion: !wasTier4Cleared && !this.isGodUnlocked('alchemion'),
+    };
+  }
+
+  markBloomTier4Cleared() {
+    if (!this.data.progression) {
+      this.data.progression = deepClone(DEFAULT_SAVE.progression);
+    }
+    const wasCleared = Boolean(this.data.progression.bloomTier4Cleared);
+    this.data.progression.bloomTier4Cleared = true;
+    this.save();
+    return {
+      newlyClearedBloomTier4: !wasCleared,
+      newlyReadyPetalia: !wasCleared && !this.isGodUnlocked('petalia'),
     };
   }
 
@@ -1172,18 +1239,28 @@ export class SaveManager {
     return true;
   }
 
+  isPetRequirementMet(petId) {
+    const def = PETS_DATA[petId];
+    if (!def) return false;
+    if (def.requiresGod && !this.isGodUnlocked(def.requiresGod)) return false;
+    return true;
+  }
+
   canUnlockPet(petId) {
     if (!PET_IDS.includes(petId)) return false;
+    if (!this.isPetRequirementMet(petId)) return false;
     const p = this.getPetProgress(petId);
     return !p.unlocked && this.data.essence >= PET_UNLOCK_COST;
   }
 
   unlockPet(petId) {
     if (!this.canUnlockPet(petId)) return false;
+    const wasBloomOpen = this.isBloomTier4Unlocked();
     this.data.essence -= PET_UNLOCK_COST;
     this.data.pets[petId] = { unlocked: true, level: 1, treeAwakened: false };
+    const newlyUnlockedBloomTier4 = !wasBloomOpen && this.isBloomTier4Unlocked();
     this.save();
-    return true;
+    return newlyUnlockedBloomTier4 ? { unlocked: true, newlyUnlockedBloomTier4: true } : true;
   }
 
   getNextPetUpgradeCost(petId) {
