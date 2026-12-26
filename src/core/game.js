@@ -138,11 +138,14 @@ export class GameEngine {
     this.towerFloor = 1;
     this.towerCycle = 0;
 
-    // Playable 3D Pantheon Lobby State (Option A: Panoramic Overview -> Click God -> Roaming)
+    // Playable 3D Pantheon Lobby State (Propuesta C Modificada: Panoramic Overview -> Drawer Medallions -> Quick Card -> Stele / Roaming Dialogue Band)
     this.lobbyPhase = 'overview'; // 'overview' | 'roaming' | 'cinematic'
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none'; // 'none' | 'quick' | 'stele' | 'dialogue'
+    this.lobbyDrawerOpen = false;
     this.lobbyInspectedPetId = null;
     this.lobbyGodDialogueIndex = 0;
+    this.uiTheme = this.save.data.settings.uiTheme || 'day';
     this.lobbyTrialGodId = null; // Locked God activated in Lobby via spending 1 Divine Trial Rune (Option B)
     this.activeRunIsTrial = false; // True while current run is using a Lv.1 Trial God
     this.activeRunTrialGodId = null;
@@ -248,7 +251,11 @@ export class GameEngine {
       }
     });
     this.input._onGamepadChange = (connected) => {
+      this.syncInputModeBodyClasses();
+      this.touchControls?.syncBodyClasses();
       this.screens.syncGamepadUI(connected, this.input.gamepad.id);
+      this._activeTutorialSignId = null;
+      this._updateTutorialUI();
       if (connected) {
         this.showAnnouncement(t('announcements.gamepadConnected'), 2.2);
       }
@@ -260,6 +267,7 @@ export class GameEngine {
       this.screens?.refreshLocalizedUI(lang);
       this.hud?.refreshLocalizedUI();
       this.touchControls?.refreshLocalizedUI();
+      this.syncInputModeBodyClasses();
       this._activeTutorialSignId = null;
       this._updateTutorialUI();
     });
@@ -268,8 +276,9 @@ export class GameEngine {
     this._bindLobbyCanvasPicking();
     this._bindAppLifecycle();
 
-    // Sync initial UI state, Language, Graphics Quality profile & Title showcase
+    // Sync initial UI state, Olympus Theme (Default: 'day'), Language, Graphics Quality profile & Title showcase
     applyDomTranslations();
+    this.setUiTheme(this.save.data.settings.uiTheme || 'day', false);
     this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'auto', false);
     this.setShowFps(Boolean(this.save.data.settings.showFps), false);
     this.screens.syncLanguageUI(getLanguage());
@@ -277,6 +286,7 @@ export class GameEngine {
     this.screens.syncDifficultyUI(this.save.data.difficulty);
     this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
     this.screens.syncStoreBadge();
+    this.syncInputModeBodyClasses();
     this._onResize();
     this.enterTitle();
     this._updateMenuCamera(0.016);
@@ -434,6 +444,49 @@ export class GameEngine {
     }
   }
 
+  setUiTheme(theme = 'day', persist = true) {
+    const valid = theme === 'day' || theme === 'hybrid' || theme === 'night' ? theme : 'day';
+    this.uiTheme = valid;
+    if (persist && this.save) {
+      this.save.updateSettings({ uiTheme: valid });
+    }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('ol-theme-day', 'ol-theme-hybrid', 'ol-theme-night');
+      document.body.classList.add(`ol-theme-${valid}`);
+    }
+    if (this.lobby?.setUiTheme) {
+      this.lobby.setUiTheme(valid, this.save);
+    }
+    if (this.screens?.syncUiThemeUI) {
+      this.screens.syncUiThemeUI(valid);
+    }
+    return valid;
+  }
+
+  cycleUiTheme() {
+    const order = ['day', 'hybrid', 'night'];
+    const curIdx = order.indexOf(this.uiTheme || 'day');
+    const next = order[(curIdx + 1) % order.length];
+    return this.setUiTheme(next, true);
+  }
+
+  syncInputModeBodyClasses() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const isMobile = Boolean(this.input?.isTouchDevice);
+    const isGamepad = Boolean(this.input?.gamepad?.connected);
+    const isTouchOnly = isMobile && !isGamepad;
+    const isDesktopKb = !isMobile && !isGamepad;
+
+    document.body.classList.toggle('is-mobile', isMobile);
+    document.body.classList.toggle('is-gamepad', isGamepad);
+    document.body.classList.toggle('is-touch-only', isTouchOnly);
+    document.body.classList.toggle('is-desktop-kb', isDesktopKb);
+
+    if (this.screens?.syncTouchKeyHintStripping) {
+      this.screens.syncTouchKeyHintStripping(isTouchOnly);
+    }
+  }
+
   getPerformanceStats() {
     return {
       fps: this._currentFps,
@@ -522,6 +575,7 @@ export class GameEngine {
         if (hydrated) {
           initI18n(this.save.data.settings?.language || 'auto');
           applyDomTranslations();
+          this.setUiTheme(this.save.data.settings?.uiTheme || 'day', false);
           this.screens.syncLanguageUI(getLanguage());
           this.screens.syncStoreBadge();
           this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
@@ -697,6 +751,7 @@ export class GameEngine {
     this.lobby.group.visible = true;
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.lobbyInspectedPetId = null;
     this.lobbyGodDialogueIndex = 0;
     this.lobbyTrialGodId = null;
@@ -708,8 +763,10 @@ export class GameEngine {
     this.lobby.hoveredGodId = null;
     this.lobby.focusedPetId = null;
     this.lobby.hoveredPetId = null;
+    this.lobby.setUiTheme?.(this.uiTheme || 'day', this.save);
     this.lobby.syncWithSave(this.save, null);
     this.lobby.refreshMerchantWares(this.save);
+    this.lobby.syncSignVisibility?.('overview', false);
     if (!this.lobbyPrayerUsed) {
       this.lobby.clearGroundWeapons();
     }
@@ -1007,10 +1064,11 @@ export class GameEngine {
 
       if (nearest) {
         const isTouch = Boolean(this.input?.isTouchDevice);
-        const cacheKey = `${nearest.id}_${isTouch ? 't' : 'p'}_${getLanguage()}`;
+        const isGamepad = Boolean(this.input?.gamepad?.connected);
+        const cacheKey = `${nearest.id}_${isGamepad ? 'g' : isTouch ? 't' : 'p'}_${getLanguage()}`;
         if (this._activeTutorialSignId !== cacheKey) {
           this._activeTutorialSignId = cacheKey;
-          const content = getTutorialSignContent(nearest.id, isTouch);
+          const content = getTutorialSignContent(nearest.id, isTouch, isGamepad);
           if (content) {
             this._tutSignCardEl.style.setProperty('--ts-accent', content.accent || '#ffd15c');
             if (this._tutSignIconEl) this._tutSignIconEl.textContent = content.icon;
@@ -1031,6 +1089,7 @@ export class GameEngine {
     if (this.portalTransition) return false;
     const en = isEnglish();
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     if (this.lobby) this.lobby.focusedGodId = null;
 
     const rawPos = portalPos || this.lobby?.tutorialPortalPos || { x: this.player.x, z: this.player.z };
@@ -3443,6 +3502,14 @@ export class GameEngine {
         this.closeLobbyGodPanel();
       }
       this.input.consumeFrameFlags();
+    } else if (
+      this.state === GAME_STATES.LOBBY &&
+      this.lobbyInspectedGodId &&
+      this.lobbyGodViewMode === 'dialogue' &&
+      (this.input.abilityPressed || this.input.interactPressed)
+    ) {
+      this.cycleLobbyGodDialogue();
+      this.input.consumeFrameFlags();
     } else if (this.state === GAME_STATES.CHEST_MODAL && this.input.interactPressed) {
       this.screens._confirmWeaponEquip(false);
       this.input.consumeFrameFlags();
@@ -4441,17 +4508,35 @@ export class GameEngine {
     );
   }
 
-  inspectLobbyGod(godId) {
+  inspectLobbyGod(godId, mode = null) {
     if (!godId || !GODS_DATA[godId]) return;
     this.clearLobbyPetFocus();
+    const unlocked = this.save.isGodUnlocked(godId);
+    const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === godId;
     const sameGod = this.lobbyInspectedGodId === godId;
+
+    // Resolve default view mode per approved UX:
+    // - Overview / Medallion click -> Compact Quick Card first ('quick')
+    // - Roaming "Mi Dios" (self)   -> Full Tabbed Stele ('stele')
+    // - Roaming talk to another unlocked God -> ONLY Bottom Cinematic Dialogue Band ('dialogue')!
+    // - Roaming locked God statue  -> Compact Quick Card ('quick') with Locked Banner + Ver Ficha / Probar Runa
+    let resolvedMode = mode;
+    if (!resolvedMode) {
+      if (this.lobbyPhase === 'roaming') {
+        if (isSelf) resolvedMode = 'stele';
+        else if (unlocked) resolvedMode = 'dialogue';
+        else resolvedMode = 'quick';
+      } else {
+        resolvedMode = 'quick';
+      }
+    }
+
     this.lobbyInspectedGodId = godId;
+    this.lobbyGodViewMode = resolvedMode;
     this.lobbyGodDialogueIndex = sameGod ? this.lobbyGodDialogueIndex + 1 : 0;
     this.lobby.focusedGodId = godId;
     this.input.resetAll();
 
-    const unlocked = this.save.isGodUnlocked(godId);
-    const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === godId;
     const spot = isSelf ? { x: this.player.x, z: this.player.z } : LOBBY_GOD_SPOTS[godId];
     const accentHex = GODS_DATA[godId]?.auraHex || GODS_DATA[godId]?.primaryHex || 0xffd15c;
 
@@ -4467,6 +4552,27 @@ export class GameEngine {
       this.combat.spawnParticles(spot.x, 1.15, spot.z, unlocked ? accentHex : 0xffe57f, unlocked ? 12 : 8, 4.0, 0.85);
     }
 
+    this.lobby?.syncSignVisibility?.(this.lobbyPhase, true);
+    this.screens.renderLobby();
+  }
+
+  openLobbyGodStele(godId = null) {
+    const id = godId || this.lobbyInspectedGodId;
+    if (!id || !GODS_DATA[id]) return;
+    this.lobbyInspectedGodId = id;
+    this.lobbyGodViewMode = 'stele';
+    this.lobby.focusedGodId = id;
+    this.lobby?.syncSignVisibility?.(this.lobbyPhase, true);
+    this.screens.renderLobby();
+  }
+
+  openLobbyGodDialogue(godId = null) {
+    const id = godId || this.lobbyInspectedGodId;
+    if (!id || !GODS_DATA[id] || !this.save.isGodUnlocked(id)) return;
+    this.lobbyInspectedGodId = id;
+    this.lobbyGodViewMode = 'dialogue';
+    this.lobby.focusedGodId = id;
+    this.lobby?.syncSignVisibility?.(this.lobbyPhase, true);
     this.screens.renderLobby();
   }
 
@@ -4491,8 +4597,10 @@ export class GameEngine {
 
   closeLobbyGodPanel() {
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.lobbyGodDialogueIndex = 0;
     this.lobby.focusedGodId = null;
+    this.lobby?.syncSignVisibility?.(this.lobbyPhase, Boolean(this.lobbyInspectedPetId));
     this.screens.renderLobby();
   }
 
@@ -4542,11 +4650,13 @@ export class GameEngine {
     this.pet.clear();
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.lobbyGodDialogueIndex = 0;
     this.clearLobbyPetFocus();
     this.lobby.focusedGodId = null;
     this.lobby.syncAllGods(this.save, null);
     this.lobby.syncAllPets(this.save);
+    this.lobby.syncSignVisibility?.('overview', false);
     this.screens.renderLobby();
   }
 
@@ -4569,6 +4679,7 @@ export class GameEngine {
 
     this.save.setSelectedGod(godId);
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.lobby.focusedGodId = null;
 
     if (!alreadyControllingSame) {
@@ -4591,6 +4702,7 @@ export class GameEngine {
     }
 
     this.lobbyPhase = 'roaming';
+    this.lobby.syncSignVisibility?.('roaming', false);
     this.input.resetAll();
     this.screens.renderLobby();
     return true;
@@ -4627,6 +4739,7 @@ export class GameEngine {
     }
 
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.lobby.focusedGodId = null;
 
     if (!alreadyControllingSame) {
@@ -4863,10 +4976,13 @@ export class GameEngine {
       this.lobbyPhase = returnPhase;
       if (returnPhase === 'overview') {
         this.lobbyInspectedGodId = targetGod;
+        this.lobbyGodViewMode = 'quick';
         this.lobby.focusedGodId = targetGod;
       } else {
+        this.lobbyGodViewMode = 'none';
         this.lobby.focusedGodId = null;
       }
+      this.lobby?.syncSignVisibility?.(this.lobbyPhase, Boolean(this.lobbyInspectedGodId));
       this.screens.renderLobby();
     }
   }
@@ -4895,6 +5011,7 @@ export class GameEngine {
     this.screens.closeLobbyModal();
     this.lobbyPhase = 'cinematic';
     this.lobbyInspectedGodId = null;
+    this.lobbyGodViewMode = 'none';
     this.input.resetAll();
     this.player.hidePreviews();
 
@@ -5740,18 +5857,40 @@ export class GameEngine {
       targetPosY = narrow ? 4.35 : 3.75;
       targetPosZ = pz + (narrow ? 5.6 : 4.75);
     } else if (this.lobbyInspectedGodId) {
-      // Close-up zoom onto the inspected God (works in BOTH Overview AND Roaming — including "Mi Dios"!)
+      // Close-up zoom onto the inspected God framed specifically for Quick Card (right), Stele (left), or Bottom Dialogue Band!
       const isSelf = this.lobbyPhase === 'roaming' && this.player?.godId === this.lobbyInspectedGodId;
       const sp = isSelf ? { x: this.player.x, z: this.player.z } : LOBBY_GOD_SPOTS[this.lobbyInspectedGodId];
       if (sp) {
-        const offsetX = narrow ? -0.75 : -1.55;
         const isRoamingZoom = this.lobbyPhase === 'roaming';
-        targetLookX = sp.x + offsetX;
-        targetLookY = isSelf ? 1.08 : 1.12;
-        targetLookZ = sp.z;
-        targetPosX = sp.x + offsetX;
-        targetPosY = isRoamingZoom ? (narrow ? 6.2 : 5.45) : (narrow ? 8.2 : 7.4);
-        targetPosZ = sp.z + (isRoamingZoom ? (narrow ? 7.2 : 6.25) : (narrow ? 8.6 : 7.8));
+        const mode = this.lobbyGodViewMode || 'stele';
+        if (mode === 'dialogue') {
+          const midX = isRoamingZoom && !isSelf ? (sp.x + this.player.x) * 0.5 : sp.x;
+          const midZ = isRoamingZoom && !isSelf ? (sp.z + this.player.z) * 0.5 : sp.z;
+          targetLookX = midX;
+          targetLookY = 0.72;
+          targetLookZ = midZ + 0.55;
+          targetPosX = midX;
+          targetPosY = narrow ? 6.6 : 5.8;
+          targetPosZ = midZ + (narrow ? 8.0 : 7.0);
+        } else if (mode === 'quick') {
+          // Compact Quick Card sits on the RIGHT -> shift camera slightly right so the 3D God sits cleanly left-of-center!
+          const offsetX = narrow ? 0.52 : 0.95;
+          targetLookX = sp.x + offsetX;
+          targetLookY = isSelf ? 1.05 : 1.1;
+          targetLookZ = sp.z;
+          targetPosX = sp.x + offsetX;
+          targetPosY = isRoamingZoom ? (narrow ? 6.2 : 5.45) : (narrow ? 7.8 : 7.0);
+          targetPosZ = sp.z + (isRoamingZoom ? (narrow ? 7.2 : 6.25) : (narrow ? 8.2 : 7.4));
+        } else {
+          // Full Tabbed Stele sits on the LEFT -> shift camera slightly left so the 3D God sits cleanly on the right!
+          const offsetX = narrow ? -0.75 : -1.55;
+          targetLookX = sp.x + offsetX;
+          targetLookY = isSelf ? 1.08 : 1.12;
+          targetLookZ = sp.z;
+          targetPosX = sp.x + offsetX;
+          targetPosY = isRoamingZoom ? (narrow ? 6.2 : 5.45) : (narrow ? 8.2 : 7.4);
+          targetPosZ = sp.z + (isRoamingZoom ? (narrow ? 7.2 : 6.25) : (narrow ? 8.6 : 7.8));
+        }
       }
     } else if (this.lobbyPhase === 'overview') {
       // Wide Soul-Knight-style panoramic view of the entire Olympic Great Hall!

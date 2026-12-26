@@ -84,6 +84,8 @@ function getWeaponAttackIcon(weapon) {
     case 'beam':
     case 'laser_gun':
       return '🔆';
+    case 'bow':
+      return '🏹';
     default:
       return '🔥';
   }
@@ -180,13 +182,16 @@ export class TouchControls {
 
     document.body.classList.toggle('is-mobile', isMobile);
     document.body.classList.toggle('is-portrait-lock', this.portraitLocked);
+    if (this.game?.syncInputModeBodyClasses) {
+      this.game.syncInputModeBodyClasses();
+    }
 
     if (this.rotateOverlay) {
       this.rotateOverlay.classList.toggle('hidden', !this.portraitLocked);
       this.rotateOverlay.setAttribute('aria-hidden', String(!this.portraitLocked));
     }
 
-    if (!isMobile || this.portraitLocked) {
+    if (!isMobile || this.portraitLocked || this.input?.gamepad?.connected) {
       this._releaseAllSticks();
       if (this.root) this.root.classList.add('hidden');
     }
@@ -218,7 +223,7 @@ export class TouchControls {
     this.input.touchAbility.heldTime = 0;
 
     if (this.moveBase) {
-      this.moveBase.style.transform = 'translate(0px, 0px)';
+      this.moveBase.style.transform = '';
       this.moveBase.classList.remove('active');
     }
     if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
@@ -236,7 +241,7 @@ export class TouchControls {
     const aimMaxR = 46;
     const abilityMaxR = 52;
 
-    // ==================== 1) FLOATING LEFT MOVEMENT JOYSTICK ====================
+    // ==================== 1) TRUE FLOATING LEFT MOVEMENT JOYSTICK ====================
     this.moveZone.addEventListener(
       'touchstart',
       (e) => {
@@ -247,17 +252,18 @@ export class TouchControls {
         const t = e.changedTouches[0];
         this.moveTouchId = t.identifier;
 
-        // Dynamic floating origin inside the left capture zone
+        // Spawn joystick cleanly wherever the left thumb touches inside the generous left capture zone!
         const rect = this.moveZone.getBoundingClientRect();
-        const defCx = rect.left + rect.width * 0.5;
-        const defCy = rect.top + rect.height * 0.5;
-        const offX = Math.max(-42, Math.min(42, t.clientX - defCx));
-        const offY = Math.max(-36, Math.min(36, t.clientY - defCy));
-        this.moveOrigin.x = defCx + offX;
-        this.moveOrigin.y = defCy + offY;
+        const pad = 48;
+        const fx = Math.max(pad, Math.min(Math.max(pad, rect.width - pad), t.clientX - rect.left));
+        const fy = Math.max(pad, Math.min(Math.max(pad, rect.height - pad), t.clientY - rect.top));
+        this.moveOrigin.x = rect.left + fx;
+        this.moveOrigin.y = rect.top + fy;
 
         if (this.moveBase) {
-          this.moveBase.style.transform = `translate(${offX}px, ${offY}px)`;
+          this.moveBase.style.left = `${fx}px`;
+          this.moveBase.style.top = `${fy}px`;
+          this.moveBase.style.transform = 'none';
           this.moveBase.classList.add('active');
         }
         this._applyMoveStick(t.clientX, t.clientY, moveMaxR);
@@ -286,7 +292,7 @@ export class TouchControls {
           this.input.touchMove.z = 0;
           this.input.touchMove.mag = 0;
           if (this.moveBase) {
-            this.moveBase.style.transform = 'translate(0px, 0px)';
+            this.moveBase.style.transform = '';
             this.moveBase.classList.remove('active');
           }
           if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
@@ -539,7 +545,8 @@ export class TouchControls {
 
   syncVisibility(state, hasInteract, options = {}) {
     if (!this.root) return;
-    if (!this.enabled || this.portraitLocked) {
+    if (!this.enabled || this.portraitLocked || this.input?.gamepad?.connected) {
+      if (!this.root.classList.contains('hidden')) this._releaseAllSticks();
       this.root.classList.add('hidden');
       this.root.setAttribute('aria-hidden', 'true');
       return;

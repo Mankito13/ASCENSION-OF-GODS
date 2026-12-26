@@ -9,7 +9,8 @@
   <meta name="theme-color" content="#132a30" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261221d" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261226a" />
+  <link rel="stylesheet" href="./styles/olympus-ui.css?v=20261226a" />
   <script type="importmap">
     {
       "imports": {
@@ -83,49 +84,65 @@
     <div id="fx-low-hp" class="fx-overlay"></div>
     <div id="fx-ability-flash" class="fx-overlay"></div>
 
-    <!-- TITLE SCREEN -->
+    <!-- TITLE SCREEN — PROPUESTA 1: TRONO DEL OLIMPO -->
     <section id="screen-title" class="screen screen-title active">
       <div class="title-backdrop"></div>
       <div class="title-top-corner">
+        <button id="btn-title-theme" class="btn title-top-icon-btn" type="button" title="Cambiar tema (Día / Híbrido / Noche)" aria-label="Cambiar tema del Olimpo">
+          <span id="title-theme-logo" class="theme-logo-svg" aria-hidden="true"></span>
+        </button>
+        <button id="btn-title-mute" class="btn title-top-pill-btn" type="button" title="Audio">🔊 Audio: ON</button>
         <div class="lang-toggle" role="group" aria-label="Language">
-          <button id="title-lang-es" class="lang-btn active" data-lang="es" type="button">🇪🇸 ES</button>
-          <button id="title-lang-en" class="lang-btn" data-lang="en" type="button">🇺🇸 EN</button>
+          <button id="title-lang-es" class="lang-btn active" data-lang="es" type="button">ES</button>
+          <button id="title-lang-en" class="lang-btn" data-lang="en" type="button">EN</button>
         </div>
       </div>
       <div class="title-content">
         <div class="title-eyebrow-row">
-          <span class="eyebrow-line"></span>
+          <svg class="title-star-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor"/>
+          </svg>
           <p class="title-eyebrow" data-i18n="title.eyebrow">PANTEÓN MÍTICO · ROGUELIKE BULLET HELL</p>
-          <span class="eyebrow-line"></span>
         </div>
         <h1 class="game-logo">
           <span class="logo-top">ASCENSION</span>
-          <span class="logo-mid">OF</span>
+          <span class="logo-mid-row">
+            <span class="logo-spear-line" aria-hidden="true"></span>
+            <span class="logo-mid">OF</span>
+            <span class="logo-spear-line" aria-hidden="true"></span>
+          </span>
           <span class="logo-bot">GODS</span>
         </h1>
         <p class="title-tagline" data-i18n="title.tagline">Desciende a los reinos divinos, domina armas celestiales y derrota a los titanes.</p>
         <div class="title-actions">
           <button id="btn-play-title" class="btn btn-primary btn-hero">
-            <span class="btn-label" data-i18n="title.play">JUGAR</span>
+            <span class="ol-diamond" aria-hidden="true"></span>
+            <span class="btn-label" data-i18n="title.play">⚔ JUGAR</span>
+            <span class="ol-diamond" aria-hidden="true"></span>
           </button>
-          <button id="btn-title-store" class="btn btn-store-nav" title="Abrir Tienda del Panteón, Cofre Diario y Códigos">
-            <span data-i18n="title.store">🛒 Tienda</span>
-            <span id="title-store-badge" class="notif-dot hidden"></span>
-          </button>
-          <button id="btn-title-account" class="btn btn-ghost btn-account-nav" title="Cuenta, Guardado en la Nube y Respaldo">
-            <span id="title-sync-dot" class="sync-dot"></span>
-            <span id="title-account-label">👤 Cuenta</span>
-          </button>
-          <button id="btn-title-settings" class="btn btn-ghost" data-i18n="title.settings">⚙ Ajustes</button>
-          <button id="btn-title-mute" class="btn btn-ghost">🔊 Audio: ON</button>
+          <div class="title-secondary-row">
+            <button id="btn-title-store" class="btn btn-store-nav" title="Abrir Tienda del Panteón, Cofre Diario y Códigos">
+              <span data-i18n="title.store">🛒 Tienda</span>
+              <span id="title-store-badge" class="notif-dot hidden"></span>
+            </button>
+            <button id="btn-title-account" class="btn btn-ghost btn-account-nav" title="Cuenta, Guardado en la Nube y Respaldo">
+              <span id="title-sync-dot" class="sync-dot"></span>
+              <span id="title-account-label">👤 Cuenta</span>
+            </button>
+            <button id="btn-title-settings" class="btn btn-ghost" data-i18n="title.settings">⚙ Ajustes</button>
+          </div>
         </div>
-        <div class="title-controls-hint">
+        <div class="title-controls-hint pc-kb-only">
           <span><kbd>WASD</kbd> <em data-i18n="title.hintMove">Mover</em></span>
-          <span><kbd data-i18n="title.keyLeftClick">Clic Izq</kbd> <em data-i18n="title.hintAttack">Atacar / Mantener: Apuntar</em></span>
-          <span><kbd data-i18n="title.keyAbility">Espacio / Clic Der</kbd> <em data-i18n="title.hintAbility">Habilidad</em></span>
-          <span><kbd>Q / Tab</kbd> <em data-i18n="title.hintSwap">Cambiar Arma</em></span>
+          <span><kbd data-i18n="title.keyLeftClick">Clic</kbd> <em data-i18n="title.hintAttack">Atacar</em></span>
+          <span><kbd data-i18n="title.keyAbility">Espacio</kbd> <em data-i18n="title.hintAbility">Súper</em></span>
           <span><kbd>E</kbd> <em data-i18n="title.hintInteract">Interactuar</em></span>
-          <span><kbd>🎮</kbd> <em data-i18n="title.hintGamepad">Mando compatible</em></span>
+        </div>
+        <div class="title-gamepad-hint pad-only">
+          <span class="gp-status-label">🎮</span>
+          <span><span class="gp-pill gp-a">A</span> <em data-i18n="title.play">JUGAR</em></span>
+          <span><span class="gp-pill gp-y">Y</span> <em data-i18n="title.settings">Ajustes</em></span>
+          <span><span class="gp-pill gp-x">X</span> <em data-i18n="title.store">Tienda</em></span>
         </div>
       </div>
       <div class="title-studio-mark" aria-hidden="true">DYLTEC GAMES</div>
@@ -277,12 +294,12 @@
 
         <div class="lobby-top-right">
           <button id="btn-lobby-store" class="btn btn-store-nav btn-lobby-mini" title="Tienda del Panteón, Cofre Diario y Buzón">
-            <span data-i18n="title.store">🛒 Tienda</span>
+            <span class="lobby-btn-icon">🛒</span><span class="lobby-btn-label" data-i18n="title.store">🛒 Tienda</span>
             <span id="lobby-store-badge" class="notif-dot hidden"></span>
           </button>
           <button id="btn-lobby-account" class="btn btn-ghost btn-lobby-mini btn-account-nav" title="Cuenta y Guardado en la Nube">
             <span id="lobby-sync-dot" class="sync-dot"></span>
-            <span id="lobby-account-label">👤 Cuenta</span>
+            <span id="lobby-account-label" class="lobby-btn-label">👤 Cuenta</span>
           </button>
           <div class="essence-pill" title="Esencia Divina disponible">
             <span class="essence-icon">◈</span>
@@ -293,78 +310,139 @@
             <span class="trial-rune-icon">🎟️</span>
             <span id="lobby-trial-runes">0</span>
           </div>
-          <button id="btn-lobby-settings" class="btn btn-square" title="Ajustes de gráficos, controles y audio">⚙</button>
+          <button id="btn-lobby-settings" class="btn btn-square" title="Ajustes de tema, gráficos, controles y audio">⚙</button>
           <button id="btn-lobby-mute" class="btn btn-square" title="Silenciar música y efectos">🔊</button>
         </div>
       </header>
 
-      <!-- Left Sliding God Inspection & Level-Up Panel (Overview click or Roaming inspect) -->
-      <aside id="lobby-god-panel" class="lobby-god-panel hidden">
-        <div class="lobby-panel-top">
-          <div class="choose-eyebrow">
-            <span class="eyebrow-line"></span>
-            <span id="lobby-panel-eyebrow">SELECCIÓN DEL PANTEÓN</span>
+      <!-- Compact Quick Focus Card (Appears when camera zooms onto a God from Overview Medallions or 3D Hall) -->
+      <aside id="lobby-god-quick-card" class="lobby-god-quick-card ol-stele-surface hidden" aria-live="polite">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="lqc-body">
+          <div class="lqc-head">
+            <div class="lqc-identity">
+              <div id="lqc-avatar" class="lqc-avatar">⚔</div>
+              <div class="lqc-titles">
+                <div class="lqc-name-row">
+                  <strong id="lqc-name" class="lqc-name">AURELIUS</strong>
+                  <span id="lqc-status-badge" class="lqc-status-badge">NV 1</span>
+                </div>
+                <span id="lqc-role" class="lqc-role">Heraldo del Alba</span>
+              </div>
+            </div>
+            <button id="btn-lqc-close" class="btn btn-square btn-xs" type="button" title="Volver a vista general">✕</button>
           </div>
-          <button id="btn-lobby-panel-close" class="btn btn-square btn-xs" title="Cerrar panel">✕</button>
+
+          <!-- Prominent Locked Banner (ONLY shown for locked Gods!) -->
+          <div id="lqc-locked-banner" class="lqc-locked-banner hidden">
+            <div id="lqc-locked-title" class="lqc-locked-title">🔒 DIOS BLOQUEADO</div>
+            <p id="lqc-locked-req" class="lqc-locked-req"></p>
+          </div>
+
+          <div class="lqc-actions">
+            <button id="btn-lqc-choose" class="btn btn-primary lqc-btn-main" type="button">⚔ Elegir</button>
+            <button id="btn-lqc-trial" class="btn btn-trial-rune lqc-btn-main hidden" type="button">🎟️ Probar Runa</button>
+            <button id="btn-lqc-sheet" class="btn btn-ghost lqc-btn-sec" type="button">📜 Ver Ficha</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Left Olympian Stele God Sheet (Tabbed: Atributos / Habilidades / Crónica — Zero wall of text!) -->
+      <aside id="lobby-god-panel" class="lobby-god-panel ol-stele-surface hidden">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+
+        <div class="lobby-stele-head">
+          <div class="lobby-stele-identity">
+            <div id="lobby-stele-avatar" class="lobby-stele-avatar">⚔</div>
+            <div class="lobby-stele-titles">
+              <div class="choose-eyebrow">
+                <span class="eyebrow-line"></span>
+                <span id="lobby-panel-eyebrow">SELECCIÓN DEL PANTEÓN</span>
+              </div>
+              <div class="god-title-row">
+                <h2 id="lobby-god-name" class="god-display-name">AURELIUS</h2>
+                <div class="stage-level-badge">
+                  <span data-i18n="common.lvUpper">NV</span>
+                  <strong id="lobby-god-level">1 / 5</strong>
+                </div>
+              </div>
+              <div id="lobby-god-role" class="god-role-sub">Heraldo del Alba</div>
+            </div>
+          </div>
+
+          <div class="lobby-stele-head-btns">
+            <button id="btn-lobby-stele-talk" class="btn btn-ghost btn-xs-stele hidden" type="button" title="Hablar con este dios">💬 Hablar</button>
+            <button id="btn-lobby-panel-close" class="btn btn-square btn-xs" type="button" title="Cerrar ficha">✕</button>
+          </div>
         </div>
 
-        <div class="god-title-row">
-          <h2 id="lobby-god-name" class="god-display-name">AURELIUS</h2>
-          <div class="stage-level-badge">
-            <span data-i18n="common.lvUpper">NV</span>
-            <strong id="lobby-god-level">1 / 5</strong>
-          </div>
-        </div>
-        <div id="lobby-god-role" class="god-role-sub">Heraldo del Alba</div>
-        <p id="lobby-god-quote" class="lobby-god-quote">«Todo mito comienza con un primer paso. ¡Vamos!»</p>
-
-        <!-- Interactive Pantheon Lore & God-to-God Dialogue Box (shown for unlocked Gods!) -->
-        <div id="lobby-god-lore-box" class="lobby-god-lore-box hidden">
-          <div class="lore-box-head">
-            <span id="lobby-god-lore-tag" class="lore-box-tag">💬 DIÁLOGO DEL PANTEÓN</span>
-            <button id="btn-lobby-god-talk" class="btn-lore-next" type="button">💬 Hablar</button>
-          </div>
-          <p id="lobby-god-lore-line" class="lore-box-line"></p>
-          <p id="lobby-god-lore-reply" class="lore-box-reply hidden"></p>
+        <!-- 3-Tab Olympian Stele Switcher (Hidden when God is locked) -->
+        <div id="lobby-stele-tabs" class="lobby-stele-tabs" role="tablist">
+          <button type="button" class="stele-tab-btn active" data-stele-tab="stats" data-i18n="lobby.tabStats">📊 Atributos</button>
+          <button type="button" class="stele-tab-btn" data-stele-tab="skills" data-i18n="lobby.tabSkills">⚔ Habilidades</button>
+          <button type="button" class="stele-tab-btn" data-stele-tab="lore" data-i18n="lobby.tabLore">📜 Crónica</button>
         </div>
 
-        <div id="lobby-inspector-stats" class="stat-bars"></div>
+        <!-- Scrollable Middle Body -->
+        <div class="lobby-stele-scroll">
+          <!-- TAB 1: STATS & PROGRESSION -->
+          <div id="lobby-tab-stats" class="stele-tab-pane">
+            <div id="lobby-inspector-stats" class="stat-bars"></div>
 
-        <div class="kit-lines">
-          <p class="kit-line">
-            <strong class="kit-lead" data-i18n="sanctuary.attackLead">Ataque.</strong>
-            <span id="lobby-kit-weapon-name" class="kit-inline-title"></span> —
-            <span id="lobby-kit-weapon-desc"></span>
-            <span id="lobby-kit-weapon-lv5" class="kit-sub-bonus"></span>
-          </p>
-          <p class="kit-line">
-            <strong class="kit-lead" data-i18n="sanctuary.superLead">Súper.</strong>
-            <span id="lobby-kit-ability-name" class="kit-inline-title"></span> —
-            <span id="lobby-kit-ability-desc"></span>
-            <span id="lobby-kit-ability-lv4" class="kit-sub-bonus"></span>
-          </p>
-          <p class="kit-line">
-            <strong class="kit-lead" data-i18n="sanctuary.passiveLead">Pasiva.</strong>
-            <span id="lobby-kit-passive-name" class="kit-inline-title"></span> —
-            <span id="lobby-kit-passive-desc"></span>
-          </p>
-        </div>
+            <div class="progression-strip lobby-prog-strip">
+              <div class="prog-header">
+                <span class="prog-title" data-i18n="sanctuary.progression">PROGRESIÓN</span>
+                <span id="lobby-prog-tier-tag" class="tier-tag">Nivel 1</span>
+              </div>
+              <div id="lobby-prog-milestones" class="prog-milestones"></div>
 
-        <div class="progression-strip lobby-prog-strip">
-          <div class="prog-header">
-            <span class="prog-title" data-i18n="sanctuary.progression">PROGRESIÓN</span>
-            <span id="lobby-prog-tier-tag" class="tier-tag">Nivel 1</span>
+              <button id="btn-lobby-upgrade-god" class="btn btn-upgrade lobby-full-btn">
+                <span id="lobby-upgrade-god-text">Subir a Nv.2</span>
+                <span id="lobby-upgrade-god-cost" class="cost-chip">◈ 500</span>
+              </button>
+
+              <!-- Mandatory direction to Supreme Forger for Lv.5 Weapon Forge & Supreme Ascension -->
+              <div id="lobby-forger-hint" class="lobby-forger-hint hidden"></div>
+            </div>
           </div>
-          <div id="lobby-prog-milestones" class="prog-milestones"></div>
 
-          <button id="btn-lobby-upgrade-god" class="btn btn-upgrade lobby-full-btn">
-            <span id="lobby-upgrade-god-text">Subir a Nv.2</span>
-            <span id="lobby-upgrade-god-cost" class="cost-chip">◈ 500</span>
-          </button>
+          <!-- TAB 2: SKILLS CARDS (Weapon / Super / Passive) -->
+          <div id="lobby-tab-skills" class="stele-tab-pane hidden">
+            <div class="kit-lines stele-kit-cards">
+              <div class="kit-line stele-kit-card">
+                <strong class="kit-lead" data-i18n="sanctuary.attackLead">Ataque.</strong>
+                <span id="lobby-kit-weapon-name" class="kit-inline-title"></span>
+                <p id="lobby-kit-weapon-desc" class="kit-card-desc"></p>
+                <span id="lobby-kit-weapon-lv5" class="kit-sub-bonus"></span>
+              </div>
+              <div class="kit-line stele-kit-card">
+                <strong class="kit-lead" data-i18n="sanctuary.superLead">Súper.</strong>
+                <span id="lobby-kit-ability-name" class="kit-inline-title"></span>
+                <p id="lobby-kit-ability-desc" class="kit-card-desc"></p>
+                <span id="lobby-kit-ability-lv4" class="kit-sub-bonus"></span>
+              </div>
+              <div class="kit-line stele-kit-card">
+                <strong class="kit-lead" data-i18n="sanctuary.passiveLead">Pasiva.</strong>
+                <span id="lobby-kit-passive-name" class="kit-inline-title"></span>
+                <p id="lobby-kit-passive-desc" class="kit-card-desc"></p>
+              </div>
+            </div>
+          </div>
 
-          <!-- Mandatory direction to Supreme Forger for Lv.5 Weapon Forge & Supreme Ascension -->
-          <div id="lobby-forger-hint" class="lobby-forger-hint hidden"></div>
+          <!-- TAB 3: CHRONICLE / LORE -->
+          <div id="lobby-tab-lore" class="stele-tab-pane hidden">
+            <p id="lobby-god-quote" class="lobby-god-quote">«Todo mito comienza con un primer paso. ¡Vamos!»</p>
+            <div id="lobby-god-lore-box" class="lobby-god-lore-box hidden">
+              <div class="lore-box-head">
+                <span id="lobby-god-lore-tag" class="lore-box-tag">💬 DIÁLOGO DEL PANTEÓN</span>
+                <button id="btn-lobby-god-talk" class="btn-lore-next" type="button">💬 Hablar</button>
+              </div>
+              <p id="lobby-god-lore-line" class="lore-box-line"></p>
+              <p id="lobby-god-lore-reply" class="lore-box-reply hidden"></p>
+            </div>
+          </div>
 
+          <!-- LOCKED STATE PANEL (Replaces tabs when God is locked) -->
           <div id="lobby-god-lock-panel" class="god-lock-panel hidden">
             <div id="lobby-god-lock-title" class="god-lock-title">🔒 DIOS BLOQUEADO</div>
             <p id="lobby-god-lock-sub" class="god-lock-sub">Cumple su hazaña y despierta su estatua con Esencia Divina:</p>
@@ -376,6 +454,7 @@
           </div>
         </div>
 
+        <!-- Fixed Bottom CTA Bar (Always reachable without scrolling!) -->
         <div class="lobby-panel-cta-bar">
           <button id="btn-lobby-trial-god" class="btn btn-trial-rune lobby-full-btn hidden" type="button">
             <span id="lobby-trial-god-text">🎟️ Probar por 1 Incursión (Nv.1)</span>
@@ -387,19 +466,82 @@
         </div>
       </aside>
 
-      <!-- Panoramic Overview Bottom Roster Bar (hidden once walking in the Hall) -->
-      <footer id="lobby-overview-footer" class="lobby-overview-footer">
-        <div class="lobby-overview-hint">
-          ✨ Haz clic sobre cualquier Dios en el Salón o elígelo abajo para caminar con él · <kbd>WASD</kbd> Mover · <kbd>E</kbd> Interactuar
+      <!-- Bottom Panoramic Cinematic Dialogue Band (ONLY element shown when talking to another God while roaming!) -->
+      <div id="lobby-dialogue-band" class="lobby-dialogue-band ol-stele-surface hidden" role="dialog" aria-live="polite">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="ldlg-body">
+          <div class="ldlg-speaker-row">
+            <div id="ldlg-target-avatar" class="ldlg-avatar">🌸</div>
+            <div class="ldlg-speech-col">
+              <div class="ldlg-name-line">
+                <strong id="ldlg-target-name" class="ldlg-name">PETALIA</strong>
+                <span id="ldlg-target-role" class="ldlg-role">· Arquera de los Pétalos</span>
+              </div>
+              <p id="ldlg-line" class="ldlg-text"></p>
+            </div>
+          </div>
+
+          <div id="ldlg-reply-row" class="ldlg-reply-row hidden">
+            <div class="ldlg-reply-copy">
+              <span id="ldlg-speaker-name" class="ldlg-reply-speaker">AURELIUS</span>
+              <p id="ldlg-reply" class="ldlg-reply-text"></p>
+            </div>
+            <div id="ldlg-speaker-avatar" class="ldlg-avatar small">⚔</div>
+          </div>
+
+          <div class="ldlg-footer">
+            <span id="ldlg-counter" class="ldlg-counter">Diálogo 1 / 3</span>
+            <div class="ldlg-actions">
+              <button id="btn-ldlg-next" class="btn btn-primary btn-sm" type="button">
+                <span id="ldlg-next-label">💬 Otro Diálogo</span>
+                <kbd class="pc-kb-only">Espacio</kbd>
+                <span class="gp-pill gp-a pad-only">A</span>
+              </button>
+              <button id="btn-ldlg-sheet" class="btn btn-ghost btn-sm" type="button" data-i18n="lobby.quickViewSheet">📜 Ver Ficha</button>
+              <button id="btn-ldlg-close" class="btn btn-ghost btn-sm" type="button">
+                <span data-i18n="lobby.closeBtn">✕ Cerrar</span>
+                <kbd class="pc-kb-only">Esc</kbd>
+                <span class="gp-pill gp-b pad-only">B</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div id="lobby-god-tabs" class="god-roster-tabs" role="tablist" aria-label="Dioses del Panteón"></div>
+      </div>
+
+      <!-- Panoramic Overview Bottom-Left Collapsible God Medallions Drawer (Propuesta C Modificada) -->
+      <footer id="lobby-overview-footer" class="lobby-overview-footer">
+        <div class="lobby-drawer-stack">
+          <!-- Selected God Name Chip (shows ONLY for the single currently selected god!) -->
+          <div id="lobby-selected-chip" class="lobby-selected-chip hidden">
+            <span id="lobby-selected-chip-text">⚔ AURELIUS</span>
+            <span id="lobby-selected-chip-locked" class="lobby-chip-locked hidden" data-i18n="lobby.lockedBadge">🔒 BLOQUEADO</span>
+          </div>
+
+          <div class="lobby-drawer-row">
+            <button id="btn-lobby-god-drawer" class="lobby-drawer-toggle-btn orb-pulse" type="button" aria-expanded="false" title="Desplegar medallones de dioses">
+              <span class="lobby-drawer-arrow">›</span>
+            </button>
+            <span id="lobby-god-drawer-label" class="lobby-drawer-closed-label" data-i18n="lobby.godsDrawer">DIOSES</span>
+            <div id="lobby-god-tabs" class="god-roster-tabs collapsed" role="tablist" aria-label="Dioses del Panteón"></div>
+          </div>
+        </div>
+
+        <div class="lobby-overview-hint pc-kb-only">
+          <kbd>WASD</kbd> <span data-i18n="title.hintMove">Mover</span> · <kbd>E</kbd> <span data-i18n="title.hintInteract">Interactuar</span>
+        </div>
+        <div class="lobby-overview-gamepad-hint pad-only">
+          <span class="gp-pill gp-bumper">LB</span><span class="gp-pill gp-bumper">RB</span> <span data-i18n="lobby.godsDrawer">DIOSES</span>
+          · <span class="gp-pill gp-a">A</span> <span data-i18n="lobby.quickChoose">Elegir</span>
+        </div>
       </footer>
     </section>
 
-    <!-- IN-GAME HUD (Clean Flat Sticker Aesthetic) -->
+    <!-- IN-GAME HUD (Olympus Adaptive Aesthetic: Day Marble / Hybrid Obsidian / Night Obsidian) -->
     <section id="hud-overlay" class="hud-overlay">
       <!-- Top-Left: Compact Vitality Cluster -->
-      <div class="hud-top-left">
+      <div class="hud-top-left ol-hud-surface">
+        <span class="corner-gem cg-tl" aria-hidden="true"></span>
+        <span class="corner-gem cg-tr" aria-hidden="true"></span>
         <div class="hud-god-header">
           <div id="hud-god-avatar" class="hud-avatar">K</div>
           <strong id="hud-god-name" class="hud-god-name">KRONAR</strong>
@@ -436,9 +578,9 @@
         <div id="hud-blessings-strip" class="hud-blessings-strip hidden" aria-label="Bendiciones activas"></div>
       </div>
 
-      <!-- Top-Center: Minimal Scoreboard Pill, Boss HP Bar & Kill Streak Badge -->
+      <!-- Top-Center: Minimal Scoreboard Pill, Boss HP Bar (Top-Center Pediment) & Kill Streak Badge -->
       <div class="hud-top-center">
-        <div class="room-banner">
+        <div class="room-banner ol-hud-surface">
           <span id="hud-biome-name" class="biome-name">Olimpo Solar</span>
           <span class="banner-sep">·</span>
           <span id="hud-room-label" class="room-label">1-1</span>
@@ -447,15 +589,18 @@
           <span id="hud-torment-pill" class="hud-torment-pill hidden">🔥 T-I</span>
         </div>
 
-        <div id="hud-boss-bar" class="boss-bar hidden">
-          <div class="boss-bar-head">
-            <strong id="hud-boss-name">HELIOS-REX</strong>
-            <span id="hud-boss-phase" class="boss-phase-tag">FASE I</span>
-          </div>
-          <div class="boss-bar-outer">
-            <div id="hud-boss-fill" class="boss-bar-fill"></div>
-            <span class="boss-tick tick-30" aria-hidden="true"></span>
-            <span class="boss-tick tick-60" aria-hidden="true"></span>
+        <div id="hud-boss-bar" class="boss-bar ol-hud-surface hidden">
+          <div class="ol-meander-strip ol-meander-hud" aria-hidden="true"></div>
+          <div class="boss-bar-inner">
+            <div class="boss-bar-head">
+              <strong id="hud-boss-name">HELIOS-REX</strong>
+              <span id="hud-boss-phase" class="boss-phase-tag">FASE I</span>
+            </div>
+            <div class="boss-bar-outer">
+              <div id="hud-boss-fill" class="boss-bar-fill"></div>
+              <span class="boss-tick tick-30" aria-hidden="true"></span>
+              <span class="boss-tick tick-60" aria-hidden="true"></span>
+            </div>
           </div>
         </div>
 
@@ -464,18 +609,18 @@
 
       <!-- Top-Right: Compact Minimap & Quick Controls -->
       <div class="hud-top-right">
-        <div class="minimap-frame">
+        <div class="minimap-frame ol-hud-surface">
           <canvas id="minimap-canvas" width="118" height="90"></canvas>
         </div>
         <div class="hud-quick-btns">
-          <button id="btn-hud-mute" class="btn btn-icon-sm" title="Audio">🔊</button>
-          <button id="btn-hud-pause" class="btn btn-icon-sm" title="Pausa (Esc)">⏸</button>
+          <button id="btn-hud-mute" class="btn btn-icon-sm ol-hud-surface" title="Audio">🔊</button>
+          <button id="btn-hud-pause" class="btn btn-icon-sm ol-hud-surface" title="Pausa">⏸</button>
         </div>
       </div>
 
       <!-- Center-Bottom Announcements, Compact Weapon Summary Card & Interact Prompt -->
       <div id="hud-announcement" class="hud-announcement hidden"></div>
-      <div id="hud-weapon-preview" class="weapon-preview-card hidden" aria-live="polite">
+      <div id="hud-weapon-preview" class="weapon-preview-card ol-stele-surface hidden" aria-live="polite">
         <span id="hud-wp-rarity-bar" class="wp-rarity-bar"></span>
         <div class="wp-body">
           <div class="wp-top-row">
@@ -488,29 +633,40 @@
           <p id="hud-wp-effect" class="wp-effect-line"></p>
         </div>
       </div>
-      <div id="hud-interact-prompt" class="interact-prompt hidden">
-        <kbd>E</kbd> <span id="hud-interact-text">Abrir Cofre</span>
+      <div id="hud-interact-prompt" class="interact-prompt ol-hud-surface hidden">
+        <kbd class="pc-kb-only">E</kbd>
+        <span class="gp-pill gp-a pad-only">A</span>
+        <span id="hud-interact-text">Abrir Cofre</span>
+      </div>
+
+      <!-- Bottom-Left: Bluetooth Gamepad Legend (ONLY visible when a Gamepad is connected!) -->
+      <div id="hud-gamepad-legend" class="hud-gamepad-legend ol-hud-surface pad-only" aria-hidden="true">
+        <span><span class="gp-pill gp-stick">LS</span> <span data-i18n="title.hintMove">Mover</span></span>
+        <span><span class="gp-pill gp-stick">RS</span>/<span class="gp-pill gp-rt">RT</span> <span data-i18n="title.hintAttack">Atacar</span></span>
+        <span><span class="gp-pill gp-y">Y</span> <span data-i18n="title.hintAbility">Habilidad</span></span>
       </div>
 
       <!-- Bottom-Center: Streamlined 2 Weapon Slots + Divine Ability -->
       <div class="hud-bottom-bar">
         <div class="weapons-dock">
-          <div id="hud-weapon-0" class="weapon-slot active" data-slot="0">
+          <div id="hud-weapon-0" class="weapon-slot ol-hud-surface active" data-slot="0">
             <div id="hud-w0-cd-mask" class="weapon-cd-mask"></div>
             <span id="hud-w0-rarity" class="rarity-bar"></span>
-            <span class="slot-key">1</span>
+            <span class="slot-key pc-kb-only">1</span>
+            <span class="slot-gp gp-pill gp-bumper pad-only">LB</span>
             <div class="weapon-slot-info">
               <strong id="hud-w0-name" class="weapon-slot-name">Mazo de Basalto</strong>
               <span id="hud-w0-mana" class="mana-chip free">Gratis</span>
             </div>
           </div>
 
-          <button id="btn-hud-swap" class="swap-btn" title="Cambiar arma (Q / Tab / Rueda)">⇄</button>
+          <button id="btn-hud-swap" class="swap-btn ol-hud-surface" title="Cambiar arma">⇄</button>
 
-          <div id="hud-weapon-1" class="weapon-slot empty" data-slot="1">
+          <div id="hud-weapon-1" class="weapon-slot ol-hud-surface empty" data-slot="1">
             <div id="hud-w1-cd-mask" class="weapon-cd-mask"></div>
             <span id="hud-w1-rarity" class="rarity-bar"></span>
-            <span class="slot-key">2</span>
+            <span class="slot-key pc-kb-only">2</span>
+            <span class="slot-gp gp-pill gp-bumper pad-only">RB</span>
             <div class="weapon-slot-info">
               <strong id="hud-w1-name" class="weapon-slot-name">Vacía</strong>
               <span id="hud-w1-mana" class="mana-chip">—</span>
@@ -518,14 +674,15 @@
           </div>
         </div>
 
-        <button id="hud-ability-btn" class="ability-dock ready">
+        <button id="hud-ability-btn" class="ability-dock ol-hud-surface ready">
           <div id="hud-ability-cd-mask" class="ability-cd-mask"></div>
           <div id="hud-ability-icon" class="ability-icon">⚡</div>
           <div class="ability-meta">
             <strong id="hud-ability-name">Salto de Impacto</strong>
             <span id="hud-ability-state" class="ability-state">LISTA · 35 ✦</span>
           </div>
-          <span class="ability-key" data-i18n="hud.abilitySpace">ESPACIO</span>
+          <span class="ability-key pc-kb-only" data-i18n="hud.abilitySpace">ESPACIO</span>
+          <span class="ability-gp gp-pill gp-y pad-only">Y</span>
         </button>
       </div>
     </section>
@@ -618,9 +775,37 @@
 
     <!-- PAUSE / SETTINGS MODAL -->
     <div id="modal-pause" class="modal-backdrop hidden">
-      <div class="modal-card pause-modal">
+      <div class="modal-card pause-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
         <h2 id="pause-modal-title">PAUSA</h2>
         <div class="pause-controls">
+          <div id="pause-theme-row" class="setting-row setting-row-theme">
+            <span data-i18n="pause.uiTheme">Tema del Olimpo</span>
+            <div class="difficulty-toggle small theme-toggle" role="radiogroup" aria-label="Tema del Olimpo">
+              <button id="pause-theme-day" class="theme-mode-btn active" data-ui-theme="day" type="button">
+                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4.5" fill="currentColor"/>
+                  <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="pause.themeDay">Día</span>
+              </button>
+              <button id="pause-theme-hybrid" class="theme-mode-btn" data-ui-theme="hybrid" type="button">
+                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/>
+                  <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor"/>
+                  <path d="M15.2 9.2l2.3-1.2M15.8 12h2.7M15.2 14.8l2.3 1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="pause.themeHybrid">Híbrido</span>
+              </button>
+              <button id="pause-theme-night" class="theme-mode-btn" data-ui-theme="night" type="button">
+                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/>
+                  <path d="M17.5 3.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z" fill="currentColor"/>
+                </svg>
+                <span data-i18n="pause.themeNight">Noche</span>
+              </button>
+            </div>
+          </div>
           <div class="setting-row">
             <span data-i18n="pause.language">Idioma</span>
             <div class="difficulty-toggle small lang-toggle">
@@ -651,7 +836,11 @@
             <span data-i18n="pause.difficulty">Dificultad</span>
             <span id="pause-diff-readonly" class="pause-diff-readonly" title="Solo se puede cambiar desde el Pedestal de Dificultad en el Gran Salón">NORMAL</span>
           </div>
-          <div class="setting-row">
+          <div class="setting-row setting-row-mobile-only">
+            <span data-i18n="pause.joystickMode">Joystick Izquierdo</span>
+            <span class="pause-mobile-badge" data-i18n="pause.joystickFloating">Flotante ✓</span>
+          </div>
+          <div class="setting-row setting-row-desktop-only">
             <span data-i18n="pause.controls">Controles</span>
             <div class="difficulty-toggle small control-mode-toggle">
               <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto" data-i18n="pause.ctrlAuto">Auto</button>
@@ -659,7 +848,7 @@
               <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop" data-i18n="pause.ctrlDesktop">🖱️ PC</button>
             </div>
           </div>
-          <div class="setting-row">
+          <div class="setting-row setting-row-gamepad">
             <span data-i18n="pause.gamepad">Mando (Gamepad)</span>
             <span id="pause-gamepad-status" class="gamepad-status-pill">🎮 Sin mando conectado</span>
           </div>
@@ -876,17 +1065,28 @@
       </div>
     </div>
 
-    <!-- LOBBY MODAL 5: MERCHANT OF OLYMPUS DIALOGUE -->
-    <div id="modal-merchant-lobby" class="modal-backdrop hidden">
-      <div class="modal-card lobby-modal merchant-lobby-modal">
-        <div class="chest-modal-head">
-          <span class="chest-eyebrow" data-i18n="modals.merchantEyebrow">🏪 MOSTRADOR DEL OLIMPO 🏪</span>
-          <h2 data-i18n="modals.merchantTitle">MERCADER DEL OLIMPO</h2>
-        </div>
-        <p id="merchant-lobby-quote" class="merchant-lobby-quote"></p>
-        <div class="altar-modal-actions">
-          <button id="btn-merchant-next-tip" class="btn btn-secondary" data-i18n="modals.merchantNextTip">Otro Consejo</button>
-          <button id="btn-merchant-close" class="btn btn-ghost" data-i18n="modals.merchantBye">Despedirse [Esc]</button>
+    <!-- LOBBY MODAL 5: MERCHANT OF OLYMPUS CINEMATIC DIALOGUE BAND -->
+    <div id="modal-merchant-lobby" class="modal-backdrop merchant-dialogue-backdrop hidden">
+      <div class="modal-card lobby-modal merchant-lobby-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="merchant-band-body">
+          <div class="ldlg-speaker-row">
+            <div class="ldlg-avatar merchant-avatar">🏪</div>
+            <div class="ldlg-speech-col">
+              <div class="ldlg-name-line">
+                <strong class="ldlg-name" data-i18n="modals.merchantTitle">MERCADER DEL OLIMPO</strong>
+                <span class="ldlg-role" data-i18n="lobby.merchantSub">· Galería de Tiro</span>
+              </div>
+              <p id="merchant-lobby-quote" class="merchant-lobby-quote ldlg-text"></p>
+            </div>
+          </div>
+          <div class="ldlg-footer">
+            <span class="ldlg-counter" data-i18n="modals.merchantEyebrow">🏪 MOSTRADOR DEL OLIMPO</span>
+            <div class="ldlg-actions">
+              <button id="btn-merchant-next-tip" class="btn btn-primary btn-sm" data-i18n="modals.merchantNextTip">Otro Consejo</button>
+              <button id="btn-merchant-close" class="btn btn-ghost btn-sm" data-i18n="modals.merchantBye">Despedirse [Esc]</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1316,19 +1516,22 @@
     </div>
 
     <!-- INTERACTIVE TUTORIAL LOBBY BANNER & PROXIMITY SIGNPOST CARD -->
-    <div id="tutorial-guide-banner" class="tutorial-guide-banner hidden" aria-live="polite">
+    <div id="tutorial-guide-banner" class="tutorial-guide-banner ol-hud-surface hidden" aria-live="polite">
       <span id="tutorial-guide-text" class="tutorial-guide-text"></span>
       <button id="btn-tutorial-skip" class="tutorial-skip-btn" type="button">Saltar</button>
     </div>
 
-    <div id="tutorial-sign-card" class="tutorial-sign-card hidden" aria-live="polite">
-      <div class="ts-icon-wrap">
-        <span id="ts-icon" class="ts-icon">🕹️</span>
-      </div>
-      <div class="ts-copy">
-        <span id="ts-badge" class="ts-badge">PASO 1 · CONTROLES</span>
-        <h3 id="ts-title" class="ts-title">MOVIMIENTO Y DISPAROS</h3>
-        <p id="ts-body" class="ts-body"></p>
+    <div id="tutorial-sign-card" class="tutorial-sign-card ol-stele-surface hidden" aria-live="polite">
+      <div class="ol-meander-strip" aria-hidden="true"></div>
+      <div class="ts-inner">
+        <div class="ts-icon-wrap">
+          <span id="ts-icon" class="ts-icon">🕹️</span>
+        </div>
+        <div class="ts-copy">
+          <span id="ts-badge" class="ts-badge">PASO 1 · CONTROLES</span>
+          <h3 id="ts-title" class="ts-title">MOVIMIENTO Y DISPAROS</h3>
+          <p id="ts-body" class="ts-body"></p>
+        </div>
       </div>
     </div>
 

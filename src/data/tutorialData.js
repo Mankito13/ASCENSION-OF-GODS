@@ -185,22 +185,38 @@ export const TUTORIAL_SIGN_DEFS = {
   },
 };
 
-export function getTutorialSignContent(signId, isTouch = false) {
+export function getTutorialSignContent(signId, isTouch = false, isGamepad = false) {
   const def = TUTORIAL_SIGN_DEFS[signId];
   if (!def) return null;
   const en = isEnglish();
+  let body = isTouch
+    ? en
+      ? def.bodyMobileEn
+      : def.bodyMobileEs
+    : en
+    ? def.bodyPcEn
+    : def.bodyPcEs;
+
+  if (isGamepad) {
+    body = (en ? def.bodyPcEn : def.bodyPcEs)
+      .replace(/\[WASD\]/g, '[LS]')
+      .replace(/\[SPACE\]/g, '[Y / LT]')
+      .replace(/\[ESPACIO\]/g, '[Y / LT]')
+      .replace(/Left Click/g, '[RT]')
+      .replace(/Clic Izquierdo/g, '[RT]')
+      .replace(/the Mouse/g, 'Right Stick [RS]')
+      .replace(/el Ratón/g, 'Stick Derecho [RS]')
+      .replace(/\[E\]/g, '[A]')
+      .replace(/\[Q\] or Mouse Wheel/g, '[LB / RB]')
+      .replace(/\[Q\] o la Rueda del ratón/g, '[LB / RB]');
+  }
+
   return {
     id: signId,
     icon: def.icon,
     badge: en ? def.badgeEn : def.badgeEs,
     title: en ? def.titleEn : def.titleEs,
-    body: isTouch
-      ? en
-        ? def.bodyMobileEn
-        : def.bodyMobileEs
-      : en
-      ? def.bodyPcEn
-      : def.bodyPcEs,
+    body,
     accent: def.accent,
   };
 }

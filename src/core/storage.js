@@ -39,6 +39,7 @@ const DEFAULT_SAVE = {
     graphicsQuality: 'auto', // 'auto' | 'high' | 'medium' | 'low'
     showFps: false,
     language: 'auto', // 'auto' | 'es' | 'en' (extensible to future locales)
+    uiTheme: 'day', // 'day' (Marble & Bronze default) | 'hybrid' | 'night' (Obsidian & Gold)
   },
   unlockedGods: {
     aurelius: true,
@@ -195,6 +196,9 @@ export class SaveManager {
     if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') merged.difficulty = parsed.difficulty;
     if (parsed.settings) {
       Object.assign(merged.settings, parsed.settings);
+    }
+    if (!['day', 'hybrid', 'night'].includes(merged.settings.uiTheme)) {
+      merged.settings.uiTheme = 'day';
     }
     if (parsed.gods) {
       for (const id of Object.keys(merged.gods)) {

@@ -1,0 +1,2228 @@
+/* ============================================================================
+   ASCENSION OF GODS — OLYMPUS OF THE GODS UI OVERHAUL + CLEAN MOBILE UI
+   3-Theme System:
+     - body.ol-theme-day    (DEFAULT): Mármol Marfil Solar y Bronce everywhere
+     - body.ol-theme-hybrid : HUD/Title/Lobby Top Bar in Obsidiana Nocturna y Oro;
+                              Steles, God Sheets, Dialogues, Signs & Modals in Mármol Marfil Solar y Bronce
+     - body.ol-theme-night  : Obsidiana Nocturna y Oro del Olimpo everywhere
+   Adaptive Device & Input Classes:
+     - body.is-touch-only : Pure Touch Mobile (0 PC keyboard keys, 0 Gamepad UI)
+     - body.is-gamepad    : Bluetooth/USB Gamepad active (hides Touch sticks & PC keys, shows A/B/X/Y/LB/RB/RT/LS/RS)
+     - body.is-desktop-kb : Desktop Keyboard + Mouse
+   ============================================================================ */
+
+:root {
+  --font-mythic: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
+  --font-hud: 'Trebuchet MS', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Default = DAY THEME (Mármol Marfil Solar y Bronce) */
+  --ol-hud-bg: linear-gradient(165deg, rgba(252, 244, 224, 0.96) 0%, rgba(232, 212, 168, 0.97) 100%);
+  --ol-hud-bg-solid: #f4e6c4;
+  --ol-hud-inner: linear-gradient(180deg, rgba(255, 252, 242, 0.94), rgba(240, 224, 189, 0.95));
+  --ol-hud-border: #21170e;
+  --ol-hud-trim: rgba(173, 118, 39, 0.72);
+  --ol-hud-text: #291c0f;
+  --ol-hud-title: #3a230d;
+  --ol-hud-muted: #6b5030;
+  --ol-hud-shadow: inset 0 0 0 1px rgba(178, 122, 42, 0.68), inset 0 1.5px 0 rgba(255, 255, 255, 0.72), 0 3px 0 #1e150c, 0 6px 14px rgba(0, 0, 0, 0.3);
+  --ol-hud-track: #2b2116;
+  --ol-hud-track-border: #9e6b24;
+  --ol-hud-pill-active-bg: linear-gradient(180deg, #f3bc48, #c47d19);
+  --ol-hud-pill-active-fg: #1f1307;
+  --ol-hud-diff-bg: rgba(158, 107, 36, 0.16);
+  --ol-hud-diff-fg: #7c4a0c;
+  --ol-hud-diff-border: rgba(158, 107, 36, 0.55);
+
+  --ol-stele-bg: linear-gradient(168deg, #fcf5e3 0%, #efe0bc 56%, #e4ce9f 100%);
+  --ol-stele-inner: linear-gradient(180deg, rgba(255, 252, 244, 0.94), rgba(242, 227, 195, 0.95));
+  --ol-stele-border: #21170e;
+  --ol-stele-trim: rgba(178, 122, 42, 0.74);
+  --ol-stele-text: #261a0e;
+  --ol-stele-title: #362009;
+  --ol-stele-muted: #6c502e;
+  --ol-stele-shadow: inset 0 0 0 1.5px rgba(178, 122, 42, 0.74), inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 10px 28px rgba(0, 0, 0, 0.45);
+  --ol-stele-btn-bg: linear-gradient(180deg, #fff8e6 0%, #e7d2a4 100%);
+  --ol-stele-btn-fg: #2e1f10;
+  --ol-stele-btn-border: #9e6b24;
+  --ol-stele-tab-bg: rgba(181, 124, 45, 0.14);
+  --ol-stele-tab-fg: #634727;
+  --ol-stele-tab-border: rgba(158, 107, 36, 0.38);
+  --ol-stele-tab-active-bg: linear-gradient(180deg, #3b2611, #221508);
+  --ol-stele-tab-active-fg: #ffe7a3;
+  --ol-stele-track: #302215;
+  --ol-stele-track-border: #9b6623;
+  --ol-stele-locked-fg: #b91c1c;
+  --ol-stele-locked-bg: rgba(185, 28, 28, 0.1);
+  --ol-stele-locked-border: rgba(185, 28, 28, 0.42);
+  --ol-stele-ok-fg: #15803d;
+
+  --ol-kbd-bg: rgba(168, 114, 38, 0.2);
+  --ol-kbd-border: #9b6623;
+  --ol-kbd-fg: #2b1c0c;
+  --ol-hud-kbd-bg: rgba(168, 114, 38, 0.2);
+  --ol-hud-kbd-border: #9b6623;
+  --ol-hud-kbd-fg: #2b1c0c;
+
+  --ol-meander-hud-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8h6V2h12v5h-6V4.5h3v1h-1V6h2V3.5H8V8h10V2h6' fill='none' stroke='%239b6623' stroke-opacity='0.78' stroke-width='1.35'/%3E%3C/svg%3E");
+  --ol-meander-stele-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8h6V2h12v5h-6V4.5h3v1h-1V6h2V3.5H8V8h10V2h6' fill='none' stroke='%239b6623' stroke-opacity='0.78' stroke-width='1.35'/%3E%3C/svg%3E");
+
+  --ol-title-scrim: linear-gradient(92deg, rgba(38, 28, 17, 0.84) 0%, rgba(46, 35, 22, 0.56) 35%, rgba(46, 35, 22, 0.14) 56%, rgba(46, 35, 22, 0) 74%);
+  --ol-title-eyebrow: #fff0c2;
+  --ol-title-logo-grad: linear-gradient(180deg, #fffdf5 0%, #f7e6bb 52%, #dfb05d 100%);
+  --ol-title-logo-drop: #23180c;
+  --ol-title-of: #ffd778;
+  --ol-title-tagline: #f8ecd2;
+
+  --ol-touch-ring-border: rgba(255, 245, 220, 0.94);
+  --ol-touch-ring-bg: radial-gradient(circle, rgba(251, 243, 223, 0.22) 0%, rgba(145, 96, 28, 0.44) 100%);
+  --ol-touch-ring-shadow: inset 0 0 14px rgba(255, 240, 194, 0.34), 0 4px 14px rgba(0, 0, 0, 0.34);
+}
+
+/* ==================== THEME HYBRID: HUD OBSIDIAN + STELES MARBLE ==================== */
+body.ol-theme-hybrid {
+  --ol-hud-bg: linear-gradient(165deg, rgba(22, 27, 48, 0.94) 0%, rgba(11, 14, 26, 0.97) 100%);
+  --ol-hud-bg-solid: #111629;
+  --ol-hud-inner: linear-gradient(180deg, rgba(30, 37, 64, 0.9), rgba(15, 19, 36, 0.96));
+  --ol-hud-border: #0b0e18;
+  --ol-hud-trim: rgba(242, 193, 78, 0.56);
+  --ol-hud-text: #fbf0d4;
+  --ol-hud-title: #ffe8a3;
+  --ol-hud-muted: #b7c2df;
+  --ol-hud-shadow: inset 0 0 0 1px rgba(242, 193, 78, 0.52), 0 3px 0 #090b14, 0 6px 14px rgba(0, 0, 0, 0.46);
+  --ol-hud-track: #0a0d1a;
+  --ol-hud-track-border: #2c3558;
+  --ol-hud-pill-active-bg: linear-gradient(180deg, #f6c954, #cc8a1d);
+  --ol-hud-pill-active-fg: #161006;
+  --ol-hud-diff-bg: rgba(242, 193, 78, 0.2);
+  --ol-hud-diff-fg: #f6cf6b;
+  --ol-hud-diff-border: rgba(242, 193, 78, 0.45);
+  --ol-hud-kbd-bg: rgba(242, 193, 78, 0.2);
+  --ol-hud-kbd-border: rgba(242, 193, 78, 0.62);
+  --ol-hud-kbd-fg: #ffe8a3;
+
+  --ol-meander-hud-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8h6V2h12v5h-6V4.5h3v1h-1V6h2V3.5H8V8h10V2h6' fill='none' stroke='%23f2c14e' stroke-opacity='0.72' stroke-width='1.35'/%3E%3C/svg%3E");
+
+  --ol-title-scrim: linear-gradient(92deg, rgba(9, 12, 24, 0.92) 0%, rgba(12, 17, 34, 0.72) 34%, rgba(14, 22, 40, 0.22) 55%, rgba(14, 22, 40, 0) 74%);
+  --ol-title-eyebrow: #f6cf6b;
+  --ol-title-logo-grad: linear-gradient(180deg, #fff8de 0%, #ffe08a 48%, #d89626 100%);
+  --ol-title-logo-drop: #0b0e19;
+  --ol-title-of: #63e6be;
+  --ol-title-tagline: #d6ddf2;
+
+  --ol-touch-ring-border: rgba(247, 202, 92, 0.78);
+  --ol-touch-ring-bg: radial-gradient(circle, rgba(20, 25, 44, 0.24) 0%, rgba(10, 13, 26, 0.6) 100%);
+  --ol-touch-ring-shadow: inset 0 0 14px rgba(247, 202, 92, 0.24), 0 4px 14px rgba(0, 0, 0, 0.44);
+}
+
+/* ==================== THEME NIGHT: OBSIDIANA NOCTURNA Y ORO EVERYWHERE ==================== */
+body.ol-theme-night {
+  --ol-hud-bg: linear-gradient(165deg, rgba(22, 27, 48, 0.94) 0%, rgba(11, 14, 26, 0.97) 100%);
+  --ol-hud-bg-solid: #111629;
+  --ol-hud-inner: linear-gradient(180deg, rgba(30, 37, 64, 0.9), rgba(15, 19, 36, 0.96));
+  --ol-hud-border: #0b0e18;
+  --ol-hud-trim: rgba(242, 193, 78, 0.56);
+  --ol-hud-text: #fbf0d4;
+  --ol-hud-title: #ffe8a3;
+  --ol-hud-muted: #b7c2df;
+  --ol-hud-shadow: inset 0 0 0 1px rgba(242, 193, 78, 0.52), 0 3px 0 #090b14, 0 6px 14px rgba(0, 0, 0, 0.46);
+  --ol-hud-track: #0a0d1a;
+  --ol-hud-track-border: #2c3558;
+  --ol-hud-pill-active-bg: linear-gradient(180deg, #f6c954, #cc8a1d);
+  --ol-hud-pill-active-fg: #161006;
+  --ol-hud-diff-bg: rgba(242, 193, 78, 0.2);
+  --ol-hud-diff-fg: #f6cf6b;
+  --ol-hud-diff-border: rgba(242, 193, 78, 0.45);
+
+  --ol-stele-bg: linear-gradient(168deg, rgba(20, 25, 44, 0.97) 0%, rgba(10, 13, 25, 0.99) 100%);
+  --ol-stele-inner: linear-gradient(180deg, rgba(28, 35, 60, 0.9), rgba(14, 18, 34, 0.96));
+  --ol-stele-border: #0b0e18;
+  --ol-stele-trim: rgba(242, 193, 78, 0.6);
+  --ol-stele-text: #fbf0d4;
+  --ol-stele-title: #ffe8a3;
+  --ol-stele-muted: #aeb8d8;
+  --ol-stele-shadow: inset 0 0 0 1.5px rgba(242, 193, 78, 0.58), inset 0 14px 28px rgba(242, 193, 78, 0.06), 0 10px 30px rgba(0, 0, 0, 0.65);
+  --ol-stele-btn-bg: linear-gradient(180deg, #273050 0%, #161b30 100%);
+  --ol-stele-btn-fg: #faecc8;
+  --ol-stele-btn-border: rgba(242, 193, 78, 0.52);
+  --ol-stele-tab-bg: rgba(11, 14, 26, 0.72);
+  --ol-stele-tab-fg: #b7c2df;
+  --ol-stele-tab-border: rgba(242, 193, 78, 0.25);
+  --ol-stele-tab-active-bg: linear-gradient(180deg, #f6c954, #c98618);
+  --ol-stele-tab-active-fg: #161006;
+  --ol-stele-track: #0a0d1a;
+  --ol-stele-track-border: #2b3456;
+  --ol-stele-locked-fg: #fca5a5;
+  --ol-stele-locked-bg: rgba(220, 38, 38, 0.18);
+  --ol-stele-locked-border: rgba(248, 113, 113, 0.45);
+  --ol-stele-ok-fg: #4ade80;
+
+  --ol-kbd-bg: rgba(242, 193, 78, 0.18);
+  --ol-kbd-border: rgba(242, 193, 78, 0.55);
+  --ol-kbd-fg: #ffe8a3;
+  --ol-hud-kbd-bg: rgba(242, 193, 78, 0.2);
+  --ol-hud-kbd-border: rgba(242, 193, 78, 0.62);
+  --ol-hud-kbd-fg: #ffe8a3;
+
+  --ol-meander-hud-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8h6V2h12v5h-6V4.5h3v1h-1V6h2V3.5H8V8h10V2h6' fill='none' stroke='%23f2c14e' stroke-opacity='0.72' stroke-width='1.35'/%3E%3C/svg%3E");
+  --ol-meander-stele-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8h6V2h12v5h-6V4.5h3v1h-1V6h2V3.5H8V8h10V2h6' fill='none' stroke='%23f2c14e' stroke-opacity='0.72' stroke-width='1.35'/%3E%3C/svg%3E");
+
+  --ol-title-scrim: linear-gradient(92deg, rgba(9, 12, 24, 0.92) 0%, rgba(12, 17, 34, 0.72) 34%, rgba(14, 22, 40, 0.22) 55%, rgba(14, 22, 40, 0) 74%);
+  --ol-title-eyebrow: #f6cf6b;
+  --ol-title-logo-grad: linear-gradient(180deg, #fff8de 0%, #ffe08a 48%, #d89626 100%);
+  --ol-title-logo-drop: #0b0e19;
+  --ol-title-of: #63e6be;
+  --ol-title-tagline: #d6ddf2;
+
+  --ol-touch-ring-border: rgba(247, 202, 92, 0.78);
+  --ol-touch-ring-bg: radial-gradient(circle, rgba(20, 25, 44, 0.24) 0%, rgba(10, 13, 26, 0.6) 100%);
+  --ol-touch-ring-shadow: inset 0 0 14px rgba(247, 202, 92, 0.24), 0 4px 14px rgba(0, 0, 0, 0.44);
+}
+
+/* ==================== ADAPTIVE INPUT VISIBILITY RULES ==================== */
+/* Default: hide gamepad pills until gamepad is connected */
+body:not(.is-gamepad) .pad-only {
+  display: none !important;
+}
+/* Pure Touch Mobile (no gamepad): ZERO PC keys, ZERO gamepad options/hints */
+body.is-touch-only .pc-kb-only,
+body.is-touch-only .slot-key,
+body.is-touch-only .ability-key,
+body.is-touch-only #hud-ability-btn,
+body.is-touch-only #hud-interact-prompt,
+body.is-touch-only .blessing-key-badge,
+body.is-touch-only .setting-row-desktop-only,
+body.is-touch-only .setting-row-gamepad {
+  display: none !important;
+}
+/* Desktop KB: hide mobile-only rows */
+body.is-desktop-kb .setting-row-mobile-only {
+  display: none !important;
+}
+/* Bluetooth / USB Gamepad active (even on Mobile Phone!): hide Touch controls & PC keys, show Gamepad glyphs! */
+body.is-gamepad .pc-kb-only,
+body.is-gamepad .slot-key,
+body.is-gamepad .ability-key,
+body.is-gamepad #touch-controls,
+body.is-gamepad .setting-row-mobile-only {
+  display: none !important;
+}
+body.is-gamepad.is-mobile #hud-ability-btn,
+body.is-gamepad.is-mobile #hud-interact-prompt:not(.hidden) {
+  display: inline-flex !important;
+}
+body.is-gamepad.is-mobile .hud-bottom-bar {
+  display: flex !important;
+}
+
+/* ==================== SHARED OLYMPIAN MOTIFS ==================== */
+.ol-meander-strip {
+  width: 100%;
+  height: 10px;
+  flex-shrink: 0;
+  background-image: var(--ol-meander-stele-svg);
+  background-repeat: repeat-x;
+  background-size: 24px 10px;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.ol-meander-strip.ol-meander-hud {
+  background-image: var(--ol-meander-hud-svg);
+}
+
+.corner-gem {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1.5px solid #141008;
+  background: linear-gradient(135deg, #ffe799, #d48e24);
+  pointer-events: none;
+  z-index: 3;
+}
+.corner-gem.cg-tl { top: -4px; left: -4px; }
+.corner-gem.cg-tr { top: -4px; right: -4px; }
+
+.diamond-gem {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: currentColor;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+/* Color-Coded Bluetooth Gamepad Pills */
+.gp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: var(--font-hud);
+  font-weight: 900;
+  font-size: 0.68rem;
+  line-height: 1;
+  color: #fff;
+  background: #334155;
+  border: 1.5px solid rgba(0, 0, 0, 0.72);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.42);
+  letter-spacing: 0.02em;
+}
+.gp-pill.gp-a { background: #16a34a; }
+.gp-pill.gp-b { background: #dc2626; }
+.gp-pill.gp-x { background: #2563eb; }
+.gp-pill.gp-y { background: #d97706; }
+.gp-pill.gp-bumper,
+.gp-pill.gp-rt { background: #475569; border-radius: 6px; }
+.gp-pill.gp-stick { background: #1e293b; border-color: #f2c14e; color: #ffe8a3; }
+
+/* Primary Gold Hero Button Override */
+.btn.btn-primary {
+  background: linear-gradient(180deg, #ffe796 0%, #f0b537 52%, #c27b14 100%);
+  color: #181006;
+  border: 2px solid #141008;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.76),
+    inset 0 -2px 0 rgba(130, 74, 6, 0.4),
+    0 3px 0 #0e0b06,
+    0 6px 16px rgba(240, 181, 55, 0.25);
+  font-weight: 900;
+}
+.btn.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.btn.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 0 #0e0b06;
+}
+
+.ol-stele-surface {
+  background: var(--ol-stele-bg) !important;
+  color: var(--ol-stele-text) !important;
+  border: 2.5px solid var(--ol-stele-border) !important;
+  box-shadow: var(--ol-stele-shadow) !important;
+}
+.ol-hud-surface {
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-text) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  backdrop-filter: blur(8px);
+}
+
+/* ==================== 1. TITLE SCREEN (PROPUESTA 1 · TRONO DEL OLIMPO) ==================== */
+.screen-title {
+  display: none;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.screen-title.active {
+  display: flex !important;
+}
+
+.title-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--ol-title-scrim) !important;
+  pointer-events: none;
+}
+
+.title-top-corner {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  right: max(18px, env(safe-area-inset-right, 18px));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-top-icon-btn,
+.btn-title-theme {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-title) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.title-top-icon-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.theme-logo-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.theme-logo-svg svg {
+  width: 19px;
+  height: 19px;
+}
+
+.title-top-pill-btn {
+  height: 38px !important;
+  padding: 0 13px !important;
+  border-radius: 12px !important;
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-text) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title-top-corner .lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px !important;
+  height: 38px;
+  border-radius: 12px !important;
+  background: var(--ol-hud-bg) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+}
+.title-top-corner .lang-toggle .lang-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: none !important;
+  background: transparent !important;
+  color: var(--ol-hud-muted) !important;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.title-top-corner .lang-toggle .lang-btn.active {
+  background: var(--ol-hud-pill-active-bg) !important;
+  color: var(--ol-hud-pill-active-fg) !important;
+}
+
+.title-content {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 24px 20px 24px max(52px, env(safe-area-inset-left, 52px)) !important;
+  max-width: min(490px, 50vw) !important;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.title-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ol-title-eyebrow);
+}
+.title-star-svg {
+  color: var(--ol-title-eyebrow);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+  flex-shrink: 0;
+}
+.title-eyebrow {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ol-title-eyebrow) !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.screen-title .game-logo {
+  margin: 0 0 2px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-family: var(--font-mythic) !important;
+  font-style: normal !important;
+  line-height: 0.96 !important;
+  letter-spacing: 0.06em !important;
+}
+.screen-title .logo-top,
+.screen-title .logo-bot {
+  font-family: var(--font-mythic) !important;
+  font-style: normal !important;
+  font-size: clamp(2.45rem, 5.2vw, 3.85rem) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.08em !important;
+  background: var(--ol-title-logo-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  text-shadow: none !important;
+  filter: drop-shadow(0 3px 0 var(--ol-title-logo-drop)) drop-shadow(0 7px 14px rgba(0, 0, 0, 0.72));
+}
+.screen-title .logo-bot {
+  letter-spacing: 0.14em !important;
+}
+.logo-mid-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 0 4px;
+  width: min(265px, 84%);
+}
+.logo-spear-line {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f2c14e, transparent);
+}
+.screen-title .logo-mid {
+  margin: 0 !important;
+  font-family: var(--font-mythic) !important;
+  font-style: normal !important;
+  font-size: 0.92rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.38em !important;
+  color: var(--ol-title-of) !important;
+  text-shadow: 0 2px 0 var(--ol-title-logo-drop), 0 0 10px rgba(99, 230, 190, 0.4) !important;
+}
+
+.title-tagline {
+  margin: 2px 0 6px;
+  max-width: 375px;
+  font-size: 0.92rem;
+  line-height: 1.42;
+  font-weight: 600;
+  color: var(--ol-title-tagline) !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* 2-Level Clean Olympic Button Block */
+.screen-title .title-actions {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  width: min(352px, 100%) !important;
+  margin-top: 4px !important;
+}
+.screen-title .btn-hero {
+  width: 100% !important;
+  padding: 13px 22px !important;
+  border-radius: 14px !important;
+  font-family: var(--font-mythic) !important;
+  font-style: normal !important;
+  font-size: 1.15rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.16em !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  white-space: nowrap;
+}
+.ol-diamond {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: currentColor;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+.title-secondary-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100%;
+}
+.screen-title .title-secondary-row .btn {
+  position: relative;
+  padding: 9px 8px !important;
+  border-radius: 12px !important;
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-text) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  white-space: nowrap;
+  overflow: visible;
+  text-shadow: none !important;
+}
+.screen-title .title-secondary-row .btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.screen-title .title-secondary-row .notif-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.title-controls-hint,
+.title-gamepad-hint {
+  margin-top: 6px !important;
+  padding: 7px 12px !important;
+  border-radius: 12px !important;
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-text) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 11px !important;
+}
+.title-controls-hint em,
+.title-gamepad-hint em {
+  font-style: normal;
+  color: var(--ol-hud-text);
+}
+.title-controls-hint kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--ol-hud-kbd-bg) !important;
+  border: 1px solid var(--ol-hud-kbd-border) !important;
+  color: var(--ol-hud-kbd-fg) !important;
+  font-family: var(--font-hud);
+  font-weight: 900;
+  font-size: 0.7rem;
+}
+.gp-status-label {
+  font-size: 0.9rem;
+}
+
+.title-studio-mark {
+  position: absolute !important;
+  bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important;
+  left: max(52px, env(safe-area-inset-left, 52px)) !important;
+  right: auto !important;
+  z-index: 12;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  color: rgba(255, 250, 236, 0.56);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+/* ==================== 2. PANTHEON LOBBY PANORÁMICO (PROPUESTA C MODIFICADA) ==================== */
+.screen-lobby {
+  padding: max(10px, env(safe-area-inset-top, 10px)) max(14px, env(safe-area-inset-right, 14px)) max(12px, env(safe-area-inset-bottom, 12px)) max(14px, env(safe-area-inset-left, 14px));
+}
+
+.lobby-header {
+  gap: 8px;
+}
+.lobby-top-left,
+.lobby-top-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.lobby-hall-pill,
+.lobby-pet-pill,
+.lobby-header .essence-pill,
+.lobby-header .trial-rune-pill,
+.lobby-header .btn-square,
+.lobby-header .btn-lobby-mini {
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-text) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  border-radius: 12px !important;
+}
+.lobby-hall-pill {
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#lobby-hall-title {
+  font-family: var(--font-mythic);
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: var(--ol-hud-title);
+}
+.lobby-diff-tag {
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  background: var(--ol-hud-diff-bg) !important;
+  color: var(--ol-hud-diff-fg) !important;
+  border: 1px solid var(--ol-hud-diff-border) !important;
+}
+.lobby-diff-tag.hard {
+  background: rgba(220, 38, 38, 0.2) !important;
+  color: #f87171 !important;
+  border-color: rgba(248, 113, 113, 0.5) !important;
+}
+body.ol-theme-day .lobby-diff-tag.hard {
+  color: #b91c1c !important;
+}
+.lobby-diff-tag.torment {
+  background: rgba(168, 85, 247, 0.22) !important;
+  color: #d8b4fe !important;
+  border-color: rgba(192, 132, 252, 0.55) !important;
+}
+body.ol-theme-day .lobby-diff-tag.torment {
+  color: #6b21a8 !important;
+}
+
+.lobby-header .btn-store-nav .lobby-btn-icon {
+  display: none;
+}
+.lobby-header .essence-icon {
+  color: #f2c14e;
+}
+body.ol-theme-day .lobby-header .essence-icon {
+  color: #b4690e;
+}
+.lobby-header .essence-label {
+  color: var(--ol-hud-muted);
+}
+
+/* Bottom-Left Collapsible God Medallions Drawer (Propuesta A + Propuesta C) */
+.lobby-overview-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  pointer-events: none;
+}
+
+.lobby-drawer-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  pointer-events: auto;
+  max-width: calc(100vw - 28px);
+}
+
+.lobby-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--ol-hud-bg);
+  color: var(--ol-hud-title);
+  border: 2px solid var(--ol-hud-border);
+  box-shadow: var(--ol-hud-shadow);
+  font-family: var(--font-mythic);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lobby-chip-locked {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-hud);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  background: rgba(220, 38, 38, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+}
+body.ol-theme-day .lobby-chip-locked {
+  background: rgba(185, 28, 28, 0.14);
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.45);
+}
+
+.lobby-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.lobby-drawer-toggle-btn {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe796 0%, #f0b537 54%, #c27b14 100%);
+  color: #181006;
+  border: 2.5px solid #141008;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #0e0b06, 0 6px 16px rgba(240, 181, 55, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.15s ease;
+}
+.lobby-drawer-toggle-btn:hover {
+  filter: brightness(1.08);
+  transform: scale(1.04);
+}
+.lobby-drawer-arrow {
+  font-size: 1.7rem;
+  font-weight: 900;
+  line-height: 1;
+  transform: translateX(1px);
+  transition: transform 0.24s cubic-bezier(0.22, 0.78, 0.24, 1);
+}
+.lobby-drawer-toggle-btn.open .lobby-drawer-arrow {
+  transform: rotate(180deg) translateX(1px);
+}
+@keyframes olOrbPulse {
+  0%, 100% { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #0e0b06, 0 0 0 0 rgba(242, 193, 78, 0.55); }
+  50% { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #0e0b06, 0 0 0 8px rgba(242, 193, 78, 0); }
+}
+.lobby-drawer-toggle-btn.orb-pulse:not(.open) {
+  animation: olOrbPulse 2.3s ease-in-out infinite;
+}
+
+.lobby-drawer-closed-label {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ol-hud-bg);
+  color: var(--ol-hud-title);
+  border: 2px solid var(--ol-hud-border);
+  box-shadow: var(--ol-hud-shadow);
+  font-family: var(--font-mythic);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+/* Proposal A Circular Medallions Tray */
+#lobby-god-tabs.god-roster-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ol-hud-bg);
+  border: 2px solid var(--ol-hud-border);
+  box-shadow: var(--ol-hud-shadow);
+  overflow-x: auto;
+  max-width: min(680px, calc(100vw - 100px));
+  scrollbar-width: none;
+  transition: max-width 0.3s cubic-bezier(0.22, 0.78, 0.24, 1), opacity 0.22s ease, padding 0.24s ease;
+}
+#lobby-god-tabs.god-roster-tabs::-webkit-scrollbar {
+  display: none;
+}
+#lobby-god-tabs.god-roster-tabs.collapsed {
+  max-width: 0 !important;
+  opacity: 0;
+  padding: 0 !important;
+  border-width: 0 !important;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.god-orb-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2.5px solid #141008;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 3px 6px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+.god-orb-btn:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+.god-orb-btn.selected {
+  box-shadow: 0 0 0 2.5px #ffe58f, 0 0 16px rgba(242, 193, 78, 0.85), 0 4px 10px rgba(0, 0, 0, 0.5);
+  transform: translateY(-3px) scale(1.1);
+}
+.god-orb-btn.locked-god {
+  filter: saturate(0.32) brightness(0.76);
+}
+.god-orb-btn.locked-god.selected {
+  filter: saturate(0.75) brightness(0.98);
+}
+.god-orb-btn.ready-to-buy {
+  filter: saturate(0.95) brightness(1.04);
+  box-shadow: 0 0 0 2px #ffe066, 0 0 12px rgba(255, 224, 102, 0.7);
+}
+.god-orb-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, 0.55));
+}
+.god-orb-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #141724;
+  color: #ffe8a3;
+  border: 1.5px solid #f2c14e;
+  font-size: 0.58rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.god-orb-badge.locked {
+  background: #3b1219;
+  border-color: #f87171;
+  color: #fecaca;
+}
+.god-orb-badge.ready {
+  background: #ca8a04;
+  border-color: #fef08a;
+  color: #161006;
+}
+
+.lobby-overview-hint,
+.lobby-overview-gamepad-hint {
+  pointer-events: auto;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--ol-hud-bg);
+  color: var(--ol-hud-text);
+  border: 2px solid var(--ol-hud-border);
+  box-shadow: var(--ol-hud-shadow);
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lobby-overview-hint kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ol-hud-kbd-bg);
+  border: 1px solid var(--ol-hud-kbd-border);
+  color: var(--ol-hud-kbd-fg);
+  font-weight: 900;
+}
+
+/* ==================== 3. COMPACT QUICK FOCUS CARD (RIGHT SIDE ON ZOOM) ==================== */
+.lobby-god-quick-card {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 16px));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(308px, 44vw);
+  border-radius: 16px;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 22;
+  animation: olCardPopIn 0.2s cubic-bezier(0.22, 0.78, 0.24, 1);
+}
+@keyframes olCardPopIn {
+  from { opacity: 0; transform: translateY(-46%) scale(0.95); }
+  to { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+.lqc-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lqc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lqc-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lqc-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid var(--ol-stele-border);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+.lqc-titles {
+  min-width: 0;
+}
+.lqc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lqc-name {
+  font-family: var(--font-mythic);
+  font-size: 1.04rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ol-stele-title);
+}
+.lqc-status-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+}
+.lqc-status-badge.locked {
+  background: var(--ol-stele-locked-bg);
+  color: var(--ol-stele-locked-fg);
+  border: 1px solid var(--ol-stele-locked-border);
+}
+.lqc-role {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ol-stele-muted);
+  margin-top: 1px;
+}
+
+.lqc-locked-banner {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--ol-stele-locked-bg);
+  border: 1.5px solid var(--ol-stele-locked-border);
+}
+.lqc-locked-title {
+  font-family: var(--font-mythic);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ol-stele-locked-fg);
+}
+.lqc-locked-req {
+  margin: 3px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ol-stele-text);
+  font-weight: 600;
+}
+
+.lqc-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.lqc-btn-main {
+  flex: 1 1 110px;
+  padding: 8px 10px !important;
+  font-size: 0.8rem !important;
+  border-radius: 11px !important;
+  white-space: nowrap;
+}
+.lqc-btn-sec {
+  flex: 1 1 100px;
+  padding: 8px 10px !important;
+  font-size: 0.78rem !important;
+  border-radius: 11px !important;
+  background: var(--ol-stele-btn-bg) !important;
+  color: var(--ol-stele-btn-fg) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+  white-space: nowrap;
+}
+.lqc-btn-sec:hover {
+  filter: brightness(1.06);
+}
+
+/* ==================== 4. TABBED OLYMPIAN STELE GOD SHEET ==================== */
+.lobby-god-panel {
+  position: absolute;
+  top: max(62px, calc(env(safe-area-inset-top, 10px) + 52px));
+  left: max(16px, env(safe-area-inset-left, 16px));
+  width: min(386px, 46vw);
+  max-height: calc(100dvh - 82px);
+  border-radius: 18px;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 23;
+}
+.lobby-god-panel.hidden {
+  display: none !important;
+}
+
+.lobby-stele-head {
+  padding: 11px 14px 9px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1.5px solid var(--ol-stele-trim);
+}
+.lobby-stele-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lobby-stele-avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ol-stele-border);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.32rem;
+}
+.lobby-stele-titles {
+  min-width: 0;
+}
+.lobby-god-panel .choose-eyebrow {
+  font-size: 0.64rem;
+  color: var(--ol-stele-muted);
+  margin-bottom: 1px;
+}
+.lobby-god-panel .god-display-name {
+  font-family: var(--font-mythic);
+  font-size: 1.24rem;
+  color: var(--ol-stele-title);
+  text-shadow: none;
+  margin: 0;
+  letter-spacing: 0.05em;
+}
+.lobby-god-panel .god-role-sub {
+  font-size: 0.74rem;
+  color: var(--ol-stele-muted);
+  font-weight: 700;
+  margin-top: 1px;
+}
+.lobby-god-panel .stage-level-badge {
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+  border: 1.5px solid var(--ol-stele-border);
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.68rem;
+}
+.lobby-stele-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.btn-xs-stele {
+  padding: 5px 9px !important;
+  font-size: 0.72rem !important;
+  border-radius: 9px !important;
+  background: var(--ol-stele-btn-bg) !important;
+  color: var(--ol-stele-btn-fg) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+}
+.lobby-god-panel .btn-square,
+.lobby-god-quick-card .btn-square {
+  background: var(--ol-stele-btn-bg) !important;
+  color: var(--ol-stele-btn-fg) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+  box-shadow: none !important;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 0.85rem;
+}
+
+/* 3-Tab Switcher */
+.lobby-stele-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 14px 6px;
+  flex-shrink: 0;
+}
+.stele-tab-btn {
+  padding: 6px 6px;
+  border-radius: 9px;
+  background: var(--ol-stele-tab-bg);
+  color: var(--ol-stele-tab-fg);
+  border: 1.5px solid var(--ol-stele-tab-border);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+.stele-tab-btn.active {
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+  border-color: var(--ol-stele-border);
+}
+
+.lobby-stele-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-god-panel .stat-row-label {
+  color: var(--ol-stele-muted);
+  font-weight: 800;
+}
+.lobby-god-panel .stat-row-val {
+  color: var(--ol-stele-title);
+  font-weight: 900;
+}
+.lobby-god-panel .stat-bar-track {
+  background: var(--ol-stele-track);
+  border: 1.5px solid var(--ol-stele-track-border);
+}
+.lobby-god-panel .progression-strip,
+.lobby-god-panel .stele-kit-card,
+.lobby-god-panel .lobby-god-quote,
+.lobby-god-panel .lobby-god-lore-box,
+.lobby-god-panel .god-lock-panel {
+  background: var(--ol-stele-inner) !important;
+  color: var(--ol-stele-text) !important;
+  border: 1.5px solid var(--ol-stele-trim) !important;
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+.lobby-god-panel .progression-strip {
+  padding: 9px 10px;
+}
+.lobby-god-panel .prog-title {
+  color: var(--ol-stele-title);
+}
+.lobby-god-panel .tier-tag {
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+  padding: 2px 8px;
+  border-radius: 7px;
+}
+.lobby-god-panel .milestone-pip {
+  background: var(--ol-stele-tab-bg);
+  color: var(--ol-stele-muted);
+  border-color: var(--ol-stele-tab-border);
+}
+.lobby-god-panel .milestone-pip.reached {
+  background: linear-gradient(180deg, #ffe796, #e09c24);
+  color: #181006;
+  border-color: #141008;
+}
+
+.stele-kit-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.stele-kit-card {
+  padding: 9px 11px;
+  font-size: 0.78rem;
+  line-height: 1.38;
+}
+.stele-kit-card .kit-lead {
+  color: #b4690e;
+  font-weight: 900;
+}
+body.ol-theme-night .stele-kit-card .kit-lead {
+  color: #f6cf6b;
+}
+.stele-kit-card .kit-inline-title {
+  color: var(--ol-stele-title);
+  font-weight: 900;
+}
+.kit-card-desc {
+  margin: 3px 0 2px;
+  font-size: 0.75rem;
+  color: var(--ol-stele-text);
+}
+.stele-kit-card .kit-sub-bonus {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0f766e;
+}
+body.ol-theme-night .stele-kit-card .kit-sub-bonus {
+  color: #63e6be;
+}
+
+.lobby-god-panel .lobby-god-quote {
+  padding: 9px 11px;
+  font-family: var(--font-mythic);
+  font-style: italic;
+  font-size: 0.84rem;
+  color: var(--ol-stele-title) !important;
+  margin: 0 0 8px;
+}
+.lobby-god-panel .lobby-god-lore-box {
+  padding: 9px 11px;
+}
+.lobby-god-panel .lore-box-tag {
+  color: var(--ol-stele-muted);
+}
+.lobby-god-panel .lore-box-line {
+  color: var(--ol-stele-text);
+}
+.lobby-god-panel .lore-box-reply {
+  color: var(--ol-stele-muted);
+}
+.lobby-god-panel .btn-lore-next {
+  background: var(--ol-stele-btn-bg);
+  color: var(--ol-stele-btn-fg);
+  border: 1.5px solid var(--ol-stele-btn-border);
+}
+
+.lobby-god-panel .god-lock-title {
+  color: var(--ol-stele-locked-fg) !important;
+  font-family: var(--font-mythic);
+  font-style: normal;
+}
+.lobby-god-panel .god-lock-sub {
+  color: var(--ol-stele-muted) !important;
+}
+.lobby-god-panel .lock-req-item {
+  color: var(--ol-stele-text) !important;
+}
+.lobby-god-panel .lock-req-item.done {
+  color: var(--ol-stele-ok-fg) !important;
+}
+.lobby-god-panel .lobby-forger-hint {
+  background: rgba(242, 193, 78, 0.16);
+  border: 1px solid var(--ol-stele-trim);
+  color: var(--ol-stele-title);
+}
+
+.lobby-panel-cta-bar {
+  padding: 10px 14px 12px;
+  border-top: 1.5px solid var(--ol-stele-trim);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+  background: transparent;
+}
+.btn.btn-trial-rune {
+  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 55%, #5b21b6 100%) !important;
+  color: #fff9eb !important;
+  border: 2px solid #140f24 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #120c21 !important;
+}
+
+/* ==================== 5. BOTTOM CINEMATIC DIALOGUE BAND (GODS & MERCHANT) ==================== */
+.lobby-dialogue-band {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 28px));
+  border-radius: 18px;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 25;
+  animation: olBandSlideUp 0.22s cubic-bezier(0.22, 0.78, 0.24, 1);
+}
+@keyframes olBandSlideUp {
+  from { opacity: 0; transform: translate(-50%, 16px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.ldlg-body,
+.merchant-band-body {
+  padding: 12px 16px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ldlg-speaker-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ldlg-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--ol-stele-border);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  background: linear-gradient(180deg, #ffe796, #d48e24);
+}
+.ldlg-avatar.small {
+  width: 36px;
+  height: 36px;
+  font-size: 1.1rem;
+}
+.ldlg-avatar.merchant-avatar {
+  background: linear-gradient(180deg, #ffd46a, #c77c16);
+}
+.ldlg-speech-col {
+  flex: 1;
+  min-width: 0;
+}
+.ldlg-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ldlg-name {
+  font-family: var(--font-mythic);
+  font-size: 0.96rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ol-stele-title);
+}
+.ldlg-role {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ol-stele-muted);
+}
+.ldlg-text {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.44;
+  color: var(--ol-stele-text);
+  font-weight: 600;
+}
+
+.ldlg-reply-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: var(--ol-stele-inner);
+  border: 1px solid var(--ol-stele-trim);
+}
+.ldlg-reply-copy {
+  text-align: right;
+  min-width: 0;
+}
+.ldlg-reply-speaker {
+  display: block;
+  font-family: var(--font-mythic);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ol-stele-muted);
+}
+.ldlg-reply-text {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--ol-stele-text);
+  font-style: italic;
+}
+
+.ldlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--ol-stele-trim);
+  flex-wrap: wrap;
+}
+.ldlg-counter {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ol-stele-muted);
+  text-transform: uppercase;
+}
+.ldlg-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ldlg-actions .btn-sm {
+  padding: 6px 12px !important;
+  font-size: 0.76rem !important;
+  border-radius: 10px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ldlg-actions .btn-ghost {
+  background: var(--ol-stele-btn-bg) !important;
+  color: var(--ol-stele-btn-fg) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+  box-shadow: none !important;
+}
+.ldlg-actions kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ol-kbd-bg);
+  border: 1px solid var(--ol-kbd-border);
+  color: var(--ol-kbd-fg);
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+
+/* Merchant Modal positioned as Bottom Panoramic Band (3D Merchant stays clearly visible!) */
+.modal-backdrop.merchant-dialogue-backdrop {
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: 14px 14px max(16px, env(safe-area-inset-bottom, 16px)) !important;
+  background: linear-gradient(180deg, rgba(6, 9, 18, 0.08) 0%, rgba(6, 9, 18, 0.56) 100%) !important;
+  backdrop-filter: none !important;
+}
+.merchant-lobby-modal {
+  width: min(700px, calc(100vw - 28px)) !important;
+  max-width: 700px !important;
+  padding: 0 !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+}
+.merchant-lobby-modal .merchant-lobby-quote {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 4px 0 0 !important;
+  text-align: left !important;
+  color: var(--ol-stele-text) !important;
+}
+
+/* ==================== 6. COMBAT HUD + TOP-CENTER BOSS BAR ==================== */
+.hud-top-left {
+  position: relative;
+  border-radius: 15px !important;
+  padding: 8px 11px !important;
+}
+.hud-avatar {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 0 1.5px var(--ol-hud-trim);
+  font-size: 0.96rem !important;
+}
+.hud-god-name {
+  font-family: var(--font-mythic);
+  color: var(--ol-hud-title) !important;
+  letter-spacing: 0.06em;
+}
+.hud-lv-pill {
+  background: var(--ol-hud-pill-active-bg) !important;
+  color: var(--ol-hud-pill-active-fg) !important;
+  border: 1px solid var(--ol-hud-border) !important;
+}
+.diff-mini {
+  background: var(--ol-hud-diff-bg) !important;
+  color: var(--ol-hud-diff-fg) !important;
+  border: 1px solid var(--ol-hud-diff-border) !important;
+}
+.hud-top-left .track-num {
+  color: var(--ol-hud-text) !important;
+}
+.hud-top-left .mana-bar-outer {
+  background: var(--ol-hud-track) !important;
+  border: 1.5px solid var(--ol-hud-track-border) !important;
+}
+.hud-top-left .hud-gold-chip {
+  background: var(--ol-hud-inner) !important;
+  color: var(--ol-hud-title) !important;
+  border: 1.5px solid var(--ol-hud-trim) !important;
+}
+.hud-top-left .hud-curr-tag {
+  color: var(--ol-hud-muted) !important;
+}
+
+.room-banner {
+  border-radius: 999px !important;
+  padding: 5px 15px !important;
+}
+.room-banner .biome-name {
+  font-family: var(--font-mythic);
+  color: var(--ol-hud-title) !important;
+  letter-spacing: 0.05em;
+}
+.room-banner .room-label,
+.room-banner .room-status-inline {
+  color: var(--ol-hud-text) !important;
+}
+
+/* Boss HP Bar — Always TOP-Center directly below Room Banner! */
+.boss-bar {
+  width: min(440px, 56vw) !important;
+  padding: 0 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  margin-top: 4px;
+}
+.boss-bar-inner {
+  padding: 6px 12px 8px;
+}
+.boss-bar-head strong {
+  font-family: var(--font-mythic);
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+  color: var(--ol-hud-title) !important;
+}
+.boss-phase-tag {
+  background: linear-gradient(180deg, #dc2626, #991b1b) !important;
+  color: #fff5f5 !important;
+  border: 1px solid #140808 !important;
+}
+.boss-bar-outer {
+  height: 12px !important;
+  background: var(--ol-hud-track) !important;
+  border: 1.5px solid var(--ol-hud-track-border) !important;
+  border-radius: 999px !important;
+}
+.boss-bar-fill {
+  background: linear-gradient(90deg, #b91c1c 0%, #ef4444 55%, #f59e0b 100%) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+}
+
+.minimap-frame {
+  border-radius: 14px !important;
+  padding: 4px !important;
+}
+.hud-quick-btns .btn-icon-sm {
+  border-radius: 11px !important;
+  color: var(--ol-hud-title) !important;
+}
+
+.weapon-slot {
+  border-radius: 13px !important;
+  position: relative;
+}
+.weapon-slot.active {
+  box-shadow: 0 0 0 2px #f2c14e, var(--ol-hud-shadow) !important;
+}
+.weapon-slot-name {
+  color: var(--ol-hud-title) !important;
+}
+.weapon-slot .slot-key {
+  background: var(--ol-hud-pill-active-bg);
+  color: var(--ol-hud-pill-active-fg);
+  border-color: var(--ol-hud-border);
+}
+.weapon-slot .slot-gp {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  left: auto;
+  min-width: 20px;
+  height: 16px;
+  padding: 0 5px;
+  font-size: 0.58rem;
+  z-index: 4;
+}
+body.is-gamepad .weapon-slot-info {
+  padding-right: 30px;
+}
+.swap-btn {
+  border-radius: 50% !important;
+  color: var(--ol-hud-title) !important;
+}
+.ability-dock {
+  border-radius: 14px !important;
+}
+.ability-dock strong {
+  color: var(--ol-hud-title) !important;
+}
+.ability-dock .ability-state {
+  color: var(--ol-hud-muted) !important;
+}
+.ability-dock.ready .ability-state {
+  color: #4ade80 !important;
+}
+body.ol-theme-day .ability-dock.ready .ability-state {
+  color: #15803d !important;
+}
+.ability-dock .ability-key {
+  background: var(--ol-hud-kbd-bg);
+  border: 1px solid var(--ol-hud-kbd-border);
+  color: var(--ol-hud-kbd-fg);
+}
+.interact-prompt {
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.interact-prompt kbd {
+  background: var(--ol-hud-pill-active-bg);
+  color: var(--ol-hud-pill-active-fg);
+  border-color: var(--ol-hud-border);
+}
+
+/* Bottom-Left Gamepad Legend during Combat (wide screens only; compact phones rely on inline LB/RB/Y/A glyphs!) */
+.hud-gamepad-legend {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left, 14px));
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  padding: 6px 11px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  pointer-events: none;
+  z-index: 18;
+}
+@media (max-width: 1080px) {
+  .hud-gamepad-legend {
+    display: none !important;
+  }
+}
+.hud-gamepad-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Ground Weapon Preview Card */
+.weapon-preview-card {
+  border-radius: 14px !important;
+}
+.weapon-preview-card .wp-name {
+  font-family: var(--font-mythic);
+  color: var(--ol-stele-title) !important;
+}
+.weapon-preview-card .wp-effect-line {
+  color: var(--ol-stele-muted) !important;
+}
+.weapon-preview-card .wp-stat-pill {
+  background: var(--ol-stele-inner) !important;
+  color: var(--ol-stele-text) !important;
+  border: 1px solid var(--ol-stele-trim) !important;
+}
+
+/* ==================== 7. TRUE FLOATING LEFT JOYSTICK + OLYMPIAN TOUCH CONTROLS ==================== */
+/* Generous left thumb capture zone — spawns joystick wherever thumb touches! */
+.touch-stick-zone.left {
+  left: 0 !important;
+  top: 94px !important;
+  bottom: 0 !important;
+  width: min(44vw, 370px) !important;
+  height: auto !important;
+  display: block !important;
+}
+
+/* Floating Left Joystick Base: invisible when idle, glides right under left thumb when touched! */
+.stick-base.move {
+  position: absolute !important;
+  left: 0;
+  top: 0;
+  margin-left: -55px;
+  margin-top: -55px;
+  width: 110px;
+  height: 110px;
+  border: 2.5px solid var(--ol-touch-ring-border) !important;
+  background: var(--ol-touch-ring-bg) !important;
+  box-shadow: var(--ol-touch-ring-shadow) !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease !important;
+}
+.stick-base.move.active {
+  opacity: 1 !important;
+}
+
+.stick-base.aim {
+  border: 2.5px solid var(--ol-touch-ring-border) !important;
+  background: var(--ol-touch-ring-bg) !important;
+  box-shadow: var(--ol-touch-ring-shadow) !important;
+}
+.stick-knob {
+  background: linear-gradient(180deg, #fff6dd 0%, #e5c47a 100%) !important;
+  border: 2.5px solid #181006 !important;
+  box-shadow: 0 3px 0 #140e06 !important;
+}
+.stick-knob.aim {
+  background: linear-gradient(180deg, #ffe796 0%, #e6a325 100%) !important;
+}
+
+.touch-btn {
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-title) !important;
+  border: 2.5px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+}
+.touch-btn.touch-interact {
+  background: linear-gradient(180deg, #ffe796 0%, #e5a324 100%) !important;
+  color: #181006 !important;
+  border: 2.5px solid #141008 !important;
+}
+
+/* ==================== 8. TUTORIAL SIGNS & BANNER (LETREROS OLÍMPICOS) ==================== */
+.tutorial-guide-banner {
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+}
+.tutorial-guide-text {
+  color: var(--ol-hud-title) !important;
+  font-weight: 800;
+}
+.tutorial-skip-btn {
+  background: var(--ol-hud-pill-active-bg) !important;
+  color: var(--ol-hud-pill-active-fg) !important;
+  border: 1.5px solid var(--ol-hud-border) !important;
+  border-radius: 999px !important;
+  font-weight: 900;
+}
+
+.tutorial-sign-card {
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+}
+.tutorial-sign-card.hidden {
+  display: none !important;
+}
+.ts-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px 12px;
+}
+.ts-icon-wrap {
+  background: var(--ol-stele-inner) !important;
+  border: 2px solid var(--ol-stele-trim) !important;
+  border-radius: 50% !important;
+}
+.ts-badge {
+  color: var(--ol-stele-muted) !important;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.ts-title {
+  font-family: var(--font-mythic);
+  color: var(--ol-stele-title) !important;
+  letter-spacing: 0.05em;
+}
+.ts-body {
+  color: var(--ol-stele-text) !important;
+  font-weight: 600;
+}
+
+/* ==================== 9. UNIFIED OLYMPIAN MODALS (SETTINGS, STORE, ACCOUNT, FORGER, ETC.) ==================== */
+.modal-card:not(.merchant-lobby-modal) {
+  background: var(--ol-stele-bg) !important;
+  color: var(--ol-stele-text) !important;
+  border: 2.5px solid var(--ol-stele-border) !important;
+  box-shadow: var(--ol-stele-shadow) !important;
+  border-radius: 18px !important;
+}
+.modal-card h2,
+.modal-card h3 {
+  font-family: var(--font-mythic);
+  color: var(--ol-stele-title) !important;
+  text-shadow: none !important;
+}
+.modal-card .chest-eyebrow {
+  color: #b4690e !important;
+  letter-spacing: 0.14em;
+}
+body.ol-theme-night .modal-card .chest-eyebrow {
+  color: #f6cf6b !important;
+}
+.modal-card .chest-drop-note,
+.modal-card .endgame-subtitle,
+.modal-card .account-subline,
+.modal-card .account-hint,
+.modal-card .store-promo-sub,
+.modal-card .store-billing-note,
+.modal-card .ad-sim-footnote {
+  color: var(--ol-stele-muted) !important;
+}
+.modal-card .btn-ghost,
+.modal-card .btn-secondary,
+.modal-card .codex-close-btn {
+  background: var(--ol-stele-btn-bg) !important;
+  color: var(--ol-stele-btn-fg) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+  box-shadow: none !important;
+}
+.modal-card .btn-ghost:hover:not(:disabled),
+.modal-card .btn-secondary:hover:not(:disabled),
+.modal-card .codex-close-btn:hover {
+  filter: brightness(1.06);
+}
+
+/* Pause / Settings Modal + 3-Theme SVG Logo Switcher */
+.pause-modal {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.pause-modal h2 {
+  margin: 12px 18px 8px !important;
+}
+.pause-modal .pause-controls,
+.pause-modal .pause-blessings-section,
+.pause-modal .pause-trial-note,
+.pause-modal .pause-actions {
+  margin-left: 18px;
+  margin-right: 18px;
+}
+.pause-modal .pause-actions {
+  margin-bottom: 16px;
+}
+
+.pause-modal .setting-row {
+  background: var(--ol-stele-inner);
+  border: 1.5px solid var(--ol-stele-trim);
+  border-radius: 11px;
+  padding: 7px 11px;
+  color: var(--ol-stele-text);
+  font-weight: 700;
+}
+
+.pause-modal .difficulty-toggle {
+  background: var(--ol-stele-tab-bg) !important;
+  border: 1.5px solid var(--ol-stele-tab-border) !important;
+  border-radius: 10px !important;
+  padding: 3px !important;
+}
+.pause-modal .pause-diff-readonly {
+  background: var(--ol-stele-tab-bg) !important;
+  color: var(--ol-stele-title) !important;
+  border: 1.5px solid var(--ol-stele-tab-border) !important;
+  font-weight: 900;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+.theme-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--ol-stele-inner);
+  color: var(--ol-stele-text);
+  border: 1.5px solid var(--ol-stele-tab-border);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.theme-mode-btn.active {
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+  border-color: var(--ol-stele-border);
+}
+.theme-mode-btn .ol-theme-svg {
+  flex-shrink: 0;
+}
+
+.pause-modal .lang-btn,
+.pause-modal .gfx-mode-btn,
+.pause-modal .ctrl-mode-btn,
+.pause-modal .fps-toggle-btn {
+  background: var(--ol-stele-inner) !important;
+  color: var(--ol-stele-text) !important;
+  border: 1.5px solid var(--ol-stele-tab-border) !important;
+}
+.pause-modal .lang-btn.active,
+.pause-modal .gfx-mode-btn.active,
+.pause-modal .ctrl-mode-btn.active,
+.pause-modal .fps-toggle-btn.active {
+  background: var(--ol-stele-tab-active-bg) !important;
+  color: var(--ol-stele-tab-active-fg) !important;
+  border-color: var(--ol-stele-border) !important;
+}
+
+.pause-mobile-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(21, 128, 61, 0.16);
+  color: var(--ol-stele-ok-fg);
+  border: 1px solid rgba(21, 128, 61, 0.45);
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.gamepad-status-pill {
+  background: var(--ol-stele-tab-bg) !important;
+  color: var(--ol-stele-muted) !important;
+  border: 1.5px solid var(--ol-stele-tab-border) !important;
+}
+.gamepad-status-pill.connected {
+  color: var(--ol-stele-ok-fg) !important;
+  border-color: var(--ol-stele-ok-fg) !important;
+}
+
+/* Inner cards inside Store, Account, Forger, Prayer, Pet Garden, Codex, Chest, Blessing, Endgame */
+.modal-card .weapon-compare-card,
+.modal-card .blessing-card,
+.modal-card .altar-option-card,
+.modal-card .end-stat,
+.modal-card .endgame-essence-breakdown,
+.modal-card .forger-god-summary,
+.modal-card .forger-track-card,
+.modal-card .prayer-odds-box,
+.modal-card .prayer-locked-box,
+.modal-card .diff-modal-section,
+.modal-card .pet-garden-detail,
+.modal-card .pet-tree-card,
+.modal-card .store-daily-chest,
+.modal-card .store-product-card,
+.modal-card .store-promo-card,
+.modal-card .store-inbox-card,
+.modal-card .account-profile-card,
+.modal-card .account-section,
+.modal-card .conflict-card,
+.modal-card .codex-detail-card,
+.modal-card .pause-blessings-section,
+.modal-card .pause-blessing-detail {
+  background: var(--ol-stele-inner) !important;
+  color: var(--ol-stele-text) !important;
+  border-color: var(--ol-stele-trim) !important;
+}
+.modal-card .store-tab-btn,
+.modal-card .auth-mode-btn,
+.modal-card .pet-tab-btn,
+.modal-card .codex-cat-btn,
+.modal-card .diff-btn {
+  background: var(--ol-stele-tab-bg) !important;
+  color: var(--ol-stele-tab-fg) !important;
+  border: 1.5px solid var(--ol-stele-tab-border) !important;
+}
+.modal-card .store-tab-btn.active,
+.modal-card .auth-mode-btn.active,
+.modal-card .pet-tab-btn.active,
+.modal-card .codex-cat-btn.active,
+.modal-card .diff-btn.active {
+  background: var(--ol-stele-tab-active-bg) !important;
+  color: var(--ol-stele-tab-active-fg) !important;
+  border-color: var(--ol-stele-border) !important;
+}
+.modal-card .store-input,
+.modal-card .account-backup-textarea {
+  background: var(--ol-stele-inner) !important;
+  color: var(--ol-stele-text) !important;
+  border: 1.5px solid var(--ol-stele-btn-border) !important;
+}
+.modal-card .codex-main,
+.modal-card .codex-sidebar,
+.modal-card .codex-card {
+  color: var(--ol-stele-text);
+}
+.modal-card .codex-card {
+  background: var(--ol-stele-inner) !important;
+  border-color: var(--ol-stele-trim) !important;
+}
+.modal-card .endgame-reward-banner {
+  background: linear-gradient(135deg, rgba(240, 181, 55, 0.24), rgba(180, 105, 14, 0.16)) !important;
+  border: 2px solid var(--ol-stele-trim) !important;
+  color: var(--ol-stele-title) !important;
+}
+.modal-card .wstat-row span,
+.modal-card .essence-row span,
+.modal-card .end-stat span {
+  color: var(--ol-stele-muted) !important;
+}
+.modal-card .wstat-row strong,
+.modal-card .essence-row strong,
+.modal-card .end-stat strong {
+  color: var(--ol-stele-title) !important;
+}
+
+/* ==================== 10. MOBILE LANDSCAPE RESPONSIVE POLISH (<= 500px height) ==================== */
+@media (max-height: 500px) {
+  .title-top-corner {
+    top: 10px;
+    right: max(12px, env(safe-area-inset-right, 12px));
+    gap: 6px;
+  }
+  .title-top-icon-btn,
+  .title-top-pill-btn,
+  .title-top-corner .lang-toggle {
+    height: 32px !important;
+  }
+  .title-top-icon-btn { width: 32px !important; }
+  .title-top-pill-btn { padding: 0 10px !important; font-size: 0.72rem !important; }
+  .title-content {
+    padding: 12px 14px 12px max(26px, env(safe-area-inset-left, 26px)) !important;
+    max-width: min(390px, 50vw) !important;
+    gap: 6px !important;
+  }
+  .title-eyebrow { font-size: 0.62rem; letter-spacing: 0.18em; }
+  .screen-title .logo-top,
+  .screen-title .logo-bot { font-size: clamp(1.75rem, 8.2vh, 2.55rem) !important; }
+  .logo-mid-row { margin: 2px 0; width: min(195px, 76%); }
+  .screen-title .logo-mid { font-size: 0.72rem !important; }
+  .title-tagline { font-size: 0.75rem; margin: 1px 0 3px; max-width: 310px; }
+  .screen-title .title-actions { gap: 7px !important; width: min(300px, 100%) !important; }
+  .screen-title .btn-hero { padding: 9px 16px !important; font-size: 0.94rem !important; }
+  .screen-title .title-secondary-row .btn { padding: 7px 6px !important; font-size: 0.72rem !important; }
+  .title-studio-mark {
+    bottom: 8px !important;
+    left: max(26px, env(safe-area-inset-left, 26px)) !important;
+    font-size: 0.62rem;
+  }
+
+  /* Lobby Header & Medallion Drawer */
+  .lobby-header .btn-store-nav .lobby-btn-label { display: none; }
+  .lobby-header .btn-store-nav .lobby-btn-icon { display: inline; }
+  .lobby-hall-pill { padding: 4px 9px; }
+  #lobby-hall-title { font-size: 0.72rem; }
+  .lobby-drawer-toggle-btn { width: 42px; height: 42px; }
+  .god-orb-btn { width: 38px; height: 38px; }
+  .god-orb-icon { font-size: 1.08rem; }
+  #lobby-god-tabs.god-roster-tabs { padding: 4px 9px; gap: 6px; }
+
+  /* Quick Card & Stele on Mobile Landscape */
+  .lobby-god-quick-card {
+    width: min(272px, 45vw);
+    right: max(10px, env(safe-area-inset-right, 10px));
+  }
+  .lqc-body { padding: 9px 11px 10px; gap: 7px; }
+  .lqc-avatar { width: 36px; height: 36px; font-size: 1.12rem; }
+  .lqc-name { font-size: 0.9rem; }
+
+  .lobby-god-panel {
+    top: 48px !important;
+    left: max(10px, env(safe-area-inset-left, 10px)) !important;
+    width: min(334px, 48vw) !important;
+    max-height: calc(100dvh - 58px) !important;
+  }
+  .lobby-stele-head { padding: 8px 11px 7px; }
+  .lobby-stele-avatar { width: 36px; height: 36px; font-size: 1.1rem; }
+  .lobby-god-panel .god-display-name { font-size: 1.02rem; }
+  .lobby-stele-tabs { padding: 6px 11px 4px; gap: 4px; }
+  .stele-tab-btn { padding: 5px 4px; font-size: 0.66rem; }
+  .lobby-stele-scroll { padding: 6px 11px 8px; }
+  .lobby-panel-cta-bar { padding: 7px 11px 9px; }
+
+  /* Cinematic Dialogue Band on Mobile Landscape */
+  .lobby-dialogue-band,
+  .merchant-lobby-modal {
+    width: min(620px, calc(100vw - 24px)) !important;
+  }
+  .ldlg-body,
+  .merchant-band-body { padding: 9px 12px 10px; gap: 6px; }
+  .ldlg-avatar { width: 38px; height: 38px; font-size: 1.15rem; }
+  .ldlg-text { font-size: 0.78rem; }
+  .ldlg-reply-row { padding: 5px 9px; }
+  .ldlg-reply-text { font-size: 0.72rem; }
+
+  /* Boss Bar compact & single-line on Mobile Landscape */
+  .boss-bar { width: min(350px, 52vw) !important; }
+  .boss-bar-inner { padding: 4px 10px 6px; }
+  .boss-bar-head { gap: 8px; }
+  .boss-bar-head strong {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .boss-phase-tag { flex-shrink: 0; font-size: 0.62rem !important; }
+  .boss-bar-outer { height: 9px !important; }
+
+  /* Tutorial Signpost Card cleanly centered between Top-Left Vitality & Top-Right Minimap on Mobile Landscape */
+  .tutorial-sign-card {
+    top: 44px !important;
+    width: min(352px, 42vw) !important;
+    max-width: min(352px, 42vw) !important;
+  }
+  .ts-inner { padding: 7px 11px 8px; gap: 9px; }
+  .ts-icon-wrap { width: 34px !important; height: 34px !important; }
+  .ts-icon { font-size: 1.05rem !important; }
+  .ts-badge { font-size: 0.6rem !important; }
+  .ts-title { font-size: 0.78rem !important; }
+  .ts-body { font-size: 0.68rem !important; line-height: 1.3 !important; }
+
+  /* Floating Joystick Base compact */
+  .stick-base.move {
+    width: 96px;
+    height: 96px;
+    margin-left: -48px;
+    margin-top: -48px;
+  }
+
+  /* Pause Modal crisp & compact on small mobile landscape height */
+  .pause-modal {
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+  }
+  .pause-modal h2 {
+    margin: 8px 14px 5px !important;
+    font-size: 1.05rem !important;
+  }
+  .pause-modal .pause-controls {
+    gap: 5px !important;
+  }
+  .pause-modal .setting-row {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+  .theme-mode-btn {
+    padding: 4px 6px;
+    font-size: 0.68rem;
+  }
+}
+
+/* Olympian Theme on HUD Announcements */
+.hud-announcement {
+  background: var(--ol-hud-bg) !important;
+  color: var(--ol-hud-title) !important;
+  border: 2px solid var(--ol-hud-border) !important;
+  box-shadow: var(--ol-hud-shadow) !important;
+  font-family: var(--font-mythic);
+  letter-spacing: 0.05em;
+}

@@ -250,51 +250,116 @@ function createGalleryFloorTexture() {
   return tex;
 }
 
-function createLobbySignTexture(text, accentColor = '#f2c14e') {
-  const c = document.createElement('canvas');
-  c.width = 420;
-  c.height = 76;
-  const ctx = c.getContext('2d');
+const OVERVIEW_LANDMARK_KEYS = new Set([
+  'forger',
+  'campaign',
+  'tutorialPortal',
+  'garden',
+  'gardenLocked',
+  'gallery',
+  'galleryLocked',
+]);
 
-  // Crisp flat sticker pill matching game HUD aesthetic with generous horizontal margin
-  ctx.fillStyle = 'rgba(20, 34, 42, 0.90)';
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 5;
-  const r = 20;
+function createLobbySignTexture(text, accentColor = '#f2c14e', style = 'olympian', uiTheme = 'day') {
+  const c = document.createElement('canvas');
+  c.width = 440;
+  c.height = 84;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  if (style === 'ethereal') {
+    // Proposal C: Boxless Ethereal Carved Golden Typography (ZERO dark box or border!)
+    const upper = String(text || '').toUpperCase();
+    let fontSize = 36;
+    ctx.font = `900 ${fontSize}px "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif`;
+    while (fontSize > 22 && ctx.measureText(upper).width > 395) {
+      fontSize -= 2;
+      ctx.font = `900 ${fontSize}px "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif`;
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+
+    // Crisp carved obsidian-bronze outline + subtle golden glow
+    ctx.save();
+    ctx.shadowColor = 'rgba(10, 12, 22, 0.85)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.strokeStyle = 'rgba(16, 14, 18, 0.96)';
+    ctx.lineWidth = 8;
+    ctx.strokeText(upper, 220, 44, 405);
+    ctx.restore();
+
+    const grad = ctx.createLinearGradient(0, 22, 0, 62);
+    grad.addColorStop(0, '#fffdf2');
+    grad.addColorStop(0.55, '#ffeab0');
+    grad.addColorStop(1, '#f0b842');
+    ctx.fillStyle = grad;
+    ctx.fillText(upper, 220, 44, 405);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Sleek Olympian Carved Plaque (adapts to Day Marble vs Night/Hybrid Obsidian)
+  const isDay = uiTheme === 'day';
+  const r = 18;
+  const gradBg = ctx.createLinearGradient(0, 10, 0, 72);
+  if (isDay) {
+    gradBg.addColorStop(0, 'rgba(252, 245, 227, 0.95)');
+    gradBg.addColorStop(1, 'rgba(232, 212, 168, 0.96)');
+  } else {
+    gradBg.addColorStop(0, 'rgba(22, 28, 50, 0.93)');
+    gradBg.addColorStop(1, 'rgba(11, 14, 27, 0.96)');
+  }
+
+  ctx.fillStyle = gradBg;
   ctx.beginPath();
-  ctx.roundRect(10, 8, 400, 60, r);
+  ctx.roundRect(12, 10, 416, 62, r);
   ctx.fill();
+
+  // Outer carved ink border
+  ctx.strokeStyle = isDay ? '#21170e' : '#090c16';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Inner metallic gold / bronze trim
+  ctx.strokeStyle = isDay ? '#b57c2d' : accentColor || '#f2c14e';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(17, 15, 406, 52, r - 4);
   ctx.stroke();
 
   let fontSize = 23;
-  ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
-  while (fontSize > 15 && ctx.measureText(text).width > 368) {
+  ctx.font = `800 ${fontSize}px "Palatino Linotype", Georgia, system-ui, sans-serif`;
+  while (fontSize > 15 && ctx.measureText(text).width > 374) {
     fontSize -= 1;
-    ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.font = `800 ${fontSize}px "Palatino Linotype", Georgia, system-ui, sans-serif`;
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff9ec';
-  ctx.fillText(text, 210, 40, 368);
+  ctx.fillStyle = isDay ? '#291c0f' : '#fff7e0';
+  ctx.fillText(text, 220, 42, 374);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function createLobbySignSprite(text, accentColor = '#f2c14e') {
-  const tex = createLobbySignTexture(text, accentColor);
+function createLobbySignSprite(text, accentColor = '#f2c14e', style = 'olympian', uiTheme = 'day') {
+  const tex = createLobbySignTexture(text, accentColor, style, uiTheme);
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(3.9, 0.71, 1);
+  sprite.scale.set(style === 'ethereal' ? 4.2 : 3.7, style === 'ethereal' ? 0.8 : 0.68, 1);
   sprite.renderOrder = 10;
   return sprite;
 }
 
-function updateLobbySignSprite(sprite, text, accentColor = '#f2c14e') {
+function updateLobbySignSprite(sprite, text, accentColor = '#f2c14e', style = 'olympian', uiTheme = 'day') {
   if (!sprite?.material) return;
   const oldTex = sprite.material.map;
-  sprite.material.map = createLobbySignTexture(text, accentColor);
+  sprite.material.map = createLobbySignTexture(text, accentColor, style, uiTheme);
   sprite.material.needsUpdate = true;
   if (oldTex && oldTex.dispose) oldTex.dispose();
 }
@@ -587,7 +652,8 @@ export class PantheonLobby {
     this.colliders = [];
     this.godNpcs = new Map(); // godId -> { id, group, model, spot, hoverRing, hitMesh, key }
     this.petNpcs = new Map(); // petId -> { id, group, model, spot, stateKey, locked, equipped, phase }
-    this.localizedSigns = []; // [{ sprite, key, accent }] for live ES <-> EN 3D sign updates
+    this.localizedSigns = []; // [{ sprite, key, accent, style, isLandmark }] for live ES <-> EN & theme 3D sign updates
+    this.uiTheme = 'day';
     this.raycastMeshes = [];
     this.petRaycastMeshes = [];
     this.hoveredGodId = null;
@@ -942,36 +1008,88 @@ export class PantheonLobby {
   }
 
   _makeStationSign(key, accentColor) {
-    const sprite = createLobbySignSprite(locLobbySign(key), accentColor);
-    this.localizedSigns.push({ sprite, key, accent: accentColor });
+    const isLandmark = OVERVIEW_LANDMARK_KEYS.has(key);
+    const style = isLandmark ? 'ethereal' : 'olympian';
+    const sprite = createLobbySignSprite(locLobbySign(key), accentColor, style, this.uiTheme);
+    this.localizedSigns.push({ sprite, key, accent: accentColor, style, isLandmark });
     return sprite;
   }
 
   _setLocalizedSignKey(sprite, key, accentColor) {
     if (!sprite) return;
+    const isLandmark = OVERVIEW_LANDMARK_KEYS.has(key);
+    const style = isLandmark ? 'ethereal' : 'olympian';
     const entry = this.localizedSigns.find((e) => e.sprite === sprite);
     if (entry) {
-      if (entry.key === key && entry.accent === accentColor) return;
+      if (entry.key === key && entry.accent === accentColor && entry.style === style) return;
       entry.key = key;
       entry.accent = accentColor;
+      entry.style = style;
+      entry.isLandmark = isLandmark;
     }
-    updateLobbySignSprite(sprite, locLobbySign(key), accentColor);
+    updateLobbySignSprite(sprite, locLobbySign(key), accentColor, style, this.uiTheme);
+  }
+
+  setUiTheme(theme = 'day', save = null) {
+    const next = ['day', 'hybrid', 'night'].includes(theme) ? theme : 'day';
+    if (this.uiTheme === next) return;
+    this.uiTheme = next;
+    this.refreshLocalizedSigns(save);
+  }
+
+  /**
+   * Keeps the Panoramic Overview clean (Proposal C): shows ONLY the 4 ethereal landmark inscriptions
+   * (Forjador, Incursión, Jardín, Galería) when unobstructed, hides them while zoomed onto a God/Pet,
+   * and reveals secondary Olympian station plaques when walking in Roaming mode.
+   */
+  syncSignVisibility(lobbyPhase = 'overview', hasFocus = false) {
+    const isOverview = lobbyPhase === 'overview';
+    const hideAll = Boolean(hasFocus) || lobbyPhase === 'cinematic';
+    for (const entry of this.localizedSigns) {
+      if (!entry.sprite) continue;
+      if (hideAll) {
+        entry.sprite.visible = false;
+      } else if (isOverview) {
+        entry.sprite.visible = entry.isLandmark || (entry.key === 'startHere' && !this.tutorialCompleted);
+      } else {
+        // In roaming mode, keep tutorial starter hint synced with tutorial state
+        if (entry.key === 'startHere') {
+          entry.sprite.visible = !this.tutorialCompleted;
+        } else {
+          entry.sprite.visible = true;
+        }
+      }
+    }
+    for (const petEntry of this.petNpcs.values()) {
+      if (petEntry?.sign) {
+        petEntry.sign.visible = !hideAll && !isOverview;
+      }
+    }
+    for (const ware of this.merchantWares || []) {
+      if (ware?.sign) {
+        ware.sign.visible = !hideAll && !isOverview;
+      }
+    }
   }
 
   refreshLocalizedSigns(save = null) {
     for (const entry of this.localizedSigns) {
-      updateLobbySignSprite(entry.sprite, locLobbySign(entry.key), entry.accent);
+      updateLobbySignSprite(entry.sprite, locLobbySign(entry.key), entry.accent, entry.style || 'olympian', this.uiTheme);
     }
     for (const ware of this.merchantWares || []) {
       if (!ware.sign) continue;
       if (ware.sold) {
-        updateLobbySignSprite(ware.sign, locLobbySign('sold'), '#9aa4b2');
+        updateLobbySignSprite(ware.sign, locLobbySign('sold'), '#9aa4b2', 'olympian', this.uiTheme);
       } else {
         const rInfo = locRarity(ware.weapon?.rarity || 'common');
-        updateLobbySignSprite(ware.sign, `◈ ${ware.cost} · ${rInfo.label}`, rInfo.color);
+        updateLobbySignSprite(ware.sign, `◈ ${ware.cost} · ${rInfo.label}`, rInfo.color, 'olympian', this.uiTheme);
       }
     }
     if (save) {
+      // Force pet sign rebuild so theme updates apply to pet plaques immediately
+      for (const petEntry of this.petNpcs.values()) {
+        if (petEntry) petEntry.stateKey = '__theme_refresh__';
+      }
       this.syncAllPets(save);
     }
   }
@@ -1880,7 +1998,7 @@ export class PantheonLobby {
       wMesh.scale.setScalar(1.08);
       anchorEntry.anchor.add(wMesh);
 
-      const sign = createLobbySignSprite(`◈ ${cost} · ${rInfo.label}`, rInfo.color);
+      const sign = createLobbySignSprite(`◈ ${cost} · ${rInfo.label}`, rInfo.color, 'olympian', this.uiTheme);
       sign.position.set(0, 2.45, 0);
       sign.scale.set(2.95, 0.54, 1);
       anchorEntry.anchor.add(sign);
@@ -1914,7 +2032,7 @@ export class PantheonLobby {
     if (ware.sign) {
       ware.anchor.remove(ware.sign);
       this._disposeGroup(ware.sign);
-      const soldSign = createLobbySignSprite(locLobbySign('sold'), '#9aa4b2');
+      const soldSign = createLobbySignSprite(locLobbySign('sold'), '#9aa4b2', 'olympian', this.uiTheme);
       soldSign.position.set(0, 2.25, 0);
       soldSign.scale.set(2.5, 0.46, 1);
       ware.anchor.add(soldSign);
@@ -2067,7 +2185,12 @@ export class PantheonLobby {
           : equipped
           ? `🐾 ${def.name} (${t('common.active')})`
           : `${def.icon} ${def.name} ${t('common.lvShort', { lv: prog.level })}${prog.treeAwakened ? ' 🌳' : ''}`;
-        const sign = createLobbySignSprite(labelText, prog.unlocked ? def.color : !reqMet ? '#ff8fab' : '#a6b1c2');
+        const sign = createLobbySignSprite(
+          labelText,
+          prog.unlocked ? def.color : !reqMet ? '#ff8fab' : '#a6b1c2',
+          'olympian',
+          this.uiTheme
+        );
         sign.position.set(0, 2.35, 0);
         sign.scale.set(3.25, 0.59, 1);
         wrap.add(sign);

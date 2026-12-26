@@ -96,6 +96,7 @@ export class ScreenManager {
     this._lastEndgamePayload = null;
     this._lastCodexDetailWeapon = null;
     this._pauseSettingsOnly = false;
+    this.activeSteleTab = 'stats'; // 'stats' | 'skills' | 'lore'
     this.weaponThumbs = null;
 
     this.activeWeaponSource = null; // { sourceType: 'chest' | 'ground' | 'shop' | 'altar', ref, weapon }
@@ -135,6 +136,22 @@ export class ScreenManager {
       });
     });
 
+    // Olympus 3-Theme Switcher (Title Screen quick SVG button + Settings 3-button row)
+    document.getElementById('btn-title-theme')?.addEventListener('click', () => {
+      this.game.sound.ensureContext();
+      this.game.sound.playUiClick();
+      this.game.cycleUiTheme();
+    });
+    document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const theme = btn.dataset.uiTheme;
+        if (!theme) return;
+        this.game.sound.ensureContext();
+        this.game.sound.playUiClick();
+        this.game.setUiTheme(theme, true);
+      });
+    });
+
     // Replay Minimalist 2.2s DYLTEC Games Studio Intro from Settings
     document.getElementById('btn-pause-replay-intro')?.addEventListener('click', () => {
       this.game.sound.ensureContext();
@@ -158,7 +175,7 @@ export class ScreenManager {
       this.game.toggleMute();
     });
 
-    // Pantheon Lobby Header & Panel Events
+    // Pantheon Lobby Header, Drawer, Quick Card, Tabbed Stele & Cinematic Dialogue Band Events
     document.getElementById('btn-lobby-back').addEventListener('click', () => {
       this.game.sound.playUiClick();
       this.game.enterTitle();
@@ -172,12 +189,84 @@ export class ScreenManager {
     });
     document.getElementById('btn-lobby-my-god').addEventListener('click', () => {
       this.game.sound.playUiClick();
-      this.game.inspectLobbyGod(this.game.player.godId);
+      this.game.inspectLobbyGod(this.game.player.godId, 'stele');
     });
     document.getElementById('btn-lobby-overview').addEventListener('click', () => {
       this.game.sound.playUiClick();
       this.game.setLobbyOverviewMode();
     });
+
+    // Bottom-Left Collapsible God Medallions Drawer (›)
+    const toggleDrawer = () => {
+      this.game.sound.playUiClick();
+      this.game.lobbyDrawerOpen = !this.game.lobbyDrawerOpen;
+      this.renderLobby();
+    };
+    document.getElementById('btn-lobby-god-drawer')?.addEventListener('click', toggleDrawer);
+    document.getElementById('lobby-god-drawer-label')?.addEventListener('click', toggleDrawer);
+
+    // Compact Quick Focus Card Actions
+    document.getElementById('btn-lqc-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeLobbyGodPanel();
+    });
+    document.getElementById('btn-lqc-sheet')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openLobbyGodStele();
+    });
+    document.getElementById('btn-lqc-choose')?.addEventListener('click', () => {
+      const godId = this.game.lobbyInspectedGodId;
+      if (!godId) return;
+      if (!this.game.save.isGodUnlocked(godId)) {
+        if (this.game.lobbyTrialGodId === godId) {
+          this.game.sound.playUpgrade();
+          this.game.activateTrialGodInLobby(godId);
+          return;
+        }
+        if (this.game.save.canUnlockGod(godId)) {
+          this.game.unlockGodInLobby(godId);
+        } else {
+          this.game.sound.playTrapWarning();
+        }
+        return;
+      }
+      this.game.sound.playUpgrade();
+      this.game.confirmLobbyGodSelection(godId);
+    });
+    document.getElementById('btn-lqc-trial')?.addEventListener('click', () => {
+      const godId = this.game.lobbyInspectedGodId;
+      if (!godId || this.game.save.isGodUnlocked(godId)) return;
+      this.game.activateTrialGodInLobby(godId);
+    });
+
+    // Tabbed Stele 3-Tab Switcher & Talk Button
+    document.querySelectorAll('.stele-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.steleTab;
+        if (!tab) return;
+        this.game.sound.playUiClick();
+        this.activeSteleTab = tab;
+        this._syncSteleTabsUI();
+      });
+    });
+    document.getElementById('btn-lobby-stele-talk')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openLobbyGodDialogue();
+    });
+
+    // Bottom Panoramic Cinematic Dialogue Band Controls
+    document.getElementById('btn-ldlg-next')?.addEventListener('click', () => {
+      this.game.cycleLobbyGodDialogue();
+    });
+    document.getElementById('btn-ldlg-sheet')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openLobbyGodStele();
+    });
+    document.getElementById('btn-ldlg-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeLobbyGodPanel();
+    });
+
     document.getElementById('btn-lobby-panel-close').addEventListener('click', () => {
       this.game.sound.playUiClick();
       this.game.closeLobbyGodPanel();
@@ -838,9 +927,14 @@ export class ScreenManager {
 
   refreshLocalizedUI(lang = getLanguage()) {
     this.syncLanguageUI(lang);
+    this.syncUiThemeUI(this.game.uiTheme || 'day');
     this.syncMuteUI(this.game.sound.muted);
     this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
     this.syncStoreBadge();
+    // Clear cached desktop labels so applyDomTranslations() strings become the fresh baseline
+    document.querySelectorAll('[data-full-desktop-label]').forEach((el) => {
+      delete el.dataset.fullDesktopLabel;
+    });
     this.syncPauseSettings();
     if (this.game.state === GAME_STATES.PAUSED || this.game.settingsOverlayOpen) {
       this._setPauseModalMode(this._pauseSettingsOnly, false);
@@ -874,6 +968,8 @@ export class ScreenManager {
     if ((this.game.state === GAME_STATES.VICTORY || this.game.state === GAME_STATES.DEFEAT) && this._lastEndgamePayload) {
       this.showEndgame(this._lastEndgamePayload);
     }
+    const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
+    this.syncTouchKeyHintStripping(isTouchOnly);
   }
 
   syncState(state) {
@@ -949,7 +1045,10 @@ export class ScreenManager {
     const blessingsSec = document.getElementById('pause-blessings-section');
     const trialNote = document.getElementById('pause-trial-note');
     if (titleEl) titleEl.textContent = settingsOnly ? t('pause.titleSettings') : t('pause.titlePause');
-    if (resumeBtn) resumeBtn.textContent = settingsOnly ? t('common.closeEsc') : t('pause.resume');
+    if (resumeBtn) {
+      delete resumeBtn.dataset.fullDesktopLabel;
+      resumeBtn.textContent = settingsOnly ? t('common.closeEsc') : t('pause.resume');
+    }
     if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly || isTrial);
     if (lobbyBtn) lobbyBtn.classList.toggle('hidden', settingsOnly);
     if (trialNote) trialNote.classList.toggle('hidden', !isTrial);
@@ -960,6 +1059,8 @@ export class ScreenManager {
         this.renderPauseBlessings();
       }
     }
+    const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
+    this.syncTouchKeyHintStripping(isTouchOnly);
   }
 
   renderPauseBlessings() {
@@ -1081,6 +1182,97 @@ export class ScreenManager {
     }
   }
 
+  syncUiThemeUI(theme = 'day') {
+    const valid = theme === 'day' || theme === 'hybrid' || theme === 'night' ? theme : 'day';
+    const en = isEnglish();
+    document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.uiTheme === valid);
+    });
+    const titleSlot = document.getElementById('title-theme-logo');
+    const titleBtn = document.getElementById('btn-title-theme');
+    if (titleSlot) {
+      if (valid === 'day') {
+        titleSlot.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+      } else if (valid === 'hybrid') {
+        titleSlot.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor"/><path d="M15.2 9.2l2.3-1.2M15.8 12h2.7M15.2 14.8l2.3 1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+      } else {
+        titleSlot.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/><path d="M17.5 3.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z" fill="currentColor"/></svg>`;
+      }
+    }
+    if (titleBtn) {
+      const label =
+        valid === 'day'
+          ? en
+            ? 'Theme: Day (Solar Marble)'
+            : 'Tema: Día (Mármol Solar)'
+          : valid === 'hybrid'
+          ? en
+            ? 'Theme: Hybrid (Obsidian + Marble)'
+            : 'Tema: Híbrido (Obsidiana + Mármol)'
+          : en
+          ? 'Theme: Night (Obsidian & Gold)'
+          : 'Tema: Noche (Obsidiana y Oro)';
+      titleBtn.title = label;
+      titleBtn.setAttribute('aria-label', label);
+    }
+  }
+
+  syncTouchKeyHintStripping(isTouchOnly = false) {
+    const ids = [
+      'btn-pause-resume',
+      'btn-chest-swap',
+      'btn-chest-leave',
+      'btn-altar-leave',
+      'btn-forger-close',
+      'btn-prayer-close',
+      'btn-diff-close',
+      'btn-chronicles-close',
+      'btn-merchant-close',
+      'btn-pet-garden-close',
+      'btn-pet-tree-close',
+    ];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const cur = el.textContent || '';
+      if (/\[(Esc|E)\]/i.test(cur)) {
+        el.dataset.fullDesktopLabel = cur;
+      }
+      const full = el.dataset.fullDesktopLabel || cur;
+      if (isTouchOnly) {
+        el.textContent = full.replace(/\s*\[(Esc|E)\]\s*/gi, '').trim();
+      } else if (el.dataset.fullDesktopLabel) {
+        el.textContent = el.dataset.fullDesktopLabel;
+      }
+    }
+    const blessNote = document.querySelector('#modal-blessing .chest-drop-note');
+    if (blessNote) {
+      const en = isEnglish();
+      if (isTouchOnly) {
+        blessNote.textContent = en
+          ? 'Active for the entire run · Tap a Divine Blessing to claim it.'
+          : 'Activa durante toda la incursión · Toca una Bendición Divina para elegirla.';
+      } else {
+        blessNote.textContent = t('modals.blessingNote');
+      }
+    }
+  }
+
+  _syncSteleTabsUI() {
+    const tab = this.activeSteleTab || 'stats';
+    document.querySelectorAll('.stele-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.steleTab === tab);
+    });
+    const panes = {
+      stats: document.getElementById('lobby-tab-stats'),
+      skills: document.getElementById('lobby-tab-skills'),
+      lore: document.getElementById('lobby-tab-lore'),
+    };
+    for (const [k, el] of Object.entries(panes)) {
+      if (el) el.classList.toggle('hidden', k !== tab);
+    }
+  }
+
   syncShowFpsUI(show = false) {
     const btn = document.getElementById('pause-fps-toggle');
     if (!btn) return;
@@ -1092,9 +1284,8 @@ export class ScreenManager {
     document.querySelectorAll('.ctrl-mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.ctrlMode === mode);
     });
-    const lobbyHint = document.querySelector('.lobby-overview-hint');
-    if (lobbyHint) {
-      lobbyHint.innerHTML = isTouch ? t('lobby.overviewHintTouch') : t('lobby.overviewHintDesktop');
+    if (this.game?.syncInputModeBodyClasses) {
+      this.game.syncInputModeBodyClasses();
     }
   }
 
@@ -1121,12 +1312,15 @@ export class ScreenManager {
     document.getElementById('pause-sfx-val').textContent = `${sfxPct}%`;
     document.getElementById('pause-music-vol').value = musPct;
     document.getElementById('pause-music-val').textContent = `${musPct}%`;
+    this.syncUiThemeUI(this.game.uiTheme || s.uiTheme || 'day');
     this.syncLanguageUI(getLanguage());
     this.syncDifficultyUI(this.game.save.data.difficulty);
     this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
     this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
     this.syncShowFpsUI(Boolean(s.showFps));
     this.syncGamepadUI(Boolean(this.game.input?.gamepad?.connected), this.game.input?.gamepad?.id || '');
+    const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
+    this.syncTouchKeyHintStripping(isTouchOnly);
     if (!this._pauseSettingsOnly && this.game.state === GAME_STATES.PAUSED) {
       this.renderPauseBlessings();
     }
@@ -1935,6 +2129,7 @@ export class ScreenManager {
     const save = this.game.save;
     const isRoaming = this.game.lobbyPhase === 'roaming';
     const isCinematic = this.game.lobbyPhase === 'cinematic';
+    const hasFocus = Boolean(this.game.lobbyInspectedGodId || this.game.lobbyInspectedPetId);
 
     const essEl = document.getElementById('lobby-essence');
     if (essEl) essEl.textContent = `${save.data.essence}`;
@@ -1981,10 +2176,14 @@ export class ScreenManager {
         petPill.classList.add('hidden');
       }
     }
-    if (footer) footer.classList.toggle('hidden', isRoaming || isCinematic);
+    const hideOverviewFooter =
+      isRoaming ||
+      isCinematic ||
+      (this.game.lobbyInspectedGodId &&
+        (this.game.lobbyGodViewMode === 'dialogue' || this.game.lobbyGodViewMode === 'stele'));
+    if (footer) footer.classList.toggle('hidden', hideOverviewFooter);
 
     // Sync HUD visibility for roaming weapon dock / Prayer Statue comparison card / Cinematic announcements
-    // Hide the bottom gameplay dock during close-up God/Pet showcases and Lobby Modals for clean framing
     if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
       const showLobbyHud =
         this.game.state === GAME_STATES.LOBBY &&
@@ -1995,13 +2194,31 @@ export class ScreenManager {
       }
     }
 
-    // Keep 3D statue ready-to-buy auras & particles synced with live Essence (without breaking an active awakening cinematic!)
+    // Keep 3D statues & Ethereal/Olympian 3D Lobby signs synced cleanly!
     if (this.game.lobby && !this.game.awakenCinematic) {
       this.game.lobby.syncAllGods(save, isRoaming ? this.game.player.godId : null);
+      this.game.lobby.syncSignVisibility?.(this.game.lobbyPhase, hasFocus);
     }
 
-    // Build Panoramic Pantheon Roster Tabs (hidden garden Goddesses like Petalia stay secret until unlocked!)
+    // Bottom-Left Collapsible God Medallions Drawer (Propuesta C Modificada + Propuesta A Circular Orbs)
+    const drawerBtn = document.getElementById('btn-lobby-god-drawer');
+    const drawerLbl = document.getElementById('lobby-god-drawer-label');
     const tabsEl = document.getElementById('lobby-god-tabs');
+    const chipEl = document.getElementById('lobby-selected-chip');
+    const chipText = document.getElementById('lobby-selected-chip-text');
+    const chipLocked = document.getElementById('lobby-selected-chip-locked');
+
+    if (drawerBtn) {
+      drawerBtn.classList.toggle('open', Boolean(this.game.lobbyDrawerOpen));
+      drawerBtn.setAttribute('aria-expanded', String(Boolean(this.game.lobbyDrawerOpen)));
+    }
+    if (drawerLbl) {
+      drawerLbl.classList.toggle('hidden', Boolean(this.game.lobbyDrawerOpen));
+    }
+    if (tabsEl) {
+      tabsEl.classList.toggle('collapsed', !this.game.lobbyDrawerOpen);
+    }
+
     if (tabsEl && !isRoaming) {
       tabsEl.innerHTML = '';
       const lvPrefix = en ? 'L' : 'N';
@@ -2010,36 +2227,245 @@ export class ScreenManager {
         const spot = LOBBY_GOD_SPOTS[id];
         const prog = save.getGodProgress(id);
         const unlocked = save.isGodUnlocked(id);
-        // Secret Goddess (Petalia) stays hidden in the Pet Garden until unlocked — once awakened she joins the Pantheon roster!
+        // Secret Goddess (Petalia) stays hidden in the Pet Garden until unlocked!
         if (spot?.hiddenInGarden && !unlocked) continue;
         const isArmedTrial = !unlocked && this.game.lobbyTrialGodId === id;
         const canBuyNow = !unlocked && save.canUnlockGod(id);
+        const isSelected = id === this.game.lobbyInspectedGodId;
+
         const btn = document.createElement('button');
-        btn.className = `god-tab-btn ${id === this.game.lobbyInspectedGodId ? 'selected' : ''} ${unlocked ? '' : 'locked-god'} ${canBuyNow ? 'ready-to-buy' : ''}`;
+        btn.type = 'button';
+        btn.className = `god-orb-btn ${isSelected ? 'selected' : ''} ${unlocked ? '' : 'locked-god'} ${canBuyNow ? 'ready-to-buy' : ''}`;
+        btn.style.background = `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.42) 0%, ${god.accentColor} 58%, #161824 100%)`;
         btn.setAttribute('role', 'tab');
-        const badgeMark = prog.ascended ? '👑' : prog.weaponUpgraded ? '★' : '';
-        btn.innerHTML = `
-          <span class="god-tab-dot" style="background:${god.accentColor}"></span>
-          <span class="god-tab-name">${unlocked ? god.name : isArmedTrial ? `🎟️ ${god.name}` : canBuyNow ? `⚡ ${god.name}` : `🔒 ${god.name}`}</span>
-          ${unlocked && (prog.level > 1 || prog.weaponUpgraded || prog.ascended) ? `<span class="god-tab-lv">${lvPrefix}${prog.level}${badgeMark}</span>` : ''}
-        `;
+        btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        btn.setAttribute('aria-label', unlocked ? god.name : `${god.name} (${t('lobby.lockedBadge')})`);
+        btn.title = unlocked ? god.name : `${god.name} · ${t('lobby.lockedBadge')}`;
+
+        let badgeHtml = '';
+        if (!unlocked) {
+          if (isArmedTrial) badgeHtml = `<span class="god-orb-badge ready">🎟️</span>`;
+          else if (canBuyNow) badgeHtml = `<span class="god-orb-badge ready">⚡</span>`;
+          else badgeHtml = `<span class="god-orb-badge locked">🔒</span>`;
+        } else if (prog.ascended) {
+          badgeHtml = `<span class="god-orb-badge ready">👑</span>`;
+        } else if (prog.level > 1 || prog.weaponUpgraded) {
+          badgeHtml = `<span class="god-orb-badge">${lvPrefix}${prog.level}${prog.weaponUpgraded ? '★' : ''}</span>`;
+        }
+
+        btn.innerHTML = `<span class="god-orb-icon">${god.icon}</span>${badgeHtml}`;
         btn.addEventListener('click', () => {
           this.game.sound.playUiClick();
-          this.game.inspectLobbyGod(id);
+          this.game.inspectLobbyGod(id, 'quick');
         });
         tabsEl.appendChild(btn);
       }
     }
 
-    // Render or hide side God inspection/level-up panel
-    const panel = document.getElementById('lobby-god-panel');
-    if (!panel) return;
-    if (this.game.lobbyInspectedGodId && !isCinematic && this.game.state === GAME_STATES.LOBBY) {
-      this.renderLobbyGodPanel(this.game.lobbyInspectedGodId);
-      panel.classList.remove('hidden');
-    } else {
-      panel.classList.add('hidden');
+    // Show ONLY the single currently selected god's name chip above the bottom-left drawer!
+    if (chipEl) {
+      const selId = this.game.lobbyInspectedGodId;
+      if (!isRoaming && selId && GODS_DATA[selId]) {
+        const g = GODS_DATA[selId];
+        const unlocked = save.isGodUnlocked(selId);
+        if (chipText) chipText.textContent = `${g.icon} ${g.name}`;
+        if (chipLocked) chipLocked.classList.toggle('hidden', unlocked);
+        chipEl.classList.remove('hidden');
+      } else {
+        chipEl.classList.add('hidden');
+      }
     }
+
+    // Exclusive View-Mode Dispatch: Quick Card ('quick') vs Tabbed Stele ('stele') vs Bottom Dialogue Band ('dialogue')
+    const quickCard = document.getElementById('lobby-god-quick-card');
+    const stelePanel = document.getElementById('lobby-god-panel');
+    const dialogueBand = document.getElementById('lobby-dialogue-band');
+
+    const activeGodId = this.game.lobbyInspectedGodId;
+    const mode = this.game.lobbyGodViewMode || 'none';
+    const canShowGodUI = Boolean(activeGodId && !isCinematic && this.game.state === GAME_STATES.LOBBY);
+
+    if (quickCard) {
+      const showQuick = canShowGodUI && mode === 'quick';
+      if (showQuick) this.renderLobbyGodQuickCard(activeGodId);
+      quickCard.classList.toggle('hidden', !showQuick);
+    }
+    if (stelePanel) {
+      const showStele = canShowGodUI && mode === 'stele';
+      if (showStele) this.renderLobbyGodPanel(activeGodId);
+      stelePanel.classList.toggle('hidden', !showStele);
+    }
+    if (dialogueBand) {
+      const showDlg = canShowGodUI && mode === 'dialogue';
+      if (showDlg) this.renderLobbyDialogueBand(activeGodId);
+      dialogueBand.classList.toggle('hidden', !showDlg);
+    }
+  }
+
+  renderLobbyGodQuickCard(godId) {
+    const en = isEnglish();
+    const save = this.game.save;
+    const isUnlocked = save.isGodUnlocked(godId);
+    const unlockSt = save.getGodUnlockStatus(godId);
+    const prog = save.getGodProgress(godId);
+    const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
+    const lGod = locGod(godId) || cfg;
+    const isRoaming = this.game.lobbyPhase === 'roaming';
+    const isCurrentActive = isRoaming && this.game.player.godId === godId;
+    const isArmedTrial = !isUnlocked && this.game.lobbyTrialGodId === godId;
+
+    const avatarEl = document.getElementById('lqc-avatar');
+    const nameEl = document.getElementById('lqc-name');
+    const badgeEl = document.getElementById('lqc-status-badge');
+    const roleEl = document.getElementById('lqc-role');
+    const lockedBanner = document.getElementById('lqc-locked-banner');
+    const lockedTitle = document.getElementById('lqc-locked-title');
+    const lockedReq = document.getElementById('lqc-locked-req');
+    const btnChoose = document.getElementById('btn-lqc-choose');
+    const btnTrial = document.getElementById('btn-lqc-trial');
+    const btnSheet = document.getElementById('btn-lqc-sheet');
+
+    if (avatarEl) {
+      avatarEl.textContent = cfg.icon;
+      avatarEl.style.background = `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45) 0%, ${cfg.accentColor} 65%, #161824 100%)`;
+    }
+    if (nameEl) nameEl.textContent = cfg.name;
+    if (roleEl) roleEl.textContent = lGod.role;
+    if (btnSheet) btnSheet.textContent = t('lobby.quickViewSheet');
+
+    if (badgeEl) {
+      if (!isUnlocked) {
+        badgeEl.textContent = t('lobby.lockedBadge');
+        badgeEl.className = 'lqc-status-badge locked';
+      } else {
+        badgeEl.textContent = prog.ascended ? 'NV 5 👑' : `${t('common.lvUpper')} ${prog.level}`;
+        badgeEl.className = 'lqc-status-badge';
+      }
+    }
+
+    if (!isUnlocked) {
+      if (lockedBanner) lockedBanner.classList.remove('hidden');
+      if (lockedTitle) {
+        lockedTitle.textContent = unlockSt.taskMet
+          ? `✨ ${en ? 'READY TO AWAKEN' : 'LISTO PARA DESPERTAR'} · ◈ ${unlockSt.cost}`
+          : `${t('lobby.lockedBannerTitle')} · ◈ ${unlockSt.cost}`;
+      }
+      if (lockedReq) {
+        const firstPending = unlockSt.steps?.find((s) => !s.done) || unlockSt.steps?.[0];
+        lockedReq.textContent = firstPending
+          ? firstPending.label
+          : en
+          ? `Awaken statue for ◈ ${unlockSt.cost} Divine Essence.`
+          : `Despierta su estatua con ◈ ${unlockSt.cost} de Esencia Divina.`;
+      }
+
+      const runes = save.getTrialRunes();
+      if (unlockSt.canPurchase) {
+        if (btnChoose) {
+          btnChoose.classList.remove('hidden');
+          btnChoose.disabled = false;
+          btnChoose.textContent = en ? `⚡ Awaken · ◈ ${unlockSt.cost}` : `⚡ Despertar · ◈ ${unlockSt.cost}`;
+        }
+        if (btnTrial) btnTrial.classList.add('hidden');
+      } else if (isArmedTrial || runes > 0) {
+        if (btnChoose) btnChoose.classList.add('hidden');
+        if (btnTrial) {
+          btnTrial.classList.remove('hidden');
+          btnTrial.disabled = false;
+          btnTrial.textContent = isArmedTrial
+            ? en
+              ? '⚔ Continue Trial'
+              : '⚔ Seguir Prueba'
+            : en
+            ? `🎟️ Try Rune (${runes})`
+            : `🎟️ Probar Runa (${runes})`;
+        }
+      } else {
+        if (btnChoose) btnChoose.classList.add('hidden');
+        if (btnTrial) btnTrial.classList.add('hidden');
+      }
+    } else {
+      if (lockedBanner) lockedBanner.classList.add('hidden');
+      if (btnTrial) btnTrial.classList.add('hidden');
+      if (btnChoose) {
+        btnChoose.classList.remove('hidden');
+        btnChoose.disabled = false;
+        btnChoose.textContent = isCurrentActive
+          ? en
+            ? '✓ Continue'
+            : '✓ Continuar'
+          : t('lobby.quickChoose');
+      }
+    }
+  }
+
+  renderLobbyDialogueBand(godId) {
+    const en = isEnglish();
+    const save = this.game.save;
+    const isUnlocked = save.isGodUnlocked(godId);
+    const prog = save.getGodProgress(godId);
+    const cfg = getGodStatsAtLevel(godId, prog.level, prog.ascended);
+    const lGod = locGod(godId) || cfg;
+    const isRoaming = this.game.lobbyPhase === 'roaming';
+    const speakerGodId = isRoaming ? this.game.player.godId : null;
+    const speakerCfg = speakerGodId && GODS_DATA[speakerGodId] ? GODS_DATA[speakerGodId] : null;
+
+    const lore = getGodLoreInteraction(speakerGodId, godId, {
+      isRoaming,
+      isAscended: prog.ascended,
+      isTargetUnlocked: isUnlocked,
+      lineIndex: this.game.lobbyGodDialogueIndex || 0,
+    });
+
+    const targetAvatar = document.getElementById('ldlg-target-avatar');
+    const targetName = document.getElementById('ldlg-target-name');
+    const targetRole = document.getElementById('ldlg-target-role');
+    const lineEl = document.getElementById('ldlg-line');
+    const replyRow = document.getElementById('ldlg-reply-row');
+    const speakerNameEl = document.getElementById('ldlg-speaker-name');
+    const replyEl = document.getElementById('ldlg-reply');
+    const speakerAvatar = document.getElementById('ldlg-speaker-avatar');
+    const counterEl = document.getElementById('ldlg-counter');
+    const nextLbl = document.getElementById('ldlg-next-label');
+    const btnNext = document.getElementById('btn-ldlg-next');
+    const btnSheet = document.getElementById('btn-ldlg-sheet');
+
+    if (targetAvatar) {
+      targetAvatar.textContent = cfg.icon;
+      targetAvatar.style.background = `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45) 0%, ${cfg.accentColor} 65%, #161824 100%)`;
+    }
+    if (targetName) targetName.textContent = cfg.name;
+    if (targetRole) targetRole.textContent = `· ${lGod.role}`;
+    if (lineEl) {
+      lineEl.textContent =
+        lore?.line || (LOBBY_GOD_SPOTS[godId] ? `«${locGodQuote(godId, LOBBY_GOD_SPOTS[godId].quote)}»` : '');
+    }
+
+    if (replyRow) {
+      if (lore?.reply) {
+        replyRow.classList.remove('hidden');
+        if (speakerNameEl) speakerNameEl.textContent = lore.speakerName || speakerCfg?.name || '';
+        if (replyEl) replyEl.textContent = lore.reply;
+        if (speakerAvatar && speakerCfg) {
+          speakerAvatar.textContent = speakerCfg.icon;
+          speakerAvatar.style.background = `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45) 0%, ${speakerCfg.accentColor} 65%, #161824 100%)`;
+        }
+      } else {
+        replyRow.classList.add('hidden');
+      }
+    }
+
+    const total = Math.max(1, lore?.totalLines || 1);
+    const idx = (lore?.lineIndex || 0) + 1;
+    if (counterEl) {
+      counterEl.textContent = t('lobby.dialogueCounter', { cur: idx, tot: total });
+    }
+    if (nextLbl) {
+      nextLbl.textContent = total > 1 ? t('lobby.nextDialogue') : en ? '✨ Greet' : '✨ Saludar';
+    }
+    if (btnNext) btnNext.classList.toggle('hidden', total <= 1);
+    // Keep Ver Ficha cleanly accessible as an optional secondary button
+    if (btnSheet) btnSheet.textContent = t('lobby.quickViewSheet');
   }
 
   renderLobbyGodPanel(godId) {
@@ -2056,6 +2482,31 @@ export class ScreenManager {
     const isRoaming = this.game.lobbyPhase === 'roaming';
     const isCurrentActive = isRoaming && this.game.player.godId === godId;
 
+    const steleAvatar = document.getElementById('lobby-stele-avatar');
+    if (steleAvatar) {
+      steleAvatar.textContent = cfg.icon;
+      steleAvatar.style.background = `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45) 0%, ${cfg.accentColor} 65%, #161824 100%)`;
+    }
+    const steleTalkBtn = document.getElementById('btn-lobby-stele-talk');
+    if (steleTalkBtn) {
+      steleTalkBtn.classList.toggle('hidden', !isUnlocked || isCurrentActive);
+      steleTalkBtn.textContent = t('lobby.talkBtn');
+    }
+
+    // Show 3-tab switcher when unlocked; hide tabs & panes cleanly when locked so requirements take focus!
+    const steleTabs = document.getElementById('lobby-stele-tabs');
+    const tabStats = document.getElementById('lobby-tab-stats');
+    const tabSkills = document.getElementById('lobby-tab-skills');
+    const tabLore = document.getElementById('lobby-tab-lore');
+    if (steleTabs) steleTabs.classList.toggle('hidden', !isUnlocked);
+    if (!isUnlocked) {
+      if (tabStats) tabStats.classList.add('hidden');
+      if (tabSkills) tabSkills.classList.add('hidden');
+      if (tabLore) tabLore.classList.add('hidden');
+    } else {
+      this._syncSteleTabsUI();
+    }
+
     document.getElementById('lobby-panel-eyebrow').textContent = isCurrentActive
       ? t('lobby.panelYourGod')
       : !isUnlocked
@@ -2071,7 +2522,7 @@ export class ScreenManager {
       : t('sanctuary.lockedRole', { role: lGod.role, cost: unlockSt.cost });
     document.getElementById('lobby-god-quote').textContent = spot ? `«${locGodQuote(godId, spot.quote)}»` : '';
 
-    // Interactive Pantheon Lore & God-to-God Conversation Box (shown when unlocked!)
+    // Interactive Pantheon Lore & God-to-God Conversation Box (inside Tab 3: Crónica)
     const loreBox = document.getElementById('lobby-god-lore-box');
     const loreTag = document.getElementById('lobby-god-lore-tag');
     const loreLine = document.getElementById('lobby-god-lore-line');
@@ -2140,7 +2591,7 @@ export class ScreenManager {
       )
       .join('');
 
-    // Kit lines
+    // Kit lines (Tab 2: Habilidades)
     const manaTag = starterW.manaCost === 0 ? t('common.free') : `${starterW.manaCost} ✦`;
     const intervalTag = `${(1 / Math.max(0.1, starterW.fireRate)).toFixed(2)}s`;
     document.getElementById('lobby-kit-weapon-name').textContent = `${starterW.name} (${manaTag} · ${intervalTag})`;
@@ -2335,6 +2786,10 @@ export class ScreenManager {
   openLobbyModal(kind, focusPetId = null) {
     this.activeLobbyModal = kind;
     this.game.lobbyInspectedGodId = null;
+    this.game.lobbyGodViewMode = 'none';
+    document.getElementById('lobby-god-quick-card')?.classList.add('hidden');
+    document.getElementById('lobby-god-panel')?.classList.add('hidden');
+    document.getElementById('lobby-dialogue-band')?.classList.add('hidden');
     if (this.game.lobby) this.game.lobby.focusedGodId = null;
     if (kind === 'pet_garden' && focusPetId && PETS_DATA[focusPetId]) {
       this.selectedPetTabId = focusPetId;
