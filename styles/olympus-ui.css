@@ -1870,24 +1870,140 @@ body.ol-theme-day .ability-dock.ready .ability-state {
   text-shadow: none !important;
 }
 .modal-card .chest-eyebrow {
-  color: #b4690e !important;
+  color: #a65c08 !important;
   letter-spacing: 0.14em;
+  font-weight: 900;
 }
 body.ol-theme-night .modal-card .chest-eyebrow {
   color: #f6cf6b !important;
+}
+
+/* ==================== GLOBAL HIGH-CONTRAST TEXT AUDIT FOR ALL MODALS (DAY / HYBRID / NIGHT) ==================== */
+.modal-card p,
+.modal-card li,
+.modal-card label,
+.modal-card .store-product-desc,
+.modal-card .store-daily-info p,
+.modal-card .store-inbox-info p,
+.modal-card .store-inbox-empty,
+.modal-card .forger-track-desc,
+.modal-card .forger-next-desc,
+.modal-card .pet-ability-desc,
+.modal-card .pet-tree-desc,
+.modal-card .pet-tree-card-desc,
+.modal-card .codex-detail-desc,
+.modal-card .codex-stat-label,
+.modal-card .codex-detail-special,
+.modal-card .codex-weapon-card,
+.modal-card .blessing-desc,
+.modal-card .altar-opt-desc,
+.modal-card .chronicle-desc,
+.modal-card .diff-card-desc,
+.modal-card .diff-sec-label,
+.modal-card .diff-caption,
+.modal-card .prayer-locked-text,
+.modal-card .prayer-odds-head,
+.modal-card .prayer-odd-label,
+.modal-card .prayer-odds-box p,
+.modal-card .prayer-locked-box p,
+.modal-card .pause-blessing-detail-desc,
+.modal-card .endgame-unlock-banner,
+.modal-card .ad-sim-reward-text {
+  color: var(--ol-stele-text) !important;
+}
+.modal-card strong,
+.modal-card h4,
+.modal-card .store-daily-info strong,
+.modal-card .store-inbox-info strong,
+.modal-card .account-profile-card strong,
+.modal-card .blessing-card strong,
+.modal-card .blessing-card-name,
+.modal-card .altar-option-card strong,
+.modal-card .forger-track-card strong,
+.modal-card .pet-garden-detail strong,
+.modal-card .pet-stat-val,
+.modal-card .pet-tree-card strong,
+.modal-card .prayer-odd-pct,
+.modal-card .prayer-level-pill,
+.modal-card .codex-card-name,
+.modal-card .codex-detail-name,
+.modal-card .codex-stat-v,
+.modal-card .codex-cat-banner strong,
+.modal-card .codex-summary-pill,
+.modal-card .pause-blessing-chip,
+.modal-card .pause-blessing-detail-name,
+.modal-card .chronicle-title,
+.modal-card .endgame-meta-pill,
+.modal-card .weapon-compare-card .wc-name {
+  color: var(--ol-stele-title) !important;
 }
 .modal-card .chest-drop-note,
 .modal-card .endgame-subtitle,
 .modal-card .account-subline,
 .modal-card .account-hint,
+.modal-card .account-sync-time,
+.modal-card .account-id-row,
 .modal-card .store-promo-sub,
 .modal-card .store-billing-note,
-.modal-card .ad-sim-footnote {
+.modal-card .store-product-sub,
+.modal-card .pet-stat-lbl,
+.modal-card .ad-sim-footnote,
+.modal-card .ol-setting-sub,
+.modal-card .store-card-subtag,
+.modal-card .store-ess-tier-lbl,
+.modal-card .store-god-role {
   color: var(--ol-stele-muted) !important;
+}
+.modal-card .altar-warn-note {
+  color: var(--ol-stele-locked-fg) !important;
+}
+.modal-card .codex-weapon-card {
+  background: var(--ol-stele-inner) !important;
+  border-color: var(--ol-stele-trim) !important;
+}
+.modal-card .pause-blessing-chip {
+  background: var(--ol-stele-tab-bg) !important;
+  border-color: var(--ol-stele-tab-border) !important;
+}
+.modal-card .codex-god-tag,
+.modal-card .codex-corner-badge {
+  color: #9a5207 !important;
+}
+body.ol-theme-night .modal-card .codex-god-tag,
+body.ol-theme-night .modal-card .codex-corner-badge {
+  color: #ffd15c !important;
+}
+.modal-card code,
+.modal-card #account-player-id {
+  background: var(--ol-stele-tab-bg) !important;
+  color: var(--ol-stele-title) !important;
+  border: 1px solid var(--ol-stele-tab-border);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+.modal-card .conn-pill.online {
+  background: rgba(22, 163, 74, 0.16) !important;
+  color: #14532d !important;
+  border: 1.5px solid #16a34a !important;
+}
+body.ol-theme-night .modal-card .conn-pill.online {
+  background: rgba(34, 197, 94, 0.2) !important;
+  color: #86efac !important;
+  border-color: #22c55e !important;
+}
+.modal-card .conn-pill.offline {
+  background: rgba(185, 28, 28, 0.14) !important;
+  color: #991b1b !important;
+  border: 1.5px solid rgba(185, 28, 28, 0.45) !important;
+}
+body.ol-theme-night .modal-card .conn-pill.offline {
+  color: #fca5a5 !important;
 }
 .modal-card .btn-ghost,
 .modal-card .btn-secondary,
-.modal-card .codex-close-btn {
+.modal-card .codex-close-btn,
+.touch-ed-toolbar .btn-ghost {
   background: var(--ol-stele-btn-bg) !important;
   color: var(--ol-stele-btn-fg) !important;
   border: 1.5px solid var(--ol-stele-btn-border) !important;
@@ -1895,19 +2011,244 @@ body.ol-theme-night .modal-card .chest-eyebrow {
 }
 .modal-card .btn-ghost:hover:not(:disabled),
 .modal-card .btn-secondary:hover:not(:disabled),
-.modal-card .codex-close-btn:hover {
+.modal-card .codex-close-btn:hover,
+.touch-ed-toolbar .btn-ghost:hover {
   filter: brightness(1.06);
 }
+.modal-card .store-offline-banner {
+  background: rgba(217, 119, 6, 0.14) !important;
+  color: var(--ol-stele-title) !important;
+  border: 1.5px solid rgba(217, 119, 6, 0.5) !important;
+}
+.modal-card .store-toast.success {
+  background: rgba(22, 163, 74, 0.16) !important;
+  color: #14532d !important;
+  border: 1.5px solid #16a34a !important;
+}
+body.ol-theme-night .modal-card .store-toast.success {
+  color: #86efac !important;
+}
+.modal-card .store-toast.error {
+  background: rgba(220, 38, 38, 0.15) !important;
+  color: #991b1b !important;
+  border: 1.5px solid #dc2626 !important;
+}
+body.ol-theme-night .modal-card .store-toast.error {
+  color: #fca5a5 !important;
+}
 
-/* Pause / Settings Modal + 3-Theme SVG Logo Switcher */
+/* ==================== GAMEPAD GOLDEN FOCUS HALO (2D SPATIAL UI NAVIGATION) ==================== */
+.gp-focused {
+  outline: 3px solid #f7c748 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(247, 199, 72, 0.32), 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+  position: relative;
+  z-index: 6;
+  animation: olGpFocusPulse 1.35s ease-in-out infinite;
+}
+@keyframes olGpFocusPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(247, 199, 72, 0.28), 0 6px 16px rgba(0, 0, 0, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(247, 199, 72, 0.5), 0 8px 22px rgba(247, 199, 72, 0.34);
+  }
+}
+
+/* ==================== PROPUESTA A · SETTINGS / PAUSE 4-TAB OLYMPIAN SANCTUM ==================== */
 .pause-modal {
   padding: 0 !important;
   overflow: hidden !important;
+  width: min(620px, 94vw) !important;
+  max-height: 92dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
-.pause-modal h2 {
-  margin: 12px 18px 8px !important;
+.ol-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 8px;
 }
-.pause-modal .pause-controls,
+.ol-modal-head-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left !important;
+  gap: 2px;
+}
+.ol-modal-head-titles h2 {
+  margin: 0 !important;
+  font-size: 1.32rem !important;
+  line-height: 1.1;
+  text-align: left !important;
+}
+.ol-modal-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ol-gp-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ol-stele-muted);
+}
+
+.ol-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 18px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ol-tab-bar::-webkit-scrollbar {
+  display: none;
+}
+.pause-tab-btn,
+.account-tab-btn {
+  flex: 1;
+  min-width: fit-content;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ol-stele-tab-bg);
+  color: var(--ol-stele-tab-fg);
+  border: 1.5px solid var(--ol-stele-tab-border);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.pause-tab-btn.active,
+.account-tab-btn.active {
+  background: var(--ol-stele-tab-active-bg);
+  color: var(--ol-stele-tab-active-fg);
+  border-color: var(--ol-stele-border);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+.pause-tab-body {
+  padding: 0 18px 10px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.pause-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ol-setting-card {
+  background: var(--ol-stele-inner);
+  border: 1.5px solid var(--ol-stele-trim);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ol-stele-text);
+}
+.ol-setting-card-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ol-setting-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left !important;
+  gap: 2px;
+  min-width: 0;
+}
+.ol-setting-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ol-setting-label {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--ol-stele-title);
+}
+.ol-setting-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ol-stele-muted);
+}
+.ol-slider-val {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: var(--ol-stele-title);
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ol-range-input {
+  width: 100%;
+  accent-color: #c7831a;
+  cursor: pointer;
+  height: 22px;
+}
+.ol-inline-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ol-touch-custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.ol-touch-custom-actions .btn-primary {
+  flex: 1;
+  min-width: 190px;
+}
+
+.ol-seg-2 {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.ol-seg-3 {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.ol-seg-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ol-gamepad-map-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ol-gamepad-map-grid > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: var(--ol-stele-tab-bg);
+  border: 1px solid var(--ol-stele-tab-border);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--ol-stele-title);
+  white-space: nowrap;
+}
+
 .pause-modal .pause-blessings-section,
 .pause-modal .pause-trial-note,
 .pause-modal .pause-actions {
@@ -1915,45 +2256,43 @@ body.ol-theme-night .modal-card .chest-eyebrow {
   margin-right: 18px;
 }
 .pause-modal .pause-actions {
-  margin-bottom: 16px;
-}
-
-.pause-modal .setting-row {
-  background: var(--ol-stele-inner);
-  border: 1.5px solid var(--ol-stele-trim);
-  border-radius: 11px;
-  padding: 7px 11px;
-  color: var(--ol-stele-text);
-  font-weight: 700;
+  margin-top: 4px;
+  margin-bottom: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ol-stele-tab-border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .pause-modal .difficulty-toggle {
   background: var(--ol-stele-tab-bg) !important;
   border: 1.5px solid var(--ol-stele-tab-border) !important;
   border-radius: 10px !important;
-  padding: 3px !important;
+  padding: 4px !important;
 }
 .pause-modal .pause-diff-readonly {
   background: var(--ol-stele-tab-bg) !important;
   color: var(--ol-stele-title) !important;
   border: 1.5px solid var(--ol-stele-tab-border) !important;
   font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
 }
 
-.theme-toggle {
-  display: inline-flex;
-  gap: 4px;
-}
 .theme-mode-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 8px;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 8px;
   border-radius: 8px;
   background: var(--ol-stele-inner);
   color: var(--ol-stele-text);
   border: 1.5px solid var(--ol-stele-tab-border);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -1975,6 +2314,9 @@ body.ol-theme-night .modal-card .chest-eyebrow {
   background: var(--ol-stele-inner) !important;
   color: var(--ol-stele-text) !important;
   border: 1.5px solid var(--ol-stele-tab-border) !important;
+  border-radius: 8px !important;
+  padding: 7px 8px !important;
+  font-weight: 800 !important;
 }
 .pause-modal .lang-btn.active,
 .pause-modal .gfx-mode-btn.active,
@@ -1991,7 +2333,7 @@ body.ol-theme-night .modal-card .chest-eyebrow {
   background: rgba(21, 128, 61, 0.16);
   color: var(--ol-stele-ok-fg);
   border: 1px solid rgba(21, 128, 61, 0.45);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 900;
 }
 
@@ -1999,10 +2341,617 @@ body.ol-theme-night .modal-card .chest-eyebrow {
   background: var(--ol-stele-tab-bg) !important;
   color: var(--ol-stele-muted) !important;
   border: 1.5px solid var(--ol-stele-tab-border) !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
 }
 .gamepad-status-pill.connected {
+  background: rgba(21, 128, 61, 0.16) !important;
   color: var(--ol-stele-ok-fg) !important;
   border-color: var(--ol-stele-ok-fg) !important;
+}
+
+/* ==================== PROPUESTA A · TIENDA DIVINA (HEROIC RELIC SHOWCASE) ==================== */
+.store-modal {
+  padding: 0 !important;
+  overflow: hidden !important;
+  width: min(860px, 95vw) !important;
+  max-height: 92dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.store-modal .store-header {
+  padding: 12px 18px 8px;
+  margin-bottom: 0 !important;
+}
+.store-modal .store-offline-banner,
+.store-modal .store-toast,
+.store-modal .store-daily-chest,
+.store-modal .store-tabs,
+.store-modal .store-products-grid,
+.store-modal .store-inbox-view,
+.store-modal .store-footer {
+  margin-left: 18px;
+  margin-right: 18px;
+}
+.store-modal .store-footer {
+  margin-top: auto;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--ol-stele-tab-border);
+}
+.store-showcase-glow {
+  position: relative;
+  overflow: hidden;
+}
+.store-showcase-glow::before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background: radial-gradient(circle at 46% 42%, rgba(255, 214, 102, 0.34) 0%, rgba(255, 214, 102, 0) 68%);
+  pointer-events: none;
+}
+
+.store-modal .store-daily-chest {
+  background: var(--ol-stele-inner) !important;
+  border: 2px solid var(--ol-stele-trim) !important;
+  border-radius: 15px !important;
+  padding: 10px 14px !important;
+  margin-bottom: 10px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.store-daily-svg-wrap {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.store-chest-svg {
+  width: 56px;
+  height: 56px;
+}
+.store-daily-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.store-daily-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.store-daily-head-row strong {
+  font-family: var(--font-mythic);
+  font-size: 0.96rem;
+  color: var(--ol-stele-title) !important;
+}
+.store-daily-amt-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0ea5e9, #0369a1);
+  color: #ffffff !important;
+  font-size: 0.72rem;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+
+.store-modal .store-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px !important;
+}
+.store-modal .store-products-grid {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 2px 2px 10px;
+}
+.store-modal .store-products-grid.tab-featured {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.store-modal .store-products-grid.tab-essence {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.store-modal .store-products-grid.tab-gods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.store-featured-card {
+  padding: 13px !important;
+  border-radius: 15px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.store-card-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.store-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1.5px solid #241407;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+}
+.store-ribbon.ribbon-gold {
+  background: linear-gradient(180deg, #ffe071, #e59e1c);
+  color: #211203 !important;
+}
+.store-ribbon.ribbon-crimson {
+  background: linear-gradient(180deg, #ff798e, #dc2626);
+  color: #ffffff !important;
+}
+.store-ribbon.ribbon-cyan {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #ffffff !important;
+}
+
+.store-relic-vitrine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--ol-stele-tab-bg);
+  border: 1px solid var(--ol-stele-tab-border);
+}
+.store-hero-svg {
+  width: 82px;
+  height: 68px;
+  flex-shrink: 0;
+}
+.store-vitrine-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.store-vitrine-copy h3 {
+  margin: 0 !important;
+  font-size: 1rem !important;
+  line-height: 1.15;
+}
+.store-vitrine-copy .store-product-desc {
+  margin: 0 !important;
+  font-size: 0.74rem !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+}
+
+.store-loot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.store-loot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: var(--ol-stele-tab-bg);
+  color: var(--ol-stele-title) !important;
+  border: 1px solid var(--ol-stele-tab-border);
+}
+.store-loot-chip.essence {
+  border-color: #0284c7;
+  background: rgba(14, 165, 233, 0.14);
+}
+
+/* Essence 4-Column Showcase Cards */
+.store-essence-card {
+  padding: 11px 10px !important;
+  border-radius: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  text-align: center !important;
+  gap: 7px !important;
+}
+.store-essence-card.best-value {
+  box-shadow: inset 0 0 0 2px #e59e1c, 0 4px 14px rgba(229, 158, 28, 0.25) !important;
+}
+.store-ess-head {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.store-ess-vitrine {
+  width: 100%;
+  padding: 8px 4px;
+  border-radius: 11px;
+  background: var(--ol-stele-tab-bg);
+  border: 1px solid var(--ol-stele-tab-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.store-ess-svg {
+  width: 68px;
+  height: 58px;
+}
+.store-ess-amount {
+  font-family: var(--font-mythic);
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--ol-stele-title) !important;
+  line-height: 1.1;
+}
+.store-ess-name {
+  margin: 0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 800 !important;
+  color: var(--ol-stele-muted) !important;
+}
+
+/* Gods Direct Unlock Elemental Cards */
+.store-god-card {
+  padding: 11px 12px !important;
+  border-radius: 14px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.store-god-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.store-god-emblem {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+  background: color-mix(in srgb, var(--god-accent, #d99a26) 18%, transparent);
+  border: 2px solid var(--god-accent, #d99a26);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--god-accent, #d99a26) 24%, transparent);
+}
+.store-god-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.store-god-head-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.store-god-head-row h3 {
+  margin: 0 !important;
+  font-size: 0.92rem !important;
+}
+.store-god-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  background: color-mix(in srgb, var(--god-accent, #d99a26) 16%, transparent);
+  color: var(--ol-stele-title) !important;
+  border: 1px solid var(--god-accent, #d99a26);
+}
+.store-god-role {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.store-god-save {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #b45309 !important;
+}
+body.ol-theme-night .store-god-save {
+  color: #fcd34d !important;
+}
+.store-god-buy-btn {
+  flex-shrink: 0;
+  min-width: 96px;
+  padding: 8px 12px !important;
+  font-size: 0.78rem !important;
+}
+
+.store-owned-btn {
+  background: linear-gradient(180deg, #e7f6ea, #cfead6) !important;
+  color: #14532d !important;
+  border: 1.5px solid #16a34a !important;
+  box-shadow: none !important;
+  font-weight: 900 !important;
+  opacity: 1 !important;
+}
+body.ol-theme-night .store-owned-btn {
+  background: rgba(22, 101, 52, 0.45) !important;
+  color: #86efac !important;
+  border-color: #22c55e !important;
+}
+
+.store-modal .store-inbox-view {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 10px;
+}
+.store-modal .store-inbox-row {
+  background: var(--ol-stele-tab-bg) !important;
+  border: 1px solid var(--ol-stele-tab-border) !important;
+  border-radius: 11px;
+}
+.store-modal .store-inbox-tags {
+  color: #0369a1 !important;
+  font-weight: 900;
+}
+body.ol-theme-night .store-modal .store-inbox-tags {
+  color: #7dd3fc !important;
+}
+
+/* ==================== PROPUESTA A · PASAPORTE DEL OLIMPO (3-TAB ACCOUNT MODAL) ==================== */
+.account-modal {
+  padding: 0 !important;
+  overflow: hidden !important;
+  width: min(680px, 95vw) !important;
+  max-height: 92dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.account-modal .store-header {
+  padding: 12px 18px 8px;
+  margin-bottom: 0 !important;
+}
+.account-modal .store-toast,
+.account-modal .store-footer {
+  margin-left: 18px;
+  margin-right: 18px;
+}
+.account-modal .store-footer {
+  margin-top: auto;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--ol-stele-tab-border);
+}
+.account-tab-body {
+  padding: 0 18px 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.account-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-modal .account-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #ffd666, #b87414) !important;
+  border: 2px solid #241407 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  flex-shrink: 0;
+}
+.account-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-status-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+.account-status-badge.linked {
+  background: rgba(22, 163, 74, 0.16);
+  color: #14532d;
+  border: 1px solid #16a34a;
+}
+body.ol-theme-night .account-status-badge.linked {
+  color: #86efac;
+}
+.account-status-badge.guest {
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+  border: 1px solid #d97706;
+}
+body.ol-theme-night .account-status-badge.guest {
+  color: #fde68a;
+}
+.account-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.account-stat-chip {
+  background: var(--ol-stele-inner);
+  border: 1.5px solid var(--ol-stele-trim);
+  border-radius: 12px;
+  padding: 9px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.acc-stat-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--ol-stele-muted);
+}
+.account-stat-chip strong {
+  font-family: var(--font-mythic);
+  font-size: 0.94rem;
+  color: var(--ol-stele-title) !important;
+}
+.account-stat-chip strong.active-pass {
+  color: var(--ol-stele-ok-fg) !important;
+}
+
+/* ==================== CUSTOMIZABLE TOUCH CONTROLS & DRAG-AND-RESIZE EDITOR ==================== */
+#touch-aim-zone,
+#touch-btn-ability,
+#touch-btn-swap,
+#touch-btn-interact {
+  transform: translate3d(var(--tc-dx, 0px), var(--tc-dy, 0px), 0) scale(var(--tc-scale, 1)) !important;
+  transform-origin: center center;
+}
+
+.touch-hud-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(9, 13, 24, 0.72);
+  backdrop-filter: blur(4px);
+  touch-action: none;
+  user-select: none;
+}
+.touch-ed-toolbar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 24px));
+  border-radius: 16px;
+  overflow: hidden;
+  z-index: 10;
+}
+.touch-ed-bar-inner {
+  padding: 10px 14px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.touch-ed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.touch-ed-head strong {
+  font-family: var(--font-mythic);
+  font-size: 0.96rem;
+  color: var(--ol-stele-title);
+}
+.touch-ed-hint {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ol-stele-muted);
+}
+.touch-ed-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.touch-ed-slider-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ol-stele-title);
+}
+.touch-ed-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.touch-ed-left-anchor {
+  position: absolute;
+  left: calc(56px + env(safe-area-inset-left, 0px));
+  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+}
+.touch-ed-move {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.touch-ed-move .stick-base.move {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  margin: 0 !important;
+  opacity: 0.95 !important;
+  pointer-events: none;
+}
+.touch-ed-node-tag {
+  position: absolute;
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 20, 36, 0.88);
+  color: #ffe8a3;
+  border: 1px solid #f2c14e;
+  font-size: 0.66rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.touch-ed-right-cluster {
+  pointer-events: none !important;
+}
+.touch-ed-node {
+  pointer-events: auto !important;
+  cursor: grab;
+  touch-action: none;
+}
+.touch-ed-node:active {
+  cursor: grabbing;
+}
+.touch-ed-node.selected {
+  outline: 3px dashed #ffd866 !important;
+  outline-offset: 4px;
+  box-shadow: 0 0 22px rgba(255, 216, 102, 0.58) !important;
+}
+.touch-ed-node.touch-ed-move,
+.touch-ed-node.touch-stick-zone.right,
+.touch-ed-node.touch-ability-zone,
+.touch-ed-node.touch-swap {
+  border-radius: 50% !important;
+}
+.touch-ed-right-cluster .touch-btn.touch-interact {
+  display: inline-flex !important;
 }
 
 /* Inner cards inside Store, Account, Forger, Prayer, Pet Garden, Codex, Chest, Blessing, Endgame */
@@ -2056,6 +3005,11 @@ body.ol-theme-night .modal-card .chest-eyebrow {
   color: var(--ol-stele-text) !important;
   border: 1.5px solid var(--ol-stele-btn-border) !important;
 }
+.modal-card .store-input::placeholder,
+.modal-card .account-backup-textarea::placeholder {
+  color: var(--ol-stele-muted) !important;
+  opacity: 0.78;
+}
 .modal-card .codex-main,
 .modal-card .codex-sidebar,
 .modal-card .codex-card {
@@ -2079,6 +3033,22 @@ body.ol-theme-night .modal-card .chest-eyebrow {
 .modal-card .essence-row strong,
 .modal-card .end-stat strong {
   color: var(--ol-stele-title) !important;
+}
+
+@media (max-width: 720px) {
+  .store-modal .store-products-grid.tab-featured,
+  .store-modal .store-products-grid.tab-gods {
+    grid-template-columns: 1fr;
+  }
+  .store-modal .store-products-grid.tab-essence {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ol-gamepad-map-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ==================== 10. MOBILE LANDSCAPE RESPONSIVE POLISH (<= 500px height) ==================== */
@@ -2195,25 +3165,86 @@ body.ol-theme-night .modal-card .chest-eyebrow {
     margin-top: -48px;
   }
 
-  /* Pause Modal crisp & compact on small mobile landscape height */
-  .pause-modal {
-    max-height: 92dvh !important;
-    overflow-y: auto !important;
+  /* Compact Propuesta A Modals & Touch Layout Editor on Mobile Landscape (<= 500px height) */
+  .pause-modal,
+  .store-modal,
+  .account-modal {
+    max-height: 94dvh !important;
   }
-  .pause-modal h2 {
-    margin: 8px 14px 5px !important;
-    font-size: 1.05rem !important;
+  .ol-modal-head,
+  .store-modal .store-header,
+  .account-modal .store-header {
+    padding: 8px 14px 5px !important;
   }
-  .pause-modal .pause-controls {
-    gap: 5px !important;
+  .ol-modal-head-titles h2,
+  .store-modal h2,
+  .account-modal h2 {
+    font-size: 1.04rem !important;
   }
-  .pause-modal .setting-row {
-    padding: 4px 9px;
-    font-size: 0.74rem;
+  .ol-tab-bar,
+  .store-modal .store-tabs {
+    margin: 0 14px 7px !important;
+    gap: 5px;
+  }
+  .pause-tab-btn,
+  .account-tab-btn,
+  .store-modal .store-tab-btn {
+    padding: 6px 8px !important;
+    font-size: 0.7rem !important;
+  }
+  .pause-tab-body,
+  .account-tab-body {
+    padding: 0 14px 8px !important;
+  }
+  .ol-setting-card {
+    padding: 8px 10px;
+    gap: 6px;
   }
   .theme-mode-btn {
-    padding: 4px 6px;
+    padding: 5px 6px;
     font-size: 0.68rem;
+  }
+  .store-modal .store-daily-chest {
+    padding: 7px 10px !important;
+    margin: 0 14px 7px !important;
+  }
+  .store-daily-svg-wrap,
+  .store-chest-svg {
+    width: 42px;
+    height: 42px;
+  }
+  .store-hero-svg {
+    width: 64px;
+    height: 54px;
+  }
+  .store-ess-svg {
+    width: 52px;
+    height: 44px;
+  }
+  .store-modal .store-products-grid,
+  .store-modal .store-inbox-view,
+  .store-modal .store-footer,
+  .account-modal .store-footer {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+  .store-modal .store-footer,
+  .account-modal .store-footer {
+    padding: 7px 0 9px;
+  }
+  .pause-modal .pause-actions {
+    margin: 2px 14px 10px;
+    padding-top: 7px;
+  }
+  .touch-ed-toolbar {
+    width: min(560px, calc(100vw - 20px));
+  }
+  .touch-ed-bar-inner {
+    padding: 7px 11px 8px;
+    gap: 5px;
+  }
+  .touch-ed-hint {
+    display: none;
   }
 }
 

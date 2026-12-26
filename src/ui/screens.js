@@ -22,6 +22,7 @@ import {
   GAME_STATES,
   RARITY_INFO,
   UPGRADE_COSTS,
+  GOD_UNLOCK_CONFIG,
   RUN_MODES,
   TORMENT_LEVELS,
   PRAYER_STATUE_CONFIG,
@@ -54,6 +55,56 @@ import {
   locStoreProduct,
   locMerchantQuote,
 } from '../i18n/i18n.js';
+
+const STORE_RELIC_SVGS = {
+  aog_remove_ads_pass: `<svg viewBox="0 0 110 92" class="store-hero-svg" fill="none" aria-hidden="true">
+    <defs><linearGradient id="aog-shg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff0a8"/><stop offset="55%" stop-color="#f0b232"/><stop offset="100%" stop-color="#a86310"/></linearGradient></defs>
+    <path d="M18 40 C8 30 6 19 16 14 C24 22 30 28 36 33" fill="#ffe694" stroke="#241407" stroke-width="2.5"/>
+    <path d="M92 40 C102 30 104 19 94 14 C86 22 80 28 74 33" fill="#ffe694" stroke="#241407" stroke-width="2.5"/>
+    <path d="M55 10 L86 21 V48 C86 67 71 79 55 86 C39 79 24 67 24 48 V21 Z" fill="url(#aog-shg)" stroke="#241407" stroke-width="3"/>
+    <path d="M55 18 L78 27 V47 C78 61 67 71 55 77 C43 71 32 61 32 47 V27 Z" fill="#1e293b" stroke="#ffd86b" stroke-width="2"/>
+    <path d="M44 47 L52 55 L68 37" stroke="#4ade80" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="84" cy="70" r="14" fill="#0ea5e9" stroke="#241407" stroke-width="2.5"/>
+    <polygon points="84,61 91,70 84,79 77,70" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="1.5"/>
+  </svg>`,
+  aog_starter_bundle: `<svg viewBox="0 0 120 92" class="store-hero-svg" fill="none" aria-hidden="true">
+    <circle cx="44" cy="48" r="30" fill="#1e3a5f" stroke="#241407" stroke-width="3"/>
+    <circle cx="44" cy="48" r="24" fill="#2563eb" fill-opacity="0.35" stroke="#60a5fa" stroke-width="2"/>
+    <path d="M46 27 L34 50 H45 L41 69 L56 44 H45 Z" fill="#fde047" stroke="#241407" stroke-width="2.3" stroke-linejoin="round"/>
+    <rect x="74" y="42" width="24" height="34" rx="4" fill="#f5e6c4" stroke="#241407" stroke-width="2.5"/>
+    <path d="M70 42 H102 L96 32 H76 Z" fill="#f5c044" stroke="#241407" stroke-width="2.5"/>
+    <circle cx="86" cy="24" r="7" fill="#38bdf8" stroke="#241407" stroke-width="2.2"/>
+    <circle cx="96" cy="72" r="13" fill="#f59e0b" stroke="#241407" stroke-width="2.4"/>
+    <text x="96" y="76" text-anchor="middle" fill="#211203" font-size="12" font-weight="900">◈</text>
+  </svg>`,
+  aog_essence_1000: `<svg viewBox="0 0 80 72" class="store-ess-svg" fill="none" aria-hidden="true">
+    <polygon points="40,8 57,34 40,64 23,34" fill="#38bdf8" stroke="#1e293b" stroke-width="3"/>
+    <polygon points="40,8 57,34 40,39" fill="#bae6fd" opacity="0.75"/>
+    <polygon points="22,34 30,48 22,60 13,48" fill="#0ea5e9" stroke="#1e293b" stroke-width="2.5"/>
+  </svg>`,
+  aog_essence_3200: `<svg viewBox="0 0 84 72" class="store-ess-svg" fill="none" aria-hidden="true">
+    <polygon points="24,22 36,42 24,62 12,42" fill="#0284c7" stroke="#1e293b" stroke-width="2.6"/>
+    <polygon points="60,22 72,42 60,62 48,42" fill="#0284c7" stroke="#1e293b" stroke-width="2.6"/>
+    <polygon points="42,6 60,36 42,66 24,36" fill="#38bdf8" stroke="#1e293b" stroke-width="3"/>
+    <polygon points="42,6 60,36 42,41" fill="#e0f2fe" opacity="0.82"/>
+  </svg>`,
+  aog_essence_8500: `<svg viewBox="0 0 88 74" class="store-ess-svg" fill="none" aria-hidden="true">
+    <path d="M26 24 H62 L56 64 H32 Z" fill="#e59d28" stroke="#241407" stroke-width="3"/>
+    <path d="M24 28 C14 28 14 48 27 48 M64 28 C74 28 74 48 61 48" stroke="#241407" stroke-width="3.5" stroke-linecap="round"/>
+    <polygon points="44,4 56,22 44,32 32,22" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2.4"/>
+    <polygon points="29,12 37,24 29,31 21,24" fill="#67e8f9" stroke="#0c4a6e" stroke-width="2"/>
+    <polygon points="59,12 67,24 59,31 51,24" fill="#facc15" stroke="#713f12" stroke-width="2"/>
+    <rect x="28" y="38" width="32" height="8" fill="#ffe694" stroke="#241407" stroke-width="2"/>
+  </svg>`,
+  aog_essence_20000: `<svg viewBox="0 0 92 74" class="store-ess-svg" fill="none" aria-hidden="true">
+    <path d="M16 56 L22 24 L37 38 L46 14 L55 38 L70 24 L76 56 Z" fill="#f7c84b" stroke="#241407" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="16" y="54" width="60" height="12" rx="4" fill="#d98a18" stroke="#241407" stroke-width="3"/>
+    <polygon points="46,24 53,36 46,47 39,36" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/>
+    <circle cx="29" cy="46" r="4.5" fill="#f43f5e" stroke="#241407" stroke-width="1.8"/>
+    <circle cx="63" cy="46" r="4.5" fill="#22c55e" stroke="#241407" stroke-width="1.8"/>
+    <circle cx="46" cy="11" r="4.5" fill="#fef08a" stroke="#241407" stroke-width="1.8"/>
+  </svg>`,
+};
 
 export class ScreenManager {
   constructor(game) {
@@ -89,6 +140,8 @@ export class ScreenManager {
     this.selectedPetTabId = PET_IDS[0];
     this.selectedCodexCategory = WEAPON_TYPE_ORDER[0] || 'melee_cone';
     this.activeStoreTab = 'featured';
+    this.activePauseTab = 'visual'; // 'visual' | 'audio' | 'game' | 'controls'
+    this.activeAccountTab = 'profile'; // 'profile' | 'auth' | 'backup'
     this.accountAuthMode = 'link'; // 'link' | 'signin'
     this._storeToastTimer = null;
     this._accountToastTimer = null;
@@ -152,11 +205,60 @@ export class ScreenManager {
       });
     });
 
-    // Replay Minimalist 2.2s DYLTEC Games Studio Intro from Settings
-    document.getElementById('btn-pause-replay-intro')?.addEventListener('click', () => {
+    // Settings 4-Tab Switcher & Close X Button (Propuesta A · Sanctum del Olimpo)
+    document.querySelectorAll('.pause-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.pauseTab;
+        if (!tab) return;
+        this.game.sound.ensureContext();
+        this.game.sound.playUiClick();
+        this.activePauseTab = tab;
+        this._syncPauseTabsUI();
+      });
+    });
+    document.getElementById('btn-pause-close-x')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      if (this._pauseSettingsOnly || this.game.settingsOverlayOpen) {
+        this.game.closeSettingsOverlay();
+      } else {
+        this.game.togglePause();
+      }
+    });
+
+    // Customizable Touch Controls (Scale, Opacity, Drag-and-Resize Editor & Reset)
+    document.getElementById('pause-touch-scale')?.addEventListener('input', (e) => {
+      const pct = Math.max(75, Math.min(135, Number(e.target.value) || 100));
+      const valEl = document.getElementById('pause-touch-scale-val');
+      if (valEl) valEl.textContent = `${pct}%`;
+      this.game.touchControls?.setGlobalTouchScale(pct / 100, true);
+    });
+    document.getElementById('pause-touch-opacity')?.addEventListener('input', (e) => {
+      const pct = Math.max(45, Math.min(100, Number(e.target.value) || 96));
+      const valEl = document.getElementById('pause-touch-opacity-val');
+      if (valEl) valEl.textContent = `${pct}%`;
+      this.game.touchControls?.setGlobalTouchOpacity(pct / 100, true);
+    });
+    document.getElementById('btn-pause-touch-editor')?.addEventListener('click', () => {
       this.game.sound.ensureContext();
       this.game.sound.playUiClick();
-      this.game.replayBrandIntro('dark');
+      this.game.touchControls?.openLayoutEditor();
+    });
+    document.getElementById('btn-pause-touch-reset')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      const fresh = this.game.touchControls?.resetTouchLayout(true);
+      this.syncTouchLayoutUI(fresh);
+    });
+
+    // Account 3-Tab Switcher (Propuesta A · Pasaporte del Olimpo)
+    document.querySelectorAll('.account-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.accountTab;
+        if (!tab) return;
+        this.game.sound.ensureContext();
+        this.game.sound.playUiClick();
+        this.activeAccountTab = tab;
+        this._syncAccountTabsUI();
+      });
     });
 
     // Title Screen -> Enters Playable 3D Pantheon Lobby!
@@ -1273,6 +1375,61 @@ export class ScreenManager {
     }
   }
 
+  _syncPauseTabsUI() {
+    const tab = this.activePauseTab || 'visual';
+    document.querySelectorAll('.pause-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pauseTab === tab);
+    });
+    const panes = {
+      visual: document.getElementById('pause-pane-visual'),
+      audio: document.getElementById('pause-pane-audio'),
+      game: document.getElementById('pause-pane-game'),
+      controls: document.getElementById('pause-pane-controls'),
+    };
+    for (const [k, el] of Object.entries(panes)) {
+      if (el) el.classList.toggle('hidden', k !== tab);
+    }
+  }
+
+  _syncAccountTabsUI() {
+    const tab = this.activeAccountTab || 'profile';
+    document.querySelectorAll('.account-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.accountTab === tab);
+    });
+    const panes = {
+      profile: document.getElementById('account-pane-profile'),
+      auth: document.getElementById('account-pane-auth'),
+      backup: document.getElementById('account-pane-backup'),
+    };
+    for (const [k, el] of Object.entries(panes)) {
+      if (el) el.classList.toggle('hidden', k !== tab);
+    }
+  }
+
+  syncTouchLayoutUI(layoutOverride = null) {
+    const layout = layoutOverride || this.game.touchControls?.getTouchLayout?.() || { scale: 1.0, opacity: 0.96 };
+    const pct = Math.round((layout.scale || 1.0) * 100);
+    const opPct = Math.round((layout.opacity ?? 0.96) * 100);
+    const scaleInput = document.getElementById('pause-touch-scale');
+    const scaleVal = document.getElementById('pause-touch-scale-val');
+    if (scaleInput) scaleInput.value = String(pct);
+    if (scaleVal) scaleVal.textContent = `${pct}%`;
+
+    const opInput = document.getElementById('pause-touch-opacity');
+    const opVal = document.getElementById('pause-touch-opacity-val');
+    if (opInput) opInput.value = String(opPct);
+    if (opVal) opVal.textContent = `${opPct}%`;
+
+    const card = document.getElementById('pause-touch-custom-card');
+    if (card) {
+      const showTouchCustom = Boolean(
+        (this.game.input?.isTouchDevice || this.game.input?.controlMode === 'touch') &&
+          !this.game.input?.gamepad?.connected
+      );
+      card.classList.toggle('hidden', !showTouchCustom);
+    }
+  }
+
   syncShowFpsUI(show = false) {
     const btn = document.getElementById('pause-fps-toggle');
     if (!btn) return;
@@ -1287,6 +1444,7 @@ export class ScreenManager {
     if (this.game?.syncInputModeBodyClasses) {
       this.game.syncInputModeBodyClasses();
     }
+    this.syncTouchLayoutUI();
   }
 
   syncGamepadUI(connected = false, id = '') {
@@ -1302,6 +1460,7 @@ export class ScreenManager {
     } else {
       el.textContent = t('pause.gamepadNone');
     }
+    this.syncTouchLayoutUI();
   }
 
   syncPauseSettings() {
@@ -1316,9 +1475,11 @@ export class ScreenManager {
     this.syncLanguageUI(getLanguage());
     this.syncDifficultyUI(this.game.save.data.difficulty);
     this.syncControlModeUI(this.game.input.controlMode, this.game.input.isTouchDevice);
-    this.syncGraphicsQualityUI(s.graphicsQuality || 'auto', this.game.effectiveGraphicsQuality || 'high');
+    this.syncGraphicsQualityUI(s.graphicsQuality || 'high', this.game.effectiveGraphicsQuality || 'high');
     this.syncShowFpsUI(Boolean(s.showFps));
     this.syncGamepadUI(Boolean(this.game.input?.gamepad?.connected), this.game.input?.gamepad?.id || '');
+    this.syncTouchLayoutUI();
+    this._syncPauseTabsUI();
     const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
     this.syncTouchKeyHintStripping(isTouchOnly);
     if (!this._pauseSettingsOnly && this.game.state === GAME_STATES.PAUSED) {
@@ -3945,7 +4106,8 @@ export class ScreenManager {
       return;
     }
 
-    // Populate Product Cards for Featured / Essence / Gods tabs
+    // Populate Product Cards for Featured / Essence / Gods tabs (Propuesta A · Heroic Relic Showcase!)
+    const en = isEnglish();
     let items = [];
     if (this.activeStoreTab === 'featured') items = STORE_FEATURED_PRODUCTS;
     else if (this.activeStoreTab === 'essence') items = STORE_ESSENCE_PACKS;
@@ -3958,33 +4120,121 @@ export class ScreenManager {
         const prod = locStoreProduct(rawProd);
         const owned = store.isProductOwned(rawProd);
         const card = document.createElement('div');
-        card.className = `store-product-card ${owned ? 'owned' : ''} ${prod.id === 'aog_remove_ads_pass' ? 'featured-hero' : ''}`;
         card.dataset.productId = prod.id;
 
-        const badgeHtml = prod.badge
-          ? `<span class="store-product-badge">${prod.badge}</span>`
-          : '';
+        if (this.activeStoreTab === 'featured') {
+          const isNoAds = prod.id === 'aog_remove_ads_pass';
+          card.className = `store-product-card store-featured-card ${owned ? 'owned' : ''} ${isNoAds ? 'featured-hero' : 'featured-deal'}`;
+          const svgArt = STORE_RELIC_SVGS[prod.id] || `<span class="store-fallback-ico">${prod.icon}</span>`;
+          const lootChips = isNoAds
+            ? [
+                en ? '🚫 Zero Ads' : '🚫 0 Anuncios',
+                en ? '💫 Free Revive' : '💫 Revivir gratis',
+                en ? '🎁 Offline Chest' : '🎁 Cofre offline',
+                en ? '◈ +1,500 Essence' : '◈ +1,500 Esencia',
+              ]
+            : [
+                en ? '⚡ God Kronar' : '⚡ Dios Kronar',
+                en ? '🏛️ Prayer Statue' : '🏛️ Estatua Plegaria',
+                en ? '◈ +1,200 Essence' : '◈ +1,200 Esencia',
+              ];
+          const ribbonCls = isNoAds ? 'ribbon-gold' : 'ribbon-crimson';
+          const ribbonTxt = prod.badge || (isNoAds ? (en ? '★ MOST POPULAR' : '★ MÁS POPULAR') : en ? '🔥 -60% OFFER' : '🔥 OFERTA -60%');
+          const subTag = isNoAds
+            ? t('store.oneTimeSub')
+            : en
+            ? 'Value $4.99 USD'
+            : 'Valor real $4.99';
+          const ctaLabel = owned
+            ? t('store.ownedBtn')
+            : !online
+            ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
+            : isNoAds
+            ? `${en ? '🛡️ Activate Pass' : '🛡️ Activar Pase'} · ${prod.priceDisplay}`
+            : `${en ? '⚔️ Get Starter Pack' : '⚔️ Conseguir Paquete'} · ${prod.priceDisplay}`;
 
-        const btnLabel = owned
-          ? t('store.ownedBtn')
-          : !online
-          ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
-          : t('store.buyPriceBtn', { price: prod.priceDisplay });
-
-        card.innerHTML = `
-          ${badgeHtml}
-          <div class="store-product-top">
-            <div class="store-product-icon">${prod.icon}</div>
-            <div class="store-product-titles">
-              <h3>${prod.name}</h3>
-              <span class="store-product-sub">${prod.oneTime ? t('store.oneTimeSub') : t('store.consumableSub')}</span>
+          card.innerHTML = `
+            <div class="store-card-top-bar">
+              <span class="store-ribbon ${ribbonCls}">${ribbonTxt}</span>
+              <span class="store-card-subtag">${subTag}</span>
             </div>
-          </div>
-          <p class="store-product-desc">${prod.description}</p>
-          <button class="btn ${owned ? 'btn-secondary' : 'btn-primary'} lobby-full-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
-            ${btnLabel}
-          </button>
-        `;
+            <div class="store-relic-vitrine store-showcase-glow">
+              ${svgArt}
+              <div class="store-vitrine-copy">
+                <h3>${prod.name}</h3>
+                <p class="store-product-desc">${prod.description}</p>
+              </div>
+            </div>
+            <div class="store-loot-chips">
+              ${lootChips.map((c, idx) => `<span class="store-loot-chip ${idx === lootChips.length - 1 ? 'essence' : ''}">${c}</span>`).join('')}
+            </div>
+            <button class="btn ${owned ? 'store-owned-btn' : 'btn-primary'} lobby-full-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
+              ${ctaLabel}
+            </button>
+          `;
+        } else if (this.activeStoreTab === 'essence') {
+          const isBest = prod.id === 'aog_essence_20000';
+          const essAmt = Number(rawProd.reward?.essence || 0).toLocaleString();
+          const svgArt = STORE_RELIC_SVGS[prod.id] || `<span class="store-fallback-ico">${prod.icon}</span>`;
+          card.className = `store-product-card store-essence-card ${isBest ? 'best-value' : ''}`;
+          const tagHtml = prod.badge
+            ? `<span class="store-ribbon ${isBest ? 'ribbon-gold' : 'ribbon-cyan'}">${prod.badge}</span>`
+            : `<span class="store-ess-tier-lbl">${en ? 'Standard' : 'Básico'}</span>`;
+          const btnLabel = !online
+            ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
+            : prod.priceDisplay;
+
+          card.innerHTML = `
+            <div class="store-ess-head">${tagHtml}</div>
+            <div class="store-ess-vitrine store-showcase-glow">${svgArt}</div>
+            <div class="store-ess-amount">◈ ${essAmt}</div>
+            <h3 class="store-ess-name">${prod.name}</h3>
+            <button class="btn btn-primary lobby-full-btn store-buy-btn" type="button" ${!online ? 'disabled' : ''}>
+              ${btnLabel}
+            </button>
+          `;
+        } else {
+          // Gods direct unlock cards with elemental color aura!
+          const gData = GODS_DATA[rawProd.godId];
+          const gLoc = gData ? locGod(gData) : null;
+          const uCfg = GOD_UNLOCK_CONFIG[rawProd.godId] || { cost: 0 };
+          const hexColor =
+            typeof gData?.color === 'number'
+              ? `#${gData.color.toString(16).padStart(6, '0')}`
+              : '#d99a26';
+          card.className = `store-product-card store-god-card ${owned ? 'owned' : ''}`;
+          card.style.setProperty('--god-accent', hexColor);
+          const saveCostTxt = uCfg.cost > 0
+            ? en
+              ? `Saves ${uCfg.cost.toLocaleString()} ◈ Essence`
+              : `Ahorra ${uCfg.cost.toLocaleString()} ◈ de Esencia`
+            : '';
+          const btnLabel = owned
+            ? en
+              ? '✓ Awakened'
+              : '✓ Despierto'
+            : !online
+            ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
+            : prod.priceDisplay;
+
+          const godRoleTxt = gLoc?.title || gData?.title || gLoc?.role || gData?.role || '';
+          card.innerHTML = `
+            <div class="store-god-main">
+              <div class="store-god-emblem" aria-hidden="true">${prod.icon}</div>
+              <div class="store-god-copy">
+                <div class="store-god-head-row">
+                  <h3>${gData?.name || prod.name}</h3>
+                  ${prod.badge ? `<span class="store-god-badge">${prod.badge}</span>` : ''}
+                </div>
+                ${godRoleTxt ? `<div class="store-god-role">${godRoleTxt}</div>` : ''}
+                ${saveCostTxt ? `<div class="store-god-save">${saveCostTxt}</div>` : ''}
+              </div>
+            </div>
+            <button class="btn ${owned ? 'store-owned-btn' : 'btn-primary'} store-god-buy-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
+              ${btnLabel}
+            </button>
+          `;
+        }
 
         const buyBtn = card.querySelector('.store-buy-btn');
         if (!owned && buyBtn) {
@@ -4076,6 +4326,7 @@ export class ScreenManager {
   }
 
   openAccountModal() {
+    this.activeAccountTab = 'profile';
     this.renderAccountModal();
     this.modalAccount?.classList.remove('hidden');
   }
@@ -4096,6 +4347,8 @@ export class ScreenManager {
   }
 
   renderAccountModal() {
+    const en = isEnglish();
+    const save = this.game.save;
     const snap = this.game.cloud.getStatusSnapshot();
     const isLinked = snap.authMode && snap.authMode !== 'guest';
 
@@ -4120,10 +4373,29 @@ export class ScreenManager {
     }
 
     const nameEl = document.getElementById('account-display-name');
+    const badgeEl = document.getElementById('account-status-badge');
+    const authTabBtn = document.getElementById('account-tab-auth-btn');
     const subEl = document.getElementById('account-status-line');
     const pidEl = document.getElementById('account-player-id');
     const lastSyncEl = document.getElementById('account-last-sync');
     if (nameEl) nameEl.textContent = isLinked ? snap.displayName : t('account.guestName');
+    if (badgeEl) {
+      badgeEl.className = `account-status-badge ${isLinked ? 'linked' : 'guest'}`;
+      badgeEl.textContent = isLinked
+        ? en
+          ? '✓ Linked Account'
+          : '✓ Cuenta Vinculada'
+        : en
+        ? '⚡ Guest Session'
+        : '⚡ Invitado';
+    }
+    if (authTabBtn) {
+      authTabBtn.textContent = isLinked
+        ? en
+          ? '🛡️ Linked Account'
+          : '🛡️ Cuenta Vinculada'
+        : t('account.tabAuth');
+    }
     if (subEl) {
       subEl.textContent = isLinked
         ? t('account.linkedSub', { email: snap.email, platform: snap.platformLabel })
@@ -4135,6 +4407,22 @@ export class ScreenManager {
         ? new Date(snap.lastCloudSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         : t('account.pending');
       lastSyncEl.textContent = t('account.lastSync', { rev: snap.saveRevision, time: ts });
+    }
+
+    // Live Pantheon Progress Summary Strip (Gods / Pets / Essence / No-Ads Pass)
+    const unlockedGodsCount = GOD_IDS.filter((id) => save.isGodUnlocked(id)).length;
+    const unlockedPetsCount = PET_IDS.filter((id) => save.data.pets?.[id]?.unlocked).length;
+    const godsEl = document.getElementById('acc-stat-gods');
+    const petsEl = document.getElementById('acc-stat-pets');
+    const essEl = document.getElementById('acc-stat-essence');
+    const passEl = document.getElementById('acc-stat-pass');
+    if (godsEl) godsEl.textContent = `${unlockedGodsCount} / ${GOD_IDS.length}`;
+    if (petsEl) petsEl.textContent = `${unlockedPetsCount} / ${PET_IDS.length}`;
+    if (essEl) essEl.textContent = `${Number(save.data.essence || 0).toLocaleString()}`;
+    if (passEl) {
+      const hasPass = Boolean(save.data.entitlements?.removeAds);
+      passEl.textContent = hasPass ? (en ? 'Active ✓' : 'Activo ✓') : en ? 'Free' : 'Gratis';
+      passEl.classList.toggle('active-pass', hasPass);
     }
 
     const syncBtn = document.getElementById('btn-account-sync-now');
@@ -4169,6 +4457,8 @@ export class ScreenManager {
     if (backendNote) {
       backendNote.textContent = snap.supabaseConfigured ? t('account.backendReal') : t('account.backendSim');
     }
+
+    this._syncAccountTabsUI();
   }
 
   openConflictModal(conflict) {

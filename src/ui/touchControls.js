@@ -8,6 +8,7 @@
 
 import { GAME_STATES } from '../core/constants.js';
 import { isPrecisionReleaseWeapon } from '../core/input.js';
+import { DEFAULT_TOUCH_LAYOUT } from '../core/storage.js';
 import { isEnglish } from '../i18n/i18n.js';
 
 const DRAG_DEADZONE = 0.24;
@@ -131,11 +132,17 @@ export class TouchControls {
     this.portraitLocked = false;
     this._bound = false;
     this._lastInteractLabel = '';
+    this._moveScale = 1.0;
+    this.editorOpen = false;
+    this._editorDraft = null;
+    this._editorSelectedKey = 'aim';
+    this._editorBound = false;
 
     this.input._onTouchModeChange = (isTouch) => {
       this.enabled = Boolean(isTouch);
       if (this.enabled && !this._bound) this._bindTouch();
       this.syncBodyClasses();
+      this.applyTouchLayout();
       this.game._onResize();
       if (this.game.screens?.syncControlModeUI) {
         this.game.screens.syncControlModeUI(this.input.controlMode, this.enabled);
@@ -147,6 +154,7 @@ export class TouchControls {
     }
     this._bindRotateOverlay();
     this.syncBodyClasses();
+    this.applyTouchLayout();
 
     window.addEventListener('resize', () => this.syncBodyClasses());
     window.addEventListener('orientationchange', () => {
@@ -223,7 +231,7 @@ export class TouchControls {
     this.input.touchAbility.heldTime = 0;
 
     if (this.moveBase) {
-      this.moveBase.style.transform = '';
+      this.moveBase.style.transform = `scale(${this._moveScale})`;
       this.moveBase.classList.remove('active');
     }
     if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
@@ -263,7 +271,7 @@ export class TouchControls {
         if (this.moveBase) {
           this.moveBase.style.left = `${fx}px`;
           this.moveBase.style.top = `${fy}px`;
-          this.moveBase.style.transform = 'none';
+          this.moveBase.style.transform = `scale(${this._moveScale})`;
           this.moveBase.classList.add('active');
         }
         this._applyMoveStick(t.clientX, t.clientY, moveMaxR);
@@ -292,7 +300,7 @@ export class TouchControls {
           this.input.touchMove.z = 0;
           this.input.touchMove.mag = 0;
           if (this.moveBase) {
-            this.moveBase.style.transform = '';
+            this.moveBase.style.transform = `scale(${this._moveScale})`;
             this.moveBase.classList.remove('active');
           }
           if (this.moveKnob) this.moveKnob.style.transform = 'translate(0px, 0px)';
@@ -622,5 +630,254 @@ export class TouchControls {
         }
       }
     }
+  }
+
+  // ==================== CUSTOMIZABLE TOUCH HUD LAYOUT & DRAG-AND-RESIZE EDITOR ====================
+  getTouchLayout() {
+    const saved = this.game.save?.data?.settings?.touchLayout;
+    const base = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
+    if (saved && typeof saved === 'object') {
+      if (typeof saved.scale === 'number') base.scale = Math.min(1.45, Math.max(0.7, saved.scale));
+      if (typeof saved.opacity === 'number') base.opacity = Math.min(1.0, Math.max(0.4, saved.opacity));
+      if (saved.buttons && typeof saved.buttons === 'object') {
+        for (const k of Object.keys(base.buttons)) {
+          const b = saved.buttons[k];
+          if (b && typeof b === 'object') {
+            base.buttons[k] = {
+              dx: typeof b.dx === 'number' ? Math.max(-500, Math.min(500, Math.round(b.dx))) : 0,
+              dy: typeof b.dy === 'number' ? Math.max(-360, Math.min(360, Math.round(b.dy))) : 0,
+              scale: typeof b.scale === 'number' ? Math.min(1.5, Math.max(0.65, b.scale)) : 1.0,
+            };
+          }
+        }
+      }
+    }
+    return base;
+  }
+
+  applyTouchLayout(layoutOverride = null) {
+    const layout = layoutOverride || this.getTouchLayout();
+    const globalScale = layout.scale || 1.0;
+    const opacity = layout.opacity ?? 0.96;
+
+    const applyToEl = (el, key) => {
+      if (!el) return;
+      const b = layout.buttons?.[key] || { dx: 0, dy: 0, scale: 1.0 };
+      const effScale = Math.max(0.55, Math.min(1.65, globalScale * (b.scale || 1.0)));
+      el.style.setProperty('--tc-dx', `${b.dx || 0}px`);
+      el.style.setProperty('--tc-dy', `${b.dy || 0}px`);
+      el.style.setProperty('--tc-scale', effScale.toFixed(3));
+      el.style.opacity = String(opacity);
+    };
+
+    const moveB = layout.buttons?.move || { scale: 1.0 };
+    this._moveScale = Math.max(0.6, Math.min(1.55, globalScale * (moveB.scale || 1.0)));
+    if (this.moveBase) {
+      this.moveBase.style.transform = `scale(${this._moveScale})`;
+    }
+
+    applyToEl(this.aimZone, 'aim');
+    applyToEl(this.btnAbility, 'ability');
+    applyToEl(this.btnSwap, 'swap');
+    applyToEl(this.btnInteract, 'interact');
+  }
+
+  setGlobalTouchScale(scale, persist = true) {
+    const clamped = Math.min(1.35, Math.max(0.75, Number(scale) || 1.0));
+    const layout = this.getTouchLayout();
+    layout.scale = Number(clamped.toFixed(2));
+    if (persist && this.game.save) {
+      this.game.save.updateSettings({ touchLayout: layout });
+    }
+    this.applyTouchLayout(layout);
+    return layout;
+  }
+
+  setGlobalTouchOpacity(opacity, persist = true) {
+    const clamped = Math.min(1.0, Math.max(0.45, Number(opacity) || 0.96));
+    const layout = this.getTouchLayout();
+    layout.opacity = Number(clamped.toFixed(2));
+    if (persist && this.game.save) {
+      this.game.save.updateSettings({ touchLayout: layout });
+    }
+    this.applyTouchLayout(layout);
+    return layout;
+  }
+
+  resetTouchLayout(persist = true) {
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
+    if (persist && this.game.save) {
+      this.game.save.updateSettings({ touchLayout: fresh });
+    }
+    this.applyTouchLayout(fresh);
+    return fresh;
+  }
+
+  openLayoutEditor() {
+    const overlay = document.getElementById('touch-hud-editor');
+    if (!overlay) return;
+    this.editorOpen = true;
+    this._editorDraft = this.getTouchLayout();
+    this._editorSelectedKey = 'aim';
+    this._bindEditorEvents();
+    overlay.classList.remove('hidden');
+    this._renderEditorDraft();
+  }
+
+  closeLayoutEditor(saveChanges = false) {
+    const overlay = document.getElementById('touch-hud-editor');
+    if (saveChanges && this._editorDraft && this.game.save) {
+      this.game.save.updateSettings({ touchLayout: this._editorDraft });
+      this.applyTouchLayout(this._editorDraft);
+      if (this.game.screens?.syncTouchLayoutUI) {
+        this.game.screens.syncTouchLayoutUI(this._editorDraft);
+      }
+    } else {
+      this.applyTouchLayout();
+    }
+    this.editorOpen = false;
+    this._editorDraft = null;
+    overlay?.classList.add('hidden');
+  }
+
+  _getEditorControlLabel(key) {
+    const en = isEnglish();
+    switch (key) {
+      case 'move':
+        return en ? '🕹️ Left Joystick (Size)' : '🕹️ Joystick Izquierdo (Tamaño)';
+      case 'aim':
+        return en ? '🎯 Attack / Aim Stick' : '🎯 Botón Atacar / Apuntar';
+      case 'ability':
+        return en ? '⚡ Divine Ability' : '⚡ Habilidad Divina';
+      case 'swap':
+        return en ? '⇄ Swap Weapon' : '⇄ Cambiar Arma';
+      case 'interact':
+        return en ? '🤝 Interact Button' : '🤝 Botón Interactuar';
+      default:
+        return key;
+    }
+  }
+
+  _renderEditorDraft() {
+    const overlay = document.getElementById('touch-hud-editor');
+    if (!overlay || !this._editorDraft) return;
+    const d = this._editorDraft;
+    const selKey = this._editorSelectedKey || 'aim';
+    const selBtn = d.buttons[selKey] || { dx: 0, dy: 0, scale: 1.0 };
+
+    const nameEl = document.getElementById('touch-ed-selected-name');
+    if (nameEl) nameEl.textContent = this._getEditorControlLabel(selKey);
+
+    const scaleInput = document.getElementById('touch-ed-btn-scale');
+    const scaleVal = document.getElementById('touch-ed-btn-scale-val');
+    const pct = Math.round((selBtn.scale || 1.0) * 100);
+    if (scaleInput) scaleInput.value = String(pct);
+    if (scaleVal) scaleVal.textContent = `${pct}%`;
+
+    const opInput = document.getElementById('touch-ed-opacity');
+    const opVal = document.getElementById('touch-ed-opacity-val');
+    const opPct = Math.round((d.opacity ?? 0.96) * 100);
+    if (opInput) opInput.value = String(opPct);
+    if (opVal) opVal.textContent = `${opPct}%`;
+
+    overlay.querySelectorAll('.touch-ed-node').forEach((node) => {
+      const k = node.dataset.edKey;
+      const b = d.buttons[k] || { dx: 0, dy: 0, scale: 1.0 };
+      const effScale = Math.max(0.55, Math.min(1.65, (d.scale || 1.0) * (b.scale || 1.0)));
+      node.style.transform = `translate3d(${b.dx || 0}px, ${b.dy || 0}px, 0) scale(${effScale.toFixed(3)})`;
+      node.style.opacity = String(d.opacity ?? 0.96);
+      node.classList.toggle('selected', k === selKey);
+    });
+  }
+
+  _bindEditorEvents() {
+    if (this._editorBound) return;
+    this._editorBound = true;
+
+    const overlay = document.getElementById('touch-hud-editor');
+    if (!overlay) return;
+
+    document.getElementById('touch-ed-btn-scale')?.addEventListener('input', (e) => {
+      if (!this._editorDraft) return;
+      const pct = Math.max(65, Math.min(145, Number(e.target.value) || 100));
+      const b = this._editorDraft.buttons[this._editorSelectedKey];
+      if (b) {
+        b.scale = Number((pct / 100).toFixed(2));
+        this._renderEditorDraft();
+      }
+    });
+
+    document.getElementById('touch-ed-opacity')?.addEventListener('input', (e) => {
+      if (!this._editorDraft) return;
+      const pct = Math.max(45, Math.min(100, Number(e.target.value) || 96));
+      this._editorDraft.opacity = Number((pct / 100).toFixed(2));
+      this._renderEditorDraft();
+    });
+
+    document.getElementById('btn-touch-ed-reset')?.addEventListener('click', () => {
+      this.game.sound?.playUiClick?.();
+      this._editorDraft = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
+      this._renderEditorDraft();
+    });
+
+    document.getElementById('btn-touch-ed-cancel')?.addEventListener('click', () => {
+      this.game.sound?.playUiClick?.();
+      this.closeLayoutEditor(false);
+    });
+
+    document.getElementById('btn-touch-ed-save')?.addEventListener('click', () => {
+      this.game.sound?.playUpgrade?.();
+      this.closeLayoutEditor(true);
+    });
+
+    // Pointer-based smooth Drag & Select on every draggable preview node (works with Touch AND Mouse!)
+    let dragKey = null;
+    let startClientX = 0;
+    let startClientY = 0;
+    let startDx = 0;
+    let startDy = 0;
+
+    overlay.querySelectorAll('.touch-ed-node').forEach((node) => {
+      node.addEventListener('pointerdown', (e) => {
+        if (!this._editorDraft) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const k = node.dataset.edKey;
+        this._editorSelectedKey = k;
+        this._renderEditorDraft();
+
+        // Left floating joystick spawns wherever thumb touches, so only right-side controls move position (move scales size!)
+        if (k === 'move') return;
+
+        dragKey = k;
+        startClientX = e.clientX;
+        startClientY = e.clientY;
+        startDx = this._editorDraft.buttons[k]?.dx || 0;
+        startDy = this._editorDraft.buttons[k]?.dy || 0;
+        try {
+          node.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore pointer capture errors
+        }
+      });
+
+      node.addEventListener('pointermove', (e) => {
+        if (!dragKey || dragKey !== node.dataset.edKey || !this._editorDraft) return;
+        e.preventDefault();
+        const rawDx = startDx + (e.clientX - startClientX);
+        const rawDy = startDy + (e.clientY - startClientY);
+        const maxLeft = -Math.max(140, Math.round(window.innerWidth * 0.62));
+        const maxUp = -Math.max(110, Math.round(window.innerHeight * 0.62));
+        this._editorDraft.buttons[dragKey].dx = Math.round(Math.max(maxLeft, Math.min(90, rawDx)));
+        this._editorDraft.buttons[dragKey].dy = Math.round(Math.max(maxUp, Math.min(90, rawDy)));
+        this._renderEditorDraft();
+      });
+
+      const endDrag = () => {
+        dragKey = null;
+      };
+      node.addEventListener('pointerup', endDrag);
+      node.addEventListener('pointercancel', endDrag);
+    });
   }
 }

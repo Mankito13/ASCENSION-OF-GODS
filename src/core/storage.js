@@ -24,6 +24,18 @@ import { nativePreferencesGet, nativePreferencesSet } from '../services/nativeBr
 
 const STORAGE_KEY = 'ascension_of_gods_save_v1';
 
+export const DEFAULT_TOUCH_LAYOUT = {
+  scale: 1.0,
+  opacity: 0.96,
+  buttons: {
+    move: { dx: 0, dy: 0, scale: 1.0 },
+    aim: { dx: 0, dy: 0, scale: 1.0 },
+    ability: { dx: 0, dy: 0, scale: 1.0 },
+    swap: { dx: 0, dy: 0, scale: 1.0 },
+    interact: { dx: 0, dy: 0, scale: 1.0 },
+  },
+};
+
 const DEFAULT_SAVE = {
   essence: 160, // Starter essence for early testing / Prayer Statue unlock
   trialRunes: 0, // Rare Divine Trial Runes (unlock 1-run Lv.1 trial of any locked God)
@@ -36,10 +48,21 @@ const DEFAULT_SAVE = {
     sfxVolume: 0.8,
     musicVolume: 0.45,
     muted: false,
-    graphicsQuality: 'auto', // 'auto' | 'high' | 'medium' | 'low'
+    graphicsQuality: 'high', // 'high' (default) | 'medium' | 'low' | 'auto'
     showFps: false,
     language: 'auto', // 'auto' | 'es' | 'en' (extensible to future locales)
     uiTheme: 'day', // 'day' (Marble & Bronze default) | 'hybrid' | 'night' (Obsidian & Gold)
+    touchLayout: {
+      scale: 1.0,
+      opacity: 0.96,
+      buttons: {
+        move: { dx: 0, dy: 0, scale: 1.0 },
+        aim: { dx: 0, dy: 0, scale: 1.0 },
+        ability: { dx: 0, dy: 0, scale: 1.0 },
+        swap: { dx: 0, dy: 0, scale: 1.0 },
+        interact: { dx: 0, dy: 0, scale: 1.0 },
+      },
+    },
   },
   unlockedGods: {
     aurelius: true,
@@ -200,6 +223,32 @@ export class SaveManager {
     if (!['day', 'hybrid', 'night'].includes(merged.settings.uiTheme)) {
       merged.settings.uiTheme = 'day';
     }
+    if (!['high', 'medium', 'low', 'auto'].includes(merged.settings.graphicsQuality)) {
+      merged.settings.graphicsQuality = 'high';
+    }
+    const rawTl = parsed.settings?.touchLayout;
+    const normTl = deepClone(DEFAULT_TOUCH_LAYOUT);
+    if (rawTl && typeof rawTl === 'object') {
+      if (typeof rawTl.scale === 'number' && Number.isFinite(rawTl.scale)) {
+        normTl.scale = Math.min(1.45, Math.max(0.7, rawTl.scale));
+      }
+      if (typeof rawTl.opacity === 'number' && Number.isFinite(rawTl.opacity)) {
+        normTl.opacity = Math.min(1.0, Math.max(0.4, rawTl.opacity));
+      }
+      if (rawTl.buttons && typeof rawTl.buttons === 'object') {
+        for (const k of Object.keys(normTl.buttons)) {
+          const b = rawTl.buttons[k];
+          if (b && typeof b === 'object') {
+            normTl.buttons[k] = {
+              dx: typeof b.dx === 'number' && Number.isFinite(b.dx) ? Math.max(-500, Math.min(500, Math.round(b.dx))) : 0,
+              dy: typeof b.dy === 'number' && Number.isFinite(b.dy) ? Math.max(-360, Math.min(360, Math.round(b.dy))) : 0,
+              scale: typeof b.scale === 'number' && Number.isFinite(b.scale) ? Math.min(1.5, Math.max(0.65, b.scale)) : 1.0,
+            };
+          }
+        }
+      }
+    }
+    merged.settings.touchLayout = normTl;
     if (parsed.gods) {
       for (const id of Object.keys(merged.gods)) {
         if (parsed.gods[id]) {

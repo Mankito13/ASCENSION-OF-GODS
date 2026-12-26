@@ -773,92 +773,183 @@
       </div>
     </div>
 
-    <!-- PAUSE / SETTINGS MODAL -->
+    <!-- PAUSE / SETTINGS MODAL (PROPUESTA A · 4-TAB OLYMPIAN SANCTUM) -->
     <div id="modal-pause" class="modal-backdrop hidden">
       <div class="modal-card pause-modal ol-stele-surface">
         <div class="ol-meander-strip" aria-hidden="true"></div>
-        <h2 id="pause-modal-title">PAUSA</h2>
-        <div class="pause-controls">
-          <div id="pause-theme-row" class="setting-row setting-row-theme">
-            <span data-i18n="pause.uiTheme">Tema del Olimpo</span>
-            <div class="difficulty-toggle small theme-toggle" role="radiogroup" aria-label="Tema del Olimpo">
-              <button id="pause-theme-day" class="theme-mode-btn active" data-ui-theme="day" type="button">
-                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4.5" fill="currentColor"/>
-                  <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span data-i18n="pause.themeDay">Día</span>
-              </button>
-              <button id="pause-theme-hybrid" class="theme-mode-btn" data-ui-theme="hybrid" type="button">
-                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/>
-                  <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor"/>
-                  <path d="M15.2 9.2l2.3-1.2M15.8 12h2.7M15.2 14.8l2.3 1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
-                <span data-i18n="pause.themeHybrid">Híbrido</span>
-              </button>
-              <button id="pause-theme-night" class="theme-mode-btn" data-ui-theme="night" type="button">
-                <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/>
-                  <path d="M17.5 3.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z" fill="currentColor"/>
-                </svg>
-                <span data-i18n="pause.themeNight">Noche</span>
-              </button>
-            </div>
+        <div class="ol-modal-head">
+          <div class="ol-modal-head-titles">
+            <span class="chest-eyebrow" data-i18n="pause.eyebrow">🏛️ SANCTUM DEL OLIMPO</span>
+            <h2 id="pause-modal-title">PAUSA</h2>
           </div>
-          <div class="setting-row">
-            <span data-i18n="pause.language">Idioma</span>
-            <div class="difficulty-toggle small lang-toggle">
-              <button id="pause-lang-es" class="lang-btn active" data-lang="es" type="button">🇪🇸 Español</button>
-              <button id="pause-lang-en" class="lang-btn" data-lang="en" type="button">🇺🇸 English</button>
-            </div>
-          </div>
-          <label class="setting-row">
-            <span data-i18n="pause.sfxVol">Volumen SFX</span>
-            <input id="pause-sfx-vol" type="range" min="0" max="100" value="80" />
-            <span id="pause-sfx-val">80%</span>
-          </label>
-          <label class="setting-row">
-            <span data-i18n="pause.musicVol">Volumen Música</span>
-            <input id="pause-music-vol" type="range" min="0" max="100" value="45" />
-            <span id="pause-music-val">45%</span>
-          </label>
-          <div class="setting-row">
-            <span data-i18n="pause.graphics">Gráficos</span>
-            <div class="difficulty-toggle small graphics-toggle">
-              <button id="pause-gfx-auto" class="gfx-mode-btn active" data-gfx="auto" data-i18n="pause.gfxAuto">Auto</button>
-              <button id="pause-gfx-high" class="gfx-mode-btn" data-gfx="high" data-i18n="pause.gfxHigh">Alto</button>
-              <button id="pause-gfx-medium" class="gfx-mode-btn" data-gfx="medium" data-i18n="pause.gfxMedium">Medio</button>
-              <button id="pause-gfx-low" class="gfx-mode-btn" data-gfx="low" data-i18n="pause.gfxLow">⚡ Rend.</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span data-i18n="pause.difficulty">Dificultad</span>
-            <span id="pause-diff-readonly" class="pause-diff-readonly" title="Solo se puede cambiar desde el Pedestal de Dificultad en el Gran Salón">NORMAL</span>
-          </div>
-          <div class="setting-row setting-row-mobile-only">
-            <span data-i18n="pause.joystickMode">Joystick Izquierdo</span>
-            <span class="pause-mobile-badge" data-i18n="pause.joystickFloating">Flotante ✓</span>
-          </div>
-          <div class="setting-row setting-row-desktop-only">
-            <span data-i18n="pause.controls">Controles</span>
-            <div class="difficulty-toggle small control-mode-toggle">
-              <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto" data-i18n="pause.ctrlAuto">Auto</button>
-              <button id="pause-ctrl-touch" class="ctrl-mode-btn" data-ctrl-mode="touch" data-i18n="pause.ctrlTouch">📱 Táctil</button>
-              <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop" data-i18n="pause.ctrlDesktop">🖱️ PC</button>
-            </div>
-          </div>
-          <div class="setting-row setting-row-gamepad">
-            <span data-i18n="pause.gamepad">Mando (Gamepad)</span>
-            <span id="pause-gamepad-status" class="gamepad-status-pill">🎮 Sin mando conectado</span>
-          </div>
-          <div class="setting-row">
-            <span data-i18n="pause.fpsCounter">Contador FPS</span>
-            <button id="pause-fps-toggle" class="fps-toggle-btn" type="button">OFF</button>
+          <div class="ol-modal-head-right">
+            <span class="ol-gp-hint pad-only"><span class="gp-pill gp-a">A</span> <span data-i18n="pause.gpSelect">Elegir</span> · <span class="gp-pill gp-b">B</span> <span data-i18n="pause.gpClose">Cerrar</span></span>
+            <button id="btn-pause-close-x" class="codex-close-btn" type="button" aria-label="Cerrar Ajustes">✕</button>
           </div>
         </div>
 
-        <!-- Active Run Blessings Reader (click/tap any blessing to read full effect!) -->
+        <!-- 4 Organized Settings Category Tabs -->
+        <div class="ol-tab-bar pause-tab-bar" role="tablist">
+          <span class="gp-pill gp-bumper pad-only">LB</span>
+          <button class="pause-tab-btn active" data-pause-tab="visual" role="tab" type="button" data-i18n="pause.tabVisual">🎨 Apariencia</button>
+          <button class="pause-tab-btn" data-pause-tab="audio" role="tab" type="button" data-i18n="pause.tabAudio">🔊 Audio</button>
+          <button class="pause-tab-btn" data-pause-tab="game" role="tab" type="button" data-i18n="pause.tabGame">🌐 Juego</button>
+          <button class="pause-tab-btn" data-pause-tab="controls" role="tab" type="button" data-i18n="pause.tabControls">🎮 Controles</button>
+          <span class="gp-pill gp-bumper pad-only">RB</span>
+        </div>
+
+        <div class="pause-tab-body">
+          <!-- TAB 1: APARIENCIA Y GRÁFICOS -->
+          <div id="pause-pane-visual" class="pause-tab-pane">
+            <div id="pause-theme-row" class="ol-setting-card setting-row-theme">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.uiTheme">🏛️ Tema del Olimpo</span>
+                <span class="ol-setting-sub" data-i18n="pause.uiThemeSub">Mármol / Híbrido / Obsidiana</span>
+              </div>
+              <div class="difficulty-toggle small theme-toggle ol-seg-3" role="radiogroup" aria-label="Tema del Olimpo">
+                <button id="pause-theme-day" class="theme-mode-btn active" data-ui-theme="day" type="button">
+                  <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4.5" fill="currentColor"/>
+                    <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <span data-i18n="pause.themeDay">Día</span>
+                </button>
+                <button id="pause-theme-hybrid" class="theme-mode-btn" data-ui-theme="hybrid" type="button">
+                  <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/>
+                    <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor"/>
+                    <path d="M15.2 9.2l2.3-1.2M15.8 12h2.7M15.2 14.8l2.3 1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                  <span data-i18n="pause.themeHybrid">Híbrido</span>
+                </button>
+                <button id="pause-theme-night" class="theme-mode-btn" data-ui-theme="night" type="button">
+                  <svg class="ol-theme-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/>
+                    <path d="M17.5 3.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z" fill="currentColor"/>
+                  </svg>
+                  <span data-i18n="pause.themeNight">Noche</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ol-setting-card">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.graphics">✨ Calidad Gráfica</span>
+                <span class="ol-setting-sub" data-i18n="pause.graphicsDefaultHint">Predeterminado: Alto</span>
+              </div>
+              <div class="difficulty-toggle small graphics-toggle ol-seg-4">
+                <button id="pause-gfx-high" class="gfx-mode-btn active" data-gfx="high" type="button" data-i18n="pause.gfxHigh">Alto</button>
+                <button id="pause-gfx-medium" class="gfx-mode-btn" data-gfx="medium" type="button" data-i18n="pause.gfxMedium">Medio</button>
+                <button id="pause-gfx-low" class="gfx-mode-btn" data-gfx="low" type="button" data-i18n="pause.gfxLow">⚡ Rend.</button>
+                <button id="pause-gfx-auto" class="gfx-mode-btn" data-gfx="auto" type="button" data-i18n="pause.gfxAuto">Auto</button>
+              </div>
+            </div>
+
+            <div class="ol-setting-card ol-setting-card-inline">
+              <div class="ol-setting-meta">
+                <span class="ol-setting-label" data-i18n="pause.fpsCounter">📊 Contador FPS</span>
+                <span class="ol-setting-sub" data-i18n="pause.fpsSub">Muestra rendimiento en la esquina del HUD</span>
+              </div>
+              <button id="pause-fps-toggle" class="fps-toggle-btn" type="button">OFF</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: AUDIO -->
+          <div id="pause-pane-audio" class="pause-tab-pane hidden">
+            <label class="ol-setting-card ol-slider-card">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.sfxVol">⚔️ Volumen SFX</span>
+                <span id="pause-sfx-val" class="ol-slider-val">80%</span>
+              </div>
+              <input id="pause-sfx-vol" class="ol-range-input" type="range" min="0" max="100" value="80" />
+            </label>
+            <label class="ol-setting-card ol-slider-card">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.musicVol">🎵 Volumen Música</span>
+                <span id="pause-music-val" class="ol-slider-val">45%</span>
+              </div>
+              <input id="pause-music-vol" class="ol-range-input" type="range" min="0" max="100" value="45" />
+            </label>
+          </div>
+
+          <!-- TAB 3: IDIOMA Y PARTIDA -->
+          <div id="pause-pane-game" class="pause-tab-pane hidden">
+            <div class="ol-setting-card">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.language">🌐 Idioma del Panteón</span>
+              </div>
+              <div class="difficulty-toggle small lang-toggle ol-seg-2">
+                <button id="pause-lang-es" class="lang-btn active" data-lang="es" type="button">🇪🇸 Español</button>
+                <button id="pause-lang-en" class="lang-btn" data-lang="en" type="button">🇺🇸 English</button>
+              </div>
+            </div>
+            <div class="ol-setting-card ol-setting-card-inline">
+              <div class="ol-setting-meta">
+                <span class="ol-setting-label" data-i18n="pause.difficulty">🔥 Dificultad Actual</span>
+                <span class="ol-setting-sub" data-i18n="pause.diffPedestalHint">Se cambia desde el Pedestal de Dificultad en el Gran Salón</span>
+              </div>
+              <span id="pause-diff-readonly" class="pause-diff-readonly">NORMAL</span>
+            </div>
+          </div>
+
+          <!-- TAB 4: CONTROLES (ADAPTATIVO PC / MÓVIL TÁCTIL PERSONALIZABLE / MANDO) -->
+          <div id="pause-pane-controls" class="pause-tab-pane hidden">
+            <div class="ol-setting-card setting-row-desktop-only">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.controls">🖱️ Modo de Controles</span>
+              </div>
+              <div class="difficulty-toggle small control-mode-toggle ol-seg-3">
+                <button id="pause-ctrl-auto" class="ctrl-mode-btn active" data-ctrl-mode="auto" type="button" data-i18n="pause.ctrlAuto">Auto</button>
+                <button id="pause-ctrl-touch" class="ctrl-mode-btn" data-ctrl-mode="touch" type="button" data-i18n="pause.ctrlTouch">📱 Táctil</button>
+                <button id="pause-ctrl-desktop" class="ctrl-mode-btn" data-ctrl-mode="desktop" type="button" data-i18n="pause.ctrlDesktop">🖱️ PC</button>
+              </div>
+            </div>
+
+            <!-- Customizable Touch HUD Controls Card (Visible on Mobile / Touch mode!) -->
+            <div id="pause-touch-custom-card" class="ol-setting-card setting-row-touch-custom">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.touchCustomTitle">📱 Controles Táctiles</span>
+                <span class="pause-mobile-badge" data-i18n="pause.joystickFloating">Joystick Flotante ✓</span>
+              </div>
+              <label class="ol-inline-slider">
+                <div class="ol-setting-card-head">
+                  <span class="ol-setting-sub" data-i18n="pause.touchSize">Tamaño global de botones</span>
+                  <span id="pause-touch-scale-val" class="ol-slider-val">100%</span>
+                </div>
+                <input id="pause-touch-scale" class="ol-range-input" type="range" min="75" max="135" step="5" value="100" />
+              </label>
+              <label class="ol-inline-slider">
+                <div class="ol-setting-card-head">
+                  <span class="ol-setting-sub" data-i18n="pause.touchOpacity">Opacidad de botones</span>
+                  <span id="pause-touch-opacity-val" class="ol-slider-val">96%</span>
+                </div>
+                <input id="pause-touch-opacity" class="ol-range-input" type="range" min="45" max="100" step="5" value="96" />
+              </label>
+              <div class="ol-touch-custom-actions">
+                <button id="btn-pause-touch-editor" class="btn btn-primary btn-sm" type="button" data-i18n="pause.touchEditBtn">✋ Personalizar Posición y Tamaño</button>
+                <button id="btn-pause-touch-reset" class="btn btn-ghost btn-sm" type="button" data-i18n="pause.touchResetBtn">↺ Restablecer</button>
+              </div>
+            </div>
+
+            <!-- Gamepad Status & Control Map Card (Hidden on pure touch phones without controller) -->
+            <div class="ol-setting-card setting-row-gamepad">
+              <div class="ol-setting-card-head">
+                <span class="ol-setting-label" data-i18n="pause.gamepad">🎮 Mando (Bluetooth / USB)</span>
+                <span id="pause-gamepad-status" class="gamepad-status-pill">🎮 Sin mando conectado</span>
+              </div>
+              <div class="ol-gamepad-map-grid">
+                <span><span class="gp-pill gp-bumper">LS</span> <span data-i18n="title.hintMove">Mover</span></span>
+                <span><span class="gp-pill gp-bumper">RS</span> <span data-i18n="pause.gpAim">Apuntar 360°</span></span>
+                <span><span class="gp-pill gp-rt">RT</span> <span data-i18n="title.hintAttack">Atacar</span></span>
+                <span><span class="gp-pill gp-bumper">LB</span>/<span class="gp-pill gp-bumper">RB</span> <span data-i18n="pause.gpWeapons">Armas / Tabs</span></span>
+                <span><span class="gp-pill gp-y">Y</span>/<span class="gp-pill gp-bumper">LT</span> <span data-i18n="title.hintAbility">Habilidad</span></span>
+                <span><span class="gp-pill gp-a">A</span>/<span class="gp-pill gp-b">B</span> <span data-i18n="pause.gpMenu">Elegir / Volver</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Run Blessings Reader (shown during active run pause) -->
         <div id="pause-blessings-section" class="pause-blessings-section hidden">
           <div class="pause-blessings-head">
             <span data-i18n="pause.blessingsTitle">✨ Bendiciones Activas</span>
@@ -871,10 +962,9 @@
         <div id="pause-trial-note" class="pause-trial-note hidden" data-i18n="pause.trialNoRestartHint">🎟️ En Modo Prueba no puedes reiniciar gratis la incursión.</div>
 
         <div class="pause-actions">
-          <button id="btn-pause-resume" class="btn btn-primary">Continuar [Esc]</button>
-          <button id="btn-pause-restart" class="btn btn-secondary" data-i18n="pause.restartRun">Reiniciar Incursión</button>
-          <button id="btn-pause-sanctuary" class="btn btn-ghost" data-i18n="pause.backLobby">Volver al Salón</button>
-          <button id="btn-pause-replay-intro" class="btn btn-ghost btn-replay-intro" type="button" data-i18n="pause.replayIntro">🎬 Repetir Intro DYLTEC</button>
+          <button id="btn-pause-resume" class="btn btn-primary" type="button">Continuar [Esc]</button>
+          <button id="btn-pause-restart" class="btn btn-secondary" type="button" data-i18n="pause.restartRun">Reiniciar Incursión</button>
+          <button id="btn-pause-sanctuary" class="btn btn-ghost" type="button" data-i18n="pause.backLobby">Volver al Salón</button>
         </div>
       </div>
     </div>
@@ -1229,12 +1319,13 @@
       </div>
     </div>
 
-    <!-- PHASE 2 MODAL 1: PANTHEON STORE ("BAZAR DEL PANTEÓN") -->
+    <!-- PHASE 2 MODAL 1: PANTHEON STORE ("BAZAR DEL PANTEÓN" · PROPUESTA A HEROIC RELIC SHOWCASE) -->
     <div id="modal-store" class="modal-backdrop hidden">
-      <div class="modal-card lobby-modal store-modal">
+      <div class="modal-card lobby-modal store-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
         <div class="store-header">
           <div class="store-title-group">
-            <span class="chest-eyebrow store-eyebrow" data-i18n="store.eyebrow">🛒 BAZAR DEL PANTEÓN 🛒</span>
+            <span class="chest-eyebrow store-eyebrow" data-i18n="store.eyebrow">🏛️ BAZAR DEL PANTEÓN</span>
             <h2 data-i18n="store.title">TIENDA DIVINA</h2>
           </div>
           <div class="store-header-right">
@@ -1243,7 +1334,7 @@
               <span class="essence-icon">◈</span>
               <span id="store-essence-val">0</span>
             </div>
-            <button id="btn-store-close" class="codex-close-btn" aria-label="Cerrar Tienda">✕</button>
+            <button id="btn-store-close" class="codex-close-btn" type="button" aria-label="Cerrar Tienda">✕</button>
           </div>
         </div>
 
@@ -1253,12 +1344,33 @@
 
         <div id="store-toast" class="store-toast hidden" role="status" aria-live="polite"></div>
 
-        <!-- Daily Free / Rewarded Essence Chest Strip -->
-        <div class="store-daily-chest">
+        <!-- Daily Free / Rewarded Essence Chest Hero Strip (Illustrated Golden Chest SVG) -->
+        <div class="store-daily-chest store-showcase-glow">
           <div class="store-daily-info">
-            <span class="store-daily-icon">🎁</span>
-            <div>
-              <strong data-i18n="store.dailyTitle">Cofre Diario de Esencia (+250 ◈)</strong>
+            <div class="store-daily-svg-wrap" aria-hidden="true">
+              <svg viewBox="0 0 88 88" class="store-chest-svg" fill="none">
+                <defs>
+                  <radialGradient id="aog-daily-cg" cx="50%" cy="45%" r="50%">
+                    <stop offset="0%" stop-color="#ffe785"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="44" cy="44" r="40" fill="url(#aog-daily-cg)"/>
+                <rect x="15" y="38" width="58" height="34" rx="7" fill="#9a5315" stroke="#241407" stroke-width="3"/>
+                <path d="M13 38 C13 24 26 18 44 18 C62 18 75 24 75 38 Z" fill="#c7761c" stroke="#241407" stroke-width="3"/>
+                <rect x="15" y="34" width="58" height="9" fill="#f7c84b" stroke="#241407" stroke-width="2.5"/>
+                <rect x="37" y="32" width="14" height="17" rx="4" fill="#ffe484" stroke="#241407" stroke-width="2.5"/>
+                <circle cx="44" cy="40" r="2.6" fill="#241407"/>
+                <polygon points="28,26 33,13 38,26 33,31" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/>
+                <polygon points="44,23 50,8 56,23 50,29" fill="#67e8f9" stroke="#0c4a6e" stroke-width="2"/>
+                <polygon points="56,28 61,17 66,28 61,32" fill="#facc15" stroke="#713f12" stroke-width="2"/>
+              </svg>
+            </div>
+            <div class="store-daily-copy">
+              <div class="store-daily-head-row">
+                <strong data-i18n="store.dailyTitle">Cofre Diario de Esencia</strong>
+                <span class="store-daily-amt-pill">+250 ◈</span>
+              </div>
               <p id="store-daily-sub" data-i18n="store.dailySubReady">Disponible 1 vez al día · Gratis con anuncio (o instantáneo con Pase Sin Anuncios).</p>
             </div>
           </div>
@@ -1269,13 +1381,15 @@
 
         <!-- 4 Store Category Tabs -->
         <div class="store-tabs" role="tablist">
-          <button class="store-tab-btn active" data-store-tab="featured" role="tab" data-i18n="store.tabFeatured">⭐ Destacados</button>
-          <button class="store-tab-btn" data-store-tab="essence" role="tab" data-i18n="store.tabEssence">💎 Esencia</button>
-          <button class="store-tab-btn" data-store-tab="gods" role="tab" data-i18n="store.tabGods">⚡ Dioses</button>
-          <button class="store-tab-btn" data-store-tab="inbox" role="tab">
+          <span class="gp-pill gp-bumper pad-only">LB</span>
+          <button class="store-tab-btn active" data-store-tab="featured" role="tab" type="button" data-i18n="store.tabFeatured">⭐ Destacados</button>
+          <button class="store-tab-btn" data-store-tab="essence" role="tab" type="button" data-i18n="store.tabEssence">💎 Esencia</button>
+          <button class="store-tab-btn" data-store-tab="gods" role="tab" type="button" data-i18n="store.tabGods">⚡ Dioses</button>
+          <button class="store-tab-btn" data-store-tab="inbox" role="tab" type="button">
             <span data-i18n="store.tabInbox">📬 Buzón &amp; Códigos</span>
             <span id="store-inbox-tab-badge" class="store-tab-count hidden">0</span>
           </button>
+          <span class="gp-pill gp-bumper pad-only">RB</span>
         </div>
 
         <!-- Dynamic Store Content Body -->
@@ -1311,80 +1425,122 @@
       </div>
     </div>
 
-    <!-- PHASE 2 MODAL 2: ACCOUNT, SUPABASE CLOUD SYNC & OFFLINE BACKUP -->
+    <!-- PHASE 2 MODAL 2: ACCOUNT, SUPABASE CLOUD SYNC & OFFLINE BACKUP (PROPUESTA A · 3-TAB PASAPORTE DEL OLIMPO) -->
     <div id="modal-account" class="modal-backdrop hidden">
-      <div class="modal-card lobby-modal account-modal">
+      <div class="modal-card lobby-modal account-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
         <div class="store-header">
           <div class="store-title-group">
-            <span class="chest-eyebrow" data-i18n="account.eyebrow">☁️ PROGRESO MULTIPLATAFORMA ☁️</span>
-            <h2 data-i18n="account.title">CUENTA Y GUARDADO EN LA NUBE</h2>
+            <span class="chest-eyebrow" data-i18n="account.eyebrow">☁️ PROGRESO MULTIPLATAFORMA</span>
+            <h2 data-i18n="account.title">PASAPORTE DEL OLIMPO</h2>
           </div>
           <div class="store-header-right">
             <span id="account-sync-pill" class="conn-pill online" data-i18n="account.syncSynced">☁️ Sincronizado</span>
-            <button id="btn-account-close" class="codex-close-btn" aria-label="Cerrar Cuenta">✕</button>
+            <button id="btn-account-close" class="codex-close-btn" type="button" aria-label="Cerrar Cuenta">✕</button>
           </div>
         </div>
 
         <div id="account-toast" class="store-toast hidden" role="status" aria-live="polite"></div>
 
-        <!-- Player Identity Card -->
-        <div class="account-profile-card">
-          <div class="account-profile-main">
-            <div class="account-avatar">🏛</div>
-            <div>
-              <strong id="account-display-name" data-i18n="account.guestName">Invitado</strong>
-              <div id="account-status-line" class="account-subline">Sesión Invitado (guardado local + nube automática)</div>
-              <div class="account-id-row">
-                <span><span data-i18n="account.playerIdLabel">ID Jugador:</span> <code id="account-player-id">AOG-0000-0000</code></span>
-                <button id="btn-account-copy-id" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.copy">📋 Copiar</button>
+        <!-- 3 Organized Passport Tabs -->
+        <div class="ol-tab-bar account-tab-bar" role="tablist">
+          <span class="gp-pill gp-bumper pad-only">LB</span>
+          <button class="account-tab-btn active" data-account-tab="profile" role="tab" type="button" data-i18n="account.tabProfile">🪪 Mi Perfil y Nube</button>
+          <button class="account-tab-btn" data-account-tab="auth" role="tab" type="button" id="account-tab-auth-btn" data-i18n="account.tabAuth">🔗 Vincular / Sesión</button>
+          <button class="account-tab-btn" data-account-tab="backup" role="tab" type="button" data-i18n="account.tabBackup">💾 Respaldo Offline</button>
+          <span class="gp-pill gp-bumper pad-only">RB</span>
+        </div>
+
+        <div class="account-tab-body">
+          <!-- TAB 1: MI PERFIL Y NUBE -->
+          <div id="account-pane-profile" class="account-tab-pane">
+            <div class="account-profile-card">
+              <div class="account-profile-main">
+                <div class="account-avatar">🏛️</div>
+                <div class="account-identity-meta">
+                  <div class="account-name-row">
+                    <strong id="account-display-name" data-i18n="account.guestName">Invitado</strong>
+                    <span id="account-status-badge" class="account-status-badge guest">⚡ Invitado</span>
+                  </div>
+                  <div id="account-status-line" class="account-subline">Sesión Invitado (guardado local + nube automática)</div>
+                  <div class="account-id-row">
+                    <span><span data-i18n="account.playerIdLabel">ID Jugador:</span> <code id="account-player-id">AOG-0000-0000</code></span>
+                    <button id="btn-account-copy-id" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.copy">📋 Copiar</button>
+                  </div>
+                </div>
+              </div>
+              <div class="account-sync-meta">
+                <button id="btn-account-sync-now" class="btn btn-primary btn-sm" type="button" data-i18n="account.syncNow">☁️ Sincronizar Ahora</button>
+                <span id="account-last-sync" class="account-sync-time">Última sincronización: —</span>
+              </div>
+            </div>
+
+            <!-- Live Pantheon Progress Summary Strip -->
+            <div class="account-stats-strip">
+              <div class="account-stat-chip">
+                <span class="acc-stat-lbl" data-i18n="account.statGods">⚡ Dioses</span>
+                <strong id="acc-stat-gods">1 / 11</strong>
+              </div>
+              <div class="account-stat-chip">
+                <span class="acc-stat-lbl" data-i18n="account.statPets">🐾 Mascotas</span>
+                <strong id="acc-stat-pets">0 / 5</strong>
+              </div>
+              <div class="account-stat-chip">
+                <span class="acc-stat-lbl" data-i18n="account.statEssence">◈ Esencia</span>
+                <strong id="acc-stat-essence">0</strong>
+              </div>
+              <div class="account-stat-chip">
+                <span class="acc-stat-lbl" data-i18n="account.statPass">🛡️ Pase Sin Ads</span>
+                <strong id="acc-stat-pass">—</strong>
               </div>
             </div>
           </div>
-          <div class="account-sync-meta">
-            <span id="account-last-sync" class="account-sync-time">Última sincronización: —</span>
-            <button id="btn-account-sync-now" class="btn btn-secondary btn-sm" type="button" data-i18n="account.syncNow">☁️ Sincronizar Ahora</button>
-          </div>
-        </div>
 
-        <!-- Guest Link / Email Sign-In Form -->
-        <div id="account-auth-box" class="account-section">
-          <div class="account-auth-tabs">
-            <button id="btn-auth-mode-link" class="auth-mode-btn active" type="button" data-i18n="account.tabLink">✨ Vincular Correo (Conservar Progreso)</button>
-            <button id="btn-auth-mode-signin" class="auth-mode-btn" type="button" data-i18n="account.tabSignIn">🔑 Iniciar Sesión Existente</button>
-          </div>
-          <p id="account-auth-hint" class="account-hint" data-i18n="account.hintLink">
-            Crea una cuenta con correo y contraseña para llevar tus dioses, Esencia y compras a Android, Web, Steam o Epic.
-          </p>
-          <div class="account-form-grid">
-            <input id="account-email-input" class="store-input" type="email" placeholder="tu-correo@ejemplo.com" data-i18n-placeholder="account.emailPlaceholder" autocomplete="email" />
-            <input id="account-pass-input" class="store-input" type="password" placeholder="Contraseña (mín. 6 caracteres)" data-i18n-placeholder="account.passPlaceholder" autocomplete="current-password" />
-          </div>
-          <div class="account-auth-actions">
-            <button id="btn-account-submit-auth" class="btn btn-primary" type="button" data-i18n="account.btnLink">☁️ Vincular Cuenta</button>
-            <button id="btn-account-play-games" class="btn btn-ghost" type="button" data-i18n="account.btnPlayGames">🎮 Google Play Games</button>
-          </div>
-        </div>
+          <!-- TAB 2: VINCULAR / SESIÓN -->
+          <div id="account-pane-auth" class="account-tab-pane hidden">
+            <!-- Guest Link / Email Sign-In Form -->
+            <div id="account-auth-box" class="account-section">
+              <div class="account-auth-tabs">
+                <button id="btn-auth-mode-link" class="auth-mode-btn active" type="button" data-i18n="account.tabLink">✨ Vincular Correo (Conservar Progreso)</button>
+                <button id="btn-auth-mode-signin" class="auth-mode-btn" type="button" data-i18n="account.tabSignIn">🔑 Iniciar Sesión Existente</button>
+              </div>
+              <p id="account-auth-hint" class="account-hint" data-i18n="account.hintLink">
+                Crea una cuenta con correo y contraseña para llevar tus dioses, Esencia y compras a Android, Web, Steam o Epic.
+              </p>
+              <div class="account-form-grid">
+                <input id="account-email-input" class="store-input" type="email" placeholder="tu-correo@ejemplo.com" data-i18n-placeholder="account.emailPlaceholder" autocomplete="email" />
+                <input id="account-pass-input" class="store-input" type="password" placeholder="Contraseña (mín. 6 caracteres)" data-i18n-placeholder="account.passPlaceholder" autocomplete="current-password" />
+              </div>
+              <div class="account-auth-actions">
+                <button id="btn-account-submit-auth" class="btn btn-primary" type="button" data-i18n="account.btnLink">☁️ Vincular Cuenta</button>
+                <button id="btn-account-play-games" class="btn btn-ghost" type="button" data-i18n="account.btnPlayGames">🎮 Google Play Games</button>
+              </div>
+            </div>
 
-        <!-- Linked Account Actions (visible when linked with Email/OAuth) -->
-        <div id="account-linked-box" class="account-section account-linked-box hidden">
-          <p id="account-linked-hint" class="account-hint">
-            ✅ Tu progreso está respaldado en tu cuenta <strong id="account-linked-email"></strong>. Cualquier cambio o compra se sincroniza automáticamente al tener conexión.
-          </p>
-          <div class="account-auth-actions">
-            <button id="btn-account-signout" class="btn btn-ghost" type="button" data-i18n="account.signOut">🚪 Cerrar Sesión (Volver a Invitado)</button>
-          </div>
-        </div>
-
-        <!-- Portable Offline Backup Code (Export / Import) -->
-        <div class="account-section account-backup-box">
-          <div class="account-backup-head">
-            <strong data-i18n="account.backupTitle">💾 Respaldo Portátil Offline</strong>
-            <div class="account-backup-btns">
-              <button id="btn-account-export" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.exportCode">📤 Exportar Código</button>
-              <button id="btn-account-import" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.importCode">📥 Importar Código</button>
+            <!-- Linked Account Actions (visible when linked with Email/OAuth) -->
+            <div id="account-linked-box" class="account-section account-linked-box hidden">
+              <p id="account-linked-hint" class="account-hint">
+                ✅ Tu progreso está respaldado en tu cuenta <strong id="account-linked-email"></strong>. Cualquier cambio o compra se sincroniza automáticamente al tener conexión.
+              </p>
+              <div class="account-auth-actions">
+                <button id="btn-account-signout" class="btn btn-ghost" type="button" data-i18n="account.signOut">🚪 Cerrar Sesión (Volver a Invitado)</button>
+              </div>
             </div>
           </div>
-          <textarea id="account-backup-code" class="account-backup-textarea" rows="2" placeholder="Pulsa 'Exportar Código' para copiar tu partida o pega aquí un código AOG2:... para restaurarla sin internet." data-i18n-placeholder="account.backupPlaceholder"></textarea>
+
+          <!-- TAB 3: RESPALDO PORTÁTIL OFFLINE -->
+          <div id="account-pane-backup" class="account-tab-pane hidden">
+            <div class="account-section account-backup-box">
+              <div class="account-backup-head">
+                <strong data-i18n="account.backupTitle">💾 Respaldo Portátil Offline</strong>
+                <div class="account-backup-btns">
+                  <button id="btn-account-export" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.exportCode">📤 Exportar Código</button>
+                  <button id="btn-account-import" class="btn btn-ghost btn-xs-inline" type="button" data-i18n="account.importCode">📥 Importar Código</button>
+                </div>
+              </div>
+              <textarea id="account-backup-code" class="account-backup-textarea" rows="3" placeholder="Pulsa 'Exportar Código' para copiar tu partida o pega aquí un código AOG2:... para restaurarla sin internet." data-i18n-placeholder="account.backupPlaceholder"></textarea>
+            </div>
+          </div>
         </div>
 
         <div class="store-footer">
@@ -1509,6 +1665,70 @@
           <div id="touch-aim-base" class="stick-base aim">
             <div id="touch-aim-knob" class="stick-knob aim">
               <span id="touch-aim-icon" class="touch-aim-icon">⚔️</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE TOUCH HUD LAYOUT CUSTOMIZER OVERLAY (DRAG TO MOVE · SLIDER TO RESIZE) -->
+    <div id="touch-hud-editor" class="touch-hud-editor hidden" role="dialog" aria-modal="true" aria-label="Personalizar controles táctiles">
+      <div class="touch-ed-toolbar ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="touch-ed-bar-inner">
+          <div class="touch-ed-head">
+            <strong id="touch-ed-selected-name">🎯 Botón Atacar / Apuntar</strong>
+            <span class="touch-ed-hint" data-i18n="pause.touchEdHint">Arrastra los botones derechos para moverlos · Toca cualquiera para ajustar su tamaño</span>
+          </div>
+          <div class="touch-ed-sliders">
+            <label class="touch-ed-slider-field">
+              <span data-i18n="pause.touchEdScale">Tamaño</span>
+              <input id="touch-ed-btn-scale" class="ol-range-input" type="range" min="65" max="145" step="5" value="100" />
+              <span id="touch-ed-btn-scale-val" class="ol-slider-val">100%</span>
+            </label>
+            <label class="touch-ed-slider-field">
+              <span data-i18n="pause.touchEdOpacity">Opacidad</span>
+              <input id="touch-ed-opacity" class="ol-range-input" type="range" min="45" max="100" step="5" value="96" />
+              <span id="touch-ed-opacity-val" class="ol-slider-val">96%</span>
+            </label>
+          </div>
+          <div class="touch-ed-actions">
+            <button id="btn-touch-ed-reset" class="btn btn-ghost btn-sm" type="button" data-i18n="pause.touchResetBtn">↺ Restablecer</button>
+            <button id="btn-touch-ed-cancel" class="btn btn-ghost btn-sm" type="button" data-i18n="common.cancel">Cancelar</button>
+            <button id="btn-touch-ed-save" class="btn btn-primary btn-sm" type="button" data-i18n="pause.touchEdSave">✓ Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left Floating Joystick Preview Node (Tap to resize) -->
+      <div class="touch-ed-left-anchor">
+        <div class="touch-ed-node touch-ed-move" data-ed-key="move" role="button" tabindex="0">
+          <div class="stick-base move active">
+            <div class="stick-knob"></div>
+          </div>
+          <span class="touch-ed-node-tag" data-i18n="pause.touchEdMoveTag">🕹️ Flotante</span>
+        </div>
+      </div>
+
+      <!-- Right Action Buttons Cluster (Drag to reposition + Tap to resize) -->
+      <div class="touch-right-cluster touch-ed-right-cluster">
+        <div class="touch-ed-node touch-btn touch-interact" data-ed-key="interact" role="button" tabindex="0">
+          <span class="touch-interact-icon">👆</span>
+          <span class="touch-interact-text" data-i18n="hud.interactUse">USAR</span>
+        </div>
+
+        <div class="touch-ed-node touch-btn touch-swap" data-ed-key="swap" role="button" tabindex="0">⇄</div>
+
+        <div class="touch-ed-node touch-ability-zone ready" data-ed-key="ability" role="button" tabindex="0">
+          <div class="touch-ability-puck">
+            <span class="touch-ability-icon">⚡</span>
+          </div>
+        </div>
+
+        <div class="touch-ed-node touch-stick-zone right selected" data-ed-key="aim" role="button" tabindex="0">
+          <div class="stick-base aim active">
+            <div class="stick-knob aim">
+              <span class="touch-aim-icon">⚔️</span>
             </div>
           </div>
         </div>

@@ -43,6 +43,7 @@ import { BossController } from '../entities/bossAI.js';
 import { HUDManager } from '../ui/hud.js';
 import { ScreenManager } from '../ui/screens.js';
 import { TouchControls } from '../ui/touchControls.js';
+import { GamepadUINavigator } from '../ui/gamepadNav.js';
 import { PortalTunnelOverlay, getPortalTheme } from '../ui/portalTransition.js';
 import { setModelQualityFlags } from '../entities/models.js';
 import { getGeometryCacheStats, disposeObjectResources } from './geometry.js';
@@ -231,6 +232,7 @@ export class GameEngine {
     this.hud = new HUDManager(this);
     this.screens = new ScreenManager(this);
     this.touchControls = new TouchControls(this, this.input);
+    this.gamepadNav = new GamepadUINavigator(this, this.input);
 
     // Wire Dev Rewarded Ad Simulator UI + Cloud Sync status listeners + Gamepad connect feedback
     this.ads.setDevSimulatorHandler((cfg) => this.screens.runDevAdSimulator(cfg));
@@ -254,6 +256,7 @@ export class GameEngine {
       this.syncInputModeBodyClasses();
       this.touchControls?.syncBodyClasses();
       this.screens.syncGamepadUI(connected, this.input.gamepad.id);
+      if (!connected) this.gamepadNav?.clearFocus();
       this._activeTutorialSignId = null;
       this._updateTutorialUI();
       if (connected) {
@@ -276,11 +279,12 @@ export class GameEngine {
     this._bindLobbyCanvasPicking();
     this._bindAppLifecycle();
 
-    // Sync initial UI state, Olympus Theme (Default: 'day'), Language, Graphics Quality profile & Title showcase
+    // Sync initial UI state, Olympus Theme (Default: 'day'), Language, Graphics Quality profile (Default: 'high') & Title showcase
     applyDomTranslations();
     this.setUiTheme(this.save.data.settings.uiTheme || 'day', false);
-    this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'auto', false);
+    this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'high', false);
     this.setShowFps(Boolean(this.save.data.settings.showFps), false);
+    this.touchControls?.applyTouchLayout();
     this.screens.syncLanguageUI(getLanguage());
     this.screens.syncMuteUI(this.sound.muted);
     this.screens.syncDifficultyUI(this.save.data.difficulty);
@@ -375,14 +379,14 @@ export class GameEngine {
   }
 
   getEffectiveGraphicsQuality(mode = null) {
-    const chosen = mode || this.save?.data?.settings?.graphicsQuality || 'auto';
+    const chosen = mode || this.save?.data?.settings?.graphicsQuality || 'high';
     if (chosen === 'high' || chosen === 'medium' || chosen === 'low') return chosen;
     const isMobile = Boolean(this.input?.isTouchDevice) || Math.min(window.innerWidth, window.innerHeight) <= 560;
     return isMobile ? 'medium' : 'high';
   }
 
   applyGraphicsQuality(mode = null, persist = true) {
-    const validMode = ['auto', 'high', 'medium', 'low'].includes(mode) ? mode : 'auto';
+    const validMode = ['high', 'medium', 'low', 'auto'].includes(mode) ? mode : 'high';
     if (persist && this.save) {
       this.save.updateSettings({ graphicsQuality: validMode });
     }
@@ -544,7 +548,7 @@ export class GameEngine {
       this.canvas.addEventListener('webglcontextrestored', () => {
         this._webglContextLost = false;
         this.lastFrameTime = performance.now();
-        this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'auto', false);
+        this.applyGraphicsQuality(this.save.data.settings.graphicsQuality || 'high', false);
         this._onResize();
       });
     }
@@ -3477,9 +3481,20 @@ export class GameEngine {
       return;
     }
 
+    // Poll Gamepad ONCE per frame across ALL states (Title, Lobby Overview, Modals, Pause, Roaming & Combat)
+    const uiOwnsGamepad = Boolean(this.gamepadNav?.isUIModeActive());
+    this.input.pollGamepad(rawDt, this.player, uiOwnsGamepad);
+    if (uiOwnsGamepad) {
+      this.gamepadNav.update(rawDt);
+    } else if (this.gamepadNav?.focusedEl) {
+      this.gamepadNav.clearFocus();
+    }
+
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
-      if (this.storeOverlayOpen) {
+      if (this.touchControls?.editorOpen) {
+        this.touchControls.closeLayoutEditor(false);
+      } else if (this.storeOverlayOpen) {
         this.closeStoreOverlay();
       } else if (this.accountOverlayOpen) {
         this.closeAccountOverlay();

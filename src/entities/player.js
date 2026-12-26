@@ -1333,7 +1333,66 @@ export class Player {
     const hefaestionCanCast = this.godId === 'hefaestion' && abilityReadyNow;
     const petaliaCanCast = this.godId === 'petalia' && abilityReadyNow;
 
-    if (input.isTouchDevice) {
+    const useGamepadAim = Boolean(input.gamepad?.active);
+
+    if (useGamepadAim) {
+      const gp = input.gamepad;
+      const wRange = Math.min(activeWeapon?.range || 12, 14.5);
+      const gpAimHeld = Boolean(gp.aimActive);
+      const gpHoldAng = gpAimHeld
+        ? Math.atan2(gp.aimZ, gp.aimX)
+        : Math.hypot(gp.moveX, gp.moveZ) > 0.22
+        ? Math.atan2(gp.moveZ, gp.moveX)
+        : nearestTarget
+        ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z)
+        : this.lastMoveAngle;
+      const gpHoldMag = gpAimHeld ? gp.aimMag : 0.62;
+
+      if (gp.abilityHeld && (alchemionCanCast || hefaestionCanCast || petaliaCanCast)) {
+        const abSpec = this.computeMobileAbilityAim(gpHoldAng, gpHoldMag, dungeon);
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        abilityPreview = abSpec;
+        showWeaponPreview = false;
+        this.alchemionAimHolding = alchemionCanCast;
+        this.hefaestionAimHolding = hefaestionCanCast;
+        this.petaliaAimHolding = petaliaCanCast;
+      } else {
+        this.alchemionAimHolding = false;
+        this.hefaestionAimHolding = false;
+        this.petaliaAimHolding = false;
+        if (gp.aimActive) {
+          // Right Stick 360° Twin-Stick Manual Aim with proportional ground distance!
+          const stickAng = Math.atan2(gp.aimZ, gp.aimX);
+          const minDist = activeWeapon?.previewShape === 'circle' ? 1.8 : 2.3;
+          const targetDist = minDist + clamp(gp.aimMag, 0, 1) * Math.max(1.2, wRange - minDist);
+          this.aimAngle = stickAng;
+          this.aimTargetPos.x = this.x + Math.cos(stickAng) * targetDist;
+          this.aimTargetPos.z = this.z + Math.sin(stickAng) * targetDist;
+          showWeaponPreview = true;
+        } else if (input.fireJustReleased && gp.hadAimOnFire) {
+          // Preserve exact Right Stick aim when releasing Bow / Precision trigger
+          const relAng = gp.lastAimAngle;
+          const minDist = activeWeapon?.previewShape === 'circle' ? 1.8 : 2.3;
+          const targetDist = minDist + clamp(gp.lastAimMag, 0, 1) * Math.max(1.2, wRange - minDist);
+          this.aimAngle = relAng;
+          this.aimTargetPos.x = this.x + Math.cos(relAng) * targetDist;
+          this.aimTargetPos.z = this.z + Math.sin(relAng) * targetDist;
+        } else if (nearestTarget) {
+          // Smart Auto-Aim onto nearest visible enemy when Right Stick is neutral!
+          this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+          this.aimTargetPos.x = nearestTarget.x;
+          this.aimTargetPos.z = nearestTarget.z;
+        } else {
+          // Smart Controller Facing: follow Left Stick movement direction (NEVER stale mouse cursor!)
+          this.aimAngle = this.lastMoveAngle;
+          const fwdDist = Math.min(wRange, 7.5);
+          this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * fwdDist;
+          this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
+        }
+      }
+    } else if (input.isTouchDevice) {
       const ta = input.touchAim;
       const abDrag = input.touchAbility;
       const wRange = Math.min(activeWeapon?.range || 12, 14.5);
@@ -1652,10 +1711,12 @@ export class Player {
           this._tryCastAbility(input, dungeon, game);
         } else if (input.abilityJustReleased) {
           if (abilityReadyNow) {
+            const aimTx = useGamepadAim ? this.aimTargetPos.x : input.mouseWorld.x;
+            const aimTz = useGamepadAim ? this.aimTargetPos.z : input.mouseWorld.z;
             if (this.godId === 'alchemion') {
               const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
               if (usedHoldAim) {
-                const spec = this.computeAlchemionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                const spec = this.computeAlchemionAimSpec(aimTx, aimTz, this.aimAngle, dungeon);
                 input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
               } else {
                 const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
@@ -1664,7 +1725,7 @@ export class Player {
             } else if (this.godId === 'hefaestion') {
               const usedHoldAim = input.abilityReleasedHoldTime >= 0.12;
               if (usedHoldAim) {
-                const spec = this.computeHefaestionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                const spec = this.computeHefaestionAimSpec(aimTx, aimTz, this.aimAngle, dungeon);
                 input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
               } else {
                 const ang = nearestTarget ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z) : this.aimAngle;
@@ -1679,7 +1740,7 @@ export class Player {
             } else if (this.godId === 'petalia') {
               const usedHoldAim = input.abilityReleasedHoldTime >= 0.12 || !nearestTarget;
               if (usedHoldAim) {
-                const spec = this.computePetaliaAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+                const spec = this.computePetaliaAimSpec(aimTx, aimTz, this.aimAngle, dungeon);
                 input.abilityAimOverride = {
                   angle: spec.angle,
                   targetX: spec.targetX,
@@ -2280,7 +2341,9 @@ export class Player {
     const castAngle = ov ? ov.angle : this.aimAngle;
     const resolveTarget = () => {
       if (ov) return { x: ov.targetX, z: ov.targetZ };
-      if (input.manualAimActive && !input.isTouchDevice) return { x: input.mouseWorld.x, z: input.mouseWorld.z };
+      if (input.manualAimActive && !input.isTouchDevice && !input.gamepad?.active) {
+        return { x: input.mouseWorld.x, z: input.mouseWorld.z };
+      }
       return { x: this.aimTargetPos.x, z: this.aimTargetPos.z };
     };
     if (ov) {
