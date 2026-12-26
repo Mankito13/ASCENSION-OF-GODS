@@ -11,7 +11,13 @@
 //   and Revive offers a fair offline Essence fallback (150 ◈) if desired.
 
 import { platformService, PLATFORMS } from './platform.js';
-import { isNativeAndroid, nativeAdMobInit, nativeAdMobShowRewarded } from './nativeBridge.js';
+import {
+  isNativeAndroid,
+  nativeAdMobInit,
+  nativeAdMobShowRewarded,
+  nativeAdMobIsPrivacyOptionsRequired,
+  nativeAdMobShowPrivacyOptions,
+} from './nativeBridge.js';
 import { isEnglish } from '../i18n/i18n.js';
 
 export const AD_PLACEMENTS = {
@@ -47,6 +53,15 @@ export class AdService {
     });
     this.nativeReady = Boolean(res?.ok);
     return res;
+  }
+
+  isPrivacyOptionsRequired() {
+    return isNativeAndroid() && nativeAdMobIsPrivacyOptionsRequired();
+  }
+
+  async showPrivacyOptionsForm() {
+    if (!this.isPrivacyOptionsRequired()) return { ok: false, reason: 'not_required' };
+    return nativeAdMobShowPrivacyOptions();
   }
 
   setDevSimulatorHandler(fn) {

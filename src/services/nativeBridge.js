@@ -8,6 +8,7 @@ export const GOOGLE_TEST_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354
 let _playGamesPlugin = null;
 let _adMobInitialized = false;
 let _adMobPreparedUnit = null;
+let _privacyOptionsRequired = false;
 let _purchasesConfigured = false;
 let _shellInitialized = false;
 let _cachedStoreProducts = new Map();
@@ -128,21 +129,50 @@ export async function nativePreferencesSet(key, value) {
 
 // ==================== 3. GOOGLE ADMOB + UMP PRIVACY CONSENT ====================
 
+export function nativeAdMobIsPrivacyOptionsRequired() {
+  return Boolean(_privacyOptionsRequired);
+}
+
+export async function nativeAdMobShowPrivacyOptions() {
+  if (!isNativeAndroid()) return { ok: false, reason: 'not_android' };
+  try {
+    const { AdMob, PrivacyOptionsRequirementStatus } = await import('@capacitor-community/admob');
+    await AdMob.showPrivacyOptionsForm();
+    try {
+      const updated = await AdMob.requestConsentInfo();
+      _privacyOptionsRequired =
+        updated?.privacyOptionsRequirementStatus === PrivacyOptionsRequirementStatus.REQUIRED;
+    } catch {
+      // Keep current privacy button visibility if offline
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: 'privacy_form_failed', error: err?.message || String(err) };
+  }
+}
+
 export async function nativeAdMobInit({ rewardedUnitId = '', isTesting = true } = {}) {
   if (!isNativeAndroid()) return { ok: false, reason: 'not_android' };
   try {
-    const { AdMob, AdmobConsentStatus } = await import('@capacitor-community/admob');
+    const { AdMob, AdmobConsentStatus, PrivacyOptionsRequirementStatus } = await import('@capacitor-community/admob');
+    let canRequestAds = true;
+
     if (!_adMobInitialized) {
       await AdMob.initialize({
         initializeForTesting: Boolean(isTesting),
       });
       _adMobInitialized = true;
 
-      // Request Google UMP consent info (GDPR / EEA / UK compliance required by Google Play)
+      // Request Google UMP consent info (GDPR / EEA / UK & US State compliance required by Google Play)
       try {
-        const consent = await AdMob.requestConsentInfo();
+        let consent = await AdMob.requestConsentInfo();
         if (consent?.isConsentFormAvailable && consent?.status === AdmobConsentStatus.REQUIRED) {
-          await AdMob.showConsentForm();
+          consent = await AdMob.showConsentForm();
+        }
+        _privacyOptionsRequired =
+          consent?.privacyOptionsRequirementStatus === PrivacyOptionsRequirementStatus.REQUIRED;
+        if (typeof consent?.canRequestAds === 'boolean') {
+          canRequestAds = consent.canRequestAds;
         }
       } catch {
         // Do not block startup if offline or UMP unavailable in region
@@ -152,15 +182,17 @@ export async function nativeAdMobInit({ rewardedUnitId = '', isTesting = true } 
     const adId = (rewardedUnitId || '').trim() || GOOGLE_TEST_REWARDED_UNIT_ID;
     const effectiveTesting = Boolean(isTesting) || adId === GOOGLE_TEST_REWARDED_UNIT_ID;
     // Warm up a rewarded ad silently so revives/chests feel instant
-    AdMob.prepareRewardVideoAd({ adId, isTesting: effectiveTesting })
-      .then(() => {
-        _adMobPreparedUnit = adId;
-      })
-      .catch(() => {
-        _adMobPreparedUnit = null;
-      });
+    if (canRequestAds) {
+      AdMob.prepareRewardVideoAd({ adId, isTesting: effectiveTesting })
+        .then(() => {
+          _adMobPreparedUnit = adId;
+        })
+        .catch(() => {
+          _adMobPreparedUnit = null;
+        });
+    }
 
-    return { ok: true, adId, isTesting: effectiveTesting };
+    return { ok: true, adId, isTesting: effectiveTesting, privacyOptionsRequired: _privacyOptionsRequired };
   } catch (err) {
     return { ok: false, reason: 'init_failed', error: err?.message || String(err) };
   }

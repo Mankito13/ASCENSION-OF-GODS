@@ -261,6 +261,13 @@ export class ScreenManager {
       });
     });
 
+    // Google UMP Privacy Options Form (GDPR / UK / US regulated regions)
+    document.getElementById('btn-pause-privacy-options')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      await this.game.ads?.showPrivacyOptionsForm?.();
+      this.syncPauseSettings();
+    });
+
     // Title Screen -> Enters Playable 3D Pantheon Lobby!
     document.getElementById('btn-play-title').addEventListener('click', () => {
       this.game.sound.ensureContext();
@@ -1480,6 +1487,10 @@ export class ScreenManager {
     this.syncGamepadUI(Boolean(this.game.input?.gamepad?.connected), this.game.input?.gamepad?.id || '');
     this.syncTouchLayoutUI();
     this._syncPauseTabsUI();
+    const privacyRow = document.getElementById('pause-privacy-row');
+    if (privacyRow) {
+      privacyRow.classList.toggle('hidden', !this.game.ads?.isPrivacyOptionsRequired?.());
+    }
     const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
     this.syncTouchKeyHintStripping(isTouchOnly);
     if (!this._pauseSettingsOnly && this.game.state === GAME_STATES.PAUSED) {
