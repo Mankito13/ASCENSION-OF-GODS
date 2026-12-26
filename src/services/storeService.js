@@ -114,6 +114,7 @@ const GOD_DIRECT_PRICES = {
   nyxario: { priceDisplay: '$2.99 USD', priceCents: 299 },
   hefaestion: { priceDisplay: '$2.99 USD', priceCents: 299 },
   alchemion: { priceDisplay: '$2.99 USD', priceCents: 299 },
+  petalia: { priceDisplay: '$2.99 USD', priceCents: 299 },
 };
 
 export function getGodDirectProduct(godId) {
