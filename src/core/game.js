@@ -989,6 +989,7 @@ export class GameEngine {
     const carriedActiveSlot = fromLobbyRoaming ? this.player.activeSlot : 0;
 
     this._cleanupActiveRunWorld();
+    this.hud?.closeTacticalMap?.();
     this.runDiscoveredWeapons.clear();
     this.runStartGodTasks = this.save.snapshotGodUnlockTasks();
     this._setActiveWorldGroup('dungeon');
@@ -1224,6 +1225,7 @@ export class GameEngine {
     const prog = this.save.getGodProgress(preferredGod);
 
     this._cleanupActiveRunWorld();
+    this.hud?.closeTacticalMap?.();
     this.runDiscoveredWeapons.clear();
     this._setActiveWorldGroup('dungeon');
     this.forgeCinematic = null;
@@ -3529,17 +3531,8 @@ export class GameEngine {
 
     if (this._appHidden || this._webglContextLost) {
       this.lastFrameTime = now;
-      this._lastRenderedNow = now;
       return;
     }
-
-    // Mobile 60 FPS frame pacer: on 90Hz/120Hz mobile AMOLED displays (e.g. Xiaomi HyperOS/MIUI),
-    // skipping intermediate rAF ticks prevents thermal throttling & frame-time jitter while keeping smooth 60 FPS.
-    const isMobilePerf = this._isMobilePerformanceTarget();
-    if (isMobilePerf && this._lastRenderedNow && now - this._lastRenderedNow < 15.2) {
-      return;
-    }
-    this._lastRenderedNow = now;
 
     const rawDt = Math.min(MAX_FRAME_DT, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
@@ -3555,7 +3548,7 @@ export class GameEngine {
 
       // Gentle invisible Dynamic Resolution Scaling on mobile if FPS stays < 42 for ~2.8s
       const drsEligible =
-        isMobilePerf &&
+        this._isMobilePerformanceTarget() &&
         (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.LOBBY) &&
         !this.settingsOverlayOpen &&
         !this.storeOverlayOpen &&

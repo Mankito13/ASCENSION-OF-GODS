@@ -1104,6 +1104,9 @@ export class ScreenManager {
     if (this.modalRevive) this.modalRevive.classList.toggle('hidden', state !== GAME_STATES.REVIVE_MODAL);
     if (this.modalStore && !this.game.storeOverlayOpen) this.modalStore.classList.add('hidden');
     if (this.modalAccount && !this.game.accountOverlayOpen) this.modalAccount.classList.add('hidden');
+    if (state !== GAME_STATES.PLAYING && this.game.hud?.closeTacticalMap) {
+      this.game.hud.closeTacticalMap();
+    }
 
     const isLobbyModal = state === GAME_STATES.LOBBY_MODAL;
     if (!isLobbyModal) this.activeLobbyModal = null;

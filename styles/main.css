@@ -1572,7 +1572,17 @@ kbd {
 
 #minimap-canvas {
   display: block;
+  width: 118px;
+  height: 90px;
   border-radius: 7px;
+}
+
+#tactical-map-canvas {
+  display: block;
+  width: 100%;
+  max-width: 604px;
+  height: min(300px, 52dvh);
+  max-height: 320px;
 }
 
 .hud-quick-btns {

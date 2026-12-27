@@ -195,18 +195,22 @@ export class HUDManager {
     });
     const openMap = (e) => {
       e?.stopPropagation?.();
-      if (!this.game.floorMap || this.game.state !== 'PLAYING') return;
+      e?.currentTarget?.blur?.();
+      if (
+        !this.game.floorMap ||
+        this.game.state !== 'PLAYING' ||
+        this.game.portalTransition ||
+        this.game.settingsOverlayOpen ||
+        this.game.storeOverlayOpen ||
+        this.game.accountOverlayOpen
+      ) {
+        return;
+      }
       this.game.sound.playUiClick();
       this.openTacticalMap();
     };
     this.minimapFrame?.addEventListener('click', openMap);
     this.minimapExpandBtn?.addEventListener('click', openMap);
-    this.minimapFrame?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openMap(e);
-      }
-    });
     document.getElementById('btn-tactical-map-close')?.addEventListener('click', () => {
       this.game.sound.playUiClick();
       this.closeTacticalMap();
@@ -217,6 +221,15 @@ export class HUDManager {
         this.closeTacticalMap();
       }
     });
+    window.addEventListener('keydown', (e) => {
+      if (this.tacticalMapOpen && (e.code === 'Escape' || e.key === 'Escape')) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound.playUiClick();
+        this.closeTacticalMap();
+        if (this.game.input) this.game.input.pausePressed = false;
+      }
+    }, true);
     if (this.elInteract) {
       this.elInteract.addEventListener('click', () => {
         if (!this.elInteract.classList.contains('hidden')) {
@@ -227,7 +240,7 @@ export class HUDManager {
   }
 
   openTacticalMap() {
-    if (!this.tacticalMapModal || !this.game.floorMap) return;
+    if (!this.tacticalMapModal || !this.game.floorMap || this.game.state !== 'PLAYING') return;
     this.tacticalMapOpen = true;
     this.tacticalMapModal.classList.remove('hidden');
     if (this.tacticalMapSubtitle) {
@@ -240,7 +253,6 @@ export class HUDManager {
   }
 
   closeTacticalMap() {
-    if (!this.tacticalMapOpen) return;
     this.tacticalMapOpen = false;
     this.tacticalMapModal?.classList.add('hidden');
   }
@@ -1040,12 +1052,14 @@ export class HUDManager {
     if (!ctx) return;
 
     const dpr = Math.min(2.0, Math.max(1.5, window.devicePixelRatio || 1));
+    const maxExpW = Math.max(280, Math.min(604, Math.round(window.innerWidth * 0.86)));
+    const maxExpH = Math.max(170, Math.min(300, Math.round(window.innerHeight * 0.52)));
     const cssW = expanded
-      ? Math.max(280, Math.round(canvas.clientWidth || 560))
-      : Math.max(96, Math.round(canvas.clientWidth || 118));
+      ? Math.min(maxExpW, Math.max(280, Math.round(canvas.parentElement?.clientWidth || maxExpW)))
+      : Math.min(124, Math.max(88, Math.round(canvas.clientWidth || 118)));
     const cssH = expanded
-      ? Math.max(170, Math.round(canvas.clientHeight || 260))
-      : Math.max(70, Math.round(canvas.clientHeight || 90));
+      ? Math.min(maxExpH, Math.max(170, Math.round(canvas.clientHeight || maxExpH)))
+      : Math.min(96, Math.max(66, Math.round(canvas.clientHeight || 90)));
 
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
