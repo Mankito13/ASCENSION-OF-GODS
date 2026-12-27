@@ -2865,6 +2865,8 @@ kbd {
   bottom: 4px;
   width: 132px;
   height: 132px;
+  border-radius: 50%;
+  z-index: 1;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -3040,11 +3042,12 @@ kbd {
 
 .touch-btn.touch-swap {
   position: absolute;
-  right: 126px;
+  right: 158px;
   bottom: 98px;
   width: 48px;
   height: 48px;
   font-size: 1.2rem;
+  z-index: 4;
 }
 
 .touch-btn.touch-interact {
@@ -4958,8 +4961,14 @@ body.is-mobile .hud-announcement.shifted {
     height: 142px;
   }
   .touch-right-cluster {
-    width: 204px;
+    width: 224px;
     height: 196px;
+  }
+  .touch-stick-zone.right {
+    width: 106px;
+    height: 106px;
+    right: 4px;
+    bottom: 4px;
   }
   .stick-base,
   .stick-base.aim {
@@ -4975,17 +4984,19 @@ body.is-mobile .hud-announcement.shifted {
     height: 50px;
   }
   .touch-ability-zone {
-    right: 122px;
+    right: 124px;
     bottom: 10px;
     width: 64px;
     height: 64px;
+    z-index: 3;
   }
   .touch-btn.touch-swap {
-    right: 112px;
-    bottom: 84px;
-    width: 42px;
-    height: 42px;
-    font-size: 1.05rem;
+    right: 146px;
+    bottom: 86px;
+    width: 44px;
+    height: 44px;
+    font-size: 1.08rem;
+    z-index: 4;
   }
   .touch-btn.touch-interact {
     right: 12px;
