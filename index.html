@@ -609,8 +609,9 @@
 
       <!-- Top-Right: Compact Minimap & Quick Controls -->
       <div class="hud-top-right">
-        <div class="minimap-frame ol-hud-surface">
+        <div id="hud-minimap-frame" class="minimap-frame ol-hud-surface" role="button" tabindex="0" title="Toca para ampliar el mapa" aria-label="Ampliar mapa táctico">
           <canvas id="minimap-canvas" width="118" height="90"></canvas>
+          <button id="btn-minimap-expand" class="minimap-expand-btn" type="button" title="Ampliar mapa" aria-label="Ampliar mapa">⤢</button>
         </div>
         <div class="hud-quick-btns">
           <button id="btn-hud-mute" class="btn btn-icon-sm ol-hud-surface" title="Audio">🔊</button>
@@ -686,6 +687,35 @@
         </button>
       </div>
     </section>
+
+    <!-- EXPANDED HD TACTICAL MAP OVERLAY (TAP MINIMAP OR ⤢ TO OPEN) -->
+    <div id="modal-tactical-map" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Mapa Táctico">
+      <div class="modal-card tactical-map-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="ol-modal-head tactical-map-head">
+          <div class="ol-modal-head-titles">
+            <span id="tactical-map-eyebrow" class="chest-eyebrow" data-i18n="hud.mapEyebrow">🗺️ EXPLORACIÓN DEL REINO</span>
+            <h2 id="tactical-map-title" data-i18n="hud.mapTitle">MAPA TÁCTICO</h2>
+          </div>
+          <div class="ol-modal-head-right">
+            <span id="tactical-map-subtitle" class="tactical-map-pill">Olimpo Solar · 1-1</span>
+            <button id="btn-tactical-map-close" class="codex-close-btn" type="button" aria-label="Cerrar Mapa">✕</button>
+          </div>
+        </div>
+        <div class="tactical-map-canvas-wrap">
+          <canvas id="tactical-map-canvas" width="600" height="300"></canvas>
+        </div>
+        <div class="tactical-map-legend">
+          <span><i class="tml-dot cur"></i> <span data-i18n="hud.mapLegendCurrent">Actual</span></span>
+          <span><i class="tml-dot clr"></i> <span data-i18n="hud.mapLegendCleared">Despejada</span></span>
+          <span><i class="tml-dot trs"></i> <span data-i18n="hud.mapLegendTreasure">Cofre</span></span>
+          <span><i class="tml-dot shp"></i> <span data-i18n="hud.mapLegendShop">Mercader</span></span>
+          <span><i class="tml-dot spc"></i> <span data-i18n="hud.mapLegendSpecial">Especial</span></span>
+          <span><i class="tml-dot bss"></i> <span data-i18n="hud.mapLegendBoss">Jefe</span></span>
+          <span><i class="tml-dot unk"></i> <span data-i18n="hud.mapLegendUnknown">Sin explorar</span></span>
+        </div>
+      </div>
+    </div>
 
     <!-- CHEST / GROUND WEAPON INSPECTION & SWAP MODAL -->
     <div id="modal-chest" class="modal-backdrop hidden">
@@ -788,13 +818,17 @@
           </div>
         </div>
 
-        <!-- 4 Organized Settings Category Tabs -->
+        <!-- 5 Organized Settings & Run Blessings Tabs -->
         <div class="ol-tab-bar pause-tab-bar" role="tablist">
           <span class="gp-pill gp-bumper pad-only">LB</span>
           <button class="pause-tab-btn active" data-pause-tab="visual" role="tab" type="button" data-i18n="pause.tabVisual">🎨 Apariencia</button>
           <button class="pause-tab-btn" data-pause-tab="audio" role="tab" type="button" data-i18n="pause.tabAudio">🔊 Audio</button>
           <button class="pause-tab-btn" data-pause-tab="game" role="tab" type="button" data-i18n="pause.tabGame">🌐 Juego</button>
           <button class="pause-tab-btn" data-pause-tab="controls" role="tab" type="button" data-i18n="pause.tabControls">🎮 Controles</button>
+          <button id="pause-tab-blessings-btn" class="pause-tab-btn hidden" data-pause-tab="blessings" role="tab" type="button">
+            <span data-i18n="pause.tabBlessings">✨ Bendiciones</span>
+            <span id="pause-blessings-tab-count" class="pause-tab-badge">0</span>
+          </button>
           <span class="gp-pill gp-bumper pad-only">RB</span>
         </div>
 
@@ -954,16 +988,18 @@
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Active Run Blessings Reader (shown during active run pause) -->
-        <div id="pause-blessings-section" class="pause-blessings-section hidden">
-          <div class="pause-blessings-head">
-            <span data-i18n="pause.blessingsTitle">✨ Bendiciones Activas</span>
-            <span id="pause-blessings-count" class="pause-blessings-count">0</span>
+          <!-- TAB 5: BENDICIONES ACTIVAS (solo visible al pausar una incursión activa) -->
+          <div id="pause-pane-blessings" class="pause-tab-pane hidden">
+            <div id="pause-blessings-section" class="pause-blessings-section">
+              <div class="pause-blessings-head">
+                <span data-i18n="pause.blessingsTitle">✨ Bendiciones Activas</span>
+                <span id="pause-blessings-count" class="pause-blessings-count">0</span>
+              </div>
+              <div id="pause-blessings-list" class="pause-blessings-list"></div>
+              <div id="pause-blessing-detail" class="pause-blessing-detail hidden"></div>
+            </div>
           </div>
-          <div id="pause-blessings-list" class="pause-blessings-list"></div>
-          <div id="pause-blessing-detail" class="pause-blessing-detail hidden"></div>
         </div>
 
         <div id="pause-trial-note" class="pause-trial-note hidden" data-i18n="pause.trialNoRestartHint">🎟️ En Modo Prueba no puedes reiniciar gratis la incursión.</div>
@@ -1424,11 +1460,6 @@
             <div id="store-inbox-list" class="store-inbox-list"></div>
           </div>
         </div>
-
-        <div class="store-footer">
-          <button id="btn-store-restore" class="btn btn-ghost btn-sm" type="button" data-i18n="store.restoreBtn">🔄 Restaurar Compras</button>
-          <span id="store-billing-note" class="store-billing-note" data-i18n="store.billingSim">Modo Simulador Local · Play Billing / RevenueCat listo para Fase 3</span>
-        </div>
       </div>
     </div>
 
@@ -1478,6 +1509,7 @@
               </div>
               <div class="account-sync-meta">
                 <button id="btn-account-sync-now" class="btn btn-primary btn-sm" type="button" data-i18n="account.syncNow">☁️ Sincronizar Ahora</button>
+                <button id="btn-account-restore-purchases" class="btn btn-ghost btn-sm" type="button" data-i18n="store.restoreBtn">🔄 Restaurar Compras</button>
                 <span id="account-last-sync" class="account-sync-time">Última sincronización: —</span>
               </div>
             </div>

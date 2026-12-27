@@ -74,8 +74,14 @@ export class HUDManager {
     this.elAnnouncement = document.getElementById('hud-announcement');
     this._ensureWeaponPreviewDom();
 
+    this.minimapFrame = document.getElementById('hud-minimap-frame');
+    this.minimapExpandBtn = document.getElementById('btn-minimap-expand');
     this.minimapCanvas = document.getElementById('minimap-canvas');
     this.minimapCtx = this.minimapCanvas.getContext('2d');
+    this.tacticalMapModal = document.getElementById('modal-tactical-map');
+    this.tacticalMapCanvas = document.getElementById('tactical-map-canvas');
+    this.tacticalMapSubtitle = document.getElementById('tactical-map-subtitle');
+    this.tacticalMapOpen = false;
 
     this.elVignette = document.getElementById('fx-damage-vignette');
     this.elShieldBreak = document.getElementById('fx-shield-break');
@@ -131,10 +137,35 @@ export class HUDManager {
       this.game.input.abilityPressed = true;
     });
     document.getElementById('btn-hud-pause').addEventListener('click', () => {
+      this.closeTacticalMap();
       this.game.togglePause();
     });
     document.getElementById('btn-hud-mute').addEventListener('click', () => {
       this.game.toggleMute();
+    });
+    const openMap = (e) => {
+      e?.stopPropagation?.();
+      if (!this.game.floorMap || this.game.state !== 'PLAYING') return;
+      this.game.sound.playUiClick();
+      this.openTacticalMap();
+    };
+    this.minimapFrame?.addEventListener('click', openMap);
+    this.minimapExpandBtn?.addEventListener('click', openMap);
+    this.minimapFrame?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openMap(e);
+      }
+    });
+    document.getElementById('btn-tactical-map-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.closeTacticalMap();
+    });
+    this.tacticalMapModal?.addEventListener('click', (e) => {
+      if (e.target === this.tacticalMapModal) {
+        this.game.sound.playUiClick();
+        this.closeTacticalMap();
+      }
     });
     if (this.elInteract) {
       this.elInteract.addEventListener('click', () => {
@@ -145,9 +176,28 @@ export class HUDManager {
     }
   }
 
+  openTacticalMap() {
+    if (!this.tacticalMapModal || !this.game.floorMap) return;
+    this.tacticalMapOpen = true;
+    this.tacticalMapModal.classList.remove('hidden');
+    if (this.tacticalMapSubtitle) {
+      const bName = document.getElementById('hud-biome-name')?.textContent?.trim() || '';
+      const rLbl = document.getElementById('hud-room-label')?.textContent?.trim() || '';
+      this.tacticalMapSubtitle.textContent = bName && rLbl ? `${bName} · ${rLbl}` : bName || rLbl;
+    }
+    this._renderMapToCanvas(this.tacticalMapCanvas, this.game.floorMap, true);
+  }
+
+  closeTacticalMap() {
+    if (!this.tacticalMapOpen) return;
+    this.tacticalMapOpen = false;
+    this.tacticalMapModal?.classList.add('hidden');
+  }
+
   setVisible(vis) {
     this.overlay.classList.toggle('active', vis);
     if (!vis) {
+      this.closeTacticalMap();
       this.clearFloatingTexts();
       this.elInteract.classList.add('hidden');
       this.elAnnouncement.classList.add('hidden');
@@ -887,20 +937,53 @@ export class HUDManager {
   }
 
   _drawMinimap(floorMap) {
-    const ctx = this.minimapCtx;
-    const cw = this.minimapCanvas.width;
-    const ch = this.minimapCanvas.height;
-    ctx.clearRect(0, 0, cw, ch);
+    this._renderMapToCanvas(this.minimapCanvas, floorMap, false);
+    if (this.tacticalMapOpen && this.tacticalMapCanvas) {
+      this._renderMapToCanvas(this.tacticalMapCanvas, floorMap, true);
+    }
+  }
 
-    ctx.fillStyle = '#142f34';
+  _renderMapToCanvas(canvas, floorMap, expanded = false) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
+    const cssW = expanded
+      ? Math.max(280, Math.round(canvas.clientWidth || 560))
+      : Math.max(96, Math.round(canvas.clientWidth || 118));
+    const cssH = expanded
+      ? Math.max(170, Math.round(canvas.clientHeight || 260))
+      : Math.max(70, Math.round(canvas.clientHeight || 90));
+
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cw = cssW;
+    const ch = cssH;
+
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = expanded ? '#0f2329' : '#142f34';
     ctx.fillRect(0, 0, cw, ch);
 
-    if (!floorMap || floorMap.rooms.size === 0) return;
+    if (!floorMap || floorMap.rooms.size === 0) {
+      ctx.restore();
+      return;
+    }
 
     const rooms = floorMap.getAllRooms().filter((r) => r.revealed);
-    if (rooms.length === 0) return;
+    if (rooms.length === 0) {
+      ctx.restore();
+      return;
+    }
 
-    // Center camera of minimap smoothly around all revealed rooms
+    // Center camera smoothly around all revealed rooms
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const r of rooms) {
       if (r.gx < minX) minX = r.gx;
@@ -911,8 +994,13 @@ export class HUDManager {
 
     const spanX = Math.max(1, maxX - minX + 1);
     const spanY = Math.max(1, maxY - minY + 1);
-    const cellStep = Math.min(20, Math.floor(Math.min((cw - 14) / spanX, (ch - 14) / spanY)));
-    const boxSize = Math.max(10, cellStep - 5);
+    const pad = expanded ? 38 : 14;
+    const maxStep = expanded ? 64 : 21;
+    const cellStep = Math.min(maxStep, Math.floor(Math.min((cw - pad) / spanX, (ch - pad) / spanY)));
+    const boxSize = expanded
+      ? Math.max(24, Math.min(46, cellStep - 14))
+      : Math.max(10, cellStep - 5);
+    const radius = expanded ? 7 : 2.5;
 
     const midGx = (minX + maxX) / 2;
     const midGy = (minY + maxY) / 2;
@@ -921,9 +1009,39 @@ export class HUDManager {
       y: ch / 2 + (gy - midGy) * cellStep,
     });
 
+    const roundRectPath = (x, y, w, h, rad) => {
+      const r = Math.min(rad, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+
+    // Subtle tactical grid in expanded mode
+    if (expanded) {
+      ctx.strokeStyle = 'rgba(130, 218, 200, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = 24; gx < cw; gx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, ch);
+        ctx.stroke();
+      }
+      for (let gy = 24; gy < ch; gy += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(cw, gy);
+        ctx.stroke();
+      }
+    }
+
     // 1) Draw Corridors between revealed rooms
-    ctx.strokeStyle = 'rgba(130, 218, 200, 0.45)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = expanded ? 'rgba(148, 232, 214, 0.58)' : 'rgba(130, 218, 200, 0.5)';
+    ctx.lineWidth = expanded ? 4.5 : 2.2;
+    ctx.lineCap = 'round';
     for (const r of rooms) {
       const pA = toScreen(r.gx, r.gy);
       for (const nKey of Object.values(r.doors)) {
@@ -942,7 +1060,7 @@ export class HUDManager {
     // 2) Draw Room Nodes
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `bold ${Math.max(8, Math.floor(boxSize * 0.65))}px sans-serif`;
+    ctx.font = `bold ${Math.max(expanded ? 14 : 8, Math.floor(boxSize * (expanded ? 0.54 : 0.65)))}px sans-serif`;
 
     for (const r of rooms) {
       const pt = toScreen(r.gx, r.gy);
@@ -951,10 +1069,11 @@ export class HUDManager {
 
       if (!r.visited) {
         ctx.fillStyle = '#1f444a';
-        ctx.strokeStyle = 'rgba(180, 232, 222, 0.45)';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
-        ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
+        ctx.strokeStyle = 'rgba(180, 232, 222, 0.52)';
+        ctx.lineWidth = expanded ? 1.8 : 1.2;
+        roundRectPath(pt.x - half, pt.y - half, boxSize, boxSize, radius);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = '#a9dcd2';
         ctx.fillText('?', pt.x, pt.y + 0.5);
         continue;
@@ -1005,22 +1124,32 @@ export class HUDManager {
       }
 
       ctx.fillStyle = fill;
-      ctx.fillRect(pt.x - half, pt.y - half, boxSize, boxSize);
+      roundRectPath(pt.x - half, pt.y - half, boxSize, boxSize, radius);
+      ctx.fill();
 
-      ctx.strokeStyle = isCurrent ? '#f6e7c1' : r.cleared ? 'rgba(246, 231, 193, 0.48)' : '#ff5a5f';
-      ctx.lineWidth = isCurrent ? 2.2 : 1.2;
-      ctx.strokeRect(pt.x - half, pt.y - half, boxSize, boxSize);
+      ctx.strokeStyle = isCurrent ? '#fff7dc' : r.cleared ? 'rgba(246, 231, 193, 0.56)' : '#ff5a5f';
+      ctx.lineWidth = isCurrent ? (expanded ? 3.2 : 2.2) : (expanded ? 1.8 : 1.2);
+      ctx.stroke();
 
       if (isCurrent) {
         ctx.fillStyle = '#63e6be';
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, Math.max(2.6, boxSize * 0.24), 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, Math.max(expanded ? 6 : 2.6, boxSize * 0.24), 0, Math.PI * 2);
         ctx.fill();
+        if (expanded) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
       } else if (icon) {
         ctx.fillStyle = iconCol;
         ctx.fillText(icon, pt.x, pt.y + 0.5);
+      } else if (expanded && r.cleared) {
+        ctx.fillStyle = 'rgba(134, 239, 172, 0.85)';
+        ctx.fillText('✓', pt.x, pt.y + 0.5);
       }
     }
+    ctx.restore();
   }
 
   _syncPetChip() {

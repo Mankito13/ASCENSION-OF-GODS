@@ -277,15 +277,22 @@ export async function nativePurchasesFetchProducts(skus = []) {
     const list = res?.products || [];
     const priceMap = {};
     for (const p of list) {
-      if (!p?.identifier) continue;
-      _cachedStoreProducts.set(p.identifier, p);
-      priceMap[p.identifier] = {
+      const rawId = p?.identifier || p?.productIdentifier || '';
+      if (!rawId) continue;
+      const baseSku = rawId.split(':')[0];
+      const info = {
         priceString: p.priceString || '',
         price: p.price,
         currencyCode: p.currencyCode || '',
         title: p.title || '',
         storeProduct: p,
       };
+      _cachedStoreProducts.set(rawId, p);
+      priceMap[rawId] = info;
+      if (baseSku && baseSku !== rawId) {
+        _cachedStoreProducts.set(baseSku, p);
+        if (!priceMap[baseSku]) priceMap[baseSku] = info;
+      }
     }
     return priceMap;
   } catch {
@@ -305,8 +312,13 @@ export async function nativePurchasesBuy(sku) {
         productIdentifiers: [sku],
         type: PRODUCT_CATEGORY.NON_SUBSCRIPTION,
       });
-      storeProduct = (res?.products || []).find((p) => p.identifier === sku);
-      if (storeProduct) _cachedStoreProducts.set(sku, storeProduct);
+      storeProduct = (res?.products || []).find(
+        (p) => p?.identifier === sku || p?.identifier?.split(':')[0] === sku
+      );
+      if (storeProduct) {
+        _cachedStoreProducts.set(sku, storeProduct);
+        if (storeProduct.identifier) _cachedStoreProducts.set(storeProduct.identifier, storeProduct);
+      }
     }
     if (!storeProduct) {
       return { ok: false, error: `SKU "${sku}" not found on Google Play Console.` };

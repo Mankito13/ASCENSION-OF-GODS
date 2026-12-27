@@ -187,11 +187,34 @@ export class StoreService {
     return { ok: true, priceCount: Object.keys(this.nativePrices).length };
   }
 
+  /**
+   * Ensures localized Google Play prices (e.g. COP / MXN / EUR) are fetched if initial startup query returned empty.
+   */
+  async refreshNativePrices() {
+    if (!isNativeAndroid() || !platformService.storeSupported()) return false;
+    const cfg = platformService.getRevenueCatConfig();
+    if (!cfg.configured) return false;
+    if (!this.nativeBillingReady) {
+      const initRes = await this.initNativeBilling();
+      return Boolean(initRes?.ok && Object.keys(this.nativePrices).length > 0);
+    }
+    if (Object.keys(this.nativePrices).length > 0) return false;
+    const skus = [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()]
+      .map((p) => p.sku)
+      .filter(Boolean);
+    const fetched = await nativePurchasesFetchProducts(skus);
+    if (Object.keys(fetched).length > 0) {
+      this.nativePrices = { ...this.nativePrices, ...fetched };
+      return true;
+    }
+    return false;
+  }
+
   getAllProducts() {
     const raw = [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()];
-    if (!this.nativeBillingReady || !Object.keys(this.nativePrices).length) return raw;
+    if (!Object.keys(this.nativePrices).length) return raw;
     return raw.map((p) => {
-      const nativeInfo = this.nativePrices[p.sku];
+      const nativeInfo = this.nativePrices[p.sku] || this.nativePrices[p.id];
       return nativeInfo?.priceString ? { ...p, priceDisplay: nativeInfo.priceString } : p;
     });
   }

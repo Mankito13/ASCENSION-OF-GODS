@@ -850,23 +850,29 @@ export class ScreenManager {
         this.showStoreToast(t('store.toastInboxUpdated'), false);
       }
     });
-    document.getElementById('btn-store-restore')?.addEventListener('click', async () => {
+    const handleRestorePurchases = async (fromAccount = false) => {
       this.game.sound.playUiClick();
       const res = await this.game.store.restorePurchases();
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        this.showStoreToast(res.error || (isEnglish() ? 'Could not restore purchases.' : 'No se pudieron restaurar las compras.'), true);
+        const errMsg = res.error || (isEnglish() ? 'Could not restore purchases.' : 'No se pudieron restaurar las compras.');
+        if (fromAccount) this.showAccountToast(errMsg, true);
+        else this.showStoreToast(errMsg, true);
         return;
       }
       this.game.sound.playUpgrade();
-      this.showStoreToast(res.message, false);
+      if (fromAccount) this.showAccountToast(res.message, false);
+      else this.showStoreToast(res.message, false);
       this.syncStoreBadge();
-      this.renderStoreModal();
+      if (this.game.storeOverlayOpen) this.renderStoreModal();
+      if (this.game.accountOverlayOpen) this.renderAccountModal();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
         this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
         this.renderLobby();
       }
-    });
+    };
+    document.getElementById('btn-store-restore')?.addEventListener('click', () => handleRestorePurchases(false));
+    document.getElementById('btn-account-restore-purchases')?.addEventListener('click', () => handleRestorePurchases(true));
 
     // Account & Cloud Sync Modal Controls
     document.getElementById('btn-account-close')?.addEventListener('click', () => {
@@ -1151,7 +1157,7 @@ export class ScreenManager {
     const resumeBtn = document.getElementById('btn-pause-resume');
     const restartBtn = document.getElementById('btn-pause-restart');
     const lobbyBtn = document.getElementById('btn-pause-sanctuary');
-    const blessingsSec = document.getElementById('pause-blessings-section');
+    const blessingsTabBtn = document.getElementById('pause-tab-blessings-btn');
     const trialNote = document.getElementById('pause-trial-note');
     if (titleEl) titleEl.textContent = settingsOnly ? t('pause.titleSettings') : t('pause.titlePause');
     if (resumeBtn) {
@@ -1161,13 +1167,17 @@ export class ScreenManager {
     if (restartBtn) restartBtn.classList.toggle('hidden', settingsOnly || isTrial);
     if (lobbyBtn) lobbyBtn.classList.toggle('hidden', settingsOnly);
     if (trialNote) trialNote.classList.toggle('hidden', !isTrial);
-    if (blessingsSec) {
-      blessingsSec.classList.toggle('hidden', settingsOnly);
-      if (!settingsOnly) {
-        if (resetSelection) this._selectedPauseBlessingId = null;
-        this.renderPauseBlessings();
-      }
+    if (blessingsTabBtn) {
+      blessingsTabBtn.classList.toggle('hidden', settingsOnly);
     }
+    if (settingsOnly && this.activePauseTab === 'blessings') {
+      this.activePauseTab = 'visual';
+    }
+    if (!settingsOnly) {
+      if (resetSelection) this._selectedPauseBlessingId = null;
+      this.renderPauseBlessings();
+    }
+    this._syncPauseTabsUI();
     const isTouchOnly = Boolean(this.game.input?.isTouchDevice && !this.game.input?.gamepad?.connected);
     this.syncTouchKeyHintStripping(isTouchOnly);
   }
@@ -1175,6 +1185,7 @@ export class ScreenManager {
   renderPauseBlessings() {
     const listEl = document.getElementById('pause-blessings-list');
     const countEl = document.getElementById('pause-blessings-count');
+    const tabCountEl = document.getElementById('pause-blessings-tab-count');
     const detailEl = document.getElementById('pause-blessing-detail');
     if (!listEl || !detailEl) return;
 
@@ -1182,6 +1193,7 @@ export class ScreenManager {
     const en = isEnglish();
     const phoenixUsed = Boolean(this.game.player?.phoenixUsed);
     if (countEl) countEl.textContent = `${blessings.length}`;
+    if (tabCountEl) tabCountEl.textContent = `${blessings.length}`;
 
     if (blessings.length === 0) {
       listEl.innerHTML = `<span class="pause-blessings-empty">${t('pause.blessingsEmpty')}</span>`;
@@ -1392,6 +1404,7 @@ export class ScreenManager {
       audio: document.getElementById('pause-pane-audio'),
       game: document.getElementById('pause-pane-game'),
       controls: document.getElementById('pause-pane-controls'),
+      blessings: document.getElementById('pause-pane-blessings'),
     };
     for (const [k, el] of Object.entries(panes)) {
       if (el) el.classList.toggle('hidden', k !== tab);
@@ -2302,6 +2315,7 @@ export class ScreenManager {
     const isRoaming = this.game.lobbyPhase === 'roaming';
     const isCinematic = this.game.lobbyPhase === 'cinematic';
     const hasFocus = Boolean(this.game.lobbyInspectedGodId || this.game.lobbyInspectedPetId);
+    document.getElementById('screen-lobby')?.classList.toggle('lobby-roaming', isRoaming);
 
     const essEl = document.getElementById('lobby-essence');
     if (essEl) essEl.textContent = `${save.data.essence}`;
@@ -4033,6 +4047,12 @@ export class ScreenManager {
     if (tab) this.activeStoreTab = tab;
     this.renderStoreModal();
     this.modalStore?.classList.remove('hidden');
+    // Ensure localized Google Play prices (e.g. COP) are fetched if startup query ran before BillingClient connected
+    this.game.store?.refreshNativePrices?.().then((loaded) => {
+      if (loaded && this.game.storeOverlayOpen) {
+        this.renderStoreModal();
+      }
+    }).catch(() => {});
   }
 
   closeStoreModal() {
@@ -4065,7 +4085,11 @@ export class ScreenManager {
     }
     document.getElementById('store-offline-banner')?.classList.toggle('hidden', online);
 
-    // Daily Essence Chest Strip (+250 ◈)
+    // Daily Essence Chest Strip (+250 ◈) — on compact mobile screens, shown inside Featured tab so other tabs have full room
+    const dailyStrip = document.querySelector('#modal-store .store-daily-chest');
+    if (dailyStrip) {
+      dailyStrip.classList.toggle('hidden-non-featured', this.activeStoreTab !== 'featured');
+    }
     const dailyBtn = document.getElementById('btn-store-daily-chest');
     const dailySub = document.getElementById('store-daily-sub');
     const dailySt = this.game.ads.getPlacementStatus(AD_PLACEMENTS.DAILY_ESSENCE_CHEST);
@@ -4101,28 +4125,19 @@ export class ScreenManager {
     gridEl?.classList.toggle('hidden', isInbox);
     inboxView?.classList.toggle('hidden', !isInbox);
 
-    const billingNote = document.getElementById('store-billing-note');
-    if (billingNote) {
-      billingNote.textContent =
-        this.game.platform.platform === 'android'
-          ? t('store.billingAndroid')
-          : this.game.platform.allowDevSimulators()
-          ? t('store.billingSim')
-          : t('store.billingWebProd');
-    }
-
     if (isInbox) {
       this._renderStoreInbox();
       this.syncStoreBadge();
       return;
     }
 
-    // Populate Product Cards for Featured / Essence / Gods tabs (Propuesta A · Heroic Relic Showcase!)
+    // Populate Product Cards using store.getAllProducts() so localized Google Play COP prices always render!
     const en = isEnglish();
+    const allProducts = store.getAllProducts();
     let items = [];
-    if (this.activeStoreTab === 'featured') items = STORE_FEATURED_PRODUCTS;
-    else if (this.activeStoreTab === 'essence') items = STORE_ESSENCE_PACKS;
-    else if (this.activeStoreTab === 'gods') items = getAllGodDirectProducts();
+    if (this.activeStoreTab === 'featured') items = allProducts.filter((p) => p.category === 'featured');
+    else if (this.activeStoreTab === 'essence') items = allProducts.filter((p) => p.category === 'essence');
+    else if (this.activeStoreTab === 'gods') items = allProducts.filter((p) => p.category === 'gods');
 
     if (gridEl) {
       gridEl.className = `store-products-grid tab-${this.activeStoreTab}`;
@@ -4154,8 +4169,8 @@ export class ScreenManager {
           const subTag = isNoAds
             ? t('store.oneTimeSub')
             : en
-            ? 'Value $4.99 USD'
-            : 'Valor real $4.99';
+            ? 'One-time · -60%'
+            : 'Oferta única · -60%';
           const ctaLabel = owned
             ? t('store.ownedBtn')
             : !online

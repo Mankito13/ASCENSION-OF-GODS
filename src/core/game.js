@@ -618,6 +618,10 @@ export class GameEngine {
       this.closeSettingsOverlay();
       return true;
     }
+    if (this.hud?.tacticalMapOpen) {
+      this.hud.closeTacticalMap();
+      return true;
+    }
     if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
       this.togglePause();
       return true;
@@ -3500,6 +3504,8 @@ export class GameEngine {
         this.closeAccountOverlay();
       } else if (this.settingsOverlayOpen) {
         this.closeSettingsOverlay();
+      } else if (this.hud?.tacticalMapOpen) {
+        this.hud.closeTacticalMap();
       } else if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
         this.togglePause();
       } else if (this.state === GAME_STATES.CHEST_MODAL) {
@@ -3576,6 +3582,12 @@ export class GameEngine {
     }
 
     if (this.state === GAME_STATES.PLAYING) {
+      if (this.hud?.tacticalMapOpen) {
+        this.touchControls.syncVisibility(this.state, false);
+        this.renderer.render(this.scene, this.camera);
+        this.input.consumeFrameFlags();
+        return;
+      }
       if (this.hitStopCooldown > 0) this.hitStopCooldown = Math.max(0, this.hitStopCooldown - rawDt);
       if (this.hitStopTimer > 0) {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);

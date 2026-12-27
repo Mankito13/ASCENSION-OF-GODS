@@ -3257,3 +3257,804 @@ body.ol-theme-night .account-status-badge.guest {
   font-family: var(--font-mythic);
   letter-spacing: 0.05em;
 }
+
+/* ============================================================================
+   11. v1.1.1 MOBILE LANDSCAPE & OLYMPUS THEME POLISH (7 APPROVED FIXES)
+   ============================================================================ */
+
+/* --- FIX #1: WEAPON CODEX — FULL DAY / HYBRID / NIGHT THEMING & CONTRAST --- */
+.codex-modal {
+  background: var(--ol-stele-bg) !important;
+  border: 2px solid var(--ol-stele-trim) !important;
+  color: var(--ol-stele-text) !important;
+}
+body.ol-theme-day .codex-modal .codex-header {
+  background: linear-gradient(180deg, #fbf1dc 0%, #ead5ae 100%) !important;
+  border-bottom: 2px solid var(--ol-stele-trim) !important;
+  color: #24190d !important;
+}
+body.ol-theme-day .codex-modal .codex-title-ribbon {
+  background: linear-gradient(180deg, #8f1d2c 0%, #5f111c 100%) !important;
+  border-color: #d9a441 !important;
+}
+body.ol-theme-day .codex-modal .codex-title-ribbon h2 {
+  color: #fff6dc !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+body.ol-theme-day .codex-modal .codex-summary-pill {
+  background: rgba(154, 93, 11, 0.14) !important;
+  border: 1.5px solid #b88b42 !important;
+  color: #2c1c0b !important;
+  font-weight: 800 !important;
+}
+body.ol-theme-day .codex-modal .codex-sidebar {
+  background: #f1e3c4 !important;
+  border-right: 1.5px solid #c99e56 !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn {
+  background: #fff9ec !important;
+  border: 1.5px solid #cba35c !important;
+  color: #2a1d10 !important;
+  opacity: 1 !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn span,
+body.ol-theme-day .codex-modal .codex-cat-btn strong {
+  color: #2a1d10 !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn .codex-cat-count {
+  background: rgba(154, 93, 11, 0.14) !important;
+  color: #7c4706 !important;
+  font-weight: 800 !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn.active {
+  background: linear-gradient(180deg, #332211 0%, #1f1409 100%) !important;
+  border-color: #c9963b !important;
+  color: #fff4da !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn.active span,
+body.ol-theme-day .codex-modal .codex-cat-btn.active strong {
+  color: #fff4da !important;
+}
+body.ol-theme-day .codex-modal .codex-cat-btn.active .codex-cat-count {
+  background: rgba(251, 191, 36, 0.24) !important;
+  color: #fde68a !important;
+}
+
+/* Hybrid Codex: obsidian header/sidebar with high-contrast cream text & bright ivory catalog */
+body.ol-theme-hybrid .codex-modal .codex-header {
+  background: linear-gradient(180deg, #1d2436 0%, #131826 100%) !important;
+  border-bottom: 2px solid #cfa049 !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-summary-pill {
+  background: rgba(243, 196, 93, 0.16) !important;
+  border: 1.5px solid #cfa049 !important;
+  color: #fff2ce !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-sidebar {
+  background: #171d2c !important;
+  border-right: 1.5px solid rgba(207, 160, 73, 0.45) !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(207, 160, 73, 0.35) !important;
+  color: #f4e6c6 !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn span {
+  color: #f4e6c6 !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn .codex-cat-count {
+  background: rgba(243, 196, 93, 0.18) !important;
+  color: #fde68a !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn.active {
+  background: linear-gradient(180deg, #f5c961 0%, #cf8d21 100%) !important;
+  color: #1c1305 !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn.active span {
+  color: #1c1305 !important;
+}
+body.ol-theme-hybrid .codex-modal .codex-cat-btn.active .codex-cat-count {
+  background: rgba(28, 19, 5, 0.18) !important;
+  color: #1c1305 !important;
+}
+
+/* Night Codex: rich obsidian & crisp gold contrast */
+body.ol-theme-night .codex-modal .codex-header {
+  background: linear-gradient(180deg, #171e2f 0%, #0f1420 100%) !important;
+  border-bottom: 2px solid #c59b48 !important;
+}
+body.ol-theme-night .codex-modal .codex-summary-pill {
+  background: rgba(243, 196, 93, 0.14) !important;
+  border: 1.5px solid #c59b48 !important;
+  color: #fbecc6 !important;
+}
+body.ol-theme-night .codex-modal .codex-sidebar {
+  background: #121725 !important;
+  border-right: 1.5px solid rgba(197, 155, 72, 0.4) !important;
+}
+body.ol-theme-night .codex-modal .codex-cat-btn {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(197, 155, 72, 0.3) !important;
+  color: #edf1fb !important;
+}
+body.ol-theme-night .codex-modal .codex-cat-btn span {
+  color: #edf1fb !important;
+}
+body.ol-theme-night .codex-modal .codex-cat-btn .codex-cat-count {
+  background: rgba(243, 196, 93, 0.18) !important;
+  color: #fcd34d !important;
+}
+body.ol-theme-night .codex-modal .codex-cat-btn.active {
+  background: linear-gradient(180deg, #f5c961 0%, #cf8d21 100%) !important;
+  color: #1a1204 !important;
+}
+body.ol-theme-night .codex-modal .codex-cat-btn.active span,
+body.ol-theme-night .codex-modal .codex-cat-btn.active .codex-cat-count {
+  color: #1a1204 !important;
+}
+
+/* Codex Section Counts & Rarity Labels — High Contrast across all themes (fixes washed-out blue & yellow!) */
+.codex-modal .codex-main {
+  background: var(--ol-stele-bg) !important;
+}
+.codex-modal .codex-section-head h3,
+.codex-modal .codex-cat-banner strong {
+  color: var(--ol-stele-title) !important;
+}
+.codex-modal .codex-cat-banner span {
+  color: var(--ol-stele-muted) !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-sec-count {
+  background: #dbeafe !important;
+  color: #1e3a8a !important;
+  border: 1px solid #93c5fd !important;
+  font-weight: 800 !important;
+  opacity: 1 !important;
+}
+body.ol-theme-night .codex-modal .codex-sec-count {
+  background: rgba(96, 165, 250, 0.22) !important;
+  color: #bfdbfe !important;
+  border: 1px solid rgba(147, 197, 253, 0.45) !important;
+  font-weight: 800 !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rarity-starter,
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.starter {
+  color: #8a5607 !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rarity-common,
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.common {
+  color: #4b5563 !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rarity-rare,
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rare {
+  color: #1d4ed8 !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rarity-epic,
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.epic {
+  color: #7e22ce !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.rarity-legendary,
+body:not(.ol-theme-night) .codex-modal .codex-card-rarity.legendary {
+  color: #b45309 !important;
+}
+body:not(.ol-theme-night) .codex-modal .codex-prog-text,
+body:not(.ol-theme-night) .codex-modal .codex-card-prog-label,
+body:not(.ol-theme-night) .codex-modal .codex-lock-hint,
+body:not(.ol-theme-night) .codex-modal .codex-weapon-card small {
+  color: #3b4f73 !important;
+  font-weight: 700 !important;
+}
+
+/* --- FIX #3: HD MINIMAP EXPAND TRIGGER & TACTICAL MAP MODAL --- */
+.minimap-frame {
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+  overflow: visible;
+}
+.minimap-frame canvas {
+  display: block;
+  width: 118px;
+  height: 90px;
+  border-radius: 8px;
+}
+.minimap-expand-btn {
+  position: absolute;
+  bottom: -6px;
+  left: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid #6b4917;
+  background: linear-gradient(180deg, #ffd366 0%, #df9824 100%);
+  color: #241605;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  padding: 0;
+  z-index: 4;
+}
+.minimap-expand-btn:active {
+  transform: scale(0.92);
+}
+
+.tactical-map-modal {
+  width: min(640px, 92vw) !important;
+  max-height: 90dvh !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tactical-map-head {
+  padding: 10px 16px 8px !important;
+}
+.tactical-map-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--ol-stele-inner);
+  border: 1.5px solid var(--ol-stele-trim);
+  color: var(--ol-stele-title);
+}
+.tactical-map-canvas-wrap {
+  margin: 0 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--ol-stele-trim);
+  background: #0f2329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#tactical-map-canvas {
+  display: block;
+  width: 100%;
+  height: min(300px, 52dvh);
+}
+.tactical-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 16px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ol-stele-muted);
+}
+.tactical-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tml-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+.tml-dot.cur { background: #63e6be; border-color: #ffffff; border-radius: 50%; }
+.tml-dot.clr { background: #2c7a62; }
+.tml-dot.trs { background: #9a6e24; }
+.tml-dot.shp { background: #1f7466; }
+.tml-dot.spc { background: #732450; }
+.tml-dot.bss { background: #9c2d3b; }
+.tml-dot.unk { background: #1f444a; }
+
+/* --- FIX #5 & #7: AUDIO LIVES IN SETTINGS FOR LOBBY & COMBAT HUD --- */
+#btn-lobby-mute,
+#btn-hud-mute {
+  display: none !important;
+}
+
+/* Single-row non-wrapping Lobby Topbar (prevents post-run dropped title / messy rows!) */
+.lobby-header {
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+.lobby-top-left,
+.lobby-top-right {
+  flex-wrap: nowrap !important;
+  min-width: 0 !important;
+  align-items: center !important;
+}
+
+/* --- FIX #6: PAUSE 5TH TAB BLESSINGS HIGH-CONTRAST STYLING --- */
+.pause-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  background: rgba(184, 139, 66, 0.25);
+  color: inherit;
+}
+.pause-tab-btn.active .pause-tab-badge {
+  background: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+}
+#pause-pane-blessings .pause-blessings-section {
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 !important;
+  padding: 12px 14px !important;
+  background: var(--ol-stele-inner) !important;
+  border: 1.5px solid var(--ol-stele-trim) !important;
+  border-radius: 14px !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessings-head,
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessings-head span {
+  color: #7c4706 !important;
+  font-weight: 900 !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessings-count {
+  background: rgba(154, 93, 11, 0.16) !important;
+  border: 1px solid #b88b42 !important;
+  color: #6b3d05 !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessings-empty,
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-detail-desc {
+  color: #3d2a15 !important;
+  opacity: 0.92 !important;
+  font-weight: 600 !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-chip {
+  background: #fff9ec !important;
+  border: 1.5px solid #b88b42 !important;
+  color: #24190d !important;
+  font-weight: 800 !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-chip.active {
+  background: #2a1d10 !important;
+  border-color: #d9a441 !important;
+  color: #fff4da !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-detail {
+  background: #fff4da !important;
+  border: 1.5px solid #c99e56 !important;
+  color: #24190d !important;
+}
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-detail-title,
+body:not(.ol-theme-night) #pause-pane-blessings .pause-blessing-detail strong {
+  color: #7c4706 !important;
+}
+body.ol-theme-night #pause-pane-blessings .pause-blessings-head,
+body.ol-theme-night #pause-pane-blessings .pause-blessings-head span {
+  color: #fbcf67 !important;
+}
+body.ol-theme-night #pause-pane-blessings .pause-blessings-empty,
+body.ol-theme-night #pause-pane-blessings .pause-blessing-detail-desc {
+  color: #dbe3f2 !important;
+}
+
+/* ==================== MOBILE LANDSCAPE COMPACT OVERRIDES (<= 520px height or body.is-mobile) ==================== */
+@media (max-height: 520px), (max-width: 960px) and (pointer: coarse) {
+  /* --- FIX #1: COMPACT MOBILE CODEX --- */
+  .codex-modal {
+    width: min(96vw, 860px) !important;
+    max-height: 94dvh !important;
+  }
+  .codex-modal .codex-header {
+    padding: 6px 12px !important;
+    min-height: 40px !important;
+  }
+  .codex-modal .codex-title-ribbon {
+    padding: 4px 12px !important;
+  }
+  .codex-modal .codex-title-ribbon h2 {
+    font-size: 0.84rem !important;
+  }
+  .codex-modal .codex-summary-pill {
+    padding: 3px 9px !important;
+    font-size: 0.72rem !important;
+  }
+  .codex-modal .codex-sidebar {
+    width: 146px !important;
+    min-width: 146px !important;
+    padding: 6px !important;
+    gap: 4px !important;
+  }
+  .codex-modal .codex-cat-btn {
+    padding: 5px 8px !important;
+    font-size: 0.72rem !important;
+    min-height: 30px !important;
+  }
+  .codex-modal .codex-main {
+    padding: 8px 12px !important;
+  }
+  .codex-modal .codex-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .codex-modal .codex-weapon-card {
+    padding: 8px 6px !important;
+    min-height: 108px !important;
+  }
+  .codex-modal .codex-card-art,
+  .codex-modal .codex-weapon-card img {
+    max-height: 52px !important;
+  }
+  .codex-modal .codex-card-name {
+    font-size: 0.72rem !important;
+  }
+
+  /* --- FIX #2: COMPACT MOBILE STORE (ZERO CLIPPED CARDS!) --- */
+  .store-modal {
+    width: min(96vw, 840px) !important;
+    max-height: 94dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .store-modal .store-eyebrow {
+    display: none !important;
+  }
+  .store-modal .store-header {
+    padding: 7px 14px 5px !important;
+    flex-shrink: 0 !important;
+  }
+  .store-modal .store-header h2 {
+    font-size: 0.96rem !important;
+  }
+  .store-modal .store-daily-chest.hidden-non-featured {
+    display: none !important;
+  }
+  .store-modal .store-daily-chest {
+    padding: 5px 10px !important;
+    margin: 0 14px 6px !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+    align-items: center !important;
+  }
+  .store-modal .store-daily-svg-wrap,
+  .store-modal .store-chest-svg {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .store-modal #store-daily-sub {
+    display: none !important;
+  }
+  .store-modal .store-daily-head-row strong {
+    font-size: 0.78rem !important;
+  }
+  .store-modal #btn-store-daily-chest {
+    padding: 5px 12px !important;
+    font-size: 0.72rem !important;
+    min-height: 28px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+  }
+  .store-modal .store-tabs {
+    margin: 0 14px 6px !important;
+    flex-shrink: 0 !important;
+  }
+  .store-modal .store-tab-btn {
+    padding: 5px 8px !important;
+    font-size: 0.7rem !important;
+  }
+  .store-modal .store-products-grid,
+  .store-modal .store-inbox-view {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    margin: 0 14px 10px !important;
+    padding: 2px 2px 6px !important;
+    align-content: start !important;
+  }
+  .store-modal .store-products-grid.tab-essence {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .store-modal .store-essence-card {
+    padding: 8px 6px !important;
+    gap: 4px !important;
+    min-height: 0 !important;
+  }
+  .store-modal .store-ess-svg {
+    width: 40px !important;
+    height: 34px !important;
+  }
+  .store-modal .store-ess-amount {
+    font-size: 0.88rem !important;
+  }
+  .store-modal .store-essence-card h3 {
+    font-size: 0.7rem !important;
+  }
+  .store-modal .store-essence-card .btn {
+    padding: 6px 6px !important;
+    font-size: 0.72rem !important;
+  }
+  .store-modal .store-products-grid.tab-featured {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .store-modal .store-featured-card {
+    padding: 8px 10px !important;
+    gap: 5px !important;
+  }
+  .store-modal .store-featured-card .store-hero-svg {
+    width: 46px !important;
+    height: 40px !important;
+  }
+  .store-modal .store-featured-card h3 {
+    font-size: 0.82rem !important;
+  }
+  .store-modal .store-featured-card .store-product-desc {
+    font-size: 0.68rem !important;
+    line-height: 1.25 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .store-modal .store-loot-chips {
+    gap: 4px !important;
+  }
+  .store-modal .store-loot-chip {
+    font-size: 0.62rem !important;
+    padding: 2px 6px !important;
+  }
+  .store-modal .store-featured-card .btn {
+    padding: 6px 10px !important;
+    font-size: 0.74rem !important;
+  }
+
+  /* --- FIX #3: COMPACT MOBILE COMBAT HUD (~38% SMALLER GOD CARD) & HD MINIMAP --- */
+  .hud-top-left {
+    top: calc(6px + env(safe-area-inset-top, 0px)) !important;
+    left: calc(8px + env(safe-area-inset-left, 0px)) !important;
+    width: clamp(176px, 24vw, 214px) !important;
+    min-width: 0 !important;
+    padding: 6px 8px 6px !important;
+    gap: 4px !important;
+    border-radius: 12px !important;
+  }
+  .hud-top-left .hud-god-head {
+    gap: 5px !important;
+    margin-bottom: 1px !important;
+  }
+  .hud-top-left .hud-god-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.85rem !important;
+  }
+  .hud-top-left #hud-god-name {
+    font-size: 0.72rem !important;
+  }
+  .hud-top-left .hud-lv-pill {
+    font-size: 0.62rem !important;
+    padding: 1px 6px !important;
+  }
+  .hud-top-left .hud-bars {
+    gap: 3px !important;
+  }
+  .hud-top-left .hit-track,
+  .hud-top-left .mana-track {
+    gap: 4px !important;
+    font-size: 0.64rem !important;
+  }
+  .hud-top-left .hit-segment {
+    height: 6px !important;
+  }
+  .hud-top-left .mana-bar-outer {
+    height: 6px !important;
+  }
+  .hud-top-left .track-num {
+    font-size: 0.64rem !important;
+    min-width: 24px !important;
+  }
+  .hud-top-left .hud-currency-row {
+    margin-top: 2px !important;
+  }
+  .hud-top-left .hud-gold-chip {
+    padding: 2px 7px !important;
+    font-size: 0.66rem !important;
+  }
+  .hud-top-left .hud-curr-tag {
+    display: none !important;
+  }
+  .hud-top-left .hud-pet-chip {
+    padding: 2px 7px !important;
+    font-size: 0.64rem !important;
+    gap: 4px !important;
+  }
+  .hud-top-left .hud-status-strip {
+    gap: 3px !important;
+  }
+  .hud-top-left .hud-status-pill {
+    padding: 1px 6px !important;
+    font-size: 0.6rem !important;
+  }
+
+  .minimap-frame canvas {
+    width: 98px !important;
+    height: 70px !important;
+  }
+  .minimap-expand-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 0.72rem;
+  }
+  #tactical-map-canvas {
+    height: min(215px, 54dvh) !important;
+  }
+  .tactical-map-legend {
+    padding: 6px 12px 9px !important;
+    font-size: 0.66rem !important;
+    gap: 5px 10px !important;
+  }
+
+  /* --- FIX #4: GROUND WEAPON PREVIEW — APPROVED OPTION A (SLEEK BOTTOM STRIP ABOVE WEAPON BAR) --- */
+  body.is-mobile .weapon-preview-card,
+  .weapon-preview-card {
+    top: auto !important;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(468px, calc(100vw - 265px)) !important;
+    max-width: 468px !important;
+    min-width: 0 !important;
+    z-index: 25 !important;
+  }
+  body.is-mobile .weapon-preview-card .wp-body,
+  .weapon-preview-card .wp-body {
+    padding: 5px 10px 6px 9px !important;
+    gap: 3px !important;
+  }
+  body.is-mobile .weapon-preview-card .wp-top-row,
+  .weapon-preview-card .wp-top-row {
+    gap: 5px !important;
+    flex-wrap: nowrap !important;
+    overflow: hidden;
+  }
+  body.is-mobile .weapon-preview-card .wp-name,
+  .weapon-preview-card .wp-name {
+    font-size: 0.74rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.is-mobile .weapon-preview-card .wp-stats-row,
+  .weapon-preview-card .wp-stats-row {
+    gap: 4px !important;
+    flex-wrap: wrap !important;
+  }
+  body.is-mobile .weapon-preview-card .wp-stat-pill,
+  .weapon-preview-card .wp-stat-pill {
+    padding: 1px 6px !important;
+    font-size: 0.64rem !important;
+  }
+  body.is-mobile .weapon-preview-card .wp-effect-line {
+    display: none !important;
+  }
+
+  /* --- FIX #5 & #7: UNIFIED SINGLE-ROW MOBILE LOBBY HEADER (PANORAMIC + ROAMING) --- */
+  .lobby-header {
+    padding: 5px calc(8px + env(safe-area-inset-right, 0px)) 5px calc(8px + env(safe-area-inset-left, 0px)) !important;
+    gap: 6px !important;
+  }
+  .lobby-top-left,
+  .lobby-top-right {
+    gap: 5px !important;
+  }
+  .lobby-header .btn-square {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    font-size: 0.85rem !important;
+  }
+  .lobby-header .btn-lobby-mini,
+  .lobby-header .lobby-hall-pill,
+  .lobby-header .lobby-pet-pill,
+  .lobby-header .essence-pill,
+  .lobby-header .trial-rune-pill {
+    height: 32px !important;
+    padding: 0 8px !important;
+    font-size: 0.7rem !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .lobby-header .essence-label {
+    display: none !important;
+  }
+  .lobby-header #lobby-hall-title {
+    font-size: 0.68rem !important;
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lobby-header .lobby-diff-tag {
+    font-size: 0.62rem !important;
+    padding: 1px 6px !important;
+  }
+  .lobby-header .btn-account-nav .lobby-btn-label {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* When walking with a selected God in Lobby Roaming: collapse Hall Title text so My God / Change God / Pet sit on 1 clean row! */
+  #screen-lobby.lobby-roaming .lobby-hall-icon,
+  #screen-lobby.lobby-roaming #lobby-hall-title {
+    display: none !important;
+  }
+  #screen-lobby.lobby-roaming .lobby-hall-pill {
+    padding: 0 5px !important;
+  }
+  #screen-lobby.lobby-roaming .lobby-pet-pill {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* --- FIX #6: COMPACT MOBILE PAUSE MODAL (1-ROW HORIZONTAL ACTIONS + NO CLIPPED TABS) --- */
+  .pause-modal {
+    width: min(94vw, 660px) !important;
+    max-height: 94dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .pause-modal .ol-modal-head {
+    padding: 7px 14px 5px !important;
+    flex-shrink: 0 !important;
+  }
+  .pause-modal .ol-modal-head .chest-eyebrow {
+    display: none !important;
+  }
+  .pause-modal .ol-tab-bar {
+    margin: 0 14px 6px !important;
+    flex-shrink: 0 !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 5px !important;
+  }
+  .pause-modal .pause-tab-btn {
+    padding: 5px 8px !important;
+    font-size: 0.69rem !important;
+    white-space: nowrap !important;
+    flex: 1 0 auto !important;
+  }
+  .pause-modal .pause-tab-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 0 14px 6px !important;
+  }
+  .pause-modal .pause-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    margin: 2px 14px 10px !important;
+    padding-top: 6px !important;
+    flex-shrink: 0 !important;
+  }
+  .pause-modal .pause-actions .btn {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    padding: 8px 10px !important;
+    font-size: 0.74rem !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+  }
+  .pause-modal .pause-actions #btn-pause-resume {
+    flex: 1.25 1 0 !important;
+  }
+}
+
