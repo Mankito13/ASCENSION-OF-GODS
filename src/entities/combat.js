@@ -36,6 +36,7 @@ export class CombatSystem {
     this.clones = [];
     this.turrets = []; // Autonomous Celestial Turrets deployed by HEFAESTION
     this.vfxTransient = []; // Short-lived beams, lightning bolts and slash arcs
+    this._meleeArcMatPool = []; // Reusable MeshBasicMaterials for melee slash arcs (zero GC churn!)
     this._inStaticOverload = false;
     this._cloneNextId = 1;
     this._turretNextId = 1;
@@ -45,6 +46,42 @@ export class CombatSystem {
     this.maxActiveParticles = 140;
 
     this._initPools();
+  }
+
+  _acquireMeleeArcMat(colorHex, baseOpacity) {
+    let mat = this._meleeArcMatPool.pop();
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: baseOpacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mat.userData._pooledArcMat = true;
+    } else {
+      mat.color.setHex(colorHex);
+      mat.opacity = baseOpacity;
+    }
+    mat.userData.baseOpacity = baseOpacity;
+    return mat;
+  }
+
+  _releaseTransient(vf) {
+    this.scene.remove(vf.mesh);
+    if (vf.pooledArc) {
+      vf.mesh.traverse((child) => {
+        if (child.isMesh && child.material?.userData?._pooledArcMat) {
+          if (this._meleeArcMatPool.length < 16) {
+            this._meleeArcMatPool.push(child.material);
+          } else {
+            child.material.dispose();
+          }
+        }
+      });
+    } else {
+      this._disposeObject(vf.mesh);
+    }
   }
 
   setQualityProfile({ particleScale = 1.0, maxActiveParticles = 140 } = {}) {
@@ -181,7 +218,6 @@ export class CombatSystem {
 
         g.add(core, trail, ascRing, enemyHalo, arrowGroup);
         g.visible = false;
-        this.scene.add(g);
         return {
           mesh: g,
           core,
@@ -314,9 +350,11 @@ export class CombatSystem {
         p.mesh.position.set(p.x, 0.95, p.z);
         p.mesh.rotation.y = Math.PI / 2 - Math.atan2(p.vz, p.vx);
         p.mesh.visible = true;
+        if (!p.mesh.parent) this.scene.add(p.mesh);
       },
       (p) => {
         p.mesh.visible = false;
+        if (p.mesh.parent) this.scene.remove(p.mesh);
         p.core.visible = true;
         p.arrowGroup.visible = false;
         p.ascRing.visible = false;
@@ -357,7 +395,6 @@ export class CombatSystem {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const mesh = new THREE.Mesh(partGeo, mat);
         mesh.visible = false;
-        this.scene.add(mesh);
         return {
           mesh,
           x: 0,
@@ -387,9 +424,11 @@ export class CombatSystem {
         pt.mesh.scale.setScalar(scale);
         pt.mesh.position.set(x, y, z);
         pt.mesh.visible = true;
+        if (!pt.mesh.parent) this.scene.add(pt.mesh);
       },
       (pt) => {
         pt.mesh.visible = false;
+        if (pt.mesh.parent) this.scene.remove(pt.mesh);
       },
       180
     );
@@ -408,7 +447,6 @@ export class CombatSystem {
         });
         const mesh = new THREE.Mesh(ringGeo, mat);
         mesh.visible = false;
-        this.scene.add(mesh);
         return { mesh, life: 0, maxLife: 0.35, targetRadius: 3.0 };
       },
       (sw, x, z, targetRadius, color, duration = 0.34) => {
@@ -420,9 +458,11 @@ export class CombatSystem {
         sw.mesh.position.set(x, 0.12, z);
         sw.mesh.scale.setScalar(0.2);
         sw.mesh.visible = true;
+        if (!sw.mesh.parent) this.scene.add(sw.mesh);
       },
       (sw) => {
         sw.mesh.visible = false;
+        if (sw.mesh.parent) this.scene.remove(sw.mesh);
       },
       28
     );
@@ -434,7 +474,6 @@ export class CombatSystem {
         const mat = new THREE.MeshBasicMaterial({ color: 0x9d6bff });
         const mesh = addOutline(new THREE.Mesh(orbGeo, mat), 0.048, INK_HEX);
         mesh.visible = false;
-        this.scene.add(mesh);
         return { mesh, x: 0, z: 0, kind: 'mana', value: 12, life: 22, phase: 0 };
       },
       (pk, x, z, kind, value) => {
@@ -455,9 +494,11 @@ export class CombatSystem {
         }
         pk.mesh.position.set(x, 0.55, z);
         pk.mesh.visible = true;
+        if (!pk.mesh.parent) this.scene.add(pk.mesh);
       },
       (pk) => {
         pk.mesh.visible = false;
+        if (pk.mesh.parent) this.scene.remove(pk.mesh);
       },
       84
     );
@@ -540,8 +581,7 @@ export class CombatSystem {
     this.bossExplodingFlowers.length = 0;
 
     for (const vf of this.vfxTransient) {
-      this.scene.remove(vf.mesh);
-      this._disposeObject(vf.mesh);
+      this._releaseTransient(vf);
     }
     this.vfxTransient.length = 0;
 
@@ -965,22 +1005,15 @@ export class CombatSystem {
     const totalCrit = 0.08 + player.godConfig.stats.critBonus + player.getCritBonus();
     const knockback = 4.2;
 
-    // Crisp ivory-cream close slash crescent VFX (reuses cached unit arc geometry!)
+    // Crisp ivory-cream close slash crescent VFX (reuses cached unit arc geometry & pooled material!)
     const arcGeo = this._getMeleeArcGeo(0.42, halfArc, 14);
-    const arcMat = new THREE.MeshBasicMaterial({
-      color: 0xf7f2e4,
-      transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    arcMat.userData.baseOpacity = 0.82;
+    const arcMat = this._acquireMeleeArcMat(0xf7f2e4, 0.82);
     const arcMesh = new THREE.Mesh(arcGeo, arcMat);
     arcMesh.scale.setScalar(range);
     arcMesh.position.set(player.x, 0.9, player.z);
     arcMesh.rotation.y = -aimAngle;
     this.scene.add(arcMesh);
-    this.vfxTransient.push({ mesh: arcMesh, life: 0.13, maxLife: 0.13, type: 'arc' });
+    this.vfxTransient.push({ mesh: arcMesh, life: 0.13, maxLife: 0.13, type: 'arc', pooledArc: true });
 
     this.spawnParticles(
       player.x + Math.cos(aimAngle) * (range * 0.72),
@@ -1050,31 +1083,17 @@ export class CombatSystem {
     const halfArc = ((weapon.arcDeg || 110) * Math.PI) / 360;
     const range = weapon.range || 3.5;
 
-    // Visual slash arc (Dual-Layer Golden Radiant Crescent when Ascended — reuses cached arc geometries!)
+    // Visual slash arc (Dual-Layer Golden Radiant Crescent when Ascended — reuses cached geometries & pooled materials!)
     if (ascendedFx) {
       const arcGroup = new THREE.Group();
       const outerColor = isHeavy ? 0xffb740 : 0x68f0c2;
       const outerGeo = this._getMeleeArcGeo(0.36, halfArc, 18);
-      const outerMat = new THREE.MeshBasicMaterial({
-        color: outerColor,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      outerMat.userData.baseOpacity = 0.78;
+      const outerMat = this._acquireMeleeArcMat(outerColor, 0.78);
       const outerMesh = new THREE.Mesh(outerGeo, outerMat);
       outerMesh.scale.setScalar(range * 1.06);
 
       const innerGeo = this._getMeleeArcGeo(0.64, halfArc * 0.92, 18);
-      const innerMat = new THREE.MeshBasicMaterial({
-        color: 0xfff0a0,
-        transparent: true,
-        opacity: 0.95,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      innerMat.userData.baseOpacity = 0.95;
+      const innerMat = this._acquireMeleeArcMat(0xfff0a0, 0.95);
       const innerMesh = new THREE.Mesh(innerGeo, innerMat);
       innerMesh.scale.setScalar(range);
       innerMesh.position.y = 0.06;
@@ -1083,7 +1102,7 @@ export class CombatSystem {
       arcGroup.position.set(player.x, 0.9, player.z);
       arcGroup.rotation.y = -aimAngle;
       this.scene.add(arcGroup);
-      this.vfxTransient.push({ mesh: arcGroup, life: 0.22, maxLife: 0.22, type: 'arc' });
+      this.vfxTransient.push({ mesh: arcGroup, life: 0.22, maxLife: 0.22, type: 'arc', pooledArc: true });
 
       // Radiant golden sparks along swing arc
       for (let s = -1; s <= 1; s++) {
@@ -1100,20 +1119,13 @@ export class CombatSystem {
       }
     } else {
       const arcGeo = this._getMeleeArcGeo(0.45, halfArc, 18);
-      const arcMat = new THREE.MeshBasicMaterial({
-        color: weapon.trailColor || weapon.color,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      arcMat.userData.baseOpacity = 0.78;
+      const arcMat = this._acquireMeleeArcMat(weapon.trailColor || weapon.color, 0.78);
       const arcMesh = new THREE.Mesh(arcGeo, arcMat);
       arcMesh.scale.setScalar(range);
       arcMesh.position.set(player.x, 0.9, player.z);
       arcMesh.rotation.y = -aimAngle;
       this.scene.add(arcMesh);
-      this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc' });
+      this.vfxTransient.push({ mesh: arcMesh, life: 0.16, maxLife: 0.16, type: 'arc', pooledArc: true });
     }
 
     const baseMeleeDmg = Math.max(1, Math.round(weapon.damage * dmgMult));
@@ -6800,8 +6812,7 @@ export class CombatSystem {
       });
       if (vf.type === 'beam') vf.mesh.scale.z = (vf.baseScaleZ || 1) * (0.35 + t * 0.65);
       if (vf.life <= 0) {
-        this.scene.remove(vf.mesh);
-        this._disposeObject(vf.mesh);
+        this._releaseTransient(vf);
         this.vfxTransient.splice(i, 1);
       }
     }

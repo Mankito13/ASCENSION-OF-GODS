@@ -663,6 +663,7 @@ export class DungeonRoom {
     cliffSlab.position.y = -0.22;
     cliffSlab.receiveShadow = true;
     this.group.add(cliffSlab);
+    this._freezeStatic(cliffSlab);
 
     const floorTex = getFloorTexture(
       biome.id,
@@ -680,6 +681,7 @@ export class DungeonRoom {
     floorMesh.position.y = 0.0;
     floorMesh.receiveShadow = true;
     this.group.add(floorMesh);
+    this._freezeStatic(floorMesh);
 
     // 2) Collision AABBs per tile + Bushes
     const halfTile = TILE_SIZE * 0.5;
@@ -705,6 +707,7 @@ export class DungeonRoom {
           const bush = createSawtoothBushMesh(biome);
           bush.position.set(pos.x, 0, pos.z);
           this.group.add(bush);
+          this._freezeStatic(bush);
           this.bushZones.push({ x: pos.x, z: pos.z, radius: TILE_SIZE * 0.65 });
         }
       }
@@ -731,6 +734,7 @@ export class DungeonRoom {
       );
       slab.position.set(cx, 0, cz);
       this.group.add(slab);
+      this._freezeStatic(slab);
 
       // Solar Olympus interior marble cover blocks get a sleek inlaid Olympic gold frieze cap + warm flame brazier on North blocks!
       if (biome.id === 'olympus' && !isPerimeter) {
@@ -739,6 +743,7 @@ export class DungeonRoom {
         trimMesh.position.set(cx, wallH + 0.035, cz);
         addOutline(trimMesh, 0.036, INK_HEX);
         this.group.add(trimMesh);
+        this._freezeStatic(trimMesh);
 
         // Place a sacred golden Olympic fire brazier atop interior marble slabs in the upper half of the room!
         if (cz <= 0.5) {
@@ -781,6 +786,7 @@ export class DungeonRoom {
         sunGroup.add(ray);
       }
       this.group.add(sunGroup);
+      this._freezeStatic(sunGroup);
 
       // Fluted marble Doric columns on NW/NE corners & framing North temple wall (height tuned so golden capitals stay inside viewport!)
       const colCoords = [
@@ -794,6 +800,7 @@ export class DungeonRoom {
         const colMesh = createOlympusColumnMesh(ch);
         colMesh.position.set(p.x, wallTopY, p.z);
         this.group.add(colMesh);
+        this._freezeStatic(colMesh);
       }
 
       // Fractured marble ruin columns along upper West/East perimeter masonry
@@ -807,6 +814,7 @@ export class DungeonRoom {
         broken.position.set(p.x, wallTopY, p.z);
         broken.rotation.y = bc === 0 ? 0.5 : -0.7;
         this.group.add(broken);
+        this._freezeStatic(broken);
       }
 
       // Sacred Olympic Golden Fire Braziers flanking North doorway & anchoring South corners (low profile!)
@@ -872,6 +880,7 @@ export class DungeonRoom {
         bloomMosaic.add(pm);
       }
       this.group.add(bloomMosaic);
+      this._freezeStatic(bloomMosaic);
 
       // Decorative magenta/fuchsia flower tufts + magic green leaves + golden lanterns crowning perimeter corners!
       const makeFlowerCluster = (scale = 1.0) => {
@@ -919,6 +928,7 @@ export class DungeonRoom {
         const cl = makeFlowerCluster(sc);
         cl.position.set(p.x, wallTopY, p.z);
         this.group.add(cl);
+        this._freezeStatic(cl);
       }
 
       // Floating mini pastel-pink & violet sky islets hovering gracefully outside the Celestial Bloom island!
@@ -974,6 +984,7 @@ export class DungeonRoom {
       );
       basin.position.set(cx, 0, cz);
       this.group.add(basin);
+      this._freezeStatic(basin);
     }
 
     // 5) Doorways, Dashed Cyan Floor Thresholds & Coral-Red Combat Barriers
@@ -1792,6 +1803,15 @@ export class DungeonRoom {
     const idx = this.groundPotions.indexOf(gp);
     if (idx !== -1) this.groundPotions.splice(idx, 1);
     this._disposeGroup(gp.mesh);
+  }
+
+  _freezeStatic(rootMesh) {
+    if (!rootMesh) return;
+    rootMesh.updateMatrixWorld(true);
+    rootMesh.traverse((o) => {
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
   }
 
   _disposeGroup(rootMesh) {

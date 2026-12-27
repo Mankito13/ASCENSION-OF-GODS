@@ -5017,17 +5017,18 @@ body.is-mobile .hud-announcement.shifted {
 }
 
 .fps-counter.combat-pos {
-  top: 156px;
-  left: 16px;
-  right: auto;
+  top: 162px;
+  right: max(14px, env(safe-area-inset-right, 14px));
+  left: auto;
 }
 
 @media (max-height: 500px) {
   .fps-counter.combat-pos {
-    top: 112px;
-    left: 10px;
-    font-size: 0.64rem;
-    padding: 2px 8px;
+    top: 118px;
+    right: max(10px, env(safe-area-inset-right, 10px));
+    left: auto;
+    font-size: 0.62rem;
+    padding: 2px 7px;
   }
 }
 

@@ -80,9 +80,13 @@ const GRAPHICS_PROFILES = {
     id: 'high',
     label: 'Alto',
     pixelRatioCap: 2.0,
+    mobilePixelRatioCap: 1.45,
     shadows: true,
     shadowMapSize: 1024,
+    mobileShadowMapSize: 768,
     shadowType: THREE.PCFSoftShadowMap,
+    mobileShadowType: THREE.PCFShadowMap,
+    mobileShadowInterval: 2,
     enemyShadows: true,
     particleScale: 1.0,
     maxParticles: 140,
@@ -92,9 +96,13 @@ const GRAPHICS_PROFILES = {
     id: 'medium',
     label: 'Medio',
     pixelRatioCap: 1.25,
+    mobilePixelRatioCap: 1.15,
     shadows: true,
     shadowMapSize: 512,
+    mobileShadowMapSize: 512,
     shadowType: THREE.BasicShadowMap,
+    mobileShadowType: THREE.BasicShadowMap,
+    mobileShadowInterval: 3,
     enemyShadows: false,
     particleScale: 0.65,
     maxParticles: 85,
@@ -104,9 +112,13 @@ const GRAPHICS_PROFILES = {
     id: 'low',
     label: 'Rendimiento',
     pixelRatioCap: 1.0,
+    mobilePixelRatioCap: 0.9,
     shadows: false,
     shadowMapSize: 512,
+    mobileShadowMapSize: 512,
     shadowType: THREE.BasicShadowMap,
+    mobileShadowType: THREE.BasicShadowMap,
+    mobileShadowInterval: 4,
     enemyShadows: false,
     particleScale: 0.4,
     maxParticles: 45,
@@ -378,10 +390,77 @@ export class GameEngine {
     this.scene.add(this.sunLight);
   }
 
+  _isMobilePerformanceTarget() {
+    return Boolean(this.input?.isTouchDevice) || Math.min(window.innerWidth, window.innerHeight) <= 560;
+  }
+
+  _applyEffectivePixelRatio() {
+    if (!this.renderer) return;
+    const profile = GRAPHICS_PROFILES[this.effectiveGraphicsQuality] || GRAPHICS_PROFILES.high;
+    const isMobile = this._isMobilePerformanceTarget();
+    const baseCap = isMobile ? (profile.mobilePixelRatioCap ?? profile.pixelRatioCap) : profile.pixelRatioCap;
+    const drs = isMobile ? (this._drsScale ?? 1.0) : 1.0;
+    const minFloor = isMobile ? 0.85 : 1.0;
+    const capped = Math.max(minFloor, baseCap * drs);
+    const targetRatio = Math.min(window.devicePixelRatio || 1, capped);
+    if (Math.abs(this.renderer.getPixelRatio() - targetRatio) > 0.015) {
+      this.renderer.setPixelRatio(targetRatio);
+    }
+  }
+
+  /**
+   * Physically detaches inactive 3D world hierarchies from `this.scene` so Three.js never traverses
+   * 2,600+ hidden Lobby/Sanctuary meshes every frame during Dungeon combat, and tightens the
+   * directional shadow frustum to match the active arena size.
+   */
+  _setActiveWorldGroup(mode = 'sanctuary') {
+    if (!this.scene) return;
+    const syncAttach = (grp, active) => {
+      if (!grp) return;
+      grp.visible = active;
+      if (active) {
+        if (grp.parent !== this.scene) this.scene.add(grp);
+      } else if (grp.parent === this.scene) {
+        this.scene.remove(grp);
+      }
+    };
+    syncAttach(this.sanctuary?.group, mode === 'sanctuary');
+    syncAttach(this.lobby?.group, mode === 'lobby');
+    syncAttach(this.dungeon?.group, mode === 'dungeon');
+
+    if (this.sunLight?.shadow?.camera) {
+      const frustum = mode === 'lobby' ? 26 : mode === 'dungeon' ? 16.5 : 14;
+      const sc = this.sunLight.shadow.camera;
+      if (sc.right !== frustum) {
+        sc.left = -frustum;
+        sc.right = frustum;
+        sc.top = frustum;
+        sc.bottom = -frustum;
+        sc.updateProjectionMatrix();
+      }
+    }
+    if (this.renderer?.shadowMap) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
+  _renderFrame() {
+    if (!this.renderer) return;
+    if (this.renderer.shadowMap.enabled && !this.renderer.shadowMap.autoUpdate) {
+      this._shadowFrameCounter = (this._shadowFrameCounter || 0) + 1;
+      const interval = this._shadowUpdateInterval || 2;
+      if (this._shadowFrameCounter >= interval) {
+        this._shadowFrameCounter = 0;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
   getEffectiveGraphicsQuality(mode = null) {
     const chosen = mode || this.save?.data?.settings?.graphicsQuality || 'high';
     if (chosen === 'high' || chosen === 'medium' || chosen === 'low') return chosen;
-    const isMobile = Boolean(this.input?.isTouchDevice) || Math.min(window.innerWidth, window.innerHeight) <= 560;
+    const isMobile = this._isMobilePerformanceTarget();
     return isMobile ? 'medium' : 'high';
   }
 
@@ -393,39 +472,55 @@ export class GameEngine {
     const effective = this.getEffectiveGraphicsQuality(validMode);
     this.effectiveGraphicsQuality = effective;
     const profile = GRAPHICS_PROFILES[effective] || GRAPHICS_PROFILES.high;
+    const isMobile = this._isMobilePerformanceTarget();
+
+    // Reset gentle Dynamic Resolution Scaling whenever quality profile is applied
+    this._drsScale = 1.0;
+    this._drsLowSec = 0;
+    this._drsHighSec = 0;
 
     if (this.renderer) {
-      const targetRatio = Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap);
-      this.renderer.setPixelRatio(targetRatio);
+      this._applyEffectivePixelRatio();
+      const targetShadowType = isMobile
+        ? (profile.mobileShadowType ?? profile.shadowType)
+        : profile.shadowType;
+      const targetShadowSize = isMobile
+        ? (profile.mobileShadowMapSize ?? profile.shadowMapSize)
+        : profile.shadowMapSize;
       const shadowChanged =
         this.renderer.shadowMap.enabled !== profile.shadows ||
-        this.renderer.shadowMap.type !== profile.shadowType;
+        this.renderer.shadowMap.type !== targetShadowType;
       this.renderer.shadowMap.enabled = profile.shadows;
-      this.renderer.shadowMap.type = profile.shadowType;
+      this.renderer.shadowMap.type = targetShadowType;
+      // On mobile GPUs, update dynamic shadows at 30Hz (every 2-3 frames) — imperceptible top-down, halves shadow cost!
+      this._shadowUpdateInterval = isMobile ? (profile.mobileShadowInterval || 2) : 1;
+      this.renderer.shadowMap.autoUpdate = !isMobile;
+      this._shadowFrameCounter = 0;
       if (this.sunLight) {
         this.sunLight.castShadow = profile.shadows;
         const sizeChanged =
-          this.sunLight.shadow.mapSize.width !== profile.shadowMapSize ||
-          this.sunLight.shadow.mapSize.height !== profile.shadowMapSize;
+          this.sunLight.shadow.mapSize.width !== targetShadowSize ||
+          this.sunLight.shadow.mapSize.height !== targetShadowSize;
         if (sizeChanged) {
-          this.sunLight.shadow.mapSize.set(profile.shadowMapSize, profile.shadowMapSize);
+          this.sunLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
           if (this.sunLight.shadow.map) {
             this.sunLight.shadow.map.dispose();
             this.sunLight.shadow.map = null;
           }
         }
       }
-      if (shadowChanged) {
+      if (shadowChanged || !this.renderer.shadowMap.autoUpdate) {
         this.renderer.shadowMap.needsUpdate = true;
       }
     }
 
-    setModelQualityFlags({ enemyCastShadow: profile.enemyShadows });
-    if (this.enemyManager) this.enemyManager.applyShadowQuality(profile.enemyShadows);
+    const useEnemyShadows = isMobile ? false : profile.enemyShadows;
+    setModelQualityFlags({ enemyCastShadow: useEnemyShadows });
+    if (this.enemyManager) this.enemyManager.applyShadowQuality(useEnemyShadows);
     if (this.combat) {
       this.combat.setQualityProfile({
-        particleScale: profile.particleScale,
-        maxActiveParticles: profile.maxParticles,
+        particleScale: isMobile ? Math.min(profile.particleScale, 0.78) : profile.particleScale,
+        maxActiveParticles: isMobile ? Math.min(profile.maxParticles, 96) : profile.maxParticles,
       });
     }
     if (this.hud) this.hud.setMaxFloatingTexts(profile.maxFloats);
@@ -497,7 +592,9 @@ export class GameEngine {
       graphicsMode: this.save?.data?.settings?.graphicsQuality || 'auto',
       effectiveQuality: this.effectiveGraphicsQuality,
       pixelRatio: this.renderer ? Number(this.renderer.getPixelRatio().toFixed(2)) : 1,
+      drsScale: Number((this._drsScale ?? 1.0).toFixed(2)),
       shadowsEnabled: Boolean(this.renderer?.shadowMap?.enabled),
+      shadowMapAutoUpdate: Boolean(this.renderer?.shadowMap?.autoUpdate),
       geometryCache: getGeometryCacheStats(),
       renderCalls: this.renderer?.info?.render?.calls ?? 0,
       renderTriangles: this.renderer?.info?.render?.triangles ?? 0,
@@ -673,9 +770,11 @@ export class GameEngine {
     this.camera.fov = CAMERA_CONFIG.BASE_FOV + mobileFovBoost;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    const profile = GRAPHICS_PROFILES[this.effectiveGraphicsQuality] || GRAPHICS_PROFILES.high;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap));
+    this._applyEffectivePixelRatio();
     this.renderer.setSize(w, h);
+    if (this.hud) {
+      this.hud._lastMinimapSig = '';
+    }
   }
 
   // ==================== STATE TRANSITIONS ====================
@@ -725,13 +824,12 @@ export class GameEngine {
   enterTitle() {
     this._cancelPortalTransition();
     this._cleanupActiveRunWorld();
-    this.lobby.group.visible = false;
+    this._setActiveWorldGroup('sanctuary');
     // Title screen showcases a random God from the full Pantheon (preserving player's selectedGod in save!)
     const showId = GOD_IDS[Math.floor(Math.random() * GOD_IDS.length)] || this.save.data.selectedGod;
     const isUnlocked = this.save.isGodUnlocked(showId);
     const prog = isUnlocked ? this.save.getGodProgress(showId) : { level: 1, weaponUpgraded: false, ascended: false };
     this.sanctuary.setGod(showId, prog.weaponUpgraded, prog.ascended, prog.level);
-    this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.TITLE);
@@ -740,11 +838,10 @@ export class GameEngine {
   enterSanctuary() {
     this._cancelPortalTransition();
     this._cleanupActiveRunWorld();
-    this.lobby.group.visible = false;
+    this._setActiveWorldGroup('sanctuary');
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
     this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
-    this.sanctuary.group.visible = true;
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.SANCTUARY);
@@ -755,8 +852,7 @@ export class GameEngine {
       this._cancelPortalTransition();
     }
     this._cleanupActiveRunWorld();
-    this.sanctuary.group.visible = false;
-    this.lobby.group.visible = true;
+    this._setActiveWorldGroup('lobby');
     this.lobbyPhase = 'overview';
     this.lobbyInspectedGodId = null;
     this.lobbyGodViewMode = 'none';
@@ -895,8 +991,7 @@ export class GameEngine {
     this._cleanupActiveRunWorld();
     this.runDiscoveredWeapons.clear();
     this.runStartGodTasks = this.save.snapshotGodUnlockTasks();
-    this.sanctuary.group.visible = false;
-    this.lobby.group.visible = false;
+    this._setActiveWorldGroup('dungeon');
     this.lobby.clearGroundWeapons();
     this.lobbyPrayerUsed = false; // Launching a run recharges the 1x free Prayer for next visit!
     this.forgeCinematic = null;
@@ -1130,8 +1225,7 @@ export class GameEngine {
 
     this._cleanupActiveRunWorld();
     this.runDiscoveredWeapons.clear();
-    this.sanctuary.group.visible = false;
-    this.lobby.group.visible = false;
+    this._setActiveWorldGroup('dungeon');
     this.forgeCinematic = null;
     this.awakenCinematic = null;
     this.lobbyTrialGodId = null;
@@ -3435,19 +3529,65 @@ export class GameEngine {
 
     if (this._appHidden || this._webglContextLost) {
       this.lastFrameTime = now;
+      this._lastRenderedNow = now;
       return;
     }
+
+    // Mobile 60 FPS frame pacer: on 90Hz/120Hz mobile AMOLED displays (e.g. Xiaomi HyperOS/MIUI),
+    // skipping intermediate rAF ticks prevents thermal throttling & frame-time jitter while keeping smooth 60 FPS.
+    const isMobilePerf = this._isMobilePerformanceTarget();
+    if (isMobilePerf && this._lastRenderedNow && now - this._lastRenderedNow < 15.2) {
+      return;
+    }
+    this._lastRenderedNow = now;
 
     const rawDt = Math.min(MAX_FRAME_DT, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
-    // Lightweight FPS telemetry (updates DOM at most 2.5×/s and only when enabled!)
+    // Lightweight FPS telemetry (updates DOM at most 2.5×/s and only when enabled!) + gentle mobile DRS
     this._fpsFrames++;
     this._fpsAccum += rawDt;
     if (this._fpsAccum >= 0.4) {
-      this._currentFps = Math.round(this._fpsFrames / this._fpsAccum);
+      const windowSec = this._fpsAccum;
+      this._currentFps = Math.round(this._fpsFrames / windowSec);
       this._fpsFrames = 0;
       this._fpsAccum = 0;
+
+      // Gentle invisible Dynamic Resolution Scaling on mobile if FPS stays < 42 for ~2.8s
+      const drsEligible =
+        isMobilePerf &&
+        (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.LOBBY) &&
+        !this.settingsOverlayOpen &&
+        !this.storeOverlayOpen &&
+        !this.accountOverlayOpen &&
+        !this.hud?.tacticalMapOpen &&
+        !this.brandIntro?.active &&
+        !this.portalTransition;
+      if (drsEligible) {
+        if (this._currentFps < 42) {
+          this._drsLowSec = (this._drsLowSec || 0) + windowSec;
+          this._drsHighSec = 0;
+          if (this._drsLowSec >= 2.8) {
+            this._drsLowSec = 0;
+            const curScale = this._drsScale ?? 1.0;
+            if (curScale > 0.76) {
+              this._drsScale = Math.max(0.76, Number((curScale - 0.1).toFixed(2)));
+              this._applyEffectivePixelRatio();
+            }
+          }
+        } else if (this._currentFps >= 55 && (this._drsScale ?? 1.0) < 0.99) {
+          this._drsHighSec = (this._drsHighSec || 0) + windowSec;
+          this._drsLowSec = 0;
+          if (this._drsHighSec >= 6.0) {
+            this._drsHighSec = 0;
+            this._drsScale = Math.min(1.0, Number(((this._drsScale ?? 1.0) + 0.06).toFixed(2)));
+            this._applyEffectivePixelRatio();
+          }
+        } else {
+          this._drsLowSec = Math.max(0, (this._drsLowSec || 0) - windowSec * 0.5);
+        }
+      }
+
       if (this._fpsEl && this.save?.data?.settings?.showFps) {
         const en = isEnglish();
         const qTag =
@@ -3470,7 +3610,7 @@ export class GameEngine {
       if (this.state === GAME_STATES.TITLE) {
         this.sanctuary.update(rawDt);
         this._updateMenuCamera(rawDt);
-        this.renderer.render(this.scene, this.camera);
+        this._renderFrame();
       }
       this.input.consumeFrameFlags();
       return;
@@ -3480,7 +3620,7 @@ export class GameEngine {
     if (this.portalTransition) {
       this.touchControls.syncVisibility(this.state, false);
       this._updatePortalTransition(Math.min(0.05, rawDt));
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       this.input.consumeFrameFlags();
       return;
     }
@@ -3539,7 +3679,7 @@ export class GameEngine {
     // Safely freeze gameplay simulation while phone is in Portrait orientation (rotate-to-landscape guard)
     if (this.touchControls?.portraitLocked) {
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: this.lobbyPhase });
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       this.input.consumeFrameFlags();
       return;
     }
@@ -3548,7 +3688,7 @@ export class GameEngine {
       this.touchControls.syncVisibility(this.state, false);
       this.sanctuary.update(rawDt);
       this._updateMenuCamera(rawDt);
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       this.input.consumeFrameFlags();
       return;
     }
@@ -3563,7 +3703,7 @@ export class GameEngine {
       if (!this.portalTransition) {
         this._updateLobbyCamera(rawDt);
       }
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       return;
     }
 
@@ -3576,7 +3716,7 @@ export class GameEngine {
           this.declineReviveAndFinish();
         }
       }
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       this.input.consumeFrameFlags();
       return;
     }
@@ -3584,7 +3724,7 @@ export class GameEngine {
     if (this.state === GAME_STATES.PLAYING) {
       if (this.hud?.tacticalMapOpen) {
         this.touchControls.syncVisibility(this.state, false);
-        this.renderer.render(this.scene, this.camera);
+        this._renderFrame();
         this.input.consumeFrameFlags();
         return;
       }
@@ -3592,7 +3732,7 @@ export class GameEngine {
       if (this.hitStopTimer > 0) {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
         this._updateGameplayCamera(rawDt);
-        this.renderer.render(this.scene, this.camera);
+        this._renderFrame();
         return;
       }
 
@@ -3629,7 +3769,7 @@ export class GameEngine {
       this.touchControls.syncVisibility(this.state, false);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this._renderFrame();
   }
 
   _fixedUpdate(dt) {

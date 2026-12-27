@@ -63,6 +63,18 @@ export class HUDManager {
       document.getElementById('hud-w0-cd-mask'),
       document.getElementById('hud-w1-cd-mask'),
     ];
+    this.elWeaponNames = [
+      document.getElementById('hud-w0-name'),
+      document.getElementById('hud-w1-name'),
+    ];
+    this.elWeaponRarities = [
+      document.getElementById('hud-w0-rarity'),
+      document.getElementById('hud-w1-rarity'),
+    ];
+    this.elWeaponManas = [
+      document.getElementById('hud-w0-mana'),
+      document.getElementById('hud-w1-mana'),
+    ];
     this.elAbilityBtn = document.getElementById('hud-ability-btn');
     this.elAbilityMask = document.getElementById('hud-ability-cd-mask');
     this.elAbilityIcon = document.getElementById('hud-ability-icon');
@@ -90,10 +102,16 @@ export class HUDManager {
 
     this._lastMaxHp = -1;
     this._lastMaxShield = -1;
+    this._lastHpVal = -1;
+    this._lastShieldVal = -1;
     this._lastPetSig = '__init__';
     this._lastStatusSig = '__init__';
     this._lastBlessingSig = '__init__';
     this._lastWeaponPreviewSig = '';
+    this._lastMinimapSig = '';
+    this._lastTacticalMapSig = '';
+    this._hudCache = Object.create(null);
+    this._minimapRedrawCount = 0;
     this._announcementTimer = 0;
     this._vignetteTimer = 0;
     this._shieldBreakTimer = 0;
@@ -108,11 +126,43 @@ export class HUDManager {
     this._bindClicks();
   }
 
+  _setText(key, el, val) {
+    if (!el || this._hudCache[key] === val) return;
+    this._hudCache[key] = val;
+    el.textContent = val;
+  }
+
+  _setClass(key, el, cls) {
+    if (!el || this._hudCache[key] === cls) return;
+    this._hudCache[key] = cls;
+    el.className = cls;
+  }
+
+  _setToggle(key, el, cls, flag) {
+    const b = Boolean(flag);
+    if (!el || this._hudCache[key] === b) return;
+    this._hudCache[key] = b;
+    el.classList.toggle(cls, b);
+  }
+
+  _setStyle(key, el, prop, val) {
+    if (!el || this._hudCache[key] === val) return;
+    this._hudCache[key] = val;
+    el.style[prop] = val;
+  }
+
+  invalidateMinimap() {
+    this._lastMinimapSig = '';
+    this._lastTacticalMapSig = '';
+  }
+
   refreshLocalizedUI() {
     this._lastPetSig = '__init__';
     this._lastStatusSig = '__init__';
     this._lastBlessingSig = '__init__';
     this._lastWeaponPreviewSig = '';
+    this._hudCache = Object.create(null);
+    this.invalidateMinimap();
     if (this.game.player?.blessings) {
       this._syncBlessings(this.game.player.blessings, true);
     }
@@ -181,10 +231,11 @@ export class HUDManager {
     this.tacticalMapOpen = true;
     this.tacticalMapModal.classList.remove('hidden');
     if (this.tacticalMapSubtitle) {
-      const bName = document.getElementById('hud-biome-name')?.textContent?.trim() || '';
-      const rLbl = document.getElementById('hud-room-label')?.textContent?.trim() || '';
+      const bName = this.elBiomeName?.textContent?.trim() || '';
+      const rLbl = this.elRoomLabel?.textContent?.trim() || '';
       this.tacticalMapSubtitle.textContent = bName && rLbl ? `${bName} · ${rLbl}` : bName || rLbl;
     }
+    this._lastTacticalMapSig = '';
     this._renderMapToCanvas(this.tacticalMapCanvas, this.game.floorMap, true);
   }
 
@@ -196,6 +247,8 @@ export class HUDManager {
 
   setVisible(vis) {
     this.overlay.classList.toggle('active', vis);
+    this._hudCache = Object.create(null);
+    this.invalidateMinimap();
     if (!vis) {
       this.closeTacticalMap();
       this.clearFloatingTexts();
@@ -317,47 +370,48 @@ export class HUDManager {
 
     // Low HP danger pulse (unmistakable warning when Shield is depleted & HP <= 2, or HP === 1)
     const lowDanger = player.alive && (player.hp <= 1 || (player.hp <= 2 && player.shield === 0));
-    this.elLowHp.classList.toggle('active', lowDanger);
-    this.elHpTrack.classList.toggle('low-danger', lowDanger);
+    this._setToggle('lowDanger', this.elLowHp, 'active', lowDanger);
+    this._setToggle('lowDangerTrack', this.elHpTrack, 'low-danger', lowDanger);
 
     // Rapid Kill Streak Combo Badge
     const en = isEnglish();
-    if (this.game.comboCount >= 3 && this.game.comboTimer > 0) {
-      this.elComboBadge.classList.remove('hidden');
-      this.elComboBadge.textContent = t('hud.streak', { n: this.game.comboCount });
-    } else {
-      this.elComboBadge.classList.add('hidden');
+    const showCombo = this.game.comboCount >= 3 && this.game.comboTimer > 0;
+    this._setToggle('comboHidden', this.elComboBadge, 'hidden', !showCombo);
+    if (showCombo) {
+      this._setText('comboText', this.elComboBadge, t('hud.streak', { n: this.game.comboCount }));
     }
 
     // Floating text projection (GPU-composited transform: translate3d — zero layout reflow!)
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    for (let i = this.activeFloats.length - 1; i >= 0; i--) {
-      const f = this.activeFloats[i];
-      f.life -= dt;
-      f.y += f.vy * dt;
-      if (f.life <= 0) {
-        f.el.style.display = 'none';
-        this.floatPool.push(f.el);
-        this.activeFloats.splice(i, 1);
-        continue;
+    if (this.activeFloats.length > 0) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = this.activeFloats.length - 1; i >= 0; i--) {
+        const f = this.activeFloats[i];
+        f.life -= dt;
+        f.y += f.vy * dt;
+        if (f.life <= 0) {
+          f.el.style.display = 'none';
+          this.floatPool.push(f.el);
+          this.activeFloats.splice(i, 1);
+          continue;
+        }
+        this._projVec.set(f.x, f.y, f.z).project(this.game.camera);
+        const sx = ((this._projVec.x * 0.5 + 0.5) * w) | 0;
+        const sy = ((-this._projVec.y * 0.5 + 0.5) * h) | 0;
+        const age = f.maxLife - f.life;
+        const pop = age < 0.14 ? 0.65 + (age / 0.14) * 0.35 : 1;
+        f.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(${pop.toFixed(2)})`;
+        f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6).toFixed(2)}`;
       }
-      this._projVec.set(f.x, f.y, f.z).project(this.game.camera);
-      const sx = ((this._projVec.x * 0.5 + 0.5) * w) | 0;
-      const sy = ((-this._projVec.y * 0.5 + 0.5) * h) | 0;
-      const age = f.maxLife - f.life;
-      const pop = age < 0.14 ? 0.65 + (age / 0.14) * 0.35 : 1;
-      f.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(${pop.toFixed(2)})`;
-      f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6).toFixed(2)}`;
     }
 
     if (!player.godConfig) return;
 
-    // Header info
+    // Header info (dirty-checked — 0 DOM writes when unchanged!)
     const locG = locGod(player.godId) || player.godConfig;
-    this.elAvatar.textContent = player.godConfig.icon;
-    this.elAvatar.style.background = player.godConfig.accentColor;
-    this.elGodName.textContent = player.godConfig.name;
+    this._setText('avatarIcon', this.elAvatar, player.godConfig.icon);
+    this._setStyle('avatarBg', this.elAvatar, 'background', player.godConfig.accentColor);
+    this._setText('godName', this.elGodName, player.godConfig.name);
     const isTrial = Boolean(
       this.game.activeRunIsTrial ||
         (this.game.lobbyPhase === 'roaming' &&
@@ -366,33 +420,35 @@ export class HUDManager {
           !this.game.save.isGodUnlocked(player.godId))
     );
     const lvText = t('common.lvShort', { lv: player.level });
-    this.elGodLv.textContent = isTrial
-      ? isEnglish()
+    const godLvStr = isTrial
+      ? en
         ? '🎟️ TRIAL'
         : '🎟️ PRUEBA'
       : player.ascended
       ? `${lvText} 👑`
       : lvText;
-    this.elGodLv.classList.toggle('ascended', !isTrial && Boolean(player.ascended));
-    this.elGodLv.classList.toggle('trial', isTrial);
-    if (this.elGold) this.elGold.textContent = `${runGold}`;
-    this.elDiffBadge.textContent =
+    this._setText('godLv', this.elGodLv, godLvStr);
+    this._setToggle('godLvAsc', this.elGodLv, 'ascended', !isTrial && Boolean(player.ascended));
+    this._setToggle('godLvTrial', this.elGodLv, 'trial', isTrial);
+    if (this.elGold) this._setText('runGold', this.elGold, `${runGold}`);
+    const diffStr =
       diffLabel === 'DIFÍCIL' || diffLabel === 'Difícil'
         ? t('common.hardUpper')
         : diffLabel === 'NORMAL' || diffLabel === 'Normal'
         ? t('common.normalUpper')
         : diffLabel;
+    this._setText('diffBadge', this.elDiffBadge, diffStr);
 
     // HP & Shield discrete hit segments
-    this._syncSegments(this.elHpSegs, player.hp, player.maxHp, '_lastMaxHp');
-    this.elHpText.textContent = `${player.hp}/${player.maxHp}`;
-    this._syncSegments(this.elShSegs, player.shield, player.maxShield, '_lastMaxShield');
-    this.elShText.textContent = `${player.shield}/${player.maxShield}`;
+    this._syncSegments(this.elHpSegs, player.hp, player.maxHp, '_lastMaxHp', '_lastHpVal');
+    this._setText('hpText', this.elHpText, `${player.hp}/${player.maxHp}`);
+    this._syncSegments(this.elShSegs, player.shield, player.maxShield, '_lastMaxShield', '_lastShieldVal');
+    this._setText('shText', this.elShText, `${player.shield}/${player.maxShield}`);
 
-    // Mana bar
-    const manaPct = Math.max(0, Math.min(100, (player.mana / player.maxMana) * 100));
-    this.elManaFill.style.width = `${manaPct}%`;
-    this.elManaText.textContent = `${Math.floor(player.mana)}`;
+    // Mana bar (quantized to 0.5% to avoid subpixel style churn while regenerating)
+    const manaPct = Math.max(0, Math.min(100, Math.round(((player.mana / player.maxMana) * 100) * 2) / 2));
+    this._setStyle('manaWidth', this.elManaFill, 'width', `${manaPct}%`);
+    this._setText('manaText', this.elManaText, `${Math.floor(player.mana)}`);
 
     // Companion Pet Status Chip, Elemental Status Chips & Run Blessings strip
     this._syncPetChip();
@@ -401,42 +457,50 @@ export class HUDManager {
 
     // Biome & Level / Tower Floor / Tutorial Room + Torment Pill
     if (this.game.runMode === RUN_MODES.TUTORIAL) {
-      this.elBiomeName.textContent = en ? '🎓 TUTORIAL' : '🎓 TUTORIAL';
+      this._setText('biomeName', this.elBiomeName, '🎓 TUTORIAL');
       const stepNum = Math.min(8, (dungeon?.roomNode?.distFromStart || 0) + 1);
-      this.elRoomLabel.textContent = en ? `Room ${stepNum}/8` : `Sala ${stepNum}/8`;
+      this._setText('roomLabel', this.elRoomLabel, en ? `Room ${stepNum}/8` : `Sala ${stepNum}/8`);
     } else {
       const biome = locBiome(getBiome(this.game.biomeIndex));
-      this.elBiomeName.textContent = biome.shortName;
+      this._setText('biomeName', this.elBiomeName, biome.shortName);
       if (this.game.runMode === RUN_MODES.TOWER) {
         const cyc = this.game.towerCycle > 0 ? ` C${this.game.towerCycle + 1}` : '';
-        this.elRoomLabel.textContent = `🗼 ${en ? 'F' : 'P'}${this.game.towerFloor}${cyc}`;
+        this._setText('roomLabel', this.elRoomLabel, `🗼 ${en ? 'F' : 'P'}${this.game.towerFloor}${cyc}`);
       } else {
-        this.elRoomLabel.textContent = `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`;
+        this._setText('roomLabel', this.elRoomLabel, `${this.game.biomeIndex + 1}-${this.game.levelIndex + 1}`);
       }
     }
 
     if (this.game.tormentLevel > 0) {
       const tDef = locTorment(this.game.getTormentConfig());
-      this.elTormentPill.textContent = `🔥 T-${tDef.roman}`;
-      this.elTormentPill.title = `${tDef.name}: ${tDef.shortDesc}`;
-      this.elTormentPill.classList.remove('hidden');
+      this._setText('tormentText', this.elTormentPill, `🔥 T-${tDef.roman}`);
+      const tTitle = `${tDef.name}: ${tDef.shortDesc}`;
+      if (this._hudCache.tormentTitle !== tTitle) {
+        this._hudCache.tormentTitle = tTitle;
+        this.elTormentPill.title = tTitle;
+      }
+      this._setToggle('tormentHidden', this.elTormentPill, 'hidden', false);
     } else {
-      this.elTormentPill.classList.add('hidden');
+      this._setToggle('tormentHidden', this.elTormentPill, 'hidden', true);
     }
 
     const rType = dungeon.roomNode?.type;
-    const remaining = enemies.filter((e) => e.alive).length + (boss && boss.alive ? 1 : 0);
+    let remaining = boss && boss.alive ? 1 : 0;
+    for (let i = 0; i < enemies.length; i++) {
+      if (enemies[i].alive) remaining++;
+    }
+    let roomStatusText = '';
+    let roomStatusCleared = false;
     if (rType === ROOM_TYPES.CHALLENGE && !dungeon.cleared) {
       const wNum = Math.max(1, roomWave || 1);
       const wTot = Math.max(2, roomTotalWaves || 2);
-      this.elRoomStatus.textContent = en
+      roomStatusText = en
         ? `🔒 ⚔ Challenge ${wNum}/${wTot} (${remaining})`
         : `🔒 ⚔ Desafío ${wNum}/${wTot} (${remaining})`;
-      this.elRoomStatus.classList.remove('cleared');
     } else if (rType === ROOM_TYPES.ELITE_TRAP && !dungeon.cleared) {
       const wNum = Math.max(1, roomWave || 1);
       const wTot = Math.max(1, roomTotalWaves || 1);
-      this.elRoomStatus.textContent =
+      roomStatusText =
         wTot > 1
           ? en
             ? `🔒 ♛ Elites ${wNum}/${wTot} (${remaining})`
@@ -444,28 +508,25 @@ export class HUDManager {
           : en
           ? `🔒 ♛ Elites (${remaining})`
           : `🔒 ♛ Élites (${remaining})`;
-      this.elRoomStatus.classList.remove('cleared');
     } else if (!dungeon.cleared && !dungeon.isBossRoom && roomTotalWaves > 1) {
       const wNum = Math.max(1, roomWave || 1);
-      this.elRoomStatus.textContent = en
+      roomStatusText = en
         ? `🔒 ⚔ W${wNum}/${roomTotalWaves} (${remaining})`
         : `🔒 ⚔ Ol.${wNum}/${roomTotalWaves} (${remaining})`;
-      this.elRoomStatus.classList.remove('cleared');
     } else if (remaining > 0) {
-      this.elRoomStatus.textContent = dungeon.isBossRoom ? (en ? '⚠ BOSS' : '⚠ JEFE') : `🔒 ⚔ ${remaining}`;
-      this.elRoomStatus.classList.remove('cleared');
+      roomStatusText = dungeon.isBossRoom ? (en ? '⚠ BOSS' : '⚠ JEFE') : `🔒 ⚔ ${remaining}`;
     } else if ((dungeon.tier4Portal && dungeon.tier4Portal.active) || (dungeon.bloomTier4Portal && dungeon.bloomTier4Portal.active)) {
       const pCount =
         (dungeon.portal?.active ? 1 : 0) +
         (dungeon.tier4Portal?.active ? 1 : 0) +
         (dungeon.bloomTier4Portal?.active ? 1 : 0);
-      this.elRoomStatus.textContent = en ? `✨ ${pCount} Portals` : `✨ ${pCount} Portales`;
-      this.elRoomStatus.classList.add('cleared');
+      roomStatusText = en ? `✨ ${pCount} Portals` : `✨ ${pCount} Portales`;
+      roomStatusCleared = true;
     } else if (dungeon.portal && dungeon.portal.active) {
-      this.elRoomStatus.textContent = '✦ Portal';
-      this.elRoomStatus.classList.add('cleared');
+      roomStatusText = '✦ Portal';
+      roomStatusCleared = true;
     } else {
-      this.elRoomStatus.textContent =
+      roomStatusText =
         rType === ROOM_TYPES.TREASURE
           ? en
             ? '★ Treasure'
@@ -493,13 +554,15 @@ export class HUDManager {
             ? '🪙 Gold'
             : '🪙 Oro'
           : t('hud.roomClear');
-      this.elRoomStatus.classList.add('cleared');
+      roomStatusCleared = true;
     }
+    this._setText('roomStatusText', this.elRoomStatus, roomStatusText);
+    this._setToggle('roomStatusCleared', this.elRoomStatus, 'cleared', roomStatusCleared);
 
     // Boss HP Bar (with live Divine Armor % & Phase Shield glow)
     if (boss && boss.alive) {
-      this.elBossBar.classList.remove('hidden');
-      this.elBossName.textContent = locBoss(boss.def.name);
+      this._setToggle('bossHidden', this.elBossBar, 'hidden', false);
+      this._setText('bossName', this.elBossName, locBoss(boss.def.name));
       const phaseNum = boss.phase === 1 ? 'I' : boss.phase === 2 ? 'II' : 'III';
       const roman = t('hud.phase', { roman: phaseNum });
       const resistPct = Math.round((boss.getEffectiveDamageResist ? boss.getEffectiveDamageResist() : 0) * 100);
@@ -515,18 +578,22 @@ export class HUDManager {
         : resistPct > 0
         ? `🛡️ ${resistPct}%`
         : '';
-      this.elBossPhase.textContent = armorTag ? `${baseTag} · ${armorTag} · ${hpStr}` : `${baseTag} · ${hpStr}`;
-      this.elBossBar.classList.toggle('phase-shield', hasPhaseShield);
-      this.elBossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      this._setText('bossPhase', this.elBossPhase, armorTag ? `${baseTag} · ${armorTag} · ${hpStr}` : `${baseTag} · ${hpStr}`);
+      this._setToggle('bossShield', this.elBossBar, 'phase-shield', hasPhaseShield);
+      const bossPct = Math.max(0, Math.round(((boss.hp / boss.maxHp) * 100) * 4) / 4);
+      this._setStyle('bossFillW', this.elBossFill, 'width', `${bossPct}%`);
     } else {
-      this.elBossBar.classList.remove('phase-shield');
-      this.elBossBar.classList.add('hidden');
+      this._setToggle('bossShield', this.elBossBar, 'phase-shield', false);
+      this._setToggle('bossHidden', this.elBossBar, 'hidden', true);
     }
 
-    // 2 Weapon Slots (with live per-slot cooldown sweep, live bow draw meter & 0-mana emergency melee indicator)
+    // 2 Weapon Slots (cached refs + dirty-checked DOM updates)
     for (let i = 0; i < 2; i++) {
       const slotEl = this.elWeaponSlots[i];
       const maskEl = this.elWeaponMasks[i];
+      const elName = this.elWeaponNames[i];
+      const elRarity = this.elWeaponRarities[i];
+      const elMana = this.elWeaponManas[i];
       const weapon = player.weapons[i];
       const cd = player.slotCooldowns ? player.slotCooldowns[i] || 0 : 0;
       const maxCd = player.slotMaxCooldowns ? player.slotMaxCooldowns[i] || 0 : 0;
@@ -534,29 +601,28 @@ export class HUDManager {
       const notEnoughMana = Boolean(weapon && weapon.manaCost > 0 && player.mana < weapon.manaCost);
       const isChargingBow = Boolean(weapon && weapon.type === 'bow' && player.activeSlot === i && player.bowCharging);
 
-      slotEl.classList.toggle('active', player.activeSlot === i);
-      slotEl.classList.toggle('empty', !weapon);
-      slotEl.classList.toggle('on-cooldown', Boolean(weapon && cd > 0.04));
-      slotEl.classList.toggle('no-mana', notEnoughMana);
+      this._setToggle(`w${i}_act`, slotEl, 'active', player.activeSlot === i);
+      this._setToggle(`w${i}_emp`, slotEl, 'empty', !weapon);
+      this._setToggle(`w${i}_cd`, slotEl, 'on-cooldown', Boolean(weapon && cd > 0.04));
+      this._setToggle(`w${i}_nm`, slotEl, 'no-mana', notEnoughMana);
 
       if (maskEl) {
-        maskEl.style.transform = weapon && ratio > 0.01 ? `scaleY(${ratio.toFixed(3)})` : 'scaleY(0)';
+        const maskVal = weapon && ratio > 0.01 ? `scaleY(${ratio.toFixed(2)})` : 'scaleY(0)';
+        this._setStyle(`w${i}_mask`, maskEl, 'transform', maskVal);
       }
-
-      const elName = document.getElementById(`hud-w${i}-name`);
-      const elRarity = document.getElementById(`hud-w${i}-rarity`);
-      const elMana = document.getElementById(`hud-w${i}-mana`);
 
       if (weapon) {
         const locW = locWeapon(weapon);
-        elName.textContent = locW.name;
+        this._setText(`w${i}_name`, elName, locW.name);
         const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
-        elRarity.style.background = rInfo.color;
+        this._setStyle(`w${i}_rar`, elRarity, 'background', rInfo.color);
+        let manaTxt = '';
+        let manaCls = 'mana-chip';
         if (isChargingBow) {
           const pct = Math.min(100, Math.round((player.bowCharge || 0) * 100));
           const full = (player.bowCharge || 0) >= 0.72;
-          elMana.textContent = full ? `🏹 ${pct}% ★` : `🏹 ${pct}%`;
-          elMana.className = full ? 'mana-chip free' : 'mana-chip cooling';
+          manaTxt = full ? `🏹 ${pct}% ★` : `🏹 ${pct}%`;
+          manaCls = full ? 'mana-chip free' : 'mana-chip cooling';
         } else if (cd > 0.05 && maxCd >= 0.4) {
           const costPart = notEnoughMana
             ? en
@@ -565,23 +631,25 @@ export class HUDManager {
             : weapon.manaCost === 0
             ? t('common.free')
             : `${weapon.manaCost} ✦`;
-          elMana.textContent = `${costPart} · ⏳ ${cd.toFixed(1)}s`;
-          elMana.className = notEnoughMana ? 'mana-chip nomana' : 'mana-chip cooling';
+          manaTxt = `${costPart} · ⏳ ${cd.toFixed(1)}s`;
+          manaCls = notEnoughMana ? 'mana-chip nomana' : 'mana-chip cooling';
         } else if (notEnoughMana) {
-          elMana.textContent = en ? 'No Mana · 👊 Punch' : 'Sin Maná · 👊 Golpe';
-          elMana.className = 'mana-chip nomana';
+          manaTxt = en ? 'No Mana · 👊 Punch' : 'Sin Maná · 👊 Golpe';
+          manaCls = 'mana-chip nomana';
         } else if (weapon.manaCost === 0) {
-          elMana.textContent = t('common.free');
-          elMana.className = 'mana-chip free';
+          manaTxt = t('common.free');
+          manaCls = 'mana-chip free';
         } else {
-          elMana.textContent = `${weapon.manaCost} ✦`;
-          elMana.className = 'mana-chip';
+          manaTxt = `${weapon.manaCost} ✦`;
+          manaCls = 'mana-chip';
         }
+        this._setText(`w${i}_mtxt`, elMana, manaTxt);
+        this._setClass(`w${i}_mcls`, elMana, manaCls);
       } else {
-        elName.textContent = t('common.empty');
-        elRarity.style.background = 'rgba(255,255,255,0.14)';
-        elMana.textContent = '—';
-        elMana.className = 'mana-chip';
+        this._setText(`w${i}_name`, elName, t('common.empty'));
+        this._setStyle(`w${i}_rar`, elRarity, 'background', 'rgba(255,255,255,0.14)');
+        this._setText(`w${i}_mtxt`, elMana, '—');
+        this._setClass(`w${i}_mcls`, elMana, 'mana-chip');
       }
     }
 
@@ -628,44 +696,44 @@ export class HUDManager {
       if (player.dualWieldTimer > 0) extraSuffix = ` · ⚔️×2 ${player.dualWieldTimer.toFixed(1)}s`;
     }
 
-    this.elAbilityIcon.classList.toggle('dual-icon', isDualIcon);
-    this.elAbilityIcon.textContent = abIcon;
-    this.elAbilityName.textContent = abName;
+    this._setToggle('abDual', this.elAbilityIcon, 'dual-icon', isDualIcon);
+    this._setText('abIcon', this.elAbilityIcon, abIcon);
+    this._setText('abName', this.elAbilityName, abName);
     const onCd = player.abilityCooldown > 0;
     const enoughMana = player.mana >= player.godConfig.ability.manaCost;
 
     const isAimingAbility = Boolean((player.alchemionAimHolding || player.hefaestionAimHolding || player.petaliaAimHolding) && !onCd && enoughMana);
-    this.elAbilityBtn.classList.toggle('ready', !onCd && enoughMana);
-    this.elAbilityBtn.classList.toggle('aiming', isAimingAbility);
-    this.elAbilityBtn.classList.toggle('cooldown', onCd);
-    this.elAbilityBtn.classList.toggle('nomana', !onCd && !enoughMana);
+    this._setToggle('abReady', this.elAbilityBtn, 'ready', !onCd && enoughMana);
+    this._setToggle('abAim', this.elAbilityBtn, 'aiming', isAimingAbility);
+    this._setToggle('abCd', this.elAbilityBtn, 'cooldown', onCd);
+    this._setToggle('abNm', this.elAbilityBtn, 'nomana', !onCd && !enoughMana);
 
     const manaCost = player.godConfig.ability.manaCost;
     if (onCd) {
       const ratio = player.abilityCooldown / player.abilityMaxCooldown;
-      this.elAbilityMask.style.transform = `scaleY(${Math.max(0, Math.min(1, ratio))})`;
-      this.elAbilityState.textContent = `${player.abilityCooldown.toFixed(1)}s${extraSuffix}`;
+      this._setStyle('abMask', this.elAbilityMask, 'transform', `scaleY(${Math.max(0, Math.min(1, ratio)).toFixed(2)})`);
+      this._setText('abState', this.elAbilityState, `${player.abilityCooldown.toFixed(1)}s${extraSuffix}`);
     } else if (!enoughMana) {
-      this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `${t('hud.abilityNoMana', { mana: manaCost })}${extraSuffix}`;
+      this._setStyle('abMask', this.elAbilityMask, 'transform', 'scaleY(0)');
+      this._setText('abState', this.elAbilityState, `${t('hud.abilityNoMana', { mana: manaCost })}${extraSuffix}`);
     } else if (isAimingAbility) {
-      this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = en ? '🎯 AIMING' : '🎯 APUNTANDO';
+      this._setStyle('abMask', this.elAbilityMask, 'transform', 'scaleY(0)');
+      this._setText('abState', this.elAbilityState, en ? '🎯 AIMING' : '🎯 APUNTANDO');
     } else {
-      this.elAbilityMask.style.transform = 'scaleY(0)';
-      this.elAbilityState.textContent = `${t('hud.abilityReady', { mana: manaCost })}${extraSuffix}`;
+      this._setStyle('abMask', this.elAbilityMask, 'transform', 'scaleY(0)');
+      this._setText('abState', this.elAbilityState, `${t('hud.abilityReady', { mana: manaCost })}${extraSuffix}`);
     }
 
     // Interact prompt + Compact non-blocking bottom Weapon Summary Card
     if (interactLabel) {
-      this.elInteractText.textContent = interactLabel;
-      this.elInteract.classList.remove('hidden');
+      this._setText('interactTxt', this.elInteractText, interactLabel);
+      this._setToggle('interactHide', this.elInteract, 'hidden', false);
     } else {
-      this.elInteract.classList.add('hidden');
+      this._setToggle('interactHide', this.elInteract, 'hidden', true);
     }
     this._syncWeaponPreview(previewWeaponInfo, player);
 
-    // Draw Fog-of-War Multi-Room Floor Minimap
+    // Draw Fog-of-War Multi-Room Floor Minimap (dirty-checked — 0 Canvas redraws when floor state unchanged!)
     this._drawMinimap(this.game.floorMap);
   }
 
@@ -827,8 +895,10 @@ export class HUDManager {
     this.elAnnouncement.classList.add('shifted');
   }
 
-  _syncSegments(container, current, max, cacheKey) {
-    if (this[cacheKey] !== max) {
+  _syncSegments(container, current, max, cacheKey, curKey) {
+    const maxChanged = this[cacheKey] !== max;
+    if (!maxChanged && curKey && this[curKey] === current) return;
+    if (maxChanged) {
       this[cacheKey] = max;
       container.innerHTML = '';
       for (let i = 0; i < max; i++) {
@@ -837,6 +907,7 @@ export class HUDManager {
         container.appendChild(seg);
       }
     }
+    if (curKey) this[curKey] = current;
     const children = container.children;
     for (let i = 0; i < children.length; i++) {
       children[i].classList.toggle('filled', i < current);
@@ -936,19 +1007,39 @@ export class HUDManager {
       .join('');
   }
 
+  _computeMinimapSignature(floorMap, canvas) {
+    if (!floorMap || !floorMap.rooms || floorMap.rooms.size === 0) return 'empty';
+    let parts = `${floorMap.currentKey || ''}|${floorMap.rooms.size}|${canvas ? canvas.clientWidth : 0}x${canvas ? canvas.clientHeight : 0}|`;
+    floorMap.rooms.forEach((r, k) => {
+      if (r.revealed) {
+        parts += `${k}:${r.visited ? 1 : 0}${r.cleared ? 1 : 0};`;
+      }
+    });
+    return parts;
+  }
+
   _drawMinimap(floorMap) {
-    this._renderMapToCanvas(this.minimapCanvas, floorMap, false);
+    const miniSig = this._computeMinimapSignature(floorMap, this.minimapCanvas);
+    if (miniSig !== this._lastMinimapSig) {
+      this._lastMinimapSig = miniSig;
+      this._minimapRedrawCount++;
+      this._renderMapToCanvas(this.minimapCanvas, floorMap, false);
+    }
     if (this.tacticalMapOpen && this.tacticalMapCanvas) {
-      this._renderMapToCanvas(this.tacticalMapCanvas, floorMap, true);
+      const tacSig = this._computeMinimapSignature(floorMap, this.tacticalMapCanvas);
+      if (tacSig !== this._lastTacticalMapSig) {
+        this._lastTacticalMapSig = tacSig;
+        this._renderMapToCanvas(this.tacticalMapCanvas, floorMap, true);
+      }
     }
   }
 
   _renderMapToCanvas(canvas, floorMap, expanded = false) {
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas._ctx2d || (canvas._ctx2d = canvas.getContext('2d'));
     if (!ctx) return;
 
-    const dpr = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
+    const dpr = Math.min(2.0, Math.max(1.5, window.devicePixelRatio || 1));
     const cssW = expanded
       ? Math.max(280, Math.round(canvas.clientWidth || 560))
       : Math.max(96, Math.round(canvas.clientWidth || 118));

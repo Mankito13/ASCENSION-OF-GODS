@@ -733,11 +733,108 @@ export class PantheonLobby {
     this.trainingDummyPos = { x: 31.4, z: 3.1 };
     this.tutorialPortalPos = { x: 30.8, z: 6.85 };
 
+    this.gardenGroup = new THREE.Group();
+    this.galleryGroup = new THREE.Group();
+
     this._buildArchitecture();
     this._buildStations();
+
+    // Group West Pet Garden island (after its 4 connecting bridge meshes) into gardenGroup for fast culling
+    const gardenStartIdx = this.group.children.length;
     this._buildPetGarden();
+    const gardenMoved = this.group.children.slice(gardenStartIdx + 4);
+    for (const ch of gardenMoved) this.gardenGroup.add(ch);
+    this.group.add(this.gardenGroup);
+
+    // Group East Shooting Gallery island (after its 4 connecting bridge meshes) + Training Dummy into galleryGroup
+    const galleryStartIdx = this.group.children.length;
     this._buildShootingGallery();
     this._buildTrainingDummy();
+    const galleryMoved = this.group.children.slice(galleryStartIdx + 4);
+    for (const ch of galleryMoved) this.galleryGroup.add(ch);
+    this.group.add(this.galleryGroup);
+
+    this._optimizeLobbyShadowsAndMatrices();
+  }
+
+  /**
+   * Mobile GPU optimization for the grand 3-island Pantheon Lobby:
+   * 1) Cuts lobby shadow casters from ~174 down to ~20 primary landmarks (floor contact rings & ink outlines keep everything crisp).
+   * 2) Freezes matrixAutoUpdate on static architecture, cliffs, bridges, floors, hedges & props.
+   */
+  _optimizeLobbyShadowsAndMatrices() {
+    // Strip castShadow across all lobby decorative meshes first
+    this.group.traverse((obj) => {
+      if (obj.isMesh && obj.castShadow) {
+        obj.castShadow = false;
+      }
+    });
+    // Keep crisp hero shadows on key central landmarks only (~18-24 meshes total)
+    const keepShadowRoots = [
+      this.archGarden?.mesh,
+      this.archGallery?.mesh,
+      this.storeStall?.mesh,
+      this.forgerStation?.mesh,
+      this.campaignPortal?.mesh,
+      this.difficultyPedestal?.mesh,
+      this.towerObelisk?.mesh,
+    ];
+    let keptCount = 0;
+    for (const root of keepShadowRoots) {
+      if (!root) continue;
+      root.traverse((obj) => {
+        if (obj.isMesh && !obj.userData?.isOutline && !obj.material?.transparent && keptCount < 24) {
+          obj.castShadow = true;
+          keptCount++;
+        }
+      });
+    }
+
+    // Collect every dynamic/animated subtree so static architecture matrices can be frozen safely
+    const dynamicSet = new Set([this.group, this.gardenGroup, this.galleryGroup]);
+    const markDynamic = (node) => {
+      if (!node) return;
+      let cur = node;
+      while (cur) {
+        dynamicSet.add(cur);
+        cur = cur.parent;
+      }
+      node.traverse?.((ch) => dynamicSet.add(ch));
+    };
+
+    markDynamic(this.storeStall?.mesh);
+    for (const b of this.braziers) markDynamic(b.flame);
+    for (const cl of this.clouds) markDynamic(cl.mesh);
+    for (const cr of this.floatingCrystals) markDynamic(cr.mesh);
+    markDynamic(this.gardenTree);
+    markDynamic(this.petSanctuaryPedestal);
+    for (const ff of this.gardenFireflies) markDynamic(ff.mesh);
+    for (const a of this.merchantWareAnchors || []) markDynamic(a.anchor);
+    markDynamic(this.trainingDummy?.group);
+    markDynamic(this.campaignPortal?.mesh);
+    markDynamic(this.difficultyPedestal?.mesh);
+    markDynamic(this.towerObelisk?.mesh);
+    markDynamic(this.forgerStation?.mesh);
+    markDynamic(this.prayerStatueAnchor);
+    markDynamic(this.pantheonBoard?.mesh);
+    markDynamic(this.archGarden?.mesh);
+    markDynamic(this.archGarden?.lockSigil);
+    markDynamic(this.archGallery?.mesh);
+    markDynamic(this.archGallery?.lockSigil);
+    markDynamic(this.tutorialPortal?.mesh);
+    markDynamic(this.aureliusAurora);
+    markDynamic(this.tutorialGuidePointer);
+    markDynamic(this.tutorialPortalBeacon);
+    markDynamic(this.nyxClone?.root);
+    markDynamic(this.hefaestionPropTurret?.root);
+
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((obj) => {
+      if (!dynamicSet.has(obj)) {
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
+      }
+    });
   }
 
   _buildArchitecture() {
@@ -2130,7 +2227,7 @@ export class PantheonLobby {
       let entry = this.petNpcs.get(petId);
       if (!entry || entry.stateKey !== stateKey) {
         if (entry) {
-          this.group.remove(entry.group);
+          (entry.group.parent || this.gardenGroup || this.group).remove(entry.group);
           this._disposeGroup(entry.group);
         }
 
@@ -2204,7 +2301,10 @@ export class PantheonLobby {
         hitMesh.userData.lobbyPetId = petId;
         wrap.add(hitMesh);
 
-        this.group.add(wrap);
+        wrap.traverse((obj) => {
+          if (obj.isMesh) obj.castShadow = false;
+        });
+        (this.gardenGroup || this.group).add(wrap);
         entry = {
           id: petId,
           group: wrap,
@@ -2311,6 +2411,9 @@ export class PantheonLobby {
         hitMesh.userData.lobbyGodId = godId;
         wrap.add(hitMesh);
 
+        wrap.traverse((obj) => {
+          if (obj.isMesh) obj.castShadow = false;
+        });
         this.group.add(wrap);
         entry = {
           id: godId,
@@ -2773,6 +2876,18 @@ export class PantheonLobby {
     this.time += dt;
     const t = this.time;
 
+    // Island visibility culling: keep bridges connected in overview; during roaming, cull the far opposite wing (>25m away)
+    if (this.gardenGroup && this.galleryGroup) {
+      if (game?.lobbyPhase === 'roaming' && game.player) {
+        const px = game.player.x;
+        this.gardenGroup.visible = px < 14.0;
+        this.galleryGroup.visible = px > -14.0;
+      } else {
+        this.gardenGroup.visible = true;
+        this.galleryGroup.visible = true;
+      }
+    }
+
     // 0) Animate Pantheon Bazaar Stall (hovering Essence diamond + gentle keeper bob + floor ring!)
     if (this.storeStall?.mesh?.userData) {
       const su = this.storeStall.mesh.userData;
@@ -2805,27 +2920,29 @@ export class PantheonLobby {
       cr.mesh.position.y = cr.baseY + Math.sin(t * 1.9 + cr.phase) * 0.06;
     }
 
-    // 2B) Animate Pet Garden Mystical Sacred Tree, Fireflies, Pedestal & 4 Dispersed Pets/Statues!
-    if (this.gardenTree?.userData) {
-      const tu = this.gardenTree.userData;
-      if (tu.auraRing) tu.auraRing.rotation.z = t * 0.42;
-      if (tu.orbitGroup) tu.orbitGroup.rotation.y = t * 0.55;
-      if (tu.crownHalo) tu.crownHalo.rotation.z = -t * 0.75;
-      if (tu.orbs) {
-        for (const o of tu.orbs) {
-          o.position.y = o.userData.baseY + Math.sin(t * 2.2 + o.userData.phase) * 0.28;
-          o.rotation.y = t * 2.4;
+    // 2B) Animate Pet Garden Mystical Sacred Tree, Fireflies, Pedestal & 4 Dispersed Pets/Statues (only while Garden visible!)
+    if (!this.gardenGroup || this.gardenGroup.visible) {
+      if (this.gardenTree?.userData) {
+        const tu = this.gardenTree.userData;
+        if (tu.auraRing) tu.auraRing.rotation.z = t * 0.42;
+        if (tu.orbitGroup) tu.orbitGroup.rotation.y = t * 0.55;
+        if (tu.crownHalo) tu.crownHalo.rotation.z = -t * 0.75;
+        if (tu.orbs) {
+          for (const o of tu.orbs) {
+            o.position.y = o.userData.baseY + Math.sin(t * 2.2 + o.userData.phase) * 0.28;
+            o.rotation.y = t * 2.4;
+          }
         }
       }
-    }
-    if (this.petSanctuaryPedestal?.userData?.ring) {
-      this.petSanctuaryPedestal.userData.ring.rotation.z = -t * 0.65;
-    }
-    for (const ff of this.gardenFireflies) {
-      ff.mesh.position.x = ff.bx + Math.sin(t * 0.9 + ff.phase) * 0.65;
-      ff.mesh.position.y = ff.by + Math.sin(t * 1.8 + ff.phase * 1.3) * 0.35;
-      ff.mesh.position.z = ff.bz + Math.cos(t * 0.8 + ff.phase) * 0.65;
-      ff.mesh.rotation.y = t * 2.5;
+      if (this.petSanctuaryPedestal?.userData?.ring) {
+        this.petSanctuaryPedestal.userData.ring.rotation.z = -t * 0.65;
+      }
+      for (const ff of this.gardenFireflies) {
+        ff.mesh.position.x = ff.bx + Math.sin(t * 0.9 + ff.phase) * 0.65;
+        ff.mesh.position.y = ff.by + Math.sin(t * 1.8 + ff.phase * 1.3) * 0.35;
+        ff.mesh.position.z = ff.bz + Math.cos(t * 0.8 + ff.phase) * 0.65;
+        ff.mesh.rotation.y = t * 2.5;
+      }
     }
     for (const pEntry of this.petNpcs.values()) {
       const pm = pEntry.model;
@@ -3190,8 +3307,8 @@ export class PantheonLobby {
       gw.ring.rotation.z = -t * 0.9;
     }
 
-    // 8) Update Training Golem
-    if (this.trainingDummy) {
+    // 8) Update Training Golem (only while Shooting Gallery island is visible!)
+    if (this.trainingDummy && (!this.galleryGroup || this.galleryGroup.visible)) {
       this.trainingDummy.update(dt, t, this, game);
     }
 
