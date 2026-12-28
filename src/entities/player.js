@@ -2444,7 +2444,11 @@ export class Player {
         false,
         skinVfx
       );
-      game.sound.playBeam();
+      if (skinVfx?.beamStyle === 'black_moon') {
+        game.sound.playBlackMoonBeam?.(this.ascended);
+      } else {
+        game.sound.playBeam();
+      }
       game.addShake(this.ascended ? 0.52 : 0.38);
     } else if (this.godId === 'vulkanox') {
       // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended, Obsidian Eclipse Plasma with skin!)
@@ -2840,6 +2844,8 @@ export class Player {
       dualActive: this.godId === 'aurelius' && dualActiveNow,
       excitedWings: excitedWingsNow,
       attackBoost: attackBoostNow,
+      isMoving: this.walkCycle > 0,
+      walkCycle: this.walkCycle,
     });
 
     // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)

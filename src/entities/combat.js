@@ -8,6 +8,7 @@ import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretMode
 import { animateGodHaloAndExtras } from './skinModels.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
+import { getBlackMoonMandalaTexture } from '../core/textures.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
 import {
   isPointInCone,
@@ -203,6 +204,25 @@ export class CombatSystem {
     diamondTailGeo.translate(0, 0, -0.78);
     const diamondFinGeo = new THREE.BoxGeometry(0.46, 0.055, 0.32);
     diamondFinGeo.translate(0, 0, -0.18);
+    // Shared 3D Crescent Bolt geometries (Seleneira S1 Black Moon Railbow Crossbow: obsidian shaft + golden crescent guard + amethyst spearhead + violet wake!)
+    const boltShaftGeo = new THREE.CylinderGeometry(0.068, 0.062, 1.34, 6);
+    boltShaftGeo.rotateX(Math.PI / 2);
+    boltShaftGeo.translate(0, 0, -0.16);
+    const boltHeadGeo = new THREE.OctahedronGeometry(0.28, 0);
+    boltHeadGeo.scale(0.84, 0.42, 1.72);
+    boltHeadGeo.translate(0, 0, 0.56);
+    const boltHeadCoreGeo = new THREE.OctahedronGeometry(0.18, 0);
+    boltHeadCoreGeo.scale(0.64, 0.34, 1.48);
+    boltHeadCoreGeo.translate(0, 0.02, 0.60);
+    const boltCrescentGeo = new THREE.TorusGeometry(0.24, 0.052, 5, 12, Math.PI * 1.15);
+    boltCrescentGeo.rotateX(Math.PI / 2);
+    boltCrescentGeo.rotateY(-Math.PI * 0.575);
+    boltCrescentGeo.translate(0, 0, 0.24);
+    const boltFletchGeo = new THREE.BoxGeometry(0.42, 0.048, 0.34);
+    boltFletchGeo.translate(0, 0, -0.74);
+    const boltTailGeo = new THREE.ConeGeometry(0.20, 1.48, 5);
+    boltTailGeo.rotateX(-Math.PI / 2);
+    boltTailGeo.translate(0, 0, -1.04);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
@@ -223,6 +243,12 @@ export class CombatSystem {
     diamondCoreGeo.userData.shared = true;
     diamondTailGeo.userData.shared = true;
     diamondFinGeo.userData.shared = true;
+    boltShaftGeo.userData.shared = true;
+    boltHeadGeo.userData.shared = true;
+    boltHeadCoreGeo.userData.shared = true;
+    boltCrescentGeo.userData.shared = true;
+    boltFletchGeo.userData.shared = true;
+    boltTailGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -359,7 +385,45 @@ export class CombatSystem {
         diamondGroup.add(diamondHead, diamondCore, diamondFin, diamondTail);
         diamondGroup.visible = false;
 
-        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup);
+        // 3D Black Moon Crescent Bolt visual group (Seleneira S1 Crossbow — zero alloc per shot!)
+        const boltGroup = new THREE.Group();
+        const boltShaft = addOutline(
+          new THREE.Mesh(boltShaftGeo, new THREE.MeshBasicMaterial({ color: 0x2a1c4f })),
+          0.032,
+          INK_HEX
+        );
+        const boltHead = addOutline(
+          new THREE.Mesh(boltHeadGeo, new THREE.MeshBasicMaterial({ color: 0xc084fc })),
+          0.042,
+          INK_HEX
+        );
+        const boltHeadCore = new THREE.Mesh(
+          boltHeadCoreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf5e9ff })
+        );
+        const boltCrescent = addOutline(
+          new THREE.Mesh(boltCrescentGeo, new THREE.MeshBasicMaterial({ color: 0xffe38f })),
+          0.024,
+          INK_HEX
+        );
+        const boltFletch = addOutline(
+          new THREE.Mesh(boltFletchGeo, new THREE.MeshBasicMaterial({ color: 0xf5c451 })),
+          0.022,
+          INK_HEX
+        );
+        const boltTail = new THREE.Mesh(
+          boltTailGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xc084fc,
+            transparent: true,
+            opacity: 0.82,
+            depthWrite: false,
+          })
+        );
+        boltGroup.add(boltShaft, boltHead, boltHeadCore, boltCrescent, boltFletch, boltTail);
+        boltGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup, boltGroup);
         g.visible = false;
         return {
           mesh: g,
@@ -383,6 +447,9 @@ export class CombatSystem {
           diamondGroup,
           diamondHead,
           diamondTail,
+          boltGroup,
+          boltCrescent,
+          boltTail,
           ascendedFx: false,
           isArrow: false,
           skinProjStyle: null,
@@ -484,8 +551,11 @@ export class CombatSystem {
         const isSolarComet = p.skinProjStyle === 'solar_comet';
         const isImperialLance = p.skinProjStyle === 'imperial_lance';
         const isDiamondLance = p.skinProjStyle === 'diamond_lance';
-        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance;
-        const sc = (p.radius / 0.28) * (isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
+        const isCrescentBolt = p.skinProjStyle === 'crescent_bolt';
+        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance || isCrescentBolt;
+        const sc =
+          (p.radius / 0.28) *
+          (isCrescentBolt ? 1.24 : isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
         p.mesh.scale.setScalar(sc);
         p.core.visible = !p.isArrow && !isCustomSkinProj;
         p.trail.visible = !isCustomSkinProj;
@@ -493,6 +563,7 @@ export class CombatSystem {
         p.cometGroup.visible = isSolarComet;
         p.lanceGroup.visible = isImperialLance;
         p.diamondGroup.visible = isDiamondLance;
+        p.boltGroup.visible = isCrescentBolt;
         p.lanceWakeTimer = 0.04;
         if (isSolarComet) {
           p.cometHead.rotation.set(0, 0, 0);
@@ -506,6 +577,9 @@ export class CombatSystem {
         } else if (isDiamondLance) {
           p.diamondHead.rotation.set(0, 0, 0);
           p.diamondTail.scale.set(1, 1, 1);
+        } else if (isCrescentBolt) {
+          p.boltCrescent.rotation.set(0, 0, 0);
+          p.boltTail.scale.set(1, 1, 1);
         }
         if (p.isArrow) {
           p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
@@ -540,6 +614,7 @@ export class CombatSystem {
         p.cometGroup.visible = false;
         p.lanceGroup.visible = false;
         p.diamondGroup.visible = false;
+        p.boltGroup.visible = false;
         p.lanceWakeTimer = 0;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
@@ -1157,6 +1232,9 @@ export class CombatSystem {
         } else if (skinProjStyle === 'diamond_lance') {
           this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
           this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xff4d6d);
+        } else if (skinProjStyle === 'crescent_bolt') {
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xc084fc);
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe38f);
         }
 
         this.spawnProjectile({
@@ -1201,7 +1279,7 @@ export class CombatSystem {
             z: player.z + Math.sin(ang) * 0.7,
             vx: Math.cos(ang) * (weapon.speed * 0.92),
             vz: Math.sin(ang) * (weapon.speed * 0.92),
-            radius: ascFx ? 0.22 : 0.18,
+            radius: skinProjStyle === 'crescent_bolt' ? (ascFx ? 0.21 : 0.18) : ascFx ? 0.22 : 0.18,
             life: (weapon.range * 0.75) / weapon.speed,
             fromPlayer: true,
             friendlyFire: playerPoisoned,
@@ -1212,16 +1290,18 @@ export class CombatSystem {
             frostStacks: weapon.frostStacks || 0,
             poisonDuration: weapon.poisonDuration || 0,
             shockStacks: weapon.shockStacks || 0,
-            color: ascFx ? 0xffe57f : weapon.trailColor,
-            trailColor: ascFx ? 0xc59bff : weapon.color,
-            ascendedFx: ascFx,
-            ascendedRingColor: 0x9cfcff,
+            color: skinProjStyle === 'crescent_bolt' ? 0xc084fc : ascFx ? 0xffe57f : weapon.trailColor,
+            trailColor: skinProjStyle === 'crescent_bolt' ? 0xffe38f : ascFx ? 0xc59bff : weapon.color,
+            ascendedFx: ascFx || skinProjStyle === 'crescent_bolt',
+            ascendedRingColor: skinProjStyle === 'crescent_bolt' ? 0xffe38f : 0x9cfcff,
+            skinProjStyle: skinProjStyle === 'crescent_bolt' ? 'crescent_bolt' : null,
             weaponRef: weapon,
           });
         }
       }
 
-      if (skinProjStyle === 'diamond_lance') this.game.sound.playPorcelainRubyShot?.(ascFx);
+      if (skinProjStyle === 'crescent_bolt') this.game.sound.playBlackMoonBolt?.(ascFx);
+      else if (skinProjStyle === 'diamond_lance') this.game.sound.playPorcelainRubyShot?.(ascFx);
       else if (skinProjStyle === 'imperial_lance') this.game.sound.playImperialRailShot?.(ascFx);
       else if (skinProjStyle === 'solar_comet') this.game.sound.playTwilightShot?.(ascFx);
       else if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
@@ -1528,9 +1608,100 @@ export class CombatSystem {
     const endX = ox + Math.cos(angle) * finalLen;
     const endZ = oz + Math.sin(angle) * finalLen;
 
-    // Beam visual (Tri-Layer Eclipse Beam with skin, Tri-Layer Gilded Empress Beam when Ascended)
+    // Beam visual (Bespoke Black Moon Beam for Seleneira S1, Tri-Layer Eclipse Beam, or Tri-Layer Gilded Empress Beam)
     const unitBeamGeo = this._getUnitBeamGeo();
-    if (ascendedFx || skinVfx) {
+    const isBlackMoonBeam = skinVfx?.beamStyle === 'black_moon';
+    if (isBlackMoonBeam) {
+      const beamGroup = new THREE.Group();
+      const makeBand = (bandW, col, op, yOff) => {
+        const m = new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: op,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        m.userData.baseOpacity = op;
+        const bMesh = new THREE.Mesh(unitBeamGeo, m);
+        bMesh.scale.set(finalLen, 1, bandW);
+        bMesh.position.y = yOff;
+        return bMesh;
+      };
+      // 4-Layer Black Moon Beam (exact S1 VFX Preview: wide violet halo -> golden eclipse rails -> radiant lavender plasma -> obsidian-violet Black Moon core!)
+      beamGroup.add(
+        makeBand(width * 1.56, 0x9333ea, 0.44, 0.0),
+        makeBand(width * 1.12, 0xffe38f, 0.88, 0.025),
+        makeBand(width * 0.78, 0xd8b4fe, 0.94, 0.05),
+        makeBand(width * 0.34, ascendedFx ? 0x260e4d : 0x1b0933, 0.98, 0.075),
+        makeBand(width * 0.14, 0xfff5d6, 0.96, 0.095)
+      );
+
+      // Spiraling Golden & Amethyst Crescent Focus Rings spaced along the beam trajectory!
+      const ringCount = Math.max(3, Math.min(8, Math.floor(finalLen / 2.6)));
+      const ringGeo = cachedGeometry('s1_beam_ring', () => new THREE.TorusGeometry(0.62, 0.068, 6, 18));
+      for (let r = 0; r < ringCount; r++) {
+        const frac = (r + 0.5) / ringCount;
+        const isGold = r % 2 === 0;
+        const rMat = new THREE.MeshBasicMaterial({
+          color: isGold ? 0xffe38f : 0xc084fc,
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false,
+        });
+        rMat.userData.baseOpacity = 0.92;
+        const ring = new THREE.Mesh(ringGeo, rMat);
+        ring.position.set(finalLen * frac, 0.06, 0);
+        ring.rotation.y = Math.PI / 2;
+        const rSc = (width * 0.62) * (0.78 + Math.sin(frac * Math.PI) * 0.42);
+        ring.scale.set(rSc, rSc, 1.0);
+        beamGroup.add(ring);
+      }
+
+      // Radiant Golden-Amethyst Muzzle Starburst at crossbow origin & Black Moon Impact Crown at beam tip!
+      const burstGeo = cachedGeometry('s1_beam_burst', () => new THREE.OctahedronGeometry(0.55, 0));
+      const mMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.95, depthWrite: false });
+      mMat.userData.baseOpacity = 0.95;
+      const mBurst = new THREE.Mesh(burstGeo, mMat);
+      mBurst.position.set(0.55, 0.06, 0);
+      mBurst.scale.set(1.35, 0.65, width * 0.95);
+      const tMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.95, depthWrite: false });
+      tMat.userData.baseOpacity = 0.95;
+      const tBurst = new THREE.Mesh(burstGeo, tMat);
+      tBurst.position.set(finalLen, 0.06, 0);
+      tBurst.scale.set(1.5, 0.72, width * 1.15);
+      beamGroup.add(mBurst, tBurst);
+
+      beamGroup.position.set(ox, 0.95, oz);
+      beamGroup.rotation.y = -angle;
+      this.scene.add(beamGroup);
+      this.vfxTransient.push({ mesh: beamGroup, life: 0.46, maxLife: 0.46, type: 'beam', baseScaleZ: 1 });
+
+      // Expanding Lunar Phases Floor Seal directly beneath Seleneira when unleashing Haz de la Luna Negra!
+      const sealGeo = cachedGeometry('s1_beam_floor_seal', () => new THREE.PlaneGeometry(3.9, 3.9));
+      const sealMat = new THREE.MeshBasicMaterial({
+        map: getBlackMoonMandalaTexture(true),
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      sealMat.userData.baseOpacity = 0.94;
+      const sealMesh = new THREE.Mesh(sealGeo, sealMat);
+      sealMesh.rotation.x = -Math.PI / 2;
+      sealMesh.position.set(ox, 0.085, oz);
+      this.scene.add(sealMesh);
+      this.vfxTransient.push({ mesh: sealMesh, life: 0.56, maxLife: 0.56, type: 'slash', baseScaleZ: 1 });
+
+      this.spawnShockwave(ox, oz, 2.7, 0xc084fc, 0.30);
+      this.spawnShockwave(ox, oz, 1.9, 0xffe38f, 0.24);
+      this.spawnShockwave(endX, endZ, 2.1, 0xc084fc, 0.28);
+      for (const frac of [0.18, 0.42, 0.66, 0.90]) {
+        const bx = ox + Math.cos(angle) * (finalLen * frac);
+        const bz = oz + Math.sin(angle) * (finalLen * frac);
+        this.spawnParticles(bx, 1.0, bz, 0xc084fc, 4, 5.2, 1.0);
+        this.spawnParticles(bx, 1.0, bz, 0xffe38f, 3, 4.6, 0.92);
+      }
+    } else if (ascendedFx || skinVfx) {
       const beamGroup = new THREE.Group();
       const makeBand = (bandW, col, op, yOff) => {
         const m = new THREE.MeshBasicMaterial({
@@ -1596,9 +1767,15 @@ export class CombatSystem {
         if (weaponRef?.frostStacks && t.applyFrost) t.applyFrost(weaponRef.frostStacks, {}, this.game);
         if (weaponRef?.poisonDuration && t.applyPoison) t.applyPoison(weaponRef.poisonDuration, this.game);
         if (weaponRef?.shockStacks && t.applyShock) t.applyShock(weaponRef.shockStacks, {}, this.game);
-        this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
-        if (ascendedFx) {
-          this.spawnShockwave(t.x, t.z, 1.7, 0x9cfcff, 0.22);
+        if (isBlackMoonBeam) {
+          this.spawnParticles(t.x, 1.05, t.z, 0xc084fc, 12, 6.0);
+          this.spawnParticles(t.x, 1.05, t.z, 0xffe38f, 8, 5.4);
+          this.spawnShockwave(t.x, t.z, 2.1, 0xc084fc, 0.26);
+        } else {
+          this.spawnParticles(t.x, 1.0, t.z, ascendedFx ? 0xffe57f : 0x8ef7ff, ascendedFx ? 14 : 10, 5.5);
+          if (ascendedFx) {
+            this.spawnShockwave(t.x, t.z, 1.7, 0x9cfcff, 0.22);
+          }
         }
       }
     }
@@ -6418,6 +6595,23 @@ export class CombatSystem {
             1.5
           );
         }
+      } else if (p.skinProjStyle === 'crescent_bolt') {
+        const flick = 0.88 + Math.sin(p.life * 44.0) * 0.18;
+        p.boltTail.scale.set(1.0, 1.0, flick);
+        if (Math.random() < 0.72 && this.particlePool.active.length < this.maxActiveParticles) {
+          this.particlePool.acquire(
+            p.x - p.vx * 0.024 + randRange(-0.10, 0.10),
+            0.95 + randRange(-0.08, 0.08),
+            p.z - p.vz * 0.024 + randRange(-0.10, 0.10),
+            randRange(-1.2, 1.2),
+            randRange(0.3, 1.8),
+            randRange(-1.2, 1.2),
+            Math.random() < 0.48 ? 0xc084fc : Math.random() < 0.65 ? 0xffe38f : 0xf5e9ff,
+            0.18,
+            0.54,
+            1.45
+          );
+        }
       }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
@@ -6438,7 +6632,12 @@ export class CombatSystem {
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
-          if (p.skinProjStyle === 'diamond_lance') {
+          if (p.skinProjStyle === 'crescent_bolt') {
+            this.spawnShockwave(p.x, p.z, 1.10, 0xc084fc, 0.19);
+            this.spawnShockwave(p.x, p.z, 0.74, 0xffe38f, 0.15);
+            this.spawnParticles(p.x, 0.96, p.z, 0xc084fc, 6, 4.8, 0.86);
+            this.spawnParticles(p.x, 0.96, p.z, 0xffe38f, 5, 4.2, 0.78);
+          } else if (p.skinProjStyle === 'diamond_lance') {
             this.spawnShockwave(p.x, p.z, 1.12, 0xff4d6d, 0.19);
             this.spawnShockwave(p.x, p.z, 0.76, 0xffe596, 0.15);
             this.spawnParticles(p.x, 0.96, p.z, 0xff4d6d, 6, 4.8, 0.85);
@@ -6662,7 +6861,12 @@ export class CombatSystem {
               });
               this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
-            if (p.skinProjStyle === 'diamond_lance') {
+            if (p.skinProjStyle === 'crescent_bolt') {
+              this.spawnShockwave(p.x, p.z, 1.42, 0xc084fc, 0.22);
+              this.spawnShockwave(p.x, p.z, 0.94, 0xffe38f, 0.18);
+              this.spawnParticles(p.x, 1.06, p.z, 0xc084fc, 7, 5.6, 0.94);
+              this.spawnParticles(p.x, 1.02, p.z, 0xffe38f, 6, 4.9, 0.86);
+            } else if (p.skinProjStyle === 'diamond_lance') {
               this.spawnShockwave(p.x, p.z, 1.46, 0xff4d6d, 0.22);
               this.spawnShockwave(p.x, p.z, 0.96, 0xffe596, 0.18);
               this.spawnParticles(p.x, 1.06, p.z, 0xff4d6d, 7, 5.6, 0.92);

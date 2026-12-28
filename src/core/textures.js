@@ -773,6 +773,135 @@ export function getPorcelainRubyMandalaTexture(intense = false) {
 }
 
 /**
+ * Generates Seleneira S1 ("Sacerdotisa de la Luna Negra") Lunar Phases Floor Mandala:
+ * Deep starry violet-obsidian arcane seal bordered by double lunar-gold rings and
+ * 8 distinct glowing golden Moon Phases (Full, Gibbous, Quarter, Crescent, New) matching S1 Rear View!
+ */
+export function getBlackMoonMandalaTexture(intense = false) {
+  const key = `s1_black_moon_mandala_${intense ? 'beam' : 'idle'}_v1`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Radiant starry abyssal-indigo & luminous amethyst ground aura
+  const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 120);
+  grad.addColorStop(0, intense ? 'rgba(233, 213, 255, 0.42)' : 'rgba(192, 132, 252, 0.24)');
+  grad.addColorStop(0.50, intense ? 'rgba(147, 51, 234, 0.48)' : 'rgba(88, 28, 135, 0.34)');
+  grad.addColorStop(0.84, intense ? 'rgba(245, 196, 81, 0.40)' : 'rgba(192, 132, 252, 0.32)');
+  grad.addColorStop(1, 'rgba(245, 196, 81, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Inner luminous lavender & lunar-gold concentric ritual rings
+  ctx.beginPath();
+  ctx.arc(cx, cy, 70, 0, Math.PI * 2);
+  ctx.lineWidth = intense ? 4.5 : 3.2;
+  ctx.strokeStyle = '#e9d5ff';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+  ctx.lineWidth = intense ? 3.2 : 2.2;
+  ctx.strokeStyle = 'rgba(245, 196, 81, 0.85)';
+  ctx.setLineDash([12, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 3) Outer gilded lunar-phase track ring with crisp dark ink contrast
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#161026';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = intense ? '#ffe89e' : '#f5c451';
+  ctx.stroke();
+
+  // 4) 8 Distinct Golden Moon Phases orbiting the outer ring (exact S1 Rear View!)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const mx = cx + Math.cos(a) * 100;
+    const my = cy + Math.sin(a) * 100;
+    const r = 10.5;
+    ctx.save();
+    ctx.translate(mx, my);
+    // Dark obsidian medallion backing + crisp gold bezel
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#18102e';
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#ffe38f';
+    ctx.stroke();
+
+    // Moon phase illumination (0=Full, 1/7=Gibbous, 2/6=Quarter, 3/5=Crescent, 4=Black Moon Eclipse!)
+    if (i === 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff0b3';
+      ctx.fill();
+    } else if (i === 4) {
+      // Black Moon Eclipse (dark center with radiant amethyst-gold corona ring)
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#140b24';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#c084fc';
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = '#ffe38f';
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      const side = i < 4 ? 1 : -1;
+      const shift = i === 1 || i === 7 ? 0.56 : i === 2 || i === 6 ? 0.0 : -0.45;
+      ctx.beginPath();
+      ctx.arc(side * (r * (0.95 + shift)), 0, r * 0.96, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1130';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 5) 4-point lunar stars sparkling around inner seal
+  ctx.fillStyle = '#fff5cc';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const sx = cx + Math.cos(a) * 56;
+    const sy = cy + Math.sin(a) * 56;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 6);
+    ctx.lineTo(sx + 2, sy - 2);
+    ctx.lineTo(sx + 6, sy);
+    ctx.lineTo(sx + 2, sy + 2);
+    ctx.lineTo(sx, sy + 6);
+    ctx.lineTo(sx - 2, sy + 2);
+    ctx.lineTo(sx - 6, sy);
+    ctx.lineTo(sx - 2, sy - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

@@ -12,6 +12,7 @@ import {
   getTwilightFuryAuraTexture,
   getImperialMandalaTexture,
   getPorcelainRubyMandalaTexture,
+  getBlackMoonMandalaTexture,
 } from '../core/textures.js';
 import {
   PRIM,
@@ -24,7 +25,7 @@ import { SKINS_DATA } from '../data/skins.js';
 
 /**
  * Unified animation helper for all God & Skin ascended halos, ground mandalas/flame crowns,
- * articulated wings/floating blades/crystal wings, and animated weapon skin rings/crystals.
+ * articulated wings/floating blades/crystal wings, flowing multi-panel capes, and animated weapon skin rings/crystals.
  * Guarantees consistent upright/horizontal behavior across Lobby, Lobby Inspect, Sanctuary,
  * Combat Player, Shadow Clones, and the 3D Turntable Previewer!
  */
@@ -32,7 +33,7 @@ export function animateGodHaloAndExtras(
   model,
   dt,
   time,
-  { dualActive = false, excitedWings = false, phase = 0, attackBoost = 0 } = {}
+  { dualActive = false, excitedWings = false, phase = 0, attackBoost = 0, isMoving = false, walkCycle = 0 } = {}
 ) {
   if (!model) return;
 
@@ -54,13 +55,13 @@ export function animateGodHaloAndExtras(
       const hPulse = dualActive ? 1.14 + Math.sin(time * 11.0) * 0.06 : 1.0;
       ah.scale.setScalar(hPulse);
     } else if (ah.userData?.fixedSpireBackHalo) {
-      // Prestige Upright 7-Spire Sunburst Halo: keeps tall 12 o'clock spire regally upright while inner ring rotates!
+      // Prestige Upright Sunburst / 7-Phase Lunar Halo: keeps 12 o'clock regally upright while inner ring rotates!
       ah.rotation.z = 0;
-      const spin = dualActive ? 4.6 : 1.35;
+      const spin = dualActive ? 4.6 : 1.25;
       if (ah.userData.innerSpinRing) ah.userData.innerSpinRing.rotation.z += dt * spin;
       const hPulse = dualActive
         ? 1.16 + Math.sin(time * 11.5) * 0.07
-        : 1.0 + Math.sin(time * 3.2 + phase) * 0.03;
+        : 1.0 + Math.sin(time * 3.0 + phase) * 0.025;
       ah.scale.setScalar(hPulse);
     } else if (dualActive) {
       ah.rotation.z += dt * 4.8;
@@ -72,7 +73,7 @@ export function animateGodHaloAndExtras(
     }
   }
 
-  // 2) Ascended Ground Crown / Imperial & Porcelain-Ruby Throne Mandalas
+  // 2) Ascended Ground Crown / Imperial, Porcelain-Ruby & Black Moon Floor Mandalas
   if (model.footFlameCrown) {
     const ffc = model.footFlameCrown;
     if (ffc.userData?.isMandala) {
@@ -86,10 +87,11 @@ export function animateGodHaloAndExtras(
     }
   }
 
-  // 3) Articulated Wings, Crystalline Ruby Wings, OR 8 Floating Imperial Blades Fan!
+  // 3) Articulated Wings, Crystalline Ruby/Amethyst Wings, OR 8 Floating Imperial Blades Fan!
   if (model.fairyWingL && model.fairyWingR) {
     const isBladeFan = Boolean(model.fairyWingL.userData?.isBladeFan);
     const isCrystalWing = Boolean(model.fairyWingL.userData?.isCrystalWing);
+    const isFloatingShards = Boolean(model.fairyWingL.userData?.isFloatingShards);
     if (isBladeFan) {
       // Floating Imperial Blades breathe gently outward & hum briskly during Furia del Trono Imperial!
       const bFreq = dualActive ? 11.0 : excitedWings ? 6.5 : 3.4;
@@ -100,6 +102,27 @@ export function animateGodHaloAndExtras(
       model.fairyWingR.rotation.y = -0.16 - spreadOff - fan;
       model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
       model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
+    } else if (isFloatingShards) {
+      // Seleneira S1 Floating Amethyst Crystal Shards: weightless cosmic levitation + staggered individual shard bobbing!
+      const sFreq = excitedWings ? 5.6 : 2.8;
+      const sAmp = excitedWings ? 0.14 : 0.075;
+      const breath = Math.sin(time * sFreq + phase) * sAmp;
+      model.fairyWingL.rotation.y = 0.14 + breath;
+      model.fairyWingR.rotation.y = -0.14 - breath;
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04;
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04;
+      for (const wing of [model.fairyWingL, model.fairyWingR]) {
+        const shards = wing.userData?.floatingShards;
+        if (shards) {
+          for (let i = 0; i < shards.length; i++) {
+            const sh = shards[i];
+            const bp = sh.userData.basePos;
+            const sp = sh.userData.phase || 0;
+            sh.position.y = bp[1] + Math.sin(time * 3.6 + sp + phase) * 0.055;
+            sh.position.x = bp[0] + Math.cos(time * 2.4 + sp + phase) * 0.022;
+          }
+        }
+      }
     } else if (isCrystalWing) {
       // Sovereign of Porcelain & Ruby Crystalline Wings: majestic slow seraphic breath & wide radiant flare during Fury!
       const cFreq = dualActive ? 9.5 : excitedWings ? 6.8 : 3.6;
@@ -123,7 +146,43 @@ export function animateGodHaloAndExtras(
     }
   }
 
-  // 4) Animated Weapon Skin Floating Accelerator Rings (`railRing`) & Ruby Focus Crystals (`crystalFloat`)!
+  // 4) Fluid Articulated Multi-Panel Cape Cloth Physics (`capePivot`, `capeLowerPivot`, `capeWingL`, `capeWingR`)!
+  // Gently billows in an ambient royal breeze while idle, and sweeps backward with secondary hem waves when running/fighting!
+  if (model.capePivot) {
+    const cp = model.capePivot;
+    const moving = Boolean(isMoving || excitedWings);
+    const activeLift = dualActive ? 0.28 : isMoving ? 0.24 : excitedWings ? 0.16 : 0.0;
+    const waveFreq = dualActive ? 10.5 : isMoving ? 8.6 : 2.9;
+    const primaryWave = Math.sin(time * waveFreq + phase);
+    const harmonicWave = Math.sin(time * (waveFreq * 1.72) + phase + 0.8);
+    const stepLift = isMoving ? Math.abs(Math.sin(walkCycle || time * 9.0)) * 0.08 : 0.0;
+
+    // Upper cape pivot smoothly pitches back & gently drifts side-to-side like real draped velvet
+    const baseTiltX = cp.userData.baseRotX ?? 0.14;
+    cp.rotation.x = baseTiltX + activeLift + stepLift + primaryWave * (moving ? 0.095 : 0.055) + harmonicWave * 0.025 + attackBoost * 0.12;
+    cp.rotation.z = Math.cos(time * (moving ? 4.8 : 1.9) + phase) * (moving ? 0.055 : 0.032);
+
+    // Secondary lower hem pivot lags in phase (-0.95 rad) to create a true fluid cloth-ripple undulation!
+    if (model.capeLowerPivot) {
+      const cl = model.capeLowerPivot;
+      const hemWave = Math.sin(time * waveFreq - 0.95 + phase);
+      const hemHarmonic = Math.sin(time * (waveFreq * 1.85) - 1.4 + phase);
+      cl.rotation.x = (cl.userData.baseRotX ?? 0.06) + activeLift * 0.42 + hemWave * (moving ? 0.14 : 0.08) + hemHarmonic * 0.035;
+      cl.rotation.z = Math.sin(time * (moving ? 5.2 : 2.1) - 0.7 + phase) * (moving ? 0.065 : 0.035);
+    }
+
+    // Side cape drapes billow smoothly outward when catching the wind!
+    if (model.capeWingL && model.capeWingR) {
+      const flare = (activeLift * 0.36) + (primaryWave * 0.5 + 0.5) * (moving ? 0.12 : 0.06);
+      const flutter = harmonicWave * (moving ? 0.065 : 0.035);
+      model.capeWingL.rotation.z = (model.capeWingL.userData.baseRotZ ?? -0.26) - flare - flutter;
+      model.capeWingR.rotation.z = (model.capeWingR.userData.baseRotZ ?? 0.26) + flare + flutter;
+      model.capeWingL.rotation.x = (model.capeWingL.userData.baseRotX ?? 0.14) + activeLift * 0.55 + primaryWave * 0.06;
+      model.capeWingR.rotation.x = (model.capeWingR.userData.baseRotX ?? 0.14) + activeLift * 0.55 - primaryWave * 0.04;
+    }
+  }
+
+  // 5) Animated Weapon Skin Floating Accelerator Rings (`railRing`) & Ruby/Amethyst Focus Crystals (`crystalFloat`)!
   const spinWeaponPivot = (pivot) => {
     if (!pivot || !pivot.visible) return;
     for (let i = 0; i < pivot.children.length; i++) {
@@ -2278,15 +2337,16 @@ function makePorcelainRubyMandala() {
 
 /**
  * Builds Aurelius Pass Lv. 30 Prestige — Propuesta P1 ("Soberano de Porcelana y Rubí")!
- * Sculpted 1-to-1 to match the approved P1 concept sheet (`Hero Showcase`, `Base Turnaround`, `Rear View & VFX`):
- * - Rounded pure-white ceramic porcelain paladin dome helmet visibly shining between wide-set curved golden lyre horns
- * - Crisp dark recessed visor with warm ivory-gold glowing eyes & subtle peach-blush chin
- * - Pure white porcelain breastplate & rounded pauldrons accented with slim gold filigree and BOLD crimson ruby jewels
- * - Rich wine-burgundy armored sleeves & thighs + pointed crimson-gold front tabard + WIDE billowing crimson velvet cape!
- * - 10 lush molten-ruby crystal seraph wings tucked cleanly behind the shoulders + warm coral-gold 7-spike halo!
+ * Sculpted with the same organic chibi-Olympian silhouette DNA as Concept A3 (rounded `PRIM.ico1()` ceramic dome,
+ * tapered `PRIM.cyl(8)` breastplate & limbs, rounded pauldrons, `getPointedTabardGeo()` tabard) — ZERO boxy cubes!
+ * Plus a TRUE articulated multi-panel crimson velvet cape (`capePivot` + `capeLowerPivot` + `capeWingL/R`)
+ * that flows gracefully in the wind and billows dynamically during movement & combat!
  */
 function buildAureliusPorcelainRubyModel(ascended, skin) {
   const p = skin.palette;
+  const tabardGeo = getPointedTabardGeo();
+  const capeGeo = getCapeDrapeGeo();
+  const featherGeo = getFeatherBladeGeo();
   const root = new THREE.Group();
 
   // 1) Foot shadow ring + subtle porcelain-ruby aura ring
@@ -2323,195 +2383,231 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  // 2) Articulated Burgundy-Thigh + Sculpted Porcelain Greave Legs (with LARGE Ascended Knee Ruby Shields!)
+  // 2) Sculpted Contoured Burgundy-Thigh + Rounded Porcelain Greave Legs (with LARGE Ascended Knee Ruby Shields!)
   const makeLeg = (xOff) => {
     const leg = new THREE.Group();
-    leg.position.set(xOff, 0.54, 0);
+    leg.position.set(xOff, 0.42, 0);
     const parts = [
-      // Visible rich wine-burgundy armored thigh (matches P1 dark burgundy leg contrast!)
-      { g: PRIM.box(), c: p.underSuit, p: [0, -0.04, 0], s: [0.27, 0.26, 0.27] },
-      // Pure ceramic white porcelain greave + shin plate
-      { g: PRIM.box(), c: p.porcelainBright, p: [0, -0.26, 0.02], s: [0.27, 0.26, 0.29] },
-      // Sculpted golden kneepad bezel
-      { g: PRIM.box(), c: p.gold, p: [0, -0.14, 0.14], r: [0, 0, Math.PI / 4], s: [0.19, 0.19, 0.10] },
-      // Porcelain boot with golden toe cap
-      { g: PRIM.box(), c: p.porcelainShade, p: [0, -0.44, 0.07], s: [0.29, 0.14, 0.38] },
-      { g: PRIM.box(), c: p.gold, p: [0, -0.45, 0.24], s: [0.22, 0.088, 0.10] },
+      // Rounded contoured wine-burgundy armored thigh
+      { g: PRIM.cyl(8, 0.46, 0.42), c: p.underSuit, p: [0, 0.02, 0], s: [0.34, 0.24, 0.34] },
+      // Tapered pure-white porcelain shin greave
+      { g: PRIM.cyl(8, 0.42, 0.48), c: p.porcelainBright, p: [0, -0.15, 0.02], s: [0.34, 0.22, 0.36] },
+      // Golden diamond kneepad bezel
+      { g: PRIM.octa(), c: p.gold, p: [0, -0.04, 0.19], s: [0.16, 0.19, 0.09] },
+      // Chunky sculpted heroic porcelain boot + curved golden ankle cuff & toe cap (A3 silhouette!)
+      { g: PRIM.cyl(8, 0.46, 0.52), c: p.porcelainShade, p: [0, -0.29, 0.05], s: [0.36, 0.16, 0.46] },
+      { g: PRIM.cyl(8, 0.50, 0.50), c: p.gold, p: [0, -0.21, 0.03], s: [0.36, 0.05, 0.38] },
+      { g: PRIM.ico1(), c: p.gold, p: [0, -0.30, 0.23], s: [0.24, 0.11, 0.16] },
     ];
-    leg.add(buildMergedParts(parts, 0.028, true, 0x1e2433, 0.05));
+    leg.add(buildMergedParts(parts, 0.032, true, 0x1e2433, 0.05));
     if (ascended) {
-      // LARGE faceted crimson-ruby knee diamond shield (clearly visible in Hero Showcase!)
       const kGem = addOutline(
         new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: p.ruby })),
         0.018,
         INK_HEX
       );
-      kGem.position.set(0, -0.14, 0.21);
-      kGem.scale.set(0.115, 0.148, 0.078);
+      kGem.position.set(0, -0.04, 0.23);
+      kGem.scale.set(0.11, 0.142, 0.074);
       kGem.userData.noFlash = true;
       const kCore = new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: p.rubyCore }));
-      kCore.position.set(0, -0.12, 0.245);
-      kCore.scale.set(0.050, 0.066, 0.04);
+      kCore.position.set(0, -0.02, 0.265);
+      kCore.scale.set(0.048, 0.064, 0.038);
       kCore.userData.noFlash = true;
       leg.add(kGem, kCore);
     }
     return leg;
   };
-  const leftLeg = makeLeg(-0.23);
-  const rightLeg = makeLeg(0.23);
+  const leftLeg = makeLeg(-0.24);
+  const rightLeg = makeLeg(0.24);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // 3) Pure White Porcelain Cuirass, Slim Gold Filigree, Wine-Burgundy Arms, Rounded White Pauldrons & Wide Billowing Crimson Cape!
+  // 3) Organic Sculpted Tapered Porcelain Cuirass, Rounded Dome Pauldrons, Contoured Arms & Heraldic Crimson Tabard!
   const torsoParts = [
-    // Deep wine-burgundy under-torso & waist core
-    { g: PRIM.box(), c: p.underSuit, p: [0, 0.88, 0], s: [0.74, 0.72, 0.52] },
-    // Pure crisp white porcelain breastplate (prominent clean ceramic silhouette like P1!)
-    { g: PRIM.box(), c: p.porcelain, p: [0, 0.98, 0.04], s: [0.78, 0.52, 0.56] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0, 1.03, 0.28], s: [0.64, 0.38, 0.13] },
-    { g: PRIM.box(), c: p.porcelainShade, p: [0, 0.78, 0.18], s: [0.58, 0.18, 0.28] },
-    // Slim regal V-shaped golden chest collar & delicate sunburst rays (leaves bright white porcelain clearly visible!)
-    { g: PRIM.box(), c: p.gold, p: [0, 1.24, 0.17], s: [0.68, 0.075, 0.30] },
-    { g: PRIM.box(), c: p.goldBright, p: [-0.21, 1.06, 0.35], r: [0, 0, 0.44], s: [0.22, 0.048, 0.055] },
-    { g: PRIM.box(), c: p.goldBright, p: [0.21, 1.06, 0.35], r: [0, 0, -0.44], s: [0.22, 0.048, 0.055] },
-    { g: PRIM.box(), c: p.gold, p: [-0.17, 0.92, 0.35], r: [0, 0, -0.36], s: [0.18, 0.045, 0.05] },
-    { g: PRIM.box(), c: p.gold, p: [0.17, 0.92, 0.35], r: [0, 0, 0.36], s: [0.18, 0.045, 0.05] },
-    { g: PRIM.box(), c: p.goldBright, p: [0, 0.99, 0.35], r: [0, 0, Math.PI / 4], s: [0.19, 0.19, 0.065] },
+    // Tapered sculpted octagonal porcelain cuirass (A3 athletic silhouette — NOT a flat square block!)
+    { g: PRIM.cyl(8, 0.56, 0.44), c: p.porcelainBright, p: [0, 0.88, 0.0], s: [0.96, 0.48, 0.66] },
+    // Deep wine-burgundy contoured waist under-tunic
+    { g: PRIM.cyl(8, 0.46, 0.42), c: p.underSuit, p: [0, 0.60, 0.0], s: [0.80, 0.24, 0.56] },
+    // Sculpted ceramic collar mantle + slim golden neck ring
+    { g: PRIM.cyl(8, 0.44, 0.50), c: p.porcelain, p: [0, 1.09, 0.02], s: [0.78, 0.13, 0.60] },
+    { g: PRIM.cyl(8, 0.47, 0.49), c: p.gold, p: [0, 1.13, 0.03], s: [0.74, 0.055, 0.56] },
+    // Delicate golden V-chevron sunburst trim framing the central chest ruby (pure white porcelain shines clearly!)
+    { g: PRIM.box(), c: p.goldBright, p: [-0.20, 0.96, 0.31], r: [0, 0.12, -0.44], s: [0.28, 0.048, 0.055] },
+    { g: PRIM.box(), c: p.goldBright, p: [0.20, 0.96, 0.31], r: [0, -0.12, 0.44], s: [0.28, 0.048, 0.055] },
+    { g: PRIM.box(), c: p.gold, p: [-0.17, 0.78, 0.30], r: [0, 0.10, -0.34], s: [0.22, 0.042, 0.05] },
+    { g: PRIM.box(), c: p.gold, p: [0.17, 0.78, 0.30], r: [0, -0.10, 0.34], s: [0.22, 0.042, 0.05] },
+    { g: PRIM.octa(), c: p.goldBright, p: [0, 0.89, 0.34], s: [0.19, 0.22, 0.08] },
 
-    // Slim golden V-belt + Bold Pointed Imperial Crimson Front Tabard with Gold Trim!
-    { g: PRIM.box(), c: p.gold, p: [0, 0.66, 0.04], s: [0.78, 0.115, 0.56] },
-    { g: PRIM.box(), c: p.goldBright, p: [0, 0.65, 0.33], r: [0, 0, Math.PI / 4], s: [0.19, 0.19, 0.08] },
-    { g: PRIM.box(), c: p.cape, p: [0, 0.44, 0.28], s: [0.36, 0.36, 0.10] },
-    { g: PRIM.cone(4), c: p.cape, p: [0, 0.19, 0.28], r: [Math.PI, Math.PI / 4, 0], s: [0.26, 0.22, 0.10] },
-    { g: PRIM.box(), c: p.goldBright, p: [-0.155, 0.44, 0.315], s: [0.046, 0.34, 0.05] },
-    { g: PRIM.box(), c: p.goldBright, p: [0.155, 0.44, 0.315], s: [0.046, 0.34, 0.05] },
-    { g: PRIM.box(), c: p.goldBright, p: [0, 0.28, 0.315], r: [0, 0, Math.PI / 4], s: [0.19, 0.19, 0.05] },
-    // Pure white porcelain side hip tassets trimmed in gold
-    { g: PRIM.box(), c: p.porcelainBright, p: [-0.36, 0.48, 0.14], r: [0, 0, 0.24], s: [0.23, 0.34, 0.34] },
-    { g: PRIM.box(), c: p.gold, p: [-0.40, 0.33, 0.16], r: [0, 0, 0.24], s: [0.24, 0.062, 0.36] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0.36, 0.48, 0.14], r: [0, 0, -0.24], s: [0.23, 0.34, 0.34] },
-    { g: PRIM.box(), c: p.gold, p: [0.40, 0.33, 0.16], r: [0, 0, -0.24], s: [0.24, 0.062, 0.36] },
+    // Contoured golden waist belt + diamond buckle + Extruded Pointed Crimson Heraldic Tabard (`tabardGeo`!)
+    { g: PRIM.cyl(8, 0.48, 0.49), c: p.gold, p: [0, 0.58, 0.01], s: [0.86, 0.10, 0.62] },
+    { g: PRIM.octa(), c: p.goldBright, p: [0, 0.58, 0.34], s: [0.20, 0.21, 0.09] },
+    { g: tabardGeo, c: p.goldBright, p: [0, 0.35, 0.31], r: [-0.08, 0, 0], s: [0.44, 0.46, 0.46] },
+    { g: tabardGeo, c: p.cape, p: [0, 0.36, 0.335], r: [-0.08, 0, 0], s: [0.35, 0.40, 0.50] },
+    // Sculpted white porcelain angled hip tassets trimmed in gold
+    { g: PRIM.box(), c: p.gold, p: [-0.36, 0.44, 0.15], r: [0.08, 0.28, -0.22], s: [0.28, 0.29, 0.12] },
+    { g: PRIM.box(), c: p.porcelainBright, p: [-0.37, 0.45, 0.175], r: [0.08, 0.28, -0.22], s: [0.23, 0.24, 0.12] },
+    { g: PRIM.box(), c: p.gold, p: [0.36, 0.44, 0.15], r: [0.08, -0.28, 0.22], s: [0.28, 0.29, 0.12] },
+    { g: PRIM.box(), c: p.porcelainBright, p: [0.37, 0.45, 0.175], r: [0.08, -0.28, 0.22], s: [0.23, 0.24, 0.12] },
 
-    // Clean Pure-White Rounded-Dome Porcelain Pauldrons with crisp gold lower rim (no heavy yellow slab!)
-    { g: PRIM.box(), c: p.porcelainBright, p: [-0.56, 1.15, 0.0], r: [0, 0, 0.28], s: [0.38, 0.27, 0.46] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [-0.54, 1.25, 0.0], r: [0, 0, 0.28], s: [0.30, 0.13, 0.38] },
-    { g: PRIM.box(), c: p.gold, p: [-0.60, 1.02, 0.0], r: [0, 0, 0.28], s: [0.42, 0.072, 0.48] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0.56, 1.15, 0.0], r: [0, 0, -0.28], s: [0.38, 0.27, 0.46] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0.54, 1.25, 0.0], r: [0, 0, -0.28], s: [0.30, 0.13, 0.38] },
-    { g: PRIM.box(), c: p.gold, p: [0.60, 1.02, 0.0], r: [0, 0, -0.28], s: [0.42, 0.072, 0.48] },
+    // Organic Rounded-Dome Porcelain Pauldrons (`PRIM.ico1()` caps + curved gold lower rim — ZERO square blocks!)
+    { g: PRIM.ico1(), c: p.porcelainBright, p: [-0.56, 1.00, 0.0], r: [0, 0, 0.24], s: [0.46, 0.34, 0.52] },
+    { g: PRIM.cyl(8, 0.52, 0.56), c: p.gold, p: [-0.59, 0.88, 0.0], r: [0, 0, 0.24], s: [0.46, 0.072, 0.50] },
+    { g: PRIM.ico1(), c: p.porcelainBright, p: [0.56, 1.00, 0.0], r: [0, 0, -0.24], s: [0.46, 0.34, 0.52] },
+    { g: PRIM.cyl(8, 0.52, 0.56), c: p.gold, p: [0.59, 0.88, 0.0], r: [0, 0, -0.24], s: [0.46, 0.072, 0.50] },
 
-    // Rich wine-burgundy armored upper arms + crisp pure-white porcelain gauntlets & burgundy fists!
-    { g: PRIM.box(), c: p.underSuit, p: [-0.58, 0.88, 0.02], s: [0.24, 0.28, 0.25] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [-0.60, 0.66, 0.06], s: [0.27, 0.24, 0.28] },
-    { g: PRIM.box(), c: p.gold, p: [-0.60, 0.77, 0.06], s: [0.29, 0.062, 0.30] },
-    { g: PRIM.box(), c: p.underSuit, p: [-0.60, 0.50, 0.08], s: [0.21, 0.14, 0.22] },
-    { g: PRIM.box(), c: p.underSuit, p: [0.58, 0.88, 0.02], s: [0.24, 0.28, 0.25] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0.60, 0.66, 0.06], s: [0.27, 0.24, 0.28] },
-    { g: PRIM.box(), c: p.gold, p: [0.60, 0.77, 0.06], s: [0.29, 0.062, 0.30] },
-    { g: PRIM.box(), c: p.underSuit, p: [0.60, 0.50, 0.08], s: [0.21, 0.14, 0.22] },
-
-    // WIDE BILLOWING IMPERIAL CRIMSON VELVET CAPE — dramatically framing BOTH sides in Front & Back views!
-    { g: PRIM.box(), c: p.capeDeep, p: [0, 1.20, -0.28], r: [0.14, 0, 0], s: [0.74, 0.20, 0.15] },
-    { g: PRIM.box(), c: p.cape, p: [0, 0.70, -0.39], r: [0.22, 0, 0], s: [0.72, 0.90, 0.10] },
-    { g: PRIM.box(), c: p.cape, p: [-0.50, 0.58, -0.33], r: [0.20, 0.36, -0.38], s: [ascended ? 0.64 : 0.46, 0.92, 0.095] },
-    { g: PRIM.box(), c: p.cape, p: [0.50, 0.58, -0.33], r: [0.20, -0.36, 0.38], s: [ascended ? 0.64 : 0.46, 0.92, 0.095] },
-    { g: PRIM.box(), c: p.capeDeep, p: [-0.66, 0.42, -0.22], r: [0.14, 0.56, -0.44], s: [ascended ? 0.46 : 0.30, 0.72, 0.08] },
-    { g: PRIM.box(), c: p.capeDeep, p: [0.66, 0.42, -0.22], r: [0.14, -0.56, 0.44], s: [ascended ? 0.46 : 0.30, 0.72, 0.08] },
-    { g: PRIM.box(), c: p.gold, p: [0, 0.24, -0.49], r: [0.24, 0, 0], s: [ascended ? 1.56 : 1.18, 0.072, 0.11] },
-    { g: PRIM.box(), c: p.gold, p: [-(ascended ? 0.78 : 0.56), 0.50, -0.25], r: [0.18, 0.44, -0.42], s: [0.064, 0.88, 0.10] },
-    { g: PRIM.box(), c: p.gold, p: [ascended ? 0.78 : 0.56, 0.50, -0.25], r: [0.18, -0.44, 0.42], s: [0.064, 0.88, 0.10] },
-    // Ornate golden filigree swirl embroidery on upper back of the crimson cape!
-    { g: PRIM.octa(), c: p.goldBright, p: [0, 0.94, -0.44], s: [0.10, 0.16, 0.055] },
-    { g: PRIM.box(), c: p.gold, p: [-0.15, 1.00, -0.42], r: [0.22, 0, 0.52], s: [0.24, 0.052, 0.05] },
-    { g: PRIM.box(), c: p.gold, p: [0.15, 1.00, -0.42], r: [0.22, 0, -0.52], s: [0.24, 0.052, 0.05] },
-    { g: PRIM.box(), c: p.gold, p: [-0.11, 0.84, -0.45], r: [0.22, 0, -0.44], s: [0.19, 0.048, 0.05] },
-    { g: PRIM.box(), c: p.gold, p: [0.11, 0.84, -0.45], r: [0.22, 0, 0.44], s: [0.19, 0.048, 0.05] },
+    // Tapered Contoured Wine-Burgundy Upper Arms + Rounded Porcelain Gauntlets & Burgundy Fists!
+    { g: PRIM.cyl(8, 0.44, 0.42), c: p.underSuit, p: [-0.54, 0.77, 0.04], r: [0.08, 0, 0.08], s: [0.28, 0.24, 0.28] },
+    { g: PRIM.cyl(8, 0.46, 0.42), c: p.porcelainBright, p: [-0.55, 0.58, 0.09], r: [0.12, 0, 0.05], s: [0.30, 0.24, 0.30] },
+    { g: PRIM.cyl(8, 0.50, 0.50), c: p.gold, p: [-0.55, 0.68, 0.08], r: [0.10, 0, 0.06], s: [0.32, 0.062, 0.32] },
+    { g: PRIM.ico1(), c: p.underSuit, p: [-0.55, 0.44, 0.12], s: [0.22, 0.16, 0.22] },
+    { g: PRIM.cyl(8, 0.44, 0.42), c: p.underSuit, p: [0.54, 0.77, 0.04], r: [0.08, 0, -0.08], s: [0.28, 0.24, 0.28] },
+    { g: PRIM.cyl(8, 0.46, 0.42), c: p.porcelainBright, p: [0.55, 0.58, 0.09], r: [0.12, 0, -0.05], s: [0.30, 0.24, 0.30] },
+    { g: PRIM.cyl(8, 0.50, 0.50), c: p.gold, p: [0.55, 0.68, 0.08], r: [0.10, 0, -0.06], s: [0.32, 0.062, 0.32] },
+    { g: PRIM.ico1(), c: p.underSuit, p: [0.55, 0.44, 0.12], s: [0.22, 0.16, 0.22] },
   ];
 
   if (ascended) {
-    // Sleek golden pauldron accent spikes + shimmering golden cape stardust specks!
+    // Sleek curved golden pauldron crest fins (A3-style feather blades!)
     torsoParts.push(
-      { g: PRIM.cone(4), c: p.goldBright, p: [-0.66, 1.36, 0.04], r: [0, 0, 0.44], s: [0.11, 0.24, 0.10] },
-      { g: PRIM.cone(4), c: p.goldBright, p: [0.66, 1.36, 0.04], r: [0, 0, -0.44], s: [0.11, 0.24, 0.10] },
-      { g: PRIM.octa(), c: p.goldBright, p: [-0.30, 0.54, -0.50], s: [0.045, 0.045, 0.04] },
-      { g: PRIM.octa(), c: p.goldBright, p: [0.28, 0.60, -0.49], s: [0.045, 0.045, 0.04] },
-      { g: PRIM.octa(), c: p.goldBright, p: [0.02, 0.45, -0.51], s: [0.05, 0.05, 0.04] },
-      { g: PRIM.octa(), c: p.goldBright, p: [-0.46, 0.38, -0.48], s: [0.042, 0.042, 0.04] },
-      { g: PRIM.octa(), c: p.goldBright, p: [0.46, 0.40, -0.48], s: [0.042, 0.042, 0.04] }
+      { g: featherGeo, c: p.goldBright, p: [-0.64, 1.06, -0.02], r: [0, 0, 0.64], s: [0.54, 0.34, 0.72] },
+      { g: featherGeo, c: p.goldBright, p: [0.64, 1.06, -0.02], r: [0, 0, -0.64], s: [0.54, 0.34, 0.72] }
     );
   }
-  bodyGroup.add(buildMergedParts(torsoParts, 0.036, true, 0x1e2433, 0.05));
+  bodyGroup.add(buildMergedParts(torsoParts, 0.040, true, 0x1e2433, 0.05));
 
-  // 4) SCULPTED PURE-WHITE ROUNDED-DOME PALADIN HELMET + WIDE-SET CURVED LYRE-HORN CROWN (1-to-1 to P1!)
-  // Leaving the bright pure-white porcelain dome clearly visible between the curved golden lyre horns!
+  // 3B) TRUE ARTICULATED FLOWING IMPERIAL CRIMSON VELVET CAPE (`capePivot` + `capeLowerPivot` + `capeWingL/R`)!
+  // Pivots smoothly from shoulder mantle with delayed secondary lower-hem wave + billowing wind side drapes!
+  const capePivot = new THREE.Group();
+  capePivot.position.set(0, 1.08, -0.26);
+  capePivot.userData.baseRotX = 0.16;
+
+  // Upper crimson velvet mantle + ornate sculpted golden filigree swirl embroidery
+  const capeUpperParts = [
+    { g: PRIM.cyl(8, 0.50, 0.54), c: p.capeDeep, p: [0, 0.02, -0.02], s: [0.76, 0.14, 0.24] },
+    { g: capeGeo, c: p.cape, p: [0, -0.24, -0.08], r: [0.06, 0, 0], s: [0.88, 0.48, 0.78] },
+    // Ornate golden filigree swirl embroidery on upper back!
+    { g: PRIM.octa(), c: p.goldBright, p: [0, -0.18, -0.14], s: [0.10, 0.16, 0.055] },
+    { g: PRIM.box(), c: p.gold, p: [-0.15, -0.13, -0.13], r: [0.06, 0, 0.52], s: [0.24, 0.048, 0.045] },
+    { g: PRIM.box(), c: p.gold, p: [0.15, -0.13, -0.13], r: [0.06, 0, -0.52], s: [0.24, 0.048, 0.045] },
+    { g: PRIM.box(), c: p.gold, p: [-0.11, -0.27, -0.14], r: [0.06, 0, -0.44], s: [0.19, 0.044, 0.045] },
+    { g: PRIM.box(), c: p.gold, p: [0.11, -0.27, -0.14], r: [0.06, 0, 0.44], s: [0.19, 0.044, 0.045] },
+  ];
+  capePivot.add(buildMergedParts(capeUpperParts, 0.032, true, 0x300912, 0.05));
+
+  // Secondary lower cape hem pivot (adds fluid lagging cloth-ripple undulation!)
+  const capeLowerPivot = new THREE.Group();
+  capeLowerPivot.position.set(0, -0.42, -0.11);
+  capeLowerPivot.userData.baseRotX = 0.08;
+  const capeLowerParts = [
+    { g: capeGeo, c: p.cape, p: [0, -0.24, -0.02], r: [0.08, 0, 0], s: [ascended ? 1.24 : 1.04, 0.54, 0.80] },
+    // Crisp sculpted golden lower hem trim
+    { g: PRIM.box(), c: p.gold, p: [0, -0.48, -0.05], r: [0.08, 0, 0], s: [ascended ? 1.26 : 1.02, 0.068, 0.11] },
+  ];
+  if (ascended) {
+    capeLowerParts.push(
+      { g: PRIM.octa(), c: p.goldBright, p: [-0.26, -0.18, -0.08], s: [0.044, 0.044, 0.04] },
+      { g: PRIM.octa(), c: p.goldBright, p: [0.24, -0.14, -0.08], s: [0.044, 0.044, 0.04] },
+      { g: PRIM.octa(), c: p.goldBright, p: [0.02, -0.32, -0.09], s: [0.05, 0.05, 0.04] },
+      { g: PRIM.octa(), c: p.goldBright, p: [-0.40, -0.34, -0.08], s: [0.042, 0.042, 0.04] },
+      { g: PRIM.octa(), c: p.goldBright, p: [0.40, -0.32, -0.08], s: [0.042, 0.042, 0.04] }
+    );
+  }
+  capeLowerPivot.add(buildMergedParts(capeLowerParts, 0.030, true, 0x300912, 0.05));
+  capePivot.add(capeLowerPivot);
+
+  // Articulated Left & Right Billowing Crimson Side Drapes (visible framing BOTH legs from Front & Back View!)
+  const makeCapeWing = (side) => {
+    const wg = new THREE.Group();
+    wg.position.set(side * 0.30, -0.06, -0.02);
+    wg.userData.baseRotZ = side * (ascended ? 0.30 : 0.22);
+    wg.userData.baseRotX = 0.14;
+    const wParts = [
+      { g: capeGeo, c: p.cape, p: [side * 0.18, -0.40, 0.02], r: [0.04, -side * 0.42, 0], s: [ascended ? 0.58 : 0.44, 0.86, 0.72] },
+      { g: capeGeo, c: p.capeDeep, p: [side * 0.26, -0.46, 0.08], r: [0.02, -side * 0.56, 0], s: [ascended ? 0.38 : 0.28, 0.68, 0.62] },
+      { g: PRIM.box(), c: p.gold, p: [side * (ascended ? 0.40 : 0.31), -0.42, 0.04], r: [0.04, -side * 0.45, -side * 0.10], s: [0.058, 0.80, 0.085] },
+    ];
+    wg.add(buildMergedParts(wParts, 0.028, true, 0x300912, 0.05));
+    return wg;
+  };
+  const capeWingL = makeCapeWing(-1);
+  const capeWingR = makeCapeWing(1);
+  capePivot.add(capeWingL, capeWingR);
+  bodyGroup.add(capePivot);
+
+  // 4) SCULPTED ORGANIC CHIBI-PALADIN DOME HELMET (A3 `PRIM.ico1()` rounded cranium!) + WIDE-SET CURVED LYRE HORNS!
   const headParts = [
-    // Crisp pure-white rounded ceramic cranium & paladin dome (clearly visible above & between the crown horns!)
-    { g: PRIM.box(), c: p.porcelainBright, p: [0, 1.62, -0.02], s: [0.80, 0.56, 0.76] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0, 1.94, -0.01], s: [0.74, 0.22, 0.70] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0, 2.09, -0.02], s: [0.58, 0.16, 0.58] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0, 2.19, -0.03], s: [0.38, 0.10, 0.44] },
-    // Crisp pure-white porcelain cheek-guards framing the wide dark recessed visor opening!
-    { g: PRIM.box(), c: p.porcelainBright, p: [-0.34, 1.56, 0.31], s: [0.15, 0.38, 0.16] },
-    { g: PRIM.box(), c: p.porcelainBright, p: [0.34, 1.56, 0.31], s: [0.15, 0.38, 0.16] },
-    // Wide deep recessed dark visor slot + rounded warm blush chin right underneath!
-    { g: PRIM.box(), c: p.visorDark, p: [0, 1.61, 0.33], s: [0.56, 0.30, 0.14] },
-    { g: PRIM.box(), c: p.chin, p: [0, 1.42, 0.34], s: [0.46, 0.115, 0.14] },
-    // Sculpted warm-gold ear-guard trims + chin rim + rear gold band
-    { g: PRIM.box(), c: p.gold, p: [-0.43, 1.60, 0.04], s: [0.095, 0.26, 0.22] },
-    { g: PRIM.box(), c: p.gold, p: [0.43, 1.60, 0.04], s: [0.095, 0.26, 0.22] },
-    { g: PRIM.box(), c: p.gold, p: [0, 1.35, 0.02], s: [0.74, 0.068, 0.72] },
-    { g: PRIM.box(), c: p.gold, p: [0, 1.78, -0.37], s: [0.76, 0.10, 0.10] },
-    // Sleek, crisp golden V-chevron brow band right above the visor (leaves pure white dome shining above!)
-    { g: PRIM.box(), c: p.gold, p: [-0.24, 1.80, 0.35], r: [0, 0, -0.20], s: [0.38, 0.082, 0.12] },
-    { g: PRIM.box(), c: p.gold, p: [0.24, 1.80, 0.35], r: [0, 0, 0.20], s: [0.38, 0.082, 0.12] },
-    { g: PRIM.box(), c: p.gold, p: [0, 1.79, 0.02], s: [0.83, 0.082, 0.70] },
+    // Smooth faceted rounded pure-white ceramic paladin dome (EXACT A3 chibi shape — ZERO flat Minecraft cube!)
+    { g: PRIM.ico1(), c: p.porcelainBright, p: [0, 1.52, -0.02], s: [1.12, 1.04, 1.08] },
+    // Crisp luminous porcelain upper crown dome cap shining cleanly between the wide-set golden horns!
+    { g: PRIM.cyl(8, 0.40, 0.52), c: p.porcelainBright, p: [0, 1.84, -0.02], s: [0.88, 0.26, 0.86] },
+    // Sleek golden helmet bottom neck rim
+    { g: PRIM.cyl(8, 0.54, 0.56), c: p.gold, p: [0, 1.19, -0.03], s: [0.98, 0.08, 0.94] },
+    // Rounded porcelain cheek-guards framing the dark recessed visor opening
+    { g: PRIM.box(), c: p.porcelainBright, p: [-0.39, 1.39, 0.40], r: [0, 0.24, 0], s: [0.17, 0.38, 0.19] },
+    { g: PRIM.box(), c: p.porcelainBright, p: [0.39, 1.39, 0.40], r: [0, -0.24, 0], s: [0.17, 0.38, 0.19] },
+    // Warm subtle peach-cream chin peeking cleanly beneath the dark visor
+    { g: PRIM.box(), c: p.chin, p: [0, 1.22, 0.43], s: [0.48, 0.14, 0.18] },
+    // Sculpted golden ear-guard medallions + rear golden band
+    { g: PRIM.cyl(8, 0.5, 0.5), c: p.gold, p: [-0.56, 1.43, 0.04], r: [0, 0, Math.PI / 2], s: [0.22, 0.09, 0.22] },
+    { g: PRIM.cyl(8, 0.5, 0.5), c: p.gold, p: [0.56, 1.43, 0.04], r: [0, 0, Math.PI / 2], s: [0.22, 0.09, 0.22] },
+    { g: PRIM.cyl(8, 0.56, 0.56), c: p.gold, p: [0, 1.62, -0.02], s: [1.06, 0.085, 1.02] },
+    // Razor-crisp golden V-chevron brow band right above the visor (leaves the curved white dome shining above!)
+    { g: PRIM.box(), c: p.goldBright, p: [-0.22, 1.64, 0.47], r: [0, 0.18, -0.28], s: [0.42, 0.082, 0.12] },
+    { g: PRIM.box(), c: p.goldBright, p: [0.22, 1.64, 0.47], r: [0, -0.18, 0.28], s: [0.42, 0.082, 0.12] },
   ];
 
   if (ascended) {
-    // OPEN-DOME 5-PRONGED LYRE-HORN IMPERIAL CROWN (Hero Showcase 1-to-1!):
-    // Sleek diamond ruby bezel in the center + WIDE-SET curved golden horns framing the pure white dome!
+    // OPEN-DOME 5-PRONGED CURVED LYRE-HORN IMPERIAL CROWN framing the rounded white ceramic dome!
     headParts.push(
-      // Sleek sculpted golden diamond crest bezel framing ONLY the huge central crimson ruby (never hides white dome!)
-      { g: PRIM.octa(), c: p.goldBright, p: [0, 1.98, 0.38], s: [0.23, 0.31, 0.11] },
-      { g: PRIM.cone(4), c: p.goldBright, p: [0, 2.20, 0.37], s: [0.13, 0.24, 0.10] },
-      // Left WIDE-SET curved lyre-horn emerging from the temple & curving cleanly up & inward!
-      { g: PRIM.box(), c: p.gold, p: [-0.35, 1.98, 0.28], r: [-0.04, 0, 0.34], s: [0.125, 0.32, 0.115] },
-      { g: PRIM.box(), c: p.goldBright, p: [-0.39, 2.24, 0.26], r: [-0.04, 0, -0.10], s: [0.115, 0.30, 0.105] },
-      { g: PRIM.cone(4), c: p.goldBright, p: [-0.31, 2.50, 0.24], r: [-0.04, 0, -0.36], s: [0.092, 0.30, 0.095] },
-      // Right WIDE-SET curved lyre-horn (exact mirror!)
-      { g: PRIM.box(), c: p.gold, p: [0.35, 1.98, 0.28], r: [-0.04, 0, -0.34], s: [0.125, 0.32, 0.115] },
-      { g: PRIM.box(), c: p.goldBright, p: [0.39, 2.24, 0.26], r: [-0.04, 0, 0.10], s: [0.115, 0.30, 0.105] },
-      { g: PRIM.cone(4), c: p.goldBright, p: [0.31, 2.50, 0.24], r: [-0.04, 0, 0.36], s: [0.092, 0.30, 0.095] },
-      // Crisp outer flanking side temple crown points
-      { g: PRIM.cone(4), c: p.gold, p: [-0.47, 1.98, 0.12], r: [0, 0, 0.56], s: [0.11, 0.28, 0.10] },
-      { g: PRIM.cone(4), c: p.gold, p: [0.47, 1.98, 0.12], r: [0, 0, -0.56], s: [0.11, 0.28, 0.10] },
-      // Rear golden crown tiara crest (visible in Rear View!)
-      { g: PRIM.cone(4), c: p.gold, p: [0, 2.18, -0.26], r: [-0.14, 0, 0], s: [0.12, 0.28, 0.09] }
+      // Sleek sculpted golden diamond crest bezel framing ONLY the HUGE central crimson ruby
+      { g: PRIM.octa(), c: p.goldBright, p: [0, 1.82, 0.48], s: [0.22, 0.30, 0.12] },
+      { g: PRIM.cone(4), c: p.goldBright, p: [0, 2.04, 0.46], s: [0.12, 0.22, 0.10] },
+      // Left WIDE-SET curved golden lyre-horn sweeping cleanly out, then curving smoothly up & inward!
+      { g: PRIM.box(), c: p.gold, p: [-0.36, 1.82, 0.36], r: [-0.04, 0.10, 0.34], s: [0.125, 0.32, 0.115] },
+      { g: PRIM.box(), c: p.goldBright, p: [-0.41, 2.08, 0.32], r: [-0.04, 0.08, -0.10], s: [0.115, 0.30, 0.105] },
+      { g: PRIM.cone(4), c: p.goldBright, p: [-0.33, 2.34, 0.29], r: [-0.04, 0.06, -0.36], s: [0.095, 0.30, 0.095] },
+      // Right WIDE-SET curved golden lyre-horn (exact mirror!)
+      { g: PRIM.box(), c: p.gold, p: [0.36, 1.82, 0.36], r: [-0.04, -0.10, -0.34], s: [0.125, 0.32, 0.115] },
+      { g: PRIM.box(), c: p.goldBright, p: [0.41, 2.08, 0.32], r: [-0.04, -0.08, 0.10], s: [0.115, 0.30, 0.105] },
+      { g: PRIM.cone(4), c: p.goldBright, p: [0.33, 2.34, 0.29], r: [-0.04, -0.06, 0.36], s: [0.095, 0.30, 0.095] },
+      // Outer flanking temple crown points
+      { g: PRIM.cone(4), c: p.gold, p: [-0.52, 1.80, 0.16], r: [0, 0, 0.58], s: [0.11, 0.28, 0.10] },
+      { g: PRIM.cone(4), c: p.gold, p: [0.52, 1.80, 0.16], r: [0, 0, -0.58], s: [0.11, 0.28, 0.10] },
+      // Rear golden tiara crest (visible in Rear View!)
+      { g: PRIM.cone(4), c: p.gold, p: [0, 2.02, -0.34], r: [-0.18, 0, 0], s: [0.12, 0.28, 0.09] }
     );
   } else {
-    // BASE FORM: Curved sculpted Crimson Roman Plume Crest + Sleek Golden Forehead Diamond!
+    // BASE FORM: Curved Sculpted Crimson Roman Plume Crest over the rounded porcelain dome!
     headParts.push(
-      { g: PRIM.box(), c: p.gold, p: [0, 2.14, -0.02], s: [0.14, 0.10, 0.58] },
-      { g: PRIM.box(), c: p.cape, p: [0, 2.30, -0.02], r: [0.08, 0, 0], s: [0.14, 0.26, 0.52] },
-      { g: PRIM.box(), c: p.capeDeep, p: [0, 2.42, -0.06], r: [0.14, 0, 0], s: [0.12, 0.12, 0.42] },
-      { g: PRIM.octa(), c: p.goldBright, p: [0, 1.94, 0.37], s: [0.17, 0.22, 0.10] }
+      { g: PRIM.box(), c: p.gold, p: [0, 1.98, -0.02], s: [0.14, 0.10, 0.56] },
+      { g: PRIM.box(), c: p.cape, p: [0, 2.14, -0.02], r: [0.08, 0, 0], s: [0.14, 0.26, 0.50] },
+      { g: PRIM.box(), c: p.capeDeep, p: [0, 2.26, -0.06], r: [0.14, 0, 0], s: [0.12, 0.12, 0.40] },
+      { g: PRIM.octa(), c: p.goldBright, p: [0, 1.78, 0.48], s: [0.17, 0.22, 0.10] }
     );
   }
-  bodyGroup.add(buildMergedParts(headParts, 0.036, true, 0x1e2433, 0.05));
+  bodyGroup.add(buildMergedParts(headParts, 0.044, true, 0x1e2433, 0.05));
 
-  // 5) Self-Luminous Glowing Solar Eyes + LARGE BOLD FACETED RUBY JEWELS (Crown, Chest, Belt, Collar & Gauntlets!)
-  const glowGroup = new THREE.Group();
+  // 5) Iconic Jet-Black Recessed Visor + Luminous Ivory-Gold Paladin Eyes + BOLD FACETED RUBY JEWELS!
+  const visorGroup = new THREE.Group();
+  visorGroup.position.set(0, 1.42, 0.43);
+  const visorBox = buildMergedParts(
+    [{ g: PRIM.box(), c: p.visorDark, s: [0.62, 0.32, 0.20] }],
+    0.030,
+    false
+  );
+  visorGroup.add(visorBox);
+  const eyeGeo = cachedGeometry('p1_visor_eye', () => new THREE.BoxGeometry(0.13, 0.185, 0.055));
   const eyeMat = new THREE.MeshBasicMaterial({ color: p.eyeGlow });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(sx * 0.16, 0.015, 0.115);
+    eye.userData.noFlash = true;
+    visorGroup.add(eye);
+  }
+  bodyGroup.add(visorGroup);
+
+  const glowGroup = new THREE.Group();
   const rubyMat = new THREE.MeshBasicMaterial({ color: p.ruby });
   const rubyCoreMat = new THREE.MeshBasicMaterial({ color: p.rubyCore });
-
-  // Crisp glowing ivory-gold rectangular paladin eyes centered inside the wide dark visor
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(PRIM.box(), eyeMat);
-    eye.position.set(sx * 0.15, 1.62, 0.405);
-    eye.scale.set(0.125, 0.185, 0.045);
-    glowGroup.add(eye);
-  }
-
   const addRubyGem = (x, y, z, sx, sy, sz) => {
     const gem = addOutline(new THREE.Mesh(PRIM.octa(), rubyMat), 0.017, INK_HEX);
     gem.position.set(x, y, z);
@@ -2523,18 +2619,17 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
   };
 
   // HUGE Forehead/Crown Ruby, BOLD Chest Sunburst Ruby & BOLD Waist Belt Ruby!
-  addRubyGem(0, ascended ? 1.98 : 1.92, 0.44, ascended ? 0.14 : 0.092, ascended ? 0.21 : 0.135, 0.085);
-  addRubyGem(0, 0.99, 0.40, 0.135, 0.19, 0.085);
-  addRubyGem(0, 0.65, 0.39, 0.12, 0.15, 0.08);
+  addRubyGem(0, ascended ? 1.82 : 1.77, 0.54, ascended ? 0.14 : 0.092, ascended ? 0.21 : 0.135, 0.085);
+  addRubyGem(0, 0.89, 0.39, 0.13, 0.18, 0.08);
+  addRubyGem(0, 0.58, 0.39, 0.115, 0.145, 0.078);
 
   if (ascended) {
-    // BOLD Twin Collar Ruby Cabochons + LARGE Faceted Gauntlet Ruby Plates (Hero Showcase exact match!)
-    addRubyGem(-0.34, 1.22, 0.29, 0.098, 0.108, 0.088);
-    addRubyGem(0.34, 1.22, 0.29, 0.098, 0.108, 0.088);
-    addRubyGem(-0.72, 0.66, 0.16, 0.108, 0.148, 0.082);
-    addRubyGem(0.72, 0.66, 0.16, 0.108, 0.148, 0.082);
+    // BOLD Twin Collar Ruby Cabochons + LARGE Faceted Gauntlet Ruby Plates!
+    addRubyGem(-0.34, 1.09, 0.28, 0.092, 0.102, 0.084);
+    addRubyGem(0.34, 1.09, 0.28, 0.092, 0.102, 0.084);
+    addRubyGem(-0.68, 0.58, 0.16, 0.102, 0.142, 0.08);
+    addRubyGem(0.68, 0.58, 0.16, 0.102, 0.142, 0.08);
   }
-
   glowGroup.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -2542,11 +2637,11 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
 
   // 6) Weapon Pivots (Primary + Furia de la Corona Carmesí Offhand)
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.56, 0.85, 0.15);
+  weaponPivot.position.set(0.56, 0.74, 0.15);
   bodyGroup.add(weaponPivot);
 
   const offhandWeaponPivot = new THREE.Group();
-  offhandWeaponPivot.position.set(-0.56, 0.85, 0.15);
+  offhandWeaponPivot.position.set(-0.56, 0.74, 0.15);
   offhandWeaponPivot.visible = false;
   const offGlowRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.28, 0.045, 6, 16),
@@ -2565,9 +2660,9 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
   const fairyWingR = ascended
     ? makePorcelainRubyCrystalWing(1, p)
     : makePorcelainBaseShoulderWing(1, p);
-  const wingBaseY = ascended ? 1.14 : 1.16;
-  fairyWingL.position.set(-0.42, wingBaseY, -0.22);
-  fairyWingR.position.set(0.42, wingBaseY, -0.22);
+  const wingBaseY = ascended ? 1.05 : 1.06;
+  fairyWingL.position.set(-0.40, wingBaseY, -0.24);
+  fairyWingR.position.set(0.40, wingBaseY, -0.24);
   fairyWingL.userData.baseY = wingBaseY;
   fairyWingR.userData.baseY = wingBaseY;
   bodyGroup.add(fairyWingL, fairyWingR);
@@ -2577,7 +2672,7 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
   let footFlameCrown = null;
   if (ascended) {
     ascendedHalo = makePorcelainRubyCrownHalo(p);
-    ascendedHalo.position.set(0, 1.74, -0.32);
+    ascendedHalo.position.set(0, 1.62, -0.34);
     bodyGroup.add(ascendedHalo);
 
     footFlameCrown = makePorcelainRubyMandala();
@@ -2688,6 +2783,10 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
     shadowBlob,
     ascendedHalo,
     footFlameCrown,
+    capePivot,
+    capeLowerPivot,
+    capeWingL,
+    capeWingR,
     runeOrbGroup: null,
     runeOrbGroup2: null,
     dualFuryAura,
@@ -2936,6 +3035,746 @@ function makeOrbitCrystals(count, radius, colorA, colorB, yPos = 1.65) {
   return grp;
 }
 
+// ==================== SELENEIRA · SACERDOTISA DE LA LUNA NEGRA (CONCEPTO S1) ====================
+
+const MOON_PHASE_TEX_CACHE = new Map();
+
+/**
+ * Generates a crisp 64x64 cel-shaded lunar phase medallion texture (Front & Back visible)
+ * for each of the 7 golden Moon Phase medallions on Seleneira S1's Ascended Halo!
+ * phaseIdx: 0 (left crescent) .. 3 (12 o'clock radiant Full Moon) .. 6 (right crescent)
+ */
+function getMoonPhaseDiscTexture(phaseIdx) {
+  const key = `s1_moon_phase_${phaseIdx}`;
+  if (MOON_PHASE_TEX_CACHE.has(key)) return MOON_PHASE_TEX_CACHE.get(key);
+  const s = 64;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+  const r = 28;
+
+  // Deep starry obsidian backing disc
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#1b1233';
+  ctx.fill();
+
+  // Clip inside disc and paint exact lunar phase illumination
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (phaseIdx === 3) {
+    // 12 o'clock: Radiant Full Moon with soft cream-gold glow!
+    const g = ctx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, r);
+    g.addColorStop(0, '#fffbe0');
+    g.addColorStop(0.7, '#ffe082');
+    g.addColorStop(1, '#e5a93c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  } else {
+    // Illuminated warm lunar-gold surface
+    ctx.fillStyle = '#ffe38f';
+    ctx.fillRect(0, 0, s, s);
+
+    // Shadow hemisphere carving waxing/waning gibbous, half, and crescent phases symmetrically!
+    const isLeft = phaseIdx < 3;
+    const distFromTop = Math.abs(phaseIdx - 3); // 1=gibbous, 2=quarter-half, 3=crescent
+    const side = isLeft ? 1 : -1;
+    const shiftFrac = distFromTop === 1 ? 0.62 : distFromTop === 2 ? 0.14 : -0.34;
+    ctx.beginPath();
+    ctx.arc(cx + side * (r * (0.94 + shiftFrac)), cy, r * 0.98, 0, Math.PI * 2);
+    ctx.fillStyle = '#1a1130';
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Crisp inner golden ring gleam
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#ffd66b';
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  MOON_PHASE_TEX_CACHE.set(key, tex);
+  return tex;
+}
+
+/**
+ * Ascended Seleneira S1 7-Phase Lunar Halo (`fixedSpireBackHalo: true`):
+ * Exact 1-to-1 match to Hero Showcase & Rear View: luminous double golden halo ring
+ * bearing 7 sculpted Moon Phase medallions arching regally behind her starry hood!
+ */
+function makeBlackMoonPhasesHalo(p) {
+  const halo = new THREE.Group();
+
+  // Outer & inner luminous lunar-gold rings with crisp dark ink outline
+  const outerRing = addOutline(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.88, 0.056, 7, 32),
+      new THREE.MeshBasicMaterial({ color: p.trimBright || 0xffe38f })
+    ),
+    0.025,
+    INK_HEX
+  );
+  halo.add(outerRing);
+
+  const glowRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.032, 6, 32),
+    new THREE.MeshBasicMaterial({ color: p.amethyst || 0xc084fc, transparent: true, opacity: 0.48 })
+  );
+  halo.add(glowRing);
+
+  // Subtle counter-rotating inner arcane constellation ring with tiny golden star diamonds
+  const innerSpinRing = new THREE.Group();
+  const innerTorus = new THREE.Mesh(
+    new THREE.TorusGeometry(0.73, 0.028, 6, 28),
+    new THREE.MeshBasicMaterial({ color: p.trim || 0xf5c451, transparent: true, opacity: 0.88 })
+  );
+  innerSpinRing.add(innerTorus);
+  const starMat = new THREE.MeshBasicMaterial({ color: 0xfff5cc });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const st = new THREE.Mesh(PRIM.octa(), starMat);
+    st.position.set(Math.cos(a) * 0.73, Math.sin(a) * 0.73, 0.01);
+    st.scale.set(0.038, 0.038, 0.03);
+    innerSpinRing.add(st);
+  }
+  halo.add(innerSpinRing);
+
+  // 7 Distinct Sculpted Moon Phase Medallions fused symmetrically along the upper 210° arc!
+  // Index 3 sits grandly at 12 o'clock (Full Moon), flanked by Gibbous -> Half -> Crescent moons!
+  const bezelMat = new THREE.MeshBasicMaterial({ color: p.trimBright || 0xffe38f });
+  const bezelGeo = cachedGeometry('s1_moon_bezel', () => new THREE.TorusGeometry(0.155, 0.038, 6, 18));
+  const discGeo = cachedGeometry('s1_moon_disc', () => new THREE.CircleGeometry(0.142, 18));
+  const startAng = Math.PI / 2 + (Math.PI * 7) / 12; // left ~195°
+  const endAng = Math.PI / 2 - (Math.PI * 7) / 12; // right ~-15°
+
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const a = startAng + t * (endAng - startAng);
+    const isTop = i === 3;
+    const mGrp = new THREE.Group();
+    const rad = isTop ? 0.90 : 0.88;
+    mGrp.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0.02);
+    const mSc = isTop ? 1.18 : i === 2 || i === 4 ? 1.04 : 0.96;
+    mGrp.scale.setScalar(mSc);
+
+    const bezel = addOutline(new THREE.Mesh(bezelGeo, bezelMat), 0.022, INK_HEX);
+    const phaseMat = new THREE.MeshBasicMaterial({
+      map: getMoonPhaseDiscTexture(i),
+      side: THREE.DoubleSide,
+    });
+    const frontDisc = new THREE.Mesh(discGeo, phaseMat);
+    frontDisc.position.z = 0.012;
+    const backDisc = new THREE.Mesh(discGeo, phaseMat);
+    backDisc.position.z = -0.012;
+    backDisc.rotation.y = Math.PI;
+
+    mGrp.add(bezel, frontDisc, backDisc);
+    halo.add(mGrp);
+  }
+
+  halo.userData.fixedSpireBackHalo = true;
+  halo.userData.innerSpinRing = innerSpinRing;
+  halo.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  return halo;
+}
+
+/**
+ * Ascended Seleneira S1 Floating Amethyst-Violet Crystal Wing Shards (`isFloatingShards: true`):
+ * 5 separated weightless faceted amethyst prisms per side radiating in a sweeping ethereal wing fan
+ * with luminous lavender-white specular highlights, deep violet cores & golden star motes (1-to-1 S1!).
+ */
+function makeBlackMoonCrystalWing(side, p) {
+  const pivot = new THREE.Group();
+  const s = side;
+  const floatingShards = [];
+
+  // Exact S1 Hero Showcase & Rear View floating crystal shard layout (3 grand blades + 2 floating outer/lower crystal prisms!)
+  const shardSpecs = [
+    { x: s * 0.78, y: 0.56, z: -0.10, rotZ: -s * 0.72, len: 1.46, wid: 0.30, ph: 0.0 }, // Towering upper amethyst spear
+    { x: s * 0.86, y: 0.14, z: -0.12, rotZ: -s * 1.24, len: 1.32, wid: 0.28, ph: 1.1 }, // Sweeping mid amethyst crystal
+    { x: s * 0.66, y: -0.26, z: -0.10, rotZ: -s * 1.72, len: 0.98, wid: 0.22, ph: 2.2 }, // Lower angled crystal prism
+    { x: s * 0.42, y: 0.42, z: -0.06, rotZ: -s * 0.52, len: 0.58, wid: 0.15, ph: 3.1 }, // Floating inner upper crystal sliver
+    { x: s * 1.06, y: -0.16, z: -0.14, rotZ: -s * 1.46, len: 0.54, wid: 0.14, ph: 4.3 }, // Floating outer trailing diamond prism
+  ];
+
+  const outerMat = new THREE.MeshBasicMaterial({ color: 0xebd7ff });
+  const midMat = new THREE.MeshBasicMaterial({ color: 0xb66ef7 });
+  const deepMat = new THREE.MeshBasicMaterial({ color: 0x6b21a8 });
+  const specMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const goldSparkMat = new THREE.MeshBasicMaterial({ color: p.trimBright || 0xffe38f });
+
+  for (let i = 0; i < shardSpecs.length; i++) {
+    const f = shardSpecs[i];
+    const shGrp = new THREE.Group();
+    shGrp.position.set(f.x, f.y, f.z);
+    shGrp.rotation.set(0.05, -s * 0.16, f.rotZ);
+    shGrp.userData.basePos = [f.x, f.y, f.z];
+    shGrp.userData.phase = f.ph;
+
+    // Outer translucent lavender crystal shell with crisp ink outline
+    const shell = addOutline(new THREE.Mesh(PRIM.octa(), outerMat), 0.024, INK_HEX);
+    shell.scale.set(f.wid, f.len * 0.52, 0.082);
+    shGrp.add(shell);
+
+    // Rich glowing amethyst faceted heart
+    const heart = new THREE.Mesh(PRIM.octa(), midMat);
+    heart.position.set(0, -f.len * 0.02, 0.010);
+    heart.scale.set(f.wid * 0.74, f.len * 0.44, 0.095);
+    shGrp.add(heart);
+
+    // Deep royal-violet crystal root shadow facet
+    const rootGem = new THREE.Mesh(PRIM.octa(), deepMat);
+    rootGem.position.set(0, -f.len * 0.16, 0.016);
+    rootGem.scale.set(f.wid * 0.50, f.len * 0.25, 0.10);
+    shGrp.add(rootGem);
+
+    // Crisp pure-white crystal edge highlight
+    const glint = new THREE.Mesh(PRIM.octa(), specMat);
+    glint.position.set(-s * 0.025, f.len * 0.14, 0.022);
+    glint.scale.set(f.wid * 0.24, f.len * 0.28, 0.104);
+    shGrp.add(glint);
+
+    // Floating golden starlight mote near outer tip
+    if (i < 3) {
+      const mote = new THREE.Mesh(PRIM.octa(), goldSparkMat);
+      mote.position.set(s * 0.08, f.len * 0.54, 0.04);
+      mote.scale.set(0.042, 0.062, 0.042);
+      shGrp.add(mote);
+    }
+
+    pivot.add(shGrp);
+    floatingShards.push(shGrp);
+  }
+
+  pivot.userData.isCrystalWing = true;
+  pivot.userData.isFloatingShards = true;
+  pivot.userData.floatingShards = floatingShards;
+  pivot.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  return pivot;
+}
+
+/**
+ * Ascended Seleneira S1 Lunar Phases Ground Mandala rotating beneath her boots!
+ */
+function makeBlackMoonMandala() {
+  const grp = new THREE.Group();
+  const disc = new THREE.Mesh(
+    cachedGeometry('s1_black_moon_mandala_plane', () => new THREE.PlaneGeometry(2.72, 2.72)),
+    new THREE.MeshBasicMaterial({
+      map: getBlackMoonMandalaTexture(false),
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+    })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.048;
+  grp.add(disc);
+  grp.userData.isMandala = true;
+  grp.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  return grp;
+}
+
+/**
+ * Builds Seleneira Concept S1 ("Sacerdotisa de la Luna Negra" / `seleneira_eclipse`):
+ * Sculpted 1-to-1 to match `seleneira_prop_s1_1798472707964.jpg` with organic rounded chibi geometry:
+ * - Smooth rounded starry indigo hood (`PRIM.ico1()` + tapered hood peak), pointed elf ears, twin curved golden horns
+ * - Recessed jet-black visor with luminous ivory-gold eyes, soft blush chin, golden V-hood trim (+ Triple-Crescent Tiara in Ascended!)
+ * - Tapered sculpted priestess tunic, radiant chest Crescent-Moon Amethyst Orb brooch, leather oracle belt pouch, pointed starry tabard
+ * - Articulated flowing starry cloak (`capePivot` + `capeLowerPivot` + `capeWingL/R`) embroidered with a golden Crescent Moon & stars!
+ * - Ascended Exclusives: 7-Phase Lunar Halo, 10 floating amethyst crystal wing shards, crystal-spiked pauldrons & Lunar Phases ground mandala!
+ */
+function buildSeleneiraBlackMoonModel(ascended, skin) {
+  const p = skin.palette;
+  const tabardGeo = getPointedTabardGeo();
+  const capeGeo = getCapeDrapeGeo();
+  const root = new THREE.Group();
+
+  // 1) Foot shadow ring + subtle lunar-amethyst aura ring
+  const footMat = new THREE.MeshBasicMaterial({
+    map: getFootRingTexture(ascended ? '#ffe38f' : '#c084fc', '#161026'),
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+  });
+  const shadowBlob = new THREE.Mesh(
+    cachedGeometry('god_foot_disc', () => new THREE.PlaneGeometry(1.52, 1.52)),
+    footMat
+  );
+  shadowBlob.rotation.x = -Math.PI / 2;
+  shadowBlob.position.y = 0.035;
+  shadowBlob.userData.noFlash = true;
+  root.add(shadowBlob);
+
+  const auraRing = new THREE.Mesh(
+    cachedGeometry('god_aura_plane', () => new THREE.PlaneGeometry(2.34, 2.34)),
+    new THREE.MeshBasicMaterial({
+      map: getRuneRingTexture(ascended ? '#ffe38f' : '#c084fc'),
+      transparent: true,
+      opacity: ascended ? 0.54 : 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.042;
+  auraRing.userData.noFlash = true;
+  root.add(auraRing);
+
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+
+  // 2) Sculpted Indigo-Gold Priestess Boots & Contoured Greaves (with glowing amethyst knee diamonds in Ascended!)
+  const makeLeg = (xOff) => {
+    const leg = new THREE.Group();
+    leg.position.set(xOff, 0.42, 0);
+    const parts = [
+      { g: PRIM.cyl(8, 0.42, 0.38), c: p.obsidian, p: [0, 0.02, 0], s: [0.30, 0.22, 0.30] },
+      { g: PRIM.cyl(8, 0.40, 0.46), c: p.robe, p: [0, -0.14, 0.02], s: [0.32, 0.22, 0.34] },
+      { g: PRIM.octa(), c: p.trim, p: [0, -0.04, 0.18], s: [0.14, 0.17, 0.08] },
+      { g: PRIM.cyl(8, 0.44, 0.50), c: p.robeDeep, p: [0, -0.28, 0.04], s: [0.33, 0.15, 0.42] },
+      { g: PRIM.cyl(8, 0.48, 0.48), c: p.trim, p: [0, -0.20, 0.03], s: [0.33, 0.046, 0.36] },
+      { g: PRIM.ico1(), c: p.trim, p: [0, -0.29, 0.21], s: [0.22, 0.10, 0.15] },
+    ];
+    leg.add(buildMergedParts(parts, 0.030, true, 0x1b1236, 0.06));
+    if (ascended) {
+      const kGem = addOutline(
+        new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: p.amethyst })),
+        0.015,
+        INK_HEX
+      );
+      kGem.position.set(0, -0.04, 0.215);
+      kGem.scale.set(0.085, 0.115, 0.06);
+      kGem.userData.noFlash = true;
+      leg.add(kGem);
+    }
+    return leg;
+  };
+  const leftLeg = makeLeg(-0.22);
+  const rightLeg = makeLeg(0.22);
+  bodyGroup.add(leftLeg, rightLeg);
+
+  // 3) Sculpted Tapered Mystic Bodice, Rounded Pauldrons, Leather Belt Pouch, Pointed Starry Tabard & Gauntlets!
+  const torsoParts = [
+    // Tapered sculpted octagonal midnight-indigo tunic bodice (ZERO boxy silhouette!)
+    { g: PRIM.cyl(8, 0.52, 0.40), c: p.robe, p: [0, 0.86, 0.0], s: [0.90, 0.46, 0.62] },
+    { g: PRIM.cyl(8, 0.44, 0.40), c: p.robeDeep, p: [0, 0.59, 0.0], s: [0.76, 0.24, 0.54] },
+    // Gilded mantle collar & chest filigree trim
+    { g: PRIM.cyl(8, 0.44, 0.48), c: p.robeBright, p: [0, 1.06, 0.02], s: [0.76, 0.13, 0.58] },
+    { g: PRIM.box(), c: p.trimBright, p: [-0.19, 0.96, 0.29], r: [0, 0.14, -0.44], s: [0.26, 0.046, 0.05] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.19, 0.96, 0.29], r: [0, -0.14, 0.44], s: [0.26, 0.046, 0.05] },
+    { g: PRIM.box(), c: p.trim, p: [-0.18, 0.78, 0.28], r: [0, 0.12, -0.34], s: [0.22, 0.040, 0.048] },
+    { g: PRIM.box(), c: p.trim, p: [0.18, 0.78, 0.28], r: [0, -0.12, 0.34], s: [0.22, 0.040, 0.048] },
+    // Golden circular bezel for the Chest Lunar-Crescent Amethyst Orb Brooch!
+    { g: PRIM.torus(12, 0.24), c: p.trimBright, p: [0, 0.91, 0.33], s: [0.19, 0.19, 0.16] },
+    // Tiny starry golden specks across upper bodice
+    { g: PRIM.octa(), c: p.trimBright, p: [-0.21, 0.86, 0.31], s: [0.032, 0.032, 0.03] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0.21, 0.86, 0.31], s: [0.032, 0.032, 0.03] },
+
+    // Sculpted Waist Belt + Diamond Buckle + Iconic Brown Leather Oracle Belt Pouch (exact S1 right hip detail!)
+    { g: PRIM.cyl(8, 0.46, 0.48), c: p.obsidian, p: [0, 0.58, 0.01], s: [0.82, 0.11, 0.58] },
+    { g: PRIM.cyl(8, 0.47, 0.48), c: p.trim, p: [0, 0.58, 0.01], s: [0.84, 0.042, 0.60] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0, 0.58, 0.32], s: [0.19, 0.20, 0.09] },
+    // Cute sculpted leather oracle pouch hanging at right hip (visible in both Front & Back Turnaround!)
+    { g: PRIM.box(), c: p.pouch, p: [-0.36, 0.53, 0.22], r: [0.06, 0.42, -0.14], s: [0.19, 0.22, 0.14] },
+    { g: PRIM.box(), c: p.pouchLight, p: [-0.37, 0.61, 0.23], r: [0.06, 0.42, -0.14], s: [0.20, 0.08, 0.15] },
+    { g: PRIM.octa(), c: p.trimBright, p: [-0.39, 0.56, 0.29], s: [0.042, 0.052, 0.038] },
+
+    // Extruded Pointed Starry Indigo-Gold Front Tabard (`tabardGeo`!) + Golden Crescent Tip Inlay
+    { g: tabardGeo, c: p.trimBright, p: [0, 0.35, 0.29], r: [-0.08, 0, 0], s: [0.42, 0.46, 0.44] },
+    { g: tabardGeo, c: p.robe, p: [0, 0.36, 0.315], r: [-0.08, 0, 0], s: [0.34, 0.40, 0.48] },
+    { g: PRIM.cone(4), c: p.trimBright, p: [0, 0.30, 0.355], r: [-0.08, 0, 0], s: [0.09, 0.20, 0.04] },
+    // Flared Indigo-Gold Robe Side Tassets flanking hips
+    { g: PRIM.box(), c: p.trim, p: [-0.34, 0.43, 0.14], r: [0.08, 0.28, -0.22], s: [0.26, 0.29, 0.11] },
+    { g: PRIM.box(), c: p.robeBright, p: [-0.35, 0.44, 0.165], r: [0.08, 0.28, -0.22], s: [0.21, 0.24, 0.11] },
+    { g: PRIM.box(), c: p.trim, p: [0.34, 0.43, 0.14], r: [0.08, -0.28, 0.22], s: [0.26, 0.29, 0.11] },
+    { g: PRIM.box(), c: p.robeBright, p: [0.35, 0.44, 0.165], r: [0.08, -0.28, 0.22], s: [0.21, 0.24, 0.11] },
+
+    // Sculpted Rounded Indigo-Gold Shoulder Pauldrons (`PRIM.ico1()` caps + curved gold trim!)
+    { g: PRIM.ico1(), c: p.robeBright, p: [-0.52, 0.98, 0.0], r: [0, 0, 0.26], s: [0.42, 0.30, 0.48] },
+    { g: PRIM.cyl(8, 0.50, 0.54), c: p.trim, p: [-0.54, 0.87, 0.0], r: [0, 0, 0.26], s: [0.42, 0.068, 0.46] },
+    { g: PRIM.ico1(), c: p.robeBright, p: [0.52, 0.98, 0.0], r: [0, 0, -0.26], s: [0.42, 0.30, 0.48] },
+    { g: PRIM.cyl(8, 0.50, 0.54), c: p.trim, p: [0.54, 0.87, 0.0], r: [0, 0, -0.26], s: [0.42, 0.068, 0.46] },
+
+    // Tapered Indigo Sleeves & Gilded Gauntlets + Dark Violet Gloves
+    { g: PRIM.cyl(8, 0.42, 0.40), c: p.obsidian, p: [-0.50, 0.76, 0.04], r: [0.08, 0, 0.08], s: [0.25, 0.22, 0.25] },
+    { g: PRIM.cyl(8, 0.44, 0.40), c: p.robe, p: [-0.51, 0.58, 0.09], r: [0.12, 0, 0.05], s: [0.27, 0.22, 0.27] },
+    { g: PRIM.cyl(8, 0.48, 0.48), c: p.trim, p: [-0.51, 0.67, 0.08], r: [0.10, 0, 0.06], s: [0.29, 0.058, 0.29] },
+    { g: PRIM.ico1(), c: p.robeDeep, p: [-0.51, 0.45, 0.12], s: [0.20, 0.15, 0.20] },
+    { g: PRIM.cyl(8, 0.42, 0.40), c: p.obsidian, p: [0.50, 0.76, 0.04], r: [0.08, 0, -0.08], s: [0.25, 0.22, 0.25] },
+    { g: PRIM.cyl(8, 0.44, 0.40), c: p.robe, p: [0.51, 0.58, 0.09], r: [0.12, 0, -0.05], s: [0.27, 0.22, 0.27] },
+    { g: PRIM.cyl(8, 0.48, 0.48), c: p.trim, p: [0.51, 0.67, 0.08], r: [0.10, 0, -0.06], s: [0.29, 0.058, 0.29] },
+    { g: PRIM.ico1(), c: p.robeDeep, p: [0.51, 0.45, 0.12], s: [0.20, 0.15, 0.20] },
+  ];
+  bodyGroup.add(buildMergedParts(torsoParts, 0.038, true, 0x1b1236, 0.06));
+
+  // 3B) TRUE ARTICULATED FLOWING STARRY CRESCENT-MOON CLOAK (`capePivot` + `capeLowerPivot` + `capeWingL/R`)!
+  // Exact 1-to-1 match to Back View & Rear View: deep starry indigo cloak with crisp golden hem,
+  // embroidered Golden Crescent Moon + starry sparkles, flowing fluidly in idle & running!
+  const capePivot = new THREE.Group();
+  capePivot.position.set(0, 1.05, -0.24);
+  capePivot.userData.baseRotX = 0.16;
+
+  const capeUpperParts = [
+    { g: PRIM.cyl(8, 0.48, 0.52), c: p.robeDeep, p: [0, 0.02, -0.02], s: [0.74, 0.14, 0.22] },
+    { g: capeGeo, c: p.robe, p: [0, -0.24, -0.08], r: [0.06, 0, 0], s: [0.88, 0.48, 0.76] },
+    // Embroidered Golden Crescent Moon centerpiece on the back of her starry cloak!
+    { g: PRIM.torus(14, 0.22), c: p.trimBright, p: [0, -0.24, -0.145], r: [0.06, 0, 0.35], s: [0.22, 0.22, 0.12] },
+    // Deep indigo offset circle carving the crescent arc cleanly!
+    { g: PRIM.cyl(12, 0.5, 0.5), c: p.robe, p: [0.06, -0.21, -0.152], r: [Math.PI / 2 + 0.06, 0, 0], s: [0.165, 0.03, 0.165] },
+    // Tiny sparkling golden stars across upper cape
+    { g: PRIM.octa(), c: p.trimBright, p: [-0.22, -0.14, -0.14], s: [0.036, 0.036, 0.03] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0.23, -0.16, -0.14], s: [0.036, 0.036, 0.03] },
+  ];
+  capePivot.add(buildMergedParts(capeUpperParts, 0.030, true, 0x1e133f, 0.07));
+
+  // Secondary lagging lower starry hem pivot with golden chevron peak & stars!
+  const capeLowerPivot = new THREE.Group();
+  capeLowerPivot.position.set(0, -0.42, -0.11);
+  capeLowerPivot.userData.baseRotX = 0.08;
+  const capeLowerParts = [
+    { g: capeGeo, c: p.robe, p: [0, -0.24, -0.02], r: [0.08, 0, 0], s: [ascended ? 1.24 : 1.06, 0.54, 0.78] },
+    // Golden arched chevron & bottom border embroidery matching S1 Back View!
+    { g: PRIM.box(), c: p.trim, p: [0, -0.48, -0.05], r: [0.08, 0, 0], s: [ascended ? 1.24 : 1.04, 0.064, 0.10] },
+    { g: PRIM.cone(4), c: p.trimBright, p: [0, -0.32, -0.07], r: [0.08, 0, 0], s: [0.16, 0.24, 0.04] },
+    { g: PRIM.octa(), c: p.trimBright, p: [-0.24, -0.20, -0.07], s: [0.042, 0.042, 0.03] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0.24, -0.22, -0.07], s: [0.042, 0.042, 0.03] },
+    { g: PRIM.octa(), c: p.amethystBright, p: [-0.36, -0.34, -0.07], s: [0.038, 0.038, 0.03] },
+    { g: PRIM.octa(), c: p.amethystBright, p: [0.36, -0.32, -0.07], s: [0.038, 0.038, 0.03] },
+  ];
+  capeLowerPivot.add(buildMergedParts(capeLowerParts, 0.028, true, 0x1e133f, 0.07));
+  capePivot.add(capeLowerPivot);
+
+  // Articulated Left & Right Billowing Starry Side Drapes (framing both sides in Front & Back View!)
+  const makeStarryWing = (side) => {
+    const wg = new THREE.Group();
+    wg.position.set(side * 0.28, -0.06, -0.02);
+    wg.userData.baseRotZ = side * (ascended ? 0.30 : 0.22);
+    wg.userData.baseRotX = 0.14;
+    const wParts = [
+      { g: capeGeo, c: p.robe, p: [side * 0.17, -0.40, 0.02], r: [0.04, -side * 0.42, 0], s: [ascended ? 0.56 : 0.44, 0.86, 0.70] },
+      { g: capeGeo, c: p.robeDeep, p: [side * 0.24, -0.45, 0.08], r: [0.02, -side * 0.54, 0], s: [ascended ? 0.36 : 0.28, 0.68, 0.60] },
+      { g: PRIM.box(), c: p.trim, p: [side * (ascended ? 0.38 : 0.30), -0.42, 0.04], r: [0.04, -side * 0.44, -side * 0.10], s: [0.056, 0.80, 0.08] },
+      { g: PRIM.octa(), c: p.trimBright, p: [side * 0.26, -0.52, 0.09], s: [0.042, 0.042, 0.03] },
+    ];
+    wg.add(buildMergedParts(wParts, 0.026, true, 0x1e133f, 0.07));
+    return wg;
+  };
+  const capeWingL = makeStarryWing(-1);
+  const capeWingR = makeStarryWing(1);
+  capePivot.add(capeWingL, capeWingR);
+  bodyGroup.add(capePivot);
+
+  // 4) SCULPTED ORGANIC ROUNDED STARRY HOOD (`PRIM.ico1()`), ELF EARS, CURVED GOLDEN HORNS & TRIPLE-CRESCENT TIARA!
+  const headParts = [
+    // Smooth faceted rounded deep-indigo hood cowl (EXACT chibi proportions — ZERO square block!)
+    { g: PRIM.ico1(), c: p.robe, p: [0, 1.48, -0.02], s: [1.14, 1.06, 1.12] },
+    // Soft sculpted pointed priestess hood crown peak tapering gracefully up-back
+    { g: PRIM.cone(6), c: p.robeBright, p: [0, 1.92, -0.10], r: [-0.28, 0, 0], s: [0.76, 0.52, 0.76] },
+    // Hood lower neck drape wrap
+    { g: PRIM.cyl(8, 0.56, 0.58), c: p.robeDeep, p: [0, 1.16, -0.04], s: [1.02, 0.12, 0.98] },
+    // Golden V-chevron hood trim framing the front visor opening cleanly!
+    { g: PRIM.box(), c: p.trimBright, p: [-0.24, 1.66, 0.46], r: [0, 0.20, -0.44], s: [0.46, 0.088, 0.13] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.24, 1.66, 0.46], r: [0, -0.20, 0.44], s: [0.46, 0.088, 0.13] },
+    { g: PRIM.box(), c: p.trim, p: [-0.39, 1.38, 0.41], r: [0, 0.28, -0.08], s: [0.075, 0.42, 0.11] },
+    { g: PRIM.box(), c: p.trim, p: [0.39, 1.38, 0.41], r: [0, -0.28, 0.08], s: [0.075, 0.42, 0.11] },
+    // Cute Pale-Peach Pointed Elf Ears peeking out cleanly from both sides of the hood! (Exact S1 detail!)
+    { g: PRIM.cone(4), c: p.skin, p: [-0.62, 1.46, 0.08], r: [0.06, -0.14, 1.24], s: [0.14, 0.36, 0.11] },
+    { g: PRIM.cone(4), c: p.skin, p: [0.62, 1.46, 0.08], r: [0.06, 0.14, -1.24], s: [0.14, 0.36, 0.11] },
+    // Warm blush-peach chin peeking cleanly under the jet-black visor!
+    { g: PRIM.box(), c: p.skin, p: [0, 1.20, 0.43], s: [0.48, 0.13, 0.18] },
+
+    // Twin Curved Golden Crescent Horns rising gracefully from upper sides of the hood!
+    { g: PRIM.box(), c: p.trim, p: [-0.38, 1.78, 0.18], r: [-0.06, 0.08, 0.46], s: [0.14, 0.28, 0.13] },
+    { g: PRIM.box(), c: p.trimBright, p: [-0.46, 2.00, 0.16], r: [-0.06, 0.08, 0.04], s: [0.12, 0.26, 0.115] },
+    { g: PRIM.cone(4), c: p.trimBright, p: [-0.42, 2.22, 0.15], r: [-0.05, 0.06, -0.30], s: [0.095, 0.26, 0.095] },
+    { g: PRIM.box(), c: p.trim, p: [0.38, 1.78, 0.18], r: [-0.06, -0.08, -0.46], s: [0.14, 0.28, 0.13] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.46, 2.00, 0.16], r: [-0.06, -0.08, -0.04], s: [0.12, 0.26, 0.115] },
+    { g: PRIM.cone(4), c: p.trimBright, p: [0.42, 2.22, 0.15], r: [-0.05, -0.06, 0.30], s: [0.095, 0.26, 0.095] },
+
+    // Starry golden hood speckles + delicate downward V-stitch embroidery on hood back (exact S1 Base Back View!)
+    { g: PRIM.box(), c: p.trimBright, p: [-0.055, 1.76, -0.49], r: [-0.24, 0, 0.50], s: [0.14, 0.026, 0.026] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.055, 1.76, -0.49], r: [-0.24, 0, -0.50], s: [0.14, 0.026, 0.026] },
+    { g: PRIM.octa(), c: p.trimBright, p: [-0.24, 1.56, -0.51], s: [0.030, 0.030, 0.028] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0.22, 1.48, -0.53], s: [0.030, 0.030, 0.028] },
+    { g: PRIM.octa(), c: p.amethystBright, p: [-0.14, 1.40, -0.54], s: [0.026, 0.026, 0.026] },
+  ];
+
+  if (ascended) {
+    // ASCENDED: Ornate Golden Triple-Crescent Moon Tiara crowning the front peak of the hood!
+    headParts.push(
+      { g: PRIM.torus(12, 0.24), c: p.trimBright, p: [0, 1.82, 0.46], r: [0.10, 0, 0], s: [0.18, 0.18, 0.12] },
+      { g: PRIM.cyl(10, 0.5, 0.5), c: p.robe, p: [0, 1.86, 0.47], r: [Math.PI / 2, 0, 0], s: [0.14, 0.05, 0.14] },
+      { g: PRIM.cone(4), c: p.trimBright, p: [-0.18, 1.80, 0.44], r: [0, 0, 0.52], s: [0.08, 0.22, 0.08] },
+      { g: PRIM.cone(4), c: p.trimBright, p: [0.18, 1.80, 0.44], r: [0, 0, -0.52], s: [0.08, 0.22, 0.08] }
+    );
+  }
+  bodyGroup.add(buildMergedParts(headParts, 0.044, true, 0x1b1236, 0.06));
+
+  // 5) Iconic Recessed Jet-Black Hood Visor + TWO Luminous Ivory-Gold Eyes + Glowing Amethyst Jewels & Shoulder Spikes!
+  const visorGroup = new THREE.Group();
+  visorGroup.position.set(0, 1.38, 0.43);
+  const visorBox = buildMergedParts(
+    [{ g: PRIM.box(), c: p.visorDark, s: [0.60, 0.32, 0.20] }],
+    0.028,
+    false
+  );
+  visorGroup.add(visorBox);
+  const eyeGeo = cachedGeometry('s1_visor_eye', () => new THREE.BoxGeometry(0.135, 0.19, 0.055));
+  const eyeMat = new THREE.MeshBasicMaterial({ color: p.eyes });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(sx * 0.155, 0.015, 0.115);
+    eye.userData.noFlash = true;
+    visorGroup.add(eye);
+  }
+  bodyGroup.add(visorGroup);
+
+  const glowGroup = new THREE.Group();
+  const ameMat = new THREE.MeshBasicMaterial({ color: p.amethyst });
+  const ameBrightMat = new THREE.MeshBasicMaterial({ color: p.amethystBright });
+  const goldGlowMat = new THREE.MeshBasicMaterial({ color: p.trimBright });
+
+  // Radiant Chest Lunar-Crescent Amethyst Orb Brooch!
+  const chestOrb = addOutline(new THREE.Mesh(PRIM.ico1(), ameMat), 0.016, INK_HEX);
+  chestOrb.position.set(0, 0.91, 0.35);
+  chestOrb.scale.set(0.145, 0.145, 0.085);
+  const chestGlint = new THREE.Mesh(PRIM.ico1(), ameBrightMat);
+  chestGlint.position.set(-0.03, 0.94, 0.39);
+  chestGlint.scale.set(0.065, 0.065, 0.045);
+  glowGroup.add(chestOrb, chestGlint);
+
+  // Waist Belt Amethyst Diamond + Gauntlet Amethyst Diamonds!
+  const addAmethystGem = (x, y, z, sx, sy, sz) => {
+    const g = addOutline(new THREE.Mesh(PRIM.octa(), ameMat), 0.015, INK_HEX);
+    g.position.set(x, y, z);
+    g.scale.set(sx, sy, sz);
+    const core = new THREE.Mesh(PRIM.octa(), ameBrightMat);
+    core.position.set(x, y + sy * 0.12, z + sz * 0.42);
+    core.scale.set(sx * 0.46, sy * 0.46, sz * 0.44);
+    glowGroup.add(g, core);
+  };
+  addAmethystGem(0, 0.58, 0.36, 0.10, 0.125, 0.065);
+  addAmethystGem(-0.62, 0.58, 0.15, 0.085, 0.115, 0.065);
+  addAmethystGem(0.62, 0.58, 0.15, 0.085, 0.115, 0.065);
+
+  if (ascended) {
+    // Glowing Faceted Amethyst Crystal Shoulder Spikes atop both pauldrons (exact S1 Hero Showcase!)
+    for (const sx of [-1, 1]) {
+      const shCrystal = addOutline(new THREE.Mesh(PRIM.octa(), ameMat), 0.020, INK_HEX);
+      shCrystal.position.set(sx * 0.58, 1.16, 0.04);
+      shCrystal.rotation.set(0.06, 0, -sx * 0.48);
+      shCrystal.scale.set(0.11, 0.26, 0.10);
+      const shCore = new THREE.Mesh(PRIM.octa(), ameBrightMat);
+      shCore.position.set(sx * 0.59, 1.18, 0.09);
+      shCore.rotation.set(0.06, 0, -sx * 0.48);
+      shCore.scale.set(0.055, 0.16, 0.06);
+      const shSpark = new THREE.Mesh(PRIM.octa(), goldGlowMat);
+      shSpark.position.set(sx * 0.54, 1.00, 0.24);
+      shSpark.scale.set(0.048, 0.058, 0.04);
+      glowGroup.add(shCrystal, shCore, shSpark);
+    }
+  }
+  glowGroup.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  bodyGroup.add(glowGroup);
+
+  // 6) Weapon Pivots (Crossbow held naturally in right hand!)
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(0.54, 0.72, 0.16);
+  bodyGroup.add(weaponPivot);
+
+  const offhandWeaponPivot = new THREE.Group();
+  offhandWeaponPivot.position.set(-0.54, 0.72, 0.16);
+  offhandWeaponPivot.visible = false;
+  bodyGroup.add(offhandWeaponPivot);
+
+  // 7) Ascended Exclusives: 7-Phase Lunar Halo + 10 Floating Amethyst Crystal Wing Shards + Lunar Phases Ground Mandala!
+  let ascendedHalo = null;
+  let fairyWingL = null;
+  let fairyWingR = null;
+  let footFlameCrown = null;
+  if (ascended) {
+    fairyWingL = makeBlackMoonCrystalWing(-1, p);
+    fairyWingR = makeBlackMoonCrystalWing(1, p);
+    const wingBaseY = 1.08;
+    fairyWingL.position.set(-0.34, wingBaseY, -0.26);
+    fairyWingR.position.set(0.34, wingBaseY, -0.26);
+    fairyWingL.userData.baseY = wingBaseY;
+    fairyWingR.userData.baseY = wingBaseY;
+    bodyGroup.add(fairyWingL, fairyWingR);
+
+    ascendedHalo = makeBlackMoonPhasesHalo(p);
+    ascendedHalo.position.set(0, 1.62, -0.34);
+    bodyGroup.add(ascendedHalo);
+
+    footFlameCrown = makeBlackMoonMandala();
+    root.add(footFlameCrown);
+  }
+
+  // Paralysis icon placeholder
+  const paralysisIcon = new THREE.Group();
+  paralysisIcon.position.set(0, 2.55, 0);
+  paralysisIcon.visible = false;
+  root.add(paralysisIcon);
+
+  root.userData.skinId = skin.id;
+  root.userData.ascendedVisual = Boolean(ascended);
+
+  return {
+    root,
+    bodyGroup,
+    weaponPivot,
+    offhandWeaponPivot,
+    leftLeg,
+    rightLeg,
+    auraRing,
+    shadowBlob,
+    ascendedHalo,
+    footFlameCrown,
+    capePivot,
+    capeLowerPivot,
+    capeWingL,
+    capeWingR,
+    runeOrbGroup: null,
+    runeOrbGroup2: null,
+    dualFuryAura: null,
+    fairyWingL,
+    fairyWingR,
+    paralysisIcon,
+    skinId: skin.id,
+  };
+}
+
+/**
+ * Builds Seleneira S1 Weapon ("Ballesta-Arpón de la Luna Negra" / `wskin_seleneira_eclipse`):
+ * Matches "WEAPON: BLACK MOON RAILBOW CROSSBOW" in `seleneira_prop_s1_1798472707964.jpg` 1-to-1!
+ * - Sculpted obsidian-indigo stock with golden butt-cap, ergonomic grip & twin rail channel
+ * - Sweeping double-curved obsidian bow limbs edged in lunar gold + sharp golden recurve tips
+ * - Taut glowing golden-lavender bowstring + glowing faceted amethyst core (`crystalFloat` with preserved `baseScale`)
+ * - Loaded glowing Amethyst-Gold Crescent Bolt ready on the upper rail!
+ */
+function buildSeleneiraBlackMoonCrossbowMesh(isEvolved = false) {
+  const g = new THREE.Group();
+  const sc = isEvolved ? 1.12 : 1.0;
+
+  const obsidian = 0x1d1636;
+  const obsidianLight = 0x33275c;
+  const gold = 0xf5c451;
+  const goldBright = 0xffe38f;
+  const goldDeep = 0xc9922b;
+  const amethyst = 0xc084fc;
+  const amethystBright = 0xf3e8ff;
+
+  const bodyParts = [
+    // 1) Sculpted Obsidian Crossbow Stock, Butt-Cap & Pistol Grip
+    { g: PRIM.box(), c: obsidian, p: [0, 0.02, -0.06], s: [0.16, 0.17, 0.44] },
+    { g: PRIM.box(), c: gold, p: [0, 0.01, -0.29], s: [0.18, 0.21, 0.08] },
+    { g: PRIM.box(), c: obsidianLight, p: [0, -0.14, -0.02], r: [0.26, 0, 0], s: [0.12, 0.26, 0.14] },
+    { g: PRIM.box(), c: goldDeep, p: [0, -0.26, -0.06], s: [0.14, 0.06, 0.16] },
+    // 2) Twin Astral Rail Barrel & Golden Side Trim Flanges
+    { g: PRIM.box(), c: obsidian, p: [0, 0.05, 0.46], s: [0.22, 0.16, 0.88] },
+    { g: PRIM.box(), c: gold, p: [-0.115, 0.09, 0.48], s: [0.05, 0.075, 0.86] },
+    { g: PRIM.box(), c: gold, p: [0.115, 0.09, 0.48], s: [0.05, 0.075, 0.86] },
+    { g: PRIM.box(), c: goldBright, p: [0, 0.05, 0.90], s: [0.28, 0.19, 0.12] },
+    // 3) Sweeping Double-Curved Recurve Crossbow Limbs (Obsidian + Thick Lunar-Gold Outer Trim!)
+    // Inner swept wing limbs
+    { g: PRIM.box(), c: obsidianLight, p: [-0.30, 0.05, 0.72], r: [0, 0.56, 0], s: [0.46, 0.11, 0.14] },
+    { g: PRIM.box(), c: gold, p: [-0.31, 0.06, 0.79], r: [0, 0.56, 0], s: [0.46, 0.068, 0.065] },
+    { g: PRIM.box(), c: obsidianLight, p: [0.30, 0.05, 0.72], r: [0, -0.56, 0], s: [0.46, 0.11, 0.14] },
+    { g: PRIM.box(), c: gold, p: [0.31, 0.06, 0.79], r: [0, -0.56, 0], s: [0.46, 0.068, 0.065] },
+    // Outer recurve sweeping bow tips (curving back toward user with golden points!)
+    { g: PRIM.box(), c: obsidian, p: [-0.56, 0.05, 0.48], r: [0, 1.02, 0], s: [0.38, 0.095, 0.12] },
+    { g: PRIM.box(), c: goldBright, p: [-0.59, 0.06, 0.51], r: [0, 1.02, 0], s: [0.38, 0.06, 0.055] },
+    { g: PRIM.cone(4), c: goldBright, p: [-0.66, 0.05, 0.28], r: [-Math.PI / 2, 0, 0.42], s: [0.09, 0.22, 0.09] },
+    { g: PRIM.box(), c: obsidian, p: [0.56, 0.05, 0.48], r: [0, -1.02, 0], s: [0.38, 0.095, 0.12] },
+    { g: PRIM.box(), c: goldBright, p: [0.59, 0.06, 0.51], r: [0, -1.02, 0], s: [0.38, 0.06, 0.055] },
+    { g: PRIM.cone(4), c: goldBright, p: [0.66, 0.05, 0.28], r: [-Math.PI / 2, 0, -0.42], s: [0.09, 0.22, 0.09] },
+    // Loaded Crescent Bolt Shaft & Golden Collar resting in rail channel
+    { g: PRIM.cyl(6), c: 0x2a1c4f, p: [0, 0.13, 0.62], r: [Math.PI / 2, 0, 0], s: [0.055, 0.86, 0.055] },
+    { g: PRIM.box(), c: goldBright, p: [0, 0.13, 0.98], s: [0.17, 0.065, 0.08] },
+  ];
+
+  if (isEvolved) {
+    // Lv.5 Evolved Crossbow: Secondary golden lunar stabilizer arcs framing the limb joints!
+    bodyParts.push(
+      { g: PRIM.cone(4), c: goldBright, p: [-0.36, 0.12, 0.86], r: [0, 0.4, 0.85], s: [0.08, 0.24, 0.07] },
+      { g: PRIM.cone(4), c: goldBright, p: [0.36, 0.12, 0.86], r: [0, -0.4, -0.85], s: [0.08, 0.24, 0.07] }
+    );
+  }
+  const bodyMesh = buildMergedParts(bodyParts, 0.028, true, 0x24164a, 0.08);
+  bodyMesh.scale.setScalar(sc);
+  g.add(bodyMesh);
+
+  // 4) Taut Glowing Golden-Lavender Astral Bowstring (Left & Right halves meeting cleanly at nock!)
+  const strMat = new THREE.MeshBasicMaterial({ color: goldBright });
+  const strL = new THREE.Mesh(PRIM.box(), strMat);
+  strL.position.set(-0.32 * sc, 0.08 * sc, 0.26 * sc);
+  strL.rotation.y = 0.06;
+  strL.scale.set(0.66 * sc, 0.028 * sc, 0.028 * sc);
+  strL.userData.noFlash = true;
+  const strR = new THREE.Mesh(PRIM.box(), strMat);
+  strR.position.set(0.32 * sc, 0.08 * sc, 0.26 * sc);
+  strR.rotation.y = -0.06;
+  strR.scale.set(0.66 * sc, 0.028 * sc, 0.028 * sc);
+  strR.userData.noFlash = true;
+  g.add(strL, strR);
+
+  // 5) Glowing Faceted Amethyst Core Gem seated in the upper receiver (`crystalFloat` with preserved `baseScale`!)
+  const crystalFloat = addOutline(
+    new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: amethyst })),
+    0.018,
+    INK_HEX
+  );
+  crystalFloat.position.set(0, 0.21 * sc, 0.34 * sc);
+  crystalFloat.scale.set(0.11 * sc, 0.11 * sc, 0.19 * sc);
+  crystalFloat.userData.baseY = 0.21 * sc;
+  crystalFloat.userData.baseScale = [0.11 * sc, 0.11 * sc, 0.19 * sc];
+  crystalFloat.userData.noFlash = true;
+  const crystalCore = new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: amethystBright }));
+  crystalCore.scale.set(0.55, 0.55, 0.65);
+  crystalCore.userData.noFlash = true;
+  crystalFloat.add(crystalCore);
+  g.add(crystalFloat);
+
+  // 6) Loaded Luminous Amethyst-White Crescent Bolt Spearhead extending cleanly past the rail tip (`muzzleCore`)!
+  const muzzleCore = addOutline(
+    new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: amethyst })),
+    0.022,
+    INK_HEX
+  );
+  muzzleCore.position.set(0, 0.13 * sc, 1.18 * sc);
+  muzzleCore.scale.set(0.16 * sc, 0.075 * sc, 0.32 * sc);
+  muzzleCore.userData.baseScale = [0.16 * sc, 0.075 * sc, 0.32 * sc];
+  muzzleCore.userData.noFlash = true;
+  const boltTipGlow = new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: amethystBright }));
+  boltTipGlow.scale.set(0.62, 0.72, 0.75);
+  boltTipGlow.userData.noFlash = true;
+  muzzleCore.add(boltTipGlow);
+  g.add(muzzleCore);
+
+  g.userData.crystalFloat = crystalFloat;
+  g.userData.muzzleCore = muzzleCore;
+  return g;
+}
+
 /**
  * Builds a bespoke Season I ("Eclipse del Olimpo") 3D God Model for `skinId`.
  * Returns null if `skinId` is unknown so caller can fall back cleanly to default god model.
@@ -2952,6 +3791,9 @@ export function createSkinGodModel(godId, ascended = false, skinId = null) {
   }
   if (skinId === 'aurelius_eclipse_imperial') {
     return buildAureliusImperialEmperorModel(Boolean(ascended), skin);
+  }
+  if (skinId === 'seleneira_eclipse') {
+    return buildSeleneiraBlackMoonModel(Boolean(ascended), skin);
   }
 
   const root = new THREE.Group();
@@ -3371,22 +4213,11 @@ export function createSkinWeaponMesh(weaponSkinId, isEvolved = false) {
   if (weaponSkinId === 'wskin_aurelius_eclipse_imperial') {
     return buildAureliusImperialRailBladeMesh(Boolean(isEvolved));
   }
+  if (weaponSkinId === 'wskin_seleneira_eclipse') {
+    return buildSeleneiraBlackMoonCrossbowMesh(Boolean(isEvolved));
+  }
   const g = new THREE.Group();
   const sc = isEvolved ? 1.12 : 1.0;
-
-  if (weaponSkinId === 'wskin_seleneira_eclipse') {
-    const parts = [
-      { g: PRIM.cyl(8), c: 0x1a1b3a, p: [0, 0, 0.46], r: [Math.PI / 2, 0, 0], s: [0.11, 1.48, 0.11] },
-      { g: PRIM.box(), c: 0xf5c451, p: [-0.24, 0, 1.18], r: [0, 0.45, 0], s: [0.34, 0.10, 0.12] },
-      { g: PRIM.box(), c: 0xf5c451, p: [0.24, 0, 1.18], r: [0, -0.45, 0], s: [0.34, 0.10, 0.12] },
-      { g: PRIM.octa(), c: 0x120d26, p: [0, 0, 1.32], s: [0.28, 0.28, 0.28] },
-      { g: PRIM.octa(), c: 0xffe07c, p: [0, 0, 1.52], s: [0.16, 0.16, 0.20] },
-    ];
-    const m = buildMergedParts(parts, 0.036, true, 0x818cf8, 0.22);
-    m.scale.setScalar(sc);
-    g.add(m);
-    return g;
-  }
 
   if (weaponSkinId === 'wskin_nyxario_eclipse') {
     const parts = [

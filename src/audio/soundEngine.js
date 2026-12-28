@@ -358,6 +358,46 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Seleneira "Sacerdotisa de la Luna Negra" (Concept S1) Crossbow SFX:
+   * Resonant astral railbow string release + crystalline crescent lunar chime + soft starlight whistle.
+   */
+  playBlackMoonBolt(ascended = false) {
+    const pitch = ascended ? 1.09 : 1.0;
+    // Taut astral railbow string twang (580 -> 240 Hz triangle matching Lote 2 SFX studio!)
+    this._playTone(580 * pitch, 240, 0.15, 'triangle', 0.24);
+    this._playNoise(0.09, 2800, 'bandpass', 0.16);
+    // Luminous crystalline crescent chime (1175 -> 1504 Hz sine!)
+    this._playTone(1175 * pitch, 1504 * pitch, 0.12, 'sine', 0.16, 0.008);
+    if (ascended) {
+      this._playTone(1760, 2349, 0.13, 'sine', 0.11, 0.018);
+    }
+  }
+
+  /**
+   * Seleneira "Sacerdotisa de la Luna Negra" (Concept S1) Haz de la Luna Negra (Black Moon Beam) SFX:
+   * Ethereal lunar choir chord + sweeping piercing astral laser resonance + deep eclipse sub-pulse.
+   */
+  playBlackMoonBeam(ascended = false) {
+    // Deep eclipse sub-pulse + cosmic air-shear sweep
+    this._playTone(110, 55, 0.52, 'sawtooth', 0.24);
+    this._playNoise(0.42, 1650, 'bandpass', 0.26);
+    // Ethereal Black Moon harmonic chord (A3=220Hz root, E4, A4, E5 — matching Lote 2 SFX studio!)
+    const r = 220;
+    this._playTone(r * 0.85, r * 1.12, 0.28, 'sawtooth', 0.18, 0.0);
+    this._playTone(r * 1.12, r * 0.94, 0.56, 'triangle', 0.16, 0.14);
+    this._playTone(r * 1.5, r * 1.68, 0.54, 'triangle', 0.15, 0.04);
+    this._playTone(r * 2.0, r * 2.24, 0.52, 'sine', 0.14, 0.08);
+    this._playTone(r * 3.0, r * 3.12, 0.48, 'sine', 0.12, 0.12);
+    if (ascended) {
+      // Shimmering 7-phase lunar crown overtone sparkle
+      const shimmer = [1318.5, 1760.0, 2093.0, 2637.0];
+      for (let i = 0; i < shimmer.length; i++) {
+        this._playTone(shimmer[i], shimmer[i] * 1.03, 0.22, 'sine', 0.09, 0.03 * i);
+      }
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);
