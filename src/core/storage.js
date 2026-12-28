@@ -785,9 +785,9 @@ export class SaveManager {
         this.data.unlockedWeaponSkins.wskin_aurelius_eclipse_solar = true;
       } else if (pid.startsWith('aog_skin_')) {
         const sid = pid.replace('aog_skin_', '');
-        const sDef = SKINS_DATA[sid];
+        const sDef = SKINS_DATA[sid] || Object.values(SKINS_DATA).find((s) => s.sku === pid);
         if (sDef) {
-          this.data.unlockedSkins[sid] = true;
+          this.data.unlockedSkins[sDef.id] = true;
           if (sDef.weaponSkinId) this.data.unlockedWeaponSkins[sDef.weaponSkinId] = true;
         }
       }

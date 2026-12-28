@@ -561,8 +561,9 @@ export class StoreService {
               }
             } else if (sku.startsWith('aog_skin_')) {
               const sid = sku.replace('aog_skin_', '');
-              if (SKINS_DATA[sid] && !this.save.isSkinUnlocked(sid)) {
-                this.save.unlockSkin(sid);
+              const sDef = SKINS_DATA[sid] || Object.values(SKINS_DATA).find((s) => s.sku === sku);
+              if (sDef && !this.save.isSkinUnlocked(sDef.id)) {
+                this.save.unlockSkin(sDef.id);
                 this.save.grantEntitlement(null, sku, `rc_restore_${sku}`);
                 restoredItems++;
               }
@@ -595,8 +596,9 @@ export class StoreService {
         restoredItems++;
       } else if (prodId.startsWith('aog_skin_')) {
         const sid = prodId.replace('aog_skin_', '');
-        if (SKINS_DATA[sid] && !this.save.isSkinUnlocked(sid)) {
-          this.save.unlockSkin(sid);
+        const sDef = SKINS_DATA[sid] || Object.values(SKINS_DATA).find((s) => s.sku === prodId);
+        if (sDef && !this.save.isSkinUnlocked(sDef.id)) {
+          this.save.unlockSkin(sDef.id);
           restoredItems++;
         }
       }
