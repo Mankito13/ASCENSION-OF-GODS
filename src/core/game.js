@@ -4917,6 +4917,12 @@ export class GameEngine {
           }
           return;
         }
+        if (hit.kind === 'station' && hit.id === 'ambrosia_test') {
+          if (this.save.isShootingGalleryUnlocked()) {
+            this.enterAmbrosiaChamber({ testMode: true });
+          }
+          return;
+        }
         if (hit.kind === 'god') {
           const hitId = hit.id;
           if (this.lobbyInspectedGodId === hitId && this.save.isGodUnlocked(hitId)) {
@@ -5787,6 +5793,16 @@ export class GameEngine {
             ? '🎓 Pantheon Tutorial — Practice Mechanics (8 Rooms)'
             : '🎓 Tutorial del Panteón — Practicar Mecánicas (8 Salas)',
         },
+        // TEMP AMBROSIA TEST PORTAL
+        {
+          type: 'lobby_ambrosia_test_portal',
+          x: this.lobby.ambrosiaTestPortalPos.x,
+          z: this.lobby.ambrosiaTestPortalPos.z,
+          r: 2.35,
+          label: en
+            ? '✦ Ambrosia Chamber — Secret Corridor (TEST PORTAL)'
+            : '✦ Cámara de Ambrosía — Sala Secreta (PORTAL DE PRUEBA)',
+        },
         {
           type: 'lobby_merchant',
           x: this.lobby.merchantPos.x,
@@ -6093,6 +6109,10 @@ export class GameEngine {
       this._triggerLobbyPortalTransition(RUN_MODES.CAMPAIGN);
     } else if (inter.type === 'lobby_tutorial_portal') {
       this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
+    } else if (inter.type === 'lobby_ambrosia_test_portal') {
+      // TEMP AMBROSIA TEST PORTAL
+      this.sound.playUiClick();
+      this.enterAmbrosiaChamber({ testMode: true });
     } else if (inter.type === 'lobby_locked_gallery') {
       this.sound.playTrapWarning();
       this.showAnnouncement(
@@ -6205,6 +6225,17 @@ export class GameEngine {
       dist2D(this.player.x, this.player.z, this.lobby.tutorialPortalPos.x, this.lobby.tutorialPortalPos.z) < 1.25
     ) {
       this._triggerTutorialPortalTransition(this.lobby.tutorialPortalPos);
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    // TEMP AMBROSIA TEST PORTAL: Walking straight into the violet Ambrosia test portal enters the real secret corridor!
+    if (
+      this.save.isShootingGalleryUnlocked() &&
+      this.lobby.ambrosiaTestPortalPos &&
+      dist2D(this.player.x, this.player.z, this.lobby.ambrosiaTestPortalPos.x, this.lobby.ambrosiaTestPortalPos.z) < 1.25
+    ) {
+      this.enterAmbrosiaChamber({ testMode: true });
       this.input.consumeFrameFlags();
       return;
     }
@@ -6460,6 +6491,7 @@ export class GameEngine {
     const inCinematic = Boolean(chamber.cinematic);
 
     if (!inCinematic && !chamber.gemCollected) {
+      this.input.update(dt, p);
       const move = { x: 0, z: 0 };
       this.input.getMoveVector(move);
       const speed = 7.4;
@@ -6488,18 +6520,34 @@ export class GameEngine {
           this.sound.playUpgrade?.();
           chamber.startPickupCinematic(p, {
             onAward: () => {
-              this.save.addAmbrosiaFragments(1);
-              this.earnedAmbrosiaInRun = (this.earnedAmbrosiaInRun || 0) + 1;
+              if (!this.ambrosiaChamberTestMode) {
+                this.save.addAmbrosiaFragments(1);
+                this.earnedAmbrosiaInRun = (this.earnedAmbrosiaInRun || 0) + 1;
+              }
               this.sound.playVictory?.();
               this.triggerAbilityFlash();
               this.addShake(0.65);
               this.showAnnouncement(
-                en
+                this.ambrosiaChamberTestMode
+                  ? en
+                    ? '✦ TEST COMPLETE · AMBROSIA CHAMBER (TEST MODE) ✦'
+                    : '✦ ¡PRUEBA COMPLETADA · CÁMARA DE AMBROSÍA (MODO PRUEBA)! ✦'
+                  : en
                   ? '✦ +1 FRAGMENT OF AMBROSIA OBTAINED! ✦'
                   : '✦ ¡+1 FRAGMENTO DE AMBROSÍA OBTENIDO! ✦',
                 3.6
               );
-              this.spawnFloatingText(p.x, 2.8, p.z, '✦ +1 AMBROSÍA', 'crit');
+              this.spawnFloatingText(
+                p.x,
+                2.8,
+                p.z,
+                this.ambrosiaChamberTestMode
+                  ? en
+                    ? '✦ AMBROSIA (TEST)'
+                    : '✦ AMBROSÍA (PRUEBA)'
+                  : '✦ +1 AMBROSÍA',
+                'crit'
+              );
             },
             onComplete: () => {
               this.hud.hideInteractPrompt();
