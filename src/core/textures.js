@@ -645,6 +645,134 @@ export function getImperialMandalaTexture(intense = false) {
 }
 
 /**
+ * Generates Aurelius P1 ("Soberano de Porcelana y Rubí") Crimson Corona Mandala ground seal:
+ * Luminous rose-gold & molten ruby ornate royal filigree compass ring with 8 radiant lotus-diamond arcs
+ * and crystalline ruby vertices matching the Ascended P1 rear-view VFX seal!
+ */
+export function getPorcelainRubyMandalaTexture(intense = false) {
+  const key = `p1_porcelain_ruby_mandala_${intense ? 'fury' : 'idle'}_v1`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Radiant translucent crimson-ruby & rose-gold floor glow (crisp on every biome floor!)
+  const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 120);
+  bg.addColorStop(0, intense ? 'rgba(255, 74, 104, 0.36)' : 'rgba(196, 30, 58, 0.24)');
+  bg.addColorStop(0.55, intense ? 'rgba(255, 56, 85, 0.44)' : 'rgba(220, 42, 74, 0.30)');
+  bg.addColorStop(0.84, intense ? 'rgba(255, 214, 138, 0.48)' : 'rgba(246, 200, 118, 0.28)');
+  bg.addColorStop(1, 'rgba(255, 214, 138, 0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Outer rose-gold rim with dark imperial ink contrast outline
+  ctx.strokeStyle = '#241118';
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = intense ? '#fff0c4' : '#f7cf78';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner luminous ruby ring
+  ctx.strokeStyle = '#ff4d6d';
+  ctx.lineWidth = 3.0;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 92, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 3) 8 Ornate Porcelain-Gold & Ruby Filigree Petals + Compass Star
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+    const isOuter = i % 2 === 0;
+    const r = isOuter ? (i % 4 === 0 ? 120 : 108) : 68;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = intense ? 'rgba(255, 82, 112, 0.36)' : 'rgba(205, 36, 68, 0.24)';
+  ctx.fill();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#ffdf94';
+  ctx.stroke();
+  ctx.restore();
+
+  // 4) Inner golden floral filigree ring + porcelain ivory rune circle
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const aNext = ((i + 1) / 8) * Math.PI * 2;
+    const midA = (a + aNext) * 0.5;
+    const x1 = cx + Math.cos(a) * 62;
+    const y1 = cy + Math.sin(a) * 62;
+    const cxCtrl = cx + Math.cos(midA) * 86;
+    const cyCtrl = cy + Math.sin(midA) * 86;
+    const x2 = cx + Math.cos(aNext) * 62;
+    const y2 = cy + Math.sin(aNext) * 62;
+    if (i === 0) ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cxCtrl, cyCtrl, x2, y2);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#fff3d6';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+  ctx.lineWidth = 3.0;
+  ctx.setLineDash([10, 7]);
+  ctx.strokeStyle = '#ff9cb0';
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 5) 8 Faceted Ruby-Porcelain Diamond Jewels around the crown ring
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 100, cy + Math.sin(a) * 100);
+    ctx.rotate(a);
+    ctx.fillStyle = '#fff0c4';
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(0, 5.5);
+    ctx.lineTo(-9, 0);
+    ctx.lineTo(0, -5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ff3b58';
+    ctx.beginPath();
+    ctx.moveTo(5.2, 0);
+    ctx.lineTo(0, 3.2);
+    ctx.lineTo(-5.2, 0);
+    ctx.lineTo(0, -3.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

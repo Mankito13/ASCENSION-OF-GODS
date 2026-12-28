@@ -30,7 +30,7 @@ export const STORE_BATTLE_PASS_PRODUCT = {
   priceDisplay: BATTLE_PASS_SEASON.directPriceDisplay, // $4.49 USD (cheaper than 200 pack at $4.99!)
   priceCents: BATTLE_PASS_SEASON.directPriceCents,
   description:
-    'Desbloquea al instante a Aurelius · Heraldo del Crepúsculo (Niv. 1), recupera hasta 250 ✦ + 25,000 ◈ y consigue a Aurelius · Emperador del Eclipse Imperial (Prestigio) al Niv. 30.',
+    'Desbloquea al instante a Aurelius · Heraldo del Crepúsculo (Niv. 1), recupera hasta 250 ✦ + 25,000 ◈ y consigue a Aurelius · Soberano de Porcelana y Rubí (Prestigio) al Niv. 30.',
   reward: { battlePassPremium: true },
 };
 
@@ -224,8 +224,8 @@ export function getSkinDirectProduct(skinId) {
     skinId: skin.id,
     godId: skin.godId,
     costFragments: skin.costFragments || 200,
-    badge: 'ECLIPSE T1',
-    icon: '🌑',
+    badge: skin.rarity === 'epic' ? 'ECLIPSE T1 · ÉPICA' : 'ECLIPSE T1',
+    icon: skin.rarity === 'epic' ? '⚔️' : '🌑',
     name: `${god?.name || skin.godId} · ${skin.name}`,
     priceDisplay: skin.priceDisplay || '$4.99 USD',
     priceCents: skin.priceCents || 499,

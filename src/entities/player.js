@@ -2606,33 +2606,44 @@ export class Player {
       const burstMain = skinVfx ? skinVfx.primary : 0xffe066;
       const burstSub = skinVfx ? skinVfx.secondary : 0x62b4ff;
       const isTwilightA3 = this.skinId === 'aurelius_eclipse_solar';
-      const isImperialP3 = this.skinId === 'aurelius_eclipse_astral';
+      const isPorcelainP1 = this.skinId === 'aurelius_eclipse_astral';
+      const isImperialP3 = this.skinId === 'aurelius_eclipse_imperial';
+      const isPrestigeFury = isPorcelainP1 || isImperialP3;
       game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.8 : 2.9, burstMain, 0.40);
-      game.combat.spawnShockwave(this.x, this.z, isImperialP3 ? 2.85 : isTwilightA3 ? 2.6 : 2.0, burstSub, 0.32);
-      if (isImperialP3) {
+      game.combat.spawnShockwave(this.x, this.z, isPrestigeFury ? 2.85 : isTwilightA3 ? 2.6 : 2.0, burstSub, 0.32);
+      if (isPorcelainP1) {
+        game.combat.spawnShockwave(this.x, this.z, 1.80, 0xffe596, 0.26);
+        game.combat.spawnShockwave(this.x, this.z, 4.45, 0xff4d6d, 0.44);
+      } else if (isImperialP3) {
         game.combat.spawnShockwave(this.x, this.z, 1.75, 0xffe8a3, 0.26);
         game.combat.spawnShockwave(this.x, this.z, 4.35, 0xb5243b, 0.44);
       } else if (isTwilightA3) {
         game.combat.spawnShockwave(this.x, this.z, 1.45, 0xffe37d, 0.24);
       }
-      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isImperialP3 ? 20 : isTwilightA3 ? 16 : 12, 5.6, 1.1);
+      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isPrestigeFury ? 20 : isTwilightA3 ? 16 : 12, 5.6, 1.1);
       game.combat.spawnParticles(
         this.x,
         1.18,
         this.z,
         skinVfx ? burstSub : this.ascended ? 0xffe57f : 0x62b4ff,
-        isImperialP3 ? 26 : isTwilightA3 ? 22 : 18,
+        isPrestigeFury ? 26 : isTwilightA3 ? 22 : 18,
         6.8,
         1.18
       );
-      if (isImperialP3) {
+      if (isPorcelainP1) {
+        game.combat.spawnParticles(this.x, 1.38, this.z, 0xffe8ee, 16, 7.4, 1.05);
+      } else if (isImperialP3) {
         game.combat.spawnParticles(this.x, 1.35, this.z, 0xffe8a3, 14, 7.2, 1.0);
       }
       game.spawnFloatingText(
         this.x,
         2.35,
         this.z,
-        isImperialP3
+        isPorcelainP1
+          ? this.ascended
+            ? '⚔️💎 ¡FURIA DE LA CORONA CARMESÍ SUPREMA!'
+            : '⚔️💎 ¡FURIA DE LA CORONA CARMESÍ!'
+          : isImperialP3
           ? this.ascended
             ? '⚔️👑 ¡FURIA DEL TRONO IMPERIAL SUPREMA!'
             : '⚔️👑 ¡FURIA DEL TRONO IMPERIAL!'
@@ -2645,7 +2656,9 @@ export class Player {
           : '⚔️ ¡FURIA DUAL!',
         'crit'
       );
-      if (isImperialP3) {
+      if (isPorcelainP1) {
+        game.sound.playPorcelainRubyFury?.(this.ascended);
+      } else if (isImperialP3) {
         game.sound.playImperialFury?.(this.ascended);
       } else if (isTwilightA3) {
         game.sound.playTwilightFury?.(this.ascended);
@@ -2877,13 +2890,20 @@ export class Player {
       this.model.weaponPivot.rotation.y = 0;
     }
 
-    // Weapon skin muzzle crystal & plasma beam discharge flare (Aurelius Espadón-Cañón Llamarada Solar!)
+    // Weapon skin muzzle crystal & plasma beam discharge flare (preserves initial non-uniform baseScale on all skins!)
     if (this.weaponMesh?.userData?.muzzleCore) {
-      const fireBoost = this.attackAnimTimer > 0 ? 1.0 + (this.attackAnimTimer / 0.18) * 1.15 : 1.0;
-      const idlePulse = 1.0 + Math.sin(this.animTime * (dualActiveNow ? 14.0 : 5.5)) * (dualActiveNow ? 0.20 : 0.10);
-      this.weaponMesh.userData.muzzleCore.scale.setScalar(fireBoost * idlePulse);
-      if (this.weaponMesh.userData.plasmaCore) {
-        this.weaponMesh.userData.plasmaCore.scale.set(fireBoost > 1.05 ? 1.38 : 1.0, 1.0, 1.0);
+      const fireBoost = this.attackAnimTimer > 0 ? 1.0 + (this.attackAnimTimer / 0.18) * 0.85 : 1.0;
+      const idlePulse = 1.0 + Math.sin(this.animTime * (dualActiveNow ? 14.0 : 5.5)) * (dualActiveNow ? 0.16 : 0.08);
+      const mc = this.weaponMesh.userData.muzzleCore;
+      if (!mc.userData.baseScale) mc.userData.baseScale = [mc.scale.x, mc.scale.y, mc.scale.z];
+      const [mx, my, mz] = mc.userData.baseScale;
+      const mMult = fireBoost * idlePulse;
+      mc.scale.set(mx * mMult, my * mMult, mz * mMult);
+      const pc = this.weaponMesh.userData.plasmaCore;
+      if (pc) {
+        if (!pc.userData.baseScale) pc.userData.baseScale = [pc.scale.x, pc.scale.y, pc.scale.z];
+        const [px, py, pz] = pc.userData.baseScale;
+        pc.scale.set(px * (fireBoost > 1.05 ? 1.32 : 1.0), py, pz);
       }
     }
 

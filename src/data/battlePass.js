@@ -134,8 +134,8 @@ function buildBattlePassLevels() {
         icon: '👑',
         rarity: 'mythic',
         qtyLabel: 'PRESTIGIO',
-        label: 'Aurelius · Emperador del Eclipse Imperial',
-        labelEn: 'Aurelius · Emperor of the Imperial Eclipse',
+        label: 'Aurelius · Soberano de Porcelana y Rubí',
+        labelEn: 'Aurelius · Sovereign of Porcelain & Ruby',
       };
     } else if (PAID_FRAGMENTS_BY_LV[lv]) {
       const amt = PAID_FRAGMENTS_BY_LV[lv];

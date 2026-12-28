@@ -764,7 +764,7 @@ export class SeasonOneUIController {
           </div>
           <h4>${locText(sk2, 'name')}</h4>
           <p>${locText(sk2, 'subtitle')} · ${locText(sk2, 'vfxNote')}</p>
-          <span class="bp-sc-note">${en ? 'Onyx, Imperial Gold & Crimson Prestige · Base & Ascended + Rail-Blade!' : 'Prestigio Ónix, Oro Imperial y Carmesí · Formas Base y Ascendida + Hoja-Riel!'}</span>
+          <span class="bp-sc-note">${en ? 'Porcelain, Imperial Gold & Ruby Prestige · Base & Ascended + Crimson Corona!' : 'Prestigio Porcelana, Oro Imperial y Rubí · Base y Ascendida + Corona Carmesí!'}</span>
         </div>
       </div>
     `;
@@ -1138,7 +1138,13 @@ export class SeasonOneUIController {
 
       const card = document.createElement('div');
       card.className = `store-product-card store-skin-card ${owned ? 'owned' : ''} ${isBP ? 'bp-exclusive' : ''}`;
-      const ribbonCls = isBP ? (sk.bpLevel === 30 ? 'ribbon-crimson' : 'ribbon-gold') : 'ribbon-purple';
+      const ribbonCls = isBP
+        ? sk.bpLevel === 30
+          ? 'ribbon-crimson'
+          : 'ribbon-gold'
+        : sk.rarity === 'epic'
+        ? 'ribbon-gold'
+        : 'ribbon-purple';
       const ribbonTxt = isBP
         ? sk.bpLevel === 30
           ? en
@@ -1147,6 +1153,10 @@ export class SeasonOneUIController {
           : en
           ? '👑 BATTLE PASS LV.1'
           : '👑 EXCLUSIVA PASE NIV. 1'
+        : sk.rarity === 'epic'
+        ? en
+          ? '⚔️ SEASON I · EPIC'
+          : '⚔️ TEMPORADA I · ÉPICA'
         : en
         ? '🌑 SEASON I · ECLIPSE'
         : '🌑 TEMPORADA I · ECLIPSE';

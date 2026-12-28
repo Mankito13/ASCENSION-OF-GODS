@@ -316,6 +316,48 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Aurelius "Soberano de Porcelana y Rubí" (P1 Prestige Lv.30) Weapon SFX:
+   * Crisp porcelain-crystal diamond lance chime + warm golden sword-blaster impulse.
+   */
+  playPorcelainRubyShot(ascended = false) {
+    const pitch = ascended ? 1.07 : 1.0;
+    // Crisp golden blaster snap
+    this._playTone(280 * pitch, 92, 0.13, 'triangle', 0.22);
+    this._playNoise(0.08, 3100, 'highpass', 0.18);
+    // Crystalline porcelain-ruby glass harmonic chime
+    this._playTone(1318.5 * pitch, 987.8, 0.14, 'sine', 0.18, 0.008);
+    this._playTone(1975.5 * pitch, 1480.0, 0.12, 'triangle', 0.14, 0.018);
+    if (ascended) {
+      this._playTone(2637.0, 1975.5, 0.13, 'sine', 0.12, 0.024);
+    }
+  }
+
+  /**
+   * Aurelius "Soberano de Porcelana y Rubí" (P1 Prestige Lv.30) Furia de la Corona Carmesí SFX:
+   * Radiant porcelain-bell & crystalline ruby-wing arpeggio + grand royal D-major fanfare chord.
+   */
+  playPorcelainRubyFury(ascended = false) {
+    // Velvet ruby shockwave surge
+    this._playTone(146.8, 48, 0.44, 'sawtooth', 0.24);
+    this._playNoise(0.30, 1450, 'bandpass', 0.24);
+    // Shimmering crystalline ruby wings fanning open (ascending glass-harp arpeggio)
+    const crystalNotes = [1174.7, 1480.0, 1760.0, 2349.3, 2960.0];
+    for (let i = 0; i < crystalNotes.length; i++) {
+      this._playTone(crystalNotes[i], crystalNotes[i] * 1.02, 0.18, 'sine', 0.12, 0.022 * i);
+    }
+    // Sovereign D3 - A3 - D4 - F#4 royal porcelain chord
+    const root = 146.83;
+    this._playTone(root, root * 1.004, 0.54, 'triangle', 0.22, 0.03);
+    this._playTone(root * 1.5, root * 1.504, 0.50, 'triangle', 0.18, 0.07);
+    this._playTone(root * 2.0, root * 2.006, 0.46, 'sine', 0.16, 0.12);
+    this._playTone(root * 2.52, root * 2.53, 0.42, 'sine', 0.14, 0.16);
+    if (ascended) {
+      this._playTone(root * 3.0, root * 3.01, 0.40, 'sine', 0.13, 0.20);
+      this._playTone(root * 4.0, root * 4.01, 0.36, 'sine', 0.10, 0.24);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);

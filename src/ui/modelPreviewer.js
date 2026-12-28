@@ -104,11 +104,11 @@ export function getGodPortraitUrl(godId, { ascended = false, skinId = null, weap
     }
 
     // Center camera nicely on hero silhouette (including crowns/halos/wings/floating blades)
-    const isImperialAsc = ascended && skinId === 'aurelius_eclipse_astral';
-    const camY = isImperialAsc ? 2.34 : ascended ? 2.15 : 1.95;
-    const camZ = isImperialAsc ? 6.55 : ascended ? 5.65 : 5.15;
+    const isGrandAsc = ascended && (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial');
+    const camY = isGrandAsc ? 2.34 : ascended ? 2.15 : 1.95;
+    const camZ = isGrandAsc ? 6.65 : ascended ? 5.65 : 5.15;
     _offscreenCam.position.set(0, camY, camZ);
-    _offscreenCam.lookAt(0, isImperialAsc ? 1.38 : ascended ? 1.28 : 1.16, 0);
+    _offscreenCam.lookAt(0, isGrandAsc ? 1.38 : ascended ? 1.28 : 1.16, 0);
 
     _offscreenRenderer.setClearColor(0x000000, 0);
     _offscreenRenderer.clear();
@@ -285,9 +285,9 @@ export class Model3DTurntableViewer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const isImperialAsc = ascended && skinId === 'aurelius_eclipse_astral';
-    this.camera.position.set(0, isImperialAsc ? 2.48 : ascended ? 2.25 : 2.02, isImperialAsc ? 7.35 : ascended ? 6.55 : 5.85);
-    this.camera.lookAt(0, isImperialAsc ? 1.24 : ascended ? 1.06 : 0.96, 0);
+    const isGrandAsc = ascended && (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial');
+    this.camera.position.set(0, isGrandAsc ? 2.48 : ascended ? 2.25 : 2.02, isGrandAsc ? 7.45 : ascended ? 6.55 : 5.85);
+    this.camera.lookAt(0, isGrandAsc ? 1.24 : ascended ? 1.06 : 0.96, 0);
 
     this.active = true;
     this._lastTs = performance.now();
