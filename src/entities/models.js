@@ -2862,15 +2862,28 @@ export function createShadowCloneModel(weapon, ascended = false, skinId = null, 
 
   // Convert Nyxario body & copied weapon into unmistakable luminous translucent shadow form (using shared spectral mat!)
   const spectralMat = getSpectralCloneMat(ascended, skinId);
+  const tintHex = skinVfx ? skinVfx.primary : ascended ? 0xffe27a : 0x52ffd8;
+  const emissiveHex = skinVfx ? skinVfx.secondary : ascended ? 0xffc83b : 0x2ce8c2;
+  const tintCol = new THREE.Color(tintHex);
   model.bodyGroup.traverse((child) => {
     if (!child.isMesh) return;
-    if (child.userData.isOutline) {
+    if (child.userData.isOutline || child.material?.userData?.isOutline) {
       child.material = getOutlineMaterial(0.04, outlineHex);
       return;
     }
     if (child.userData.noFlash || child.material === EYE_MAT || child.material === BORE_MAT) return;
     if (child.material && child.material.vertexColors) {
       child.material = spectralMat;
+    } else if (child.material && child.material.color) {
+      const m = child.material.clone();
+      m.color.lerp(tintCol, ascended ? 0.36 : 0.44);
+      if (m.emissive) {
+        m.emissive.setHex(emissiveHex);
+        m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, ascended ? 0.42 : 0.36);
+      }
+      m.transparent = true;
+      m.opacity = Math.min(m.opacity ?? 1, ascended ? 0.86 : 0.80);
+      child.material = m;
     }
   });
 

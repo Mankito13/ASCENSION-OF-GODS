@@ -2461,8 +2461,35 @@ export class PantheonLobby {
     }
 
     // Companion props in the Hall only materialize once their master God has been awakened!
+    const nyxVisible = keepStatueGodId !== 'nyxario' && save.isGodUnlocked('nyxario');
+    const nyxProg = save.getGodProgress('nyxario');
+    const nyxSkinId = save.getEquippedSkinId ? save.getEquippedSkinId('nyxario') : null;
+    const nyxVisualAsc = save.getEffectiveVisualAscended
+      ? save.getEffectiveVisualAscended('nyxario')
+      : Boolean(nyxProg.ascended);
+    const nyxWDef = getStarterWeapon('nyxario', nyxProg.weaponUpgraded);
+    const nyxWSkinId = save.getEquippedWeaponSkinId ? save.getEquippedWeaponSkinId(nyxWDef.id) : null;
+    const nyxCloneKey = `${nyxProg.weaponUpgraded ? 1 : 0}_${nyxVisualAsc ? 1 : 0}_${nyxSkinId || 'base'}_${nyxWSkinId || 'base'}`;
+
+    if (this._nyxCloneStateKey !== nyxCloneKey) {
+      if (this.nyxClone?.root) {
+        this.group.remove(this.nyxClone.root);
+        this._disposeGroup(this.nyxClone.root);
+      }
+      const nextClone = createShadowCloneModel(nyxWDef, nyxVisualAsc, nyxSkinId, nyxWSkinId);
+      nextClone.root.position.set(-5.35, 0.04, 4.95);
+      nextClone.root.rotation.y = 0.55;
+      nextClone.root.scale.setScalar(0.84);
+      if (nextClone.hpBg) nextClone.hpBg.visible = false;
+      nextClone.root.traverse((obj) => {
+        if (obj.isMesh) obj.castShadow = false;
+      });
+      this.group.add(nextClone.root);
+      this.nyxClone = nextClone;
+      this._nyxCloneStateKey = nyxCloneKey;
+    }
     if (this.nyxClone?.root) {
-      this.nyxClone.root.visible = keepStatueGodId !== 'nyxario' && save.isGodUnlocked('nyxario');
+      this.nyxClone.root.visible = nyxVisible;
     }
     if (this.hefaestionPropTurret?.root) {
       this.hefaestionPropTurret.root.visible = keepStatueGodId !== 'hefaestion' && save.isGodUnlocked('hefaestion');
@@ -3342,6 +3369,7 @@ export class PantheonLobby {
     obj.traverse((child) => {
       if (child.isMesh || child.isSprite) {
         if (child.material && !Array.isArray(child.material)) {
+          if (child.material.userData?.shared) return;
           if (child.material.map && child.isSprite) child.material.map.dispose?.();
           child.material.dispose?.();
         }

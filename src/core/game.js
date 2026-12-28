@@ -468,21 +468,50 @@ export class GameEngine {
     };
   }
 
-  refreshActivePlayerCosmetics(godId = null) {
+  refreshActivePlayerCosmetics(godId = null, { syncCloud = true } = {}) {
     const activeGod = godId || this.player?.godId || this.save.data.selectedGod;
     const activeRoaming = this.lobbyPhase === 'roaming' ? this.player?.godId : null;
     if (this.lobby) {
       this.lobby.syncAllGods(this.save, activeRoaming);
     }
-    if (this.player && this.player.godId === activeGod && (this.lobbyPhase === 'roaming' || this.state === GAME_STATES.PLAYING)) {
-      const prog = this.save.getGodProgress(activeGod);
-      const isTrial = this.lobbyTrialGodId === activeGod || this.activeRunIsTrial;
+    const shouldRebuildPlayer =
+      Boolean(this.player && this.player.godId) &&
+      (!godId || this.player.godId === godId) &&
+      (this.lobbyPhase === 'roaming' ||
+        this.state === GAME_STATES.PLAYING ||
+        this.state === GAME_STATES.PAUSED ||
+        this.state === GAME_STATES.LOBBY_MODAL ||
+        this.state === GAME_STATES.LOBBY);
+    if (shouldRebuildPlayer && this.player.model) {
+      const pGod = this.player.godId;
+      const prog = this.save.getGodProgress(pGod);
+      const isTrial = this.lobbyTrialGodId === pGod || this.activeRunIsTrial;
+      const inRun = this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED;
       this.player.rebuildForProgress(
         isTrial ? 1 : prog.level,
         isTrial ? false : prog.weaponUpgraded,
         isTrial ? false : prog.ascended,
-        this._getPlayerCosmetics(activeGod, isTrial)
+        this._getPlayerCosmetics(pGod, isTrial),
+        { preserveVitals: inRun }
       );
+      if (this.lobbyPhase === 'roaming' && this.player.group) {
+        this.player.group.visible = true;
+      }
+      if (this.hud && (inRun || this.lobbyPhase === 'roaming')) {
+        this.hud.update(
+          0,
+          this.player,
+          inRun ? this.dungeon : this.lobby,
+          [],
+          null,
+          null,
+          this.getCombatSettings().label,
+          0,
+          0,
+          0,
+          null
+        );
+      }
     }
     if (this.state === GAME_STATES.TITLE || this.state === GAME_STATES.SANCTUARY) {
       const shownId = this.sanctuary?.currentGodId || activeGod;
@@ -497,6 +526,12 @@ export class GameEngine {
         cos.skinId,
         cos.weaponSkinResolver(starterW.id)
       );
+    }
+    if (this.lobbyInspectedGodId && (!godId || this.lobbyInspectedGodId === godId)) {
+      this.screens?.seasonUI?.renderSteleSkinsTab?.(this.lobbyInspectedGodId);
+    }
+    if (syncCloud && this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
+      this.cloud.syncNow({ silent: true }).catch(() => {});
     }
   }
 
@@ -762,6 +797,16 @@ export class GameEngine {
     // Strictly non-skippable during 2.2s DYLTEC Games studio intro or active Portal Transitions
     if (this.brandIntro?.active || this.portalTransition) return true;
 
+    const rewardClaimEl = document.getElementById('modal-reward-claim');
+    if (rewardClaimEl && !rewardClaimEl.classList.contains('hidden')) {
+      this.screens?.seasonUI?.closeRewardClaimModal?.();
+      return true;
+    }
+    const wskinPromptEl = document.getElementById('modal-weapon-skin-prompt');
+    if (wskinPromptEl && !wskinPromptEl.classList.contains('hidden')) {
+      this.screens?.seasonUI?.closeWeaponSkinPrompt?.();
+      return true;
+    }
     const preview3dEl = document.getElementById('modal-3d-preview');
     if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
       this.screens?.close3DPreviewModal?.();
@@ -1949,9 +1994,8 @@ export class GameEngine {
       this.screens.seasonUI?.renderBattlePassModal?.();
     }
     this.screens.syncStoreBadge();
+    this.refreshActivePlayerCosmetics?.(res.product?.godId || null, { syncCloud: false });
     if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
-      const roamId = this.lobbyPhase === 'roaming' ? this.player.godId : null;
-      this.lobby.syncAllGods(this.save, roamId);
       this.lobby.syncPrayerStatue(this.save);
       this.screens.renderLobby();
     }
@@ -3821,9 +3865,15 @@ export class GameEngine {
 
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
+      const rewardClaimEl = document.getElementById('modal-reward-claim');
+      const wskinPromptEl = document.getElementById('modal-weapon-skin-prompt');
       const preview3dEl = document.getElementById('modal-3d-preview');
       const bpRulesEl = document.getElementById('modal-bp-rules');
-      if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
+      if (rewardClaimEl && !rewardClaimEl.classList.contains('hidden')) {
+        this.screens.seasonUI?.closeRewardClaimModal?.();
+      } else if (wskinPromptEl && !wskinPromptEl.classList.contains('hidden')) {
+        this.screens.seasonUI?.closeWeaponSkinPrompt?.();
+      } else if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
         this.screens.close3DPreviewModal?.();
       } else if (bpRulesEl && !bpRulesEl.classList.contains('hidden')) {
         bpRulesEl.classList.add('hidden');
@@ -5079,6 +5129,8 @@ export class GameEngine {
       this.combat.spawnShockwave(spot.x, spot.z, 2.4, 0x63e6be, 0.35);
       this.combat.spawnParticles(spot.x, 1.0, spot.z, 0xffe066, 14, 5.4, 1.0);
       this.showAnnouncement(`⚔ ¡${GODS_DATA[godId].name} LISTO! · EXPLORA EL SALÓN O CRUZA EL PORTAL NORTE`, 2.4);
+    } else {
+      this.refreshActivePlayerCosmetics(godId, { syncCloud: false });
     }
 
     this.lobbyPhase = 'roaming';

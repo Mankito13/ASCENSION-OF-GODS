@@ -74,6 +74,10 @@ export class GamepadUINavigator {
     if (touchEd) return { id: 'touch-hud-editor', root: touchEd, preferred: '#btn-touch-ed-save' };
 
     // Priority 2: Top-layer overlays
+    const rewardClaim = byId('modal-reward-claim');
+    if (rewardClaim) return { id: 'modal-reward-claim', root: rewardClaim, preferred: '#btn-reward-claim-ok' };
+    const wskinPrompt = byId('modal-weapon-skin-prompt');
+    if (wskinPrompt) return { id: 'modal-weapon-skin-prompt', root: wskinPrompt, preferred: '#btn-wskin-prompt-apply' };
     const preview3d = byId('modal-3d-preview');
     if (preview3d) return { id: 'modal-3d-preview', root: preview3d, preferred: '#btn-preview-3d-close' };
     const bpRules = byId('modal-bp-rules');
@@ -379,6 +383,12 @@ export class GamepadUINavigator {
     switch (scope.id) {
       case 'touch-hud-editor':
         document.getElementById('btn-touch-ed-cancel')?.click();
+        return;
+      case 'modal-reward-claim':
+        g.screens?.seasonUI?.closeRewardClaimModal?.();
+        return;
+      case 'modal-weapon-skin-prompt':
+        g.screens?.seasonUI?.closeWeaponSkinPrompt?.();
         return;
       case 'modal-3d-preview':
         g.screens?.close3DPreviewModal?.();

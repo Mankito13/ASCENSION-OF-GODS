@@ -107,6 +107,9 @@ export class SeasonOneUIController {
     this.modalBP = document.getElementById('modal-battle-pass');
     this.modalBPRules = document.getElementById('modal-bp-rules');
     this.modal3D = document.getElementById('modal-3d-preview');
+    this.modalWeaponSkinPrompt = document.getElementById('modal-weapon-skin-prompt');
+    this.modalRewardClaim = document.getElementById('modal-reward-claim');
+    this._pendingWeaponPrompt = null;
 
     this._bindEvents();
   }
@@ -161,15 +164,23 @@ export class SeasonOneUIController {
       }
     });
 
-    // Close Battle Pass modal
-    document.getElementById('btn-bp-close')?.addEventListener('click', () => {
-      this.game.sound.playUiClick();
-      this.game.closeBattlePassOverlay();
-    });
-    this.modalBP?.addEventListener('click', (e) => {
-      if (e.target === this.modalBP) {
-        this.game.sound.playUiClick();
+    // Close Battle Pass modal (direct + delegated handler so touch/mobile devices never miss the click)
+    const handleCloseBP = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      this.game.sound?.playUiClick?.();
+      if (typeof this.game.closeBattlePassOverlay === 'function') {
         this.game.closeBattlePassOverlay();
+      } else {
+        this.closeBattlePassModal();
+      }
+    };
+    document.getElementById('btn-bp-close')?.addEventListener('click', handleCloseBP);
+    this.modalBP?.addEventListener('click', (e) => {
+      if (e.target === this.modalBP || e.target?.closest?.('#btn-bp-close')) {
+        handleCloseBP(e);
       }
     });
 
@@ -285,13 +296,21 @@ export class SeasonOneUIController {
       const res = this.game.store.purchaseBattlePassWithFragments();
       if (!res.ok) {
         this.game.sound.playTrapWarning();
-        if (res.reason === 'insufficient_fragments') {
+        if (res.reason === 'insufficient_fragments' || res.insufficientFragments) {
+          const cost = res.cost ?? BATTLE_PASS_SEASON.costFragments ?? 200;
+          const have = res.have ?? this.game.save.getAmbrosiaFragments();
           this.showBPToast(
             en
-              ? `You need ${res.cost} ✦ (have ${res.have} ✦). Visit the Ambrosia tab in Store or unlock directly for $4.49!`
-              : `Necesitas ${res.cost} ✦ (tienes ${res.have} ✦). Puedes conseguir ✦ en Tienda o desbloquear el Pase directo por $4.49.`,
+              ? `You need ${cost} ✦ (have ${have} ✦). Visit the Ambrosia tab in Store or unlock directly for $4.49!`
+              : `Necesitas ${cost} ✦ (tienes ${have} ✦). Puedes conseguir ✦ en Tienda o desbloquear el Pase directo por $4.49.`,
             true
           );
+        } else {
+          this.showBPToast(
+            res.error || (en ? 'Could not activate Battle Pass.' : 'No se pudo activar el Pase del Olimpo.'),
+            res.reason !== 'already_owned'
+          );
+          if (res.reason === 'already_owned') this.renderBattlePassModal();
         }
         return;
       }
@@ -327,6 +346,31 @@ export class SeasonOneUIController {
       if (!this.previewContext) return;
       this.game.sound.playUiClick();
       this._set3DPreviewPhase(true);
+    });
+
+    // Weapon Skin Confirmation Modal bindings (#modal-weapon-skin-prompt)
+    const closeWskin = () => {
+      this.game.sound?.playUiClick?.();
+      this.closeWeaponSkinPrompt();
+    };
+    document.getElementById('btn-wskin-prompt-close')?.addEventListener('click', closeWskin);
+    document.getElementById('btn-wskin-prompt-keep')?.addEventListener('click', closeWskin);
+    this.modalWeaponSkinPrompt?.addEventListener('click', (e) => {
+      if (e.target === this.modalWeaponSkinPrompt) closeWskin();
+    });
+    document.getElementById('btn-wskin-prompt-apply')?.addEventListener('click', () => {
+      this._confirmWeaponSkinPromptApply();
+    });
+
+    // Visual Reward Claim Modal bindings (#modal-reward-claim)
+    const closeRewardModal = () => {
+      this.game.sound?.playUiClick?.();
+      this.closeRewardClaimModal();
+    };
+    document.getElementById('btn-reward-claim-close')?.addEventListener('click', closeRewardModal);
+    document.getElementById('btn-reward-claim-ok')?.addEventListener('click', closeRewardModal);
+    this.modalRewardClaim?.addEventListener('click', (e) => {
+      if (e.target === this.modalRewardClaim) closeRewardModal();
     });
   }
 
@@ -789,8 +833,10 @@ export class SeasonOneUIController {
       return `<img style="visibility:hidden" data-portrait-god="${godId}" data-portrait-skin="${skinId || ''}" data-portrait-asc="${asc ? '1' : '0'}" alt="${altTxt}" />`;
     };
 
-    // Phase Toggle Bar (Base vs 👑 Ascended — enabled as soon as the God is Ascended!)
+    // Phase Toggle Bar (Base vs 👑 Ascended — enabled as soon as the God is Ascended;
+    // Ascended players can freely toggle between Base Form and Ascended Form!)
     const canToggleAsc = godUnlocked && prog.ascended;
+    const effectiveAsc = canToggleAsc ? save.getEffectiveVisualAscended(godId) : false;
     const phaseLockNote = !godUnlocked
       ? en
         ? 'Awaken & Ascend this God'
@@ -805,27 +851,33 @@ export class SeasonOneUIController {
         ${!canToggleAsc ? `<span class="skin-phase-lock-note">🔒 ${phaseLockNote}</span>` : ''}
       </div>
       <div class="skin-phase-toggle-group">
-        <button type="button" class="phase-toggle-btn ${activePhase !== 'ascended' || !canToggleAsc ? 'active' : ''}" data-phase="base">
+        <button type="button" class="phase-toggle-btn ${!effectiveAsc ? 'active' : ''}" data-phase="base">
           ⚡ ${en ? 'Base Form' : 'Fase Base'}
         </button>
-        <button type="button" class="phase-toggle-btn ${activePhase === 'ascended' && canToggleAsc ? 'active' : ''}" data-phase="ascended" ${!canToggleAsc ? 'disabled' : ''}>
+        <button type="button" class="phase-toggle-btn ${canToggleAsc && effectiveAsc ? 'active' : ''}" data-phase="ascended" ${!canToggleAsc ? 'disabled' : ''}>
           👑 ${en ? 'Ascended' : 'Ascendida'}
         </button>
       </div>
     `;
     phaseBar.querySelectorAll('.phase-toggle-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         if (btn.disabled) return;
-        this.game.sound.playUiClick();
+        this.game.sound?.playUiClick?.();
         save.setEquippedSkinPhase(godId, btn.dataset.phase);
-        this.game.refreshActivePlayerCosmetics(godId);
+        try {
+          this.game.refreshActivePlayerCosmetics(godId);
+        } catch (err) {
+          console.warn('[SeasonOneUI] refreshActivePlayerCosmetics phase error:', err);
+        }
         this.renderSteleSkinsTab(godId);
+        this.screens.renderLobby?.();
       });
     });
 
     // Build Skin Cards: Default Classic + every Skin belonging strictly to this God
     listEl.innerHTML = '';
-    const effectiveAsc = godUnlocked ? save.getEffectiveVisualAscended(godId) : false;
 
     // 1) Classic Default Appearance card for this specific God
     const classicCard = document.createElement('div');
@@ -868,16 +920,17 @@ export class SeasonOneUIController {
         </button>
       </div>
     `;
-    classicCard.querySelector('.skin-3d-mini-btn')?.addEventListener('click', () => {
-      this.game.sound.playUiClick();
+    classicCard.querySelector('.skin-3d-mini-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.game.sound?.playUiClick?.();
       this.open3DPreviewModal({ godId, skinId: null, ascended: effectiveAsc });
     });
-    classicCard.querySelector('.stele-skin-act')?.addEventListener('click', () => {
+    classicCard.querySelector('.stele-skin-act')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       if (isClassicEq) return;
-      this.game.sound.playUiClick();
-      save.equipSkin(godId, null);
-      this.game.refreshActivePlayerCosmetics(godId);
-      this.renderSteleSkinsTab(godId);
+      this.applySkinSelection(godId, null, { promptWeapon: true });
     });
     listEl.appendChild(classicCard);
 
@@ -938,34 +991,32 @@ export class SeasonOneUIController {
         </div>
       `;
 
-      card.querySelector('.skin-3d-mini-btn')?.addEventListener('click', () => {
-        this.game.sound.playUiClick();
+      card.querySelector('.skin-3d-mini-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound?.playUiClick?.();
         this.open3DPreviewModal({ godId, skinId: sk.id, ascended: effectiveAsc });
       });
 
-      card.querySelector('.stele-skin-act')?.addEventListener('click', () => {
+      card.querySelector('.stele-skin-act')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         if (owned) {
-          this.game.sound.playUpgrade();
-          save.equipSkin(godId, sk.id);
-          this.game.refreshActivePlayerCosmetics(godId);
-          this.renderSteleSkinsTab(godId);
+          this.applySkinSelection(godId, sk.id, { promptWeapon: true });
         } else if (sk.source === 'battle_pass') {
-          this.game.sound.playUiClick();
+          this.game.sound?.playUiClick?.();
           this.game.openBattlePassOverlay('rewards');
         } else {
-          // Open Store -> Skins tab OR buy directly if enough Fragments
+          // Buy directly if enough Fragments, otherwise open Store -> Skins tab
           if (save.getAmbrosiaFragments() >= sk.priceFragments) {
             const res = this.game.store.purchaseSkinWithFragments(sk.id);
             if (res.ok) {
-              save.equipSkin(godId, sk.id);
-              this.game.sound.playVictory();
-              this.game.refreshActivePlayerCosmetics(godId);
-              this.renderSteleSkinsTab(godId);
-              this.screens.renderLobby();
+              this.game.sound?.playVictory?.();
+              this.applySkinSelection(godId, sk.id, { promptWeapon: true, playSound: false });
               return;
             }
           }
-          this.game.sound.playUiClick();
+          this.game.sound?.playUiClick?.();
           this.game.openStoreOverlay('skins');
         }
       });
@@ -1127,57 +1178,92 @@ export class SeasonOneUIController {
         ${actionsHtml}
       `;
 
-      card.querySelector('.skin-3d-btn')?.addEventListener('click', () => {
-        this.game.sound.playUiClick();
+      card.querySelector('.skin-3d-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound?.playUiClick?.();
+        const godUnlocked = save.isGodUnlocked(sk.godId);
+        const defaultAsc =
+          godUnlocked && save.getGodProgress(sk.godId)?.ascended
+            ? save.getEffectiveVisualAscended(sk.godId)
+            : sk.id === 'aurelius_eclipse_astral';
         this.open3DPreviewModal({
           godId: sk.godId,
           skinId: sk.id,
-          ascended: sk.id === 'aurelius_eclipse_astral',
+          ascended: defaultAsc,
         });
       });
 
-      card.querySelector('.skin-equip-btn')?.addEventListener('click', () => {
-        this.game.sound.playUpgrade();
-        save.equipSkin(sk.godId, sk.id);
-        this.game.refreshActivePlayerCosmetics(sk.godId);
-        this.screens.renderStoreModal();
-        this.screens.renderLobby();
+      card.querySelector('.skin-equip-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.applySkinSelection(sk.godId, sk.id, { fromStore: true, promptWeapon: true });
       });
 
-      card.querySelector('.skin-go-bp-btn')?.addEventListener('click', () => {
-        this.game.sound.playUiClick();
+      card.querySelector('.skin-go-bp-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound?.playUiClick?.();
         this.game.closeStoreOverlay();
         this.game.openBattlePassOverlay('rewards');
       });
 
-      card.querySelector('.skin-buy-frag-btn')?.addEventListener('click', () => {
+      const fragBtn = card.querySelector('.skin-buy-frag-btn');
+      fragBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (fragBtn.disabled) return;
+        fragBtn.disabled = true;
         const res = this.game.store.purchaseSkinWithFragments(sk.id);
         if (!res.ok) {
-          this.game.sound.playTrapWarning();
+          fragBtn.disabled = false;
+          this.game.sound?.playTrapWarning?.();
+          if (res.reason === 'already_owned' || res.alreadyOwned) {
+            this.screens.showStoreToast(
+              res.error || (en ? 'You already own this aspect!' : '¡Ya posees este aspecto!'),
+              false
+            );
+            this.screens.renderStoreModal();
+            return;
+          }
+          if (res.reason === 'insufficient_fragments' || res.insufficientFragments) {
+            const cost = res.cost ?? sk.priceFragments ?? 200;
+            const have = res.have ?? save.getAmbrosiaFragments();
+            this.screens.showStoreToast(
+              en
+                ? `Need ${cost} ✦ Ambrosia (you have ${have} ✦). Visit the Ambrosia tab!`
+                : `Necesitas ${cost} ✦ Ambrosía (tienes ${have} ✦). ¡Visita la pestaña Ambrosía!`,
+              true
+            );
+            return;
+          }
           this.screens.showStoreToast(
-            en
-              ? `Need ${res.cost} ✦ Ambrosia (you have ${res.have} ✦). Visit the Ambrosia tab!`
-              : `Necesitas ${res.cost} ✦ Ambrosía (tienes ${res.have} ✦). ¡Visita la pestaña Ambrosía!`,
+            res.error || (en ? 'Could not unlock this aspect.' : 'No se pudo desbloquear este aspecto.'),
             true
           );
           return;
         }
-        save.equipSkin(sk.godId, sk.id);
-        this.game.sound.playVictory();
-        this.game.refreshActivePlayerCosmetics(sk.godId);
-        this.screens.showStoreToast(
-          en ? `🎨 Unlocked & equipped ${locText(sk, 'name')}!` : `🎨 ¡Desbloqueado y equipado: ${locText(sk, 'name')}!`,
-          false
-        );
-        this.screens.renderStoreModal();
-        this.screens.renderLobby();
+        this.game.sound?.playVictory?.();
+        this.applySkinSelection(sk.godId, sk.id, {
+          fromStore: true,
+          promptWeapon: true,
+          playSound: false,
+          toastMsg: en
+            ? `🎨 Unlocked & equipped ${locText(sk, 'name')}!`
+            : `🎨 ¡Desbloqueado y equipado: ${locText(sk, 'name')}!`,
+        });
       });
 
-      card.querySelector('.skin-buy-money-btn')?.addEventListener('click', async () => {
+      card.querySelector('.skin-buy-money-btn')?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         if (!directProd) return;
-        await this.game.purchaseStoreProduct(directProd.id);
-        this.game.refreshActivePlayerCosmetics(sk.godId);
-        this.screens.renderStoreModal();
+        const res = await this.game.purchaseStoreProduct(directProd.id);
+        if (res?.ok) {
+          this.applySkinSelection(sk.godId, sk.id, { fromStore: true, promptWeapon: true, playSound: false });
+        } else {
+          this.screens.renderStoreModal();
+        }
       });
 
       gridEl.appendChild(card);
@@ -1401,12 +1487,110 @@ export class SeasonOneUIController {
 
     if (acts) {
       acts.innerHTML = '';
+      const save = this.game.save;
+      const godUnlocked = save.isGodUnlocked(ctx.godId);
+      const prog = save.getGodProgress(ctx.godId);
+      const godAscended = Boolean(godUnlocked && prog?.ascended);
+      const targetPhase = ctx.ascended ? 'ascended' : 'base';
+      const currentSkinId = save.getEquippedSkinId(ctx.godId);
+      const currentEffAsc = godAscended ? save.getEffectiveVisualAscended(ctx.godId) : false;
+      const skinOwned = sk ? save.isSkinUnlocked(sk.id) : true;
+      const alreadyMatching =
+        (sk ? currentSkinId === sk.id : !currentSkinId) &&
+        (!godAscended || currentEffAsc === Boolean(ctx.ascended));
+
+      if (sk && !skinOwned) {
+        if (sk.source === 'battle_pass') {
+          const bpBtn = document.createElement('button');
+          bpBtn.type = 'button';
+          bpBtn.className = 'btn btn-bp-money btn-sm p3d-primary-btn';
+          bpBtn.textContent = en ? '🏆 Unlock in Battle Pass' : '🏆 Conseguir en el Pase';
+          bpBtn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.close3DPreviewModal();
+            this.game.closeStoreOverlay?.();
+            this.game.openBattlePassOverlay?.('rewards');
+          });
+          acts.appendChild(bpBtn);
+        } else {
+          const storeBtn = document.createElement('button');
+          storeBtn.type = 'button';
+          storeBtn.className = 'btn btn-bp-frag btn-sm p3d-primary-btn';
+          storeBtn.textContent = en
+            ? `✦ Get in Store (${sk.priceFragments} ✦)`
+            : `✦ Conseguir en Tienda (${sk.priceFragments} ✦)`;
+          storeBtn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.close3DPreviewModal();
+            this.game.openStoreOverlay?.('skins');
+          });
+          acts.appendChild(storeBtn);
+        }
+      } else if (ctx.ascended && !godAscended) {
+        const note = document.createElement('span');
+        note.className = 'p3d-lock-note';
+        note.textContent = en
+          ? `🔒 Ascend ${gData.name} at Forger to equip Ascended form`
+          : `🔒 Asciende a ${gData.name} en el Forjador para equipar Fase Ascendida`;
+        acts.appendChild(note);
+
+        if (skinOwned && (sk ? currentSkinId !== sk.id : Boolean(currentSkinId))) {
+          const baseEqBtn = document.createElement('button');
+          baseEqBtn.type = 'button';
+          baseEqBtn.className = 'btn btn-primary btn-sm';
+          baseEqBtn.textContent = en ? '⚡ Equip Base Form' : '⚡ Equipar Fase Base';
+          baseEqBtn.addEventListener('click', () => {
+            this.close3DPreviewModal();
+            this.applySkinSelection(ctx.godId, sk ? sk.id : null, {
+              phase: 'base',
+              promptWeapon: true,
+              fromStore: Boolean(this.game.storeOverlayOpen),
+            });
+          });
+          acts.appendChild(baseEqBtn);
+        }
+      } else if (skinOwned) {
+        const eqBtn = document.createElement('button');
+        eqBtn.type = 'button';
+        eqBtn.className = `btn ${alreadyMatching ? 'store-owned-btn' : 'btn-primary'} btn-sm p3d-primary-btn`;
+        eqBtn.disabled = alreadyMatching;
+        const phaseLbl = ctx.ascended
+          ? en
+            ? 'Ascended'
+            : 'Ascendida'
+          : en
+          ? 'Base Form'
+          : 'Fase Base';
+        eqBtn.textContent = alreadyMatching
+          ? en
+            ? `✓ Active (${phaseLbl})`
+            : `✓ Activo (${phaseLbl})`
+          : ctx.ascended
+          ? en
+            ? `👑 Equip this Version (${phaseLbl})`
+            : `👑 Equipar esta versión (${phaseLbl})`
+          : en
+          ? `✨ Equip this Version (${phaseLbl})`
+          : `✨ Equipar esta versión (${phaseLbl})`;
+        if (!alreadyMatching) {
+          eqBtn.addEventListener('click', () => {
+            this.close3DPreviewModal();
+            this.applySkinSelection(ctx.godId, sk ? sk.id : null, {
+              phase: godAscended ? targetPhase : null,
+              promptWeapon: true,
+              fromStore: Boolean(this.game.storeOverlayOpen),
+            });
+          });
+        }
+        acts.appendChild(eqBtn);
+      }
+
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'btn btn-ghost btn-sm';
       closeBtn.textContent = en ? 'Close' : 'Cerrar';
       closeBtn.addEventListener('click', () => {
-        this.game.sound.playUiClick();
+        this.game.sound?.playUiClick?.();
         this.close3DPreviewModal();
       });
       acts.appendChild(closeBtn);
@@ -1421,6 +1605,444 @@ export class SeasonOneUIController {
         });
       }
     });
+  }
+
+  // ==================== LIVE SKIN SELECTION & WEAPON SKIN CONFIRMATION PROMPT ====================
+
+  /**
+   * Equips a God Skin (or restores Classic when `skinId === null`), optionally applies visual phase,
+   * updates the 3D Lobby / active Player / Stele / Store immediately without reload, and prompts
+   * whether to also switch the starter weapon's aspect!
+   */
+  applySkinSelection(
+    godId,
+    skinId = null,
+    { phase = null, promptWeapon = true, fromStore = false, playSound = true, toastMsg = null } = {}
+  ) {
+    if (!godId || !GODS_DATA[godId]) return false;
+    const en = isEnglish();
+    const save = this.game.save;
+    const ok = save.equipSkin(godId, skinId || null);
+    if (!ok) return false;
+
+    if (phase === 'base' || phase === 'ascended') {
+      save.setEquippedSkinPhase(godId, phase);
+    }
+
+    if (playSound) {
+      if (skinId) this.game.sound?.playUpgrade?.();
+      else this.game.sound?.playUiClick?.();
+    }
+
+    try {
+      this.game.refreshActivePlayerCosmetics(godId);
+    } catch (err) {
+      console.warn('[SeasonOneUI] refreshActivePlayerCosmetics error:', err);
+    }
+
+    // Re-render every open UI panel immediately so user never needs to reload!
+    if (this.game.lobbyInspectedGodId === godId) {
+      this.renderSteleSkinsTab(godId);
+    }
+    if (this.game.storeOverlayOpen) {
+      this.screens.renderStoreModal();
+    }
+    if (this.game.battlePassOverlayOpen) {
+      this.renderBattlePassModal();
+    }
+    this.screens.renderLobby?.();
+
+    const sk = skinId ? getSkinById(skinId) : null;
+    const gName = GODS_DATA[godId]?.name || godId;
+    const msg =
+      toastMsg ||
+      (sk
+        ? en
+          ? `🎨 Equipped ${locText(sk, 'name')} on ${gName}!`
+          : `🎨 ¡Aspecto equipado en ${gName}: ${locText(sk, 'name')}!`
+        : en
+        ? `🏛 Classic appearance equipped on ${gName}.`
+        : `🏛 Aspecto clásico equipado en ${gName}.`);
+    if (fromStore || this.game.storeOverlayOpen) {
+      this.screens.showStoreToast?.(msg, false);
+    } else if (typeof this.game.showAnnouncement === 'function') {
+      this.game.showAnnouncement(msg, 2.0);
+    }
+
+    if (promptWeapon) {
+      const prog = save.getGodProgress(godId);
+      const starterDef = getStarterWeapon(godId, Boolean(prog?.weaponUpgraded));
+      const allStarterIds = [getStarterWeapon(godId, false)?.id, getStarterWeapon(godId, true)?.id].filter(Boolean);
+      const activeWSkinId = starterDef ? save.getEquippedWeaponSkinId(starterDef.id) : null;
+
+      if (sk && sk.weaponSkinId && save.isWeaponSkinUnlocked(sk.weaponSkinId)) {
+        if (activeWSkinId !== sk.weaponSkinId) {
+          this.openWeaponSkinPrompt({
+            godId,
+            skinId: sk.id,
+            weaponSkinId: sk.weaponSkinId,
+            weaponIds: sk.weaponIds?.length ? sk.weaponIds : allStarterIds,
+            restoringClassic: false,
+          });
+        }
+      } else if (!sk && allStarterIds.some((wId) => Boolean(save.getEquippedWeaponSkinId(wId)))) {
+        this.openWeaponSkinPrompt({
+          godId,
+          skinId: null,
+          weaponSkinId: null,
+          weaponIds: allStarterIds,
+          restoringClassic: true,
+        });
+      }
+    }
+
+    return true;
+  }
+
+  openWeaponSkinPrompt({ godId, skinId = null, weaponSkinId = null, weaponIds = [], restoringClassic = false } = {}) {
+    this.modalWeaponSkinPrompt = this.modalWeaponSkinPrompt || document.getElementById('modal-weapon-skin-prompt');
+    if (!this.modalWeaponSkinPrompt) return;
+    const en = isEnglish();
+    const save = this.game.save;
+    const prog = save.getGodProgress(godId);
+    const starterDef = getStarterWeapon(godId, Boolean(prog?.weaponUpgraded));
+    const sk = skinId ? getSkinById(skinId) : null;
+    const wsDef = weaponSkinId ? WEAPON_SKINS_DATA[weaponSkinId] : null;
+    const wName = restoringClassic
+      ? starterDef?.name || (en ? 'Classic Weapon' : 'Arma Clásica')
+      : locText(wsDef, 'name') || (sk ? locText(sk, 'weaponSkinName') : '') || starterDef?.name || '';
+
+    this._pendingWeaponPrompt = { godId, skinId, weaponSkinId, weaponIds, restoringClassic };
+
+    const eye = document.getElementById('wskin-prompt-eyebrow');
+    const title = document.getElementById('wskin-prompt-title');
+    const nameEl = document.getElementById('wskin-prompt-weapon-name');
+    const descEl = document.getElementById('wskin-prompt-desc');
+    const imgEl = document.getElementById('wskin-prompt-img');
+    const applyBtn = document.getElementById('btn-wskin-prompt-apply');
+    const keepBtn = document.getElementById('btn-wskin-prompt-keep');
+
+    if (eye) {
+      eye.textContent = restoringClassic
+        ? en
+          ? '🏛 CLASSIC WEAPON APPEARANCE'
+          : '🏛 ASPECTO CLÁSICO DEL ARMA'
+        : en
+        ? '⚔ MATCHING WEAPON ASPECT'
+        : '⚔ ASPECTO DE ARMA INCLUIDO';
+    }
+    if (title) {
+      title.textContent = restoringClassic
+        ? en
+          ? 'RESTORE CLASSIC WEAPON?'
+          : '¿RESTAURAR ARMA CLÁSICA?'
+        : en
+        ? 'EQUIP WEAPON ASPECT TOO?'
+        : '¿EQUIPAR ASPECTO DEL ARMA?';
+    }
+    if (nameEl) nameEl.textContent = wName;
+    if (descEl) {
+      descEl.textContent = restoringClassic
+        ? en
+          ? `Do you also want to restore "${wName}" to its original classic look, or keep your current weapon aspect?`
+          : `¿Deseas restaurar también «${wName}» a su apariencia clásica original o mantener tu aspecto de arma actual?`
+        : en
+        ? `Do you also want to equip the matching weapon aspect "${wName}", or keep your current weapon appearance?`
+        : `¿Deseas cambiar también el aspecto de tu arma a «${wName}» o mantener el aspecto de arma que tienes equipado?`;
+    }
+    if (applyBtn) {
+      applyBtn.textContent = restoringClassic
+        ? en
+          ? '⚔ Restore Classic Weapon'
+          : '⚔ Restaurar Arma Clásica'
+        : en
+        ? '⚔ Equip with its Weapon'
+        : '⚔ Equipar con su Arma';
+    }
+    if (keepBtn) {
+      keepBtn.textContent = en ? '🛡 Keep Current Weapon' : '🛡 Mantener Arma Actual';
+    }
+    if (imgEl && starterDef) {
+      const thumbUrl = getWeaponSkinPortraitUrl(starterDef, restoringClassic ? null : weaponSkinId);
+      if (thumbUrl) {
+        imgEl.src = thumbUrl;
+        imgEl.style.visibility = 'visible';
+      } else {
+        imgEl.style.visibility = 'hidden';
+      }
+    }
+
+    this.modalWeaponSkinPrompt.classList.remove('hidden');
+  }
+
+  _confirmWeaponSkinPromptApply() {
+    const p = this._pendingWeaponPrompt;
+    this.closeWeaponSkinPrompt();
+    if (!p) return;
+    const en = isEnglish();
+    const save = this.game.save;
+    const targetWSkin = p.restoringClassic ? null : p.weaponSkinId;
+    for (const wId of p.weaponIds || []) {
+      save.equipWeaponSkin(wId, targetWSkin);
+    }
+    this.game.sound?.playUpgrade?.();
+    try {
+      this.game.refreshActivePlayerCosmetics(p.godId);
+    } catch (err) {
+      console.warn('[SeasonOneUI] refreshActivePlayerCosmetics weapon prompt error:', err);
+    }
+    if (this.game.storeOverlayOpen) {
+      this.screens.showStoreToast?.(
+        p.restoringClassic
+          ? en
+            ? '⚔ Classic weapon look restored!'
+            : '⚔ ¡Aspecto clásico del arma restaurado!'
+          : en
+          ? '⚔ Matching weapon aspect equipped!'
+          : '⚔ ¡Aspecto del arma equipado!',
+        false
+      );
+    } else if (typeof this.game.showAnnouncement === 'function') {
+      this.game.showAnnouncement(
+        p.restoringClassic
+          ? en
+            ? '⚔ CLASSIC WEAPON RESTORED'
+            : '⚔ ARMA CLÁSICA RESTAURADA'
+          : en
+          ? '⚔ WEAPON ASPECT EQUIPPED'
+          : '⚔ ASPECTO DE ARMA EQUIPADO',
+        1.8
+      );
+    }
+  }
+
+  closeWeaponSkinPrompt() {
+    this._pendingWeaponPrompt = null;
+    this.modalWeaponSkinPrompt?.classList.add('hidden');
+  }
+
+  // ==================== VISUAL REWARD CLAIM MODAL (INBOX GIFTS & PROMO CODES) ====================
+
+  openRewardClaimModal({ source = 'inbox', title = '', message = '', reward = {}, summary = null } = {}) {
+    this.modalRewardClaim = this.modalRewardClaim || document.getElementById('modal-reward-claim');
+    if (!this.modalRewardClaim) return;
+    const en = isEnglish();
+
+    const eyeEl = document.getElementById('reward-claim-eyebrow');
+    const titleEl = document.getElementById('reward-claim-title');
+    const msgBox = document.getElementById('reward-claim-message-box');
+    const msgEl = document.getElementById('reward-claim-message');
+    const gridEl = document.getElementById('reward-claim-grid');
+    const okBtn = document.getElementById('btn-reward-claim-ok');
+
+    if (eyeEl) {
+      eyeEl.textContent =
+        source === 'promo'
+          ? en
+            ? '🎟️ PROMO CODE REDEEMED'
+            : '🎟️ CÓDIGO PROMOCIONAL CANJEADO'
+          : en
+          ? '🎁 OLYMPUS INBOX DELIVERY'
+          : '🎁 ENTREGA DEL BUZÓN DEL OLIMPO';
+    }
+    if (titleEl) {
+      titleEl.textContent =
+        title || (en ? 'REWARD RECEIVED!' : '¡RECOMPENSA RECIBIDA!');
+    }
+    const cleanMsg = String(message || '').trim();
+    if (msgBox && msgEl) {
+      if (cleanMsg) {
+        msgEl.textContent = cleanMsg;
+        msgBox.classList.remove('hidden');
+      } else {
+        msgBox.classList.add('hidden');
+      }
+    }
+    if (okBtn) {
+      okBtn.textContent = en ? '✨ Awesome! Accept' : '✨ ¡Genial! Aceptar';
+    }
+
+    if (gridEl) {
+      gridEl.innerHTML = '';
+      const cards = [];
+
+      const rw = reward || {};
+      const grantBP = Boolean(rw.battlePassPremium ?? rw.battle_pass_premium);
+      const skinList = [];
+      const singleSkin = rw.skinId || rw.skin_id;
+      if (singleSkin) skinList.push(singleSkin);
+      const multiSkins = rw.skinIds || rw.skin_ids;
+      if (Array.isArray(multiSkins)) {
+        for (const s of multiSkins) if (s && !skinList.includes(s)) skinList.push(s);
+      }
+      const godId = rw.godId || rw.god_id || null;
+      const ambrosiaAmt = Math.max(
+        0,
+        Math.floor(Number(rw.ambrosiaFragments ?? rw.ambrosia_fragments ?? rw.fragments ?? 0) || 0)
+      );
+      const essenceAmt = Math.max(0, Math.floor(Number(rw.essence ?? 0) || 0));
+      const trialRunesAmt = Math.max(0, Math.floor(Number(rw.trialRunes ?? rw.trial_runes ?? 0) || 0));
+      const emblemId = rw.emblemId || rw.emblem_id || null;
+      const removeAds = Boolean(rw.removeAds ?? rw.remove_ads);
+      const unlockPrayer = Boolean(rw.unlockPrayerStatue ?? rw.unlock_prayer_statue);
+
+      const instantPortraitTag = (gId, opts) => {
+        const url = getGodPortraitUrl(gId, opts);
+        return url ? `<img src="${url}" alt="${opts?.alt || ''}" />` : this._portraitImgTag(gId, opts);
+      };
+
+      if (grantBP) {
+        cards.push(`
+          <div class="reward-claim-card rarity-mythic">
+            <span class="reward-claim-tag">${en ? '👑 OLYMPUS PASS' : '👑 PASE DEL OLIMPO'}</span>
+            <div class="reward-claim-art">
+              ${instantPortraitTag('aurelius', { ascended: true, skinId: 'aurelius_eclipse_solar', alt: 'Aurelius Eclipse' })}
+            </div>
+            <div class="reward-claim-name">${en ? 'Olympus Battle Pass · S1' : 'Pase del Olimpo · T1'}</div>
+            <div class="reward-claim-sub">${en ? 'Paid Track + Aurelius Eclipse Lv.1' : 'Carril Pago + Aurelius Eclipse Niv.1'}</div>
+          </div>
+        `);
+      }
+
+      for (const sId of skinList) {
+        const sk = getSkinById(sId);
+        if (!sk) continue;
+        const gName = GODS_DATA[sk.godId]?.name || sk.godId;
+        cards.push(`
+          <div class="reward-claim-card rarity-mythic">
+            <span class="reward-claim-tag">${en ? '🎨 DIVINE ASPECT' : '🎨 ASPECTO DIVINO'}</span>
+            <div class="reward-claim-art">
+              ${instantPortraitTag(sk.godId, {
+                ascended: sk.id === 'aurelius_eclipse_astral',
+                skinId: sk.id,
+                alt: locText(sk, 'name'),
+              })}
+            </div>
+            <div class="reward-claim-name">${locText(sk, 'name')}</div>
+            <div class="reward-claim-sub">${gName} · ${en ? 'Base + Ascended + Weapon' : 'Base + Ascendida + Arma'}</div>
+          </div>
+        `);
+      }
+
+      if (godId && GODS_DATA[godId]) {
+        const gDef = GODS_DATA[godId];
+        cards.push(`
+          <div class="reward-claim-card rarity-legendary">
+            <span class="reward-claim-tag">${en ? '⚡ PANTHEON GOD' : '⚡ DIOS DEL PANTEÓN'}</span>
+            <div class="reward-claim-art">
+              ${instantPortraitTag(godId, { ascended: false, skinId: null, alt: gDef.name })}
+            </div>
+            <div class="reward-claim-name">${gDef.name}</div>
+            <div class="reward-claim-sub">${en ? 'Awakened in Pantheon' : 'Despertado en el Panteón'}</div>
+          </div>
+        `);
+      }
+
+      if (ambrosiaAmt > 0) {
+        const gems = ambrosiaAmt >= 450 ? '✦✦✦✦✦' : ambrosiaAmt >= 200 ? '✦✦✦' : '✦✦';
+        cards.push(`
+          <div class="reward-claim-card rarity-mythic">
+            <span class="reward-claim-tag">${en ? '✦ PREMIUM CURRENCY' : '✦ MONEDA PREMIUM'}</span>
+            <div class="reward-claim-art">
+              <span class="reward-art-gems" aria-hidden="true">${gems}</span>
+            </div>
+            <div class="reward-claim-qty">+${ambrosiaAmt.toLocaleString()} ✦</div>
+            <div class="reward-claim-name">${en ? 'Ambrosia Fragments' : 'Fragmentos de Ambrosía'}</div>
+          </div>
+        `);
+      }
+
+      if (essenceAmt > 0) {
+        cards.push(`
+          <div class="reward-claim-card rarity-epic">
+            <span class="reward-claim-tag">${en ? '◈ DIVINE ESSENCE' : '◈ ESENCIA DIVINA'}</span>
+            <div class="reward-claim-art">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <polygon points="32,6 52,26 32,58 12,26" fill="#38bdf8" stroke="#0c4a6e" stroke-width="3"/>
+                <polygon points="32,6 44,26 32,48 20,26" fill="#7dd3fc" opacity="0.85"/>
+                <polygon points="32,12 38,24 32,36 26,24" fill="#e0f2fe"/>
+              </svg>
+            </div>
+            <div class="reward-claim-qty">+${essenceAmt.toLocaleString()} ◈</div>
+            <div class="reward-claim-name">${en ? 'Divine Essence' : 'Esencia Divina'}</div>
+          </div>
+        `);
+      }
+
+      if (trialRunesAmt > 0) {
+        cards.push(`
+          <div class="reward-claim-card rarity-epic">
+            <span class="reward-claim-tag">${en ? '🎟️ TRIAL RUNE' : '🎟️ RUNA DE PRUEBA'}</span>
+            <div class="reward-claim-art">
+              <span class="reward-art-glyph" aria-hidden="true">🎟️</span>
+            </div>
+            <div class="reward-claim-qty">×${trialRunesAmt}</div>
+            <div class="reward-claim-name">${en ? 'Divine Trial Runes' : 'Runas de Prueba'}</div>
+          </div>
+        `);
+      }
+
+      if (emblemId && EMBLEMS_DATA[emblemId]) {
+        const emb = EMBLEMS_DATA[emblemId];
+        cards.push(`
+          <div class="reward-claim-card rarity-legendary">
+            <span class="reward-claim-tag">${en ? '🏅 SEASON EMBLEM' : '🏅 EMBLEMA'}</span>
+            <div class="reward-claim-art">
+              <span class="reward-art-glyph" aria-hidden="true">${emb.icon || '🌑'}</span>
+            </div>
+            <div class="reward-claim-name">${locText(emb, 'name')}</div>
+            <div class="reward-claim-sub">${en ? 'Equip in Passport' : 'Equipable en Pasaporte'}</div>
+          </div>
+        `);
+      }
+
+      if (removeAds) {
+        cards.push(`
+          <div class="reward-claim-card rarity-mythic">
+            <span class="reward-claim-tag">${en ? '🛡️ PERMANENT PASS' : '🛡️ PASE PERMANENTE'}</span>
+            <div class="reward-claim-art">
+              <span class="reward-art-glyph" aria-hidden="true">🛡️</span>
+            </div>
+            <div class="reward-claim-name">${en ? 'Remove-Ads Pass' : 'Pase Sin Anuncios'}</div>
+            <div class="reward-claim-sub">${en ? 'Zero Ads · Instant Daily Chest' : '0 Anuncios · Cofre Instantáneo'}</div>
+          </div>
+        `);
+      }
+
+      if (unlockPrayer) {
+        cards.push(`
+          <div class="reward-claim-card rarity-legendary">
+            <span class="reward-claim-tag">${en ? '🏛️ RELIC' : '🏛️ RELIQUIA'}</span>
+            <div class="reward-claim-art">
+              <span class="reward-art-glyph" aria-hidden="true">🗿</span>
+            </div>
+            <div class="reward-claim-name">${en ? 'Prayer Statue' : 'Estatua de la Plegaria'}</div>
+            <div class="reward-claim-sub">${en ? 'Unlocked in the Great Hall' : 'Desbloqueada en el Gran Salón'}</div>
+          </div>
+        `);
+      }
+
+      if (cards.length === 0 && Array.isArray(summary?.grantedParts) && summary.grantedParts.length > 0) {
+        for (const part of summary.grantedParts) {
+          cards.push(`
+            <div class="reward-claim-card rarity-epic">
+              <span class="reward-claim-tag">${en ? '🎁 REWARD' : '🎁 RECOMPENSA'}</span>
+              <div class="reward-claim-art"><span class="reward-art-glyph" aria-hidden="true">🎁</span></div>
+              <div class="reward-claim-name">${part}</div>
+            </div>
+          `);
+        }
+      }
+
+      gridEl.innerHTML = cards.join('');
+      this._hydrateDeferredPortraits(gridEl);
+    }
+
+    this.modalRewardClaim.classList.remove('hidden');
+  }
+
+  closeRewardClaimModal() {
+    this.modalRewardClaim?.classList.add('hidden');
   }
 
   // ==================== ACCOUNT SEASON EMBLEMS ====================

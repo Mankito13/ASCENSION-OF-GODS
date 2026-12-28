@@ -1616,7 +1616,7 @@ export class SaveManager {
     return Boolean(skinId && this.data.unlockedSkins?.[skinId]);
   }
 
-  unlockSkin(skinId, { autoEquipWeapon = true } = {}) {
+  unlockSkin(skinId, { autoEquipWeapon = false } = {}) {
     const def = SKINS_DATA[skinId];
     if (!def) return false;
     if (!this.data.unlockedSkins) this.data.unlockedSkins = {};

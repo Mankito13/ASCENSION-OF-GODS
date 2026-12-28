@@ -828,10 +828,18 @@ export class ScreenManager {
       this.showStoreToast(t('store.toastPromoClaimed', { title: res.title, parts }), false);
       this.syncStoreBadge();
       this.renderStoreModal();
+      this.game.refreshActivePlayerCosmetics?.();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
-        this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
+        this.game.lobby?.syncPrayerStatue(this.game.save);
         this.renderLobby();
       }
+      this.seasonUI?.openRewardClaimModal?.({
+        source: 'promo',
+        title: res.title || res.code,
+        message: res.description || '',
+        reward: res.reward || {},
+        summary: res.summary,
+      });
     };
     document.getElementById('btn-store-redeem-promo')?.addEventListener('click', redeemPromo);
     document.getElementById('store-promo-input')?.addEventListener('keydown', (e) => {
@@ -4364,11 +4372,18 @@ export class ScreenManager {
           this.showStoreToast(t('store.toastInboxClaimed', { parts }), false);
           this.syncStoreBadge();
           this.renderStoreModal();
+          this.game.refreshActivePlayerCosmetics?.();
           if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
-            this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
             this.game.lobby?.syncPrayerStatue(this.game.save);
             this.renderLobby();
           }
+          this.seasonUI?.openRewardClaimModal?.({
+            source: 'inbox',
+            title: item.title || (en ? 'Pantheon Delivery' : 'Entrega del Panteón'),
+            message: item.description || '',
+            reward: item.reward || {},
+            summary: res.summary,
+          });
         });
       }
 

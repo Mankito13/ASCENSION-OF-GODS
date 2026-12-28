@@ -344,49 +344,82 @@ export class StoreService {
   purchaseSkinWithFragments(skinId) {
     const en = isEnglish();
     const skin = SKINS_DATA[skinId];
-    if (!skin) return { ok: false, error: en ? 'Skin not found.' : 'Aspecto no encontrado.' };
+    const have = this.save.getAmbrosiaFragments();
+    if (!skin) {
+      return {
+        ok: false,
+        reason: 'not_found',
+        cost: 0,
+        have,
+        error: en ? 'Skin not found.' : 'Aspecto no encontrado.',
+      };
+    }
+    const cost = skin.costFragments || skin.priceFragments || 200;
     if (skin.source !== 'store') {
       return {
         ok: false,
+        reason: 'battle_pass_only',
+        cost,
+        have,
         error: en
           ? 'This exclusive skin can only be unlocked through the Battle Pass.'
           : 'Este aspecto exclusivo solo se desbloquea en el Pase de Batalla.',
       };
     }
     if (this.save.isSkinUnlocked(skinId)) {
-      return { ok: false, error: en ? 'You already own this skin.' : 'Ya posees este aspecto.' };
-    }
-    const cost = skin.costFragments || 200;
-    if (!this.save.spendAmbrosiaFragments(cost)) {
       return {
         ok: false,
-        insufficientFragments: true,
-        error: en
-          ? `You need ${cost} ✦ Ambrosia Fragments.`
-          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía.`,
+        reason: 'already_owned',
+        alreadyOwned: true,
+        cost,
+        have,
+        error: en ? 'You already own this skin.' : 'Ya posees este aspecto.',
       };
     }
-    this.save.unlockSkin(skinId);
+    if (have < cost || !this.save.spendAmbrosiaFragments(cost)) {
+      return {
+        ok: false,
+        reason: 'insufficient_fragments',
+        insufficientFragments: true,
+        cost,
+        have,
+        error: en
+          ? `You need ${cost} ✦ Ambrosia Fragments (you have ${have} ✦).`
+          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía (tienes ${have} ✦).`,
+      };
+    }
+    this.save.unlockSkin(skinId, { autoEquipWeapon: false });
     if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
       this.cloud.syncNow({ silent: true }).catch(() => {});
     }
-    return { ok: true, skin };
+    return { ok: true, skin, cost, remainingFragments: this.save.getAmbrosiaFragments() };
   }
 
   purchaseBattlePassWithFragments() {
     const en = isEnglish();
     const bp = this.save.getBattlePassState();
-    if (bp.premium) {
-      return { ok: false, error: en ? 'Olympus Pass is already active!' : '¡El Pase del Olimpo ya está activo!' };
-    }
     const cost = BATTLE_PASS_SEASON.costFragments || 200;
-    if (!this.save.spendAmbrosiaFragments(cost)) {
+    const have = this.save.getAmbrosiaFragments();
+    if (bp.premium) {
       return {
         ok: false,
+        reason: 'already_owned',
+        alreadyOwned: true,
+        cost,
+        have,
+        error: en ? 'Olympus Pass is already active!' : '¡El Pase del Olimpo ya está activo!',
+      };
+    }
+    if (have < cost || !this.save.spendAmbrosiaFragments(cost)) {
+      return {
+        ok: false,
+        reason: 'insufficient_fragments',
         insufficientFragments: true,
+        cost,
+        have,
         error: en
-          ? `You need ${cost} ✦ Ambrosia Fragments.`
-          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía.`,
+          ? `You need ${cost} ✦ Ambrosia Fragments (you have ${have} ✦).`
+          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía (tienes ${have} ✦).`,
       };
     }
     this.save.unlockBattlePassPremium();
@@ -394,7 +427,7 @@ export class StoreService {
     if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
       this.cloud.syncNow({ silent: true }).catch(() => {});
     }
-    return { ok: true };
+    return { ok: true, cost, remainingFragments: this.save.getAmbrosiaFragments() };
   }
 
   getUnclaimedInboxCount() {
@@ -663,6 +696,12 @@ export class StoreService {
           ok: true,
           code,
           title: remote.title || code,
+          description:
+            remote.description ||
+            (en
+              ? `Promo code "${code}" redeemed successfully!`
+              : `¡Código promocional "${code}" canjeado con éxito!`),
+          reward: remote.reward || {},
           summary,
         };
       }
@@ -707,6 +746,10 @@ export class StoreService {
       ok: true,
       code,
       title: en && titleEn ? titleEn : def.title,
+      description: en
+        ? `Promo code "${code}" redeemed on your Olympus account.`
+        : `Código promocional "${code}" canjeado en tu cuenta del Olimpo.`,
+      reward: def.reward || {},
       summary,
     };
   }

@@ -349,9 +349,14 @@ export class Player {
    * Rebuilds the live Player 3D model, stats & starter weapon in-place (used during the Supreme Forger
    * anvil + lightning bolt evolution cinematic and in-lobby level-ups!) while preserving any Prayer Statue weapon.
    */
-  rebuildForProgress(level, weaponUpgraded, ascended, cosmetics = null) {
+  rebuildForProgress(level, weaponUpgraded, ascended, cosmetics = null, { preserveVitals = false } = {}) {
     const oldStarterId = getStarterWeapon(this.godId, this.weaponUpgraded)?.id;
     const oldBaseId = getStarterWeapon(this.godId, false)?.id;
+    const prevHp = this.hp;
+    const prevShield = this.shield;
+    const prevMana = this.mana;
+    const prevAbilityCd = this.abilityCooldown;
+    const prevDualTimer = this.dualWieldTimer;
     this.level = level;
     this.weaponUpgraded = Boolean(weaponUpgraded);
     this.ascended = Boolean(ascended);
@@ -368,16 +373,24 @@ export class Player {
     const st = this.godConfig.stats;
 
     this.maxHp = st.hp;
-    this.hp = st.hp;
     this.maxShield = st.shield;
-    this.shield = st.shield;
     this.maxMana = st.mana;
-    this.mana = st.mana;
     this.abilityMaxCooldown = st.abilityCd;
-    this.abilityCooldown = 0;
-    this.dualWieldTimer = 0;
     this.dualWieldMaxDuration = st.dualDuration || 4.5;
-    this.aureliusTemperTimer = 0;
+    if (preserveVitals) {
+      this.hp = Math.min(this.maxHp, prevHp);
+      this.shield = Math.min(this.maxShield, prevShield);
+      this.mana = Math.min(this.maxMana, prevMana);
+      this.abilityCooldown = prevAbilityCd;
+      this.dualWieldTimer = prevDualTimer;
+    } else {
+      this.hp = st.hp;
+      this.shield = st.shield;
+      this.mana = st.mana;
+      this.abilityCooldown = 0;
+      this.dualWieldTimer = 0;
+      this.aureliusTemperTimer = 0;
+    }
 
     // Upgrade starter weapon slot in place if still equipped, preserving any Prayer Statue weapon in the other slot!
     const newStarter = getStarterWeapon(this.godId, this.weaponUpgraded);
@@ -413,6 +426,10 @@ export class Player {
     this.group.add(this.model.root);
     this.statusRig = createStatusVfxRig(1.08);
     this.group.add(this.statusRig.root);
+    this.group.position.set(this.x, 0, this.z);
+    if (this.model?.root) {
+      this.model.root.rotation.y = Math.PI / 2 - (this.facingAngle || 0);
+    }
     this._refreshWeaponVisual();
   }
 
