@@ -29,6 +29,7 @@ import {
 import { GOD_UNLOCK_CONFIG } from '../core/constants.js';
 import {
   getGodPortraitUrl,
+  peekGodPortraitUrl,
   getWeaponSkinPortraitUrl,
   Model3DTurntableViewer,
 } from './modelPreviewer.js';
@@ -79,10 +80,12 @@ function formatRewardChip(rew, en) {
   }
   if (rew.type === 'skin') {
     const sk = getSkinById(rew.skinId);
-    const portrait = sk ? getGodPortraitUrl(sk.godId, { ascended: sk.id === 'aurelius_eclipse_astral', skinId: sk.id }) : '';
+    const asc = sk?.id === 'aurelius_eclipse_astral';
+    const portrait = sk ? peekGodPortraitUrl(sk.godId, { ascended: asc, skinId: sk.id }) : '';
     return {
       ico: '👑',
       portrait,
+      portraitJob: sk ? { godId: sk.godId, ascended: asc, skinId: sk.id } : null,
       qty: 'SKIN',
       label: locText(sk, 'name') || 'Eclipse Skin',
       rarity: 'legendary',
@@ -108,11 +111,54 @@ export class SeasonOneUIController {
     this._bindEvents();
   }
 
+  _portraitImgTag(godId, { ascended = false, skinId = null, className = '', alt = '' } = {}) {
+    const cached = peekGodPortraitUrl(godId, { ascended, skinId: skinId || null });
+    const clsAttr = className ? ` class="${className}"` : '';
+    if (cached) {
+      return `<img src="${cached}"${clsAttr} alt="${alt}" />`;
+    }
+    return `<img${clsAttr} style="visibility:hidden" data-portrait-god="${godId}" data-portrait-skin="${skinId || ''}" data-portrait-asc="${ascended ? '1' : '0'}" alt="${alt}" />`;
+  }
+
+  _hydrateDeferredPortraits(rootEl) {
+    if (!rootEl) return;
+    const targets = Array.from(rootEl.querySelectorAll('img[data-portrait-god]'));
+    if (targets.length === 0) return;
+    requestAnimationFrame(() => {
+      let idx = 0;
+      const step = () => {
+        if (idx >= targets.length) return;
+        const img = targets[idx++];
+        if (img.isConnected && img.dataset.portraitGod) {
+          const godId = img.dataset.portraitGod;
+          const skinId = img.dataset.portraitSkin || null;
+          const ascended = img.dataset.portraitAsc === '1';
+          const url = getGodPortraitUrl(godId, { ascended, skinId });
+          if (url && img.isConnected) {
+            img.src = url;
+            img.style.visibility = 'visible';
+            img.parentElement?.querySelector('.bp-cell-ico-fallback')?.remove();
+          }
+          delete img.dataset.portraitGod;
+        }
+        if (idx < targets.length) setTimeout(step, 0);
+      };
+      setTimeout(step, 0);
+    });
+  }
+
   _bindEvents() {
     // Lobby Battle Pass button
-    document.getElementById('btn-lobby-bp')?.addEventListener('click', () => {
-      this.game.sound.playUiClick();
-      this.game.openBattlePassOverlay('rewards');
+    document.getElementById('btn-lobby-bp')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.game.sound?.ensureContext?.();
+      this.game.sound?.playUiClick?.();
+      if (typeof this.game.openBattlePassOverlay === 'function') {
+        this.game.openBattlePassOverlay('rewards');
+      } else {
+        this.openBattlePassModal('rewards');
+      }
     });
 
     // Close Battle Pass modal
@@ -287,14 +333,23 @@ export class SeasonOneUIController {
   // ==================== BATTLE PASS MODAL ====================
 
   openBattlePassModal(initialTab = 'rewards') {
+    this.modalBP = this.modalBP || document.getElementById('modal-battle-pass');
+    this.modalBPRules = this.modalBPRules || document.getElementById('modal-bp-rules');
+    this.modal3D = this.modal3D || document.getElementById('modal-3d-preview');
     this.activeBPTab = initialTab || 'rewards';
-    this.modalBP?.classList.remove('hidden');
-    this.renderBattlePassModal();
+    if (this.modalBP) {
+      this.modalBP.classList.remove('hidden');
+    }
+    try {
+      this.renderBattlePassModal();
+    } catch (err) {
+      console.error('[BattlePass] render error:', err);
+    }
   }
 
   closeBattlePassModal() {
-    this.modalBP?.classList.add('hidden');
-    this.modalBPRules?.classList.add('hidden');
+    (this.modalBP || document.getElementById('modal-battle-pass'))?.classList.add('hidden');
+    (this.modalBPRules || document.getElementById('modal-bp-rules'))?.classList.add('hidden');
   }
 
   showBPToast(msg, isErr = false) {
@@ -475,6 +530,8 @@ export class SeasonOneUIController {
 
     const artHtml = meta.portrait
       ? `<img src="${meta.portrait}" class="bp-cell-portrait" alt="${meta.label}" />`
+      : meta.portraitJob
+      ? `<span class="bp-cell-ico bp-cell-ico-fallback">${meta.ico}</span><img class="bp-cell-portrait" style="visibility:hidden" data-portrait-god="${meta.portraitJob.godId}" data-portrait-skin="${meta.portraitJob.skinId || ''}" data-portrait-asc="${meta.portraitJob.ascended ? '1' : '0'}" alt="${meta.label}" />`
       : `<span class="bp-cell-ico">${meta.ico}</span>`;
 
     const stateTag = isClaimed
@@ -557,6 +614,7 @@ export class SeasonOneUIController {
         scrollEl.appendChild(col);
       }
     }
+    this._hydrateDeferredPortraits(this.modalBP);
   }
 
   _renderBPMissions(en) {
@@ -629,9 +687,6 @@ export class SeasonOneUIController {
     if (!wrap) return;
     const sk1 = SKINS_DATA.aurelius_eclipse_solar;
     const sk2 = SKINS_DATA.aurelius_eclipse_astral;
-    const img1 = getGodPortraitUrl('aurelius', { ascended: false, skinId: sk1.id });
-    const img1Asc = getGodPortraitUrl('aurelius', { ascended: true, skinId: sk1.id });
-    const img2Asc = getGodPortraitUrl('aurelius', { ascended: true, skinId: sk2.id });
 
     wrap.innerHTML = `
       <div class="bp-showcase-lore">
@@ -646,8 +701,8 @@ export class SeasonOneUIController {
             <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk1.id}">👁️ 3D</button>
           </div>
           <div class="bp-sc-portraits">
-            <img src="${img1}" alt="${locText(sk1, 'name')}" />
-            <img src="${img1Asc}" class="asc-ghost" alt="${locText(sk1, 'name')} Ascended" />
+            ${this._portraitImgTag('aurelius', { ascended: false, skinId: sk1.id, alt: locText(sk1, 'name') })}
+            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk1.id, className: 'asc-ghost', alt: `${locText(sk1, 'name')} Ascended` })}
           </div>
           <h4>${locText(sk1, 'name')}</h4>
           <p>${locText(sk1, 'subtitle')} · ${locText(sk1, 'vfxNote')}</p>
@@ -660,7 +715,7 @@ export class SeasonOneUIController {
             <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk2.id}">👁️ 3D</button>
           </div>
           <div class="bp-sc-portraits">
-            <img src="${img2Asc}" alt="${locText(sk2, 'name')}" />
+            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk2.id, alt: locText(sk2, 'name') })}
           </div>
           <h4>${locText(sk2, 'name')}</h4>
           <p>${locText(sk2, 'subtitle')} · ${locText(sk2, 'vfxNote')}</p>
@@ -680,6 +735,7 @@ export class SeasonOneUIController {
         });
       });
     });
+    this._hydrateDeferredPortraits(wrap);
   }
 
   openBPRulesModal() {
@@ -714,26 +770,45 @@ export class SeasonOneUIController {
   renderSteleSkinsTab(godId) {
     const phaseBar = document.getElementById('lobby-skin-phase-bar');
     const listEl = document.getElementById('lobby-skins-list');
-    if (!phaseBar || !listEl) return;
+    if (!phaseBar || !listEl || !godId || !GODS_DATA[godId]) return;
 
     const en = isEnglish();
     const save = this.game.save;
+    const godData = GODS_DATA[godId];
+    const godUnlocked = save.isGodUnlocked(godId);
     const prog = save.getGodProgress(godId);
     const equippedSkinId = save.getEquippedSkinId(godId);
     const activePhase = save.getEquippedSkinPhase(godId);
     const skins = getSkinsForGod(godId);
 
+    const makePortraitImgHtml = (skinId, asc, altTxt) => {
+      const cached = peekGodPortraitUrl(godId, { ascended: asc, skinId: skinId || null });
+      if (cached) {
+        return `<img src="${cached}" alt="${altTxt}" />`;
+      }
+      return `<img style="visibility:hidden" data-portrait-god="${godId}" data-portrait-skin="${skinId || ''}" data-portrait-asc="${asc ? '1' : '0'}" alt="${altTxt}" />`;
+    };
+
     // Phase Toggle Bar (Base vs 👑 Ascended — enabled as soon as the God is Ascended!)
+    const canToggleAsc = godUnlocked && prog.ascended;
+    const phaseLockNote = !godUnlocked
+      ? en
+        ? 'Awaken & Ascend this God'
+        : 'Despierta y asciende a este Dios'
+      : en
+      ? 'Ascend God at Forger'
+      : 'Asciende al Dios en el Forjador';
+
     phaseBar.innerHTML = `
       <div class="skin-phase-head">
         <span class="skin-phase-lbl">${en ? 'VISUAL PHASE' : 'FASE VISUAL'}</span>
-        ${!prog.ascended ? `<span class="skin-phase-lock-note">🔒 ${en ? 'Ascend God at Forger' : 'Asciende al Dios en el Forjador'}</span>` : ''}
+        ${!canToggleAsc ? `<span class="skin-phase-lock-note">🔒 ${phaseLockNote}</span>` : ''}
       </div>
       <div class="skin-phase-toggle-group">
-        <button type="button" class="phase-toggle-btn ${activePhase !== 'ascended' || !prog.ascended ? 'active' : ''}" data-phase="base">
+        <button type="button" class="phase-toggle-btn ${activePhase !== 'ascended' || !canToggleAsc ? 'active' : ''}" data-phase="base">
           ⚡ ${en ? 'Base Form' : 'Fase Base'}
         </button>
-        <button type="button" class="phase-toggle-btn ${activePhase === 'ascended' && prog.ascended ? 'active' : ''}" data-phase="ascended" ${!prog.ascended ? 'disabled' : ''}>
+        <button type="button" class="phase-toggle-btn ${activePhase === 'ascended' && canToggleAsc ? 'active' : ''}" data-phase="ascended" ${!canToggleAsc ? 'disabled' : ''}>
           👑 ${en ? 'Ascended' : 'Ascendida'}
         </button>
       </div>
@@ -748,27 +823,48 @@ export class SeasonOneUIController {
       });
     });
 
-    // Build Skin Cards: Default Classic + every Skin for this God
+    // Build Skin Cards: Default Classic + every Skin belonging strictly to this God
     listEl.innerHTML = '';
-    const effectiveAsc = save.getEffectiveVisualAscended(godId);
+    const effectiveAsc = godUnlocked ? save.getEffectiveVisualAscended(godId) : false;
 
-    // 1) Classic Default Appearance card
+    // 1) Classic Default Appearance card for this specific God
     const classicCard = document.createElement('div');
-    classicCard.className = `stele-skin-card ${!equippedSkinId ? 'equipped' : ''}`;
-    const classicImg = getGodPortraitUrl(godId, { ascended: effectiveAsc, skinId: null });
+    const isClassicEq = !equippedSkinId;
+    classicCard.className = `stele-skin-card ${godUnlocked && isClassicEq ? 'equipped' : ''}`;
+    const classicBtnCls = !godUnlocked
+      ? 'btn-ghost'
+      : isClassicEq
+      ? 'store-owned-btn'
+      : 'btn-primary';
+    const classicBtnLabel = !godUnlocked
+      ? isClassicEq
+        ? en
+          ? '🔒 Original (Locked God)'
+          : '🔒 Clásico (Dios bloqueado)'
+        : en
+        ? 'Use Classic'
+        : 'Usar Clásico'
+      : isClassicEq
+      ? en
+        ? '✓ Equipped'
+        : '✓ Equipado'
+      : en
+      ? 'Equip'
+      : 'Equipar';
+
     classicCard.innerHTML = `
       <div class="stele-skin-thumb">
-        <img src="${classicImg}" alt="Default" />
+        ${makePortraitImgHtml(null, effectiveAsc, godData.name)}
         <button type="button" class="skin-3d-mini-btn" title="Ver en 3D">👁️</button>
       </div>
       <div class="stele-skin-info">
         <div class="stele-skin-head">
-          <strong>${en ? 'Classic Aspect' : 'Aspecto Clásico'}</strong>
+          <strong>${en ? `Classic ${godData.name}` : `${godData.name} · Clásico`}</strong>
           <span class="skin-tag-pill default">${en ? 'Original' : 'Original'}</span>
         </div>
         <p>${en ? 'Original Pantheon divine armor.' : 'Armadura divina original del Panteón.'}</p>
-        <button type="button" class="btn btn-pill-sm ${!equippedSkinId ? 'store-owned-btn' : 'btn-primary'} stele-skin-act" ${!equippedSkinId ? 'disabled' : ''}>
-          ${!equippedSkinId ? (en ? '✓ Equipped' : '✓ Equipado') : en ? 'Equip' : 'Equipar'}
+        <button type="button" class="btn btn-pill-sm ${classicBtnCls} stele-skin-act" ${isClassicEq ? 'disabled' : ''}>
+          ${classicBtnLabel}
         </button>
       </div>
     `;
@@ -777,6 +873,7 @@ export class SeasonOneUIController {
       this.open3DPreviewModal({ godId, skinId: null, ascended: effectiveAsc });
     });
     classicCard.querySelector('.stele-skin-act')?.addEventListener('click', () => {
+      if (isClassicEq) return;
       this.game.sound.playUiClick();
       save.equipSkin(godId, null);
       this.game.refreshActivePlayerCosmetics(godId);
@@ -784,21 +881,21 @@ export class SeasonOneUIController {
     });
     listEl.appendChild(classicCard);
 
-    // 2) Season I Skins for this God (if any)
+    // 2) Season I Skins for this specific God (if any)
     if (skins.length === 0) {
       const soon = document.createElement('div');
       soon.className = 'stele-skin-empty';
       soon.textContent = en
-        ? 'More Mythic Aspects for this God arrive in upcoming Seasons!'
-        : '¡Próximas temporadas traerán Aspectos Míticos para este Dios!';
+        ? `${godData.name} doesn't have Season Aspects yet. Mythic Aspects arrive in upcoming Seasons!`
+        : `${godData.name} aún no tiene Aspectos de Temporada. ¡Próximas temporadas traerán Aspectos Míticos para este Dios!`;
       listEl.appendChild(soon);
+      this._hydrateDeferredPortraits(listEl);
       return;
     }
 
     for (const sk of skins) {
       const owned = save.isSkinUnlocked(sk.id);
       const isEq = equippedSkinId === sk.id;
-      const imgUrl = getGodPortraitUrl(godId, { ascended: effectiveAsc, skinId: sk.id });
       const card = document.createElement('div');
       card.className = `stele-skin-card ${isEq ? 'equipped' : ''} ${owned ? 'owned' : 'locked'}`;
       const badgeCls = sk.source === 'battle_pass' ? 'bp' : 'eclipse';
@@ -828,7 +925,7 @@ export class SeasonOneUIController {
 
       card.innerHTML = `
         <div class="stele-skin-thumb">
-          <img src="${imgUrl}" alt="${locText(sk, 'name')}" />
+          ${makePortraitImgHtml(sk.id, effectiveAsc, locText(sk, 'name'))}
           <button type="button" class="skin-3d-mini-btn" title="Ver en 3D">👁️</button>
         </div>
         <div class="stele-skin-info">
@@ -875,6 +972,8 @@ export class SeasonOneUIController {
 
       listEl.appendChild(card);
     }
+
+    this._hydrateDeferredPortraits(listEl);
   }
 
   // ==================== WEAPON CODEX "🎨 ASPECTO DEL ARMA" TOGGLE ====================
@@ -966,9 +1065,11 @@ export class SeasonOneUIController {
       const isEquipped = save.getEquippedSkinId(sk.godId) === skinId;
       const isBP = sk.source === 'battle_pass';
       const directProd = !isBP ? this.game.store.getProductById(sk.directProductId) || getSkinDirectProduct(skinId) : null;
-      const imgUrl = getGodPortraitUrl(sk.godId, {
+      const portraitHtml = this._portraitImgTag(sk.godId, {
         ascended: skinId === 'aurelius_eclipse_astral',
         skinId,
+        className: 'store-skin-portrait',
+        alt: locText(sk, 'name'),
       });
 
       const card = document.createElement('div');
@@ -1015,7 +1116,7 @@ export class SeasonOneUIController {
           <button type="button" class="btn btn-ghost btn-pill-sm skin-3d-btn" title="Ver modelo 3D interactivo">👁️ 3D</button>
         </div>
         <div class="store-skin-stage">
-          <img src="${imgUrl}" class="store-skin-portrait" alt="${locText(sk, 'name')}" />
+          ${portraitHtml}
           <span class="store-skin-god-chip">${god?.icon || '⚡'} ${god?.name || sk.godId}</span>
         </div>
         <div class="store-skin-body">
@@ -1081,6 +1182,7 @@ export class SeasonOneUIController {
 
       gridEl.appendChild(card);
     }
+    this._hydrateDeferredPortraits(gridEl);
   }
 
   renderStoreFragmentsTab(gridEl) {
@@ -1097,10 +1199,9 @@ export class SeasonOneUIController {
     // 1) Featured Direct Battle Pass Banner ($4.49 USD — cheaper than buying 200 ✦ at $4.99!)
     const bpBanner = document.createElement('div');
     bpBanner.className = `store-product-card store-bp-direct-banner ${bpOwned ? 'owned' : ''}`;
-    const bpPortrait = getGodPortraitUrl('aurelius', { ascended: true, skinId: 'aurelius_eclipse_solar' });
     bpBanner.innerHTML = `
       <div class="bp-direct-art">
-        <img src="${bpPortrait}" alt="Aurelius Eclipse" />
+        ${this._portraitImgTag('aurelius', { ascended: true, skinId: 'aurelius_eclipse_solar', alt: 'Aurelius Eclipse' })}
       </div>
       <div class="bp-direct-copy">
         <span class="store-ribbon ribbon-gold">${en ? '★ BEST DEAL · SAVE vs 200 ✦ PACK' : '★ MEJOR OFERTA · MÁS ECONÓMICO QUE 200 ✦'}</span>
@@ -1154,6 +1255,7 @@ export class SeasonOneUIController {
       });
       gridEl.appendChild(card);
     }
+    this._hydrateDeferredPortraits(gridEl);
   }
 
   /**
@@ -1166,7 +1268,12 @@ export class SeasonOneUIController {
     const gLoc = gData ? locGod(gData) : null;
     const uCfg = GOD_UNLOCK_CONFIG[rawProd.godId] || { cost: 0 };
     const hexColor = typeof gData?.color === 'number' ? `#${gData.color.toString(16).padStart(6, '0')}` : '#d99a26';
-    const portraitUrl = getGodPortraitUrl(rawProd.godId, { ascended: false, skinId: null });
+    const portraitHtml = this._portraitImgTag(rawProd.godId, {
+      ascended: false,
+      skinId: null,
+      className: 'store-god-portrait-img',
+      alt: gData?.name || prod.name,
+    });
     const starter = getStarterWeapon(rawProd.godId, false);
     const saveCostTxt =
       uCfg.cost > 0
@@ -1191,7 +1298,7 @@ export class SeasonOneUIController {
     card.style.setProperty('--god-accent', hexColor);
     card.innerHTML = `
       <div class="store-god-portrait-box">
-        <img src="${portraitUrl}" class="store-god-portrait-img" alt="${gData?.name || prod.name}" />
+        ${portraitHtml}
         <button type="button" class="skin-3d-mini-btn store-god-3d-btn" title="${en ? 'Inspect 3D Model' : 'Ver modelo 3D'}">👁️ 3D</button>
       </div>
       <div class="store-god-copy">

@@ -27,6 +27,7 @@ const TAB_BAR_SELECTORS = [
   '.pause-tab-btn',
   '.account-tab-btn',
   '.store-tab-btn',
+  '.bp-tab-btn',
   '.stele-tab-btn',
   '.codex-tab-btn',
   '.auth-mode-btn',
@@ -73,6 +74,10 @@ export class GamepadUINavigator {
     if (touchEd) return { id: 'touch-hud-editor', root: touchEd, preferred: '#btn-touch-ed-save' };
 
     // Priority 2: Top-layer overlays
+    const preview3d = byId('modal-3d-preview');
+    if (preview3d) return { id: 'modal-3d-preview', root: preview3d, preferred: '#btn-preview-3d-close' };
+    const bpRules = byId('modal-bp-rules');
+    if (bpRules) return { id: 'modal-bp-rules', root: bpRules, preferred: '#btn-bp-rules-close' };
     const conflict = byId('modal-cloud-conflict');
     if (conflict) return { id: 'modal-cloud-conflict', root: conflict, preferred: '.btn-primary' };
     const adSim = byId('modal-ad-simulator');
@@ -82,7 +87,9 @@ export class GamepadUINavigator {
     const endgame = byId('modal-endgame');
     if (endgame) return { id: 'modal-endgame', root: endgame, preferred: '#btn-endgame-lobby' };
 
-    // Priority 3: Global overlays (Store / Account / Pause-Settings)
+    // Priority 3: Global overlays (Battle Pass / Store / Account / Pause-Settings)
+    const bp = byId('modal-battle-pass');
+    if (bp) return { id: 'modal-battle-pass', root: bp, preferred: '.bp-tab-btn.active' };
     const store = byId('modal-store');
     if (store) return { id: 'modal-store', root: store, preferred: '.store-tab-btn.active' };
     const account = byId('modal-account');
@@ -372,6 +379,15 @@ export class GamepadUINavigator {
     switch (scope.id) {
       case 'touch-hud-editor':
         document.getElementById('btn-touch-ed-cancel')?.click();
+        return;
+      case 'modal-3d-preview':
+        g.screens?.close3DPreviewModal?.();
+        return;
+      case 'modal-bp-rules':
+        document.getElementById('modal-bp-rules')?.classList.add('hidden');
+        return;
+      case 'modal-battle-pass':
+        g.closeBattlePassOverlay();
         return;
       case 'modal-store':
         g.closeStoreOverlay();

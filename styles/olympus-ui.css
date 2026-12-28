@@ -4090,15 +4090,23 @@ body.ol-theme-night #pause-pane-blessings .pause-blessing-detail-desc {
   text-shadow: 0 0 8px rgba(244, 114, 182, 0.85);
 }
 
-/* Lobby Battle Pass Nav Button */
-.btn-bp-nav {
+/* Lobby Battle Pass Nav Button (high specificity so it overrides .lobby-header .btn-lobby-mini) */
+.btn-bp-nav,
+.lobby-header .btn-bp-nav.btn-lobby-mini,
+body.ol-theme-day .lobby-header .btn-bp-nav.btn-lobby-mini,
+body.ol-theme-hybrid .lobby-header .btn-bp-nav.btn-lobby-mini,
+body.ol-theme-night .lobby-header .btn-bp-nav.btn-lobby-mini {
   position: relative;
+  z-index: 2;
+  cursor: pointer;
+  pointer-events: auto;
   background: linear-gradient(135deg, #3a1a52 0%, #6e266d 55%, #b85b18 100%) !important;
   color: #fff7df !important;
   border: 2px solid #f5c451 !important;
-  box-shadow: 0 3px 10px rgba(110, 38, 109, 0.36);
+  box-shadow: 0 3px 10px rgba(110, 38, 109, 0.36) !important;
 }
-.btn-bp-nav:hover {
+.btn-bp-nav:hover,
+.lobby-header .btn-bp-nav.btn-lobby-mini:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
 }

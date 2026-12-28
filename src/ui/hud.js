@@ -202,7 +202,8 @@ export class HUDManager {
         this.game.portalTransition ||
         this.game.settingsOverlayOpen ||
         this.game.storeOverlayOpen ||
-        this.game.accountOverlayOpen
+        this.game.accountOverlayOpen ||
+        this.game.battlePassOverlayOpen
       ) {
         return;
       }

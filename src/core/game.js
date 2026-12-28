@@ -263,6 +263,7 @@ export class GameEngine {
       this.screens.syncAccountBadges(this.cloud.getStatusSnapshot());
       if (this.storeOverlayOpen) this.screens.renderStoreModal();
       if (this.accountOverlayOpen) this.screens.renderAccountModal();
+      if (this.battlePassOverlayOpen) this.screens.seasonUI?.renderBattlePassModal?.();
       if (this.state === GAME_STATES.REVIVE_MODAL) this.screens.renderReviveModal();
       if (this.state === GAME_STATES.VICTORY || this.state === GAME_STATES.DEFEAT) {
         this.screens.syncEndgameAdButton();
@@ -744,6 +745,9 @@ export class GameEngine {
             if (res?.ok && this.storeOverlayOpen) {
               this.screens.renderStoreModal();
             }
+            if (res?.ok && this.battlePassOverlayOpen) {
+              this.screens.seasonUI?.renderBattlePassModal?.();
+            }
           }),
         ]);
       })
@@ -758,6 +762,20 @@ export class GameEngine {
     // Strictly non-skippable during 2.2s DYLTEC Games studio intro or active Portal Transitions
     if (this.brandIntro?.active || this.portalTransition) return true;
 
+    const preview3dEl = document.getElementById('modal-3d-preview');
+    if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
+      this.screens?.close3DPreviewModal?.();
+      return true;
+    }
+    const bpRulesEl = document.getElementById('modal-bp-rules');
+    if (bpRulesEl && !bpRulesEl.classList.contains('hidden')) {
+      bpRulesEl.classList.add('hidden');
+      return true;
+    }
+    if (this.battlePassOverlayOpen) {
+      this.closeBattlePassOverlay();
+      return true;
+    }
     if (this.storeOverlayOpen) {
       this.closeStoreOverlay();
       return true;
@@ -844,6 +862,8 @@ export class GameEngine {
     this.settingsOverlayOpen = false;
     this.storeOverlayOpen = false;
     this.accountOverlayOpen = false;
+    this.battlePassOverlayOpen = false;
+    this.screens?.close3DPreviewModal?.();
     this.state = newState;
     this.sound?.setMusicPausedDuck(newState === GAME_STATES.PAUSED);
     this.screens.syncState(newState);
@@ -1191,6 +1211,7 @@ export class GameEngine {
         this.storeOverlayOpen ||
         this.accountOverlayOpen ||
         this.settingsOverlayOpen ||
+        this.battlePassOverlayOpen ||
         this.brandIntro?.active
     );
 
@@ -1846,6 +1867,7 @@ export class GameEngine {
     if (this.settingsOverlayOpen) this.closeSettingsOverlay();
     if (this.storeOverlayOpen) this.closeStoreOverlay();
     if (this.accountOverlayOpen) this.closeAccountOverlay();
+    if (this.battlePassOverlayOpen) this.closeBattlePassOverlay();
     return this.brandIntro.play(theme);
   }
 
@@ -1866,6 +1888,7 @@ export class GameEngine {
       this.togglePause();
       return;
     }
+    this.closeBattlePassOverlay();
     this.closeStoreOverlay();
     this.closeAccountOverlay();
     this.settingsOverlayOpen = true;
@@ -1880,6 +1903,7 @@ export class GameEngine {
 
   openStoreOverlay(tab = 'featured') {
     if (!this.platform.storeSupported()) return;
+    this.closeBattlePassOverlay();
     this.closeSettingsOverlay();
     this.closeAccountOverlay();
     this.storeOverlayOpen = true;
@@ -1894,6 +1918,7 @@ export class GameEngine {
   }
 
   openAccountOverlay() {
+    this.closeBattlePassOverlay();
     this.closeSettingsOverlay();
     this.closeStoreOverlay();
     this.accountOverlayOpen = true;
@@ -1911,11 +1936,18 @@ export class GameEngine {
     if (!res.ok) {
       this.sound.playTrapWarning();
       this.screens.showStoreToast(res.error || 'No se pudo completar la compra.', true);
+      if (this.battlePassOverlayOpen) {
+        this.screens.seasonUI?.showBPToast?.(res.error || 'No se pudo completar la compra.', true);
+      }
       return res;
     }
     this.sound.playVictory();
     const parts = res.summary?.grantedParts?.join(' · ') || res.product.name;
     this.screens.showStoreToast(`✅ ¡Adquirido! ${parts}`, false);
+    if (this.battlePassOverlayOpen) {
+      this.screens.seasonUI?.showBPToast?.(`✅ ¡Adquirido! ${parts}`, false);
+      this.screens.seasonUI?.renderBattlePassModal?.();
+    }
     this.screens.syncStoreBadge();
     if (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL) {
       const roamId = this.lobbyPhase === 'roaming' ? this.player.godId : null;
@@ -3712,6 +3744,7 @@ export class GameEngine {
         !this.settingsOverlayOpen &&
         !this.storeOverlayOpen &&
         !this.accountOverlayOpen &&
+        !this.battlePassOverlayOpen &&
         !this.hud?.tacticalMapOpen &&
         !this.brandIntro?.active &&
         !this.portalTransition;
@@ -3789,8 +3822,11 @@ export class GameEngine {
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
       const preview3dEl = document.getElementById('modal-3d-preview');
+      const bpRulesEl = document.getElementById('modal-bp-rules');
       if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
         this.screens.close3DPreviewModal?.();
+      } else if (bpRulesEl && !bpRulesEl.classList.contains('hidden')) {
+        bpRulesEl.classList.add('hidden');
       } else if (this.touchControls?.editorOpen) {
         this.touchControls.closeLayoutEditor(false);
       } else if (this.battlePassOverlayOpen) {
@@ -4792,7 +4828,13 @@ export class GameEngine {
       (e) => {
         if (e.pointerType !== 'touch' && e.button !== 0) return;
         if (this.state !== GAME_STATES.LOBBY) return;
-        if (this.storeOverlayOpen || this.accountOverlayOpen || this.settingsOverlayOpen || this.portalTransition) return;
+        if (
+          this.storeOverlayOpen ||
+          this.accountOverlayOpen ||
+          this.settingsOverlayOpen ||
+          this.battlePassOverlayOpen ||
+          this.portalTransition
+        ) return;
         updatePointer(e);
 
         // Direct click/tap on a Pet or Pet Statue while walking in the Pet Garden -> Close-up Zoom + Animation!
@@ -6045,7 +6087,8 @@ export class GameEngine {
       this.state === GAME_STATES.LOBBY_MODAL ||
       this.storeOverlayOpen ||
       this.accountOverlayOpen ||
-      this.settingsOverlayOpen
+      this.settingsOverlayOpen ||
+      this.battlePassOverlayOpen
     ) {
       this.lobby.update(dt, this, false);
       if (this.lobbyInspectedPetId && this.pet?.isActive() && this.pet.petId === this.lobbyInspectedPetId) {
@@ -6275,19 +6318,25 @@ export class GameEngine {
   // ==================== BATTLE PASS SEASON I OVERLAY ====================
 
   openBattlePassOverlay(initialTab = 'rewards') {
-    if (this.battlePassOverlayOpen) return;
+    this.closeSettingsOverlay();
+    this.closeStoreOverlay();
+    this.closeAccountOverlay();
     this.battlePassOverlayOpen = true;
     this.input?.resetAll?.();
-    this.screens?.openBattlePassModal?.(initialTab);
     this.touchControls?.syncVisibility?.(this.state, false);
+    this.screens?.openBattlePassModal?.(initialTab);
+    this._updateTutorialUI?.();
   }
 
   closeBattlePassOverlay() {
-    if (!this.battlePassOverlayOpen) return;
+    const modalEl = document.getElementById('modal-battle-pass');
+    const wasVisible = Boolean(this.battlePassOverlayOpen || (modalEl && !modalEl.classList.contains('hidden')));
     this.battlePassOverlayOpen = false;
     this.screens?.closeBattlePassModal?.();
+    if (!wasVisible) return;
     this.screens?.renderLobby?.();
     this.screens?.renderTitle?.();
+    this._updateTutorialUI?.();
     if (this.state === GAME_STATES.LOBBY) {
       this.touchControls?.syncVisibility?.(this.state, this.lobbyPhase === 'roaming', { lobbyPhase: this.lobbyPhase });
     }

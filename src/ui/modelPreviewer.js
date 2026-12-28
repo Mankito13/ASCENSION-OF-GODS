@@ -17,16 +17,25 @@ let _offscreenKeyLight = null;
 let _offscreenRimLight = null;
 
 function _ensureOffscreen() {
-  if (_offscreenRenderer) return true;
+  if (_offscreenRenderer) {
+    try {
+      const gl = _offscreenRenderer.getContext?.();
+      if (gl && !gl.isContextLost?.()) return true;
+      _offscreenRenderer.dispose?.();
+    } catch {
+      // Recreate renderer cleanly below
+    }
+    _offscreenRenderer = null;
+  }
   try {
     _offscreenRenderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: false,
       alpha: true,
       preserveDrawingBuffer: true,
       powerPreference: 'default',
     });
     _offscreenRenderer.setPixelRatio(1);
-    _offscreenRenderer.setSize(240, 240, false);
+    _offscreenRenderer.setSize(220, 220, false);
     _offscreenRenderer.toneMapping = THREE.NeutralToneMapping;
     _offscreenRenderer.toneMappingExposure = 1.12;
 
@@ -47,6 +56,14 @@ function _ensureOffscreen() {
   } catch {
     return false;
   }
+}
+
+/**
+ * Checks if a 3D God/Skin portrait is already cached in memory without blocking WebGL.
+ */
+export function peekGodPortraitUrl(godId, { ascended = false, skinId = null, weaponSkinId = null } = {}) {
+  const key = `god:${godId}:${ascended ? 1 : 0}:${skinId || 'base'}:${weaponSkinId || 'base'}`;
+  return PORTRAIT_CACHE.get(key) || '';
 }
 
 /**

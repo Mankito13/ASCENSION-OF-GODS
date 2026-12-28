@@ -366,7 +366,7 @@ export class ScreenManager {
       this.game.activateTrialGodInLobby(godId);
     });
 
-    // Tabbed Stele 3-Tab Switcher & Talk Button
+    // Tabbed Stele 4-Tab Switcher & Talk Button
     document.querySelectorAll('.stele-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tab = btn.dataset.steleTab;
@@ -374,6 +374,10 @@ export class ScreenManager {
         this.game.sound.playUiClick();
         this.activeSteleTab = tab;
         this._syncSteleTabsUI();
+        if (tab === 'skins') {
+          const inspected = this.game.lobbyInspectedGodId || this.game.save.data.selectedGod;
+          if (inspected) this.seasonUI?.renderSteleSkinsTab(inspected);
+        }
       });
     });
     document.getElementById('btn-lobby-stele-talk')?.addEventListener('click', () => {
@@ -884,6 +888,7 @@ export class ScreenManager {
       this.syncStoreBadge();
       if (this.game.storeOverlayOpen) this.renderStoreModal();
       if (this.game.accountOverlayOpen) this.renderAccountModal();
+      if (this.game.battlePassOverlayOpen) this.seasonUI?.renderBattlePassModal?.();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
         this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
         this.renderLobby();
@@ -1013,6 +1018,7 @@ export class ScreenManager {
       this.syncAccountBadges(this.game.cloud.getStatusSnapshot());
       if (this.game.accountOverlayOpen) this.renderAccountModal();
       if (this.game.storeOverlayOpen) this.renderStoreModal();
+      if (this.game.battlePassOverlayOpen) this.seasonUI?.renderBattlePassModal?.();
       if (this.game.state === GAME_STATES.LOBBY || this.game.state === GAME_STATES.LOBBY_MODAL) {
         this.game.lobby?.syncAllGods(this.game.save, this.game.lobbyPhase === 'roaming' ? this.game.player.godId : null);
         this.game.lobby?.syncPrayerStatue(this.game.save);
@@ -1094,6 +1100,7 @@ export class ScreenManager {
     }
     if (this.game.storeOverlayOpen) this.renderStoreModal();
     if (this.game.accountOverlayOpen) this.renderAccountModal();
+    if (this.game.battlePassOverlayOpen) this.seasonUI?.renderBattlePassModal?.();
     if (this.game.state === GAME_STATES.REVIVE_MODAL) this.renderReviveModal();
     if (this.game.state === GAME_STATES.CHEST_MODAL && this.activeWeaponSource) {
       this.openWeaponModal(this.activeWeaponSource);
@@ -1122,6 +1129,10 @@ export class ScreenManager {
     if (this.modalRevive) this.modalRevive.classList.toggle('hidden', state !== GAME_STATES.REVIVE_MODAL);
     if (this.modalStore && !this.game.storeOverlayOpen) this.modalStore.classList.add('hidden');
     if (this.modalAccount && !this.game.accountOverlayOpen) this.modalAccount.classList.add('hidden');
+    if (!this.game.battlePassOverlayOpen) {
+      document.getElementById('modal-battle-pass')?.classList.add('hidden');
+      document.getElementById('modal-bp-rules')?.classList.add('hidden');
+    }
     if (state !== GAME_STATES.PLAYING && this.game.hud?.closeTacticalMap) {
       this.game.hud.closeTacticalMap();
     }
@@ -2717,19 +2728,10 @@ export class ScreenManager {
       steleTalkBtn.textContent = t('lobby.talkBtn');
     }
 
-    // Show 3-tab switcher when unlocked; hide tabs & panes cleanly when locked so requirements take focus!
+    // Keep 4-tab Stele switcher visible for BOTH unlocked and locked Gods (so players can inspect Stats, Skills, Aspectos & Lore!)
     const steleTabs = document.getElementById('lobby-stele-tabs');
-    const tabStats = document.getElementById('lobby-tab-stats');
-    const tabSkills = document.getElementById('lobby-tab-skills');
-    const tabLore = document.getElementById('lobby-tab-lore');
-    if (steleTabs) steleTabs.classList.toggle('hidden', !isUnlocked);
-    if (!isUnlocked) {
-      if (tabStats) tabStats.classList.add('hidden');
-      if (tabSkills) tabSkills.classList.add('hidden');
-      if (tabLore) tabLore.classList.add('hidden');
-    } else {
-      this._syncSteleTabsUI();
-    }
+    if (steleTabs) steleTabs.classList.remove('hidden');
+    this._syncSteleTabsUI();
 
     document.getElementById('lobby-panel-eyebrow').textContent = isCurrentActive
       ? t('lobby.panelYourGod')
@@ -2969,8 +2971,10 @@ export class ScreenManager {
           });
         }
       }
-      this.seasonUI?.renderSteleSkinsTab(godId);
     }
+
+    // Always render this specific God's Aspectos tab (locked OR unlocked — never stale previous God's skins!)
+    this.seasonUI?.renderSteleSkinsTab(godId);
 
     // Select / Walk / Switch / Awaken CTA
     const selBtn = document.getElementById('btn-lobby-select-god');
@@ -4289,6 +4293,7 @@ export class ScreenManager {
         }
         gridEl.appendChild(card);
       }
+      this.seasonUI?._hydrateDeferredPortraits(gridEl);
     }
 
     this.syncStoreBadge();

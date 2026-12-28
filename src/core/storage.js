@@ -1744,11 +1744,57 @@ export class SaveManager {
 
   // ==================== BATTLE PASS (SEASON I: ECLIPSE DEL OLIMPO) ====================
   ensureBattlePassPeriods() {
-    if (!this.data.battlePass) this.data.battlePass = deepClone(DEFAULT_BATTLE_PASS);
+    if (!this.data.battlePass || typeof this.data.battlePass !== 'object') {
+      this.data.battlePass = deepClone(DEFAULT_BATTLE_PASS);
+    }
     const bp = this.data.battlePass;
+    let changed = false;
+    if (!Number.isFinite(Number(bp.level)) || bp.level < 1) {
+      bp.level = 1;
+      changed = true;
+    }
+    if (!Number.isFinite(Number(bp.xp)) || bp.xp < 0) {
+      bp.xp = 0;
+      changed = true;
+    }
+    if (!Number.isFinite(Number(bp.weeklyXp)) || bp.weeklyXp < 0) {
+      bp.weeklyXp = 0;
+      changed = true;
+    }
+    if (!Array.isArray(bp.claimedFree)) {
+      bp.claimedFree = [];
+      changed = true;
+    }
+    if (!Array.isArray(bp.claimedPaid)) {
+      bp.claimedPaid = [];
+      changed = true;
+    }
+    if (!bp.dailyProgress || typeof bp.dailyProgress !== 'object') {
+      bp.dailyProgress = {};
+      changed = true;
+    }
+    if (!bp.weeklyProgress || typeof bp.weeklyProgress !== 'object') {
+      bp.weeklyProgress = {};
+      changed = true;
+    }
+    if (!bp.seasonProgress || typeof bp.seasonProgress !== 'object') {
+      bp.seasonProgress = {};
+      changed = true;
+    }
+    if (!Array.isArray(bp.claimedDailyMissions)) {
+      bp.claimedDailyMissions = [];
+      changed = true;
+    }
+    if (!Array.isArray(bp.claimedWeeklyMissions)) {
+      bp.claimedWeeklyMissions = [];
+      changed = true;
+    }
+    if (!Array.isArray(bp.claimedSeasonMissions)) {
+      bp.claimedSeasonMissions = [];
+      changed = true;
+    }
     const dayKey = getDayPeriodKey();
     const weekKey = getWeekPeriodKey();
-    let changed = false;
     if (bp.dailyKey !== dayKey) {
       bp.dailyKey = dayKey;
       bp.dailyProgress = {};
