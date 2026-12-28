@@ -2604,18 +2604,40 @@ export class Player {
       const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
       const burstMain = skinVfx ? skinVfx.primary : 0xffe066;
       const burstSub = skinVfx ? skinVfx.secondary : 0x62b4ff;
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.7, burstMain, 0.36);
-      game.combat.spawnShockwave(this.x, this.z, 2.0, burstSub, 0.28);
-      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, 12, 4.8, 1.0);
-      game.combat.spawnParticles(this.x, 1.15, this.z, skinVfx ? burstSub : this.ascended ? 0xffe57f : 0x62b4ff, 18, 6.2, 1.1);
+      const isTwilightA3 = this.skinId === 'aurelius_eclipse_solar';
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.6 : 2.8, burstMain, 0.38);
+      game.combat.spawnShockwave(this.x, this.z, isTwilightA3 ? 2.6 : 2.0, burstSub, 0.30);
+      if (isTwilightA3) {
+        game.combat.spawnShockwave(this.x, this.z, 1.45, 0xffe37d, 0.24);
+      }
+      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isTwilightA3 ? 16 : 12, 5.2, 1.05);
+      game.combat.spawnParticles(
+        this.x,
+        1.15,
+        this.z,
+        skinVfx ? burstSub : this.ascended ? 0xffe57f : 0x62b4ff,
+        isTwilightA3 ? 22 : 18,
+        6.5,
+        1.15
+      );
       game.spawnFloatingText(
         this.x,
         2.35,
         this.z,
-        this.ascended ? '⚔️👑 ¡FURIA DUAL SUPREMA!' : '⚔️ ¡FURIA DUAL!',
+        isTwilightA3
+          ? this.ascended
+            ? '⚔️🌑 ¡FURIA DEL CREPÚSCULO SUPREMA!'
+            : '⚔️🌑 ¡FURIA DEL CREPÚSCULO!'
+          : this.ascended
+          ? '⚔️👑 ¡FURIA DUAL SUPREMA!'
+          : '⚔️ ¡FURIA DUAL!',
         'crit'
       );
-      game.sound.playUpgrade?.();
+      if (isTwilightA3) {
+        game.sound.playTwilightFury?.(this.ascended);
+      } else {
+        game.sound.playUpgrade?.();
+      }
       game.addShake(this.ascended ? 0.34 : 0.22);
     } else if (this.godId === 'petalia') {
       // Flecha de Floración: hold-to-aim grand floral arrow -> slows, splits into 2–8 homing arrows & blooms a persistent magic flower garden!
@@ -2777,17 +2799,39 @@ export class Player {
       }
     }
 
-    // Smooth rotation of Ascended Divine Halo on back (supercharged golden spin during Aurelius Furia Dual!)
+    // Smooth rotation of Ascended Divine Halo (supports both vertical back halos & overhead orbitY crowns!)
     const dualActiveNow = this.dualWieldTimer > 0;
     if (this.model.ascendedHalo) {
-      if (this.godId === 'aurelius' && dualActiveNow) {
-        this.model.ascendedHalo.rotation.z += dt * 4.8;
+      const ah = this.model.ascendedHalo;
+      if (ah.userData?.orbitY) {
+        const spin = this.godId === 'aurelius' && dualActiveNow ? 4.4 : 1.15;
+        if (ah.userData.orbitRing) ah.userData.orbitRing.rotation.y += dt * spin;
+        if (ah.userData.sunGroup) {
+          const sunScale =
+            this.godId === 'aurelius' && dualActiveNow
+              ? 1.24 + Math.sin(this.animTime * 13.0) * 0.12
+              : 1.0 + Math.sin(this.animTime * 3.8) * 0.055;
+          ah.userData.sunGroup.scale.setScalar(sunScale);
+        }
+        ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(this.animTime * 2.6) * 0.055;
+        const hPulse = this.godId === 'aurelius' && dualActiveNow ? 1.14 + Math.sin(this.animTime * 11.0) * 0.06 : 1.0;
+        ah.scale.setScalar(hPulse);
+      } else if (this.godId === 'aurelius' && dualActiveNow) {
+        ah.rotation.z += dt * 4.8;
         const hPulse = 1.22 + Math.sin(this.animTime * 12.0) * 0.10;
-        this.model.ascendedHalo.scale.setScalar(hPulse);
+        ah.scale.setScalar(hPulse);
       } else {
-        this.model.ascendedHalo.rotation.z += dt * 1.15;
-        this.model.ascendedHalo.scale.setScalar(1.0);
+        ah.rotation.z += dt * 1.15;
+        ah.scale.setScalar(1.0);
       }
+    }
+
+    // Subtle burning Ascended Twilight Foot Flame Crown (flares faster during Furia del Crepúsculo!)
+    if (this.model.footFlameCrown) {
+      const ffc = this.model.footFlameCrown;
+      ffc.rotation.y -= dt * (dualActiveNow ? 3.2 : 0.9);
+      const fs = (dualActiveNow ? 1.16 : 0.98) + Math.sin(this.animTime * (dualActiveNow ? 12.0 : 5.4)) * 0.06;
+      ffc.scale.set(fs, (dualActiveNow ? 1.38 : 0.96) + Math.sin(this.animTime * 8.4) * 0.14, fs);
     }
 
     // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)
@@ -2836,6 +2880,16 @@ export class Player {
     } else {
       this.model.weaponPivot.position.z = baseHandZ;
       this.model.weaponPivot.rotation.y = 0;
+    }
+
+    // Weapon skin muzzle crystal & plasma beam discharge flare (Aurelius Espadón-Cañón Llamarada Solar!)
+    if (this.weaponMesh?.userData?.muzzleCore) {
+      const fireBoost = this.attackAnimTimer > 0 ? 1.0 + (this.attackAnimTimer / 0.18) * 1.15 : 1.0;
+      const idlePulse = 1.0 + Math.sin(this.animTime * (dualActiveNow ? 14.0 : 5.5)) * (dualActiveNow ? 0.20 : 0.10);
+      this.weaponMesh.userData.muzzleCore.scale.setScalar(fireBoost * idlePulse);
+      if (this.weaponMesh.userData.plasmaCore) {
+        this.weaponMesh.userData.plasmaCore.scale.set(fireBoost > 1.05 ? 1.38 : 1.0, 1.0, 1.0);
+      }
     }
 
     // Aurelius "Furia Dual" offhand weapon animation (pop-in scale, mirrored recoil/swing & luminous grip halo!)
@@ -2916,11 +2970,16 @@ export class Player {
       }
     }
 
-    // Petalia 4 translucent geometric fairy wings graceful flutter!
+    // Articulated Wings (Petalia fairy wings & Ascended Seraph/Eclipse Wings — energize during Furia Dual!)
     if (this.model.fairyWingL && this.model.fairyWingR) {
-      const excited = this.walkCycle > 0 || this.petaliaBreezeTimer > 0 || this.abilityAnimTimer > 0 || this.bowCharging;
-      const wFreq = excited ? 11.5 : 5.4;
-      const wAmp = excited ? 0.34 : 0.18;
+      const excited =
+        this.walkCycle > 0 ||
+        this.petaliaBreezeTimer > 0 ||
+        this.abilityAnimTimer > 0 ||
+        this.bowCharging ||
+        dualActiveNow;
+      const wFreq = dualActiveNow ? 10.5 : excited ? 9.5 : 4.8;
+      const wAmp = dualActiveNow ? 0.30 : excited ? 0.26 : 0.16;
       const flap = Math.sin(this.animTime * wFreq) * wAmp;
       this.model.fairyWingL.rotation.y = 0.24 + flap;
       this.model.fairyWingR.rotation.y = -0.24 - flap;

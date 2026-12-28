@@ -240,6 +240,40 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Aurelius "Heraldo del Crepúsculo" (A3) Weapon SFX:
+   * Warm solar-cannon punch + molten metallic overtone + crackling twilight ember tail.
+   */
+  playTwilightShot(ascended = false) {
+    const pitch = ascended ? 1.10 : 1.0;
+    this._playTone(172 * pitch, 58, 0.16, 'square', 0.20);
+    this._playTone(248 * pitch, 82, 0.14, 'sawtooth', 0.16);
+    this._playTone(520 * pitch, 310, 0.11, 'triangle', 0.17, 0.012);
+    this._playNoise(0.13, 1650, 'bandpass', 0.21, 0.008);
+    if (ascended) {
+      this._playTone(784, 520, 0.09, 'sine', 0.11, 0.02);
+    }
+  }
+
+  /**
+   * Aurelius "Heraldo del Crepúsculo" (A3) Furia del Crepúsculo Activation SFX:
+   * Winged twilight flame surge + resonant eclipse fifth chord + heavy solar shockwave boom.
+   */
+  playTwilightFury(ascended = false) {
+    // Sub-solar shockwave boom & winged flame rush
+    this._playTone(145, 42, 0.42, 'sawtooth', 0.28);
+    this._playNoise(0.36, 980, 'bandpass', 0.30);
+    this._playNoise(0.28, 2200, 'highpass', 0.16, 0.05);
+    // Resonant E3-B3-E4 eclipse fifth chord (+ B4 shimmer when Ascended)
+    const root = 164.8;
+    this._playTone(root, root * 1.01, 0.48, 'triangle', 0.22, 0.02);
+    this._playTone(root * 1.5, root * 1.505, 0.44, 'triangle', 0.18, 0.07);
+    this._playTone(root * 2.0, root * 2.01, 0.40, 'sine', 0.16, 0.13);
+    if (ascended) {
+      this._playTone(root * 3.0, root * 3.02, 0.36, 'sine', 0.14, 0.19);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);

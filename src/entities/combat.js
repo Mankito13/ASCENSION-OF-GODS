@@ -171,6 +171,15 @@ export class CombatSystem {
     arrowTipGeo.translate(0, 0, 0.88);
     const arrowFletchGeo = new THREE.BoxGeometry(0.30, 0.05, 0.34);
     arrowFletchGeo.translate(0, 0, -0.62);
+    // Shared 3D Solar Comet projectile geometries (Aurelius Herald of Twilight A3: faceted amber head + fiery amber-to-violet tail!)
+    const cometHeadGeo = new THREE.IcosahedronGeometry(0.34, 0);
+    const cometInnerCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
+    const cometFlameInnerGeo = new THREE.ConeGeometry(0.26, 1.48, 5);
+    cometFlameInnerGeo.rotateX(-Math.PI / 2);
+    cometFlameInnerGeo.translate(0, 0, -0.78);
+    const cometFlameOuterGeo = new THREE.ConeGeometry(0.34, 2.20, 6);
+    cometFlameOuterGeo.rotateX(-Math.PI / 2);
+    cometFlameOuterGeo.translate(0, 0, -1.14);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
@@ -178,6 +187,10 @@ export class CombatSystem {
     arrowShaftGeo.userData.shared = true;
     arrowTipGeo.userData.shared = true;
     arrowFletchGeo.userData.shared = true;
+    cometHeadGeo.userData.shared = true;
+    cometInnerCoreGeo.userData.shared = true;
+    cometFlameInnerGeo.userData.shared = true;
+    cometFlameOuterGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -217,7 +230,37 @@ export class CombatSystem {
         arrowGroup.add(arrowShaft, arrowTip, arrowFletchH, arrowFletchV);
         arrowGroup.visible = false;
 
-        g.add(core, trail, ascRing, enemyHalo, arrowGroup);
+        // 3D Solar Comet visual group (hidden for standard projectiles — zero alloc per shot!)
+        const cometGroup = new THREE.Group();
+        const cometHeadMat = new THREE.MeshBasicMaterial({ color: 0xffc83d });
+        const cometHead = addOutline(new THREE.Mesh(cometHeadGeo, cometHeadMat), 0.056, INK_HEX);
+        const cometCore = new THREE.Mesh(
+          cometInnerCoreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xfff6c4 })
+        );
+        cometCore.position.set(0, 0.14, 0.12);
+        const cometFlameInner = new THREE.Mesh(
+          cometFlameInnerGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xff9f2e,
+            transparent: true,
+            opacity: 0.92,
+            depthWrite: false,
+          })
+        );
+        const cometFlameOuter = new THREE.Mesh(
+          cometFlameOuterGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xd946ef,
+            transparent: true,
+            opacity: 0.80,
+            depthWrite: false,
+          })
+        );
+        cometGroup.add(cometHead, cometCore, cometFlameInner, cometFlameOuter);
+        cometGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup);
         g.visible = false;
         return {
           mesh: g,
@@ -229,8 +272,13 @@ export class CombatSystem {
           arrowShaftMat,
           arrowTipMat,
           arrowFletchMat,
+          cometGroup,
+          cometHead,
+          cometFlameInner,
+          cometFlameOuter,
           ascendedFx: false,
           isArrow: false,
+          skinProjStyle: null,
           onImpactFlowerSuper: null,
           flowerBurstOnHit: false,
           x: 0,
@@ -307,6 +355,7 @@ export class CombatSystem {
         p.isRocket = Boolean(cfg.isRocket);
         p.isTracer = Boolean(cfg.isTracer);
         p.isArrow = Boolean(cfg.isArrow);
+        p.skinProjStyle = cfg.skinProjStyle || null;
         p.onImpactFlowerSuper = cfg.onImpactFlowerSuper || null;
         p.flowerBurstOnHit = Boolean(cfg.flowerBurstOnHit);
         p.leavesEmbers = Boolean(cfg.leavesEmbers);
@@ -325,10 +374,18 @@ export class CombatSystem {
         p.hitIds.clear();
         p.repairedTurretIds.clear();
 
-        const sc = p.radius / 0.28;
+        const isSolarComet = p.skinProjStyle === 'solar_comet';
+        const sc = (p.radius / 0.28) * (isSolarComet ? 1.18 : 1.0);
         p.mesh.scale.setScalar(sc);
-        p.core.visible = !p.isArrow;
+        p.core.visible = !p.isArrow && !isSolarComet;
+        p.trail.visible = !isSolarComet;
         p.arrowGroup.visible = p.isArrow;
+        p.cometGroup.visible = isSolarComet;
+        if (isSolarComet) {
+          p.cometHead.rotation.set(0, 0, 0);
+          p.cometFlameInner.scale.set(1, 1, 1);
+          p.cometFlameOuter.scale.set(1, 1, 1);
+        }
         if (p.isArrow) {
           p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
           p.arrowTipMat.color.setHex(cfg.arrowTipColor ?? cfg.color ?? 0xf8c971);
@@ -339,7 +396,7 @@ export class CombatSystem {
         const trailLen = p.isArrow ? 1.55 : p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
         const trailRad = p.isArrow ? 0.62 : p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
         p.trail.scale.set(trailRad, trailRad, trailLen);
-        p.ascRing.visible = p.ascendedFx;
+        p.ascRing.visible = p.ascendedFx && !isSolarComet;
         p.enemyHalo.visible = !p.fromPlayer;
         if (!p.fromPlayer) {
           p.enemyHalo.material.color.setHex(cfg.color ?? 0xff2a55);
@@ -357,11 +414,14 @@ export class CombatSystem {
         p.mesh.visible = false;
         if (p.mesh.parent) this.scene.remove(p.mesh);
         p.core.visible = true;
+        p.trail.visible = true;
         p.arrowGroup.visible = false;
+        p.cometGroup.visible = false;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
         p.ascendedFx = false;
         p.isArrow = false;
+        p.skinProjStyle = null;
         p.onImpactFlowerSuper = null;
         p.flowerBurstOnHit = false;
         p.fromClone = false;
@@ -816,7 +876,11 @@ export class CombatSystem {
       this.game.sound.playBeam();
       this.game.addShake(0.22);
     } else if (effWeapon.type === 'spread') {
+      const skinProjStyle = wSkinVfx?.projectileStyle || null;
       this.spawnMuzzleFlash(muzzleX, muzzleZ, effWeapon.color);
+      if (skinProjStyle === 'solar_comet') {
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx.secondary || 0xd946ef);
+      }
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
       for (let i = 0; i < count; i++) {
@@ -843,15 +907,22 @@ export class CombatSystem {
           shockStacks: weapon.shockStacks || 0,
           turretWrench: Boolean(weapon.turretWrench),
           turretSupercharge: Boolean(weapon.turretSupercharge),
-          color: weapon.color,
-          trailColor: weapon.trailColor,
-          ascendedFx: ascFx,
+          color: effWeapon.color,
+          trailColor: effWeapon.trailColor,
+          ascendedFx: ascFx || Boolean(wSkinVfx),
+          ascendedRingColor: wSkinVfx ? wSkinVfx.secondary : 0xffe57f,
+          skinProjStyle,
           weaponRef: weapon,
         });
       }
-      this.game.sound.playBow();
+      if (skinProjStyle === 'solar_comet') {
+        this.game.sound.playTwilightShot?.(ascFx);
+      } else {
+        this.game.sound.playBow();
+      }
     } else {
-      // Standard projectile or spore_bounce (with bespoke Ascended & Alchemion elemental visuals!)
+      // Standard projectile or spore_bounce (with bespoke Ascended, Skin & Alchemion elemental visuals!)
+      const skinProjStyle = wSkinVfx?.projectileStyle || null;
       const isSeleneiraAsc = ascFx && player.godId === 'seleneira';
       const isSylvanaAsc = ascFx && player.godId === 'sylvana';
       const isAlchVial = Boolean(weapon.alchemionElemental);
@@ -944,6 +1015,9 @@ export class CombatSystem {
           ? 0xffe57f
           : effWeapon.trailColor;
         this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : primaryColor);
+        if (skinProjStyle === 'solar_comet') {
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx.secondary || 0xd946ef);
+        }
 
         this.spawnProjectile({
           x: player.x + Math.cos(aimAngle) * 0.7,
@@ -971,6 +1045,7 @@ export class CombatSystem {
           trailColor: primaryTrail,
           ascendedFx: ascFx || Boolean(wSkinVfx),
           ascendedRingColor: wSkinVfx ? wSkinVfx.secondary : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
+          skinProjStyle,
           weaponRef: weapon,
         });
       }
@@ -1006,7 +1081,8 @@ export class CombatSystem {
         }
       }
 
-      if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
+      if (skinProjStyle === 'solar_comet') this.game.sound.playTwilightShot?.(ascFx);
+      else if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
       else this.game.sound.playBow();
     }
 
@@ -6137,6 +6213,27 @@ export class CombatSystem {
           2.0
         );
       }
+      if (p.skinProjStyle === 'solar_comet') {
+        p.cometHead.rotation.x += dt * 11.5;
+        p.cometHead.rotation.z += dt * 9.0;
+        const flick = 0.88 + Math.sin(p.life * 44.0) * 0.16;
+        p.cometFlameInner.scale.set(1.0, 1.0, flick);
+        p.cometFlameOuter.scale.set(1.05, 1.05, 0.92 + Math.cos(p.life * 38.0) * 0.18);
+        if (Math.random() < 0.62 && this.particlePool.active.length < this.maxActiveParticles) {
+          this.particlePool.acquire(
+            p.x - p.vx * 0.02 + randRange(-0.12, 0.12),
+            0.94 + randRange(-0.10, 0.10),
+            p.z - p.vz * 0.02 + randRange(-0.12, 0.12),
+            randRange(-1.4, 1.4),
+            randRange(0.4, 2.0),
+            randRange(-1.4, 1.4),
+            Math.random() < 0.56 ? 0xffb347 : 0xd946ef,
+            0.20,
+            0.58,
+            1.6
+          );
+        }
+      }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
         p.ascRing.rotation.x += dt * 4.5;
@@ -6156,8 +6253,14 @@ export class CombatSystem {
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
-          this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
-          if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
+          if (p.skinProjStyle === 'solar_comet') {
+            this.spawnShockwave(p.x, p.z, 0.95, 0xd946ef, 0.18);
+            this.spawnParticles(p.x, 0.95, p.z, 0xffb347, 5, 4.4, 0.82);
+            this.spawnParticles(p.x, 0.95, p.z, 0xd946ef, 4, 3.8, 0.72);
+          } else {
+            this.spawnParticles(p.x, 0.9, p.z, p.core.material.color.getHex(), 4, 3.2, 0.7);
+            if (p.ascendedFx) this.spawnParticles(p.x, 0.95, p.z, 0xffe57f, 3, 4.0, 0.75);
+          }
         }
         this.projectilePool.releaseAt(i);
         continue;
@@ -6364,9 +6467,16 @@ export class CombatSystem {
               });
               this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
-            this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
-            if (p.ascendedFx) {
-              this.spawnParticles(p.x, 1.05, p.z, 0xffe57f, 4, 5.2, 0.9);
+            if (p.skinProjStyle === 'solar_comet') {
+              this.spawnShockwave(p.x, p.z, 1.25, 0xffb347, 0.20);
+              this.spawnShockwave(p.x, p.z, 0.85, 0xd946ef, 0.17);
+              this.spawnParticles(p.x, 1.05, p.z, 0xffb347, 6, 5.2, 0.92);
+              this.spawnParticles(p.x, 1.02, p.z, 0xd946ef, 5, 4.6, 0.84);
+            } else {
+              this.spawnParticles(p.x, 1.0, p.z, p.core.material.color.getHex(), 5, 4, 0.85);
+              if (p.ascendedFx) {
+                this.spawnParticles(p.x, 1.05, p.z, 0xffe57f, 4, 5.2, 0.9);
+              }
             }
 
             if (p.bounces > 0) {

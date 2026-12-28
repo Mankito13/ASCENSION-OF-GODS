@@ -124,8 +124,8 @@ function buildBattlePassLevels() {
         icon: '🌑',
         rarity: 'mythic',
         qtyLabel: 'SKIN',
-        label: 'Aurelius · Campeón del Eclipse',
-        labelEn: 'Aurelius · Champion of the Eclipse',
+        label: 'Aurelius · Heraldo del Crepúsculo',
+        labelEn: 'Aurelius · Herald of Twilight',
       };
     } else if (lv === 30) {
       paid = {
