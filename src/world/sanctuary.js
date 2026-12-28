@@ -22,6 +22,7 @@ import {
 import { PRIM, mergeParts, isSharedResource } from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
 import { getStarterWeapon } from '../data/weapons.js';
+import { animateGodHaloAndExtras } from '../entities/skinModels.js';
 
 export class SanctuaryScene {
   constructor() {
@@ -360,9 +361,7 @@ export class SanctuaryScene {
 
       this.currentGodModel.root.rotation.y = this.userYawOffset + Math.sin(this.time * 0.85) * 0.14;
       this.currentGodModel.bodyGroup.position.y = Math.sin(this.time * 3.1) * 0.045;
-      if (this.currentGodModel.ascendedHalo) {
-        this.currentGodModel.ascendedHalo.rotation.z += dt * 0.95;
-      }
+      animateGodHaloAndExtras(this.currentGodModel, dt, this.time);
       if (this.currentGodModel.runeOrbGroup) {
         const ro = this.currentGodModel.runeOrbGroup;
         ro.rotation.y += dt * 2.8;

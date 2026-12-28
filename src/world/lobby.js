@@ -12,6 +12,7 @@ import { RARITY_INFO, LOBBY_MERCHANT_PRICES } from '../core/constants.js';
 import { PRIM, mergeParts } from '../core/geometry.js';
 import { clamp, dist2D, damp } from '../core/math.js';
 import { getRuneRingTexture } from '../core/textures.js';
+import { animateGodHaloAndExtras } from '../entities/skinModels.js';
 import {
   createGodModel,
   createWeaponMesh,
@@ -3307,28 +3308,10 @@ export class PantheonLobby {
         if (entry.model.bodyGroup) {
           entry.model.bodyGroup.position.y = celebArcY + Math.sin(t * 2.6 + entry.phase) * 0.045;
         }
-        if (entry.model.ascendedHalo) {
-          const ah = entry.model.ascendedHalo;
-          if (ah.userData?.orbitY) {
-            if (ah.userData.orbitRing) ah.userData.orbitRing.rotation.y = t * 1.15;
-            if (ah.userData.sunGroup) {
-              ah.userData.sunGroup.scale.setScalar(1.0 + Math.sin(t * 3.8 + entry.phase) * 0.05);
-            }
-            ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(t * 2.4 + entry.phase) * 0.055;
-          } else {
-            ah.rotation.z = t * 1.4;
-          }
-        }
-        if (entry.model.footFlameCrown) {
-          entry.model.footFlameCrown.rotation.y = -t * 0.85;
-          const fs = 0.96 + Math.sin(t * 5.2 + entry.phase) * 0.05;
-          entry.model.footFlameCrown.scale.set(fs, 0.92 + Math.sin(t * 7.4 + entry.phase) * 0.12, fs);
-        }
-        if (entry.model.fairyWingL && entry.model.fairyWingR) {
-          const wf = Math.sin(t * (entry.greetTimer > 0 ? 15.0 : 5.2) + entry.phase) * (entry.greetTimer > 0 ? 0.36 : 0.18);
-          entry.model.fairyWingL.rotation.y = 0.24 + wf;
-          entry.model.fairyWingR.rotation.y = -0.24 - wf;
-        }
+        animateGodHaloAndExtras(entry.model, dt, t, {
+          excitedWings: entry.greetTimer > 0,
+          phase: entry.phase,
+        });
         if (entry.model.runeOrbGroup) {
           entry.model.runeOrbGroup.rotation.y = t * 2.2;
           entry.model.runeOrbGroup.position.y = 1.98 + Math.sin(t * 3.1) * 0.07;

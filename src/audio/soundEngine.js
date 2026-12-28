@@ -274,6 +274,48 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Aurelius "Emperador del Eclipse Imperial" (P3 Prestige) Weapon SFX:
+   * Crisp high-energy imperial rail-blade discharge + crystalline golden sonic-ring chime.
+   */
+  playImperialRailShot(ascended = false) {
+    const pitch = ascended ? 1.08 : 1.0;
+    // Dry punchy electromagnetic rail snap
+    this._playTone(340 * pitch, 88, 0.14, 'sawtooth', 0.21);
+    this._playTone(192 * pitch, 56, 0.15, 'square', 0.15);
+    this._playNoise(0.09, 2850, 'highpass', 0.22);
+    // Crystalline golden sonic-ring chime
+    this._playTone(1175 * pitch, 780, 0.12, 'triangle', 0.16, 0.014);
+    this._playTone(1568 * pitch, 1175, 0.10, 'sine', 0.12, 0.025);
+    if (ascended) {
+      this._playTone(2093, 1568, 0.11, 'sine', 0.10, 0.032);
+    }
+  }
+
+  /**
+   * Aurelius "Emperador del Eclipse Imperial" (P3 Prestige) Furia del Trono Imperial SFX:
+   * Rapid metallic shimmer of 8 levitating sword-blades deploying + solemn F# Imperial Throne chord + scarlet shockwave.
+   */
+  playImperialFury(ascended = false) {
+    // Deep scarlet imperial throne shockwave boom
+    this._playTone(124, 36, 0.46, 'sawtooth', 0.28);
+    this._playNoise(0.32, 1150, 'bandpass', 0.28);
+    // Cascading metallic chime of the 8 floating Imperial Blades fanning open
+    const bladeNotes = [880, 1046.5, 1174.7, 1396.9, 1568.0, 1760.0];
+    for (let i = 0; i < bladeNotes.length; i++) {
+      this._playTone(bladeNotes[i], bladeNotes[i] * 1.04, 0.11, 'triangle', 0.11, 0.018 * i);
+    }
+    // Solemn resonant F#3 Imperial Throne royal chord (F#3 - C#4 - F#4 - A#4)
+    const root = 185.0;
+    this._playTone(root, root * 1.005, 0.52, 'triangle', 0.22, 0.03);
+    this._playTone(root * 1.5, root * 1.505, 0.48, 'triangle', 0.18, 0.08);
+    this._playTone(root * 2.0, root * 2.008, 0.44, 'sine', 0.16, 0.13);
+    if (ascended) {
+      this._playTone(root * 2.52, root * 2.53, 0.40, 'sine', 0.14, 0.18);
+      this._playTone(root * 3.0, root * 3.01, 0.36, 'sine', 0.12, 0.22);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);

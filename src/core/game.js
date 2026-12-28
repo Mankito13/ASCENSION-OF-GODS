@@ -38,6 +38,7 @@ import { rollChestWeapon, rollPrayerWeapon, getStarterWeapon } from '../data/wea
 import { rollBlessingChoices } from '../data/blessings.js';
 import { TUTORIAL_COMPLETION_ESSENCE, getTutorialSignContent } from '../data/tutorialData.js';
 import { Player } from '../entities/player.js';
+import { animateGodHaloAndExtras } from '../entities/skinModels.js';
 import { PetCompanion } from '../entities/pet.js';
 import { CombatSystem } from '../entities/combat.js';
 import { EnemyManager } from '../entities/enemiesAI.js';
@@ -6159,9 +6160,7 @@ export class GameEngine {
       this.lobby.update(dt, this, false);
       if (this.player?.godId === this.lobbyInspectedGodId && this.player.model?.bodyGroup) {
         this.player.model.bodyGroup.position.y = Math.sin(this.elapsedTime * 2.8) * 0.045;
-        if (this.player.model.ascendedHalo) {
-          this.player.model.ascendedHalo.rotation.z = this.elapsedTime * 1.4;
-        }
+        animateGodHaloAndExtras(this.player.model, dt, this.elapsedTime);
       }
       this.combat.update(dt);
       this._updateTutorialUI();

@@ -7,6 +7,7 @@ import { getGodStatsAtLevel } from '../data/gods.js';
 import { getSkinById } from '../data/skins.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
+import { animateGodHaloAndExtras } from './skinModels.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { clamp, angleBetween, angleDiff, dist2D } from '../core/math.js';
 
@@ -2605,26 +2606,37 @@ export class Player {
       const burstMain = skinVfx ? skinVfx.primary : 0xffe066;
       const burstSub = skinVfx ? skinVfx.secondary : 0x62b4ff;
       const isTwilightA3 = this.skinId === 'aurelius_eclipse_solar';
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.6 : 2.8, burstMain, 0.38);
-      game.combat.spawnShockwave(this.x, this.z, isTwilightA3 ? 2.6 : 2.0, burstSub, 0.30);
-      if (isTwilightA3) {
+      const isImperialP3 = this.skinId === 'aurelius_eclipse_astral';
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.8 : 2.9, burstMain, 0.40);
+      game.combat.spawnShockwave(this.x, this.z, isImperialP3 ? 2.85 : isTwilightA3 ? 2.6 : 2.0, burstSub, 0.32);
+      if (isImperialP3) {
+        game.combat.spawnShockwave(this.x, this.z, 1.75, 0xffe8a3, 0.26);
+        game.combat.spawnShockwave(this.x, this.z, 4.35, 0xb5243b, 0.44);
+      } else if (isTwilightA3) {
         game.combat.spawnShockwave(this.x, this.z, 1.45, 0xffe37d, 0.24);
       }
-      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isTwilightA3 ? 16 : 12, 5.2, 1.05);
+      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isImperialP3 ? 20 : isTwilightA3 ? 16 : 12, 5.6, 1.1);
       game.combat.spawnParticles(
         this.x,
-        1.15,
+        1.18,
         this.z,
         skinVfx ? burstSub : this.ascended ? 0xffe57f : 0x62b4ff,
-        isTwilightA3 ? 22 : 18,
-        6.5,
-        1.15
+        isImperialP3 ? 26 : isTwilightA3 ? 22 : 18,
+        6.8,
+        1.18
       );
+      if (isImperialP3) {
+        game.combat.spawnParticles(this.x, 1.35, this.z, 0xffe8a3, 14, 7.2, 1.0);
+      }
       game.spawnFloatingText(
         this.x,
         2.35,
         this.z,
-        isTwilightA3
+        isImperialP3
+          ? this.ascended
+            ? '⚔️👑 ¡FURIA DEL TRONO IMPERIAL SUPREMA!'
+            : '⚔️👑 ¡FURIA DEL TRONO IMPERIAL!'
+          : isTwilightA3
           ? this.ascended
             ? '⚔️🌑 ¡FURIA DEL CREPÚSCULO SUPREMA!'
             : '⚔️🌑 ¡FURIA DEL CREPÚSCULO!'
@@ -2633,7 +2645,9 @@ export class Player {
           : '⚔️ ¡FURIA DUAL!',
         'crit'
       );
-      if (isTwilightA3) {
+      if (isImperialP3) {
+        game.sound.playImperialFury?.(this.ascended);
+      } else if (isTwilightA3) {
         game.sound.playTwilightFury?.(this.ascended);
       } else {
         game.sound.playUpgrade?.();
@@ -2799,40 +2813,21 @@ export class Player {
       }
     }
 
-    // Smooth rotation of Ascended Divine Halo (supports both vertical back halos & overhead orbitY crowns!)
+    // Unified animation for Ascended Divine Halo (overhead straight orbitY crown, upright P3 sunburst halo, or classic vertical spin),
+    // Ground Crown / Imperial Throne Mandala, Wings / 8 Floating Blades, and Weapon Skin floating accelerator rings (`railRing`)!
     const dualActiveNow = this.dualWieldTimer > 0;
-    if (this.model.ascendedHalo) {
-      const ah = this.model.ascendedHalo;
-      if (ah.userData?.orbitY) {
-        const spin = this.godId === 'aurelius' && dualActiveNow ? 4.4 : 1.15;
-        if (ah.userData.orbitRing) ah.userData.orbitRing.rotation.y += dt * spin;
-        if (ah.userData.sunGroup) {
-          const sunScale =
-            this.godId === 'aurelius' && dualActiveNow
-              ? 1.24 + Math.sin(this.animTime * 13.0) * 0.12
-              : 1.0 + Math.sin(this.animTime * 3.8) * 0.055;
-          ah.userData.sunGroup.scale.setScalar(sunScale);
-        }
-        ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(this.animTime * 2.6) * 0.055;
-        const hPulse = this.godId === 'aurelius' && dualActiveNow ? 1.14 + Math.sin(this.animTime * 11.0) * 0.06 : 1.0;
-        ah.scale.setScalar(hPulse);
-      } else if (this.godId === 'aurelius' && dualActiveNow) {
-        ah.rotation.z += dt * 4.8;
-        const hPulse = 1.22 + Math.sin(this.animTime * 12.0) * 0.10;
-        ah.scale.setScalar(hPulse);
-      } else {
-        ah.rotation.z += dt * 1.15;
-        ah.scale.setScalar(1.0);
-      }
-    }
-
-    // Subtle burning Ascended Twilight Foot Flame Crown (flares faster during Furia del Crepúsculo!)
-    if (this.model.footFlameCrown) {
-      const ffc = this.model.footFlameCrown;
-      ffc.rotation.y -= dt * (dualActiveNow ? 3.2 : 0.9);
-      const fs = (dualActiveNow ? 1.16 : 0.98) + Math.sin(this.animTime * (dualActiveNow ? 12.0 : 5.4)) * 0.06;
-      ffc.scale.set(fs, (dualActiveNow ? 1.38 : 0.96) + Math.sin(this.animTime * 8.4) * 0.14, fs);
-    }
+    const excitedWingsNow =
+      this.walkCycle > 0 ||
+      this.petaliaBreezeTimer > 0 ||
+      this.abilityAnimTimer > 0 ||
+      this.bowCharging ||
+      dualActiveNow;
+    const attackBoostNow = this.attackAnimTimer > 0 ? this.attackAnimTimer / 0.18 : 0;
+    animateGodHaloAndExtras(this.model, dt, this.animTime, {
+      dualActive: this.godId === 'aurelius' && dualActiveNow,
+      excitedWings: excitedWingsNow,
+      attackBoost: attackBoostNow,
+    });
 
     // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)
     if (this.model.runeOrbGroup) {
@@ -2970,22 +2965,7 @@ export class Player {
       }
     }
 
-    // Articulated Wings (Petalia fairy wings & Ascended Seraph/Eclipse Wings — energize during Furia Dual!)
-    if (this.model.fairyWingL && this.model.fairyWingR) {
-      const excited =
-        this.walkCycle > 0 ||
-        this.petaliaBreezeTimer > 0 ||
-        this.abilityAnimTimer > 0 ||
-        this.bowCharging ||
-        dualActiveNow;
-      const wFreq = dualActiveNow ? 10.5 : excited ? 9.5 : 4.8;
-      const wAmp = dualActiveNow ? 0.30 : excited ? 0.26 : 0.16;
-      const flap = Math.sin(this.animTime * wFreq) * wAmp;
-      this.model.fairyWingL.rotation.y = 0.24 + flap;
-      this.model.fairyWingR.rotation.y = -0.24 - flap;
-      this.model.fairyWingL.rotation.z = flap * 0.22;
-      this.model.fairyWingR.rotation.z = -flap * 0.22;
-    }
+    // (Articulated wings & P3 8 floating Imperial blades are animated above via animateGodHaloAndExtras.)
 
     // 3D Bow string pull-back, arrow draw & luminous charge tip glow!
     if (this.weaponMesh?.userData?.isBow) {

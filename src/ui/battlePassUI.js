@@ -759,11 +759,12 @@ export class SeasonOneUIController {
             <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk2.id}">👁️ 3D</button>
           </div>
           <div class="bp-sc-portraits">
-            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk2.id, alt: locText(sk2, 'name') })}
+            ${this._portraitImgTag('aurelius', { ascended: false, skinId: sk2.id, alt: locText(sk2, 'name') })}
+            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk2.id, className: 'asc-ghost', alt: `${locText(sk2, 'name')} Ascended` })}
           </div>
           <h4>${locText(sk2, 'name')}</h4>
           <p>${locText(sk2, 'subtitle')} · ${locText(sk2, 'vfxNote')}</p>
-          <span class="bp-sc-note">${en ? 'Premium Ivory & Crimson Redesign · Never sold in the regular store.' : 'Rediseño Prestigio Marfil y Carmesí · Exclusiva del Pase de Batalla.'}</span>
+          <span class="bp-sc-note">${en ? 'Onyx, Imperial Gold & Crimson Prestige · Base & Ascended + Rail-Blade!' : 'Prestigio Ónix, Oro Imperial y Carmesí · Formas Base y Ascendida + Hoja-Riel!'}</span>
         </div>
       </div>
     `;
@@ -1061,6 +1062,16 @@ export class SeasonOneUIController {
 
     const pillsWrap = wrap.querySelector('.codex-skins-pills');
 
+    const syncGridThumb = () => {
+      const gridImg = document.querySelector(
+        `#codex-unlocked-grid [data-weapon-id="${weapon.id}"] .codex-card-art img, #codex-locked-grid [data-weapon-id="${weapon.id}"] .codex-card-art img`
+      );
+      if (gridImg) {
+        const st = save.getWeaponCodexStatus(weapon);
+        gridImg.src = this.screens._getWeaponThumb(weapon, Boolean(st?.showArtwork));
+      }
+    };
+
     // Normal option
     const normBtn = document.createElement('button');
     normBtn.type = 'button';
@@ -1070,6 +1081,7 @@ export class SeasonOneUIController {
       this.game.sound.playUiClick();
       save.equipWeaponSkin(weapon.id, null);
       this.game.refreshActivePlayerCosmetics();
+      syncGridThumb();
       this.screens.openWeaponCodexDetail(weapon);
     });
     pillsWrap.appendChild(normBtn);
@@ -1093,6 +1105,7 @@ export class SeasonOneUIController {
           this.game.sound.playUpgrade();
           save.equipWeaponSkin(weapon.id, ws.id);
           this.game.refreshActivePlayerCosmetics();
+          syncGridThumb();
           this.screens.openWeaponCodexDetail(weapon);
         });
       }

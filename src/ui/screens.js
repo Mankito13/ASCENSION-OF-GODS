@@ -29,6 +29,7 @@ import {
 } from '../core/constants.js';
 import { LOBBY_GOD_SPOTS, MERCHANT_LOBBY_QUOTES } from '../world/lobby.js';
 import { WeaponThumbnailCache } from './weaponThumbnails.js';
+import { getWeaponSkinPortraitUrl } from './modelPreviewer.js';
 import { SeasonOneUIController } from './battlePassUI.js';
 import {
   AD_PLACEMENTS,
@@ -3682,7 +3683,14 @@ export class ScreenManager {
   }
 
   // ==================== SHOOTING GALLERY: WEAPON CODEX ("CÓDICE DE ARMAS") ====================
-  _getWeaponThumb(weapon) {
+  _getWeaponThumb(weapon, useEquippedSkin = true) {
+    if (useEquippedSkin && weapon?.id && this.game?.save?.getEquippedWeaponSkinId) {
+      const activeWSkinId = this.game.save.getEquippedWeaponSkinId(weapon.id);
+      if (activeWSkinId) {
+        const skinnedUrl = getWeaponSkinPortraitUrl(weapon, activeWSkinId);
+        if (skinnedUrl) return skinnedUrl;
+      }
+    }
     if (!this.weaponThumbs && this.game?.renderer) {
       this.weaponThumbs = new WeaponThumbnailCache(this.game.renderer);
     }
@@ -3799,7 +3807,7 @@ export class ScreenManager {
   _createCodexCard(weapon, status) {
     const en = isEnglish();
     const locW = locWeapon(weapon);
-    const thumb = this._getWeaponThumb(weapon);
+    const thumb = this._getWeaponThumb(weapon, Boolean(status.showArtwork));
     const rInfo = locRarity(weapon.rarity || 'common');
     const card = document.createElement('button');
     card.type = 'button';
@@ -3862,7 +3870,7 @@ export class ScreenManager {
     const st = save.getWeaponCodexStatus(weapon);
     const rInfo = locRarity(weapon.rarity || 'common');
     const tInfo = locWeaponType(weapon.type);
-    const thumb = this._getWeaponThumb(weapon);
+    const thumb = this._getWeaponThumb(weapon, Boolean(st.showArtwork));
 
     const overlay = document.getElementById('codex-detail-overlay');
     const detailCard = document.getElementById('codex-detail-card');

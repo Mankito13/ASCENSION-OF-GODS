@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { createGodModel, createWeaponMesh } from '../entities/models.js';
+import { animateGodHaloAndExtras } from '../entities/skinModels.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { getSkinById } from '../data/skins.js';
 import { disposeObjectResources } from '../core/geometry.js';
@@ -102,11 +103,12 @@ export function getGodPortraitUrl(godId, { ascended = false, skinId = null, weap
       _offscreenRimLight.color.setHex(ascended ? 0xffe07d : 0x7ec8ff);
     }
 
-    // Center camera nicely on hero silhouette (including crowns/halos/wings)
-    const camY = ascended ? 2.15 : 1.95;
-    const camZ = ascended ? 5.65 : 5.15;
+    // Center camera nicely on hero silhouette (including crowns/halos/wings/floating blades)
+    const isImperialAsc = ascended && skinId === 'aurelius_eclipse_astral';
+    const camY = isImperialAsc ? 2.34 : ascended ? 2.15 : 1.95;
+    const camZ = isImperialAsc ? 6.55 : ascended ? 5.65 : 5.15;
     _offscreenCam.position.set(0, camY, camZ);
-    _offscreenCam.lookAt(0, ascended ? 1.28 : 1.16, 0);
+    _offscreenCam.lookAt(0, isImperialAsc ? 1.38 : ascended ? 1.28 : 1.16, 0);
 
     _offscreenRenderer.setClearColor(0x000000, 0);
     _offscreenRenderer.clear();
@@ -144,7 +146,7 @@ export function getWeaponSkinPortraitUrl(weaponDef, weaponSkinId = null) {
     box.getSize(size);
     mesh.position.sub(center);
     const maxDim = Math.max(size.x, size.y, size.z, 0.8);
-    const dist = maxDim * 1.48;
+    const dist = maxDim * 1.22;
 
     _offscreenRimLight.color.setHex(weaponSkinId ? 0xf472b6 : 0xffe07d);
     _offscreenScene.add(holder);
@@ -283,8 +285,9 @@ export class Model3DTurntableViewer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(0, ascended ? 2.25 : 2.02, ascended ? 6.55 : 5.85);
-    this.camera.lookAt(0, ascended ? 1.06 : 0.96, 0);
+    const isImperialAsc = ascended && skinId === 'aurelius_eclipse_astral';
+    this.camera.position.set(0, isImperialAsc ? 2.48 : ascended ? 2.25 : 2.02, isImperialAsc ? 7.35 : ascended ? 6.55 : 5.85);
+    this.camera.lookAt(0, isImperialAsc ? 1.24 : ascended ? 1.06 : 0.96, 0);
 
     this.active = true;
     this._lastTs = performance.now();
@@ -313,28 +316,7 @@ export class Model3DTurntableViewer {
       if (this.model.bodyGroup) {
         this.model.bodyGroup.position.y = Math.sin(this.time * 2.8) * 0.045;
       }
-      if (this.model.ascendedHalo) {
-        const ah = this.model.ascendedHalo;
-        if (ah.userData?.orbitY) {
-          if (ah.userData.orbitRing) ah.userData.orbitRing.rotation.y += dt * 1.15;
-          if (ah.userData.sunGroup) {
-            ah.userData.sunGroup.scale.setScalar(1.0 + Math.sin(this.time * 3.8) * 0.055);
-          }
-          ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(this.time * 2.4) * 0.055;
-        } else {
-          ah.rotation.z += dt * 1.25;
-        }
-      }
-      if (this.model.footFlameCrown) {
-        this.model.footFlameCrown.rotation.y -= dt * 0.9;
-        const fs = 0.97 + Math.sin(this.time * 5.6) * 0.045;
-        this.model.footFlameCrown.scale.set(fs, 0.92 + Math.sin(this.time * 8.2) * 0.12, fs);
-      }
-      if (this.model.fairyWingL && this.model.fairyWingR) {
-        const flap = Math.sin(this.time * 5.0) * 0.20;
-        this.model.fairyWingL.rotation.y = 0.24 + flap;
-        this.model.fairyWingR.rotation.y = -0.24 - flap;
-      }
+      animateGodHaloAndExtras(this.model, dt, this.time);
     }
     this.renderer.render(this.scene, this.camera);
   }

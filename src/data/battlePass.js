@@ -134,8 +134,8 @@ function buildBattlePassLevels() {
         icon: '👑',
         rarity: 'mythic',
         qtyLabel: 'PRESTIGIO',
-        label: 'Aurelius · Eclipse Carmesí',
-        labelEn: 'Aurelius · Crimson Eclipse',
+        label: 'Aurelius · Emperador del Eclipse Imperial',
+        labelEn: 'Aurelius · Emperor of the Imperial Eclipse',
       };
     } else if (PAID_FRAGMENTS_BY_LV[lv]) {
       const amt = PAID_FRAGMENTS_BY_LV[lv];

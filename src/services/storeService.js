@@ -30,7 +30,7 @@ export const STORE_BATTLE_PASS_PRODUCT = {
   priceDisplay: BATTLE_PASS_SEASON.directPriceDisplay, // $4.49 USD (cheaper than 200 pack at $4.99!)
   priceCents: BATTLE_PASS_SEASON.directPriceCents,
   description:
-    'Desbloquea al instante a Aurelius · Heraldo del Crepúsculo (Niv. 1), recupera hasta 250 ✦ + 25,000 ◈ y consigue Aurelius · Eclipse Carmesí (Prestigio) al Niv. 30.',
+    'Desbloquea al instante a Aurelius · Heraldo del Crepúsculo (Niv. 1), recupera hasta 250 ✦ + 25,000 ◈ y consigue a Aurelius · Emperador del Eclipse Imperial (Prestigio) al Niv. 30.',
   reward: { battlePassPremium: true },
 };
 

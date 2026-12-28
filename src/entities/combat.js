@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ObjectPool } from '../core/pool.js';
 import { PLAYER_CONFIG, TILE_SIZE, GAME_STATES } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretModel, addOutline, setHitFlash, INK_HEX } from './models.js';
+import { animateGodHaloAndExtras } from './skinModels.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
@@ -180,6 +181,16 @@ export class CombatSystem {
     const cometFlameOuterGeo = new THREE.ConeGeometry(0.34, 2.20, 6);
     cometFlameOuterGeo.rotateX(-Math.PI / 2);
     cometFlameOuterGeo.translate(0, 0, -1.14);
+    // Shared 3D Imperial Rail-Lance projectile geometries (Aurelius P3 Prestige: champagne-gold faceted lance tip + incandescent scarlet rail shaft + trailing golden sonic shock-rings!)
+    const lanceTipGeo = new THREE.ConeGeometry(0.20, 0.62, 4);
+    lanceTipGeo.rotateX(Math.PI / 2);
+    lanceTipGeo.translate(0, 0, 0.78);
+    const lanceShaftGeo = new THREE.BoxGeometry(0.13, 0.13, 1.56);
+    lanceShaftGeo.translate(0, 0, -0.22);
+    const lanceCoreGeo = new THREE.BoxGeometry(0.065, 0.065, 1.48);
+    lanceCoreGeo.translate(0, 0, -0.20);
+    const lanceRingGeo = new THREE.TorusGeometry(0.34, 0.048, 6, 16);
+    const lanceRingRearGeo = new THREE.TorusGeometry(0.24, 0.036, 6, 14);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
@@ -191,6 +202,11 @@ export class CombatSystem {
     cometInnerCoreGeo.userData.shared = true;
     cometFlameInnerGeo.userData.shared = true;
     cometFlameOuterGeo.userData.shared = true;
+    lanceTipGeo.userData.shared = true;
+    lanceShaftGeo.userData.shared = true;
+    lanceCoreGeo.userData.shared = true;
+    lanceRingGeo.userData.shared = true;
+    lanceRingRearGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -260,7 +276,46 @@ export class CombatSystem {
         cometGroup.add(cometHead, cometCore, cometFlameInner, cometFlameOuter);
         cometGroup.visible = false;
 
-        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup);
+        // 3D Imperial Rail-Lance visual group (Aurelius P3 Prestige — zero alloc per shot!)
+        const lanceGroup = new THREE.Group();
+        const lanceTip = addOutline(
+          new THREE.Mesh(lanceTipGeo, new THREE.MeshBasicMaterial({ color: 0xffe8a3 })),
+          0.046,
+          INK_HEX
+        );
+        const lanceShaft = new THREE.Mesh(
+          lanceShaftGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xff3855,
+            transparent: true,
+            opacity: 0.94,
+            depthWrite: false,
+          })
+        );
+        const lanceCore = new THREE.Mesh(
+          lanceCoreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xfff6d1 })
+        );
+        const lanceRing = addOutline(
+          new THREE.Mesh(lanceRingGeo, new THREE.MeshBasicMaterial({ color: 0xffe8a3 })),
+          0.028,
+          INK_HEX
+        );
+        lanceRing.position.z = 0.08;
+        const lanceRingRear = new THREE.Mesh(
+          lanceRingRearGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xff6b3d,
+            transparent: true,
+            opacity: 0.88,
+            depthWrite: false,
+          })
+        );
+        lanceRingRear.position.z = -0.68;
+        lanceGroup.add(lanceTip, lanceShaft, lanceCore, lanceRing, lanceRingRear);
+        lanceGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup);
         g.visible = false;
         return {
           mesh: g,
@@ -276,6 +331,11 @@ export class CombatSystem {
           cometHead,
           cometFlameInner,
           cometFlameOuter,
+          lanceGroup,
+          lanceRing,
+          lanceRingRear,
+          lanceShaft,
+          lanceWakeTimer: 0,
           ascendedFx: false,
           isArrow: false,
           skinProjStyle: null,
@@ -375,16 +435,25 @@ export class CombatSystem {
         p.repairedTurretIds.clear();
 
         const isSolarComet = p.skinProjStyle === 'solar_comet';
-        const sc = (p.radius / 0.28) * (isSolarComet ? 1.18 : 1.0);
+        const isImperialLance = p.skinProjStyle === 'imperial_lance';
+        const isCustomSkinProj = isSolarComet || isImperialLance;
+        const sc = (p.radius / 0.28) * (isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
         p.mesh.scale.setScalar(sc);
-        p.core.visible = !p.isArrow && !isSolarComet;
-        p.trail.visible = !isSolarComet;
+        p.core.visible = !p.isArrow && !isCustomSkinProj;
+        p.trail.visible = !isCustomSkinProj;
         p.arrowGroup.visible = p.isArrow;
         p.cometGroup.visible = isSolarComet;
+        p.lanceGroup.visible = isImperialLance;
+        p.lanceWakeTimer = 0.04;
         if (isSolarComet) {
           p.cometHead.rotation.set(0, 0, 0);
           p.cometFlameInner.scale.set(1, 1, 1);
           p.cometFlameOuter.scale.set(1, 1, 1);
+        } else if (isImperialLance) {
+          p.lanceRing.rotation.set(0, 0, 0);
+          p.lanceRing.scale.setScalar(1.0);
+          p.lanceRingRear.rotation.set(0, 0, 0);
+          p.lanceRingRear.scale.setScalar(1.0);
         }
         if (p.isArrow) {
           p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
@@ -396,7 +465,7 @@ export class CombatSystem {
         const trailLen = p.isArrow ? 1.55 : p.isTracer ? 2.65 : p.isRocket ? 2.15 : p.ascendedFx ? 1.48 : 1.0;
         const trailRad = p.isArrow ? 0.62 : p.isRocket ? 1.38 : p.ascendedFx ? 1.28 : p.isTracer ? 0.85 : 1.0;
         p.trail.scale.set(trailRad, trailRad, trailLen);
-        p.ascRing.visible = p.ascendedFx && !isSolarComet;
+        p.ascRing.visible = p.ascendedFx && !isCustomSkinProj;
         p.enemyHalo.visible = !p.fromPlayer;
         if (!p.fromPlayer) {
           p.enemyHalo.material.color.setHex(cfg.color ?? 0xff2a55);
@@ -417,6 +486,8 @@ export class CombatSystem {
         p.trail.visible = true;
         p.arrowGroup.visible = false;
         p.cometGroup.visible = false;
+        p.lanceGroup.visible = false;
+        p.lanceWakeTimer = 0;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
         p.ascendedFx = false;
@@ -880,6 +951,9 @@ export class CombatSystem {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, effWeapon.color);
       if (skinProjStyle === 'solar_comet') {
         this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx.secondary || 0xd946ef);
+      } else if (skinProjStyle === 'imperial_lance') {
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe8a3);
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xff3855);
       }
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
@@ -915,7 +989,9 @@ export class CombatSystem {
           weaponRef: weapon,
         });
       }
-      if (skinProjStyle === 'solar_comet') {
+      if (skinProjStyle === 'imperial_lance') {
+        this.game.sound.playImperialRailShot?.(ascFx);
+      } else if (skinProjStyle === 'solar_comet') {
         this.game.sound.playTwilightShot?.(ascFx);
       } else {
         this.game.sound.playBow();
@@ -1017,6 +1093,9 @@ export class CombatSystem {
         this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : primaryColor);
         if (skinProjStyle === 'solar_comet') {
           this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx.secondary || 0xd946ef);
+        } else if (skinProjStyle === 'imperial_lance') {
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe8a3);
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xff3855);
         }
 
         this.spawnProjectile({
@@ -1081,7 +1160,8 @@ export class CombatSystem {
         }
       }
 
-      if (skinProjStyle === 'solar_comet') this.game.sound.playTwilightShot?.(ascFx);
+      if (skinProjStyle === 'imperial_lance') this.game.sound.playImperialRailShot?.(ascFx);
+      else if (skinProjStyle === 'solar_comet') this.game.sound.playTwilightShot?.(ascFx);
       else if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
       else this.game.sound.playBow();
     }
@@ -5730,9 +5810,9 @@ export class CombatSystem {
       c.model.leftLeg.rotation.x = c.walkCycle > 0 ? Math.sin(c.walkCycle) * 0.52 : 0;
       c.model.rightLeg.rotation.x = c.walkCycle > 0 ? -Math.sin(c.walkCycle) * 0.52 : 0;
 
-      if (c.model.ascendedHalo) {
-        c.model.ascendedHalo.rotation.z += dt * 1.35;
-      }
+      animateGodHaloAndExtras(c.model, dt, c.animTime || 0, {
+        attackBoost: c.attackAnimTimer > 0 ? c.attackAnimTimer / 0.18 : 0,
+      });
       c.model.auraRing.rotation.z -= dt * 2.1;
 
       if (c.attackAnimTimer > 0) {
@@ -6233,6 +6313,31 @@ export class CombatSystem {
             1.6
           );
         }
+      } else if (p.skinProjStyle === 'imperial_lance') {
+        p.lanceRing.rotation.z += dt * 16.0;
+        p.lanceRingRear.rotation.z -= dt * 12.0;
+        const rPulse = 1.0 + Math.sin(p.life * 42.0) * 0.14;
+        p.lanceRing.scale.setScalar(rPulse);
+        p.lanceRingRear.scale.setScalar(0.95 + Math.cos(p.life * 36.0) * 0.16);
+        p.lanceWakeTimer = (p.lanceWakeTimer || 0) - dt;
+        if (p.lanceWakeTimer <= 0) {
+          p.lanceWakeTimer = 0.075;
+          this.spawnShockwave(p.x - p.vx * 0.018, p.z - p.vz * 0.018, 0.62, 0xffe8a3, 0.14);
+        }
+        if (Math.random() < 0.68 && this.particlePool.active.length < this.maxActiveParticles) {
+          this.particlePool.acquire(
+            p.x - p.vx * 0.025 + randRange(-0.10, 0.10),
+            0.95 + randRange(-0.08, 0.08),
+            p.z - p.vz * 0.025 + randRange(-0.10, 0.10),
+            randRange(-1.2, 1.2),
+            randRange(0.4, 1.8),
+            randRange(-1.2, 1.2),
+            Math.random() < 0.52 ? 0xffe8a3 : 0xff3855,
+            0.18,
+            0.52,
+            1.4
+          );
+        }
       }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
@@ -6253,7 +6358,12 @@ export class CombatSystem {
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
-          if (p.skinProjStyle === 'solar_comet') {
+          if (p.skinProjStyle === 'imperial_lance') {
+            this.spawnShockwave(p.x, p.z, 1.15, 0xffe8a3, 0.20);
+            this.spawnShockwave(p.x, p.z, 0.78, 0xff3855, 0.16);
+            this.spawnParticles(p.x, 0.96, p.z, 0xffe8a3, 6, 5.0, 0.86);
+            this.spawnParticles(p.x, 0.96, p.z, 0xff3855, 5, 4.4, 0.78);
+          } else if (p.skinProjStyle === 'solar_comet') {
             this.spawnShockwave(p.x, p.z, 0.95, 0xd946ef, 0.18);
             this.spawnParticles(p.x, 0.95, p.z, 0xffb347, 5, 4.4, 0.82);
             this.spawnParticles(p.x, 0.95, p.z, 0xd946ef, 4, 3.8, 0.72);
@@ -6467,7 +6577,12 @@ export class CombatSystem {
               });
               this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
-            if (p.skinProjStyle === 'solar_comet') {
+            if (p.skinProjStyle === 'imperial_lance') {
+              this.spawnShockwave(p.x, p.z, 1.48, 0xffe8a3, 0.22);
+              this.spawnShockwave(p.x, p.z, 0.98, 0xff3855, 0.18);
+              this.spawnParticles(p.x, 1.06, p.z, 0xffe8a3, 7, 5.8, 0.95);
+              this.spawnParticles(p.x, 1.02, p.z, 0xff3855, 6, 5.0, 0.88);
+            } else if (p.skinProjStyle === 'solar_comet') {
               this.spawnShockwave(p.x, p.z, 1.25, 0xffb347, 0.20);
               this.spawnShockwave(p.x, p.z, 0.85, 0xd946ef, 0.17);
               this.spawnParticles(p.x, 1.05, p.z, 0xffb347, 6, 5.2, 0.92);

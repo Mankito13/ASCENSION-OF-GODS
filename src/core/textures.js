@@ -423,6 +423,228 @@ export function getFootRingTexture(fillHex = '#f6e7c1', borderHex = '#1b2633') {
 }
 
 /**
+ * Generates Aurelius A3 ("Heraldo del Crepúsculo") Twilight Fury ground aura:
+ * Deep translucent royal-purple energy disc with 12 razor-sharp interior magenta-violet
+ * energy spikes framed by a crisp molten-gold outer border ring (high contrast on all floors!).
+ */
+export function getTwilightFuryAuraTexture() {
+  const key = 'a3_twilight_fury_aura_v1';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Deep rich violet-purple inner field (never washes out to flat white/yellow!)
+  const radGrad = ctx.createRadialGradient(cx, cy, 16, cx, cy, 114);
+  radGrad.addColorStop(0, 'rgba(88, 28, 135, 0.22)');
+  radGrad.addColorStop(0.55, 'rgba(126, 34, 206, 0.42)');
+  radGrad.addColorStop(0.84, 'rgba(168, 85, 247, 0.56)');
+  radGrad.addColorStop(0.95, 'rgba(245, 184, 65, 0.40)');
+  radGrad.addColorStop(1, 'rgba(245, 184, 65, 0)');
+  ctx.fillStyle = radGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 116, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) 12 Sharp jagged radiant purple-magenta inner spikes pointing outward to the golden rim!
+  const spikes = 12;
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const ang = (i / (spikes * 2)) * Math.PI * 2;
+    const r = i % 2 === 0 ? 102 : 66;
+    const px = cx + Math.cos(ang) * r;
+    const py = cy + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(192, 38, 211, 0.52)';
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#e879f9';
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Inner secondary star-ring in bright amethyst-violet
+  ctx.beginPath();
+  ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(232, 121, 249, 0.82)';
+  ctx.setLineDash([14, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 4) Crisp Molten-Gold outer imperial border ring + dark eclipse trim
+  ctx.beginPath();
+  ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = '#1b1128';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+  ctx.lineWidth = 5.5;
+  ctx.strokeStyle = '#f5b841';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 106, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffdf7a';
+  ctx.stroke();
+
+  // 8 small golden eclipse diamond ticks on outer rim
+  ctx.fillStyle = '#ffdf7a';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 112, cy + Math.sin(a) * 112);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(0, 4.5);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(0, -4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates Aurelius P3 ("Emperador del Eclipse Imperial") Imperial Throne Mandala ground seal:
+ * Ornate 8-pointed champagne-gold & blazing scarlet-ruby royal compass star inside twin
+ * engraved geometric rings with arcane imperial glyphs and ruby diamond vertices!
+ */
+export function getImperialMandalaTexture(intense = false) {
+  const key = `p3_imperial_mandala_${intense ? 'fury' : 'idle'}_v1`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Translucent scarlet-obsidian royal throne floor tint
+  const bg = ctx.createRadialGradient(cx, cy, 14, cx, cy, 118);
+  bg.addColorStop(0, intense ? 'rgba(185, 28, 56, 0.34)' : 'rgba(127, 29, 46, 0.22)');
+  bg.addColorStop(0.62, intense ? 'rgba(225, 29, 72, 0.42)' : 'rgba(159, 18, 57, 0.28)');
+  bg.addColorStop(0.88, intense ? 'rgba(242, 207, 126, 0.42)' : 'rgba(242, 207, 126, 0.24)');
+  bg.addColorStop(1, 'rgba(242, 207, 126, 0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Twin concentric champagne-gold imperial throne rings
+  ctx.strokeStyle = '#1b111c';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = intense ? '#ffe8a3' : '#f2cf7e';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#ff3855';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 3) 8-pointed Imperial Compass Star (exact match to P3 bottom-right Mandala!)
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+    const isOuter = i % 2 === 0;
+    const r = isOuter ? (i % 4 === 0 ? 120 : 110) : 72;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = intense ? 'rgba(255, 56, 85, 0.34)' : 'rgba(181, 36, 59, 0.24)';
+  ctx.fill();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#ffe8a3';
+  ctx.stroke();
+  ctx.restore();
+
+  // 4) Inner engraved geometric octagon + dashed arcane rune circle
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = cx + Math.cos(a) * 72;
+    const y = cy + Math.sin(a) * 72;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = '#f2cf7e';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 8]);
+  ctx.strokeStyle = intense ? '#ff6b81' : '#f2cf7e';
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 5) 8 Ruby-Gold Cardinal Diamond Gems around outer mandala ring!
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 94, cy + Math.sin(a) * 94);
+    ctx.rotate(a);
+    ctx.fillStyle = '#ffe8a3';
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-8, 0);
+    ctx.lineTo(0, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ff3855';
+    ctx.beginPath();
+    ctx.moveTo(4.5, 0);
+    ctx.lineTo(0, 2.8);
+    ctx.lineTo(-4.5, 0);
+    ctx.lineTo(0, -2.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */
