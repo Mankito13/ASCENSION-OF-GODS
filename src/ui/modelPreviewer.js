@@ -1,0 +1,318 @@
+// Cached Offscreen 3D Portrait Renderer & Interactive 3D Turntable Viewer
+// Renders real 3D God & Skin models (Base + Ascended) and Weapon Skins onto crisp cached dataURLs
+// for the Store, Battle Pass Showcase, God Stele Aspectos tab, and Weapon Codex — plus a live
+// drag-to-rotate 3D preview modal (`#modal-3d-preview`) with zero persistent GPU overhead!
+
+import * as THREE from 'three';
+import { createGodModel, createWeaponMesh } from '../entities/models.js';
+import { getStarterWeapon } from '../data/weapons.js';
+import { getSkinById } from '../data/skins.js';
+import { disposeObjectResources } from '../core/geometry.js';
+
+const PORTRAIT_CACHE = new Map();
+let _offscreenRenderer = null;
+let _offscreenScene = null;
+let _offscreenCam = null;
+let _offscreenKeyLight = null;
+let _offscreenRimLight = null;
+
+function _ensureOffscreen() {
+  if (_offscreenRenderer) return true;
+  try {
+    _offscreenRenderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'default',
+    });
+    _offscreenRenderer.setPixelRatio(1);
+    _offscreenRenderer.setSize(240, 240, false);
+    _offscreenRenderer.toneMapping = THREE.NeutralToneMapping;
+    _offscreenRenderer.toneMappingExposure = 1.12;
+
+    _offscreenScene = new THREE.Scene();
+    _offscreenCam = new THREE.PerspectiveCamera(34, 1, 0.2, 40);
+
+    const hemi = new THREE.HemisphereLight(0xfff6e8, 0x2b2442, 1.55);
+    _offscreenScene.add(hemi);
+
+    _offscreenKeyLight = new THREE.DirectionalLight(0xfff3da, 1.5);
+    _offscreenKeyLight.position.set(4.5, 7.5, 6.2);
+    _offscreenScene.add(_offscreenKeyLight);
+
+    _offscreenRimLight = new THREE.DirectionalLight(0xb78cff, 0.9);
+    _offscreenRimLight.position.set(-5.0, 4.2, -4.5);
+    _offscreenScene.add(_offscreenRimLight);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Synchronously renders (once) and caches a crisp transparent 3D portrait PNG DataURL
+ * of any God or Season Skin (Base or Ascended) holding their starter/skin weapon!
+ */
+export function getGodPortraitUrl(godId, { ascended = false, skinId = null, weaponSkinId = null } = {}) {
+  const key = `god:${godId}:${ascended ? 1 : 0}:${skinId || 'base'}:${weaponSkinId || 'base'}`;
+  if (PORTRAIT_CACHE.has(key)) return PORTRAIT_CACHE.get(key);
+  if (!_ensureOffscreen()) return '';
+
+  const holder = new THREE.Group();
+  let model = null;
+  try {
+    model = createGodModel(godId, Boolean(ascended), skinId || null);
+    if (model.shadowBlob) model.shadowBlob.visible = false;
+    if (model.auraRing) model.auraRing.visible = false;
+
+    const skinDef = skinId ? getSkinById(skinId) : null;
+    const wDef = getStarterWeapon(godId, Boolean(ascended));
+    const resolvedWSkin = weaponSkinId || (skinDef ? skinDef.weaponSkinId : null);
+    if (wDef && model.weaponPivot) {
+      const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+      model.weaponPivot.add(wMesh);
+    }
+
+    // Heroic 3/4 portrait pose
+    model.root.rotation.y = -0.44;
+    holder.add(model.root);
+    _offscreenScene.add(holder);
+
+    // Tune rim light tint to skin palette if present
+    if (skinDef?.vfx?.primary) {
+      _offscreenRimLight.color.setHex(skinDef.vfx.primary);
+    } else {
+      _offscreenRimLight.color.setHex(ascended ? 0xffe07d : 0x7ec8ff);
+    }
+
+    // Center camera nicely on hero silhouette (including crowns/halos/wings)
+    const camY = ascended ? 2.15 : 1.95;
+    const camZ = ascended ? 5.65 : 5.15;
+    _offscreenCam.position.set(0, camY, camZ);
+    _offscreenCam.lookAt(0, ascended ? 1.28 : 1.16, 0);
+
+    _offscreenRenderer.setClearColor(0x000000, 0);
+    _offscreenRenderer.clear();
+    _offscreenRenderer.render(_offscreenScene, _offscreenCam);
+    const dataUrl = _offscreenRenderer.domElement.toDataURL('image/png');
+    PORTRAIT_CACHE.set(key, dataUrl);
+    return dataUrl;
+  } catch {
+    return '';
+  } finally {
+    _offscreenScene.remove(holder);
+    disposeObjectResources(holder);
+  }
+}
+
+/**
+ * Renders and caches a crisp 3D portrait PNG of a weapon (normal or Season weapon skin).
+ */
+export function getWeaponSkinPortraitUrl(weaponDef, weaponSkinId = null) {
+  if (!weaponDef) return '';
+  const key = `wpn:${weaponDef.id}:${weaponSkinId || 'base'}`;
+  if (PORTRAIT_CACHE.has(key)) return PORTRAIT_CACHE.get(key);
+  if (!_ensureOffscreen()) return '';
+
+  const holder = new THREE.Group();
+  try {
+    const mesh = createWeaponMesh(weaponDef.id, weaponDef.color || 0xf5c85b, weaponDef.type, weaponDef.rarity, weaponSkinId || null);
+    // Compute bounding box to frame weapon cleanly at 3/4 diagonal angle
+    mesh.rotation.set(0.28, -Math.PI / 2 + 0.42, 0.25);
+    holder.add(mesh);
+    const box = new THREE.Box3().setFromObject(holder);
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    mesh.position.sub(center);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.8);
+    const dist = maxDim * 2.1;
+
+    _offscreenRimLight.color.setHex(weaponSkinId ? 0xf472b6 : 0xffe07d);
+    _offscreenScene.add(holder);
+    _offscreenCam.position.set(0, dist * 0.22, dist);
+    _offscreenCam.lookAt(0, 0, 0);
+
+    _offscreenRenderer.setClearColor(0x000000, 0);
+    _offscreenRenderer.clear();
+    _offscreenRenderer.render(_offscreenScene, _offscreenCam);
+    const dataUrl = _offscreenRenderer.domElement.toDataURL('image/png');
+    PORTRAIT_CACHE.set(key, dataUrl);
+    return dataUrl;
+  } catch {
+    return '';
+  } finally {
+    _offscreenScene.remove(holder);
+    disposeObjectResources(holder);
+  }
+}
+
+/**
+ * Interactive 3D Turntable Viewer for the `#modal-3d-preview` modal.
+ * Allows smooth pointer drag rotation, gentle idle animation (wings/halo/bob),
+ * and instant toggling between Base & Ascended forms!
+ */
+export class Model3DTurntableViewer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.model = null;
+    this.holder = null;
+    this.pedestal = null;
+    this.rafId = null;
+    this.active = false;
+    this.time = 0;
+    this.yaw = -0.38;
+    this.dragging = false;
+    this.lastPointerX = 0;
+    this._bound = false;
+  }
+
+  _init() {
+    if (this.renderer || !this.canvas) return;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'default',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.2, 40);
+
+    const hemi = new THREE.HemisphereLight(0xfff6e8, 0x261c40, 1.55);
+    this.scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xfff2d6, 1.55);
+    key.position.set(4.5, 8.0, 6.0);
+    this.scene.add(key);
+    this.rimLight = new THREE.DirectionalLight(0xd48cff, 1.0);
+    this.rimLight.position.set(-5.0, 4.5, -4.5);
+    this.scene.add(this.rimLight);
+
+    // Elegant carved Olympus turntable disc under the previewed model
+    const pedGeo = new THREE.CylinderGeometry(1.18, 1.32, 0.18, 16);
+    const pedMat = new THREE.MeshToonMaterial({ color: 0x261e3d });
+    const rimGeo = new THREE.TorusGeometry(1.20, 0.05, 6, 24);
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0xf5c451 });
+    this.pedestal = new THREE.Group();
+    const pedMesh = new THREE.Mesh(pedGeo, pedMat);
+    pedMesh.position.y = -0.09;
+    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+    rimMesh.rotation.x = Math.PI / 2;
+    rimMesh.position.y = 0.01;
+    this.pedestal.add(pedMesh, rimMesh);
+    this.scene.add(this.pedestal);
+
+    this.holder = new THREE.Group();
+    this.scene.add(this.holder);
+
+    if (!this._bound) {
+      this._bound = true;
+      this.canvas.addEventListener('pointerdown', (e) => {
+        this.dragging = true;
+        this.lastPointerX = e.clientX;
+        this.canvas.setPointerCapture?.(e.pointerId);
+      });
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.lastPointerX;
+        this.lastPointerX = e.clientX;
+        this.yaw += dx * 0.013;
+      });
+      const stop = () => {
+        this.dragging = false;
+      };
+      this.canvas.addEventListener('pointerup', stop);
+      this.canvas.addEventListener('pointercancel', stop);
+    }
+  }
+
+  showGod(godId, { ascended = false, skinId = null, weaponSkinId = null } = {}) {
+    this._init();
+    if (!this.renderer) return;
+
+    while (this.holder.children.length > 0) {
+      const ch = this.holder.children[0];
+      this.holder.remove(ch);
+      disposeObjectResources(ch);
+    }
+
+    const skinDef = skinId ? getSkinById(skinId) : null;
+    this.model = createGodModel(godId, Boolean(ascended), skinId || null);
+    if (this.model.shadowBlob) this.model.shadowBlob.visible = false;
+    if (this.model.auraRing) this.model.auraRing.visible = false;
+
+    const wDef = getStarterWeapon(godId, Boolean(ascended));
+    const resolvedWSkin = weaponSkinId || (skinDef ? skinDef.weaponSkinId : null);
+    if (wDef && this.model.weaponPivot) {
+      const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+      this.model.weaponPivot.add(wMesh);
+    }
+    this.holder.add(this.model.root);
+
+    if (this.rimLight) {
+      this.rimLight.color.setHex(skinDef?.vfx?.primary || (ascended ? 0xffe07d : 0x7ec8ff));
+    }
+
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(220, Math.round(rect.width || 320));
+    const h = Math.max(220, Math.round(rect.height || 320));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(0, ascended ? 2.25 : 2.05, ascended ? 6.1 : 5.55);
+    this.camera.lookAt(0, ascended ? 1.22 : 1.12, 0);
+
+    this.active = true;
+    this._lastTs = performance.now();
+    if (!this.rafId) {
+      this.rafId = requestAnimationFrame((ts) => this._tick(ts));
+    }
+  }
+
+  _tick(ts) {
+    if (!this.active) {
+      this.rafId = null;
+      return;
+    }
+    this.rafId = requestAnimationFrame((t) => this._tick(t));
+    const dt = Math.min(0.05, Math.max(0.001, (ts - (this._lastTs || ts)) / 1000));
+    this._lastTs = ts;
+    this.time += dt;
+
+    if (!this.dragging) {
+      this.yaw += dt * 0.48;
+    }
+    if (this.holder) {
+      this.holder.rotation.y = this.yaw;
+    }
+    if (this.model) {
+      if (this.model.bodyGroup) {
+        this.model.bodyGroup.position.y = Math.sin(this.time * 2.8) * 0.045;
+      }
+      if (this.model.ascendedHalo) {
+        this.model.ascendedHalo.rotation.z += dt * 1.25;
+      }
+      if (this.model.fairyWingL && this.model.fairyWingR) {
+        const flap = Math.sin(this.time * 5.6) * 0.22;
+        this.model.fairyWingL.rotation.y = 0.24 + flap;
+        this.model.fairyWingR.rotation.y = -0.24 - flap;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  stop() {
+    this.active = false;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+}

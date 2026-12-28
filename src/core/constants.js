@@ -13,6 +13,7 @@ export const GAME_STATES = {
   PAUSED: 'PAUSED',
   VICTORY: 'VICTORY',
   DEFEAT: 'DEFEAT',
+  AMBROSIA_CHAMBER: 'AMBROSIA_CHAMBER',
 };
 
 export const TILE_SIZE = 2.0;

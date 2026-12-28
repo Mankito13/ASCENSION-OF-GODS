@@ -30,6 +30,8 @@ import { SanctuaryScene } from '../world/sanctuary.js';
 import { PantheonLobby, LOBBY_GOD_SPOTS, LOBBY_PET_SPOTS } from '../world/lobby.js';
 import { FloorMap } from '../world/floorMap.js';
 import { DungeonRoom } from '../world/dungeon.js';
+import { AmbrosiaCorridorScene } from '../world/ambrosiaCorridor.js';
+import { getTier4AmbrosiaDropChance } from '../data/battlePass.js';
 import { GOD_IDS, GODS_DATA } from '../data/gods.js';
 import { PET_IDS, PETS_DATA } from '../data/pets.js';
 import { rollChestWeapon, rollPrayerWeapon, getStarterWeapon } from '../data/weapons.js';
@@ -218,6 +220,10 @@ export class GameEngine {
     this.reviveAdInFlight = false;
     this.lastRunEssenceEarned = 0;
     this.lastRunBonusClaimed = false;
+    this.battlePassOverlayOpen = false;
+    this.pendingAmbrosiaChamber = false;
+    this.earnedAmbrosiaInRun = 0;
+    this.ambrosiaChamberTestMode = false;
 
     this.platform = platformService;
     this.cloud = new CloudSyncService(this.save);
@@ -234,6 +240,7 @@ export class GameEngine {
     this.floorMap = new FloorMap();
     this.dungeon = new DungeonRoom();
     this.scene.add(this.dungeon.group);
+    this.ambrosiaCorridor = new AmbrosiaCorridorScene();
 
     this.player = new Player(this.scene);
     this.pet = new PetCompanion(this.scene);
@@ -427,6 +434,7 @@ export class GameEngine {
     syncAttach(this.sanctuary?.group, mode === 'sanctuary');
     syncAttach(this.lobby?.group, mode === 'lobby');
     syncAttach(this.dungeon?.group, mode === 'dungeon');
+    syncAttach(this.ambrosiaCorridor?.group, mode === 'ambrosia');
 
     if (this.sunLight?.shadow?.camera) {
       const frustum = mode === 'lobby' ? 26 : mode === 'dungeon' ? 16.5 : 14;
@@ -441,6 +449,53 @@ export class GameEngine {
     }
     if (this.renderer?.shadowMap) {
       this.renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
+  _getPlayerCosmetics(godId, isTrial = false) {
+    if (isTrial) {
+      return {
+        skinId: null,
+        visualAscended: false,
+        weaponSkinResolver: () => null,
+      };
+    }
+    return {
+      skinId: this.save.getEquippedSkinId(godId),
+      visualAscended: this.save.getEffectiveVisualAscended(godId),
+      weaponSkinResolver: (weaponId) => this.save.getEquippedWeaponSkinId(weaponId),
+    };
+  }
+
+  refreshActivePlayerCosmetics(godId = null) {
+    const activeGod = godId || this.player?.godId || this.save.data.selectedGod;
+    const activeRoaming = this.lobbyPhase === 'roaming' ? this.player?.godId : null;
+    if (this.lobby) {
+      this.lobby.syncAllGods(this.save, activeRoaming);
+    }
+    if (this.player && this.player.godId === activeGod && (this.lobbyPhase === 'roaming' || this.state === GAME_STATES.PLAYING)) {
+      const prog = this.save.getGodProgress(activeGod);
+      const isTrial = this.lobbyTrialGodId === activeGod || this.activeRunIsTrial;
+      this.player.rebuildForProgress(
+        isTrial ? 1 : prog.level,
+        isTrial ? false : prog.weaponUpgraded,
+        isTrial ? false : prog.ascended,
+        this._getPlayerCosmetics(activeGod, isTrial)
+      );
+    }
+    if (this.state === GAME_STATES.TITLE || this.state === GAME_STATES.SANCTUARY) {
+      const shownId = this.sanctuary?.currentGodId || activeGod;
+      const prog = this.save.getGodProgress(shownId);
+      const cos = this._getPlayerCosmetics(shownId, !this.save.isGodUnlocked(shownId));
+      const starterW = getStarterWeapon(shownId, prog.weaponUpgraded);
+      this.sanctuary?.setGod(
+        shownId,
+        prog.weaponUpgraded,
+        cos.visualAscended,
+        prog.level,
+        cos.skinId,
+        cos.weaponSkinResolver(starterW.id)
+      );
     }
   }
 
@@ -829,7 +884,16 @@ export class GameEngine {
     const showId = GOD_IDS[Math.floor(Math.random() * GOD_IDS.length)] || this.save.data.selectedGod;
     const isUnlocked = this.save.isGodUnlocked(showId);
     const prog = isUnlocked ? this.save.getGodProgress(showId) : { level: 1, weaponUpgraded: false, ascended: false };
-    this.sanctuary.setGod(showId, prog.weaponUpgraded, prog.ascended, prog.level);
+    const cos = this._getPlayerCosmetics(showId, !isUnlocked);
+    const starterW = getStarterWeapon(showId, prog.weaponUpgraded);
+    this.sanctuary.setGod(
+      showId,
+      prog.weaponUpgraded,
+      cos.visualAscended,
+      prog.level,
+      cos.skinId,
+      cos.weaponSkinResolver(starterW.id)
+    );
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.TITLE);
@@ -841,7 +905,16 @@ export class GameEngine {
     this._setActiveWorldGroup('sanctuary');
     const sel = this.save.data.selectedGod;
     const prog = this.save.getGodProgress(sel);
-    this.sanctuary.setGod(sel, prog.weaponUpgraded, prog.ascended, prog.level);
+    const cos = this._getPlayerCosmetics(sel, !this.save.isGodUnlocked(sel));
+    const starterW = getStarterWeapon(sel, prog.weaponUpgraded);
+    this.sanctuary.setGod(
+      sel,
+      prog.weaponUpgraded,
+      cos.visualAscended,
+      prog.level,
+      cos.skinId,
+      cos.weaponSkinResolver(starterW.id)
+    );
     this._applySanctuaryAtmosphere();
     this.sound.setMusicMode('sanctuary');
     this.setState(GAME_STATES.SANCTUARY);
@@ -1038,6 +1111,9 @@ export class GameEngine {
     this.lastRunBonusClaimed = false;
     this.tier4Victory = false;
     this.enteredTier4 = false;
+    this.pendingAmbrosiaChamber = false;
+    this.earnedAmbrosiaInRun = 0;
+    this.ambrosiaChamberTestMode = false;
     this.newlyUnlockedTier4 = false;
     this.newlyUnlockedAlchemion = false;
     this.newlyUnlockedPetalia = false;
@@ -1464,7 +1540,14 @@ export class GameEngine {
     );
 
     if (isRunStart) {
-      this.player.initForRun(godId, level, weaponUpgraded, this.dungeon.playerSpawn, ascended);
+      this.player.initForRun(
+        godId,
+        level,
+        weaponUpgraded,
+        this.dungeon.playerSpawn,
+        ascended,
+        this._getPlayerCosmetics(godId, Boolean(this.activeRunIsTrial))
+      );
       this.syncActivePetCompanion(this.player.x, this.player.z);
     } else {
       this.player.x = this.dungeon.playerSpawn.x;
@@ -2053,6 +2136,9 @@ export class GameEngine {
     const mult = this.player?.hasBlessing('midas_favor') ? 1.45 : 1.0;
     const gained = Math.max(0, Math.round(amount * mult));
     this.runGold += gained;
+    if (gained > 0 && !this.isTutorialRun) {
+      this.save.recordBattlePassProgress('goldCollected', gained);
+    }
     return gained;
   }
 
@@ -2372,27 +2458,57 @@ export class GameEngine {
         this.tier4Victory = true;
         const bRes = this.save.markBloomTier4Cleared();
         if (bRes.newlyUnlockedPetalia) this.newlyUnlockedPetalia = true;
-        this.showAnnouncement(
-          bRes.newlyUnlockedPetalia
-            ? '🌸👑 ¡EL CABALLERO DE LA FLOR MARCHITA HA CAÍDO! · ¡PETALIA LISTA EN EL JARDÍN!'
-            : '🌸👑 ¡VICTORIA SUPREMA DE LA FLOR CELESTIAL!',
-          3.2
-        );
-        this.pendingVictory = true;
-        this.pendingEndgameTimer = 2.6;
+        const currentDiff = this.save.data.difficulty || 'normal';
+        const ambrosiaChance = getTier4AmbrosiaDropChance(currentDiff, this.tormentLevel || 0);
+        const luckyAmbrosia = ambrosiaChance > 0 && Math.random() < ambrosiaChance;
+        if (luckyAmbrosia) {
+          this.pendingAmbrosiaChamber = true;
+          this.dungeon.spawnPortal('victory');
+          this.sound.setMusicMode('explore', { biomeId: curT4?.id });
+          this.showAnnouncement(
+            isEnglish()
+              ? '✦ A SECRET AMBROSIA RIFT OPENS IN THE PORTAL! CROSS IT!'
+              : '✦ ¡UNA FISURA SECRETA DE AMBROSÍA SE ABRE EN EL PORTAL! ¡CRÚZALO!',
+            4.2
+          );
+        } else {
+          this.showAnnouncement(
+            bRes.newlyUnlockedPetalia
+              ? '🌸👑 ¡EL CABALLERO DE LA FLOR MARCHITA HA CAÍDO! · ¡PETALIA LISTA EN EL JARDÍN!'
+              : '🌸👑 ¡VICTORIA SUPREMA DE LA FLOR CELESTIAL!',
+            3.2
+          );
+          this.pendingVictory = true;
+          this.pendingEndgameTimer = 2.6;
+        }
       } else {
         // Tier 4 Final Boss (4-3 PRISMA-ALCHEMOS) defeated -> SUPREME VICTORY + ALCHEMION AWAKENING UNLOCKED!
         this.tier4Victory = true;
         const t4Res = this.save.markTier4Cleared();
         if (t4Res.newlyUnlockedAlchemion) this.newlyUnlockedAlchemion = true;
-        this.showAnnouncement(
-          t4Res.newlyUnlockedAlchemion
-            ? '👑 ¡EL CRISOL FRACTURADO HA CAÍDO! · ¡ALCHEMION LISTO PARA DESPERTAR!'
-            : '👑 ¡VICTORIA SUPREMA DEL CRISOL FRACTURADO!',
-          3.1
-        );
-        this.pendingVictory = true;
-        this.pendingEndgameTimer = 2.6;
+        const currentDiff = this.save.data.difficulty || 'normal';
+        const ambrosiaChance = getTier4AmbrosiaDropChance(currentDiff, this.tormentLevel || 0);
+        const luckyAmbrosia = ambrosiaChance > 0 && Math.random() < ambrosiaChance;
+        if (luckyAmbrosia) {
+          this.pendingAmbrosiaChamber = true;
+          this.dungeon.spawnPortal('victory');
+          this.sound.setMusicMode('explore', { biomeId: curT4?.id });
+          this.showAnnouncement(
+            isEnglish()
+              ? '✦ A SECRET AMBROSIA RIFT OPENS IN THE PORTAL! CROSS IT!'
+              : '✦ ¡UNA FISURA SECRETA DE AMBROSÍA SE ABRE EN EL PORTAL! ¡CRÚZALO!',
+            4.2
+          );
+        } else {
+          this.showAnnouncement(
+            t4Res.newlyUnlockedAlchemion
+              ? '👑 ¡EL CRISOL FRACTURADO HA CAÍDO! · ¡ALCHEMION LISTO PARA DESPERTAR!'
+              : '👑 ¡VICTORIA SUPREMA DEL CRISOL FRACTURADO!',
+            3.1
+          );
+          this.pendingVictory = true;
+          this.pendingEndgameTimer = 2.6;
+        }
       }
     } else if (this.biomeIndex >= TOTAL_BIOMES - 1) {
       // Campaign 3-3 Final Titan defeated: record difficulty clear, island unlocks, sequential Torment & Tier 4 check!
@@ -2424,17 +2540,22 @@ export class GameEngine {
       const hasCrucible = this.save.isCrucibleTier4Unlocked();
       const hasBloom = this.save.isBloomTier4Unlocked();
       if (hasCrucible || hasBloom) {
-        // Spawn Golden Victory Portal alongside EVERY unlocked Tier 4 Portal (Crucible ⚗️ and/or Celestial Bloom 🌸)!
-        this.dungeon.spawnDualEndPortals({ crucible: hasCrucible, bloom: hasBloom });
+        // When both Tier 4 realms are unlocked, randomly manifest ONE Tier 4 realm (50% Crucible / 50% Celestial Bloom) alongside Victory!
+        let spawnCrucible = hasCrucible;
+        let spawnBloom = hasBloom;
+        if (hasCrucible && hasBloom) {
+          const rollBloom = Math.random() < 0.5;
+          spawnCrucible = !rollBloom;
+          spawnBloom = rollBloom;
+        }
+        this.dungeon.spawnDualEndPortals({ crucible: spawnCrucible, bloom: spawnBloom });
         this.sound.setMusicMode('explore', { biomeId: getBiome(this.biomeIndex)?.id });
         this.showAnnouncement(
-          hasCrucible && hasBloom
-            ? `✨ ¡3 PORTALES ABIERTOS! VICTORIA · CRISOL ⚗️ · FLOR CELESTIAL 🌸${islandNote}${torNote}`
-            : progRes.newlyUnlockedTier4
+          progRes.newlyUnlockedTier4
             ? `⚗️ ¡BIOMA TIER 4 DESBLOQUEADO! ELIGE: VICTORIA O CRISOL${islandNote}${torNote}`
-            : hasBloom
+            : spawnBloom
             ? `🌸 ¡DOS PORTALES ABIERTOS! VICTORIA O ISLAS DE LA FLOR CELESTIAL${islandNote}${torNote}`
-            : `✨ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${islandNote}${torNote}`,
+            : `⚗️ ¡DOS PORTALES ABIERTOS! VICTORIA O CRISOL TIER 4${islandNote}${torNote}`,
           3.6
         );
       } else {
@@ -2482,6 +2603,20 @@ export class GameEngine {
       towerFloor: isTower ? this.towerFloor : 0,
       tormentLevel: this.tormentLevel,
     });
+    // Record Battle Pass Season I mission progress cleanly at end of every real incursion
+    if (!this.isTutorialRun) {
+      this.save.recordBattlePassProgress('runsCompleted', 1);
+      if (this.enemiesSlain > 0) this.save.recordBattlePassProgress('enemiesSlain', this.enemiesSlain);
+      if (this.bossesDefeated > 0) this.save.recordBattlePassProgress('bossesDefeated', this.bossesDefeated);
+      if (this.roomsCleared > 0) this.save.recordBattlePassProgress('roomsCleared', this.roomsCleared);
+      if (victory && this.tier4Victory) this.save.recordBattlePassProgress('tier4Victories', 1);
+      if (victory && (this.save.data.difficulty || 'normal') === 'hard') {
+        this.save.recordBattlePassProgress('hardVictories', 1);
+      }
+      if (isTower && this.towerFloor > 0) {
+        this.save.recordBattlePassProgress('bestTowerFloor', this.towerFloor, { mode: 'max' });
+      }
+    }
     const newlyReadyGods = this.save.getNewlyMetGodTasks(this.runStartGodTasks);
 
     if (victory || (isTower && rec.newTowerRecord)) this.sound.playVictory();
@@ -2499,6 +2634,7 @@ export class GameEngine {
       trialGodId,
       tier4Victory: Boolean(victory && this.tier4Victory),
       enteredTier4: Boolean(this.enteredTier4),
+      earnedAmbrosia: this.earnedAmbrosiaInRun || 0,
       newlyUnlockedTier4: Boolean(this.newlyUnlockedTier4),
       newlyUnlockedAlchemion: Boolean(this.newlyUnlockedAlchemion),
       newlyUnlockedPetalia: Boolean(this.newlyUnlockedPetalia),
@@ -2553,6 +2689,9 @@ export class GameEngine {
     chest.opened = true;
     if (chest.mesh.userData.lid) chest.mesh.userData.lid.rotation.x = -1.1;
     if (chest.mesh.userData.glow) chest.mesh.userData.glow.visible = false;
+    if (!this.isTutorialRun) {
+      this.save.recordBattlePassProgress('chestsOpened', 1);
+    }
 
     this.sound.playChestOpen();
     this.combat.spawnShockwave(chest.x, chest.z, 2.2, chest.isBossChest ? 0xff9f1c : 0xffd15c, 0.35);
@@ -2958,20 +3097,40 @@ export class GameEngine {
     } else if (interactable.type === 'victory_portal') {
       const pt = interactable.target || this.dungeon.portal;
       const en = isEnglish();
-      this._beginPortalTransition({
-        origin: 'dungeon',
-        variant: 'victory',
-        portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
-        destBiomeId: null,
-        showRealmCard: true,
-        hasExitPhase: false,
-        eyebrow: en ? '✨ DIVINE ASCENSION ✨' : '✨ ASCENSIÓN DIVINA ✨',
-        title: en ? 'GOLDEN VICTORY PORTAL' : 'PORTAL DE VICTORIA',
-        subtitle: en ? 'The Pantheon remembers your triumph' : 'El Panteón inmortaliza tu hazaña',
-        onMidpoint: () => {
-          this._finishRun(true);
-        },
-      });
+      if (this.pendingAmbrosiaChamber) {
+        this.pendingAmbrosiaChamber = false;
+        this._beginPortalTransition({
+          origin: 'dungeon',
+          variant: 'tier4',
+          portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+          destBiomeId: null,
+          showRealmCard: true,
+          hasExitPhase: false,
+          eyebrow: en ? '✦ SECRET SANCTUARY ✦' : '✦ SANTUARIO SECRETO ✦',
+          title: en ? 'CHAMBER OF AMBROSIA' : 'CÁMARA DE LA AMBROSÍA',
+          subtitle: en
+            ? 'An ancient obsidian corridor awaits in the abyss...'
+            : 'Un antiguo pasillo de obsidiana aguarda en la oscuridad...',
+          onMidpoint: () => {
+            this.enterAmbrosiaChamber({ testMode: false });
+          },
+        });
+      } else {
+        this._beginPortalTransition({
+          origin: 'dungeon',
+          variant: 'victory',
+          portalPos: pt ? { x: pt.x, z: pt.z } : { x: this.player.x, z: this.player.z },
+          destBiomeId: null,
+          showRealmCard: true,
+          hasExitPhase: false,
+          eyebrow: en ? '✨ DIVINE ASCENSION ✨' : '✨ ASCENSIÓN DIVINA ✨',
+          title: en ? 'GOLDEN VICTORY PORTAL' : 'PORTAL DE VICTORIA',
+          subtitle: en ? 'The Pantheon remembers your triumph' : 'El Panteón inmortaliza tu hazaña',
+          onMidpoint: () => {
+            this._finishRun(true);
+          },
+        });
+      }
     } else if (interactable.type === 'tier4_portal') {
       const t4p = interactable.target || this.dungeon.tier4Portal;
       const en = isEnglish();
@@ -3629,8 +3788,13 @@ export class GameEngine {
 
     // Handle global Pause / Modal hotkeys
     if (this.input.pausePressed) {
-      if (this.touchControls?.editorOpen) {
+      const preview3dEl = document.getElementById('modal-3d-preview');
+      if (preview3dEl && !preview3dEl.classList.contains('hidden')) {
+        this.screens.close3DPreviewModal?.();
+      } else if (this.touchControls?.editorOpen) {
         this.touchControls.closeLayoutEditor(false);
+      } else if (this.battlePassOverlayOpen) {
+        this.closeBattlePassOverlay();
       } else if (this.storeOverlayOpen) {
         this.closeStoreOverlay();
       } else if (this.accountOverlayOpen) {
@@ -3672,6 +3836,13 @@ export class GameEngine {
     // Safely freeze gameplay simulation while phone is in Portrait orientation (rotate-to-landscape guard)
     if (this.touchControls?.portraitLocked) {
       this.touchControls.syncVisibility(this.state, false, { lobbyPhase: this.lobbyPhase });
+      this._renderFrame();
+      this.input.consumeFrameFlags();
+      return;
+    }
+
+    if (this.state === GAME_STATES.AMBROSIA_CHAMBER) {
+      this._updateAmbrosiaChamber(rawDt);
       this._renderFrame();
       this.input.consumeFrameFlags();
       return;
@@ -4847,7 +5018,14 @@ export class GameEngine {
       this.lobby.clearStarterGroundWeapons();
       const prog = this.save.getGodProgress(godId);
       const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
-      this.player.initForRun(godId, prog.level, prog.weaponUpgraded, { x: spot.x, z: spot.z }, prog.ascended);
+      this.player.initForRun(
+        godId,
+        prog.level,
+        prog.weaponUpgraded,
+        { x: spot.x, z: spot.z },
+        prog.ascended,
+        this._getPlayerCosmetics(godId, false)
+      );
       if (carryExtraWeapon) {
         this.player.weapons[1] = carryExtraWeapon;
       }
@@ -4907,7 +5085,7 @@ export class GameEngine {
       this.lobby.clearStarterGroundWeapons();
       const spot = LOBBY_GOD_SPOTS[godId] || { x: 0, z: 3.4 };
       // Strictly Level 1, base starter weapon, NOT ascended!
-      this.player.initForRun(godId, 1, false, { x: spot.x, z: spot.z }, false);
+      this.player.initForRun(godId, 1, false, { x: spot.x, z: spot.z }, false, this._getPlayerCosmetics(godId, true));
       if (carryExtraWeapon) {
         this.player.weapons[1] = carryExtraWeapon;
       }
@@ -4944,7 +5122,12 @@ export class GameEngine {
     const activeRoaming = this.lobbyPhase === 'roaming' ? this.player.godId : null;
 
     if (this.lobbyPhase === 'roaming' && this.player.godId === godId) {
-      this.player.rebuildForProgress(prog.level, prog.weaponUpgraded, prog.ascended);
+      this.player.rebuildForProgress(
+        prog.level,
+        prog.weaponUpgraded,
+        prog.ascended,
+        this._getPlayerCosmetics(godId, false)
+      );
       this.combat.spawnShockwave(this.player.x, this.player.z, 2.6, 0x63e6be, 0.38);
       this.combat.spawnParticles(this.player.x, 1.2, this.player.z, 0xffe066, 16, 5.8, 1.05);
       this.spawnFloatingText(this.player.x, 2.35, this.player.z, `⬆ NIVEL ${prog.level}!`, 'crit');
@@ -5251,7 +5434,12 @@ export class GameEngine {
       this.triggerAbilityFlash();
 
       // Live 3D evolution transformation!
-      this.player.rebuildForProgress(prog.level, prog.weaponUpgraded, prog.ascended);
+      this.player.rebuildForProgress(
+        prog.level,
+        prog.weaponUpgraded,
+        prog.ascended,
+        this._getPlayerCosmetics(fc.godId, false)
+      );
       this.lobby.syncTowerObelisk(this.save);
       this.lobby.syncDifficultyVisuals(this.save);
 
@@ -6082,5 +6270,173 @@ export class GameEngine {
     const shakeZ = (Math.random() - 0.5) * this.shakeIntensity * 0.9;
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y, this.camPos.z + shakeZ);
     this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
+  }
+
+  // ==================== BATTLE PASS SEASON I OVERLAY ====================
+
+  openBattlePassOverlay(initialTab = 'rewards') {
+    if (this.battlePassOverlayOpen) return;
+    this.battlePassOverlayOpen = true;
+    this.input?.resetAll?.();
+    this.screens?.openBattlePassModal?.(initialTab);
+    this.touchControls?.syncVisibility?.(this.state, false);
+  }
+
+  closeBattlePassOverlay() {
+    if (!this.battlePassOverlayOpen) return;
+    this.battlePassOverlayOpen = false;
+    this.screens?.closeBattlePassModal?.();
+    this.screens?.renderLobby?.();
+    this.screens?.renderTitle?.();
+    if (this.state === GAME_STATES.LOBBY) {
+      this.touchControls?.syncVisibility?.(this.state, this.lobbyPhase === 'roaming', { lobbyPhase: this.lobbyPhase });
+    }
+  }
+
+  // ==================== SECRET TIER 4 DARK AMBROSIA CORRIDOR ====================
+
+  enterAmbrosiaChamber({ testMode = false } = {}) {
+    this._cancelPortalTransition();
+    this.ambrosiaChamberTestMode = Boolean(testMode);
+    this.combat.clearAll();
+    this.enemyManager.clearAll();
+    this.bossController.clear();
+    this.hud.clearFloatingTexts();
+    if (this.pet?.group) this.pet.group.visible = false;
+
+    this.ambrosiaCorridor.reset();
+    this._setActiveWorldGroup('ambrosia');
+
+    // Deep obsidian temple void sky & dramatic atmospheric lighting
+    this.scene.background = new THREE.Color(0x040308);
+    this.scene.fog = new THREE.FogExp2(0x06040e, 0.028);
+    this.ambientLight.color.setHex(0x8868b8);
+    this.ambientLight.groundColor.setHex(0x140a24);
+    this.ambientLight.intensity = 0.72;
+    this.sunLight.color.setHex(0xffd2ee);
+    this.sunLight.intensity = 0.68;
+    this.sunLight.position.set(6, 20, 12);
+
+    const godId = this.player?.godId || this.save.data.selectedGod || 'aurelius';
+    const prog = this.save.getGodProgress(godId);
+    const spawn = this.ambrosiaCorridor.playerSpawn;
+    this.player.initForRun(
+      godId,
+      prog.level,
+      prog.weaponUpgraded,
+      spawn,
+      prog.ascended,
+      this._getPlayerCosmetics(godId, false)
+    );
+    this.player.facingAngle = -Math.PI / 2;
+    this.player.aimAngle = -Math.PI / 2;
+    this.player.group.visible = true;
+    this.player._updateVisuals(0);
+
+    // Snap dramatic corridor camera looking down the obsidian colonnade toward the glowing altar
+    this.camLook.set(spawn.x, 1.0, spawn.z - 5.2);
+    this.camPos.set(spawn.x, 10.6, spawn.z + 9.2);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+
+    this.setState(GAME_STATES.AMBROSIA_CHAMBER);
+    this.sound.setMusicMode('sanctuary');
+    this.showAnnouncement(
+      isEnglish()
+        ? '✦ SANCTUARY OF AMBROSIA · WALK TO THE ALTAR TO CLAIM THE FRAGMENT ✦'
+        : '✦ SANTUARIO DE LA AMBROSÍA · CAMINA AL ALTAR Y RECLAMA EL FRAGMENTO ✦',
+      4.0
+    );
+  }
+
+  _enterAmbrosiaCorridorTest() {
+    this.enterAmbrosiaChamber({ testMode: true });
+  }
+
+  _updateAmbrosiaChamber(dt) {
+    const chamber = this.ambrosiaCorridor;
+    const p = this.player;
+    const en = isEnglish();
+    const inCinematic = Boolean(chamber.cinematic);
+
+    if (!inCinematic && !chamber.gemCollected) {
+      const move = { x: 0, z: 0 };
+      this.input.getMoveVector(move);
+      const speed = 7.4;
+      if (Math.hypot(move.x, move.z) > 0.02) {
+        p.x += move.x * speed * dt;
+        p.z += move.z * speed * dt;
+        chamber.resolveEntityCollision(p, p.radius);
+        p.facingAngle = Math.atan2(move.z, move.x);
+        p.aimAngle = p.facingAngle;
+        p.walkCycle += dt * 11.5;
+      } else {
+        p.walkCycle = 0;
+      }
+      p._updateVisuals(dt);
+
+      const near = chamber.isNearPedestal(p);
+      const promptLabel = en ? '✦ Claim Fragment of Ambrosia' : '✦ Tomar Fragmento de Ambrosía';
+      this.touchControls?.syncVisibility?.(GAME_STATES.PLAYING, near, {
+        interactLabel: promptLabel,
+      });
+      if (near) {
+        this.hud.showInteractPrompt(promptLabel);
+        if (this.input.interactPressed || this.input.firePressed) {
+          this.hud.hideInteractPrompt();
+          this.hud.hideAnnouncement?.();
+          this.sound.playUpgrade?.();
+          chamber.startPickupCinematic(p, {
+            onAward: () => {
+              this.save.addAmbrosiaFragments(1);
+              this.earnedAmbrosiaInRun = (this.earnedAmbrosiaInRun || 0) + 1;
+              this.sound.playVictory?.();
+              this.triggerAbilityFlash();
+              this.addShake(0.65);
+              this.showAnnouncement(
+                en
+                  ? '✦ +1 FRAGMENT OF AMBROSIA OBTAINED! ✦'
+                  : '✦ ¡+1 FRAGMENTO DE AMBROSÍA OBTENIDO! ✦',
+                3.6
+              );
+              this.spawnFloatingText(p.x, 2.8, p.z, '✦ +1 AMBROSÍA', 'crit');
+            },
+            onComplete: () => {
+              this.hud.hideInteractPrompt();
+              if (this.ambrosiaChamberTestMode) {
+                this.ambrosiaChamberTestMode = false;
+                this.enterLobby();
+              } else {
+                this._finishRun(true);
+              }
+            },
+          });
+        }
+      } else {
+        this.hud.hideInteractPrompt();
+      }
+
+      // Smooth forward-looking dark temple corridor camera
+      const targetLookX = clamp(p.x * 0.45, -1.8, 1.8);
+      const targetLookZ = p.z - 5.2;
+      const targetPosX = clamp(p.x * 0.55, -2.2, 2.2);
+      const targetPosY = 10.6;
+      const targetPosZ = p.z + 9.2;
+
+      this.camLook.x = damp(this.camLook.x, targetLookX, 5.5, dt);
+      this.camLook.y = damp(this.camLook.y, 1.1, 5.5, dt);
+      this.camLook.z = damp(this.camLook.z, targetLookZ, 5.5, dt);
+      this.camPos.x = damp(this.camPos.x, targetPosX, 5.0, dt);
+      this.camPos.y = damp(this.camPos.y, targetPosY, 5.0, dt);
+      this.camPos.z = damp(this.camPos.z, targetPosZ, 5.0, dt);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+    } else {
+      this.touchControls?.syncVisibility?.(this.state, false);
+      this.hud.hideInteractPrompt();
+    }
+
+    chamber.update(dt, p, this.camera);
+    this.hud.updateFloatingTexts?.(dt, this.camera);
   }
 }

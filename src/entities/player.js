@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { PLAYER_CONFIG, TILE_SIZE } from '../core/constants.js';
 import { getGodStatsAtLevel } from '../data/gods.js';
+import { getSkinById } from '../data/skins.js';
 import { getStarterWeapon } from '../data/weapons.js';
 import { createGodModel, createWeaponMesh, setHitFlash } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
@@ -27,6 +28,9 @@ export class Player {
     this.godConfig = null;
     this.level = 1;
     this.weaponUpgraded = false;
+    this.skinId = null;
+    this.visualAscended = false;
+    this.weaponSkinResolver = null;
 
     this.x = 0;
     this.z = 0;
@@ -226,11 +230,24 @@ export class Player {
     this.previewCircle2 = makeCirclePreview();
   }
 
-  initForRun(godId, level, weaponUpgraded, spawnPos, ascended = false) {
+  getSkinVfx() {
+    return this.skinId ? getSkinById(this.skinId)?.vfx || null : null;
+  }
+
+  initForRun(godId, level, weaponUpgraded, spawnPos, ascended = false, cosmetics = null) {
     this.godId = godId;
     this.level = level;
     this.weaponUpgraded = weaponUpgraded;
     this.ascended = Boolean(ascended);
+    if (cosmetics) {
+      this.skinId = cosmetics.skinId || null;
+      this.visualAscended = cosmetics.visualAscended !== undefined ? Boolean(cosmetics.visualAscended) : this.ascended;
+      if (typeof cosmetics.weaponSkinResolver === 'function') {
+        this.weaponSkinResolver = cosmetics.weaponSkinResolver;
+      }
+    } else {
+      this.visualAscended = this.ascended;
+    }
     this.godConfig = getGodStatsAtLevel(godId, level, this.ascended);
     const st = this.godConfig.stats;
 
@@ -312,11 +329,11 @@ export class Player {
       this.statusRig = null;
     }
 
-    // Build 3D model (Base or Supreme Ascended Form!)
+    // Build 3D model (Base, Supreme Ascended Form, or Equipped Season Skin!)
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
-    this.model = createGodModel(godId, this.ascended);
+    this.model = createGodModel(godId, this.visualAscended, this.skinId);
     if (this.model.runeOrbGroup2) {
       this.model.runeOrbGroup2.visible = (st.runeCount || 1) >= 2;
     }
@@ -332,12 +349,21 @@ export class Player {
    * Rebuilds the live Player 3D model, stats & starter weapon in-place (used during the Supreme Forger
    * anvil + lightning bolt evolution cinematic and in-lobby level-ups!) while preserving any Prayer Statue weapon.
    */
-  rebuildForProgress(level, weaponUpgraded, ascended) {
+  rebuildForProgress(level, weaponUpgraded, ascended, cosmetics = null) {
     const oldStarterId = getStarterWeapon(this.godId, this.weaponUpgraded)?.id;
     const oldBaseId = getStarterWeapon(this.godId, false)?.id;
     this.level = level;
     this.weaponUpgraded = Boolean(weaponUpgraded);
     this.ascended = Boolean(ascended);
+    if (cosmetics) {
+      this.skinId = cosmetics.skinId || null;
+      this.visualAscended = cosmetics.visualAscended !== undefined ? Boolean(cosmetics.visualAscended) : this.ascended;
+      if (typeof cosmetics.weaponSkinResolver === 'function') {
+        this.weaponSkinResolver = cosmetics.weaponSkinResolver;
+      }
+    } else if (!this.ascended) {
+      this.visualAscended = false;
+    }
     this.godConfig = getGodStatsAtLevel(this.godId, this.level, this.ascended);
     const st = this.godConfig.stats;
 
@@ -380,7 +406,7 @@ export class Player {
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
-    this.model = createGodModel(this.godId, this.ascended);
+    this.model = createGodModel(this.godId, this.visualAscended, this.skinId);
     if (this.model.runeOrbGroup2) {
       this.model.runeOrbGroup2.visible = (st.runeCount || 1) >= 2;
     }
@@ -540,6 +566,11 @@ export class Player {
     this.bowFullFlashDone = false;
   }
 
+  _resolveWeaponSkinId(weaponId) {
+    if (!weaponId || typeof this.weaponSkinResolver !== 'function') return null;
+    return this.weaponSkinResolver(weaponId) || null;
+  }
+
   _refreshWeaponVisual() {
     if (!this.model) return;
     while (this.model.weaponPivot.children.length > 0) {
@@ -547,7 +578,8 @@ export class Player {
     }
     const w = this.getActiveWeapon();
     if (w) {
-      this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity);
+      const wSkinId = this._resolveWeaponSkinId(w.id);
+      this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity, wSkinId);
       this.model.weaponPivot.add(this.weaponMesh);
     }
     this._refreshOffhandWeaponVisual();
@@ -570,12 +602,14 @@ export class Player {
     pivot.visible = shouldShow;
     if (!shouldShow) return;
 
-    const mesh = createWeaponMesh(w.id, w.color, w.type, w.rarity);
+    const wSkinId = this._resolveWeaponSkinId(w.id);
+    const mesh = createWeaponMesh(w.id, w.color, w.type, w.rarity, wSkinId);
+    const skinVfx = this.getSkinVfx();
     // Luminous summoning halo ring around the offhand grip so Furia Dual reads unmistakably at a glance!
     const glowRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.28, 0.044, 6, 14),
       new THREE.MeshBasicMaterial({
-        color: this.ascended ? 0xffe57f : 0x62b4ff,
+        color: skinVfx ? skinVfx.primary : this.ascended ? 0xffe57f : 0x62b4ff,
         transparent: true,
         opacity: 0.92,
         blending: THREE.AdditiveBlending,
@@ -1143,13 +1177,16 @@ export class Player {
     if (this.dualWieldTimer > 0) {
       this.dualWieldTimer = Math.max(0, this.dualWieldTimer - dt);
       this._dualParticleAccum += dt;
+      const dualVfx = this.getSkinVfx();
+      const dualMainCol = dualVfx ? dualVfx.primary : this.ascended ? 0xffe57f : 0x62b4ff;
+      const dualSubCol = dualVfx ? dualVfx.secondary : 0xffe57f;
       if (this._dualParticleAccum >= 0.16) {
         this._dualParticleAccum = 0;
         game.combat.spawnParticles(
           this.x + (Math.random() - 0.5) * 0.7,
           0.95,
           this.z + (Math.random() - 0.5) * 0.7,
-          this.ascended ? 0xffe57f : 0x62b4ff,
+          dualMainCol,
           2,
           2.6,
           0.78
@@ -1160,11 +1197,11 @@ export class Player {
         this._refreshOffhandWeaponVisual();
         const offX = this.x - Math.sin(this.facingAngle) * 0.56;
         const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
-        game.combat.spawnParticles(offX, 0.95, offZ, this.ascended ? 0xffe57f : 0x62b4ff, 8, 3.8, 0.85);
+        game.combat.spawnParticles(offX, 0.95, offZ, dualMainCol, 8, 3.8, 0.85);
         if (this.godId === 'aurelius' && this.ascended) {
           const gained = this.healShield(1);
           game.sound.playShieldRegen();
-          game.combat.spawnShockwave(this.x, this.z, 2.6, 0xffe57f, 0.30);
+          game.combat.spawnShockwave(this.x, this.z, 2.6, dualSubCol, 0.30);
           game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
         }
       }
@@ -2331,10 +2368,14 @@ export class Player {
     game.sound.playAbilityCast();
     game.triggerAbilityFlash();
     game.addZoomPunch(-2.2);
+    if (game.state !== 'LOBBY') {
+      game.save?.recordBattlePassProgress?.('abilitiesUsed', 1);
+    }
 
     const st = this.godConfig.stats;
     const dmgMult = this.getDamageMult();
     const extraCrit = this.getCritBonus();
+    const skinVfx = this.getSkinVfx();
 
     // Respect exact mobile ⚡ drag-to-aim override when present; otherwise use smart aimTargetPos / aimAngle!
     const ov = input.abilityAimOverride;
@@ -2370,7 +2411,7 @@ export class Player {
         duration: 0.42,
       };
     } else if (this.godId === 'seleneira') {
-      // Instant Piercing Astral Beam across the entire room (Tri-Layer Gilded Cannon when Ascended!)
+      // Instant Piercing Astral Beam across the entire room (Tri-Layer Gilded Cannon when Ascended, Black-Moon Eclipse Beam with skin!)
       game.combat.fireAstralBeam(
         this.x,
         this.z,
@@ -2381,12 +2422,14 @@ export class Player {
         this.godConfig.abilityUpgraded,
         null,
         0.28 + st.critBonus + extraCrit,
-        this.ascended
+        this.ascended,
+        false,
+        skinVfx
       );
       game.sound.playBeam();
       game.addShake(this.ascended ? 0.52 : 0.38);
     } else if (this.godId === 'vulkanox') {
-      // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended!)
+      // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended, Obsidian Eclipse Plasma with skin!)
       const tPos = resolveTarget();
       const dx = tPos.x - this.x;
       const dz = tPos.z - this.z;
@@ -2403,7 +2446,9 @@ export class Player {
         radius: st.abilityRadius,
         knockback: this.ascended ? 5.2 : 4.0,
         flightTime: 0.52,
-        color: this.ascended ? 0xffa630 : 0xff3b00,
+        color: skinVfx ? skinVfx.primary : this.ascended ? 0xffa630 : 0xff3b00,
+        telegraphColor: skinVfx ? skinVfx.secondary : undefined,
+        skinVfx,
         isMega: true,
         ascendedFx: this.ascended,
         leavesEmbers: true,
@@ -2459,6 +2504,9 @@ export class Player {
         duration: st.cloneDuration || 11.0,
         dmgMult: st.cloneDmgMult || 0.5,
         ascended: this.ascended,
+        skinId: this.skinId,
+        visualAscended: this.visualAscended,
+        weaponSkinResolver: this.weaponSkinResolver,
       });
       this.hasActiveClones = true;
     } else if (this.godId === 'alchemion') {
@@ -2537,10 +2585,12 @@ export class Player {
       this._refreshOffhandWeaponVisual();
       const offX = this.x - Math.sin(this.facingAngle) * 0.56;
       const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.7, 0xffe066, 0.36);
-      game.combat.spawnShockwave(this.x, this.z, 2.0, 0x62b4ff, 0.28);
-      game.combat.spawnParticles(offX, 1.0, offZ, 0xffe57f, 12, 4.8, 1.0);
-      game.combat.spawnParticles(this.x, 1.15, this.z, this.ascended ? 0xffe57f : 0x62b4ff, 18, 6.2, 1.1);
+      const burstMain = skinVfx ? skinVfx.primary : 0xffe066;
+      const burstSub = skinVfx ? skinVfx.secondary : 0x62b4ff;
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.7, burstMain, 0.36);
+      game.combat.spawnShockwave(this.x, this.z, 2.0, burstSub, 0.28);
+      game.combat.spawnParticles(offX, 1.0, offZ, burstMain, 12, 4.8, 1.0);
+      game.combat.spawnParticles(this.x, 1.15, this.z, skinVfx ? burstSub : this.ascended ? 0xffe57f : 0x62b4ff, 18, 6.2, 1.1);
       game.spawnFloatingText(
         this.x,
         2.35,
@@ -2570,11 +2620,14 @@ export class Player {
         critMult: this.ascended ? 2.25 : 2.0,
         ascended: this.ascended,
         targetDist: aimedDist,
+        skinVfx,
       });
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, 0xff70a6, 0.32);
-      game.combat.spawnParticles(this.x, 1.1, this.z, 0xff70a6, 14, 5.4, 1.0);
-      if (this.ascended) {
-        game.combat.spawnParticles(this.x, 1.2, this.z, 0xffe066, 10, 5.0, 0.9);
+      const petMain = skinVfx ? skinVfx.primary : 0xff70a6;
+      const petSub = skinVfx ? skinVfx.secondary : 0xffe066;
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, petMain, 0.32);
+      game.combat.spawnParticles(this.x, 1.1, this.z, petMain, 14, 5.4, 1.0);
+      if (this.ascended || skinVfx) {
+        game.combat.spawnParticles(this.x, 1.2, this.z, petSub, 10, 5.0, 0.9);
       }
       game.spawnFloatingText(
         this.x,

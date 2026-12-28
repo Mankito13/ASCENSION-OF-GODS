@@ -155,6 +155,8 @@ export const MERCHANT_LOBBY_QUOTES = [
   '«Recoge un arma en 10 incursiones distintas para revelar todos sus secretos en el Códice.»',
   '«El Forjador Supremo convierte tu arma inicial en una reliquia en Nivel 5.»',
   '«Vence Normal y Difícil para abrir el Crisol Tier 4… dicen que Alchemion aguarda allí.»',
+  '«Escucha un secreto… si vences cualquiera de los reinos Tier 4 en Difícil —nunca en Normal—, a veces la fortuna abre un pasillo de obsidiana rodeado de oscuridad.»',
+  '«Quienes han cruzado esa cámara oscura jura que en su altar reposa un Fragmento de Ambrosía ✦… y cuanto más cruel sea el Tormento que sobrevivas, más fácil es que el abismo te sonría.»',
 ];
 
 function createLobbyFloorTexture() {
@@ -2343,7 +2345,11 @@ export class PantheonLobby {
         ? 'task_met'
         : 'task_locked';
       const prog = save.getGodProgress(godId);
-      const stateKey = `${unlocked ? 'U' : readyState}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${prog.ascended ? 1 : 0}`;
+      const skinId = save.getEquippedSkinId ? save.getEquippedSkinId(godId) : null;
+      const visualAsc = save.getEffectiveVisualAscended ? save.getEffectiveVisualAscended(godId) : Boolean(prog.ascended);
+      const wDefPreview = getStarterWeapon(godId, prog.weaponUpgraded);
+      const wSkinId = save.getEquippedWeaponSkinId ? save.getEquippedWeaponSkinId(wDefPreview.id) : null;
+      const stateKey = `${unlocked ? 'U' : readyState}_${prog.level}_${prog.weaponUpgraded ? 1 : 0}_${visualAsc ? 1 : 0}_${skinId || 'base'}_${wSkinId || 'base'}`;
 
       let entry = this.godNpcs.get(godId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -2373,11 +2379,11 @@ export class PantheonLobby {
           wrap.add(statue);
           model = { group: statue, root: statue, lockedStatue: true };
         } else {
-          model = createGodModel(godId, prog.ascended);
+          model = createGodModel(godId, visualAsc, skinId);
           model.root.rotation.y = spot.facing;
-          // Equip visual starter weapon (base or Lv.5 forged) in right hand!
+          // Equip visual starter weapon (base, Lv.5 forged, or equipped Weapon Skin!) in right hand!
           const wDef = getStarterWeapon(godId, prog.weaponUpgraded);
-          const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity);
+          const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, wSkinId);
           model.weaponPivot.add(wMesh);
           if (godId === 'alchemion' && model.runeOrbGroup2) {
             model.runeOrbGroup2.visible = prog.level >= 4;

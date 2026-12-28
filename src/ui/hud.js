@@ -306,6 +306,11 @@ export class HUDManager {
     this._announcementTimer = duration;
   }
 
+  hideAnnouncement() {
+    this._announcementTimer = 0;
+    if (this.elAnnouncement) this.elAnnouncement.classList.add('hidden');
+  }
+
   spawnFloatingText(worldX, worldY, worldZ, text, kind = 'dmg') {
     // Enforce adaptive mobile cap by recycling the oldest non-crit popup first
     if (this.activeFloats.length >= this.maxActiveFloats) {
@@ -349,6 +354,66 @@ export class HUDManager {
     this.activeFloats.length = 0;
   }
 
+  showInteractPrompt(label) {
+    if (!this.elInteract) return;
+    if (label) {
+      this._setText('interactTxt', this.elInteractText, label);
+      this._setToggle('interactHide', this.elInteract, 'hidden', false);
+    } else {
+      this._setToggle('interactHide', this.elInteract, 'hidden', true);
+    }
+  }
+
+  hideInteractPrompt() {
+    if (!this.elInteract) return;
+    this._setToggle('interactHide', this.elInteract, 'hidden', true);
+  }
+
+  updateFloatingTexts(dt, camera = null) {
+    // FX & announcement fade timers (works both during combat and cinematic chambers)
+    if (this._vignetteTimer > 0) {
+      this._vignetteTimer -= dt;
+      if (this._vignetteTimer <= 0 && this.elVignette) this.elVignette.style.opacity = '0';
+    }
+    if (this._shieldBreakTimer > 0) {
+      this._shieldBreakTimer -= dt;
+      if (this._shieldBreakTimer <= 0 && this.elShieldBreak) this.elShieldBreak.style.opacity = '0';
+    }
+    if (this._abilityFlashTimer > 0) {
+      this._abilityFlashTimer -= dt;
+      if (this._abilityFlashTimer <= 0 && this.elAbilityFlash) this.elAbilityFlash.style.opacity = '0';
+    }
+    if (this._announcementTimer > 0) {
+      this._announcementTimer -= dt;
+      if (this._announcementTimer <= 0 && this.elAnnouncement) this.elAnnouncement.classList.add('hidden');
+    }
+
+    // Floating text projection (GPU-composited transform: translate3d — zero layout reflow!)
+    const cam = camera || this.game.camera;
+    if (this.activeFloats.length > 0 && cam) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = this.activeFloats.length - 1; i >= 0; i--) {
+        const f = this.activeFloats[i];
+        f.life -= dt;
+        f.y += f.vy * dt;
+        if (f.life <= 0) {
+          f.el.style.display = 'none';
+          this.floatPool.push(f.el);
+          this.activeFloats.splice(i, 1);
+          continue;
+        }
+        this._projVec.set(f.x, f.y, f.z).project(cam);
+        const sx = ((this._projVec.x * 0.5 + 0.5) * w) | 0;
+        const sy = ((-this._projVec.y * 0.5 + 0.5) * h) | 0;
+        const age = f.maxLife - f.life;
+        const pop = age < 0.14 ? 0.65 + (age / 0.14) * 0.35 : 1;
+        f.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(${pop.toFixed(2)})`;
+        f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6).toFixed(2)}`;
+      }
+    }
+  }
+
   update(
     dt,
     player,
@@ -362,23 +427,7 @@ export class HUDManager {
     roomTotalWaves = 1,
     previewWeaponInfo = null
   ) {
-    // FX fade timers
-    if (this._vignetteTimer > 0) {
-      this._vignetteTimer -= dt;
-      if (this._vignetteTimer <= 0) this.elVignette.style.opacity = '0';
-    }
-    if (this._shieldBreakTimer > 0) {
-      this._shieldBreakTimer -= dt;
-      if (this._shieldBreakTimer <= 0) this.elShieldBreak.style.opacity = '0';
-    }
-    if (this._abilityFlashTimer > 0) {
-      this._abilityFlashTimer -= dt;
-      if (this._abilityFlashTimer <= 0) this.elAbilityFlash.style.opacity = '0';
-    }
-    if (this._announcementTimer > 0) {
-      this._announcementTimer -= dt;
-      if (this._announcementTimer <= 0) this.elAnnouncement.classList.add('hidden');
-    }
+    this.updateFloatingTexts(dt, this.game.camera);
 
     // Low HP danger pulse (unmistakable warning when Shield is depleted & HP <= 2, or HP === 1)
     const lowDanger = player.alive && (player.hp <= 1 || (player.hp <= 2 && player.shield === 0));
@@ -391,30 +440,6 @@ export class HUDManager {
     this._setToggle('comboHidden', this.elComboBadge, 'hidden', !showCombo);
     if (showCombo) {
       this._setText('comboText', this.elComboBadge, t('hud.streak', { n: this.game.comboCount }));
-    }
-
-    // Floating text projection (GPU-composited transform: translate3d — zero layout reflow!)
-    if (this.activeFloats.length > 0) {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      for (let i = this.activeFloats.length - 1; i >= 0; i--) {
-        const f = this.activeFloats[i];
-        f.life -= dt;
-        f.y += f.vy * dt;
-        if (f.life <= 0) {
-          f.el.style.display = 'none';
-          this.floatPool.push(f.el);
-          this.activeFloats.splice(i, 1);
-          continue;
-        }
-        this._projVec.set(f.x, f.y, f.z).project(this.game.camera);
-        const sx = ((this._projVec.x * 0.5 + 0.5) * w) | 0;
-        const sy = ((-this._projVec.y * 0.5 + 0.5) * h) | 0;
-        const age = f.maxLife - f.life;
-        const pop = age < 0.14 ? 0.65 + (age / 0.14) * 0.35 : 1;
-        f.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(${pop.toFixed(2)})`;
-        f.el.style.opacity = `${Math.min(1, (f.life / f.maxLife) * 1.6).toFixed(2)}`;
-      }
     }
 
     if (!player.godConfig) return;

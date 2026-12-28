@@ -4058,3 +4058,1521 @@ body.ol-theme-night #pause-pane-blessings .pause-blessing-detail-desc {
   }
 }
 
+
+
+/* ============================================================================
+   SEASON I ("ECLIPSE DEL OLIMPO") — BATTLE PASS, AMBROSIA, 3D SKINS & VISUAL STORE
+   Theme-aware across Day (Marble/Bronze), Hybrid & Night (Obsidian/Gold) + Mobile Landscape!
+   ============================================================================ */
+
+/* --- Ambrosia Fragments Premium Currency Pill (Rose-Gold Prismatic) --- */
+.ambrosia-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2d143d 0%, #5c1f57 52%, #9a3477 100%);
+  border: 2px solid #f5c451;
+  color: #fff3fa;
+  font-weight: 900;
+  font-size: 0.84rem;
+  box-shadow: 0 3px 10px rgba(154, 52, 119, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+.ambrosia-pill.compact {
+  padding: 4px 10px;
+  font-size: 0.80rem;
+}
+.ambrosia-icon {
+  color: #ff99d6;
+  font-size: 0.96rem;
+  text-shadow: 0 0 8px rgba(244, 114, 182, 0.85);
+}
+
+/* Lobby Battle Pass Nav Button */
+.btn-bp-nav {
+  position: relative;
+  background: linear-gradient(135deg, #3a1a52 0%, #6e266d 55%, #b85b18 100%) !important;
+  color: #fff7df !important;
+  border: 2px solid #f5c451 !important;
+  box-shadow: 0 3px 10px rgba(110, 38, 109, 0.36);
+}
+.btn-bp-nav:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Shared Eclipse & Money/Fragment Action Buttons */
+.btn-bp-money {
+  background: linear-gradient(135deg, #d99b1e 0%, #f5c451 50%, #c97f10 100%) !important;
+  color: #1f1306 !important;
+  border: 2px solid #3a230a !important;
+  font-weight: 900 !important;
+  box-shadow: 0 3px 12px rgba(245, 196, 81, 0.35);
+}
+.btn-bp-frag {
+  background: linear-gradient(135deg, #4b1d68 0%, #9d2f7a 55%, #d9468f 100%) !important;
+  color: #fff6fb !important;
+  border: 2px solid #f5c451 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 3px 12px rgba(157, 47, 122, 0.36);
+}
+.store-ribbon.ribbon-purple {
+  background: linear-gradient(135deg, #4b1d68, #8a2b7a);
+  color: #ffe9fb;
+  border: 1px solid #f5c451;
+}
+
+/* ============================================================================
+   BATTLE PASS MODAL (GENSHIN-INSPIRED OLYMPUS DUAL-TRACK + PINNED ★ NIV. 30)
+   ============================================================================ */
+.bp-modal {
+  width: min(1060px, 96vw) !important;
+  max-width: 96vw !important;
+  max-height: 92vh !important;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.bp-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 10px;
+  border-bottom: 1.5px solid var(--ol-border-soft);
+  flex-wrap: wrap;
+}
+.bp-title-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.bp-season-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #b45309;
+}
+body[data-ui-theme="night"] .bp-season-eyebrow {
+  color: #f5c451;
+}
+.bp-title-cluster h2 {
+  margin: 0;
+  font-family: var(--font-mythic);
+  font-size: 1.24rem;
+  color: var(--ol-stele-title);
+}
+
+.bp-nav-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(20, 14, 34, 0.08);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ol-border-soft);
+}
+body[data-ui-theme="night"] .bp-nav-tabs {
+  background: rgba(12, 10, 24, 0.55);
+}
+.bp-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--ol-stele-muted);
+  font-weight: 800;
+  font-size: 0.80rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.bp-tab-btn.active {
+  background: linear-gradient(135deg, #2b1644, #59226b);
+  color: #ffe8a3;
+  border-color: #f5c451;
+  box-shadow: 0 2px 8px rgba(89, 34, 107, 0.35);
+}
+.bp-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bp-progress-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  background: linear-gradient(90deg, rgba(45, 20, 61, 0.10), rgba(245, 196, 81, 0.12));
+  border-bottom: 1.5px solid var(--ol-border-soft);
+}
+body[data-ui-theme="night"] .bp-progress-strip {
+  background: linear-gradient(90deg, rgba(45, 20, 61, 0.52), rgba(245, 196, 81, 0.10));
+}
+.bp-level-crest {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #27123a, #4e1f66);
+  border: 2.5px solid #f5c451;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #ffe8a3;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(39, 18, 58, 0.35);
+}
+.bp-lvl-lbl {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+}
+.bp-level-crest strong {
+  font-size: 1.28rem;
+  line-height: 1.05;
+}
+.bp-xp-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bp-xp-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ol-stele-title);
+}
+.bp-weekly-cap {
+  font-size: 0.72rem;
+  color: var(--ol-stele-muted);
+}
+.bp-status-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 900;
+}
+.bp-status-pill.free {
+  background: rgba(100, 116, 139, 0.18);
+  color: var(--ol-stele-title);
+  border: 1px solid var(--ol-border-soft);
+}
+.bp-status-pill.paid {
+  background: linear-gradient(135deg, #d99b1e, #f5c451);
+  color: #1f1306;
+  border: 1px solid #3a230a;
+}
+.bp-xp-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.22);
+  border: 1px solid var(--ol-border-soft);
+  overflow: hidden;
+}
+.bp-xp-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #f472b6, #f5c451);
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+
+.bp-pane {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+}
+
+/* Dual-Track Reward Grid + Pinned ★ NIV. 30 */
+.bp-tracks-shell {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) 104px;
+  gap: 8px;
+  flex: 1;
+  min-height: 230px;
+  align-items: stretch;
+}
+.bp-track-labels {
+  display: grid;
+  grid-template-rows: 30px 1fr 1fr;
+  gap: 8px;
+}
+.bp-label-spacer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--ol-stele-muted);
+}
+.bp-lane-head {
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border: 1.5px solid var(--ol-border-soft);
+}
+.bp-lane-head.free {
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.16), rgba(203, 213, 225, 0.10));
+  color: var(--ol-stele-title);
+}
+.bp-lane-head.paid {
+  background: linear-gradient(135deg, #2d1440, #5c1f57);
+  border-color: #f5c451;
+  color: #fff3d6;
+}
+.bp-lane-ico {
+  font-size: 1.05rem;
+}
+.bp-lane-head strong {
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+.bp-lane-head small {
+  font-size: 0.65rem;
+  opacity: 0.85;
+}
+
+.bp-levels-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  scroll-behavior: smooth;
+}
+.bp-levels-scroll::-webkit-scrollbar {
+  height: 7px;
+}
+.bp-levels-scroll::-webkit-scrollbar-thumb {
+  background: rgba(245, 196, 81, 0.55);
+  border-radius: 999px;
+}
+
+.bp-pinned-30 {
+  display: flex;
+  padding-left: 8px;
+  border-left: 2px dashed rgba(245, 196, 81, 0.58);
+}
+.bp-level-col {
+  width: 84px;
+  min-width: 84px;
+  display: grid;
+  grid-template-rows: 30px 1fr 1fr;
+  gap: 8px;
+}
+.bp-level-col.finale {
+  width: 96px;
+  min-width: 96px;
+}
+.bp-level-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  background: rgba(15, 23, 42, 0.10);
+  color: var(--ol-stele-muted);
+  border: 1.5px solid var(--ol-border-soft);
+}
+.bp-level-col.reached .bp-level-num {
+  background: linear-gradient(135deg, #d99b1e, #f5c451);
+  color: #1f1306;
+  border-color: #3a230a;
+}
+.bp-level-col.current .bp-level-num {
+  box-shadow: 0 0 0 2px #f472b6, 0 0 12px rgba(244, 114, 182, 0.55);
+}
+.bp-level-col.finale .bp-level-num {
+  background: linear-gradient(135deg, #7f1d3a, #d9468f, #f5c451);
+  color: #fff8e7;
+  border-color: #ffe085;
+}
+
+.bp-reward-cell {
+  position: relative;
+  border-radius: 12px;
+  border: 2px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  color: var(--ol-stele-title);
+}
+.bp-reward-cell.empty {
+  opacity: 0.32;
+  cursor: default;
+}
+.bp-reward-cell.paid {
+  background: linear-gradient(180deg, rgba(45, 20, 61, 0.14), rgba(245, 196, 81, 0.12));
+  border-color: rgba(245, 196, 81, 0.45);
+}
+body[data-ui-theme="night"] .bp-reward-cell.paid {
+  background: linear-gradient(180deg, rgba(45, 20, 61, 0.65), rgba(88, 28, 92, 0.35));
+}
+.bp-reward-cell.rarity-mythic {
+  border-color: #f472b6;
+  background: linear-gradient(180deg, rgba(157, 47, 122, 0.22), rgba(244, 114, 182, 0.12));
+}
+.bp-reward-cell.rarity-legendary {
+  border-color: #f5c451;
+  background: linear-gradient(180deg, rgba(190, 125, 18, 0.32), rgba(75, 29, 104, 0.38));
+  color: #fff5d6;
+}
+.bp-reward-cell.locked:not(.rarity-legendary) {
+  opacity: 0.72;
+}
+.bp-reward-cell.claimed {
+  opacity: 0.56;
+  filter: saturate(0.75);
+}
+.bp-reward-cell.claimable {
+  border-color: #4ade80 !important;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.55), 0 4px 12px rgba(74, 222, 128, 0.32);
+  transform: translateY(-2px);
+}
+.bp-cell-art {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bp-cell-ico {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+.bp-cell-portrait {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.42));
+}
+.bp-cell-qty {
+  font-size: 0.70rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.bp-cell-state {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bp-cell-state.done {
+  background: #16a34a;
+  color: #ffffff;
+}
+.bp-cell-state.ready {
+  background: #f59e0b;
+  color: #1f1306;
+  animation: bpPulse 1.1s infinite ease-in-out;
+}
+.bp-cell-state.lock {
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 0.55rem;
+}
+@keyframes bpPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+/* Missions Tab */
+.bp-missions-container {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 4px;
+}
+.bp-mission-sec-title {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--ol-stele-title);
+}
+.bp-mission-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bp-mission-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+}
+.bp-mission-card.ready {
+  border-color: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.22);
+}
+.bp-mission-card.claimed {
+  opacity: 0.62;
+}
+.bp-m-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bp-m-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--ol-stele-title);
+}
+.bp-m-xp {
+  font-size: 0.70rem;
+  font-weight: 900;
+  color: #c026d3;
+  white-space: nowrap;
+}
+body[data-ui-theme="night"] .bp-m-xp {
+  color: #f472b6;
+}
+.bp-m-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bp-m-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+.bp-m-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8b5cf6, #f5c451);
+}
+.bp-m-cnt {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ol-stele-muted);
+}
+
+/* Showcase Tab */
+.bp-showcase-container {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bp-showcase-lore {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1b102d, #321647);
+  border: 1.5px solid #f5c451;
+  color: #f8f0ff;
+}
+.bp-showcase-tag {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #f5c451;
+}
+.bp-showcase-lore h3 {
+  margin: 2px 0 4px;
+  font-family: var(--font-mythic);
+  color: #fff3d6;
+}
+.bp-showcase-lore p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #e9d8fd;
+}
+.bp-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.bp-showcase-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid #f5c451;
+  background: linear-gradient(160deg, #1a1230, #2c1842);
+  color: #fff6ea;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bp-showcase-card.crimson {
+  background: linear-gradient(160deg, #270e1c, #49162e);
+  border-color: #ff6b94;
+}
+.bp-sc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bp-sc-portraits {
+  height: 118px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.bp-sc-portraits img {
+  height: 112px;
+  width: 112px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+.bp-showcase-card h4 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: #ffe8a3;
+}
+.bp-showcase-card p {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #e5d8f5;
+}
+.bp-sc-note {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #f472b6;
+}
+
+.bp-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px 12px;
+  border-top: 1.5px solid var(--ol-border-soft);
+  flex-wrap: wrap;
+}
+.bp-countdown {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ol-stele-muted);
+}
+.bp-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bp-rules-modal {
+  max-width: 560px !important;
+}
+.bp-rules-body {
+  padding: 14px 18px 18px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ol-stele-title);
+}
+.bp-rules-body ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ============================================================================
+   GOD STELE "🎨 ASPECTOS" TAB & WEAPON CODEX SKIN TOGGLE
+   ============================================================================ */
+.skin-phase-bar {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.skin-phase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.skin-phase-lbl {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ol-stele-muted);
+}
+.skin-phase-lock-note {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #d97706;
+}
+.skin-phase-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.phase-toggle-btn {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: transparent;
+  color: var(--ol-stele-title);
+  font-weight: 800;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.phase-toggle-btn.active {
+  background: linear-gradient(135deg, #3c1759, #7d2572);
+  color: #ffe8a3;
+  border-color: #f5c451;
+}
+.phase-toggle-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.stele-skins-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stele-skin-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+  align-items: center;
+}
+.stele-skin-card.equipped {
+  border-color: #f5c451;
+  box-shadow: 0 0 0 1.5px rgba(245, 196, 81, 0.45);
+}
+.stele-skin-thumb {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.25), rgba(15, 23, 42, 0.75));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.stele-skin-thumb img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.skin-3d-mini-btn {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  border: 1px solid rgba(245, 196, 81, 0.75);
+  background: rgba(15, 12, 28, 0.85);
+  color: #ffe8a3;
+  border-radius: 6px;
+  padding: 2px 5px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.stele-skin-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.stele-skin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.stele-skin-head strong {
+  font-size: 0.78rem;
+  color: var(--ol-stele-title);
+}
+.stele-skin-info p {
+  margin: 0;
+  font-size: 0.68rem;
+  color: var(--ol-stele-muted);
+  line-height: 1.25;
+}
+.skin-tag-pill {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.skin-tag-pill.default {
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--ol-stele-title);
+}
+.skin-tag-pill.bp {
+  background: linear-gradient(135deg, #d99b1e, #f5c451);
+  color: #1f1306;
+}
+.skin-tag-pill.eclipse {
+  background: linear-gradient(135deg, #4b1d68, #9d2f7a);
+  color: #ffe9fb;
+}
+.stele-skin-empty {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--ol-border-soft);
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--ol-stele-muted);
+}
+
+/* Weapon Codex Skin Toggle */
+.codex-detail-skins {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 196, 81, 0.5);
+  background: rgba(45, 20, 61, 0.12);
+}
+.codex-skins-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.codex-skins-head span {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--ol-stele-title);
+}
+.codex-skins-head small {
+  font-size: 0.66rem;
+  color: var(--ol-stele-muted);
+}
+.codex-skins-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.codex-skin-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+  color: var(--ol-stele-title);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.codex-skin-pill.active {
+  background: linear-gradient(135deg, #3c1759, #8d2a78);
+  color: #ffe8a3;
+  border-color: #f5c451;
+}
+.codex-skin-pill.locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ============================================================================
+   UPGRADED VISUAL STORE (SKINS / AMBROSIA + $4.49 PASS / GODS 3D PORTRAITS)
+   ============================================================================ */
+.store-products-grid.tab-skins {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.store-skin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px !important;
+}
+.store-skin-stage {
+  position: relative;
+  height: 132px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 42%, rgba(168, 85, 247, 0.34), rgba(16, 12, 28, 0.92));
+  border: 1.5px solid rgba(245, 196, 81, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.store-skin-portrait {
+  height: 126px;
+  width: 126px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+.store-skin-god-chip {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 10, 22, 0.84);
+  border: 1px solid rgba(245, 196, 81, 0.65);
+  color: #ffe8a3;
+  font-size: 0.64rem;
+  font-weight: 900;
+}
+.store-skin-body h3 {
+  margin: 0 0 2px;
+  font-size: 0.88rem;
+  color: var(--ol-stele-title);
+}
+.store-skin-sub {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  color: var(--ol-stele-muted);
+  line-height: 1.25;
+}
+.store-skin-inc {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #a855f7;
+}
+body[data-ui-theme="night"] .store-skin-inc {
+  color: #f472b6;
+}
+.skin-dual-buy-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: auto;
+}
+
+/* Fragments Tab + Direct $4.49 Pass Hero Banner */
+.store-products-grid.tab-fragments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.store-bp-direct-banner {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px !important;
+  background: linear-gradient(135deg, #241038 0%, #4b1d68 58%, #822b5b 100%) !important;
+  border: 2px solid #f5c451 !important;
+  color: #fff6ea !important;
+}
+.bp-direct-art {
+  width: 108px;
+  height: 108px;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(245, 196, 81, 0.28), rgba(10, 8, 22, 0.72));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bp-direct-art img {
+  width: 102px;
+  height: 102px;
+  object-fit: contain;
+}
+.bp-direct-copy h3 {
+  margin: 4px 0 3px;
+  font-size: 1.02rem;
+  color: #ffe8a3 !important;
+}
+.bp-direct-copy p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #f1e3ff !important;
+  line-height: 1.35;
+}
+.bp-direct-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
+.store-ambrosia-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+.store-ambrosia-vitrine {
+  width: 100%;
+  height: 74px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 50%, rgba(244, 114, 182, 0.35), rgba(35, 14, 52, 0.85));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ambrosia-gem-cluster {
+  font-size: 1.85rem;
+  color: #ff8cd2;
+  letter-spacing: -4px;
+  text-shadow: 0 0 14px rgba(244, 114, 182, 0.9), 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+.store-ambrosia-amount {
+  font-family: var(--font-mythic);
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #be185d;
+}
+body[data-ui-theme="night"] .store-ambrosia-amount {
+  color: #ff99d6;
+}
+
+/* Upgraded Gods Store Cards with Real 3D Portraits */
+.store-god-card.visual-3d {
+  display: grid !important;
+  grid-template-columns: 90px minmax(0, 1fr) auto !important;
+  align-items: center;
+  gap: 10px;
+  padding: 10px !important;
+}
+.store-god-portrait-box {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--god-accent, #d99a26) 34%, transparent), rgba(15, 20, 34, 0.88));
+  border: 1.5px solid color-mix(in srgb, var(--god-accent, #d99a26) 65%, #f5c451);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.store-god-portrait-img {
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+.store-god-kit-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ol-stele-muted);
+  margin-top: 2px;
+}
+
+/* ============================================================================
+   INTERACTIVE 3D TURNTABLE PREVIEW MODAL & ACCOUNT SEASON EMBLEMS
+   ============================================================================ */
+.preview-3d-modal {
+  width: min(470px, 94vw) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.preview-3d-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 8px;
+}
+.preview-3d-head h2 {
+  margin: 2px 0;
+  font-family: var(--font-mythic);
+  font-size: 1.18rem;
+  color: var(--ol-stele-title);
+}
+.preview-3d-sub {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ol-stele-muted);
+}
+.preview-3d-stage {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  background: radial-gradient(circle at 50% 44%, #311a4d 0%, #120b1f 70%, #090612 100%);
+  border-top: 1.5px solid rgba(245, 196, 81, 0.4);
+  border-bottom: 1.5px solid rgba(245, 196, 81, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-3d-canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.preview-3d-canvas:active {
+  cursor: grabbing;
+}
+.preview-3d-drag-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(12, 10, 22, 0.74);
+  color: #ffe8a3;
+  font-size: 0.68rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+.preview-3d-phase-pills {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 6px;
+  background: rgba(12, 10, 22, 0.8);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 196, 81, 0.55);
+}
+.preview-3d-phase-pills .phase-toggle-btn {
+  color: #e9d8fd;
+  border-color: transparent;
+}
+.preview-3d-meta {
+  padding: 10px 16px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.p3d-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ol-card-bg);
+  border: 1px solid var(--ol-border-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ol-stele-title);
+}
+.preview-3d-actions {
+  padding: 8px 16px 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Account Season Emblems */
+.account-emblem-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #321647, #7d2572);
+  border: 1px solid #f5c451;
+  color: #ffe8a3;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+.account-emblem-strip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: var(--ol-card-bg);
+}
+.emblem-strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.emblem-strip-head strong {
+  font-size: 0.78rem;
+  color: var(--ol-stele-title);
+}
+.emblem-strip-head small {
+  font-size: 0.66rem;
+  color: var(--ol-stele-muted);
+}
+.emblem-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.emblem-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ol-border-soft);
+  background: transparent;
+  color: var(--ol-stele-title);
+  cursor: pointer;
+  text-align: left;
+}
+.emblem-chip-btn.equipped {
+  background: linear-gradient(135deg, #2b1644, #6e266d);
+  border-color: #f5c451;
+  color: #fff3d6;
+}
+.emblem-chip-btn.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.emb-ico {
+  font-size: 1.35rem;
+}
+.emb-copy {
+  display: flex;
+  flex-direction: column;
+}
+.emb-copy strong {
+  font-size: 0.76rem;
+}
+.emb-copy small {
+  font-size: 0.64rem;
+  opacity: 0.85;
+}
+
+/* ============================================================================
+   MOBILE LANDSCAPE COMPACT OVERRIDES FOR BATTLE PASS, SKINS & VISUAL STORE
+   ============================================================================ */
+@media (max-height: 500px), (max-width: 900px) {
+  .bp-modal {
+    max-height: 95vh !important;
+  }
+  .bp-top-bar {
+    padding: 7px 12px;
+    gap: 8px;
+  }
+  .bp-title-cluster h2 {
+    font-size: 0.96rem;
+  }
+  .bp-season-eyebrow {
+    font-size: 0.58rem;
+  }
+  .bp-tab-btn {
+    padding: 4px 10px;
+    font-size: 0.72rem;
+  }
+  .bp-progress-strip {
+    padding: 6px 12px;
+    gap: 10px;
+  }
+  .bp-level-crest {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .bp-level-crest strong {
+    font-size: 0.98rem;
+  }
+  .bp-pane {
+    padding: 6px 10px;
+  }
+  .bp-tracks-shell {
+    grid-template-columns: 108px minmax(0, 1fr) 82px;
+    min-height: 158px;
+  }
+  .bp-level-col {
+    width: 68px;
+    min-width: 68px;
+    gap: 5px;
+    grid-template-rows: 24px 1fr 1fr;
+  }
+  .bp-level-col.finale {
+    width: 78px;
+    min-width: 78px;
+  }
+  .bp-cell-art {
+    width: 36px;
+    height: 36px;
+  }
+  .bp-cell-portrait {
+    width: 40px;
+    height: 40px;
+  }
+  .bp-cell-ico {
+    font-size: 1.25rem;
+  }
+  .bp-footer-bar {
+    padding: 6px 12px;
+  }
+  .store-products-grid.tab-skins {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-products-grid.tab-fragments {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-bp-direct-banner {
+    grid-template-columns: 74px minmax(0, 1fr) auto;
+    padding: 8px 10px !important;
+  }
+  .bp-direct-art {
+    width: 72px;
+    height: 72px;
+  }
+  .bp-direct-art img {
+    width: 68px;
+    height: 68px;
+  }
+  .preview-3d-stage {
+    height: 175px;
+  }
+}
+
+/* ============================================================================
+   MODAL STACKING & HIGH-CONTRAST DAY-MODE POLISH FOR SEASON I OVERLAYS
+   ============================================================================ */
+#modal-battle-pass,
+#modal-store,
+#modal-account {
+  z-index: 430 !important;
+}
+#modal-bp-rules {
+  z-index: 450 !important;
+}
+#modal-3d-preview {
+  z-index: 460 !important;
+}
+
+/* Guarantee crisp light gold/ivory ink on dark purple/royal surfaces in ALL themes (Day/Hybrid/Night) */
+.bp-level-crest,
+.bp-level-crest .bp-lvl-lbl,
+.bp-level-crest strong {
+  color: #ffe8a3 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.bp-lane-head.paid,
+.bp-lane-head.paid strong,
+.bp-lane-head.paid small {
+  color: #fff4d6 !important;
+}
+.bp-reward-cell.rarity-legendary,
+.bp-reward-cell.rarity-legendary .bp-cell-qty {
+  color: #fff6dc !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.bp-showcase-card h4,
+.bp-showcase-lore h3 {
+  color: #ffe8a3 !important;
+}
+.bp-showcase-card p,
+.bp-showcase-lore p {
+  color: #efe3ff !important;
+}
+.store-bp-direct-banner h3 {
+  color: #ffe8a3 !important;
+}
+.store-bp-direct-banner p {
+  color: #f4e8ff !important;
+}
+.emblem-chip-btn.equipped,
+.emblem-chip-btn.equipped strong,
+.emblem-chip-btn.equipped small {
+  color: #fff4d6 !important;
+}
+.bp-tab-btn.active {
+  color: #ffe8a3 !important;
+}
+.phase-toggle-btn.active,
+.codex-skin-pill.active {
+  color: #ffe8a3 !important;
+}
+.bp-level-col.finale .bp-level-num {
+  color: #fff8e7 !important;
+}
+.ambrosia-pill,
+.ambrosia-pill span {
+  color: #fff3fa !important;
+}
+
+/* --- Dedicated compact pill button (never inherits square .btn-xs dimensions) --- */
+.btn-pill-sm {
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 5px 11px !important;
+  font-size: 0.72rem !important;
+  line-height: 1.15 !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+}
+
+/* Keep Battle Pass Direct Banner rich royal purple even when owned */
+.store-product-card.store-bp-direct-banner,
+.store-product-card.store-bp-direct-banner.owned {
+  background: linear-gradient(135deg, #241038 0%, #4b1d68 58%, #822b5b 100%) !important;
+  border: 2px solid #f5c451 !important;
+  opacity: 1 !important;
+}
+.store-bp-direct-banner .bp-direct-open-btn {
+  background: rgba(15, 10, 28, 0.75) !important;
+  color: #ffe8a3 !important;
+  border: 1.5px solid rgba(245, 196, 81, 0.75) !important;
+}
+
+/* 4-Tab God Stele fits cleanly on a single horizontal row */
+.lobby-stele-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+.lobby-stele-tabs .stele-tab-btn {
+  padding: 6px 4px !important;
+  font-size: 0.68rem !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Mobile Landscape (844x390): show BOTH Free & Paid Battle Pass lanes simultaneously without clipping! */
+@media (max-height: 500px) {
+  .bp-top-bar {
+    padding: 5px 10px !important;
+  }
+  .bp-progress-strip {
+    padding: 4px 10px !important;
+    gap: 8px !important;
+  }
+  .bp-level-crest {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .bp-level-crest .bp-lvl-lbl {
+    font-size: 0.46rem !important;
+  }
+  .bp-level-crest strong {
+    font-size: 0.86rem !important;
+  }
+  .bp-xp-meta {
+    font-size: 0.68rem !important;
+    gap: 6px !important;
+  }
+  .bp-xp-bar-track {
+    height: 7px !important;
+  }
+  .bp-pane {
+    padding: 5px 8px !important;
+    overflow-y: auto !important;
+  }
+  .bp-tracks-shell {
+    grid-template-columns: 98px minmax(0, 1fr) 76px !important;
+    min-height: 0 !important;
+    gap: 6px !important;
+  }
+  .bp-track-labels,
+  .bp-level-col {
+    grid-template-rows: 22px 66px 66px !important;
+    gap: 5px !important;
+  }
+  .bp-lane-head {
+    padding: 4px 6px !important;
+  }
+  .bp-lane-ico {
+    font-size: 0.82rem !important;
+  }
+  .bp-lane-head strong {
+    font-size: 0.68rem !important;
+  }
+  .bp-lane-head small {
+    font-size: 0.56rem !important;
+    line-height: 1.1;
+  }
+  .bp-reward-cell {
+    padding: 3px 2px !important;
+    gap: 1px !important;
+  }
+  .bp-cell-art {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .bp-cell-portrait {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .bp-cell-ico {
+    font-size: 1.08rem !important;
+  }
+  .bp-cell-qty {
+    font-size: 0.62rem !important;
+  }
+  .bp-footer-bar {
+    padding: 5px 10px !important;
+    gap: 6px !important;
+  }
+  .bp-countdown {
+    font-size: 0.66rem !important;
+  }
+  .bp-footer-actions .btn {
+    padding: 4px 9px !important;
+    font-size: 0.70rem !important;
+  }
+}
+
+/* Secret Tier 4 Dark Ambrosia Corridor: Minimal Cinematic HUD (announcements, interact prompt & flash only) */
+.hud-overlay.ambrosia-mode .hud-top-left,
+.hud-overlay.ambrosia-mode .hud-top-center,
+.hud-overlay.ambrosia-mode .hud-top-right,
+.hud-overlay.ambrosia-mode .hud-bottom-bar,
+.hud-overlay.ambrosia-mode #hud-boss-bar,
+.hud-overlay.ambrosia-mode #hud-weapon-preview {
+  display: none !important;
+}
+.hud-overlay.ambrosia-mode #hud-interact-prompt {
+  bottom: 34px !important;
+  background: linear-gradient(135deg, rgba(24, 12, 42, 0.94), rgba(66, 20, 68, 0.94)) !important;
+  border: 2px solid #f5c451 !important;
+  color: #fff3fa !important;
+  box-shadow: 0 8px 26px rgba(244, 114, 182, 0.42), 0 0 0 1px rgba(244, 114, 182, 0.45) !important;
+}
+.hud-overlay.ambrosia-mode #hud-interact-prompt kbd {
+  background: #f5c451 !important;
+  color: #1c1026 !important;
+  border-color: #1c1026 !important;
+}
+.hud-overlay.ambrosia-mode #hud-announcement {
+  background: linear-gradient(135deg, rgba(22, 11, 38, 0.92), rgba(74, 22, 72, 0.92)) !important;
+  border-color: #f5c451 !important;
+  color: #ffe8f6 !important;
+  box-shadow: 0 8px 28px rgba(244, 114, 182, 0.36) !important;
+}
+

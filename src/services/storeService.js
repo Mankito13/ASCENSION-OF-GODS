@@ -6,6 +6,8 @@
 
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
 import { GOD_UNLOCK_CONFIG } from '../core/constants.js';
+import { SKINS_DATA, getStoreSkins, EMBLEMS_DATA } from '../data/skins.js';
+import { BATTLE_PASS_SEASON } from '../data/battlePass.js';
 import { platformService, PLATFORMS } from './platform.js';
 import {
   isNativeAndroid,
@@ -16,7 +18,79 @@ import {
 } from './nativeBridge.js';
 import { isEnglish } from '../i18n/i18n.js';
 
+export const STORE_BATTLE_PASS_PRODUCT = {
+  id: BATTLE_PASS_SEASON.directSku,
+  sku: BATTLE_PASS_SEASON.directSku,
+  category: 'battlepass',
+  oneTime: true,
+  isBattlePass: true,
+  badge: 'AHORRA VS 200 ✦',
+  icon: '👑',
+  name: 'Pase del Olimpo · Temporada I',
+  priceDisplay: BATTLE_PASS_SEASON.directPriceDisplay, // $4.49 USD (cheaper than 200 pack at $4.99!)
+  priceCents: BATTLE_PASS_SEASON.directPriceCents,
+  description:
+    'Desbloquea al instante a Aurelius · Campeón del Eclipse (Niv. 1), recupera hasta 250 ✦ + 25,000 ◈ y consigue Aurelius · Eclipse Carmesí (Prestigio) al Niv. 30.',
+  reward: { battlePassPremium: true },
+};
+
+export const STORE_AMBROSIA_PACKS = [
+  {
+    id: 'aog_ambrosia_60',
+    sku: 'aog_ambrosia_60',
+    category: 'fragments',
+    oneTime: false,
+    badge: '',
+    icon: '✦',
+    name: 'Puñado de Ambrosía',
+    priceDisplay: '$1.49 USD',
+    priceCents: 149,
+    description: '60 Fragmentos de Ambrosía (✦) para skins, niveles del Pase o ahorrar para el Pase del Olimpo.',
+    reward: { ambrosiaFragments: 60 },
+  },
+  {
+    id: 'aog_ambrosia_200',
+    sku: 'aog_ambrosia_200',
+    category: 'fragments',
+    oneTime: false,
+    badge: '1 SKIN O PASE',
+    icon: '✦✦',
+    name: 'Cofre de Ambrosía',
+    priceDisplay: '$4.99 USD',
+    priceCents: 499,
+    description: '200 Fragmentos de Ambrosía (✦). Suficiente para 1 Skin de Tienda o desbloquear el Pase de Batalla.',
+    reward: { ambrosiaFragments: 200 },
+  },
+  {
+    id: 'aog_ambrosia_450',
+    sku: 'aog_ambrosia_450',
+    category: 'fragments',
+    oneTime: false,
+    badge: '+50 BONUS',
+    icon: '💎',
+    name: 'Relicario de Ambrosía',
+    priceDisplay: '$8.99 USD',
+    priceCents: 899,
+    description: '450 Fragmentos de Ambrosía (400 + 50 Bonus). Ideal para Pase + Skin de Tienda.',
+    reward: { ambrosiaFragments: 450 },
+  },
+  {
+    id: 'aog_ambrosia_1000',
+    sku: 'aog_ambrosia_1000',
+    category: 'fragments',
+    oneTime: false,
+    badge: 'MEJOR VALOR +200',
+    icon: '👑',
+    name: 'Tesoro de Ambrosía',
+    priceDisplay: '$17.99 USD',
+    priceCents: 1799,
+    description: '1,000 Fragmentos de Ambrosía (800 + 200 Bonus) para coleccionar toda la temporada.',
+    reward: { ambrosiaFragments: 1000 },
+  },
+];
+
 export const STORE_FEATURED_PRODUCTS = [
+  STORE_BATTLE_PASS_PRODUCT,
   {
     id: 'aog_remove_ads_pass',
     sku: 'aog_remove_ads_pass',
@@ -138,6 +212,32 @@ export function getGodDirectProduct(godId) {
   };
 }
 
+export function getSkinDirectProduct(skinId) {
+  const skin = SKINS_DATA[skinId];
+  if (!skin || skin.source !== 'store' || !skin.sku) return null;
+  const god = GODS_DATA[skin.godId];
+  return {
+    id: skin.sku,
+    sku: skin.sku,
+    category: 'skins',
+    oneTime: true,
+    skinId: skin.id,
+    godId: skin.godId,
+    costFragments: skin.costFragments || 200,
+    badge: 'ECLIPSE T1',
+    icon: '🌑',
+    name: `${god?.name || skin.godId} · ${skin.name}`,
+    priceDisplay: skin.priceDisplay || '$4.99 USD',
+    priceCents: skin.priceCents || 499,
+    description: `${skin.lore} Incluye Forma Base + Ascendida (al ascender al dios), arma y efectos visuales.`,
+    reward: { skinId: skin.id },
+  };
+}
+
+export function getAllSkinDirectProducts() {
+  return getStoreSkins().map((s) => getSkinDirectProduct(s.id)).filter(Boolean);
+}
+
 export function getAllGodDirectProducts() {
   return GOD_IDS.map((id) => getGodDirectProduct(id)).filter(Boolean);
 }
@@ -167,6 +267,16 @@ export class StoreService {
     this.cloud = cloudSync;
     this.nativeBillingReady = false;
     this.nativePrices = {};
+  }
+
+  _collectAllRawProducts() {
+    return [
+      ...STORE_FEATURED_PRODUCTS,
+      ...STORE_AMBROSIA_PACKS,
+      ...STORE_ESSENCE_PACKS,
+      ...getAllSkinDirectProducts(),
+      ...getAllGodDirectProducts(),
+    ];
   }
 
   /**
@@ -199,9 +309,7 @@ export class StoreService {
       return Boolean(initRes?.ok && Object.keys(this.nativePrices).length > 0);
     }
     if (Object.keys(this.nativePrices).length > 0) return false;
-    const skus = [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()]
-      .map((p) => p.sku)
-      .filter(Boolean);
+    const skus = this._collectAllRawProducts().map((p) => p.sku).filter(Boolean);
     const fetched = await nativePurchasesFetchProducts(skus);
     if (Object.keys(fetched).length > 0) {
       this.nativePrices = { ...this.nativePrices, ...fetched };
@@ -211,7 +319,7 @@ export class StoreService {
   }
 
   getAllProducts() {
-    const raw = [...STORE_FEATURED_PRODUCTS, ...STORE_ESSENCE_PACKS, ...getAllGodDirectProducts()];
+    const raw = this._collectAllRawProducts();
     if (!Object.keys(this.nativePrices).length) return raw;
     return raw.map((p) => {
       const nativeInfo = this.nativePrices[p.sku] || this.nativePrices[p.id];
@@ -227,8 +335,66 @@ export class StoreService {
     if (!product || !product.oneTime) return false;
     const ent = this.save.data.entitlements || {};
     if (product.entitlementKey && ent[product.entitlementKey]) return true;
-    if (product.godId && this.save.isGodUnlocked(product.godId)) return true;
+    if (product.isBattlePass && this.save.getBattlePassState()?.premium) return true;
+    if (product.skinId && this.save.isSkinUnlocked(product.skinId)) return true;
+    if (product.godId && !product.skinId && this.save.isGodUnlocked(product.godId)) return true;
     return false;
+  }
+
+  purchaseSkinWithFragments(skinId) {
+    const en = isEnglish();
+    const skin = SKINS_DATA[skinId];
+    if (!skin) return { ok: false, error: en ? 'Skin not found.' : 'Aspecto no encontrado.' };
+    if (skin.source !== 'store') {
+      return {
+        ok: false,
+        error: en
+          ? 'This exclusive skin can only be unlocked through the Battle Pass.'
+          : 'Este aspecto exclusivo solo se desbloquea en el Pase de Batalla.',
+      };
+    }
+    if (this.save.isSkinUnlocked(skinId)) {
+      return { ok: false, error: en ? 'You already own this skin.' : 'Ya posees este aspecto.' };
+    }
+    const cost = skin.costFragments || 200;
+    if (!this.save.spendAmbrosiaFragments(cost)) {
+      return {
+        ok: false,
+        insufficientFragments: true,
+        error: en
+          ? `You need ${cost} ✦ Ambrosia Fragments.`
+          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía.`,
+      };
+    }
+    this.save.unlockSkin(skinId);
+    if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
+      this.cloud.syncNow({ silent: true }).catch(() => {});
+    }
+    return { ok: true, skin };
+  }
+
+  purchaseBattlePassWithFragments() {
+    const en = isEnglish();
+    const bp = this.save.getBattlePassState();
+    if (bp.premium) {
+      return { ok: false, error: en ? 'Olympus Pass is already active!' : '¡El Pase del Olimpo ya está activo!' };
+    }
+    const cost = BATTLE_PASS_SEASON.costFragments || 200;
+    if (!this.save.spendAmbrosiaFragments(cost)) {
+      return {
+        ok: false,
+        insufficientFragments: true,
+        error: en
+          ? `You need ${cost} ✦ Ambrosia Fragments.`
+          : `Necesitas ${cost} ✦ Fragmentos de Ambrosía.`,
+      };
+    }
+    this.save.unlockBattlePassPremium();
+    this.save.claimBattlePassReward(1, 'paid');
+    if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
+      this.cloud.syncNow({ silent: true }).catch(() => {});
+    }
+    return { ok: true };
   }
 
   getUnclaimedInboxCount() {
@@ -592,11 +758,30 @@ export class StoreService {
     const godDupEssence = Number(reward.godDuplicateEssence ?? reward.god_duplicate_essence ?? 0) || 0;
     const unlockPrayer = Boolean(reward.unlockPrayerStatue ?? reward.unlock_prayer_statue);
     const essenceAmt = Math.max(0, Math.floor(Number(reward.essence ?? 0) || 0));
+    const ambrosiaAmt = Math.max(
+      0,
+      Math.floor(Number(reward.ambrosiaFragments ?? reward.ambrosia_fragments ?? reward.fragments ?? 0) || 0)
+    );
     const trialRunesAmt = Math.max(0, Math.floor(Number(reward.trialRunes ?? reward.trial_runes ?? 0) || 0));
+    const grantBattlePass = Boolean(reward.battlePassPremium ?? reward.battle_pass_premium);
+    const skinList = [];
+    const singleSkin = reward.skinId || reward.skin_id;
+    if (singleSkin) skinList.push(singleSkin);
+    const multiSkins = reward.skinIds || reward.skin_ids;
+    if (Array.isArray(multiSkins)) {
+      for (const s of multiSkins) if (s && !skinList.includes(s)) skinList.push(s);
+    }
+    const emblemId = reward.emblemId || reward.emblem_id || null;
 
     if (removeAds) {
       this.save.setEntitlement('removeAds', true);
       grantedParts.push(en ? '🛡️ Remove-Ads Pass' : '🛡️ Pase Sin Anuncios');
+    }
+
+    if (grantBattlePass) {
+      this.save.unlockBattlePassPremium();
+      this.save.claimBattlePassReward(1, 'paid');
+      grantedParts.push(en ? '👑 Olympus Pass T1 + Aurelius Eclipse' : '👑 Pase del Olimpo T1 + Aurelius Eclipse');
     }
 
     if (productId === 'aog_starter_bundle') {
@@ -619,10 +804,29 @@ export class StoreService {
       }
     }
 
+    for (const sId of skinList) {
+      const skinDef = SKINS_DATA[sId];
+      if (!skinDef) continue;
+      this.save.unlockSkin(sId);
+      const sName = en ? skinDef.nameEn || skinDef.name : skinDef.name;
+      grantedParts.push(`🌑 ${sName}`);
+    }
+
+    if (emblemId && EMBLEMS_DATA[emblemId]) {
+      this.save.unlockEmblem(emblemId);
+      const eDef = EMBLEMS_DATA[emblemId];
+      grantedParts.push(`${eDef.icon} ${en ? eDef.nameEn : eDef.name}`);
+    }
+
     if (unlockPrayer && !this.save.data.prayerStatue.unlocked) {
       this.save.data.prayerStatue.unlocked = true;
       this.save.save();
       grantedParts.push(en ? '🗿 Prayer Statue' : '🗿 Estatua de la Plegaria');
+    }
+
+    if (ambrosiaAmt > 0) {
+      this.save.addAmbrosiaFragments(ambrosiaAmt);
+      grantedParts.push(en ? `+${ambrosiaAmt} ✦ Ambrosia` : `+${ambrosiaAmt} ✦ Ambrosía`);
     }
 
     if (essenceAmt > 0) {

@@ -29,6 +29,7 @@ import {
 } from '../core/constants.js';
 import { LOBBY_GOD_SPOTS, MERCHANT_LOBBY_QUOTES } from '../world/lobby.js';
 import { WeaponThumbnailCache } from './weaponThumbnails.js';
+import { SeasonOneUIController } from './battlePassUI.js';
 import {
   AD_PLACEMENTS,
   DAILY_CHEST_ESSENCE,
@@ -156,6 +157,23 @@ export class ScreenManager {
     this.activeBlessingChoices = [];
     this.activeBlessingCallback = null;
     this._bindEvents();
+    this.seasonUI = new SeasonOneUIController(this);
+  }
+
+  openBattlePassModal(initialTab = 'rewards') {
+    this.seasonUI?.openBattlePassModal(initialTab);
+  }
+
+  closeBattlePassModal() {
+    this.seasonUI?.closeBattlePassModal();
+  }
+
+  open3DPreviewModal(opts) {
+    this.seasonUI?.open3DPreviewModal(opts);
+  }
+
+  close3DPreviewModal() {
+    this.seasonUI?.close3DPreviewModal();
   }
 
   _bindEvents() {
@@ -1125,6 +1143,7 @@ export class ScreenManager {
         (this.game.lobbyPhase === 'roaming' &&
           !this.game.lobbyInspectedGodId &&
           !this.game.lobbyInspectedPetId));
+    const isAmbrosiaChamber = state === GAME_STATES.AMBROSIA_CHAMBER;
     const showHud =
       state === GAME_STATES.PLAYING ||
       state === GAME_STATES.CHEST_MODAL ||
@@ -1132,13 +1151,15 @@ export class ScreenManager {
       state === GAME_STATES.ALTAR_MODAL ||
       state === GAME_STATES.PAUSED ||
       state === GAME_STATES.REVIVE_MODAL ||
+      isAmbrosiaChamber ||
       isLobbyHud;
     this.game.hud.setVisible(showHud);
     if (this.game.hud.overlay) {
       const isLobbyState = state === GAME_STATES.LOBBY || state === GAME_STATES.LOBBY_MODAL;
       this.game.hud.overlay.classList.toggle('lobby-mode', isLobbyState);
+      this.game.hud.overlay.classList.toggle('ambrosia-mode', isAmbrosiaChamber);
       const fpsEl = document.getElementById('fps-counter');
-      if (fpsEl) fpsEl.classList.toggle('combat-pos', showHud && !isLobbyState);
+      if (fpsEl) fpsEl.classList.toggle('combat-pos', showHud && !isLobbyState && !isAmbrosiaChamber);
     }
 
     if (state === GAME_STATES.SANCTUARY) {
@@ -1390,6 +1411,7 @@ export class ScreenManager {
     const panes = {
       stats: document.getElementById('lobby-tab-stats'),
       skills: document.getElementById('lobby-tab-skills'),
+      skins: document.getElementById('lobby-tab-skins'),
       lore: document.getElementById('lobby-tab-lore'),
     };
     for (const [k, el] of Object.entries(panes)) {
@@ -2160,6 +2182,13 @@ export class ScreenManager {
     const unlockBanner = document.getElementById('endgame-unlock-banner');
     if (unlockBanner) {
       const unlockMsgs = [];
+      if (payload?.earnedAmbrosia > 0) {
+        unlockMsgs.push(
+          en
+            ? `✦ <strong>FRAGMENT OF AMBROSIA CLAIMED!</strong> — You discovered the hidden Obsidian Sanctuary and earned <strong>+${payload.earnedAmbrosia} ✦</strong>!`
+            : `✦ <strong>¡FRAGMENTO DE AMBROSÍA OBTENIDO!</strong> — Descubriste el Santuario de Obsidiana y ganaste <strong>+${payload.earnedAmbrosia} ✦</strong>!`
+        );
+      }
       if (wasTrialRun) {
         const tgName = (trialGodId && GODS_DATA[trialGodId]?.name) || godName;
         unlockMsgs.push(
@@ -2322,6 +2351,12 @@ export class ScreenManager {
 
     const essEl = document.getElementById('lobby-essence');
     if (essEl) essEl.textContent = `${save.data.essence}`;
+    const ambEl = document.getElementById('lobby-ambrosia');
+    if (ambEl) ambEl.textContent = `${save.getAmbrosiaFragments()}`;
+    const bpBadge = document.getElementById('lobby-bp-badge');
+    if (bpBadge) {
+      bpBadge.classList.toggle('hidden', save.getBattlePassBadgeCount() <= 0);
+    }
     const trialEl = document.getElementById('lobby-trial-runes');
     if (trialEl) trialEl.textContent = `${save.getTrialRunes()}`;
     const trialPill = document.getElementById('lobby-trial-runes-pill');
@@ -2934,6 +2969,7 @@ export class ScreenManager {
           });
         }
       }
+      this.seasonUI?.renderSteleSkinsTab(godId);
     }
 
     // Select / Walk / Switch / Awaken CTA
@@ -3984,6 +4020,7 @@ export class ScreenManager {
       }
     }
 
+    this.seasonUI?.renderCodexWeaponSkins(weapon);
     overlay.classList.remove('hidden');
   }
 
@@ -4080,6 +4117,8 @@ export class ScreenManager {
 
     const essEl = document.getElementById('store-essence-val');
     if (essEl) essEl.textContent = `${save.data.essence}`;
+    const ambEl = document.getElementById('store-ambrosia-val');
+    if (ambEl) ambEl.textContent = `${save.getAmbrosiaFragments()}`;
 
     const connPill = document.getElementById('store-conn-pill');
     if (connPill) {
@@ -4134,6 +4173,18 @@ export class ScreenManager {
       return;
     }
 
+    if (this.activeStoreTab === 'skins' && gridEl) {
+      this.seasonUI?.renderStoreSkinsTab(gridEl);
+      this.syncStoreBadge();
+      return;
+    }
+
+    if (this.activeStoreTab === 'fragments' && gridEl) {
+      this.seasonUI?.renderStoreFragmentsTab(gridEl);
+      this.syncStoreBadge();
+      return;
+    }
+
     // Populate Product Cards using store.getAllProducts() so localized Google Play COP prices always render!
     const en = isEnglish();
     const allProducts = store.getAllProducts();
@@ -4148,6 +4199,12 @@ export class ScreenManager {
       for (const rawProd of items) {
         const prod = locStoreProduct(rawProd);
         const owned = store.isProductOwned(rawProd);
+
+        if (this.activeStoreTab === 'gods' && this.seasonUI) {
+          gridEl.appendChild(this.seasonUI.buildVisualGodStoreCard(rawProd, owned, online));
+          continue;
+        }
+
         const card = document.createElement('div');
         card.dataset.productId = prod.id;
 
@@ -4201,7 +4258,7 @@ export class ScreenManager {
               ${ctaLabel}
             </button>
           `;
-        } else if (this.activeStoreTab === 'essence') {
+        } else {
           const isBest = prod.id === 'aog_essence_20000';
           const essAmt = Number(rawProd.reward?.essence || 0).toLocaleString();
           const svgArt = STORE_RELIC_SVGS[prod.id] || `<span class="store-fallback-ico">${prod.icon}</span>`;
@@ -4219,47 +4276,6 @@ export class ScreenManager {
             <div class="store-ess-amount">◈ ${essAmt}</div>
             <h3 class="store-ess-name">${prod.name}</h3>
             <button class="btn btn-primary lobby-full-btn store-buy-btn" type="button" ${!online ? 'disabled' : ''}>
-              ${btnLabel}
-            </button>
-          `;
-        } else {
-          // Gods direct unlock cards with elemental color aura!
-          const gData = GODS_DATA[rawProd.godId];
-          const gLoc = gData ? locGod(gData) : null;
-          const uCfg = GOD_UNLOCK_CONFIG[rawProd.godId] || { cost: 0 };
-          const hexColor =
-            typeof gData?.color === 'number'
-              ? `#${gData.color.toString(16).padStart(6, '0')}`
-              : '#d99a26';
-          card.className = `store-product-card store-god-card ${owned ? 'owned' : ''}`;
-          card.style.setProperty('--god-accent', hexColor);
-          const saveCostTxt = uCfg.cost > 0
-            ? en
-              ? `Saves ${uCfg.cost.toLocaleString()} ◈ Essence`
-              : `Ahorra ${uCfg.cost.toLocaleString()} ◈ de Esencia`
-            : '';
-          const btnLabel = owned
-            ? en
-              ? '✓ Awakened'
-              : '✓ Despierto'
-            : !online
-            ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
-            : prod.priceDisplay;
-
-          const godRoleTxt = gLoc?.title || gData?.title || gLoc?.role || gData?.role || '';
-          card.innerHTML = `
-            <div class="store-god-main">
-              <div class="store-god-emblem" aria-hidden="true">${prod.icon}</div>
-              <div class="store-god-copy">
-                <div class="store-god-head-row">
-                  <h3>${gData?.name || prod.name}</h3>
-                  ${prod.badge ? `<span class="store-god-badge">${prod.badge}</span>` : ''}
-                </div>
-                ${godRoleTxt ? `<div class="store-god-role">${godRoleTxt}</div>` : ''}
-                ${saveCostTxt ? `<div class="store-god-save">${saveCostTxt}</div>` : ''}
-              </div>
-            </div>
-            <button class="btn ${owned ? 'store-owned-btn' : 'btn-primary'} store-god-buy-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
               ${btnLabel}
             </button>
           `;
@@ -4299,7 +4315,10 @@ export class ScreenManager {
       row.dataset.inboxId = item.id;
 
       const rewardTags = [];
+      if (item.reward?.ambrosiaFragments > 0) rewardTags.push(`+${item.reward.ambrosiaFragments} ✦`);
       if (item.reward?.essence > 0) rewardTags.push(`+${item.reward.essence} ◈`);
+      if (item.reward?.battlePassPremium) rewardTags.push(en ? '👑 Olympus Pass' : '👑 Pase del Olimpo');
+      if (item.reward?.skinId) rewardTags.push(`🎨 Skin`);
       if (item.reward?.removeAds) rewardTags.push(en ? '🛡️ Remove-Ads Pass' : '🛡️ Pase Sin Anuncios');
       if (item.reward?.godId) rewardTags.push(`⚡ ${GODS_DATA[item.reward.godId]?.name || item.reward.godId}`);
       if (item.reward?.unlockPrayerStatue) rewardTags.push(en ? '🗿 Prayer Statue' : '🗿 Estatua de la Plegaria');
@@ -4453,6 +4472,7 @@ export class ScreenManager {
       passEl.textContent = hasPass ? (en ? 'Active ✓' : 'Activo ✓') : en ? 'Free' : 'Gratis';
       passEl.classList.toggle('active-pass', hasPass);
     }
+    this.seasonUI?.renderAccountEmblems();
 
     const syncBtn = document.getElementById('btn-account-sync-now');
     if (syncBtn) syncBtn.disabled = !snap.online;

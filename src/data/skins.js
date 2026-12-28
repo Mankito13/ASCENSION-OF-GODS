@@ -1,0 +1,381 @@
+// Season I ("Eclipse del Olimpo") Divine Skins, Weapon Skins & Season Emblems Catalog
+// - 2 Exclusive Battle Pass Skins for AURELIUS (Solar Eclipse Lv.1 + Crimson Eclipse Prestige Lv.30)
+//   Strictly exclusive to Battle Pass T1 or Admin Panel Inbox Gift (never purchasable in regular shop).
+// - 4 Store Skins themed to Season I ("Eclipse del Olimpo") for SELENEIRA, NYXARIO, VULKANOX & PETALIA
+//   Purchasable with 200 Ambrosia Fragments (✦) OR Direct Real Money ($4.99 USD).
+// - Every skin has Base + Ascended 3D form (Ascended visual phase selectable once the God is Ascended),
+//   a dedicated Weapon Skin (toggleable in the Weapon Codex), and bespoke Ability/Combat VFX palettes!
+
+export const SEASON_1_ID = 'season_1_eclipse';
+
+export const EMBLEMS_DATA = {
+  eclipse_t1: {
+    id: 'eclipse_t1',
+    seasonId: SEASON_1_ID,
+    icon: '🌑',
+    tag: 'T1',
+    color: '#ffe07c',
+    accent: '#c084fc',
+    name: 'Testigo del Eclipse · T1',
+    nameEn: 'Witness of the Eclipse · S1',
+    desc: 'Emblema coleccionable exclusivo de la Temporada I: Eclipse del Olimpo. Nunca volverá a estar disponible.',
+    descEn: 'Exclusive collectible Season I emblem: Eclipse of Olympus. Will never return once the season ends.',
+  },
+};
+
+export const SKINS_DATA = {
+  // ==================== BATTLE PASS T1 EXCLUSIVE #1 (LEVEL 1 PAID) ====================
+  aurelius_eclipse_solar: {
+    id: 'aurelius_eclipse_solar',
+    godId: 'aurelius',
+    seasonId: SEASON_1_ID,
+    source: 'battle_pass', // Strictly exclusive: Battle Pass T1 or Admin Gift
+    bpLevel: 1,
+    rarity: 'mythic',
+    costFragments: 0,
+    sku: null,
+    priceDisplay: null,
+    name: 'Campeón del Eclipse',
+    nameEn: 'Champion of the Eclipse',
+    subtitle: 'Temporada I · Exclusiva Pase Niv. 1',
+    subtitleEn: 'Season I · Exclusive Pass Lv. 1',
+    lore: 'Cuando el Sol del Olimpo se oscureció sobre el Crisol, Aurelius forjó su coraza con obsidiana estelar y oro líquido para encabezar la defensa del Panteón.',
+    loreEn: 'When the Sun of Olympus darkened above the Crucible, Aurelius forged his armor from starlit obsidian and liquid gold to lead the defense of the Pantheon.',
+    weaponIds: ['starter_aurelius', 'starter_aurelius_lv5'],
+    weaponSkinId: 'wskin_aurelius_eclipse_solar',
+    weaponSkinName: 'Espada-Cañón del Eclipse',
+    weaponSkinNameEn: 'Eclipse Sword-Blaster',
+    themeColors: {
+      bgTop: '#331552',
+      bgBot: '#120c22',
+      accent: '#ffcf54',
+      secondary: '#c084fc',
+    },
+    palette: {
+      armor: 0x1d2138,
+      armorDark: 0x111324,
+      trim: 0xf5c451,
+      trimEmissive: 0xd99018,
+      cape: 0x4c1d7a,
+      capeInner: 0x2b104a,
+      visor: 0xffe485,
+      halo: 0xffcf54,
+      haloInner: 0xc084fc,
+      wing: 0xf5c451,
+      wingEdge: 0xa855f7,
+    },
+    vfx: {
+      primaryHex: 0xffcf54,
+      secondaryHex: 0xb76eff,
+      coreHex: 0x1b0d2e,
+      trailHex: 0xf5c451,
+      ringHex: 0xd8a8ff,
+      abilityNameTag: 'Furia del Eclipse',
+      abilityNameTagEn: 'Eclipse Fury',
+    },
+  },
+
+  // ==================== BATTLE PASS T1 EXCLUSIVE #2 — PRESTIGE REDESIGN (LEVEL 30 PAID) ====================
+  aurelius_eclipse_astral: {
+    id: 'aurelius_eclipse_astral',
+    godId: 'aurelius',
+    seasonId: SEASON_1_ID,
+    source: 'battle_pass', // Strictly exclusive: Battle Pass T1 Lv.30 Prestige or Admin Gift
+    bpLevel: 30,
+    isPrestige: true,
+    rarity: 'mythic',
+    costFragments: 0,
+    sku: null,
+    priceDisplay: null,
+    name: 'Eclipse Carmesí · Prestigio',
+    nameEn: 'Crimson Eclipse · Prestige',
+    subtitle: 'Temporada I · Edición Prestigio Niv. 30',
+    subtitleEn: 'Season I · Prestige Edition Lv. 30',
+    lore: 'En el cenit del Eclipse de Sangre, Aurelius absorbió la corona carmesí del astro moribundo: porcelana celestial, obsidiana real y relámpagos rubí-oro.',
+    loreEn: 'At the zenith of the Blood Eclipse, Aurelius absorbed the crimson corona of the dying star: celestial porcelain, royal obsidian, and ruby-gold lightning.',
+    weaponIds: ['starter_aurelius', 'starter_aurelius_lv5'],
+    weaponSkinId: 'wskin_aurelius_eclipse_astral',
+    weaponSkinName: 'Espada-Cañón Corona Carmesí',
+    weaponSkinNameEn: 'Crimson Corona Sword-Blaster',
+    themeColors: {
+      bgTop: '#5c142a',
+      bgBot: '#180a16',
+      accent: '#ff4d6d',
+      secondary: '#ffe07c',
+    },
+    palette: {
+      armor: 0xf2e9dc,
+      armorDark: 0x26101c,
+      trim: 0xffcf54,
+      trimEmissive: 0xe63956,
+      cape: 0x8f1537,
+      capeInner: 0x3b0918,
+      visor: 0xff5c7c,
+      halo: 0xff4d6d,
+      haloInner: 0xffe07c,
+      wing: 0xff4d6d,
+      wingEdge: 0xffe07c,
+    },
+    vfx: {
+      primaryHex: 0xff4d6d,
+      secondaryHex: 0xffe07c,
+      coreHex: 0x2a0712,
+      trailHex: 0xff6b88,
+      ringHex: 0xffcf54,
+      abilityNameTag: 'Furia Carmesí',
+      abilityNameTagEn: 'Crimson Fury',
+    },
+  },
+
+  // ==================== STORE SKIN #1: SELENEIRA ====================
+  seleneira_eclipse: {
+    id: 'seleneira_eclipse',
+    godId: 'seleneira',
+    seasonId: SEASON_1_ID,
+    source: 'store',
+    rarity: 'legendary',
+    costFragments: 200,
+    sku: 'aog_skin_seleneira_eclipse',
+    priceDisplay: '$4.99 USD',
+    priceCents: 499,
+    name: 'Oráculo de la Luna Negra',
+    nameEn: 'Oracle of the Black Moon',
+    subtitle: 'Colección Eclipse del Olimpo · T1',
+    subtitleEn: 'Eclipse of Olympus Collection · S1',
+    lore: 'Seleneira escuchó el silencio de la Luna Negra y tejió su manto con constelaciones eclipsadas capaces de concentrar un haz de penumbra solar.',
+    loreEn: 'Seleneira heard the whisper of the Black Moon and wove her mantle from eclipsed constellations capable of focusing a solar-penumbra beam.',
+    weaponIds: ['starter_seleneira', 'starter_seleneira_lv5'],
+    weaponSkinId: 'wskin_seleneira_eclipse',
+    weaponSkinName: 'Báculo de la Luna Negra',
+    weaponSkinNameEn: 'Black Moon Staff',
+    themeColors: {
+      bgTop: '#1b2254',
+      bgBot: '#0b0d20',
+      accent: '#ffe07c',
+      secondary: '#818cf8',
+    },
+    palette: {
+      robe: 0x191f42,
+      robeInner: 0x2f2566,
+      trim: 0xf5c451,
+      trimEmissive: 0x6366f1,
+      moon: 0x120d26,
+      moonRim: 0xffe07c,
+      eyes: 0xffe485,
+      halo: 0xf5c451,
+    },
+    vfx: {
+      primaryHex: 0xffd15c,
+      secondaryHex: 0x7c5cff,
+      coreHex: 0x160f2e,
+      trailHex: 0xa78bfa,
+      ringHex: 0xffe07c,
+      abilityNameTag: 'Haz de la Luna Negra',
+      abilityNameTagEn: 'Black Moon Beam',
+    },
+  },
+
+  // ==================== STORE SKIN #2: NYXARIO ====================
+  nyxario_eclipse: {
+    id: 'nyxario_eclipse',
+    godId: 'nyxario',
+    seasonId: SEASON_1_ID,
+    source: 'store',
+    rarity: 'legendary',
+    costFragments: 200,
+    sku: 'aog_skin_nyxario_eclipse',
+    priceDisplay: '$4.99 USD',
+    priceCents: 499,
+    name: 'Soberano del Eclipse Umbrío',
+    nameEn: 'Sovereign of the Umbral Eclipse',
+    subtitle: 'Colección Eclipse del Olimpo · T1',
+    subtitleEn: 'Eclipse of Olympus Collection · S1',
+    lore: 'Para el Señor de las Sombras, el Eclipse no fue un presagio sino su coronación: sus reflejos ahora portan el filo dorado de la penumbra.',
+    loreEn: 'For the Lord of Shadows, the Eclipse was not an omen but his coronation: his shadow clones now bear the golden edge of penumbra.',
+    weaponIds: ['starter_nyxario', 'starter_nyxario_lv5'],
+    weaponSkinId: 'wskin_nyxario_eclipse',
+    weaponSkinName: 'Dagas del Crepúsculo',
+    weaponSkinNameEn: 'Twilight Daggers',
+    themeColors: {
+      bgTop: '#2e1640',
+      bgBot: '#0c0a17',
+      accent: '#f5c451',
+      secondary: '#d946ef',
+    },
+    palette: {
+      cloak: 0x161226,
+      scarf: 0xf5c451,
+      trim: 0xffcf54,
+      mask: 0x261a3d,
+      eyes: 0xffcf54,
+      aura: 0xc084fc,
+      wing: 0x2e1747,
+    },
+    vfx: {
+      primaryHex: 0xd946ef,
+      secondaryHex: 0xffcf54,
+      coreHex: 0x140a20,
+      trailHex: 0xf5c451,
+      ringHex: 0xe879f9,
+      abilityNameTag: 'Reflejo del Eclipse',
+      abilityNameTagEn: 'Eclipse Reflection',
+    },
+  },
+
+  // ==================== STORE SKIN #3: VULKANOX ====================
+  vulkanox_eclipse: {
+    id: 'vulkanox_eclipse',
+    godId: 'vulkanox',
+    seasonId: SEASON_1_ID,
+    source: 'store',
+    rarity: 'legendary',
+    costFragments: 200,
+    sku: 'aog_skin_vulkanox_eclipse',
+    priceDisplay: '$4.99 USD',
+    priceCents: 499,
+    name: 'Titán de la Corona Solar',
+    nameEn: 'Titan of the Solar Corona',
+    subtitle: 'Colección Eclipse del Olimpo · T1',
+    subtitleEn: 'Eclipse of Olympus Collection · S1',
+    lore: 'Vulkanox encerró una llamarada del Eclipse dentro de su fragua volcánica, fundiendo basalto negro con fuego solar violeta-ámbar.',
+    loreEn: 'Vulkanox sealed a flare of the Eclipse inside his volcanic forge, fusing black basalt with violet-amber solar fire.',
+    weaponIds: ['starter_vulkanox', 'starter_vulkanox_lv5'],
+    weaponSkinId: 'wskin_vulkanox_eclipse',
+    weaponSkinName: 'Mortero de la Corona',
+    weaponSkinNameEn: 'Solar Corona Mortar',
+    themeColors: {
+      bgTop: '#4d1c16',
+      bgBot: '#120b14',
+      accent: '#ffb347',
+      secondary: '#a855f7',
+    },
+    palette: {
+      body: 0x1c1522,
+      plates: 0x2e1e2b,
+      lava: 0xffa62b,
+      lavaSecondary: 0xa855f7,
+      trim: 0xffcf54,
+      eyes: 0xffe07c,
+    },
+    vfx: {
+      primaryHex: 0xffa62b,
+      secondaryHex: 0x9333ea,
+      coreHex: 0x1c0d24,
+      trailHex: 0xffcf54,
+      ringHex: 0xc084fc,
+      abilityNameTag: 'Megabomba de la Corona',
+      abilityNameTagEn: 'Corona Megabomb',
+    },
+  },
+
+  // ==================== STORE SKIN #4: PETALIA ====================
+  petalia_eclipse: {
+    id: 'petalia_eclipse',
+    godId: 'petalia',
+    seasonId: SEASON_1_ID,
+    source: 'store',
+    rarity: 'legendary',
+    costFragments: 200,
+    sku: 'aog_skin_petalia_eclipse',
+    priceDisplay: '$4.99 USD',
+    priceCents: 499,
+    name: 'Dama de la Flor Nocturna',
+    nameEn: 'Lady of the Nocturnal Bloom',
+    subtitle: 'Colección Eclipse del Olimpo · T1',
+    subtitleEn: 'Eclipse of Olympus Collection · S1',
+    lore: 'Bajo la penumbra dorada del Eclipse, el jardín de Petalia floreció con pétalos de terciopelo nocturno, polen astral y mariposas de luz lunar.',
+    loreEn: 'Beneath the golden penumbra of the Eclipse, Petalia’s garden bloomed with nocturnal velvet petals, astral pollen, and moonlight butterflies.',
+    weaponIds: ['starter_petalia', 'starter_petalia_lv5'],
+    weaponSkinId: 'wskin_petalia_eclipse',
+    weaponSkinName: 'Arco del Eclipse Floral',
+    weaponSkinNameEn: 'Eclipse Blossom Bow',
+    themeColors: {
+      bgTop: '#4a1842',
+      bgBot: '#130b1e',
+      accent: '#ff70a6',
+      secondary: '#ffe07c',
+    },
+    palette: {
+      gown: 0x2e1238,
+      gownAccent: 0xc83e83,
+      trim: 0xf5c451,
+      hair: 0x1c0f29,
+      wings: 0xff70a6,
+      wingsGold: 0xffe07c,
+      blossom: 0xff5ca8,
+    },
+    vfx: {
+      primaryHex: 0xff5ca8,
+      secondaryHex: 0xffe07c,
+      coreHex: 0x240c30,
+      trailHex: 0xff9ec7,
+      ringHex: 0xf5c451,
+      abilityNameTag: 'Jardín del Eclipse',
+      abilityNameTagEn: 'Eclipse Garden',
+    },
+  },
+};
+
+export const SKIN_IDS = Object.keys(SKINS_DATA);
+
+export const WEAPON_SKINS_DATA = {};
+for (const skin of Object.values(SKINS_DATA)) {
+  if (skin.vfx) {
+    if (skin.vfx.primary === undefined) skin.vfx.primary = skin.vfx.primaryHex;
+    if (skin.vfx.secondary === undefined) skin.vfx.secondary = skin.vfx.secondaryHex;
+    if (skin.vfx.trail === undefined) skin.vfx.trail = skin.vfx.trailHex;
+  }
+  if (skin.priceFragments === undefined) skin.priceFragments = skin.costFragments || 0;
+  if (skin.directProductId === undefined) skin.directProductId = skin.sku || null;
+  if (!skin.vfxNote) {
+    skin.vfxNote = skin.vfx?.abilityNameTag
+      ? `VFX: ${skin.vfx.abilityNameTag} · Arma: ${skin.weaponSkinName || ''}`
+      : skin.subtitle;
+    skin.vfxNoteEn = skin.vfx?.abilityNameTagEn
+      ? `VFX: ${skin.vfx.abilityNameTagEn} · Weapon: ${skin.weaponSkinNameEn || ''}`
+      : skin.subtitleEn;
+  }
+  if (!skin.weaponSkinId) continue;
+  WEAPON_SKINS_DATA[skin.weaponSkinId] = {
+    id: skin.weaponSkinId,
+    skinId: skin.id,
+    godId: skin.godId,
+    weaponIds: [...skin.weaponIds],
+    name: skin.weaponSkinName,
+    nameEn: skin.weaponSkinNameEn,
+    primaryHex: skin.vfx.primaryHex,
+    secondaryHex: skin.vfx.secondaryHex,
+    coreHex: skin.vfx.coreHex,
+    source: skin.source,
+    isPrestige: Boolean(skin.isPrestige),
+  };
+}
+
+export function getSkinById(skinId) {
+  return skinId ? SKINS_DATA[skinId] || null : null;
+}
+
+export function getSkinsForGod(godId) {
+  return Object.values(SKINS_DATA).filter((s) => s.godId === godId);
+}
+
+export function getStoreSkins() {
+  return Object.values(SKINS_DATA).filter((s) => s.source === 'store');
+}
+
+export function getBattlePassSkins() {
+  return Object.values(SKINS_DATA).filter((s) => s.source === 'battle_pass');
+}
+
+export function getWeaponSkinsForWeapon(weaponId) {
+  if (!weaponId) return [];
+  return Object.values(WEAPON_SKINS_DATA).filter((ws) => ws.weaponIds.includes(weaponId));
+}
+
+export function getWeaponSkinById(weaponSkinId) {
+  return weaponSkinId ? WEAPON_SKINS_DATA[weaponSkinId] || null : null;
+}
+
+export function getEmblemById(emblemId) {
+  return emblemId ? EMBLEMS_DATA[emblemId] || null : null;
+}

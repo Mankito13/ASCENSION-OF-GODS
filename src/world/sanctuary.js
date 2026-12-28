@@ -285,7 +285,7 @@ export class SanctuaryScene {
     }
   }
 
-  setGod(godId, weaponUpgraded = false, ascended = false, godLevel = 1) {
+  setGod(godId, weaponUpgraded = false, ascended = false, godLevel = 1, skinId = null, weaponSkinId = null) {
     this._disposeShowcase();
 
     this.currentGodId = godId;
@@ -297,12 +297,12 @@ export class SanctuaryScene {
       .lerp(new THREE.Color(godData.auraHex), ascended ? 0.24 : 0.16);
     this.heroLight.intensity = ascended ? 1.55 : 1.35;
 
-    this.currentGodModel = createGodModel(godId, ascended);
+    this.currentGodModel = createGodModel(godId, ascended, skinId);
     if (this.currentGodModel.runeOrbGroup2) {
       this.currentGodModel.runeOrbGroup2.visible = godLevel >= 4 || Boolean(weaponUpgraded) || Boolean(ascended);
     }
     const weapon = getStarterWeapon(godId, weaponUpgraded);
-    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity);
+    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
     this.currentGodModel.weaponPivot.add(wMesh);
 
     // Hide gameplay ground rings on the marble altar pedestal

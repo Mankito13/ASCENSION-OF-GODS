@@ -460,5 +460,7 @@ export const EN_CATALOG = {
     '“Pick up a weapon across 10 different runs to reveal every secret in the Codex.”',
     '“The Supreme Forger evolves your starter weapon into a relic at Level 5.”',
     '“Beat both Normal and Hard to open the Tier 4 Crucible… they say Alchemion awaits inside.”',
+    '“Hear a whisper… conquer either Tier 4 realm on Hard — never on Normal — and if fate smiles upon you, the final portal opens onto a silent obsidian hall swallowed by darkness.”',
+    '“Those rare few who walked that dark sanctuary found a glowing Fragment of Ambrosia ✦ upon its altar… and the deeper the Torment you endure, the kinder fortune becomes.”',
   ],
 };

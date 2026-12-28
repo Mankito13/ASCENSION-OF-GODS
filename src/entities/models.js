@@ -18,6 +18,8 @@ import {
   disposeObjectResources,
 } from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
+import { createSkinGodModel, createSkinWeaponMesh } from './skinModels.js';
+import { getSkinById } from '../data/skins.js';
 
 export const INK_HEX = 0x1b2633;
 const VISOR_HEX = 0x1d2633;
@@ -78,22 +80,23 @@ function getSharedEnemyFootMat() {
   return _sharedEnemyFootMat;
 }
 
-function getSpectralCloneMat(ascended = false) {
-  const key = ascended ? 'asc' : 'base';
+function getSpectralCloneMat(ascended = false, skinId = null) {
+  const key = `${ascended ? 'asc' : 'base'}_${skinId || 'default'}`;
   let mat = SPECTRAL_CLONE_MAT_CACHE.get(key);
   if (!mat) {
-    const tintHex = ascended ? 0xffe27a : 0x52ffd8;
-    const emissiveHex = ascended ? 0xffc83b : 0x2ce8c2;
-    const baseCol = new THREE.Color(0xffffff).lerp(new THREE.Color(tintHex), ascended ? 0.34 : 0.42);
+    const skinVfx = skinId ? getSkinById(skinId)?.vfx : null;
+    const tintHex = skinVfx ? skinVfx.primary : ascended ? 0xffe27a : 0x52ffd8;
+    const emissiveHex = skinVfx ? skinVfx.secondary : ascended ? 0xffc83b : 0x2ce8c2;
+    const baseCol = new THREE.Color(0xffffff).lerp(new THREE.Color(tintHex), ascended ? 0.36 : 0.44);
     mat = new THREE.MeshToonMaterial({
       color: baseCol,
       vertexColors: true,
       gradientMap: getToonGradientMap(),
       emissive: emissiveHex,
-      emissiveIntensity: ascended ? 0.42 : 0.36,
+      emissiveIntensity: ascended ? 0.44 : 0.38,
       flatShading: true,
       transparent: true,
-      opacity: ascended ? 0.84 : 0.78,
+      opacity: ascended ? 0.86 : 0.80,
     });
     mat.userData.shared = true;
     SPECTRAL_CLONE_MAT_CACHE.set(key, mat);
@@ -265,9 +268,13 @@ export function setHitFlash(group, active) {
  * Starter weapons forged to Level 5 (`*_lv5`) transform into ornate Divine Evolved models!
  * Faces along +Z (matching aim direction).
  */
-export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = null, rarity = null) {
+export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = null, rarity = null, weaponSkinId = null) {
+  const isEvolved = typeof weaponId === 'string' && weaponId.endsWith('_lv5');
+  if (weaponSkinId) {
+    const skinned = createSkinWeaponMesh(weaponSkinId, isEvolved);
+    if (skinned) return skinned;
+  }
   const g = new THREE.Group();
-  const isEvolved = weaponId.endsWith('_lv5');
   const darkMetal = 0x2d3a49;
   const obsidian = 0x2c2530;
   const wood = 0x7c4f2b;
@@ -927,7 +934,11 @@ export function createWeaponMesh(weaponId, colorHex = 0xf5c85b, weaponType = nul
  * Supreme Ascended Form matching their evolved Lv.5 weapon + floating animated `ascendedHalo`.
  * Preserves exact animation interface: { root, bodyGroup, weaponPivot, leftLeg, rightLeg, auraRing, shadowBlob, ascendedHalo }
  */
-export function createGodModel(godId, ascended = false) {
+export function createGodModel(godId, ascended = false, skinId = null) {
+  if (skinId) {
+    const skinModel = createSkinGodModel(godId, Boolean(ascended), skinId);
+    if (skinModel) return skinModel;
+  }
   const data = GODS_DATA[godId] || GODS_DATA.kronar;
   const root = new THREE.Group();
   const gold = 0xf4c85a;
@@ -2833,20 +2844,24 @@ export function createGodModel(godId, ascended = false) {
  * Features translucent turquoise (base) or golden-eclipse (Ascended) shading, bright allied outline,
  * glowing ground rune ring, and a compact overhead HP + remaining Duration billboard bar.
  */
-export function createShadowCloneModel(weapon, ascended = false) {
-  const model = createGodModel('nyxario', ascended);
-  const tintHex = ascended ? 0xffe27a : 0x52ffd8;
-  const emissiveHex = ascended ? 0xffc83b : 0x2ce8c2;
-  const outlineHex = ascended ? 0xffe27a : 0x2ce8c2;
+export function createShadowCloneModel(weapon, ascended = false, skinId = null, weaponSkinId = null) {
+  const model = createGodModel('nyxario', ascended, skinId);
+  const skinVfx = skinId ? getSkinById(skinId)?.vfx : null;
+  const outlineHex = skinVfx ? skinVfx.secondary : ascended ? 0xffe27a : 0x2ce8c2;
+  const ringColorCss = skinVfx
+    ? `#${(skinVfx.secondary || 0xf5c451).toString(16).padStart(6, '0')}`
+    : ascended
+      ? '#ffe27a'
+      : '#2ce8c2';
 
   // Mount a spectral copy of the weapon being duplicated by this clone
   if (weapon) {
-    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity);
+    const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
     model.weaponPivot.add(wMesh);
   }
 
   // Convert Nyxario body & copied weapon into unmistakable luminous translucent shadow form (using shared spectral mat!)
-  const spectralMat = getSpectralCloneMat(ascended);
+  const spectralMat = getSpectralCloneMat(ascended, skinId);
   model.bodyGroup.traverse((child) => {
     if (!child.isMesh) return;
     if (child.userData.isOutline) {
@@ -2859,10 +2874,10 @@ export function createShadowCloneModel(weapon, ascended = false) {
     }
   });
 
-  // Slightly sleeker silhouette (94%) + distinct allied turquoise/gold foot ring
+  // Slightly sleeker silhouette (94%) + distinct allied turquoise/gold/eclipse foot ring
   model.bodyGroup.scale.setScalar(0.94);
   if (model.shadowBlob?.material) {
-    model.shadowBlob.material.map = getFootRingTexture(ascended ? '#ffe27a' : '#2ce8c2', '#1b2633');
+    model.shadowBlob.material.map = getFootRingTexture(ringColorCss, '#1b2633');
     model.shadowBlob.material.opacity = 0.85;
     model.shadowBlob.material.needsUpdate = true;
   }
@@ -2879,14 +2894,14 @@ export function createShadowCloneModel(weapon, ascended = false) {
 
   const hpFill = new THREE.Mesh(
     new THREE.PlaneGeometry(0.88, 0.105),
-    new THREE.MeshBasicMaterial({ color: ascended ? 0xffe27a : 0x2ce8c2, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: skinVfx ? skinVfx.secondary : ascended ? 0xffe27a : 0x2ce8c2, side: THREE.DoubleSide })
   );
   hpFill.position.set(0, 0.042, 0.01);
   hpFill.userData.noFlash = true;
 
   const durFill = new THREE.Mesh(
     new THREE.PlaneGeometry(0.88, 0.055),
-    new THREE.MeshBasicMaterial({ color: ascended ? 0x52ffd8 : 0xb78cff, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: skinVfx ? skinVfx.primary : ascended ? 0x52ffd8 : 0xb78cff, side: THREE.DoubleSide })
   );
   durFill.position.set(0, -0.062, 0.01);
   durFill.userData.noFlash = true;

@@ -1,0 +1,1374 @@
+// Season I ("Eclipse del Olimpo") UI Controller:
+// - Full Genshin-inspired Olympus Battle Pass Modal (30 exact levels, pinned ★ NIV. 30, Missions, 3D Showcase, Rules)
+// - God Stele "🎨 Aspectos" Tab (Visual 3D cards + Fase Base / 👑 Fase Ascendida toggle gated by Ascension)
+// - Weapon Codex "🎨 Aspecto del Arma" toggle (Normal vs unlocked Eclipse Weapon Skins)
+// - Upgraded Store tabs ("🎨 Aspectos", "✦ Ambrosía" + $4.49 Direct Pass hero, "⚡ Dioses" 3D Portraits)
+// - Interactive 3D Turntable Preview Modal (`#modal-3d-preview`) & Account Season Emblem selector
+
+import { GODS_DATA, GOD_IDS } from '../data/gods.js';
+import { getStarterWeapon } from '../data/weapons.js';
+import {
+  SKINS_DATA,
+  SKIN_IDS,
+  WEAPON_SKINS_DATA,
+  EMBLEMS_DATA,
+  getSkinsForGod,
+  getWeaponSkinsForWeapon,
+  getSkinById,
+} from '../data/skins.js';
+import {
+  BATTLE_PASS_SEASON,
+  BATTLE_PASS_LEVELS,
+  BATTLE_PASS_MISSIONS,
+} from '../data/battlePass.js';
+import {
+  STORE_BATTLE_PASS_PRODUCT,
+  STORE_AMBROSIA_PACKS,
+  getSkinDirectProduct,
+} from '../services/storeService.js';
+import { GOD_UNLOCK_CONFIG } from '../core/constants.js';
+import {
+  getGodPortraitUrl,
+  getWeaponSkinPortraitUrl,
+  Model3DTurntableViewer,
+} from './modelPreviewer.js';
+import { isEnglish, locGod, locStoreProduct, t } from '../i18n/i18n.js';
+
+function locText(obj, field = 'name') {
+  if (!obj) return '';
+  if (isEnglish()) {
+    return obj[`${field}En`] || obj[field] || '';
+  }
+  return obj[field] || '';
+}
+
+function formatRewardChip(rew, en) {
+  if (!rew) return { ico: '·', qty: '', label: '', rarity: 'none' };
+  if (rew.type === 'fragments' || rew.type === 'ambrosia') {
+    return {
+      ico: '✦',
+      qty: `${rew.amount}`,
+      label: en ? `${rew.amount} Ambrosia` : `${rew.amount} Ambrosía`,
+      rarity: rew.amount >= 25 ? 'mythic' : 'epic',
+    };
+  }
+  if (rew.type === 'essence') {
+    return {
+      ico: '◈',
+      qty: rew.amount >= 1000 ? `${(rew.amount / 1000).toFixed(rew.amount % 1000 === 0 ? 0 : 1)}k` : `${rew.amount}`,
+      label: `${rew.amount.toLocaleString()} ◈`,
+      rarity: rew.amount >= 1500 ? 'rare' : 'common',
+    };
+  }
+  if (rew.type === 'trialRunes' || rew.type === 'trial_rune') {
+    return {
+      ico: '🎟️',
+      qty: `×${rew.amount}`,
+      label: en ? 'Trial Rune' : 'Runa Prueba',
+      rarity: 'rare',
+    };
+  }
+  if (rew.type === 'emblem') {
+    const emb = EMBLEMS_DATA[rew.emblemId];
+    return {
+      ico: emb?.icon || '🌑',
+      qty: 'T1',
+      label: locText(emb, 'name') || (en ? 'Season Emblem' : 'Emblema T1'),
+      rarity: 'epic',
+    };
+  }
+  if (rew.type === 'skin') {
+    const sk = getSkinById(rew.skinId);
+    const portrait = sk ? getGodPortraitUrl(sk.godId, { ascended: sk.id === 'aurelius_eclipse_astral', skinId: sk.id }) : '';
+    return {
+      ico: '👑',
+      portrait,
+      qty: 'SKIN',
+      label: locText(sk, 'name') || 'Eclipse Skin',
+      rarity: 'legendary',
+      skinId: rew.skinId,
+    };
+  }
+  return { ico: '🎁', qty: '', label: '', rarity: 'common' };
+}
+
+export class SeasonOneUIController {
+  constructor(screens) {
+    this.screens = screens;
+    this.game = screens.game;
+    this.activeBPTab = 'rewards';
+    this.bpToastTimer = null;
+    this.previewViewer = null;
+    this.previewContext = null;
+
+    this.modalBP = document.getElementById('modal-battle-pass');
+    this.modalBPRules = document.getElementById('modal-bp-rules');
+    this.modal3D = document.getElementById('modal-3d-preview');
+
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    // Lobby Battle Pass button
+    document.getElementById('btn-lobby-bp')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.openBattlePassOverlay('rewards');
+    });
+
+    // Close Battle Pass modal
+    document.getElementById('btn-bp-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeBattlePassOverlay();
+    });
+    this.modalBP?.addEventListener('click', (e) => {
+      if (e.target === this.modalBP) {
+        this.game.sound.playUiClick();
+        this.game.closeBattlePassOverlay();
+      }
+    });
+
+    // Battle Pass Tabs (Rewards / Missions / Showcase)
+    document.querySelectorAll('.bp-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this.activeBPTab = btn.dataset.bpTab || 'rewards';
+        this.renderBattlePassModal();
+      });
+    });
+
+    // Rules modal
+    document.getElementById('btn-bp-rules')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.openBPRulesModal();
+    });
+    document.getElementById('btn-bp-rules-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.modalBPRules?.classList.add('hidden');
+    });
+    this.modalBPRules?.addEventListener('click', (e) => {
+      if (e.target === this.modalBPRules) {
+        this.game.sound.playUiClick();
+        this.modalBPRules.classList.add('hidden');
+      }
+    });
+
+    // Buy +1 BP Level (20 ✦)
+    document.getElementById('btn-bp-buy-level')?.addEventListener('click', () => {
+      const en = isEnglish();
+      const res = this.game.save.buyBattlePassLevel();
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        if (res.reason === 'insufficient_fragments') {
+          this.showBPToast(
+            en
+              ? `Need ${BATTLE_PASS_SEASON.buyLevelCostFragments} ✦ Ambrosia Fragments to buy a level.`
+              : `Necesitas ${BATTLE_PASS_SEASON.buyLevelCostFragments} ✦ Fragmentos de Ambrosía para subir de nivel.`,
+            true
+          );
+        } else if (res.reason === 'max_level') {
+          this.showBPToast(en ? 'Already at Max Level 30!' : '¡Ya alcanzaste el Nivel Máximo 30!', false);
+        }
+        return;
+      }
+      this.game.sound.playUpgrade();
+      this.showBPToast(
+        en ? `⬆ Battle Pass reached Level ${res.level}!` : `⬆ ¡Pase del Olimpo subió a Nivel ${res.level}!`,
+        false
+      );
+      this.renderBattlePassModal();
+      this.screens.renderLobby();
+    });
+
+    // Claim All Battle Pass rewards
+    document.getElementById('btn-bp-claim-all')?.addEventListener('click', () => {
+      const en = isEnglish();
+      const claimed = this.game.save.claimAllBattlePassRewards();
+      if (!Array.isArray(claimed) || claimed.length === 0) {
+        this.game.sound.playTrapWarning();
+        this.showBPToast(
+          en ? 'No unclaimed rewards ready yet.' : 'Aún no tienes recompensas pendientes por reclamar.',
+          false
+        );
+        return;
+      }
+      this.game.sound.playVictory();
+      let totAmb = 0;
+      let totEss = 0;
+      let totRunes = 0;
+      let totSkins = 0;
+      let totEmblems = 0;
+      for (const item of claimed) {
+        const rw = item?.reward;
+        if (!rw) continue;
+        if (rw.type === 'fragments') totAmb += rw.amount || 0;
+        else if (rw.type === 'essence') totEss += rw.amount || 0;
+        else if (rw.type === 'trialRunes') totRunes += rw.amount || 0;
+        else if (rw.type === 'skin') totSkins += 1;
+        else if (rw.type === 'emblem') totEmblems += 1;
+      }
+      const parts = [];
+      if (totAmb > 0) parts.push(`+${totAmb} ✦`);
+      if (totEss > 0) parts.push(`+${totEss.toLocaleString()} ◈`);
+      if (totRunes > 0) parts.push(`+${totRunes} 🎟️`);
+      if (totSkins > 0) parts.push(`${totSkins} 👑 Skin`);
+      if (totEmblems > 0) parts.push(`🌑 Emblema`);
+      this.showBPToast(
+        en
+          ? `🎁 Claimed ${claimed.length} rewards: ${parts.join(' · ')}`
+          : `🎁 ¡Reclamaste ${claimed.length} recompensas: ${parts.join(' · ')}!`,
+        false
+      );
+      this.game.refreshActivePlayerCosmetics();
+      this.renderBattlePassModal();
+      this.screens.renderLobby();
+    });
+
+    // Unlock Paid Track with Real Money ($4.49 USD — cheaper than 200 ✦ pack!)
+    document.getElementById('btn-bp-unlock-money')?.addEventListener('click', async () => {
+      this.game.sound.playUiClick();
+      const res = await this.game.purchaseStoreProduct(STORE_BATTLE_PASS_PRODUCT.id);
+      if (res?.ok) {
+        this.renderBattlePassModal();
+        this.game.refreshActivePlayerCosmetics();
+      }
+    });
+
+    // Unlock Paid Track with 200 ✦ Ambrosia Fragments
+    document.getElementById('btn-bp-unlock-fragments')?.addEventListener('click', () => {
+      const en = isEnglish();
+      const res = this.game.store.purchaseBattlePassWithFragments();
+      if (!res.ok) {
+        this.game.sound.playTrapWarning();
+        if (res.reason === 'insufficient_fragments') {
+          this.showBPToast(
+            en
+              ? `You need ${res.cost} ✦ (have ${res.have} ✦). Visit the Ambrosia tab in Store or unlock directly for $4.49!`
+              : `Necesitas ${res.cost} ✦ (tienes ${res.have} ✦). Puedes conseguir ✦ en Tienda o desbloquear el Pase directo por $4.49.`,
+            true
+          );
+        }
+        return;
+      }
+      this.game.sound.playVictory();
+      this.showBPToast(
+        en
+          ? '👑 OLYMPUS PASS ACTIVATED! Lv.1 Aurelius Eclipse Skin is ready to claim!'
+          : '👑 ¡PASE DEL OLIMPO ACTIVADO! ¡Ya puedes reclamar la Skin Eclipse de Aurelius en Niv. 1!',
+        false
+      );
+      this.game.refreshActivePlayerCosmetics();
+      this.renderBattlePassModal();
+      this.screens.renderLobby();
+    });
+
+    // 3D Turntable Preview Modal bindings
+    document.getElementById('btn-preview-3d-close')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.close3DPreviewModal();
+    });
+    this.modal3D?.addEventListener('click', (e) => {
+      if (e.target === this.modal3D) {
+        this.game.sound.playUiClick();
+        this.close3DPreviewModal();
+      }
+    });
+    document.getElementById('btn-preview-3d-base')?.addEventListener('click', () => {
+      if (!this.previewContext) return;
+      this.game.sound.playUiClick();
+      this._set3DPreviewPhase(false);
+    });
+    document.getElementById('btn-preview-3d-asc')?.addEventListener('click', () => {
+      if (!this.previewContext) return;
+      this.game.sound.playUiClick();
+      this._set3DPreviewPhase(true);
+    });
+  }
+
+  // ==================== BATTLE PASS MODAL ====================
+
+  openBattlePassModal(initialTab = 'rewards') {
+    this.activeBPTab = initialTab || 'rewards';
+    this.modalBP?.classList.remove('hidden');
+    this.renderBattlePassModal();
+  }
+
+  closeBattlePassModal() {
+    this.modalBP?.classList.add('hidden');
+    this.modalBPRules?.classList.add('hidden');
+  }
+
+  showBPToast(msg, isErr = false) {
+    const el = document.getElementById('bp-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `store-toast ${isErr ? 'error' : 'success'}`;
+    if (this.bpToastTimer) clearTimeout(this.bpToastTimer);
+    this.bpToastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+  }
+
+  renderBattlePassModal() {
+    const en = isEnglish();
+    const save = this.game.save;
+    const bp = save.getBattlePassState();
+    const ambrosia = save.getAmbrosiaFragments();
+
+    const ambEl = document.getElementById('bp-ambrosia-val');
+    if (ambEl) ambEl.textContent = `${ambrosia}`;
+
+    const eyebrow = document.getElementById('bp-season-eyebrow');
+    if (eyebrow) {
+      eyebrow.textContent = en
+        ? `SEASON I · ${BATTLE_PASS_SEASON.nameEn.toUpperCase()}`
+        : `TEMPORADA I · ${BATTLE_PASS_SEASON.name.toUpperCase()}`;
+    }
+    const titleEl = document.getElementById('bp-modal-title');
+    if (titleEl) titleEl.textContent = en ? 'OLYMPUS BATTLE PASS' : 'PASE DEL OLIMPO';
+
+    // Tab highlighting
+    document.querySelectorAll('.bp-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bpTab === this.activeBPTab);
+    });
+    document.getElementById('bp-pane-rewards')?.classList.toggle('hidden', this.activeBPTab !== 'rewards');
+    document.getElementById('bp-pane-missions')?.classList.toggle('hidden', this.activeBPTab !== 'missions');
+    document.getElementById('bp-pane-showcase')?.classList.toggle('hidden', this.activeBPTab !== 'showcase');
+
+    // Mission claimable badge
+    let claimableMissions = 0;
+    for (const m of BATTLE_PASS_MISSIONS) {
+      const p = save.getBattlePassMissionProgress(m);
+      if (p.completed && !p.claimed) claimableMissions++;
+    }
+    const mBadge = document.getElementById('bp-missions-badge');
+    if (mBadge) {
+      mBadge.textContent = `${claimableMissions}`;
+      mBadge.classList.toggle('hidden', claimableMissions <= 0);
+    }
+
+    // Level & EXP bar
+    const lvEl = document.getElementById('bp-level-val');
+    if (lvEl) lvEl.textContent = `${bp.level}`;
+    const xpEl = document.getElementById('bp-xp-text');
+    const isMax = bp.level >= BATTLE_PASS_SEASON.maxLevel;
+    if (xpEl) {
+      xpEl.textContent = isMax
+        ? en
+          ? 'MAX LEVEL 30 REACHED ★'
+          : 'NIVEL MÁXIMO 30 ALCANZADO ★'
+        : `${bp.xp.toLocaleString()} / ${BATTLE_PASS_SEASON.xpPerLevel.toLocaleString()} EXP`;
+    }
+    const fillEl = document.getElementById('bp-xp-bar-fill');
+    if (fillEl) {
+      const pct = isMax ? 100 : Math.min(100, Math.round((bp.xp / BATTLE_PASS_SEASON.xpPerLevel) * 100));
+      fillEl.style.width = `${pct}%`;
+    }
+    const capEl = document.getElementById('bp-weekly-cap-text');
+    if (capEl) {
+      capEl.textContent = en
+        ? `Weekly cap: ${(bp.weeklyXp || 0).toLocaleString()} / ${BATTLE_PASS_SEASON.weeklyXpCap.toLocaleString()}`
+        : `Tope semanal: ${(bp.weeklyXp || 0).toLocaleString()} / ${BATTLE_PASS_SEASON.weeklyXpCap.toLocaleString()}`;
+    }
+    const statusPill = document.getElementById('bp-tier-status-pill');
+    if (statusPill) {
+      statusPill.className = `bp-status-pill ${bp.premium ? 'paid' : 'free'}`;
+      statusPill.textContent = bp.premium
+        ? en
+          ? '👑 Olympus Pass Active'
+          : '👑 Pase del Olimpo Activo'
+        : en
+        ? '🏛 Mortal Path (Free)'
+        : '🏛 Senda del Mortal (Gratis)';
+    }
+
+    const buyLvBtn = document.getElementById('btn-bp-buy-level');
+    if (buyLvBtn) {
+      buyLvBtn.disabled = isMax;
+      buyLvBtn.textContent = isMax
+        ? en
+          ? '★ MAX LV.30'
+          : '★ NIV. MÁXIMO'
+        : en
+        ? `⬆ +1 Level (${BATTLE_PASS_SEASON.buyLevelCostFragments} ✦)`
+        : `⬆ +1 Nivel (${BATTLE_PASS_SEASON.buyLevelCostFragments} ✦)`;
+    }
+
+    // Footer buttons & live price localization for $4.49 Direct Pass
+    const bpProd = this.game.store.getProductById(STORE_BATTLE_PASS_PRODUCT.id) || STORE_BATTLE_PASS_PRODUCT;
+    const btnMoney = document.getElementById('btn-bp-unlock-money');
+    const btnFrag = document.getElementById('btn-bp-unlock-fragments');
+    const btnClaimAll = document.getElementById('btn-bp-claim-all');
+    const online = this.game.platform.isOnline();
+
+    if (btnMoney) {
+      btnMoney.classList.toggle('hidden', bp.premium);
+      btnMoney.disabled = !online;
+      btnMoney.textContent = en
+        ? `👑 Direct Pass · ${bpProd.priceDisplay}`
+        : `👑 Pase Directo · ${bpProd.priceDisplay}`;
+    }
+    if (btnFrag) {
+      btnFrag.classList.toggle('hidden', bp.premium);
+      btnFrag.textContent = en
+        ? `✦ Unlock (${BATTLE_PASS_SEASON.costFragments} ✦)`
+        : `✦ Desbloquear (${BATTLE_PASS_SEASON.costFragments} ✦)`;
+    }
+
+    // Count claimable rewards for Claim All button
+    let claimableRewards = 0;
+    for (const row of BATTLE_PASS_LEVELS) {
+      if (row.level <= bp.level) {
+        if (row.free && !bp.claimedFree.includes(row.level)) claimableRewards++;
+        if (bp.premium && row.paid && !bp.claimedPaid.includes(row.level)) claimableRewards++;
+      }
+    }
+    if (btnClaimAll) {
+      btnClaimAll.disabled = claimableRewards <= 0;
+      btnClaimAll.textContent =
+        claimableRewards > 0
+          ? en
+            ? `🎁 Claim All (${claimableRewards})`
+            : `🎁 Reclamar Todo (${claimableRewards})`
+          : en
+          ? '✓ All Claimed'
+          : '✓ Todo Reclamado';
+    }
+
+    const cdEl = document.getElementById('bp-countdown-text');
+    if (cdEl) {
+      const days = Math.max(
+        1,
+        Math.ceil(((BATTLE_PASS_SEASON.endTimestampMs || Date.now() + 42 * 86400000) - Date.now()) / (24 * 3600 * 1000))
+      );
+      cdEl.textContent = en
+        ? `⏳ Season I · ${days} days left · Recover 250 ✦ total`
+        : `⏳ Temporada I · ${days} días restantes · Recupera 250 ✦ en total`;
+    }
+
+    if (this.activeBPTab === 'rewards') {
+      this._renderBPRewards(bp, en);
+    } else if (this.activeBPTab === 'missions') {
+      this._renderBPMissions(en);
+    } else {
+      this._renderBPShowcase(bp, en);
+    }
+  }
+
+  _buildBPCell(row, lane, bp, en) {
+    const rew = lane === 'free' ? row.free : row.paid;
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    if (!rew) {
+      cell.className = 'bp-reward-cell empty';
+      cell.disabled = true;
+      cell.innerHTML = `<span class="bp-cell-dash">—</span>`;
+      return cell;
+    }
+
+    const reached = row.level <= bp.level;
+    const laneUnlocked = lane === 'free' || bp.premium;
+    const claimedList = lane === 'free' ? bp.claimedFree : bp.claimedPaid;
+    const isClaimed = claimedList.includes(row.level);
+    const canClaim = reached && laneUnlocked && !isClaimed;
+    const meta = formatRewardChip(rew, en);
+
+    cell.className = `bp-reward-cell rarity-${meta.rarity} ${lane} ${isClaimed ? 'claimed' : ''} ${canClaim ? 'claimable' : ''} ${!reached || !laneUnlocked ? 'locked' : ''}`;
+    cell.title = meta.label;
+
+    const artHtml = meta.portrait
+      ? `<img src="${meta.portrait}" class="bp-cell-portrait" alt="${meta.label}" />`
+      : `<span class="bp-cell-ico">${meta.ico}</span>`;
+
+    const stateTag = isClaimed
+      ? `<span class="bp-cell-state done">✓</span>`
+      : canClaim
+      ? `<span class="bp-cell-state ready">!</span>`
+      : !laneUnlocked
+      ? `<span class="bp-cell-state lock">🔒</span>`
+      : '';
+
+    cell.innerHTML = `
+      ${stateTag}
+      <div class="bp-cell-art">${artHtml}</div>
+      <span class="bp-cell-qty">${meta.qty}</span>
+    `;
+
+    cell.addEventListener('click', () => {
+      if (canClaim) {
+        const res = this.game.save.claimBattlePassReward(row.level, lane);
+        if (res.ok) {
+          this.game.sound.playVictory();
+          this.showBPToast(
+            en ? `🎁 Claimed Lv.${row.level}: ${meta.label}` : `🎁 ¡Reclamado Niv.${row.level}: ${meta.label}!`,
+            false
+          );
+          this.game.refreshActivePlayerCosmetics();
+          this.renderBattlePassModal();
+          this.screens.renderLobby();
+        }
+      } else if (meta.skinId) {
+        const sk = getSkinById(meta.skinId);
+        if (sk) {
+          this.game.sound.playUiClick();
+          this.open3DPreviewModal({
+            godId: sk.godId,
+            skinId: sk.id,
+            ascended: sk.id === 'aurelius_eclipse_astral',
+          });
+        }
+      } else if (!laneUnlocked) {
+        this.game.sound.playUiClick();
+        this.showBPToast(
+          en
+            ? 'Unlock the Olympus Pass (200 ✦ or $4.49) to claim Paid Track rewards!'
+            : '¡Desbloquea el Pase del Olimpo (200 ✦ o $4.49) para reclamar el carril pago!',
+          false
+        );
+      }
+    });
+
+    return cell;
+  }
+
+  _renderBPRewards(bp, en) {
+    const scrollEl = document.getElementById('bp-levels-scroll');
+    const pinEl = document.getElementById('bp-pinned-30');
+    if (!scrollEl || !pinEl) return;
+
+    scrollEl.innerHTML = '';
+    pinEl.innerHTML = '';
+
+    for (const row of BATTLE_PASS_LEVELS) {
+      const col = document.createElement('div');
+      const isCurrent = row.level === bp.level;
+      const isReached = row.level <= bp.level;
+      const isFinale = row.level === 30;
+      col.className = `bp-level-col ${isCurrent ? 'current' : ''} ${isReached ? 'reached' : ''} ${isFinale ? 'finale' : ''}`;
+
+      const numBadge = document.createElement('div');
+      numBadge.className = 'bp-level-num';
+      numBadge.textContent = isFinale ? '★ 30' : `${row.level}`;
+      col.appendChild(numBadge);
+
+      col.appendChild(this._buildBPCell(row, 'free', bp, en));
+      col.appendChild(this._buildBPCell(row, 'paid', bp, en));
+
+      if (isFinale) {
+        pinEl.appendChild(col);
+      } else {
+        scrollEl.appendChild(col);
+      }
+    }
+  }
+
+  _renderBPMissions(en) {
+    const wrap = document.getElementById('bp-missions-container');
+    if (!wrap) return;
+    const save = this.game.save;
+    const groups = [
+      { key: 'daily', title: en ? '☀️ Daily Missions (Reset 24h)' : '☀️ Misiones Diarias (Reinicio 24h)' },
+      { key: 'weekly', title: en ? '🌙 Weekly Missions (Counts toward 10,000 EXP cap)' : '🌙 Misiones Semanales (Cuentan para tope 10,000 EXP)' },
+      { key: 'season', title: en ? '👑 Season I Milestones (Exempt from weekly cap!)' : '👑 Hitos de Temporada I (¡Sin tope semanal!)' },
+    ];
+
+    wrap.innerHTML = '';
+    for (const g of groups) {
+      const list = BATTLE_PASS_MISSIONS.filter((m) => m.period === g.key);
+      const sec = document.createElement('div');
+      sec.className = 'bp-mission-section';
+      sec.innerHTML = `<h3 class="bp-mission-sec-title">${g.title}</h3>`;
+
+      const grid = document.createElement('div');
+      grid.className = 'bp-mission-grid';
+
+      for (const m of list) {
+        const st = save.getBattlePassMissionProgress(m);
+        const pct = Math.min(100, Math.round((st.current / Math.max(1, st.target)) * 100));
+        const card = document.createElement('div');
+        card.className = `bp-mission-card ${st.claimed ? 'claimed' : st.completed ? 'ready' : ''}`;
+        card.innerHTML = `
+          <div class="bp-m-main">
+            <div class="bp-m-head">
+              <strong>${locText(m, 'title')}</strong>
+              <span class="bp-m-xp">+${m.xp} EXP</span>
+            </div>
+            <div class="bp-m-bar-row">
+              <div class="bp-m-bar"><div class="bp-m-fill" style="width:${pct}%"></div></div>
+              <span class="bp-m-cnt">${st.current} / ${st.target}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm ${st.claimed ? 'btn-ghost' : st.completed ? 'btn-primary' : 'btn-ghost'} bp-m-btn" ${st.claimed || !st.completed ? 'disabled' : ''}>
+            ${st.claimed ? (en ? '✓ Claimed' : '✓ Reclamada') : st.completed ? (en ? '🎁 Claim' : '🎁 Reclamar') : (en ? 'In Progress' : 'En curso')}
+          </button>
+        `;
+        const btn = card.querySelector('.bp-m-btn');
+        if (st.completed && !st.claimed && btn) {
+          btn.addEventListener('click', () => {
+            const res = save.claimBattlePassMission(m.id);
+            if (res.ok) {
+              this.game.sound.playUpgrade();
+              this.showBPToast(
+                en
+                  ? `📜 +${res.addedXp ?? m.xp} Battle Pass EXP! (Lv.${res.level})`
+                  : `📜 ¡+${res.addedXp ?? m.xp} EXP del Pase! (Nivel ${res.level})`,
+                false
+              );
+              this.renderBattlePassModal();
+              this.screens.renderLobby();
+            }
+          });
+        }
+        grid.appendChild(card);
+      }
+
+      sec.appendChild(grid);
+      wrap.appendChild(sec);
+    }
+  }
+
+  _renderBPShowcase(bp, en) {
+    const wrap = document.getElementById('bp-showcase-container');
+    if (!wrap) return;
+    const sk1 = SKINS_DATA.aurelius_eclipse_solar;
+    const sk2 = SKINS_DATA.aurelius_eclipse_astral;
+    const img1 = getGodPortraitUrl('aurelius', { ascended: false, skinId: sk1.id });
+    const img1Asc = getGodPortraitUrl('aurelius', { ascended: true, skinId: sk1.id });
+    const img2Asc = getGodPortraitUrl('aurelius', { ascended: true, skinId: sk2.id });
+
+    wrap.innerHTML = `
+      <div class="bp-showcase-lore">
+        <span class="bp-showcase-tag">🌑 ${en ? 'SEASON I LORE' : 'LORE DE TEMPORADA I'}</span>
+        <h3>${en ? 'Eclipse of Olympus' : 'Eclipse del Olimpo'}</h3>
+        <p>${en ? BATTLE_PASS_SEASON.loreEn : BATTLE_PASS_SEASON.lore}</p>
+      </div>
+      <div class="bp-showcase-grid">
+        <div class="bp-showcase-card solar">
+          <div class="bp-sc-top">
+            <span class="store-ribbon ribbon-gold">${en ? '👑 PASS LV. 1 EXCLUSIVE' : '👑 EXCLUSIVA PASE NIV. 1'}</span>
+            <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk1.id}">👁️ 3D</button>
+          </div>
+          <div class="bp-sc-portraits">
+            <img src="${img1}" alt="${locText(sk1, 'name')}" />
+            <img src="${img1Asc}" class="asc-ghost" alt="${locText(sk1, 'name')} Ascended" />
+          </div>
+          <h4>${locText(sk1, 'name')}</h4>
+          <p>${locText(sk1, 'subtitle')} · ${locText(sk1, 'vfxNote')}</p>
+          <span class="bp-sc-note">${en ? 'Includes Solar Eclipse Blade weapon skin + Base & Ascended forms!' : '¡Incluye Aspecto de Arma + Formas Base y Ascendida!'}</span>
+        </div>
+
+        <div class="bp-showcase-card crimson">
+          <div class="bp-sc-top">
+            <span class="store-ribbon ribbon-crimson">${en ? '★ PASS LV. 30 PRESTIGE' : '★ PRESTIGIO PASE NIV. 30'}</span>
+            <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk2.id}">👁️ 3D</button>
+          </div>
+          <div class="bp-sc-portraits">
+            <img src="${img2Asc}" alt="${locText(sk2, 'name')}" />
+          </div>
+          <h4>${locText(sk2, 'name')}</h4>
+          <p>${locText(sk2, 'subtitle')} · ${locText(sk2, 'vfxNote')}</p>
+          <span class="bp-sc-note">${en ? 'Premium Ivory & Crimson Redesign · Never sold in the regular store.' : 'Rediseño Prestigio Marfil y Carmesí · Exclusiva del Pase de Batalla.'}</span>
+        </div>
+      </div>
+    `;
+
+    wrap.querySelectorAll('.bp-sc-3d').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.dataset.skinId;
+        this.game.sound.playUiClick();
+        this.open3DPreviewModal({
+          godId: 'aurelius',
+          skinId: sid,
+          ascended: sid === 'aurelius_eclipse_astral',
+        });
+      });
+    });
+  }
+
+  openBPRulesModal() {
+    const en = isEnglish();
+    const body = document.getElementById('bp-rules-body');
+    if (body) {
+      body.innerHTML = en
+        ? `
+          <ul>
+            <li><strong>30 Levels · 1,000 EXP per level:</strong> Complete Daily, Weekly, and Season missions to advance through Season I: <em>Eclipse of Olympus</em>.</li>
+            <li><strong>Mortal Path (Free):</strong> Guarantees <strong>30 ✦ Ambrosia Fragments</strong> (Lv. 5, 10, 15, 20, 30), <strong>10,000 ◈ Essence</strong>, <strong>3 Trial Runes</strong>, and the collectible <strong>Season I Emblem (Lv. 25)</strong>.</li>
+            <li><strong>Olympus Pass (200 ✦ or $4.49 Direct):</strong> Unlocks <strong>+220 ✦</strong> (<strong>250 ✦ total</strong> — pays for itself with profit!), <strong>+15,000 ◈</strong> (25,000 ◈ total), and <strong>2 Exclusive Aurelius Eclipse Skins</strong> (Lv. 1 & Lv. 30 Prestige).</li>
+            <li><strong>Ascended Skin Phase:</strong> Every Skin includes both Base & Ascended 3D forms, Weapon Skin (toggleable in the Weapon Codex), and custom Eclipse VFX. You can freely select the <strong>Ascended Phase</strong> as soon as you ascend that God with the Supreme Forger!</li>
+            <li><strong>Fragments of Ambrosia in Tier 4:</strong> Only on <strong>Hard & Torment</strong> (never Normal), conquering either Tier 4 realm gives a rare chance to open the hidden <strong>Obsidian Chamber of Ambrosia</strong> upon crossing the final portal.</li>
+          </ul>
+        `
+        : `
+          <ul>
+            <li><strong>30 Niveles · 1,000 EXP por nivel:</strong> Completa misiones Diarias, Semanales y de Temporada para progresar en la Temporada I: <em>Eclipse del Olimpo</em>.</li>
+            <li><strong>Senda del Mortal (Gratis):</strong> Garantiza <strong>30 ✦ Fragmentos de Ambrosía</strong> (Niv. 5, 10, 15, 20 y 30), <strong>10,000 ◈ Esencia Divina</strong>, <strong>3 Runas de Prueba</strong> y el <strong>Emblema de Temporada I (Niv. 25)</strong>.</li>
+            <li><strong>Pase del Olimpo (200 ✦ o $4.49 directo):</strong> Desbloquea <strong>+220 ✦</strong> (<strong>250 ✦ totales</strong> — ¡recuperas todo y ganas extra!), <strong>+15,000 ◈</strong> (25,000 ◈ totales) y <strong>2 Skins Exclusivas de Aurelius</strong> (Niv. 1 y Prestigio Niv. 30).</li>
+            <li><strong>Fase Ascendida de Aspectos:</strong> Todas las Skins incluyen forma Base y Ascendida, Aspecto de Arma (activable en el Códice de Armas) y efectos visuales únicos. Puedes alternar a <strong>Fase Ascendida</strong> siempre que hayas ascendido al Dios con el Forjador Supremo.</li>
+            <li><strong>Ambrosía en Tier 4:</strong> Exclusivamente en <strong>Difícil y Tormento</strong> (nunca en Normal), superar cualquiera de los dos biomas Tier 4 puede abrir por fortuna el pasillo oculto de obsidiana con un Fragmento de Ambrosía ✦.</li>
+          </ul>
+        `;
+    }
+    this.modalBPRules?.classList.remove('hidden');
+  }
+
+  // ==================== GOD STELE "🎨 ASPECTOS" TAB ====================
+
+  renderSteleSkinsTab(godId) {
+    const phaseBar = document.getElementById('lobby-skin-phase-bar');
+    const listEl = document.getElementById('lobby-skins-list');
+    if (!phaseBar || !listEl) return;
+
+    const en = isEnglish();
+    const save = this.game.save;
+    const prog = save.getGodProgress(godId);
+    const equippedSkinId = save.getEquippedSkinId(godId);
+    const activePhase = save.getEquippedSkinPhase(godId);
+    const skins = getSkinsForGod(godId);
+
+    // Phase Toggle Bar (Base vs 👑 Ascended — enabled as soon as the God is Ascended!)
+    phaseBar.innerHTML = `
+      <div class="skin-phase-head">
+        <span class="skin-phase-lbl">${en ? 'VISUAL PHASE' : 'FASE VISUAL'}</span>
+        ${!prog.ascended ? `<span class="skin-phase-lock-note">🔒 ${en ? 'Ascend God at Forger' : 'Asciende al Dios en el Forjador'}</span>` : ''}
+      </div>
+      <div class="skin-phase-toggle-group">
+        <button type="button" class="phase-toggle-btn ${activePhase !== 'ascended' || !prog.ascended ? 'active' : ''}" data-phase="base">
+          ⚡ ${en ? 'Base Form' : 'Fase Base'}
+        </button>
+        <button type="button" class="phase-toggle-btn ${activePhase === 'ascended' && prog.ascended ? 'active' : ''}" data-phase="ascended" ${!prog.ascended ? 'disabled' : ''}>
+          👑 ${en ? 'Ascended' : 'Ascendida'}
+        </button>
+      </div>
+    `;
+    phaseBar.querySelectorAll('.phase-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        this.game.sound.playUiClick();
+        save.setEquippedSkinPhase(godId, btn.dataset.phase);
+        this.game.refreshActivePlayerCosmetics(godId);
+        this.renderSteleSkinsTab(godId);
+      });
+    });
+
+    // Build Skin Cards: Default Classic + every Skin for this God
+    listEl.innerHTML = '';
+    const effectiveAsc = save.getEffectiveVisualAscended(godId);
+
+    // 1) Classic Default Appearance card
+    const classicCard = document.createElement('div');
+    classicCard.className = `stele-skin-card ${!equippedSkinId ? 'equipped' : ''}`;
+    const classicImg = getGodPortraitUrl(godId, { ascended: effectiveAsc, skinId: null });
+    classicCard.innerHTML = `
+      <div class="stele-skin-thumb">
+        <img src="${classicImg}" alt="Default" />
+        <button type="button" class="skin-3d-mini-btn" title="Ver en 3D">👁️</button>
+      </div>
+      <div class="stele-skin-info">
+        <div class="stele-skin-head">
+          <strong>${en ? 'Classic Aspect' : 'Aspecto Clásico'}</strong>
+          <span class="skin-tag-pill default">${en ? 'Original' : 'Original'}</span>
+        </div>
+        <p>${en ? 'Original Pantheon divine armor.' : 'Armadura divina original del Panteón.'}</p>
+        <button type="button" class="btn btn-pill-sm ${!equippedSkinId ? 'store-owned-btn' : 'btn-primary'} stele-skin-act" ${!equippedSkinId ? 'disabled' : ''}>
+          ${!equippedSkinId ? (en ? '✓ Equipped' : '✓ Equipado') : en ? 'Equip' : 'Equipar'}
+        </button>
+      </div>
+    `;
+    classicCard.querySelector('.skin-3d-mini-btn')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.open3DPreviewModal({ godId, skinId: null, ascended: effectiveAsc });
+    });
+    classicCard.querySelector('.stele-skin-act')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      save.equipSkin(godId, null);
+      this.game.refreshActivePlayerCosmetics(godId);
+      this.renderSteleSkinsTab(godId);
+    });
+    listEl.appendChild(classicCard);
+
+    // 2) Season I Skins for this God (if any)
+    if (skins.length === 0) {
+      const soon = document.createElement('div');
+      soon.className = 'stele-skin-empty';
+      soon.textContent = en
+        ? 'More Mythic Aspects for this God arrive in upcoming Seasons!'
+        : '¡Próximas temporadas traerán Aspectos Míticos para este Dios!';
+      listEl.appendChild(soon);
+      return;
+    }
+
+    for (const sk of skins) {
+      const owned = save.isSkinUnlocked(sk.id);
+      const isEq = equippedSkinId === sk.id;
+      const imgUrl = getGodPortraitUrl(godId, { ascended: effectiveAsc, skinId: sk.id });
+      const card = document.createElement('div');
+      card.className = `stele-skin-card ${isEq ? 'equipped' : ''} ${owned ? 'owned' : 'locked'}`;
+      const badgeCls = sk.source === 'battle_pass' ? 'bp' : 'eclipse';
+      const badgeTxt =
+        sk.source === 'battle_pass'
+          ? sk.bpLevel === 30
+            ? en
+              ? '★ BP Lv.30'
+              : '★ Pase Niv.30'
+            : en
+            ? '👑 BP Lv.1'
+            : '👑 Pase Niv.1'
+          : en
+          ? '🌑 Eclipse T1'
+          : '🌑 Eclipse T1';
+
+      let actHtml = '';
+      if (isEq) {
+        actHtml = `<button type="button" class="btn btn-pill-sm store-owned-btn stele-skin-act" disabled>${en ? '✓ Equipped' : '✓ Equipado'}</button>`;
+      } else if (owned) {
+        actHtml = `<button type="button" class="btn btn-pill-sm btn-primary stele-skin-act">${en ? 'Equip Aspect' : 'Equipar Aspecto'}</button>`;
+      } else if (sk.source === 'battle_pass') {
+        actHtml = `<button type="button" class="btn btn-pill-sm btn-bp-money stele-skin-act">🏆 ${en ? 'View in Battle Pass' : 'Ver en Pase'}</button>`;
+      } else {
+        actHtml = `<button type="button" class="btn btn-pill-sm btn-bp-frag stele-skin-act">✦ ${en ? `Unlock (${sk.priceFragments} ✦)` : `Desbloquear (${sk.priceFragments} ✦)`}</button>`;
+      }
+
+      card.innerHTML = `
+        <div class="stele-skin-thumb">
+          <img src="${imgUrl}" alt="${locText(sk, 'name')}" />
+          <button type="button" class="skin-3d-mini-btn" title="Ver en 3D">👁️</button>
+        </div>
+        <div class="stele-skin-info">
+          <div class="stele-skin-head">
+            <strong>${locText(sk, 'name')}</strong>
+            <span class="skin-tag-pill ${badgeCls}">${badgeTxt}</span>
+          </div>
+          <p>${locText(sk, 'vfxNote')}</p>
+          ${actHtml}
+        </div>
+      `;
+
+      card.querySelector('.skin-3d-mini-btn')?.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this.open3DPreviewModal({ godId, skinId: sk.id, ascended: effectiveAsc });
+      });
+
+      card.querySelector('.stele-skin-act')?.addEventListener('click', () => {
+        if (owned) {
+          this.game.sound.playUpgrade();
+          save.equipSkin(godId, sk.id);
+          this.game.refreshActivePlayerCosmetics(godId);
+          this.renderSteleSkinsTab(godId);
+        } else if (sk.source === 'battle_pass') {
+          this.game.sound.playUiClick();
+          this.game.openBattlePassOverlay('rewards');
+        } else {
+          // Open Store -> Skins tab OR buy directly if enough Fragments
+          if (save.getAmbrosiaFragments() >= sk.priceFragments) {
+            const res = this.game.store.purchaseSkinWithFragments(sk.id);
+            if (res.ok) {
+              save.equipSkin(godId, sk.id);
+              this.game.sound.playVictory();
+              this.game.refreshActivePlayerCosmetics(godId);
+              this.renderSteleSkinsTab(godId);
+              this.screens.renderLobby();
+              return;
+            }
+          }
+          this.game.sound.playUiClick();
+          this.game.openStoreOverlay('skins');
+        }
+      });
+
+      listEl.appendChild(card);
+    }
+  }
+
+  // ==================== WEAPON CODEX "🎨 ASPECTO DEL ARMA" TOGGLE ====================
+
+  renderCodexWeaponSkins(weapon) {
+    const wrap = document.getElementById('codex-detail-skins');
+    if (!wrap) return;
+    const en = isEnglish();
+    const save = this.game.save;
+    const availableSkins = getWeaponSkinsForWeapon(weapon?.id);
+
+    if (!weapon || availableSkins.length === 0) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+
+    const activeWSkinId = save.getEquippedWeaponSkinId(weapon.id);
+    // Update the codex preview image immediately if a weapon skin is active!
+    const imgEl = document.getElementById('codex-detail-img');
+    if (imgEl && activeWSkinId) {
+      const skinnedUrl = getWeaponSkinPortraitUrl(weapon, activeWSkinId);
+      if (skinnedUrl) imgEl.src = skinnedUrl;
+    }
+
+    wrap.classList.remove('hidden');
+    wrap.innerHTML = `
+      <div class="codex-skins-head">
+        <span>🎨 ${en ? 'WEAPON ASPECT' : 'ASPECTO DEL ARMA'}</span>
+        <small>${en ? 'Apply or restore default look' : 'Aplica un aspecto o déjala normal'}</small>
+      </div>
+      <div class="codex-skins-pills"></div>
+    `;
+
+    const pillsWrap = wrap.querySelector('.codex-skins-pills');
+
+    // Normal option
+    const normBtn = document.createElement('button');
+    normBtn.type = 'button';
+    normBtn.className = `codex-skin-pill ${!activeWSkinId ? 'active' : ''}`;
+    normBtn.textContent = en ? '⚔ Normal' : '⚔ Normal';
+    normBtn.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      save.equipWeaponSkin(weapon.id, null);
+      this.game.refreshActivePlayerCosmetics();
+      this.screens.openWeaponCodexDetail(weapon);
+    });
+    pillsWrap.appendChild(normBtn);
+
+    // Unlocked & locked Eclipse weapon skins
+    for (const ws of availableSkins) {
+      const owned = save.isWeaponSkinUnlocked(ws.id);
+      const isEq = activeWSkinId === ws.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `codex-skin-pill ${isEq ? 'active' : ''} ${!owned ? 'locked' : ''}`;
+      btn.disabled = !owned;
+      btn.textContent = `${owned ? '🌑' : '🔒'} ${locText(ws, 'name')}`;
+      btn.title = owned
+        ? locText(ws, 'name')
+        : en
+        ? 'Unlocked automatically with the matching Eclipse God Skin'
+        : 'Se desbloquea automáticamente al obtener la Skin Eclipse de este Dios';
+      if (owned) {
+        btn.addEventListener('click', () => {
+          this.game.sound.playUpgrade();
+          save.equipWeaponSkin(weapon.id, ws.id);
+          this.game.refreshActivePlayerCosmetics();
+          this.screens.openWeaponCodexDetail(weapon);
+        });
+      }
+      pillsWrap.appendChild(btn);
+    }
+  }
+
+  // ==================== UPGRADED VISUAL STORE TABS (SKINS / FRAGMENTS / GODS 3D) ====================
+
+  renderStoreSkinsTab(gridEl) {
+    const en = isEnglish();
+    const save = this.game.save;
+    const online = this.game.platform.isOnline();
+    gridEl.className = 'store-products-grid tab-skins';
+    gridEl.innerHTML = '';
+
+    for (const skinId of SKIN_IDS) {
+      const sk = SKINS_DATA[skinId];
+      const god = GODS_DATA[sk.godId];
+      const owned = save.isSkinUnlocked(skinId);
+      const isEquipped = save.getEquippedSkinId(sk.godId) === skinId;
+      const isBP = sk.source === 'battle_pass';
+      const directProd = !isBP ? this.game.store.getProductById(sk.directProductId) || getSkinDirectProduct(skinId) : null;
+      const imgUrl = getGodPortraitUrl(sk.godId, {
+        ascended: skinId === 'aurelius_eclipse_astral',
+        skinId,
+      });
+
+      const card = document.createElement('div');
+      card.className = `store-product-card store-skin-card ${owned ? 'owned' : ''} ${isBP ? 'bp-exclusive' : ''}`;
+      const ribbonCls = isBP ? (sk.bpLevel === 30 ? 'ribbon-crimson' : 'ribbon-gold') : 'ribbon-purple';
+      const ribbonTxt = isBP
+        ? sk.bpLevel === 30
+          ? en
+            ? '★ BATTLE PASS LV.30'
+            : '★ PASE NIV. 30 PRESTIGIO'
+          : en
+          ? '👑 BATTLE PASS LV.1'
+          : '👑 EXCLUSIVA PASE NIV. 1'
+        : en
+        ? '🌑 SEASON I · ECLIPSE'
+        : '🌑 TEMPORADA I · ECLIPSE';
+
+      let actionsHtml = '';
+      if (owned) {
+        actionsHtml = `
+          <button type="button" class="btn ${isEquipped ? 'store-owned-btn' : 'btn-primary'} lobby-full-btn skin-equip-btn" ${isEquipped ? 'disabled' : ''}>
+            ${isEquipped ? (en ? '✓ Equipped' : '✓ Equipado') : en ? '🎨 Equip Now' : '🎨 Equipar Ahora'}
+          </button>
+        `;
+      } else if (isBP) {
+        actionsHtml = `
+          <button type="button" class="btn btn-bp-money lobby-full-btn skin-go-bp-btn">
+            🏆 ${en ? 'Get in Battle Pass' : 'Conseguir en el Pase'}
+          </button>
+        `;
+      } else {
+        const priceTxt = directProd?.priceDisplay || '$4.99';
+        actionsHtml = `
+          <div class="skin-dual-buy-row">
+            <button type="button" class="btn btn-bp-frag skin-buy-frag-btn">✦ ${sk.priceFragments} ✦</button>
+            <button type="button" class="btn btn-primary skin-buy-money-btn" ${!online ? 'disabled' : ''}>🛒 ${priceTxt}</button>
+          </div>
+        `;
+      }
+
+      card.innerHTML = `
+        <div class="store-card-top-bar">
+          <span class="store-ribbon ${ribbonCls}">${ribbonTxt}</span>
+          <button type="button" class="btn btn-ghost btn-pill-sm skin-3d-btn" title="Ver modelo 3D interactivo">👁️ 3D</button>
+        </div>
+        <div class="store-skin-stage">
+          <img src="${imgUrl}" class="store-skin-portrait" alt="${locText(sk, 'name')}" />
+          <span class="store-skin-god-chip">${god?.icon || '⚡'} ${god?.name || sk.godId}</span>
+        </div>
+        <div class="store-skin-body">
+          <h3>${locText(sk, 'name')}</h3>
+          <p class="store-skin-sub">${locText(sk, 'vfxNote')}</p>
+          <span class="store-skin-inc">${en ? 'Base + Ascended 3D · Weapon Skin · VFX' : 'Base + Ascendida 3D · Arma · VFX'}</span>
+        </div>
+        ${actionsHtml}
+      `;
+
+      card.querySelector('.skin-3d-btn')?.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this.open3DPreviewModal({
+          godId: sk.godId,
+          skinId: sk.id,
+          ascended: sk.id === 'aurelius_eclipse_astral',
+        });
+      });
+
+      card.querySelector('.skin-equip-btn')?.addEventListener('click', () => {
+        this.game.sound.playUpgrade();
+        save.equipSkin(sk.godId, sk.id);
+        this.game.refreshActivePlayerCosmetics(sk.godId);
+        this.screens.renderStoreModal();
+        this.screens.renderLobby();
+      });
+
+      card.querySelector('.skin-go-bp-btn')?.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this.game.closeStoreOverlay();
+        this.game.openBattlePassOverlay('rewards');
+      });
+
+      card.querySelector('.skin-buy-frag-btn')?.addEventListener('click', () => {
+        const res = this.game.store.purchaseSkinWithFragments(sk.id);
+        if (!res.ok) {
+          this.game.sound.playTrapWarning();
+          this.screens.showStoreToast(
+            en
+              ? `Need ${res.cost} ✦ Ambrosia (you have ${res.have} ✦). Visit the Ambrosia tab!`
+              : `Necesitas ${res.cost} ✦ Ambrosía (tienes ${res.have} ✦). ¡Visita la pestaña Ambrosía!`,
+            true
+          );
+          return;
+        }
+        save.equipSkin(sk.godId, sk.id);
+        this.game.sound.playVictory();
+        this.game.refreshActivePlayerCosmetics(sk.godId);
+        this.screens.showStoreToast(
+          en ? `🎨 Unlocked & equipped ${locText(sk, 'name')}!` : `🎨 ¡Desbloqueado y equipado: ${locText(sk, 'name')}!`,
+          false
+        );
+        this.screens.renderStoreModal();
+        this.screens.renderLobby();
+      });
+
+      card.querySelector('.skin-buy-money-btn')?.addEventListener('click', async () => {
+        if (!directProd) return;
+        await this.game.purchaseStoreProduct(directProd.id);
+        this.game.refreshActivePlayerCosmetics(sk.godId);
+        this.screens.renderStoreModal();
+      });
+
+      gridEl.appendChild(card);
+    }
+  }
+
+  renderStoreFragmentsTab(gridEl) {
+    const en = isEnglish();
+    const save = this.game.save;
+    const store = this.game.store;
+    const online = this.game.platform.isOnline();
+    const bpOwned = Boolean(save.getBattlePassState()?.premium);
+    const bpProd = store.getProductById(STORE_BATTLE_PASS_PRODUCT.id) || STORE_BATTLE_PASS_PRODUCT;
+
+    gridEl.className = 'store-products-grid tab-fragments';
+    gridEl.innerHTML = '';
+
+    // 1) Featured Direct Battle Pass Banner ($4.49 USD — cheaper than buying 200 ✦ at $4.99!)
+    const bpBanner = document.createElement('div');
+    bpBanner.className = `store-product-card store-bp-direct-banner ${bpOwned ? 'owned' : ''}`;
+    const bpPortrait = getGodPortraitUrl('aurelius', { ascended: true, skinId: 'aurelius_eclipse_solar' });
+    bpBanner.innerHTML = `
+      <div class="bp-direct-art">
+        <img src="${bpPortrait}" alt="Aurelius Eclipse" />
+      </div>
+      <div class="bp-direct-copy">
+        <span class="store-ribbon ribbon-gold">${en ? '★ BEST DEAL · SAVE vs 200 ✦ PACK' : '★ MEJOR OFERTA · MÁS ECONÓMICO QUE 200 ✦'}</span>
+        <h3>${en ? 'Olympus Battle Pass · Season I' : 'Pase del Olimpo · Temporada I'}</h3>
+        <p>${en ? 'Direct unlock for less than the 200 ✦ pack! Recover 250 ✦ total + 25,000 ◈ + 2 Exclusive Aurelius Skins.' : '¡Desbloqueo directo más barato que comprar 200 ✦! Recupera 250 ✦ totales + 25,000 ◈ + 2 Skins Exclusivas de Aurelius.'}</p>
+      </div>
+      <div class="bp-direct-cta">
+        <button type="button" class="btn ${bpOwned ? 'store-owned-btn' : 'btn-bp-money'} store-buy-btn" ${bpOwned || !online ? 'disabled' : ''}>
+          ${bpOwned ? (en ? '✓ Pass Active' : '✓ Pase Activo') : `👑 ${bpProd.priceDisplay}`}
+        </button>
+        <button type="button" class="btn btn-ghost btn-pill-sm bp-direct-open-btn">${en ? 'View 30 Levels →' : 'Ver 30 Niveles →'}</button>
+      </div>
+    `;
+    bpBanner.querySelector('.store-buy-btn')?.addEventListener('click', async () => {
+      if (bpOwned) return;
+      await this.game.purchaseStoreProduct(bpProd.id);
+      this.screens.renderStoreModal();
+    });
+    bpBanner.querySelector('.bp-direct-open-btn')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.game.closeStoreOverlay();
+      this.game.openBattlePassOverlay('rewards');
+    });
+    gridEl.appendChild(bpBanner);
+
+    // 2) 4 Ambrosia Fragment Packs (60 / 200 / 450 / 1,000 ✦)
+    for (const rawPack of STORE_AMBROSIA_PACKS) {
+      const pack = store.getProductById(rawPack.id) || rawPack;
+      const amt = Number(pack.reward?.ambrosiaFragments || 0);
+      const isPopular = pack.id === 'aog_ambrosia_200';
+      const isBest = pack.id === 'aog_ambrosia_1000';
+      const card = document.createElement('div');
+      card.className = `store-product-card store-ambrosia-card ${isBest ? 'best-value' : isPopular ? 'popular' : ''}`;
+      const badgeHtml = pack.badge
+        ? `<span class="store-ribbon ${isBest ? 'ribbon-gold' : isPopular ? 'ribbon-crimson' : 'ribbon-purple'}">${pack.badge}</span>`
+        : `<span class="store-ess-tier-lbl">${en ? 'Standard' : 'Básico'}</span>`;
+      const gemCount = amt >= 1000 ? 5 : amt >= 450 ? 4 : amt >= 200 ? 3 : 2;
+      const gemSvg = `<div class="ambrosia-gem-cluster count-${gemCount}" aria-hidden="true">${'✦'.repeat(gemCount)}</div>`;
+
+      card.innerHTML = `
+        <div class="store-ess-head">${badgeHtml}</div>
+        <div class="store-ambrosia-vitrine">${gemSvg}</div>
+        <div class="store-ambrosia-amount">✦ ${amt.toLocaleString()}</div>
+        <h3 class="store-ess-name">${en ? `${amt.toLocaleString()} Ambrosia Fragments` : pack.name}</h3>
+        <button class="btn btn-bp-frag lobby-full-btn store-buy-btn" type="button" ${!online ? 'disabled' : ''}>
+          ${!online ? t('store.offlinePriceBtn', { price: pack.priceDisplay }) : pack.priceDisplay}
+        </button>
+      `;
+      card.querySelector('.store-buy-btn')?.addEventListener('click', () => {
+        this.game.purchaseStoreProduct(pack.id);
+      });
+      gridEl.appendChild(card);
+    }
+  }
+
+  /**
+   * Builds an upgraded visual God direct-unlock card using a real cached 3D portrait + 👁️ 3D button!
+   */
+  buildVisualGodStoreCard(rawProd, owned, online) {
+    const en = isEnglish();
+    const prod = locStoreProduct(rawProd);
+    const gData = GODS_DATA[rawProd.godId];
+    const gLoc = gData ? locGod(gData) : null;
+    const uCfg = GOD_UNLOCK_CONFIG[rawProd.godId] || { cost: 0 };
+    const hexColor = typeof gData?.color === 'number' ? `#${gData.color.toString(16).padStart(6, '0')}` : '#d99a26';
+    const portraitUrl = getGodPortraitUrl(rawProd.godId, { ascended: false, skinId: null });
+    const starter = getStarterWeapon(rawProd.godId, false);
+    const saveCostTxt =
+      uCfg.cost > 0
+        ? en
+          ? `Saves ${uCfg.cost.toLocaleString()} ◈`
+          : `Ahorra ${uCfg.cost.toLocaleString()} ◈`
+        : '';
+    const btnLabel = owned
+      ? en
+        ? '✓ Awakened'
+        : '✓ Despierto'
+      : !online
+      ? t('store.offlinePriceBtn', { price: prod.priceDisplay })
+      : prod.priceDisplay;
+
+    const godRoleTxt = gLoc?.title || gData?.title || gLoc?.role || gData?.role || '';
+    const abilityName = gLoc?.ability?.name || gData?.ability?.name || '';
+
+    const card = document.createElement('div');
+    card.dataset.productId = prod.id;
+    card.className = `store-product-card store-god-card visual-3d ${owned ? 'owned' : ''}`;
+    card.style.setProperty('--god-accent', hexColor);
+    card.innerHTML = `
+      <div class="store-god-portrait-box">
+        <img src="${portraitUrl}" class="store-god-portrait-img" alt="${gData?.name || prod.name}" />
+        <button type="button" class="skin-3d-mini-btn store-god-3d-btn" title="${en ? 'Inspect 3D Model' : 'Ver modelo 3D'}">👁️ 3D</button>
+      </div>
+      <div class="store-god-copy">
+        <div class="store-god-head-row">
+          <h3>${gData?.name || prod.name}</h3>
+          ${prod.badge ? `<span class="store-god-badge">${prod.badge}</span>` : ''}
+        </div>
+        ${godRoleTxt ? `<div class="store-god-role">${godRoleTxt}</div>` : ''}
+        <div class="store-god-kit-mini">
+          <span>⚔ ${starter?.name || ''}</span>
+          ${abilityName ? `<span>⚡ ${abilityName}</span>` : ''}
+        </div>
+        ${saveCostTxt ? `<div class="store-god-save">${saveCostTxt}</div>` : ''}
+      </div>
+      <button class="btn ${owned ? 'store-owned-btn' : 'btn-primary'} store-god-buy-btn store-buy-btn" type="button" ${owned || !online ? 'disabled' : ''}>
+        ${btnLabel}
+      </button>
+    `;
+
+    card.querySelector('.store-god-3d-btn')?.addEventListener('click', () => {
+      this.game.sound.playUiClick();
+      this.open3DPreviewModal({ godId: rawProd.godId, skinId: null, ascended: false });
+    });
+    const buyBtn = card.querySelector('.store-buy-btn');
+    if (!owned && buyBtn) {
+      buyBtn.addEventListener('click', () => {
+        this.game.purchaseStoreProduct(prod.id);
+      });
+    }
+    return card;
+  }
+
+  // ==================== INTERACTIVE 3D TURNTABLE MODAL ====================
+
+  open3DPreviewModal({ godId, skinId = null, ascended = false } = {}) {
+    if (!godId || !GODS_DATA[godId]) return;
+    const canvas = document.getElementById('preview-3d-canvas');
+    if (!this.previewViewer && canvas) {
+      this.previewViewer = new Model3DTurntableViewer(canvas);
+    }
+    this.previewContext = { godId, skinId, ascended: Boolean(ascended) };
+    this.modal3D?.classList.remove('hidden');
+    this._render3DPreviewState();
+  }
+
+  close3DPreviewModal() {
+    this.previewViewer?.stop();
+    this.modal3D?.classList.add('hidden');
+  }
+
+  _set3DPreviewPhase(ascended) {
+    if (!this.previewContext) return;
+    this.previewContext.ascended = Boolean(ascended);
+    this._render3DPreviewState();
+  }
+
+  _render3DPreviewState() {
+    const ctx = this.previewContext;
+    if (!ctx) return;
+    const en = isEnglish();
+    const gData = GODS_DATA[ctx.godId];
+    const gLoc = locGod(gData);
+    const sk = ctx.skinId ? getSkinById(ctx.skinId) : null;
+
+    const eye = document.getElementById('preview-3d-eyebrow');
+    const title = document.getElementById('preview-3d-title');
+    const sub = document.getElementById('preview-3d-subtitle');
+    const meta = document.getElementById('preview-3d-meta');
+    const acts = document.getElementById('preview-3d-actions');
+
+    if (eye) {
+      eye.textContent = sk
+        ? en
+          ? '🌑 SEASON I ASPECT · 3D VIEWER'
+          : '🌑 ASPECTO TEMPORADA I · VISTA 3D'
+        : en
+        ? '⚡ PANTHEON GOD · 3D VIEWER'
+        : '⚡ DIOS DEL PANTEÓN · VISTA 3D';
+    }
+    if (title) title.textContent = sk ? locText(sk, 'name') : gData.name;
+    if (sub) sub.textContent = sk ? `${gData.name} · ${locText(sk, 'subtitle')}` : gLoc?.title || gData.role || '';
+
+    document.getElementById('btn-preview-3d-base')?.classList.toggle('active', !ctx.ascended);
+    document.getElementById('btn-preview-3d-asc')?.classList.toggle('active', ctx.ascended);
+
+    if (meta) {
+      if (sk) {
+        meta.innerHTML = `
+          <div class="p3d-chip">⚔ ${en ? 'Weapon Skin Included' : 'Incluye Aspecto de Arma'}</div>
+          <div class="p3d-chip">✨ ${locText(sk, 'vfxNote')}</div>
+        `;
+      } else {
+        const w = getStarterWeapon(ctx.godId, ctx.ascended);
+        meta.innerHTML = `
+          <div class="p3d-chip">⚔ ${w?.name || ''}</div>
+          <div class="p3d-chip">⚡ ${gLoc?.ability?.name || gData.ability?.name || ''}</div>
+        `;
+      }
+    }
+
+    if (acts) {
+      acts.innerHTML = '';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn btn-ghost btn-sm';
+      closeBtn.textContent = en ? 'Close' : 'Cerrar';
+      closeBtn.addEventListener('click', () => {
+        this.game.sound.playUiClick();
+        this.close3DPreviewModal();
+      });
+      acts.appendChild(closeBtn);
+    }
+
+    // Launch live 3D turntable render on next paint so canvas rect is measured cleanly
+    requestAnimationFrame(() => {
+      if (!this.modal3D?.classList.contains('hidden')) {
+        this.previewViewer?.showGod(ctx.godId, {
+          ascended: ctx.ascended,
+          skinId: ctx.skinId,
+        });
+      }
+    });
+  }
+
+  // ==================== ACCOUNT SEASON EMBLEMS ====================
+
+  renderAccountEmblems() {
+    const en = isEnglish();
+    const save = this.game.save;
+    const ambEl = document.getElementById('acc-stat-ambrosia');
+    if (ambEl) ambEl.textContent = `${save.getAmbrosiaFragments().toLocaleString()}`;
+
+    const eqDef = save.getEquippedEmblem();
+    const eqId = eqDef?.id || null;
+    const badge = document.getElementById('account-emblem-badge');
+    if (badge) {
+      if (eqDef) {
+        badge.textContent = `${eqDef.icon} ${locText(eqDef, 'name')}`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    const strip = document.getElementById('account-emblem-strip');
+    if (!strip) return;
+    const allEmblems = Object.values(EMBLEMS_DATA);
+    strip.innerHTML = `
+      <div class="emblem-strip-head">
+        <strong>🏅 ${en ? 'Season Emblems (Prestige Badges)' : 'Emblemas de Temporada (Insignias de Prestigio)'}</strong>
+        <small>${en ? 'Earned in Battle Pass · Shown in Passport & Victory' : 'Ganados en el Pase · Visibles en Pasaporte y Victoria'}</small>
+      </div>
+      <div class="emblem-cards-row"></div>
+    `;
+    const row = strip.querySelector('.emblem-cards-row');
+    for (const emb of allEmblems) {
+      const has = save.isEmblemUnlocked(emb.id);
+      const isEq = eqId === emb.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `emblem-chip-btn ${has ? 'owned' : 'locked'} ${isEq ? 'equipped' : ''}`;
+      chip.disabled = !has;
+      chip.innerHTML = `
+        <span class="emb-ico">${emb.icon}</span>
+        <span class="emb-copy">
+          <strong>${locText(emb, 'name')}</strong>
+          <small>${has ? (isEq ? (en ? '✓ Equipped' : '✓ Equipado') : en ? 'Tap to equip' : 'Toca para equipar') : en ? '🔒 Battle Pass Free Lv.25' : '🔒 Pase Gratis Niv. 25'}</small>
+        </span>
+      `;
+      if (has) {
+        chip.addEventListener('click', () => {
+          this.game.sound.playUiClick();
+          save.equipEmblem(isEq ? null : emb.id);
+          this.renderAccountEmblems();
+        });
+      }
+      row.appendChild(chip);
+    }
+  }
+}

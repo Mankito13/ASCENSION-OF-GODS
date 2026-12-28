@@ -19,6 +19,14 @@ import {
   PET_TREE_AWAKEN_COST,
 } from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
+import { SKINS_DATA, WEAPON_SKINS_DATA, EMBLEMS_DATA, SEASON_1_ID } from '../data/skins.js';
+import {
+  BATTLE_PASS_SEASON,
+  BATTLE_PASS_LEVELS,
+  BATTLE_PASS_MISSIONS,
+  getDayPeriodKey,
+  getWeekPeriodKey,
+} from '../data/battlePass.js';
 import { isEnglish, locUnlockTask } from '../i18n/i18n.js';
 import { nativePreferencesGet, nativePreferencesSet } from '../services/nativeBridge.js';
 
@@ -36,14 +44,41 @@ export const DEFAULT_TOUCH_LAYOUT = {
   },
 };
 
+const DEFAULT_BATTLE_PASS = {
+  seasonId: SEASON_1_ID,
+  premium: false,
+  level: 1,
+  xp: 0,
+  weeklyXp: 0,
+  weeklyKey: '',
+  dailyKey: '',
+  claimedFree: [],
+  claimedPaid: [],
+  dailyProgress: {},
+  weeklyProgress: {},
+  seasonProgress: {},
+  claimedDailyMissions: [],
+  claimedWeeklyMissions: [],
+  claimedSeasonMissions: [],
+};
+
 const DEFAULT_SAVE = {
   essence: 160, // Starter essence for early testing / Prayer Statue unlock
+  ambrosiaFragments: 0, // Premium currency ("Fragmentos de Ambrosía ✦")
   trialRunes: 0, // Rare Divine Trial Runes (unlock 1-run Lv.1 trial of any locked God)
   selectedGod: 'aurelius',
   selectedPet: null, // null | 'pyrophoenix' | 'aureowl' | 'chelonio' | 'cerberito' | 'bichito'
   difficulty: 'normal',
   runMode: RUN_MODES.CAMPAIGN,
   tormentLevel: 0,
+  unlockedSkins: {},
+  equippedSkins: {}, // godId -> skinId | null
+  equippedSkinPhase: {}, // godId -> 'auto' | 'base' | 'ascended'
+  unlockedWeaponSkins: {},
+  equippedWeaponSkins: {}, // weaponId -> weaponSkinId | null
+  unlockedEmblems: {},
+  equippedEmblem: null,
+  battlePass: { ...DEFAULT_BATTLE_PASS },
   settings: {
     sfxVolume: 0.8,
     musicVolume: 0.45,
@@ -212,8 +247,82 @@ export class SaveManager {
     }
 
     if (typeof parsed.essence === 'number') merged.essence = Math.max(0, Math.floor(parsed.essence));
+    if (typeof parsed.ambrosiaFragments === 'number') {
+      merged.ambrosiaFragments = Math.max(0, Math.floor(parsed.ambrosiaFragments));
+    }
     if (typeof parsed.trialRunes === 'number') {
       merged.trialRunes = Math.max(0, Math.floor(parsed.trialRunes));
+    }
+    if (parsed.unlockedSkins && typeof parsed.unlockedSkins === 'object') {
+      for (const [sId, val] of Object.entries(parsed.unlockedSkins)) {
+        if (val && SKINS_DATA[sId]) {
+          merged.unlockedSkins[sId] = true;
+          const wsId = SKINS_DATA[sId].weaponSkinId;
+          if (wsId) merged.unlockedWeaponSkins[wsId] = true;
+        }
+      }
+    }
+    if (parsed.unlockedWeaponSkins && typeof parsed.unlockedWeaponSkins === 'object') {
+      for (const [wsId, val] of Object.entries(parsed.unlockedWeaponSkins)) {
+        if (val && WEAPON_SKINS_DATA[wsId]) merged.unlockedWeaponSkins[wsId] = true;
+      }
+    }
+    if (parsed.equippedSkins && typeof parsed.equippedSkins === 'object') {
+      for (const [gId, sId] of Object.entries(parsed.equippedSkins)) {
+        if (sId && merged.unlockedSkins[sId] && SKINS_DATA[sId]?.godId === gId) {
+          merged.equippedSkins[gId] = sId;
+        }
+      }
+    }
+    if (parsed.equippedSkinPhase && typeof parsed.equippedSkinPhase === 'object') {
+      for (const [gId, ph] of Object.entries(parsed.equippedSkinPhase)) {
+        if (ph === 'base' || ph === 'ascended' || ph === 'auto') {
+          merged.equippedSkinPhase[gId] = ph;
+        }
+      }
+    }
+    if (parsed.equippedWeaponSkins && typeof parsed.equippedWeaponSkins === 'object') {
+      for (const [wId, wsId] of Object.entries(parsed.equippedWeaponSkins)) {
+        if (wsId && merged.unlockedWeaponSkins[wsId] && WEAPON_SKINS_DATA[wsId]?.weaponIds?.includes(wId)) {
+          merged.equippedWeaponSkins[wId] = wsId;
+        }
+      }
+    }
+    if (parsed.unlockedEmblems && typeof parsed.unlockedEmblems === 'object') {
+      for (const [eId, val] of Object.entries(parsed.unlockedEmblems)) {
+        if (val && EMBLEMS_DATA[eId]) merged.unlockedEmblems[eId] = true;
+      }
+    }
+    if (parsed.equippedEmblem && merged.unlockedEmblems[parsed.equippedEmblem]) {
+      merged.equippedEmblem = parsed.equippedEmblem;
+    }
+    if (parsed.battlePass && typeof parsed.battlePass === 'object') {
+      const bp = parsed.battlePass;
+      if (!bp.seasonId || bp.seasonId === SEASON_1_ID) {
+        merged.battlePass.seasonId = SEASON_1_ID;
+        merged.battlePass.premium = Boolean(bp.premium);
+        merged.battlePass.level = Math.max(1, Math.min(BATTLE_PASS_SEASON.maxLevel, Math.floor(Number(bp.level) || 1)));
+        merged.battlePass.xp = Math.max(0, Math.min(BATTLE_PASS_SEASON.xpPerLevel - 1, Math.floor(Number(bp.xp) || 0)));
+        merged.battlePass.weeklyXp = Math.max(0, Math.floor(Number(bp.weeklyXp) || 0));
+        merged.battlePass.weeklyKey = typeof bp.weeklyKey === 'string' ? bp.weeklyKey : '';
+        merged.battlePass.dailyKey = typeof bp.dailyKey === 'string' ? bp.dailyKey : '';
+        const uniqNums = (arr) =>
+          Array.from(
+            new Set(
+              (Array.isArray(arr) ? arr : [])
+                .map((n) => Math.floor(Number(n) || 0))
+                .filter((n) => n >= 1 && n <= BATTLE_PASS_SEASON.maxLevel)
+            )
+          );
+        merged.battlePass.claimedFree = uniqNums(bp.claimedFree);
+        merged.battlePass.claimedPaid = uniqNums(bp.claimedPaid);
+        merged.battlePass.dailyProgress = bp.dailyProgress && typeof bp.dailyProgress === 'object' ? { ...bp.dailyProgress } : {};
+        merged.battlePass.weeklyProgress = bp.weeklyProgress && typeof bp.weeklyProgress === 'object' ? { ...bp.weeklyProgress } : {};
+        merged.battlePass.seasonProgress = bp.seasonProgress && typeof bp.seasonProgress === 'object' ? { ...bp.seasonProgress } : {};
+        merged.battlePass.claimedDailyMissions = Array.isArray(bp.claimedDailyMissions) ? [...new Set(bp.claimedDailyMissions)] : [];
+        merged.battlePass.claimedWeeklyMissions = Array.isArray(bp.claimedWeeklyMissions) ? [...new Set(bp.claimedWeeklyMissions)] : [];
+        merged.battlePass.claimedSeasonMissions = Array.isArray(bp.claimedSeasonMissions) ? [...new Set(bp.claimedSeasonMissions)] : [];
+      }
     }
     if (parsed.selectedGod && merged.gods[parsed.selectedGod]) merged.selectedGod = parsed.selectedGod;
     if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') merged.difficulty = parsed.difficulty;
@@ -1450,6 +1559,358 @@ export class SaveManager {
       unlocked,
       discovered,
     };
+  }
+
+  // ==================== AMBROSIA FRAGMENTS (PREMIUM CURRENCY ✦) ====================
+  getAmbrosiaFragments() {
+    return Math.max(0, Math.floor(Number(this.data.ambrosiaFragments) || 0));
+  }
+
+  addAmbrosiaFragments(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (n <= 0) return this.getAmbrosiaFragments();
+    this.data.ambrosiaFragments = this.getAmbrosiaFragments() + n;
+    this.save();
+    return this.data.ambrosiaFragments;
+  }
+
+  spendAmbrosiaFragments(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (n <= 0) return true;
+    if (this.getAmbrosiaFragments() < n) return false;
+    this.data.ambrosiaFragments = this.getAmbrosiaFragments() - n;
+    this.save();
+    return true;
+  }
+
+  // ==================== DIVINE SKINS, PHASE SELECTOR & WEAPON SKINS ====================
+  isSkinUnlocked(skinId) {
+    return Boolean(skinId && this.data.unlockedSkins?.[skinId]);
+  }
+
+  unlockSkin(skinId, { autoEquipWeapon = true } = {}) {
+    const def = SKINS_DATA[skinId];
+    if (!def) return false;
+    if (!this.data.unlockedSkins) this.data.unlockedSkins = {};
+    if (!this.data.unlockedWeaponSkins) this.data.unlockedWeaponSkins = {};
+    if (!this.data.equippedWeaponSkins) this.data.equippedWeaponSkins = {};
+    const newlyUnlocked = !this.data.unlockedSkins[skinId];
+    this.data.unlockedSkins[skinId] = true;
+    if (def.weaponSkinId) {
+      this.data.unlockedWeaponSkins[def.weaponSkinId] = true;
+      if (autoEquipWeapon && newlyUnlocked) {
+        for (const wId of def.weaponIds || []) {
+          if (!this.data.equippedWeaponSkins[wId]) {
+            this.data.equippedWeaponSkins[wId] = def.weaponSkinId;
+          }
+        }
+      }
+    }
+    this.save();
+    return newlyUnlocked;
+  }
+
+  getEquippedSkinId(godId) {
+    const sId = this.data.equippedSkins?.[godId] || null;
+    return sId && this.isSkinUnlocked(sId) ? sId : null;
+  }
+
+  equipSkin(godId, skinId = null) {
+    if (!this.data.equippedSkins) this.data.equippedSkins = {};
+    if (!skinId) {
+      delete this.data.equippedSkins[godId];
+      this.save();
+      return true;
+    }
+    const def = SKINS_DATA[skinId];
+    if (!def || def.godId !== godId || !this.isSkinUnlocked(skinId)) return false;
+    this.data.equippedSkins[godId] = skinId;
+    this.save();
+    return true;
+  }
+
+  getEquippedSkinPhase(godId) {
+    const raw = this.data.equippedSkinPhase?.[godId];
+    if (raw === 'base' || raw === 'ascended') return raw;
+    return 'auto';
+  }
+
+  setEquippedSkinPhase(godId, phase = 'auto') {
+    if (!this.data.equippedSkinPhase) this.data.equippedSkinPhase = {};
+    const prog = this.getGodProgress(godId);
+    if (phase === 'ascended' && !prog?.ascended) return false;
+    if (phase !== 'base' && phase !== 'ascended' && phase !== 'auto') return false;
+    this.data.equippedSkinPhase[godId] = phase;
+    this.save();
+    return true;
+  }
+
+  /**
+   * Resolves whether a God should render in Ascended visual form (only possible if God is Ascended;
+   * players who have Ascended a God may freely choose Base or Ascended visual phase!).
+   */
+  getEffectiveVisualAscended(godId) {
+    const prog = this.getGodProgress(godId);
+    if (!prog?.ascended) return false;
+    const pref = this.getEquippedSkinPhase(godId);
+    if (pref === 'base') return false;
+    return true;
+  }
+
+  isWeaponSkinUnlocked(weaponSkinId) {
+    return Boolean(weaponSkinId && this.data.unlockedWeaponSkins?.[weaponSkinId]);
+  }
+
+  getEquippedWeaponSkinId(weaponId) {
+    const wsId = this.data.equippedWeaponSkins?.[weaponId] || null;
+    return wsId && this.isWeaponSkinUnlocked(wsId) ? wsId : null;
+  }
+
+  equipWeaponSkin(weaponId, weaponSkinId = null) {
+    if (!this.data.equippedWeaponSkins) this.data.equippedWeaponSkins = {};
+    if (!weaponSkinId) {
+      delete this.data.equippedWeaponSkins[weaponId];
+      this.save();
+      return true;
+    }
+    const ws = WEAPON_SKINS_DATA[weaponSkinId];
+    if (!ws || !ws.weaponIds.includes(weaponId) || !this.isWeaponSkinUnlocked(weaponSkinId)) return false;
+    this.data.equippedWeaponSkins[weaponId] = weaponSkinId;
+    this.save();
+    return true;
+  }
+
+  // ==================== SEASON EMBLEMS ====================
+  isEmblemUnlocked(emblemId) {
+    return Boolean(emblemId && this.data.unlockedEmblems?.[emblemId]);
+  }
+
+  unlockEmblem(emblemId, { autoEquip = true } = {}) {
+    if (!EMBLEMS_DATA[emblemId]) return false;
+    if (!this.data.unlockedEmblems) this.data.unlockedEmblems = {};
+    const fresh = !this.data.unlockedEmblems[emblemId];
+    this.data.unlockedEmblems[emblemId] = true;
+    if (autoEquip && !this.data.equippedEmblem) {
+      this.data.equippedEmblem = emblemId;
+    }
+    this.save();
+    return fresh;
+  }
+
+  getEquippedEmblem() {
+    const id = this.data.equippedEmblem;
+    return id && this.isEmblemUnlocked(id) ? EMBLEMS_DATA[id] || null : null;
+  }
+
+  equipEmblem(emblemId = null) {
+    if (!emblemId) {
+      this.data.equippedEmblem = null;
+      this.save();
+      return true;
+    }
+    if (!this.isEmblemUnlocked(emblemId)) return false;
+    this.data.equippedEmblem = emblemId;
+    this.save();
+    return true;
+  }
+
+  // ==================== BATTLE PASS (SEASON I: ECLIPSE DEL OLIMPO) ====================
+  ensureBattlePassPeriods() {
+    if (!this.data.battlePass) this.data.battlePass = deepClone(DEFAULT_BATTLE_PASS);
+    const bp = this.data.battlePass;
+    const dayKey = getDayPeriodKey();
+    const weekKey = getWeekPeriodKey();
+    let changed = false;
+    if (bp.dailyKey !== dayKey) {
+      bp.dailyKey = dayKey;
+      bp.dailyProgress = {};
+      bp.claimedDailyMissions = [];
+      changed = true;
+    }
+    if (bp.weeklyKey !== weekKey) {
+      bp.weeklyKey = weekKey;
+      bp.weeklyXp = 0;
+      bp.weeklyProgress = {};
+      bp.claimedWeeklyMissions = [];
+      changed = true;
+    }
+    if (changed) this.save({ skipBump: true, silent: true });
+    return bp;
+  }
+
+  getBattlePassState() {
+    return this.ensureBattlePassPeriods();
+  }
+
+  unlockBattlePassPremium() {
+    const bp = this.ensureBattlePassPeriods();
+    const wasPremium = Boolean(bp.premium);
+    bp.premium = true;
+    // Automatically ensure Level 1 skin is claimable (or granted on first claim); save immediately
+    this.save();
+    return !wasPremium;
+  }
+
+  addBattlePassXp(amount, { respectWeeklyCap = true } = {}) {
+    const bp = this.ensureBattlePassPeriods();
+    let gain = Math.max(0, Math.floor(Number(amount) || 0));
+    if (gain <= 0 || bp.level >= BATTLE_PASS_SEASON.maxLevel) {
+      return { addedXp: 0, levelsGained: 0, level: bp.level, xp: bp.xp };
+    }
+    if (respectWeeklyCap) {
+      const rem = Math.max(0, BATTLE_PASS_SEASON.weeklyXpCap - (bp.weeklyXp || 0));
+      gain = Math.min(gain, rem);
+    }
+    if (gain <= 0) return { addedXp: 0, levelsGained: 0, level: bp.level, xp: bp.xp, capped: true };
+
+    if (respectWeeklyCap) bp.weeklyXp = (bp.weeklyXp || 0) + gain;
+    let totalXp = (bp.xp || 0) + gain;
+    let levelsGained = 0;
+    while (totalXp >= BATTLE_PASS_SEASON.xpPerLevel && bp.level < BATTLE_PASS_SEASON.maxLevel) {
+      totalXp -= BATTLE_PASS_SEASON.xpPerLevel;
+      bp.level += 1;
+      levelsGained += 1;
+    }
+    if (bp.level >= BATTLE_PASS_SEASON.maxLevel) totalXp = 0;
+    bp.xp = totalXp;
+    this.save();
+    return { addedXp: gain, levelsGained, level: bp.level, xp: bp.xp };
+  }
+
+  buyBattlePassLevel() {
+    const bp = this.ensureBattlePassPeriods();
+    if (bp.level >= BATTLE_PASS_SEASON.maxLevel) return { ok: false, reason: 'max_level' };
+    if (!this.spendAmbrosiaFragments(BATTLE_PASS_SEASON.buyLevelCostFragments)) {
+      return { ok: false, reason: 'insufficient_fragments' };
+    }
+    bp.level = Math.min(BATTLE_PASS_SEASON.maxLevel, bp.level + 1);
+    if (bp.level >= BATTLE_PASS_SEASON.maxLevel) bp.xp = 0;
+    this.save();
+    return { ok: true, level: bp.level };
+  }
+
+  recordBattlePassProgress(metric, delta = 1, { mode = 'add' } = {}) {
+    if (!metric || delta <= 0) return;
+    const bp = this.ensureBattlePassPeriods();
+    const apply = (bucket) => {
+      if (mode === 'max') {
+        bucket[metric] = Math.max(Number(bucket[metric]) || 0, delta);
+      } else {
+        bucket[metric] = (Number(bucket[metric]) || 0) + delta;
+      }
+    };
+    apply(bp.dailyProgress);
+    apply(bp.weeklyProgress);
+    apply(bp.seasonProgress);
+    this.save({ skipBump: true });
+  }
+
+  getBattlePassMissionProgress(mission) {
+    const bp = this.ensureBattlePassPeriods();
+    const bucket =
+      mission.period === 'daily'
+        ? bp.dailyProgress
+        : mission.period === 'weekly'
+        ? bp.weeklyProgress
+        : bp.seasonProgress;
+    const claimedList =
+      mission.period === 'daily'
+        ? bp.claimedDailyMissions
+        : mission.period === 'weekly'
+        ? bp.claimedWeeklyMissions
+        : bp.claimedSeasonMissions;
+    let current = Number(bucket?.[mission.metric]) || 0;
+    if (mission.metric === 'bestTowerFloor') {
+      current = Math.max(current, Number(this.data.stats?.bestTowerFloor) || 0);
+    }
+    const claimed = claimedList.includes(mission.id);
+    const completed = current >= mission.target;
+    return { current: Math.min(mission.target, current), target: mission.target, completed, claimed };
+  }
+
+  claimBattlePassMission(missionId) {
+    const mission = BATTLE_PASS_MISSIONS.find((m) => m.id === missionId);
+    if (!mission) return { ok: false, reason: 'not_found' };
+    const st = this.getBattlePassMissionProgress(mission);
+    if (!st.completed || st.claimed) return { ok: false, reason: 'not_claimable' };
+    const bp = this.ensureBattlePassPeriods();
+    const listKey =
+      mission.period === 'daily'
+        ? 'claimedDailyMissions'
+        : mission.period === 'weekly'
+        ? 'claimedWeeklyMissions'
+        : 'claimedSeasonMissions';
+    bp[listKey].push(mission.id);
+    // Season missions bypass weekly XP soft-cap so players never lose milestone XP
+    const res = this.addBattlePassXp(mission.xp, { respectWeeklyCap: mission.period !== 'season' });
+    this.save();
+    return { ok: true, mission, ...res };
+  }
+
+  _grantBattlePassRewardItem(rew) {
+    if (!rew) return null;
+    if (rew.type === 'fragments') {
+      this.addAmbrosiaFragments(rew.amount || 0);
+    } else if (rew.type === 'essence') {
+      this.addEssence(rew.amount || 0);
+    } else if (rew.type === 'trialRunes') {
+      this.addTrialRunes(rew.amount || 0);
+    } else if (rew.type === 'skin' && rew.skinId) {
+      this.unlockSkin(rew.skinId);
+    } else if (rew.type === 'emblem' && rew.emblemId) {
+      this.unlockEmblem(rew.emblemId);
+    }
+    return rew;
+  }
+
+  claimBattlePassReward(level, track = 'free') {
+    const bp = this.ensureBattlePassPeriods();
+    const row = BATTLE_PASS_LEVELS.find((r) => r.level === level);
+    if (!row) return { ok: false, reason: 'not_found' };
+    if (level > bp.level) return { ok: false, reason: 'locked_level' };
+    if (track === 'paid' && !bp.premium) return { ok: false, reason: 'requires_premium' };
+    const claimedArr = track === 'paid' ? bp.claimedPaid : bp.claimedFree;
+    if (claimedArr.includes(level)) return { ok: false, reason: 'already_claimed' };
+    claimedArr.push(level);
+    const reward = track === 'paid' ? row.paid : row.free;
+    this._grantBattlePassRewardItem(reward);
+    this.save();
+    return { ok: true, level, track, reward };
+  }
+
+  claimAllBattlePassRewards() {
+    const bp = this.ensureBattlePassPeriods();
+    const claimed = [];
+    for (const row of BATTLE_PASS_LEVELS) {
+      if (row.level > bp.level) break;
+      if (!bp.claimedFree.includes(row.level)) {
+        bp.claimedFree.push(row.level);
+        this._grantBattlePassRewardItem(row.free);
+        claimed.push({ level: row.level, track: 'free', reward: row.free });
+      }
+      if (bp.premium && !bp.claimedPaid.includes(row.level)) {
+        bp.claimedPaid.push(row.level);
+        this._grantBattlePassRewardItem(row.paid);
+        claimed.push({ level: row.level, track: 'paid', reward: row.paid });
+      }
+    }
+    if (claimed.length > 0) this.save();
+    return claimed;
+  }
+
+  getBattlePassBadgeCount() {
+    const bp = this.ensureBattlePassPeriods();
+    let count = 0;
+    for (const row of BATTLE_PASS_LEVELS) {
+      if (row.level > bp.level) break;
+      if (!bp.claimedFree.includes(row.level)) count++;
+      if (bp.premium && !bp.claimedPaid.includes(row.level)) count++;
+    }
+    for (const m of BATTLE_PASS_MISSIONS) {
+      const st = this.getBattlePassMissionProgress(m);
+      if (st.completed && !st.claimed) count++;
+    }
+    return count;
   }
 }
 

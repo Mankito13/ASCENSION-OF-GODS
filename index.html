@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#132a30" />
   <title>ASCENSION OF GODS — Incursión Divina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23183238' stroke='%23122129' stroke-width='3'/%3E%3Cpolygon points='16,4 25,16 16,28 7,16' fill='%2363e6be' stroke='%23122129' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=20261227b" />
-  <link rel="stylesheet" href="./styles/olympus-ui.css?v=20261227b" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261228a" />
+  <link rel="stylesheet" href="./styles/olympus-ui.css?v=20261228a" />
   <script type="importmap">
     {
       "imports": {
@@ -293,6 +293,10 @@
         </div>
 
         <div class="lobby-top-right">
+          <button id="btn-lobby-bp" class="btn btn-bp-nav btn-lobby-mini" title="Pase de Batalla · Temporada I: Eclipse del Olimpo">
+            <span class="lobby-btn-icon">🏆</span><span class="lobby-btn-label" data-i18n="bp.navBtn">Pase</span>
+            <span id="lobby-bp-badge" class="notif-dot hidden"></span>
+          </button>
           <button id="btn-lobby-store" class="btn btn-store-nav btn-lobby-mini" title="Tienda del Panteón, Cofre Diario y Buzón">
             <span class="lobby-btn-icon">🛒</span><span class="lobby-btn-label" data-i18n="title.store">🛒 Tienda</span>
             <span id="lobby-store-badge" class="notif-dot hidden"></span>
@@ -301,6 +305,10 @@
             <span id="lobby-sync-dot" class="sync-dot"></span>
             <span id="lobby-account-label" class="lobby-btn-label">👤 Cuenta</span>
           </button>
+          <div id="lobby-ambrosia-pill" class="ambrosia-pill" title="Fragmentos de Ambrosía (Moneda Premium)">
+            <span class="ambrosia-icon">✦</span>
+            <span id="lobby-ambrosia">0</span>
+          </div>
           <div class="essence-pill" title="Esencia Divina disponible">
             <span class="essence-icon">◈</span>
             <span id="lobby-essence">0</span>
@@ -347,7 +355,7 @@
         </div>
       </aside>
 
-      <!-- Left Olympian Stele God Sheet (Tabbed: Atributos / Habilidades / Crónica — Zero wall of text!) -->
+      <!-- Left Olympian Stele God Sheet (Tabbed: Atributos / Habilidades / Aspectos / Crónica) -->
       <aside id="lobby-god-panel" class="lobby-god-panel ol-stele-surface hidden">
         <div class="ol-meander-strip" aria-hidden="true"></div>
 
@@ -376,10 +384,11 @@
           </div>
         </div>
 
-        <!-- 3-Tab Olympian Stele Switcher (Hidden when God is locked) -->
+        <!-- 4-Tab Olympian Stele Switcher (Hidden when God is locked) -->
         <div id="lobby-stele-tabs" class="lobby-stele-tabs" role="tablist">
           <button type="button" class="stele-tab-btn active" data-stele-tab="stats" data-i18n="lobby.tabStats">📊 Atributos</button>
           <button type="button" class="stele-tab-btn" data-stele-tab="skills" data-i18n="lobby.tabSkills">⚔ Habilidades</button>
+          <button type="button" class="stele-tab-btn" data-stele-tab="skins" data-i18n="lobby.tabSkins">🎨 Aspectos</button>
           <button type="button" class="stele-tab-btn" data-stele-tab="lore" data-i18n="lobby.tabLore">📜 Crónica</button>
         </div>
 
@@ -429,7 +438,13 @@
             </div>
           </div>
 
-          <!-- TAB 3: CHRONICLE / LORE -->
+          <!-- TAB 3: SKINS & ASCENDED VISUAL PHASE SELECTOR -->
+          <div id="lobby-tab-skins" class="stele-tab-pane hidden">
+            <div id="lobby-skin-phase-bar" class="skin-phase-bar"></div>
+            <div id="lobby-skins-list" class="stele-skins-grid"></div>
+          </div>
+
+          <!-- TAB 4: CHRONICLE / LORE -->
           <div id="lobby-tab-lore" class="stele-tab-pane hidden">
             <p id="lobby-god-quote" class="lobby-god-quote">«Todo mito comienza con un primer paso. ¡Vamos!»</p>
             <div id="lobby-god-lore-box" class="lobby-god-lore-box hidden">
@@ -1353,6 +1368,7 @@
             <div id="codex-detail-stats" class="codex-detail-stats"></div>
             <div id="codex-detail-special" class="codex-detail-special"></div>
             <div id="codex-detail-milestones" class="codex-detail-milestones"></div>
+            <div id="codex-detail-skins" class="codex-detail-skins hidden"></div>
 
             <div class="codex-detail-actions">
               <button id="btn-codex-detail-back" class="btn btn-secondary" data-i18n="modals.codexBack">← Volver al Catálogo</button>
@@ -1373,6 +1389,10 @@
           </div>
           <div class="store-header-right">
             <span id="store-conn-pill" class="conn-pill online" data-i18n="common.online">🟢 En línea</span>
+            <div class="ambrosia-pill compact" title="Fragmentos de Ambrosía disponibles">
+              <span class="ambrosia-icon">✦</span>
+              <span id="store-ambrosia-val">0</span>
+            </div>
             <div class="essence-pill compact" title="Esencia Divina disponible">
               <span class="essence-icon">◈</span>
               <span id="store-essence-val">0</span>
@@ -1422,12 +1442,14 @@
           </button>
         </div>
 
-        <!-- 4 Store Category Tabs -->
+        <!-- 6 Store Category Tabs (Featured / Skins / Fragments / Essence / Gods / Inbox) -->
         <div class="store-tabs" role="tablist">
           <span class="gp-pill gp-bumper pad-only">LB</span>
           <button class="store-tab-btn active" data-store-tab="featured" role="tab" type="button" data-i18n="store.tabFeatured">⭐ Destacados</button>
-          <button class="store-tab-btn" data-store-tab="essence" role="tab" type="button" data-i18n="store.tabEssence">💎 Esencia</button>
+          <button class="store-tab-btn" data-store-tab="skins" role="tab" type="button" data-i18n="store.tabSkins">🎨 Aspectos</button>
+          <button class="store-tab-btn" data-store-tab="fragments" role="tab" type="button" data-i18n="store.tabFragments">✦ Ambrosía</button>
           <button class="store-tab-btn" data-store-tab="gods" role="tab" type="button" data-i18n="store.tabGods">⚡ Dioses</button>
+          <button class="store-tab-btn" data-store-tab="essence" role="tab" type="button" data-i18n="store.tabEssence">💎 Esencia</button>
           <button class="store-tab-btn" data-store-tab="inbox" role="tab" type="button">
             <span data-i18n="store.tabInbox">📬 Buzón &amp; Códigos</span>
             <span id="store-inbox-tab-badge" class="store-tab-count hidden">0</span>
@@ -1463,6 +1485,148 @@
       </div>
     </div>
 
+    <!-- SEASON I BATTLE PASS MODAL ("PASE DEL OLIMPO · ECLIPSE DEL OLIMPO" — GENSHIN-STYLE DUAL TRACK) -->
+    <div id="modal-battle-pass" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal bp-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+
+        <!-- Top Olympus Header Bar -->
+        <div class="bp-top-bar">
+          <div class="bp-title-cluster">
+            <span class="bp-season-eyebrow" id="bp-season-eyebrow">TEMPORADA I · ECLIPSE DEL OLIMPO</span>
+            <h2 id="bp-modal-title">PASE DEL OLIMPO</h2>
+          </div>
+
+          <!-- Center Icon Tabs (Rewards / Missions / Showcase) -->
+          <div class="bp-nav-tabs" role="tablist">
+            <button type="button" class="bp-tab-btn active" data-bp-tab="rewards" role="tab">🎁 <span data-i18n="bp.tabRewards">Recompensas</span></button>
+            <button type="button" class="bp-tab-btn" data-bp-tab="missions" role="tab">📜 <span data-i18n="bp.tabMissions">Misiones</span><span id="bp-missions-badge" class="store-tab-count hidden">0</span></button>
+            <button type="button" class="bp-tab-btn" data-bp-tab="showcase" role="tab">👑 <span data-i18n="bp.tabShowcase">Vitrina T1</span></button>
+          </div>
+
+          <div class="bp-top-right">
+            <div class="ambrosia-pill compact" title="Fragmentos de Ambrosía disponibles">
+              <span class="ambrosia-icon">✦</span>
+              <span id="bp-ambrosia-val">0</span>
+            </div>
+            <button id="btn-bp-rules" class="btn btn-square btn-xs" type="button" title="Reglas del Pase y Ambrosía">?</button>
+            <button id="btn-bp-close" class="codex-close-btn" type="button" aria-label="Cerrar Pase de Batalla">✕</button>
+          </div>
+        </div>
+
+        <div id="bp-toast" class="store-toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- Level & EXP Progress Bar Strip -->
+        <div class="bp-progress-strip">
+          <div class="bp-level-crest">
+            <span class="bp-lvl-lbl">NV</span>
+            <strong id="bp-level-val">1</strong>
+          </div>
+          <div class="bp-xp-col">
+            <div class="bp-xp-meta">
+              <span id="bp-xp-text">0 / 1,000 EXP</span>
+              <span id="bp-weekly-cap-text" class="bp-weekly-cap">Tope semanal: 0 / 10,000</span>
+              <span id="bp-tier-status-pill" class="bp-status-pill free">Senda del Mortal</span>
+            </div>
+            <div class="bp-xp-bar-track">
+              <div id="bp-xp-bar-fill" class="bp-xp-bar-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <button id="btn-bp-buy-level" class="btn btn-ghost btn-sm bp-buy-lv-btn" type="button">⬆ +1 Nivel (20 ✦)</button>
+        </div>
+
+        <!-- TAB 1: 30-LEVEL DUAL-TRACK REWARDS + PINNED NIV.30 -->
+        <div id="bp-pane-rewards" class="bp-pane">
+          <div class="bp-tracks-shell">
+            <!-- Left Fixed Track Headers -->
+            <div class="bp-track-labels">
+              <div class="bp-label-spacer">NIVEL</div>
+              <div class="bp-lane-head free">
+                <span class="bp-lane-ico">🏛</span>
+                <strong data-i18n="bp.freeLane">Senda del Mortal</strong>
+                <small>Gratis · 30 ✦ + 10k ◈</small>
+              </div>
+              <div class="bp-lane-head paid">
+                <span class="bp-lane-ico">👑</span>
+                <strong data-i18n="bp.paidLane">Pase del Olimpo</strong>
+                <small id="bp-paid-lane-sub">250 ✦ Total + 2 Skins</small>
+              </div>
+            </div>
+
+            <!-- Scrollable 1..29 Columns -->
+            <div id="bp-levels-scroll" class="bp-levels-scroll"></div>
+
+            <!-- Pinned Grand Finale Column ★ NIV. 30 -->
+            <div id="bp-pinned-30" class="bp-pinned-30"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MISSIONS (DAILY / WEEKLY / SEASON) -->
+        <div id="bp-pane-missions" class="bp-pane hidden">
+          <div id="bp-missions-container" class="bp-missions-container"></div>
+        </div>
+
+        <!-- TAB 3: SEASON I SHOWCASE (AURELIUS ECLIPSE SOLAR + CRIMSON PRESTIGE 3D + LORE) -->
+        <div id="bp-pane-showcase" class="bp-pane hidden">
+          <div id="bp-showcase-container" class="bp-showcase-container"></div>
+        </div>
+
+        <!-- Footer CTA Strip -->
+        <div class="bp-footer-bar">
+          <div class="bp-footer-left">
+            <span id="bp-countdown-text" class="bp-countdown">⏳ Temporada I · 58 días restantes</span>
+          </div>
+          <div class="bp-footer-actions">
+            <button id="btn-bp-claim-all" class="btn btn-primary btn-sm" type="button">🎁 Reclamar Todo</button>
+            <button id="btn-bp-unlock-money" class="btn btn-bp-money btn-sm" type="button">👑 Pase Directo · $4.49</button>
+            <button id="btn-bp-unlock-fragments" class="btn btn-bp-frag btn-sm" type="button">✦ Desbloquear (200 ✦)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATTLE PASS RULES & AMBROSIA INFO DIALOG -->
+    <div id="modal-bp-rules" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal bp-rules-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="store-header">
+          <div class="store-title-group">
+            <span class="chest-eyebrow">📜 REGLAMENTO DE TEMPORADA</span>
+            <h2 id="bp-rules-title">PASE DEL OLIMPO · ECLIPSE T1</h2>
+          </div>
+          <button id="btn-bp-rules-close" class="codex-close-btn" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="bp-rules-body" class="bp-rules-body"></div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 3D TURNTABLE PREVIEW MODAL (GODS & SKINS BASE / ASCENDED) -->
+    <div id="modal-3d-preview" class="modal-backdrop hidden">
+      <div class="modal-card lobby-modal preview-3d-modal ol-stele-surface">
+        <div class="ol-meander-strip" aria-hidden="true"></div>
+        <div class="preview-3d-head">
+          <div>
+            <span id="preview-3d-eyebrow" class="chest-eyebrow">VISTA 3D INTERACTIVA</span>
+            <h2 id="preview-3d-title">AURELIUS</h2>
+            <p id="preview-3d-subtitle" class="preview-3d-sub"></p>
+          </div>
+          <button id="btn-preview-3d-close" class="codex-close-btn" type="button" aria-label="Cerrar Vista 3D">✕</button>
+        </div>
+
+        <div class="preview-3d-stage">
+          <canvas id="preview-3d-canvas" class="preview-3d-canvas"></canvas>
+          <span class="preview-3d-drag-hint" data-i18n="preview3d.dragHint">↔ Arrastra para rotar 360°</span>
+          <div class="preview-3d-phase-pills">
+            <button id="btn-preview-3d-base" class="phase-toggle-btn active" type="button">⚡ Fase Base</button>
+            <button id="btn-preview-3d-asc" class="phase-toggle-btn" type="button">👑 Fase Ascendida</button>
+          </div>
+        </div>
+
+        <div id="preview-3d-meta" class="preview-3d-meta"></div>
+        <div id="preview-3d-actions" class="preview-3d-actions"></div>
+      </div>
+    </div>
+
     <!-- PHASE 2 MODAL 2: ACCOUNT, SUPABASE CLOUD SYNC & OFFLINE BACKUP (PROPUESTA A · 3-TAB PASAPORTE DEL OLIMPO) -->
     <div id="modal-account" class="modal-backdrop hidden">
       <div class="modal-card lobby-modal account-modal ol-stele-surface">
@@ -1494,11 +1658,12 @@
           <div id="account-pane-profile" class="account-tab-pane">
             <div class="account-profile-card">
               <div class="account-profile-main">
-                <div class="account-avatar">🏛️</div>
+                <div class="account-avatar" id="account-avatar-ico">🏛️</div>
                 <div class="account-identity-meta">
                   <div class="account-name-row">
                     <strong id="account-display-name" data-i18n="account.guestName">Invitado</strong>
                     <span id="account-status-badge" class="account-status-badge guest">⚡ Invitado</span>
+                    <span id="account-emblem-badge" class="account-emblem-badge hidden">🌑 Eclipse T1</span>
                   </div>
                   <div id="account-status-line" class="account-subline">Sesión Invitado (guardado local + nube automática)</div>
                   <div class="account-id-row">
@@ -1525,6 +1690,10 @@
                 <strong id="acc-stat-pets">0 / 5</strong>
               </div>
               <div class="account-stat-chip">
+                <span class="acc-stat-lbl" data-i18n="account.statAmbrosia">✦ Ambrosía</span>
+                <strong id="acc-stat-ambrosia">0</strong>
+              </div>
+              <div class="account-stat-chip">
                 <span class="acc-stat-lbl" data-i18n="account.statEssence">◈ Esencia</span>
                 <strong id="acc-stat-essence">0</strong>
               </div>
@@ -1533,6 +1702,9 @@
                 <strong id="acc-stat-pass">—</strong>
               </div>
             </div>
+
+            <!-- Season Emblems Prestige Strip -->
+            <div id="account-emblem-strip" class="account-emblem-strip"></div>
           </div>
 
           <!-- TAB 2: VINCULAR / SESIÓN -->

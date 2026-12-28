@@ -7,6 +7,7 @@ import { PLAYER_CONFIG, TILE_SIZE, GAME_STATES } from '../core/constants.js';
 import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretModel, addOutline, setHitFlash, INK_HEX } from './models.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
+import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
 import {
   isPointInCone,
   pointToSegmentDistSq,
@@ -742,67 +743,80 @@ export class CombatSystem {
     const scaledDmg = Math.round(weapon.damage * dmgMult);
     const bonusBounces = player.hasBlessing('ricochet_bless') ? 1 : 0;
     const ascFx = Boolean(player.ascended && weapon.isStarter);
+    const wSkinId = player._resolveWeaponSkinId ? player._resolveWeaponSkinId(weapon.id) : null;
+    const wSkinVfx = wSkinId ? getSkinById(WEAPON_SKINS_DATA[wSkinId]?.skinId)?.vfx || null : null;
+    const effWeapon = wSkinVfx
+      ? {
+          ...weapon,
+          color: wSkinVfx.primary,
+          trailColor: wSkinVfx.trail || wSkinVfx.secondary,
+          arrowTipColor: wSkinVfx.secondary,
+          arrowFletchingColor: wSkinVfx.primary,
+        }
+      : weapon;
     const playerPoisoned = (player.poisonTimer || 0) > 0;
     const muzzleX = player.x + Math.cos(aimAngle) * 0.85;
     const muzzleZ = player.z + Math.sin(aimAngle) * 0.85;
 
-    if (this._isFirearmType(weapon.type)) {
-      this._fireFirearmWeapon(player, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, false);
-    } else if (weapon.type === 'bow') {
+    if (this._isFirearmType(effWeapon.type)) {
+      this._fireFirearmWeapon(player, effWeapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, false);
+    } else if (effWeapon.type === 'bow') {
       const bowCharge = Math.max(0, Math.min(1, opts?.bowCharge ?? 0));
-      this._fireBowWeapon(player, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, bowCharge, false);
-    } else if (weapon.type === 'melee_cone' || weapon.type === 'melee_fan') {
-      this._performMeleeSwing(player, weapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
-    } else if (weapon.type === 'lightning_strike') {
+      this._fireBowWeapon(player, effWeapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, bowCharge, false);
+    } else if (effWeapon.type === 'melee_cone' || effWeapon.type === 'melee_fan') {
+      this._performMeleeSwing(player, effWeapon, aimAngle, totalCrit, ascFx, dmgMult, bonusBounces);
+    } else if (effWeapon.type === 'lightning_strike') {
       // Aetherion Orbe del Relámpago: marks the chosen ground point & calls down a sky lightning bolt (ignoring walls!)
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color);
       this.launchLightningStrike({
         targetX: targetPos.x,
         targetZ: targetPos.z,
         damage: scaledDmg,
-        radius: weapon.blastRadius || 2.15,
-        knockback: weapon.blastKnockback || 0.35,
-        delay: weapon.strikeDelay || 0.22,
-        chainTargets: (weapon.chainTargets || 0) + (weapon.chainTargets > 0 ? bonusBounces : 0),
-        chainRadius: weapon.chainRadius || 6.4,
-        chainDmgRatio: weapon.chainDmgRatio || 0.65,
-        shockStacks: weapon.shockStacks || 1,
-        color: ascFx ? 0xffe57f : weapon.color,
+        radius: effWeapon.blastRadius || 2.15,
+        knockback: effWeapon.blastKnockback || 0.35,
+        delay: effWeapon.strikeDelay || 0.22,
+        chainTargets: (effWeapon.chainTargets || 0) + (effWeapon.chainTargets > 0 ? bonusBounces : 0),
+        chainRadius: effWeapon.chainRadius || 6.4,
+        chainDmgRatio: effWeapon.chainDmgRatio || 0.65,
+        shockStacks: effWeapon.shockStacks || 1,
+        color: wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color,
         ascendedFx: ascFx,
         critChance: totalCrit,
-        critMult: weapon.critMult,
-        weaponRef: weapon,
+        critMult: effWeapon.critMult,
+        weaponRef: effWeapon,
       });
       this.game.sound.playTrapWarning();
-    } else if (weapon.type === 'parabolic_bomb') {
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
+    } else if (effWeapon.type === 'parabolic_bomb') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color);
       this.launchParabolicBomb({
         startX: player.x,
         startZ: player.z,
         targetX: targetPos.x,
         targetZ: targetPos.z,
         damage: scaledDmg,
-        radius: weapon.blastRadius,
-        knockback: weapon.blastKnockback || 2.5,
-        clusterKnockback: weapon.clusterKnockback || 1.6,
-        flightTime: weapon.flightTime,
-        color: ascFx ? 0xffa630 : weapon.color,
+        radius: effWeapon.blastRadius,
+        knockback: effWeapon.blastKnockback || 2.5,
+        clusterKnockback: effWeapon.clusterKnockback || 1.6,
+        flightTime: effWeapon.flightTime,
+        color: wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffa630 : effWeapon.color,
+        telegraphColor: wSkinVfx ? wSkinVfx.secondary : undefined,
+        skinVfx: wSkinVfx,
         ascendedFx: ascFx,
-        leavesEmbers: weapon.leavesEmbers || player.godId === 'vulkanox',
+        leavesEmbers: effWeapon.leavesEmbers || player.godId === 'vulkanox',
         emberDuration: ascFx ? 4.4 : 3.5,
-        clusterBombs: weapon.clusterBombs || 0,
+        clusterBombs: effWeapon.clusterBombs || 0,
         critChance: totalCrit,
-        critMult: weapon.critMult,
-        weaponRef: weapon,
+        critMult: effWeapon.critMult,
+        weaponRef: effWeapon,
       });
       this.game.sound.playBombLaunch();
-    } else if (weapon.type === 'beam') {
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : weapon.color);
-      this.fireAstralBeam(player.x, player.z, aimAngle, weapon.range, weapon.beamWidth || 0.9, scaledDmg, false, weapon, totalCrit, ascFx);
+    } else if (effWeapon.type === 'beam') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color);
+      this.fireAstralBeam(player.x, player.z, aimAngle, effWeapon.range, effWeapon.beamWidth || 0.9, scaledDmg, false, effWeapon, totalCrit, ascFx, false, wSkinVfx);
       this.game.sound.playBeam();
       this.game.addShake(0.22);
-    } else if (weapon.type === 'spread') {
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, weapon.color);
+    } else if (effWeapon.type === 'spread') {
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, effWeapon.color);
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
       for (let i = 0; i < count; i++) {
@@ -909,9 +923,27 @@ export class CombatSystem {
             : ALCH_ELEMS[Math.floor(Math.random() * 4)]
           : null;
         const alchPal = getAlchPal(alchElem);
-        const primaryColor = isAlchVial ? alchPal.core : isSeleneiraAsc ? 0x9cfcff : isSylvanaAsc ? 0xffa6d4 : weapon.color;
-        const primaryTrail = isAlchVial ? (ascFx ? 0xffe57f : alchPal.trail) : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : weapon.trailColor;
-        this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe57f : primaryColor);
+        const primaryColor = isAlchVial
+          ? alchPal.core
+          : wSkinVfx
+          ? wSkinVfx.primary
+          : isSeleneiraAsc
+          ? 0x9cfcff
+          : isSylvanaAsc
+          ? 0xffa6d4
+          : effWeapon.color;
+        const primaryTrail = isAlchVial
+          ? ascFx
+            ? 0xffe57f
+            : alchPal.trail
+          : wSkinVfx
+          ? wSkinVfx.trail || wSkinVfx.secondary
+          : isSeleneiraAsc
+          ? 0xffe57f
+          : isSylvanaAsc
+          ? 0xffe57f
+          : effWeapon.trailColor;
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : primaryColor);
 
         this.spawnProjectile({
           x: player.x + Math.cos(aimAngle) * 0.7,
@@ -937,8 +969,8 @@ export class CombatSystem {
           transmuteReaction: Boolean(weapon.transmuteReaction),
           color: primaryColor,
           trailColor: primaryTrail,
-          ascendedFx: ascFx,
-          ascendedRingColor: isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
+          ascendedFx: ascFx || Boolean(wSkinVfx),
+          ascendedRingColor: wSkinVfx ? wSkinVfx.secondary : isSeleneiraAsc ? 0xffe57f : isSylvanaAsc ? 0xffe57f : 0xffe57f,
           weaponRef: weapon,
         });
       }
@@ -1261,7 +1293,7 @@ export class CombatSystem {
     }
   }
 
-  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28, ascendedFx = false, fromClone = false) {
+  fireAstralBeam(ox, oz, angle, length, width, damage, guaranteedFirstCrit = false, weaponRef = null, critChance = 0.28, ascendedFx = false, fromClone = false, skinVfx = null) {
     // Raymarch against solid walls so beam stops cleanly at walls
     let finalLen = length;
     const steps = Math.ceil(length / 0.5);
@@ -1278,9 +1310,9 @@ export class CombatSystem {
     const endX = ox + Math.cos(angle) * finalLen;
     const endZ = oz + Math.sin(angle) * finalLen;
 
-    // Beam visual (Tri-Layer Gilded Empress Beam when Ascended — reuses cached unit beam PlaneGeometry!)
+    // Beam visual (Tri-Layer Eclipse Beam with skin, Tri-Layer Gilded Empress Beam when Ascended)
     const unitBeamGeo = this._getUnitBeamGeo();
-    if (ascendedFx) {
+    if (ascendedFx || skinVfx) {
       const beamGroup = new THREE.Group();
       const makeBand = (bandW, col, op, yOff) => {
         const m = new THREE.MeshBasicMaterial({
@@ -1296,21 +1328,24 @@ export class CombatSystem {
         bMesh.position.y = yOff;
         return bMesh;
       };
+      const outerCol = skinVfx ? skinVfx.primary : 0xc48cff;
+      const midCol = skinVfx ? skinVfx.secondary : 0xffe27a;
+      const coreCol = skinVfx ? (ascendedFx ? 0xfff0b3 : 0x160e2e) : 0xe8ffff;
       beamGroup.add(
-        makeBand(width * 1.28, 0xc48cff, 0.52, 0.0),
-        makeBand(width * 0.80, 0xffe27a, 0.88, 0.03),
-        makeBand(width * 0.34, 0xe8ffff, 0.98, 0.06)
+        makeBand(width * 1.32, outerCol, 0.56, 0.0),
+        makeBand(width * 0.84, midCol, 0.90, 0.03),
+        makeBand(width * 0.36, coreCol, 0.98, 0.06)
       );
       beamGroup.position.set(ox, 0.95, oz);
       beamGroup.rotation.y = -angle;
       this.scene.add(beamGroup);
       this.vfxTransient.push({ mesh: beamGroup, life: 0.38, maxLife: 0.38, type: 'beam', baseScaleZ: 1 });
 
-      this.spawnShockwave(ox, oz, 2.3, 0xffe27a, 0.26);
+      this.spawnShockwave(ox, oz, 2.3, midCol, 0.26);
       for (const frac of [0.25, 0.55, 0.85]) {
         const bx = ox + Math.cos(angle) * (finalLen * frac);
         const bz = oz + Math.sin(angle) * (finalLen * frac);
-        this.spawnParticles(bx, 1.0, bz, 0xffe57f, 4, 4.5, 1.0);
+        this.spawnParticles(bx, 1.0, bz, midCol, 4, 4.5, 1.0);
       }
     } else {
       const beamMat = new THREE.MeshBasicMaterial({
@@ -1506,9 +1541,12 @@ export class CombatSystem {
   firePetaliaSuperArrow(player, angle, cfg) {
     const spd = cfg.ascended ? 27.5 : 24.5;
     const asc = Boolean(cfg.ascended);
+    const sv = cfg.skinVfx || null;
+    const mainCol = sv ? sv.primary : 0xff70a6;
+    const secCol = sv ? sv.secondary : asc ? 0xffe485 : 0xf8c971;
     const desiredDist = Number.isFinite(cfg.targetDist) ? Math.min(13.5, Math.max(1.8, cfg.targetDist)) : null;
     const arrowLife = desiredDist !== null ? Math.min(1.05, Math.max(0.06, (desiredDist - 0.8) / spd)) : 1.05;
-    this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, 0xff70a6);
+    this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, mainCol);
     this.spawnProjectile({
       x: player.x + Math.cos(angle) * 0.85,
       z: player.z + Math.sin(angle) * 0.85,
@@ -1524,13 +1562,13 @@ export class CombatSystem {
       pierce: 0,
       slowDuration: 2.8,
       isArrow: true,
-      arrowShaftColor: 0x754251,
-      arrowTipColor: asc ? 0xffe485 : 0xf8c971,
-      arrowFletchingColor: 0xff6fa1,
-      color: 0xff70a6,
-      trailColor: asc ? 0xffe485 : 0xff9ec4,
+      arrowShaftColor: sv ? 0x2d123b : 0x754251,
+      arrowTipColor: secCol,
+      arrowFletchingColor: mainCol,
+      color: mainCol,
+      trailColor: sv ? sv.trail || secCol : asc ? 0xffe485 : 0xff9ec4,
       ascendedFx: true,
-      ascendedRingColor: asc ? 0xffe485 : 0xff9ec4,
+      ascendedRingColor: secCol,
       onImpactFlowerSuper: {
         seekerCount: cfg.seekerCount || 2,
         seekerDmg: cfg.seekerDmg || 26,
@@ -1540,6 +1578,7 @@ export class CombatSystem {
         critChance: cfg.critChance ?? 0.28,
         critMult: cfg.critMult ?? 2.0,
         ascended: asc,
+        skinVfx: sv,
         playerRef: player,
         triggered: false,
       },
@@ -1552,6 +1591,9 @@ export class CombatSystem {
     info.triggered = true;
 
     const asc = Boolean(info.ascended);
+    const sv = info.skinVfx || null;
+    const mainCol = sv ? sv.primary : 0xff70a6;
+    const secCol = sv ? sv.secondary : asc ? 0xffe066 : 0xf8c971;
     // 1) Bloom persistent magic flower garden on the floor!
     this.spawnFlowerZone(hitX, hitZ, {
       radius: info.zoneRadius,
@@ -1559,6 +1601,7 @@ export class CombatSystem {
       tickDmg: info.zoneTickDmg,
       critChance: info.critChance,
       ascended: asc,
+      skinVfx: sv,
     });
 
     // Ascended bonus: +10 ✦ Mana restored on Blossom Arrow bloom!
@@ -1567,11 +1610,11 @@ export class CombatSystem {
       this.game.spawnFloatingText?.(hitX, 2.0, hitZ, '+10 ✦', 'mana');
     }
 
-    // 2) Immediate floral burst shockwave (base rosy garden palette + golden sparkles when Ascended!)
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius, 0xff70a6, 0.38);
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, asc ? 0xffe066 : 0xf8c971, 0.28);
-    this.spawnParticles(hitX, 0.9, hitZ, 0xff70a6, 14, 5.8, 1.0);
-    this.spawnParticles(hitX, 1.0, hitZ, asc ? 0xffe066 : 0xf8c971, asc ? 14 : 9, 5.2, 0.92);
+    // 2) Immediate floral burst shockwave (base rosy garden palette + golden sparkles when Ascended, nocturnal violet-rose-gold with skin!)
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius, mainCol, 0.38);
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, secCol, 0.28);
+    this.spawnParticles(hitX, 0.9, hitZ, mainCol, 14, 5.8, 1.0);
+    this.spawnParticles(hitX, 1.0, hitZ, secCol, asc ? 14 : 9, 5.2, 0.92);
     for (const t of this._getAllLivingTargets()) {
       if (t.alive && dist2D(hitX, hitZ, t.x, t.z) <= info.zoneRadius + t.radius) {
         if (t.applySlow) t.applySlow(2.6);
@@ -1607,13 +1650,13 @@ export class CombatSystem {
         slowDuration: 2.0,
         homingTurnRate: 9.2,
         isArrow: true,
-        arrowShaftColor: 0x754251,
-        arrowTipColor: isGoldenSeeker ? 0xffe485 : 0xf8c971,
-        arrowFletchingColor: isGoldenSeeker ? 0xffd15c : 0xff6fa1,
-        color: isGoldenSeeker ? 0xffe066 : 0xff70a6,
-        trailColor: isGoldenSeeker ? 0xffe485 : 0xff9ec4,
-        ascendedFx: asc,
-        ascendedRingColor: isGoldenSeeker ? 0xffe485 : 0xff85b8,
+        arrowShaftColor: sv ? 0x2d123b : 0x754251,
+        arrowTipColor: isGoldenSeeker ? 0xffe485 : secCol,
+        arrowFletchingColor: isGoldenSeeker ? 0xffd15c : mainCol,
+        color: isGoldenSeeker ? 0xffe066 : mainCol,
+        trailColor: isGoldenSeeker ? 0xffe485 : sv ? sv.trail || secCol : 0xff9ec4,
+        ascendedFx: asc || Boolean(sv),
+        ascendedRingColor: isGoldenSeeker ? 0xffe485 : secCol,
       });
     }
     this.game.sound.playHeal?.();
@@ -1624,35 +1667,36 @@ export class CombatSystem {
    * Base lush rose-pink & leafy 3D garden blossoms; when Ascended keeps the exact lush garden aesthetic
    * while adding radiant golden-yellow blossoms and rising golden star sparkles!
    */
-  spawnFlowerZone(x, z, { radius = 3.4, duration = 4.8, tickDmg = 12, critChance = 0.22, ascended = false } = {}) {
+  spawnFlowerZone(x, z, { radius = 3.4, duration = 4.8, tickDmg = 12, critChance = 0.22, ascended = false, skinVfx = null } = {}) {
     const g = new THREE.Group();
-    // Keep lush rose-pink garden ground circle in BOTH Base and Evolved/Ascended forms!
+    const isEclipse = Boolean(skinVfx);
+    // Keep lush rose-pink garden ground circle in default form, or midnight-violet luminescent moonlit meadow with Eclipse skin!
     const fillMat = new THREE.MeshBasicMaterial({
-      color: 0xff70a6,
+      color: isEclipse ? 0x3c1659 : 0xff70a6,
       transparent: true,
-      opacity: ascended ? 0.27 : 0.24,
+      opacity: isEclipse ? 0.34 : ascended ? 0.27 : 0.24,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    fillMat.userData.baseOpacity = ascended ? 0.27 : 0.24;
+    fillMat.userData.baseOpacity = isEclipse ? 0.34 : ascended ? 0.27 : 0.24;
     const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 28), fillMat);
     fill.rotation.x = -Math.PI / 2;
 
-    // Subtle lush mossy-emerald inner meadow ring so it unmistakably reads as a living magic garden!
+    // Subtle lush mossy-emerald inner meadow ring (or nocturnal amethyst moonlit ring!)
     const meadowMat = new THREE.MeshBasicMaterial({
-      color: 0x6ea858,
+      color: isEclipse ? 0x5c247a : 0x6ea858,
       transparent: true,
-      opacity: 0.19,
+      opacity: isEclipse ? 0.24 : 0.19,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    meadowMat.userData.baseOpacity = 0.19;
+    meadowMat.userData.baseOpacity = isEclipse ? 0.24 : 0.19;
     const meadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.78, 24), meadowMat);
     meadow.rotation.x = -Math.PI / 2;
     meadow.position.y = 0.012;
 
     const rimMat = new THREE.MeshBasicMaterial({
-      color: ascended ? 0xffe066 : 0xf8c971,
+      color: isEclipse ? skinVfx.secondary : ascended ? 0xffe066 : 0xf8c971,
       transparent: true,
       opacity: 0.86,
       side: THREE.DoubleSide,
@@ -1664,7 +1708,7 @@ export class CombatSystem {
     rim.position.y = 0.024;
 
     const innerRimMat = new THREE.MeshBasicMaterial({
-      color: 0xff6fa1,
+      color: isEclipse ? skinVfx.primary : 0xff6fa1,
       transparent: true,
       opacity: 0.65,
       side: THREE.DoubleSide,
@@ -1677,23 +1721,27 @@ export class CombatSystem {
 
     g.add(fill, meadow, rim, innerRim);
 
-    // Lush blooming miniature 3D flowers growing out of the magic garden (Base: 8 pink/crimson/coral flowers; Ascended: 11 flowers mixing base pinks with radiant golden-yellow blossoms!)
+    // Lush blooming miniature 3D flowers growing out of the magic garden (Nocturnal violet/rose/gold moonblossoms with Eclipse skin!)
     const flowers = [];
     const flowerCount = ascended ? 11 : 8;
-    const basePalette = [0xd92e68, 0xff70a6, 0xf0783e, 0xe83f8c, 0xd92e68, 0xff85b8, 0xf0783e, 0xe83f8c];
-    const ascPalette = [
-      0xd92e68,
-      0xffe066, // radiant yellow blossom!
-      0xff70a6,
-      0xe83f8c,
-      0xffd15c, // golden-yellow blossom!
-      0xf0783e,
-      0xff70a6,
-      0xffe47a, // bright yellow blossom!
-      0xd92e68,
-      0xff85b8,
-      0xffd84d, // golden-yellow blossom!
-    ];
+    const basePalette = isEclipse
+      ? [0xff5ca8, 0x9b5de5, 0xf5c451, 0xd946ef, 0xff5ca8, 0xc084fc, 0xf5c451, 0xe879f9]
+      : [0xd92e68, 0xff70a6, 0xf0783e, 0xe83f8c, 0xd92e68, 0xff85b8, 0xf0783e, 0xe83f8c];
+    const ascPalette = isEclipse
+      ? [0xff5ca8, 0xffe066, 0x9b5de5, 0xff6fc4, 0xffd15c, 0xd946ef, 0xff5ca8, 0xffe47a, 0xc084fc, 0xff70a6, 0xffd84d]
+      : [
+          0xd92e68,
+          0xffe066, // radiant yellow blossom!
+          0xff70a6,
+          0xe83f8c,
+          0xffd15c, // golden-yellow blossom!
+          0xf0783e,
+          0xff70a6,
+          0xffe47a, // bright yellow blossom!
+          0xd92e68,
+          0xff85b8,
+          0xffd84d, // golden-yellow blossom!
+        ];
     const stemGeo = new THREE.BoxGeometry(0.11, 0.24, 0.11);
     const leafGeo = new THREE.BoxGeometry(0.28, 0.05, 0.14);
     const petalGeo = new THREE.BoxGeometry(0.24, 0.08, 0.14);
@@ -1702,7 +1750,9 @@ export class CombatSystem {
       const fg = new THREE.Group();
       const ang = (i / flowerCount) * Math.PI * 2 + 0.32;
       const dist = i === 0 ? 0.0 : radius * (0.42 + (i % 3) * 0.20);
-      const leafMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x638c62 : 0x7ea842 });
+      const leafMat = new THREE.MeshBasicMaterial({
+        color: isEclipse ? (i % 2 === 0 ? 0x3b235c : 0x4f3078) : i % 2 === 0 ? 0x638c62 : 0x7ea842,
+      });
       const stem = new THREE.Mesh(stemGeo, leafMat);
       stem.position.y = 0.11;
       const lf1 = new THREE.Mesh(leafGeo, leafMat);
@@ -2630,6 +2680,7 @@ export class CombatSystem {
 
   launchParabolicBomb(cfg) {
     const ascFx = Boolean(cfg.ascendedFx);
+    const sv = cfg.skinVfx || null;
     const coreRad = cfg.isMega ? (ascFx ? 0.64 : 0.56) : (ascFx ? 0.40 : 0.36);
     const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
     const core = addOutline(
@@ -2640,10 +2691,10 @@ export class CombatSystem {
     core.scale.setScalar(coreRad);
 
     let mesh = core;
-    if (ascFx) {
-      // Crowned Solar-Magma Meteor with spinning golden ring
+    if (ascFx || sv) {
+      // Crowned Solar-Magma or Eclipse Plasma Meteor with spinning golden/violet ring
       const g = new THREE.Group();
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
+      const ringMat = new THREE.MeshBasicMaterial({ color: sv ? sv.secondary : 0xffe57f });
       const ring = addOutline(
         new THREE.Mesh(this._getUnitBombRingGeo(), ringMat),
         0.04 / coreRad,
@@ -2660,7 +2711,13 @@ export class CombatSystem {
 
     // Telegraph landing circle shadow on the ground (shared unit ring & circle geometries!)
     const shadow = new THREE.Group();
-    const teleCol = cfg.isEnemy ? (cfg.telegraphColor || 0xff2244) : ascFx ? 0xffc83b : 0xff7b1c;
+    const teleCol = cfg.isEnemy
+      ? cfg.telegraphColor || 0xff2244
+      : sv
+      ? sv.secondary
+      : ascFx
+      ? 0xffc83b
+      : 0xff7b1c;
     const shadowMat = new THREE.MeshBasicMaterial({
       color: teleCol,
       transparent: true,
@@ -4925,6 +4982,9 @@ export class CombatSystem {
       duration = 11.0,
       dmgMult = 0.5,
       ascended = false,
+      skinId = null,
+      visualAscended = null,
+      weaponSkinResolver = null,
     } = opts;
 
     this.clearClones();
@@ -4942,7 +5002,9 @@ export class CombatSystem {
 
     const dungeon = this._getArena();
     const perpAngle = player.facingAngle + Math.PI / 2;
-    const fxHex = ascended ? 0xffe27a : 0x2ce8c2;
+    const skinVfx = skinId ? getSkinById(skinId)?.vfx || null : null;
+    const fxHex = skinVfx ? skinVfx.secondary : ascended ? 0xffe27a : 0x2ce8c2;
+    const effectiveVisAsc = visualAscended !== null ? Boolean(visualAscended) : Boolean(ascended);
     const spawned = [];
 
     for (let i = 0; i < assignedWeapons.length; i++) {
@@ -4956,7 +5018,8 @@ export class CombatSystem {
       };
       if (dungeon) dungeon.resolveEntityCollision(pos, 0.46);
 
-      const model = createShadowCloneModel(copiedWeapon, ascended);
+      const wSkinId = typeof weaponSkinResolver === 'function' ? weaponSkinResolver(copiedWeapon.id) : null;
+      const model = createShadowCloneModel(copiedWeapon, effectiveVisAsc, skinId, wSkinId);
       const statusRig = createStatusVfxRig(0.95);
       model.root.add(statusRig.root);
       model.root.position.set(pos.x, 0, pos.z);
