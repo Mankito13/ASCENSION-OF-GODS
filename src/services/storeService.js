@@ -542,11 +542,27 @@ export class StoreService {
             this.save.save();
             restoredItems++;
           }
+          if (
+            (restoredIds.includes(BATTLE_PASS_SEASON.directSku) || activeEnts.includes('battle_pass_t1')) &&
+            !this.save.getBattlePassState().premium
+          ) {
+            this.save.unlockBattlePassPremium();
+            this.save.claimBattlePassReward(1, 'paid');
+            this.save.grantEntitlement(null, BATTLE_PASS_SEASON.directSku, 'rc_restore_bp_t1');
+            restoredItems++;
+          }
           for (const sku of restoredIds) {
             if (sku.startsWith('aog_god_')) {
               const gid = sku.replace('aog_god_', '');
               if (!this.save.isGodUnlocked(gid)) {
                 this.save.forceUnlockGod(gid);
+                this.save.grantEntitlement(null, sku, `rc_restore_${sku}`);
+                restoredItems++;
+              }
+            } else if (sku.startsWith('aog_skin_')) {
+              const sid = sku.replace('aog_skin_', '');
+              if (SKINS_DATA[sid] && !this.save.isSkinUnlocked(sid)) {
+                this.save.unlockSkin(sid);
                 this.save.grantEntitlement(null, sku, `rc_restore_${sku}`);
                 restoredItems++;
               }
@@ -573,13 +589,24 @@ export class StoreService {
           this.save.forceUnlockGod(gid);
           restoredItems++;
         }
+      } else if (prodId === BATTLE_PASS_SEASON.directSku && !this.save.getBattlePassState().premium) {
+        this.save.unlockBattlePassPremium();
+        this.save.claimBattlePassReward(1, 'paid');
+        restoredItems++;
+      } else if (prodId.startsWith('aog_skin_')) {
+        const sid = prodId.replace('aog_skin_', '');
+        if (SKINS_DATA[sid] && !this.save.isSkinUnlocked(sid)) {
+          this.save.unlockSkin(sid);
+          restoredItems++;
+        }
       }
     }
 
     const ownedCount =
       (ent.removeAds ? 1 : 0) +
       (ent.starterPackClaimed ? 1 : 0) +
-      (ent.purchasedProducts || []).filter((id) => id.startsWith('aog_god_')).length;
+      (this.save.getBattlePassState().premium ? 1 : 0) +
+      (ent.purchasedProducts || []).filter((id) => id.startsWith('aog_god_') || id.startsWith('aog_skin_')).length;
 
     return {
       ok: true,

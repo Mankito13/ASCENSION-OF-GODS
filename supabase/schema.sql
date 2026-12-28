@@ -223,4 +223,110 @@ $$;
 
 grant execute on function public.redeem_promo_code(text) to authenticated;
 
+-- ============================================================================
+-- SEASON I ("ECLIPSE DEL OLIMPO") — SKINS, AMBROSIA & BATTLE PASS TRACKING
+-- Safe & idempotent: can be executed on existing production databases!
+-- Automatically extracts owned skins, Ambrosia balance & Battle Pass state
+-- whenever any player syncs their cloud save (`public.player_saves`).
+-- ============================================================================
+
+alter table public.player_saves
+  add column if not exists ambrosia_fragments integer not null default 0,
+  add column if not exists battle_pass_premium boolean not null default false,
+  add column if not exists battle_pass_level integer not null default 1,
+  add column if not exists unlocked_skins text[] not null default array[]::text[];
+
+create index if not exists idx_player_saves_bp_premium
+  on public.player_saves (battle_pass_premium) where battle_pass_premium = true;
+
+-- 6) Normalized relational table of every Skin owned by each player (queryable directly in Table Editor!)
+create table if not exists public.player_skins (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  skin_id text not null,
+  god_id text not null default '',
+  source text not null default 'cloud_save', -- 'cloud_save' | 'battle_pass' | 'store' | 'admin_gift'
+  unlocked_at timestamptz not null default now(),
+  primary key (user_id, skin_id)
+);
+
+create index if not exists idx_player_skins_skin_id on public.player_skins (skin_id);
+create index if not exists idx_player_skins_user_id on public.player_skins (user_id);
+
+alter table public.player_skins enable row level security;
+
+drop policy if exists "Users view own skins" on public.player_skins;
+create policy "Users view own skins" on public.player_skins
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "Users insert own skins" on public.player_skins;
+create policy "Users insert own skins" on public.player_skins
+  for insert with check (auth.uid() = user_id);
+
+grant select, insert on public.player_skins to authenticated;
+grant all on public.player_skins to service_role;
+
+-- BEFORE trigger on player_saves: keeps summary columns in sync with save_data JSONB
+create or replace function public.sync_player_saves_season_columns()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_skins text[];
+begin
+  new.ambrosia_fragments := greatest(0, coalesce((new.save_data->>'ambrosiaFragments')::integer, 0));
+  new.battle_pass_premium := coalesce((new.save_data->'battlePass'->>'premium')::boolean, false);
+  new.battle_pass_level := greatest(1, least(30, coalesce((new.save_data->'battlePass'->>'level')::integer, 1)));
+
+  select coalesce(array_agg(k order by k), array[]::text[])
+  into v_skins
+  from jsonb_each(coalesce(new.save_data->'unlockedSkins', '{}'::jsonb)) as e(k, v)
+  where v = 'true'::jsonb;
+
+  new.unlocked_skins := coalesce(v_skins, array[]::text[]);
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_player_saves_season_columns on public.player_saves;
+create trigger trg_player_saves_season_columns
+  before insert or update of save_data on public.player_saves
+  for each row execute function public.sync_player_saves_season_columns();
+
+-- AFTER trigger on player_saves: mirrors unlocked skins into relational public.player_skins table
+create or replace function public.sync_player_skins_from_save()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_skin text;
+  v_god text;
+  v_src text;
+begin
+  foreach v_skin in array coalesce(new.unlocked_skins, array[]::text[]) loop
+    v_god := split_part(v_skin, '_', 1);
+    v_src := case
+      when v_skin in ('aurelius_eclipse_solar', 'aurelius_eclipse_astral') then 'battle_pass'
+      else 'store'
+    end;
+    insert into public.player_skins (user_id, skin_id, god_id, source)
+    values (new.user_id, v_skin, v_god, v_src)
+    on conflict (user_id, skin_id) do nothing;
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_sync_player_skins_from_save on public.player_saves;
+create trigger trg_sync_player_skins_from_save
+  after insert or update of unlocked_skins on public.player_saves
+  for each row execute function public.sync_player_skins_from_save();
+
+-- Safe idempotent backfill for all existing player_saves rows
+update public.player_saves set save_data = save_data where save_data is not null;
+
 notify pgrst, 'reload schema';
+

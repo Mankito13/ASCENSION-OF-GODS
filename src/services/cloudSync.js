@@ -974,6 +974,16 @@ export class CloudSyncService {
 
   async _pushRemoteSave(saveData) {
     const payload = JSON.parse(JSON.stringify(saveData));
+    const unlockedSkinIds = Object.keys(payload.unlockedSkins || {}).filter((k) => payload.unlockedSkins[k]);
+    const unlockedEmblemIds = Object.keys(payload.unlockedEmblems || {}).filter((k) => payload.unlockedEmblems[k]);
+    const enrichedEntitlements = {
+      ...(payload.entitlements || {}),
+      ambrosiaFragments: Number(payload.ambrosiaFragments || 0),
+      battlePassPremium: Boolean(payload.battlePass?.premium),
+      battlePassLevel: Number(payload.battlePass?.level || 1),
+      unlockedSkins: unlockedSkinIds,
+      unlockedEmblems: unlockedEmblemIds,
+    };
     if (this.mode === 'supabase') {
       const res = await this._supabaseAuthedFetch(`${this.supabase.url}/rest/v1/player_saves?on_conflict=user_id`, {
         method: 'POST',
@@ -986,7 +996,7 @@ export class CloudSyncService {
           schema_version: payload.meta?.schemaVersion || 2,
           save_revision: payload.meta?.saveRevision || 1,
           save_data: payload,
-          entitlements: payload.entitlements || {},
+          entitlements: enrichedEntitlements,
           updated_at: new Date().toISOString(),
         }),
       });

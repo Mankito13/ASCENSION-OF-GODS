@@ -744,6 +744,15 @@ export class SaveManager {
       deepClone(this.data.entitlements),
       normalizedRemote.entitlements
     );
+    // Preserve non-destructive union of skins, weapon skins, emblems & paid Battle Pass across conflict merges
+    const unionSkins = { ...(this.data.unlockedSkins || {}), ...(normalizedRemote.unlockedSkins || {}) };
+    const unionWeaponSkins = {
+      ...(this.data.unlockedWeaponSkins || {}),
+      ...(normalizedRemote.unlockedWeaponSkins || {}),
+    };
+    const unionEmblems = { ...(this.data.unlockedEmblems || {}), ...(normalizedRemote.unlockedEmblems || {}) };
+    const anyBpPremium = Boolean(this.data.battlePass?.premium || normalizedRemote.battlePass?.premium);
+
     if (strategy === 'cloud') {
       const localSettings = { ...this.data.settings };
       const localAuth = {
@@ -756,12 +765,31 @@ export class SaveManager {
       this.data.meta.accountEmail = localAuth.accountEmail;
     }
     this.data.entitlements = mergedEntitlements;
-    // Guarantee any paid God unlocks stay unlocked after merge
+    this.data.unlockedSkins = { ...(this.data.unlockedSkins || {}), ...unionSkins };
+    this.data.unlockedWeaponSkins = { ...(this.data.unlockedWeaponSkins || {}), ...unionWeaponSkins };
+    this.data.unlockedEmblems = { ...(this.data.unlockedEmblems || {}), ...unionEmblems };
+    if (anyBpPremium && this.data.battlePass) {
+      this.data.battlePass.premium = true;
+      this.data.unlockedSkins.aurelius_eclipse_solar = true;
+      this.data.unlockedWeaponSkins.wskin_aurelius_eclipse_solar = true;
+    }
+    // Guarantee any paid God, Battle Pass & Skin unlocks stay unlocked after merge
     if (mergedEntitlements.starterPackClaimed) this.data.unlockedGods.kronar = true;
     for (const pid of mergedEntitlements.purchasedProducts || []) {
       if (pid.startsWith('aog_god_')) {
         const gid = pid.replace('aog_god_', '');
         if (GOD_IDS.includes(gid)) this.data.unlockedGods[gid] = true;
+      } else if (pid === BATTLE_PASS_SEASON.directSku && this.data.battlePass) {
+        this.data.battlePass.premium = true;
+        this.data.unlockedSkins.aurelius_eclipse_solar = true;
+        this.data.unlockedWeaponSkins.wskin_aurelius_eclipse_solar = true;
+      } else if (pid.startsWith('aog_skin_')) {
+        const sid = pid.replace('aog_skin_', '');
+        const sDef = SKINS_DATA[sid];
+        if (sDef) {
+          this.data.unlockedSkins[sid] = true;
+          if (sDef.weaponSkinId) this.data.unlockedWeaponSkins[sDef.weaponSkinId] = true;
+        }
       }
     }
     this.save({ skipBump: false, silent: true });
