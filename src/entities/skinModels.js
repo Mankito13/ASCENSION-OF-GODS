@@ -17,6 +17,9 @@ import {
   getSolarCoronaMandalaTexture,
   getSolarEclipseHaloTexture,
   getUmbralShadowFlameWingTexture,
+  getPetaliaEclipseMothWingTexture,
+  getPetaliaStarryVelvetTexture,
+  getPetaliaEclipseMandalaTexture,
 } from '../core/textures.js';
 import {
   PRIM,
@@ -76,13 +79,15 @@ export function animateGodHaloAndExtras(
         ah.position.y = baseY + surge * 0.14 + Math.sin(time * (surge > 0 ? 11.0 : 2.8) + phase) * (surge > 0 ? 0.032 : 0.018);
         ah.rotation.x = surge * 0.14;
 
-        // Luminous Solar Eclipse Corona plasma aura breathes in idle, kicks on shots & blazes on cast!
+        // Luminous Eclipse Corona plasma aura breathes in idle (airy for Petalia, fiery for Vulkanox), kicks on shots & blazes on cast!
         if (fx.coronaAuraMesh) {
           fx.coronaAuraMesh.rotation.z -= dt * (surge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
           const aScale = 1.0 + surge * 0.24 + atkKick * 0.8 + Math.sin(time * (surge > 0 ? 14.0 : 3.6) + phase) * (0.035 + surge * 0.05);
           fx.coronaAuraMesh.scale.setScalar(aScale);
-          if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, 0.88 + surge * 0.12 + atkKick * 0.6);
-          if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, 0.56 + surge * 0.28 + atkKick * 0.35);
+          const idleOp = fx.idleAuraOpacity ?? 0.88;
+          const idleSideOp = fx.idleSideOpacity ?? 0.56;
+          if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, idleOp + surge * (0.98 - idleOp) + atkKick * 0.45);
+          if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, idleSideOp + surge * (0.84 - idleSideOp) + atkKick * 0.30);
         }
 
         // Total Solar Eclipse Singularity Core (pitch-black eclipsed sun + blazing white-gold diamond ring!)
@@ -110,7 +115,7 @@ export function animateGodHaloAndExtras(
           }
         }
 
-        // Expanding Vertical Back-Halo Corona Shockwave Ring pulsing off Vulkanox's back!
+        // Expanding Vertical Back-Halo Corona Shockwave Ring pulsing off the god's back!
         if (fx.eclipseShockRing) {
           const waveActive = surge > 0.04;
           fx.eclipseShockRing.visible = waveActive;
@@ -119,6 +124,17 @@ export function animateGodHaloAndExtras(
             const wScale = 0.85 + cycle * 1.65;
             fx.eclipseShockRing.scale.setScalar(wScale);
             if (fx.shockRingMat) fx.shockRingMat.opacity = (1.0 - cycle) * 0.90 * surge;
+          }
+        }
+
+        // Orbiting 3D Golden Crescent Moons & Starlight Ring for Petalia L3 Total Lunar Eclipse cast!
+        if (fx.orbitingCrescents) {
+          const ocActive = surge > 0.02;
+          fx.orbitingCrescents.visible = ocActive;
+          if (ocActive) {
+            fx.orbitingCrescents.rotation.z -= dt * 4.2;
+            const ocScale = 0.82 + surge * 0.42 + Math.sin(time * 12.0 + phase) * 0.06;
+            fx.orbitingCrescents.scale.setScalar(ocScale);
           }
         }
       } else {
@@ -315,6 +331,45 @@ export function animateGodHaloAndExtras(
       model.fairyWingR.rotation.z = -sweep * 0.16;
       model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035;
       model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035;
+    } else if (model.fairyWingL.userData?.isEclipseMothWing) {
+      // Petalia L3 Stained-Glass Lunar-Moth Wings: graceful iridescent fairy moth flutter in idle,
+      // wide radiant starlight flare during bow charge, movement & "Prado del Eclipse Estelar" cast (`umbralSurge > 0`)!
+      const mBoost = Math.max(surge, attackBoost * 0.55);
+      const mFreq = surge > 0 ? 11.4 : excitedWings ? 7.6 : 4.2;
+      const mAmp = surge > 0 ? 0.34 * surge + 0.12 : excitedWings ? 0.24 : 0.14;
+      const flap = Math.sin(time * mFreq + phase) * mAmp;
+      const spread = surge * 0.22 + (excitedWings ? 0.08 : 0.0);
+      model.fairyWingL.rotation.y = 0.22 + spread + flap;
+      model.fairyWingR.rotation.y = -0.22 - spread - flap;
+      model.fairyWingL.rotation.z = flap * (surge > 0 ? 0.30 : 0.20) - surge * 0.10;
+      model.fairyWingR.rotation.z = -flap * (surge > 0 ? 0.30 : 0.20) + surge * 0.10;
+      const wScale = 1.0 + surge * 0.18 + mBoost * 0.05;
+      model.fairyWingL.scale.setScalar(wScale);
+      model.fairyWingR.scale.setScalar(wScale);
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 0.96) + Math.sin(time * (surge > 0 ? 8.2 : 3.2) + phase) * (0.032 + surge * 0.035);
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 0.96) + Math.sin(time * (surge > 0 ? 8.2 : 3.2) + phase) * (0.032 + surge * 0.035);
+      for (const wing of [model.fairyWingL, model.fairyWingR]) {
+        const shim = wing.userData?.mothShimmerMesh;
+        if (shim && shim.material) {
+          shim.material.opacity = Math.min(0.92, 0.26 + mBoost * 0.56 + Math.sin(time * (surge > 0 ? 14.0 : 5.2) + phase) * 0.10);
+          const ss = 1.01 + mBoost * 0.06 + Math.sin(time * 7.4 + phase) * 0.022;
+          shim.scale.set(ss, ss, 1.0);
+        }
+        const stars = wing.userData?.wingtipStars;
+        if (stars) {
+          for (let i = 0; i < stars.length; i++) {
+            const st = stars[i];
+            const bp = st.userData.basePos;
+            const sp = st.userData.phase || 0;
+            const burst = surge * 0.22;
+            st.position.x = bp[0] + (bp[0] >= 0 ? burst : -burst) + Math.cos(time * (3.4 + surge * 6.5) + sp + phase) * (0.035 + surge * 0.05);
+            st.position.y = bp[1] + burst * 0.55 + Math.sin(time * (4.2 + surge * 7.5) + sp + phase) * (0.055 + surge * 0.07);
+            st.rotation.z = time * (1.8 + surge * 4.5) + sp;
+            const tw = 0.82 + 0.28 * Math.abs(Math.sin(time * (4.6 + surge * 7.0) + sp)) + surge * 0.32;
+            st.scale.setScalar((st.userData.baseScale ?? 0.24) * tw);
+          }
+        }
+      }
     } else {
       const wFreq = dualActive ? 10.5 : excitedWings ? 9.5 : 4.8;
       const wAmp = dualActive ? 0.30 : excitedWings ? 0.26 : 0.16;
@@ -6431,6 +6486,1321 @@ function buildVulkanoxCoronaMortarMesh(isEvolved = false) {
   return g;
 }
 
+// ===================================================================================================
+// ==================== PETALIA · HADA ESTELAR DEL ECLIPSE (Concepto L3 · Paleta Eclipse) ============
+// ===================================================================================================
+// Exact 1-to-1 sculptural translation of `petalia_prop_l3_v2_1798512372889.jpg` adapted to Season I's
+// signature Dark Eclipse Purple + Antique Gold + Radiant Amethyst & Starlight Gold palette!
+
+const _cutPetaliaOuterMat = new THREE.MeshBasicMaterial({ color: 0xf3e5ff });
+const _cutPetaliaMidMat = new THREE.MeshBasicMaterial({ color: 0x9333ea });
+const _cutPetaliaDeepMat = new THREE.MeshBasicMaterial({ color: 0x2e0b5c });
+const _cutPetaliaSpecMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+
+/**
+ * Shared 4-Layer Cut Eclipse-Amethyst Gemstone Crystal Builder (Seleneira/Vulkanox/Nyxario Gemstone Standard):
+ * Symmetric front-and-back multi-faceted refraction depth in Pale Lavender-Gold, Royal Amethyst,
+ * Deep Midnight-Plum shadow root, and Champagne-White specular glint!
+ */
+function makeCutEclipseAmethystCrystal(sx, sy, sz, outlineW = 0.017) {
+  const grp = new THREE.Group();
+  const shell = addOutline(new THREE.Mesh(PRIM.octa(), _cutPetaliaOuterMat), outlineW, INK_HEX);
+  shell.scale.set(sx, sy, sz);
+  const heart = new THREE.Mesh(PRIM.octa(), _cutPetaliaMidMat);
+  heart.position.set(0, -sy * 0.03, 0);
+  heart.scale.set(sx * 0.76, sy * 0.84, sz * 1.16);
+  const rootBevel = new THREE.Mesh(PRIM.octa(), _cutPetaliaDeepMat);
+  rootBevel.position.set(0, -sy * 0.30, 0);
+  rootBevel.scale.set(sx * 0.54, sy * 0.48, sz * 1.24);
+  const glint = new THREE.Mesh(PRIM.octa(), _cutPetaliaSpecMat);
+  glint.position.set(-sx * 0.16, sy * 0.24, 0);
+  glint.scale.set(sx * 0.28, sy * 0.56, sz * 1.32);
+  grp.add(shell, heart, rootBevel, glint);
+  grp.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  return grp;
+}
+
+function getPetaliaL3Star4Geo() {
+  return cachedGeometry('petalia_l3_star4_v1', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.28);
+    sh.lineTo(0.068, 0.068);
+    sh.lineTo(0.26, 0);
+    sh.lineTo(0.068, -0.068);
+    sh.lineTo(0, -0.28);
+    sh.lineTo(-0.068, -0.068);
+    sh.lineTo(-0.26, 0);
+    sh.lineTo(-0.068, 0.068);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.055,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.014,
+      bevelSegments: 1,
+    });
+    g.translate(0, 0, -0.0275);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.computeVertexNormals();
+    return nonIdx;
+  });
+}
+
+function getPetaliaL3SharpPetalGeo() {
+  return cachedGeometry('petalia_l3_sharp_petal_v1', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.0);
+    sh.lineTo(0.18, 0.18);
+    sh.lineTo(0.13, 0.46);
+    sh.lineTo(0, 0.64);
+    sh.lineTo(-0.13, 0.46);
+    sh.lineTo(-0.18, 0.18);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.016,
+      bevelSegments: 1,
+    });
+    g.translate(0, 0, -0.03);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.computeVertexNormals();
+    return nonIdx;
+  });
+}
+
+function getPetaliaL3MiniCrescentGeo() {
+  return cachedGeometry('petalia_l3_mini_crescent_v1', () => {
+    const sh = new THREE.Shape();
+    const steps = 16;
+    const outerR = 0.22;
+    const innerR = 0.168;
+    const startA = 0.42;
+    const endA = Math.PI * 2 - 0.42;
+    for (let i = 0; i <= steps; i++) {
+      const a = startA + (i / steps) * (endA - startA);
+      const x = Math.cos(a) * outerR;
+      const y = Math.sin(a) * outerR;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const a = 0.64 + (i / steps) * (Math.PI * 2 - 1.28);
+      const x = 0.088 + Math.cos(a) * innerR;
+      const y = Math.sin(a) * innerR;
+      sh.lineTo(x, y);
+    }
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.055,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.013,
+      bevelSegments: 1,
+    });
+    g.translate(0, 0, -0.0275);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.computeVertexNormals();
+    return nonIdx;
+  });
+}
+
+/**
+ * Adds a sculpted 5-petal Eclipse Moon-Blossom (deep royal-purple + lavender tips + golden star core + tiny leaves)
+ * directly into a `parts` array for zero-draw-call merged sharpness!
+ */
+function pushPetaliaEclipseBlossomParts(parts, cx, cy, cz, rx, ry, rz, sc, p) {
+  const petalGeo = getPetaliaL3SharpPetalGeo();
+  const baseQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+  const localPos = new THREE.Vector3();
+  const localQ = new THREE.Quaternion();
+  const outEul = new THREE.Euler();
+
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    // Slight forward cup so flower reads lush and sculptural from front & 3/4 angles
+    localQ.setFromEuler(new THREE.Euler(0.32, 0, a));
+    const q = baseQ.clone().multiply(localQ);
+    outEul.setFromQuaternion(q);
+    localPos.set(Math.sin(-a) * 0.02 * sc, Math.cos(-a) * 0.02 * sc, 0).applyQuaternion(baseQ);
+    parts.push({
+      g: petalGeo,
+      c: k % 2 === 0 ? p.blossom : p.blossomLight,
+      p: [cx + localPos.x, cy + localPos.y, cz + localPos.z],
+      r: [outEul.x, outEul.y, outEul.z],
+      s: [0.34 * sc, 0.34 * sc, 0.36 * sc],
+    });
+  }
+  // Warm golden starlight core gem right in the blossom center!
+  const coreOff = new THREE.Vector3(0, 0, 0.045 * sc).applyQuaternion(baseQ);
+  parts.push({
+    g: PRIM.octa(),
+    c: p.blossomCore,
+    p: [cx + coreOff.x, cy + coreOff.y, cz + coreOff.z],
+    r: [rx, ry, rz],
+    s: [0.11 * sc, 0.11 * sc, 0.08 * sc],
+  });
+}
+
+/**
+ * Builds one sculpted S-curved 3D Stained-Glass Lunar-Moth Wing for Petalia L3 (`isEclipseMothWing = true`)!
+ * Uses custom curved 3D wing mesh mapped with 512x512 `getPetaliaEclipseMothWingTexture(ascended)`,
+ * 3D antique-gold filigree leading-edge bone ribs + jeweled cut-amethyst wing-root rosette,
+ * additive starlight shimmer layer (`mothShimmerMesh`), and floating 3D golden 4-point wingtip stars!
+ */
+function makePetaliaEclipseMothWing(side, ascended, p) {
+  const wing = new THREE.Group();
+  const s = side > 0 ? 1 : -1;
+  const sKey = s > 0 ? 'R' : 'L';
+  const wSpan = ascended ? 1.72 : 0.96;
+  const hSpan = ascended ? 1.84 : 1.04;
+
+  // 1) Custom Sculpted S-Curved 3D Stained-Glass Wing Surface (smooth butterfly/moth dihedral cup!)
+  const wingGeo = cachedGeometry(`petalia_l3_moth_surf_v2_${sKey}_${ascended ? 'asc' : 'base'}`, () => {
+    const segU = 10;
+    const segV = 8;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV;
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU;
+        const x = s * (0.04 + u * wSpan);
+        const y = (v - 0.50) * hSpan + u * (ascended ? 0.16 : 0.10);
+        // Sweeping moth-wing curve: gentle forward cup mid-wing + swept-back trailing tips
+        const cup = Math.sin(u * Math.PI) * 0.12 - u * u * 0.24 - Math.abs(v - 0.50) * 0.08;
+        positions.push(x, y, cup);
+        uvs.push(u, v);
+      }
+    }
+    const stride = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * stride + iu;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        if (s > 0) {
+          indices.push(a, b, d, a, d, c);
+        } else {
+          indices.push(a, d, b, a, c, d);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+
+  const tex = getPetaliaEclipseMothWingTexture(ascended);
+  const mainMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: ascended ? 0.96 : 0.88,
+    alphaTest: 0.06,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const mainMesh = new THREE.Mesh(wingGeo, mainMat);
+  mainMesh.renderOrder = 2;
+  wing.add(mainMesh);
+
+  // 2) Additive Iridescent Starlight Shimmer Layer (pulses vividly when moving, charging bow, or casting!)
+  const shimmerMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    color: ascended ? 0xffe8a8 : 0xd8b4fe,
+    transparent: true,
+    opacity: ascended ? 0.34 : 0.22,
+    alphaTest: 0.08,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const mothShimmerMesh = new THREE.Mesh(wingGeo, shimmerMat);
+  mothShimmerMesh.position.z = 0.018;
+  mothShimmerMesh.renderOrder = 3;
+  wing.add(mothShimmerMesh);
+
+  // 3) 3D Sculpted Antique-Gold Filigree Wing-Root Rosette & Leading-Edge Spine Rib
+  const boneParts = [
+    // Jeweled golden wing-root shoulder clasp
+    { g: PRIM.cyl(8, 0.14, 0.15), c: p.trim, p: [s * 0.10, 0.02, 0.01], r: [Math.PI / 2, 0, 0], s: [1.0, 0.08, 1.0] },
+    // Sweeping upper leading-edge golden spine arch
+    {
+      g: PRIM.cyl(6, 0.036, 0.048),
+      c: p.trim,
+      p: [s * (wSpan * 0.28), hSpan * 0.18, 0.03],
+      r: [0.06, -s * 0.08, -s * 1.02],
+      s: [1.0, wSpan * 0.56, 1.0],
+    },
+    {
+      g: PRIM.cyl(6, 0.026, 0.036),
+      c: p.trimBright,
+      p: [s * (wSpan * 0.68), hSpan * 0.39, -0.04],
+      r: [0.04, -s * 0.26, -s * 1.12],
+      s: [1.0, wSpan * 0.46, 1.0],
+    },
+    // Lower hindwing golden support rib
+    {
+      g: PRIM.cyl(6, 0.026, 0.038),
+      c: p.trim,
+      p: [s * (wSpan * 0.26), -hSpan * 0.14, 0.02],
+      r: [-0.04, -s * 0.10, -s * 2.02],
+      s: [1.0, wSpan * 0.48, 1.0],
+    },
+  ];
+  const boneMesh = buildMergedParts(boneParts, 0.020, false, p.trim, 0.22);
+  wing.add(boneMesh);
+
+  // Cut 4-layer Eclipse Amethyst jewel centered inside the golden wing-root clasp!
+  const rootGem = makeCutEclipseAmethystCrystal(0.085, 0.105, 0.075, 0.014);
+  rootGem.position.set(s * 0.10, 0.02, 0.04);
+  wing.add(rootGem);
+
+  // 4) Floating 3D Golden 4-Point Stars & Amethyst Starlight Motes dancing around the wingtips!
+  const wingtipStars = [];
+  const starGeo = getPetaliaL3Star4Geo();
+  const starMatGold = new THREE.MeshBasicMaterial({ color: p.trimBright });
+  const starMatLav = new THREE.MeshBasicMaterial({ color: p.crystalBright });
+  const starDefs = ascended
+    ? [
+        { pos: [s * (wSpan * 0.96), hSpan * 0.48, -0.09], sc: 0.32, gold: true },
+        { pos: [s * (wSpan * 1.03), hSpan * 0.22, -0.10], sc: 0.22, gold: false },
+        { pos: [s * (wSpan * 0.86), -hSpan * 0.08, -0.06], sc: 0.24, gold: true },
+        { pos: [s * (wSpan * 0.62), -hSpan * 0.44, -0.04], sc: 0.26, gold: true },
+        { pos: [s * (wSpan * 0.48), hSpan * 0.46, 0.02], sc: 0.20, gold: false },
+      ]
+    : [
+        { pos: [s * (wSpan * 0.94), hSpan * 0.44, -0.05], sc: 0.22, gold: true },
+        { pos: [s * (wSpan * 0.64), -hSpan * 0.36, -0.03], sc: 0.18, gold: false },
+      ];
+  starDefs.forEach((sd, idx) => {
+    const st = addOutline(new THREE.Mesh(starGeo, sd.gold ? starMatGold : starMatLav), 0.008, INK_HEX);
+    st.position.set(sd.pos[0], sd.pos[1], sd.pos[2]);
+    st.scale.setScalar(sd.sc);
+    st.userData.baseScale = sd.sc;
+    st.userData.basePos = [...sd.pos];
+    st.userData.phase = idx * 1.25 + (s > 0 ? 0.5 : 0);
+    wing.add(st);
+    wingtipStars.push(st);
+  });
+
+  wing.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  wing.userData.isEclipseMothWing = true;
+  wing.userData.mothShimmerMesh = mothShimmerMesh;
+  wing.userData.wingtipStars = wingtipStars;
+  wing.userData.baseY = ascended ? 0.98 : 0.94;
+  return wing;
+}
+
+/**
+ * Builds Ascended Petalia L3's Grand Lunar Crescent & Starlight Eclipse Back Halo (`fixedSpireBackHalo = true` + `eclipseCastFX`)!
+ * Exact framing from `petalia_prop_l3_v2_1798512372889.jpg` Hero Showcase, rendered volumetrically for 360° readability:
+ * - Sweeping thick beveled golden-champagne Lunar Crescent Arch curving regally over her horned crown
+ * - Tall radiant 4-point golden Crown Star at 12 o'clock + flanking 3D golden Crescent Moon + mini Total Eclipse Medallion
+ * - Spinning `innerSpinRing` of alternating golden 4-point stars & cut amethyst star-crystals
+ * - Full `eclipseCastFX`: Total Lunar Eclipse singularity + 6 crossed 3D golden/violet starlight rays + orbiting twin golden crescents + shockwave ring when casting "Prado del Eclipse Estelar"!
+ */
+function makePetaliaEclipseCrescentHalo(p) {
+  const grp = new THREE.Group();
+  const starGeo = getPetaliaL3Star4Geo();
+  const miniCresGeo = getPetaliaL3MiniCrescentGeo();
+
+  // 1) Thick Volumetric 3D Sweeping Lunar Crescent Arch (reads boldly from Front, Back, AND 90° Side Profile!)
+  const archGeo = cachedGeometry('petalia_l3_halo_crescent_arch_v1', () => {
+    const sh = new THREE.Shape();
+    const steps = 28;
+    const outerR = 1.08;
+    const innerR = 0.88;
+    // Sweeps generously from lower-left (~210°) over 12 o'clock (90°) down to right (~-20°) like L3 Hero Showcase!
+    const aStart = -0.32;
+    const aEnd = Math.PI * 1.18;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = aStart + t * (aEnd - aStart);
+      sh.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const t = i / steps;
+      const a = aStart + t * (aEnd - aStart);
+      // Taper cleanly to razor crescent horns at both ends while thick & majestic at upper-left/top!
+      const bulge = Math.sin(t * Math.PI);
+      const rIn = outerR - (0.04 + bulge * (outerR - innerR));
+      sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+    }
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.13,
+      bevelEnabled: true,
+      bevelThickness: 0.032,
+      bevelSize: 0.026,
+      bevelSegments: 1,
+    });
+    g.translate(0, 0, -0.065);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.computeVertexNormals();
+    return nonIdx;
+  });
+
+  const archOuter = addOutline(
+    new THREE.Mesh(
+      archGeo,
+      new THREE.MeshToonMaterial({
+        color: p.trim,
+        emissive: p.trim,
+        emissiveIntensity: 0.36,
+        gradientMap: getToonGradientMap(),
+        flatShading: true,
+      })
+    ),
+    0.022,
+    INK_HEX
+  );
+  const archGlowInner = new THREE.Mesh(
+    archGeo,
+    new THREE.MeshBasicMaterial({
+      color: p.trimBright,
+      transparent: true,
+      opacity: 0.84,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  archGlowInner.scale.set(0.96, 0.96, 1.18);
+  grp.add(archOuter, archGlowInner);
+
+  // Delicate secondary fine twilight-violet outer astrolabe ring encircling the crescent arch
+  const astroRing = new THREE.Mesh(
+    cachedGeometry('petalia_l3_halo_astro_ring', () => new THREE.TorusGeometry(0.98, 0.034, 8, 36)),
+    new THREE.MeshBasicMaterial({ color: p.crystalBright })
+  );
+  astroRing.position.z = -0.04;
+  grp.add(astroRing);
+
+  // 2) Tall 12 o'clock Radiant 4-Point Crown Star + Left Flank 3D Golden Crescent Moon + Right Flank Mini Eclipse!
+  const topStar = addOutline(new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: p.trimBright })), 0.018, INK_HEX);
+  topStar.position.set(0.0, 1.06, 0.04);
+  topStar.scale.set(1.18, 1.32, 1.15);
+  const topStarCore = new THREE.Mesh(PRIM.octa(), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  topStarCore.position.set(0.0, 1.06, 0.06);
+  topStarCore.scale.set(0.08, 0.09, 0.08);
+  grp.add(topStar, topStarCore);
+
+  // Left-flank sculpted golden Crescent Moon perched gracefully along the arch (exact L3!)
+  const leftCrescent = addOutline(new THREE.Mesh(miniCresGeo, new THREE.MeshBasicMaterial({ color: p.trimBright })), 0.016, INK_HEX);
+  leftCrescent.position.set(-0.98, 0.24, 0.05);
+  leftCrescent.rotation.z = -0.25;
+  leftCrescent.scale.setScalar(1.22);
+  grp.add(leftCrescent);
+
+  // Upper-left & upper-right flanking 4-point golden stars
+  const starUL = addOutline(new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: p.trimBright })), 0.014, INK_HEX);
+  starUL.position.set(-0.74, 0.78, 0.04);
+  starUL.scale.setScalar(0.76);
+  const starUR = addOutline(new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: p.crystalBright })), 0.014, INK_HEX);
+  starUR.position.set(0.76, 0.74, 0.04);
+  starUR.scale.setScalar(0.68);
+  const starR = addOutline(new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: p.trimBright })), 0.014, INK_HEX);
+  starR.position.set(0.98, 0.14, 0.04);
+  starR.scale.setScalar(0.62);
+  grp.add(starUL, starUR, starR);
+
+  // Right-flank Mini Total Eclipse Medallion (dark purple moon orb + blazing gold corona ring)
+  const miniEclipseGrp = new THREE.Group();
+  miniEclipseGrp.position.set(0.86, 0.44, 0.04);
+  const miniMoon = addOutline(new THREE.Mesh(PRIM.ico1(), new THREE.MeshBasicMaterial({ color: p.hoodDark })), 0.012, INK_HEX);
+  miniMoon.scale.setScalar(0.11);
+  const miniRing = new THREE.Mesh(
+    cachedGeometry('petalia_l3_mini_ecl_ring', () => new THREE.TorusGeometry(0.135, 0.024, 8, 20)),
+    new THREE.MeshBasicMaterial({ color: p.trimBright })
+  );
+  miniEclipseGrp.add(miniMoon, miniRing);
+  grp.add(miniEclipseGrp);
+
+  // 3) Soft Volumetric Starlight Halo Aura (crossed front + V-angled side planes for 360° profile shimmer!)
+  const coronaAuraMesh = new THREE.Group();
+  const auraTex = getPetaliaEclipseMandalaTexture(false);
+  const coronaAuraMat = new THREE.MeshBasicMaterial({
+    map: auraTex,
+    transparent: true,
+    opacity: 0.56,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const coronaSideMat = new THREE.MeshBasicMaterial({
+    map: auraTex,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const auraGeo = cachedGeometry('petalia_l3_halo_aura_plane', () => new THREE.PlaneGeometry(2.46, 2.46));
+  const auraFront = new THREE.Mesh(auraGeo, coronaAuraMat);
+  auraFront.position.z = -0.06;
+  const auraSideL = new THREE.Mesh(auraGeo, coronaSideMat);
+  auraSideL.rotation.y = 0.62;
+  const auraSideR = new THREE.Mesh(auraGeo, coronaSideMat);
+  auraSideR.rotation.y = -0.62;
+  coronaAuraMesh.add(auraFront, auraSideL, auraSideR);
+  grp.add(coronaAuraMesh);
+
+  // 4) Slowly Spinning Inner Constellation Ring (`innerSpinRing`) — 8 tiny alternating golden stars & cut amethyst crystals!
+  const innerSpinRing = new THREE.Group();
+  const pipMatGold = new THREE.MeshBasicMaterial({ color: p.trimBright });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = 0.78;
+    if (i % 2 === 0) {
+      const sp = new THREE.Mesh(starGeo, pipMatGold);
+      sp.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.01);
+      sp.scale.setScalar(0.32);
+      innerSpinRing.add(sp);
+    } else {
+      const gem = makeCutEclipseAmethystCrystal(0.055, 0.085, 0.055, 0.010);
+      gem.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.01);
+      gem.rotation.z = a - Math.PI / 2;
+      innerSpinRing.add(gem);
+    }
+  }
+  grp.add(innerSpinRing);
+
+  // 5) LIVING TOTAL LUNAR ECLIPSE CAST RIG (`eclipseCastFX`) — IGNITES ON "PRADO DEL ECLIPSE ESTELAR"!
+  const eclipseSingularity = new THREE.Group();
+  eclipseSingularity.visible = false;
+  const darkMoonDisk = new THREE.Mesh(
+    cachedGeometry('petalia_l3_cast_darkmoon', () => new THREE.CylinderGeometry(0.56, 0.56, 0.14, 28)),
+    new THREE.MeshBasicMaterial({ color: 0x0b0318 })
+  );
+  darkMoonDisk.rotation.x = Math.PI / 2;
+  const eclipseDiamondMat = new THREE.MeshBasicMaterial({
+    color: 0xfff5cc,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const goldCoronaRing = new THREE.Mesh(
+    cachedGeometry('petalia_l3_cast_gold_corona', () => new THREE.TorusGeometry(0.59, 0.095, 10, 32)),
+    eclipseDiamondMat
+  );
+  const violetCoronaRing = new THREE.Mesh(
+    cachedGeometry('petalia_l3_cast_violet_corona', () => new THREE.TorusGeometry(0.70, 0.072, 10, 32)),
+    new THREE.MeshBasicMaterial({
+      color: p.crystal,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const crownDiamondStar = new THREE.Mesh(starGeo, eclipseDiamondMat);
+  crownDiamondStar.position.set(0, 0.60, 0.04);
+  crownDiamondStar.scale.set(1.3, 1.5, 1.1);
+  eclipseSingularity.add(darkMoonDisk, goldCoronaRing, violetCoronaRing, crownDiamondStar);
+  grp.add(eclipseSingularity);
+
+  // Crossed 3D Volumetric Starlight Beams
+  const eclipseRays = new THREE.Group();
+  eclipseRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: p.trimBright,
+    transparent: true,
+    opacity: 0.86,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: p.crystalBright,
+    transparent: true,
+    opacity: 0.82,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayGeo = cachedGeometry('petalia_l3_cast_star_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.58);
+    sh.lineTo(0.10, 1.02);
+    sh.lineTo(0, 1.84);
+    sh.lineTo(-0.10, 1.02);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 6; i++) {
+    const ray = new THREE.Mesh(rayGeo, i % 2 === 0 ? rayMatGold : rayMatViolet);
+    ray.rotation.z = (i / 6) * Math.PI * 2;
+    eclipseRays.add(ray);
+    if (i % 2 === 0) {
+      const sideRay = new THREE.Mesh(rayGeo, rayMatGold);
+      sideRay.rotation.z = (i / 6) * Math.PI * 2;
+      sideRay.rotation.y = Math.PI / 2;
+      eclipseRays.add(sideRay);
+    }
+  }
+  grp.add(eclipseRays);
+
+  // Orbiting Twin 3D Golden Crescent Moons & Stars during cast!
+  const orbitingCrescents = new THREE.Group();
+  orbitingCrescents.visible = false;
+  for (let k = 0; k < 2; k++) {
+    const a = k * Math.PI;
+    const cm = addOutline(new THREE.Mesh(miniCresGeo, new THREE.MeshBasicMaterial({ color: p.trimBright })), 0.015, INK_HEX);
+    cm.position.set(Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0.08);
+    cm.rotation.z = a;
+    cm.scale.setScalar(1.15);
+    orbitingCrescents.add(cm);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const st = new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? p.trimBright : p.crystalBright }));
+    st.position.set(Math.cos(a) * 1.14, Math.sin(a) * 1.14, 0.08);
+    st.scale.setScalar(0.68);
+    orbitingCrescents.add(st);
+  }
+  grp.add(orbitingCrescents);
+
+  // Expanding Starlight Corona Shockwave Ring
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: p.trimBright,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const eclipseShockRing = new THREE.Mesh(
+    cachedGeometry('petalia_l3_cast_shockring', () => new THREE.TorusGeometry(0.76, 0.070, 10, 34)),
+    shockRingMat
+  );
+  eclipseShockRing.visible = false;
+  grp.add(eclipseShockRing);
+
+  grp.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  grp.userData.fixedSpireBackHalo = true;
+  grp.userData.innerSpinRing = innerSpinRing;
+  grp.userData.baseY = 1.98;
+  grp.userData.eclipseCastFX = {
+    coronaAuraMesh,
+    coronaAuraMat,
+    coronaSideMat,
+    idleAuraOpacity: 0.10,
+    idleSideOpacity: 0.06,
+    eclipseSingularity,
+    eclipseDiamondMat,
+    eclipseRays,
+    rayMatGold,
+    rayMatViolet,
+    orbitingCrescents,
+    eclipseShockRing,
+    shockRingMat,
+  };
+  return grp;
+}
+
+/**
+ * Builds Petalia Concept L3 ("Hada Estelar del Eclipse") — Base & Ascended Forms!
+ * Faithful 1-to-1 to `petalia_prop_l3_v2_1798512372889.jpg`, adapted to Season I's signature
+ * Dark Eclipse Purple + Luminous Antique Gold + Radiant Amethyst & Starlight Gold palette:
+ * - Iconic large sculpted chibi Starry Velvet Hood (mapped with `getPetaliaStarryVelvetTexture()`)
+ * - Warm blush-porcelain rounded chin, recessed pitch-black chibi visor, bright golden-starlight chibi eyes
+ * - Twin sleek pointed fairy elf ears + twin curved pale-gold horns w/ antique-gold root rings
+ * - Central Golden Crescent Moon Diadem + full 360° wreath of sculpted 5-petal Eclipse Moon-Blossoms
+ * - Tapered dark-purple armored velvet bodice + golden filigree V-corset + circular golden chest & shoulder medallions
+ *   housing 4-layer cut Eclipse-Amethyst gemstones + armored gauntlets & boots w/ cut diamond knee/wrist gems
+ * - Layered front starry petal skirt + articulated 3-panel flowing Starry Night-Sky Fairy Cape (`capePivot`, `capeLowerPivot`, `capeWingL/R`)
+ * - Ornate diagonal back quiver w/ golden crescent band & 4 visible Starlight Eclipse Arrows
+ * - Living Stained-Glass Lunar-Moth Wings (airy medium wings in Base; GRAND sweeping Empress wings in Ascended!)
+ * - Ascended Grand Lunar Crescent & Starlight Eclipse Back Halo + Celestial Eclipse Floor Mandala + Self-Cast Starlight Vortex!
+ */
+function buildPetaliaEclipseModel(ascended, skin) {
+  const p = skin.palette;
+  const root = new THREE.Group();
+  const accentCss = skin.themeColors?.accent || '#f5c451';
+  const secondaryCss = skin.themeColors?.secondary || '#a855f7';
+
+  // 1) Foot sticker ring + glowing Eclipse Rune Aura Ring
+  const footMat = new THREE.MeshBasicMaterial({
+    map: getFootRingTexture(ascended ? accentCss : secondaryCss, '#120820'),
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+  });
+  const shadowBlob = new THREE.Mesh(
+    cachedGeometry('god_foot_disc', () => new THREE.PlaneGeometry(1.52, 1.52)),
+    footMat
+  );
+  shadowBlob.rotation.x = -Math.PI / 2;
+  shadowBlob.position.y = 0.035;
+  shadowBlob.userData.noFlash = true;
+  root.add(shadowBlob);
+
+  const auraMat = new THREE.MeshBasicMaterial({
+    map: getRuneRingTexture(ascended ? accentCss : secondaryCss),
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const auraRing = new THREE.Mesh(
+    cachedGeometry('god_aura_plane', () => new THREE.PlaneGeometry(2.34, 2.34)),
+    auraMat
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.055;
+  auraRing.userData.noFlash = true;
+  root.add(auraRing);
+
+  // Ascended Celestial Eclipse Floor Mandala (`footFlameCrown`, `isMandala = true`)
+  let footFlameCrown = null;
+  if (ascended) {
+    footFlameCrown = new THREE.Group();
+    const mandalaPlane = new THREE.Mesh(
+      cachedGeometry('petalia_l3_foot_mandala_plane', () => new THREE.PlaneGeometry(2.74, 2.74)),
+      new THREE.MeshBasicMaterial({
+        map: getPetaliaEclipseMandalaTexture(false),
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    mandalaPlane.rotation.x = -Math.PI / 2;
+    mandalaPlane.position.y = 0.068;
+    footFlameCrown.add(mandalaPlane);
+    footFlameCrown.traverse((c) => {
+      c.userData.noFlash = true;
+    });
+    footFlameCrown.userData.isMandala = true;
+    root.add(footFlameCrown);
+  }
+
+  // Self-Cast Eclipse Moons & Stars Vortex Aura (`umbralCastAura` — erupts cleanly around Petalia on ability cast!)
+  const umbralCastAura = new THREE.Group();
+  umbralCastAura.visible = false;
+  const castRingMat = new THREE.MeshBasicMaterial({
+    map: getPetaliaEclipseMandalaTexture(true),
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const castGroundSeal = new THREE.Mesh(
+    cachedGeometry('petalia_l3_cast_vortex_seal', () => new THREE.PlaneGeometry(2.86, 2.86)),
+    castRingMat
+  );
+  castGroundSeal.rotation.x = -Math.PI / 2;
+  castGroundSeal.position.y = 0.085;
+  umbralCastAura.add(castGroundSeal);
+
+  const flameMatA = new THREE.MeshBasicMaterial({
+    color: p.trimBright,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const flameMatB = new THREE.MeshBasicMaterial({
+    color: p.crystalBright,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const flameTongues = [];
+  const star4Geo = getPetaliaL3Star4Geo();
+  const miniCresGeo = getPetaliaL3MiniCrescentGeo();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const mesh = new THREE.Mesh(i % 2 === 0 ? star4Geo : miniCresGeo, i % 2 === 0 ? flameMatA : flameMatB);
+    mesh.position.set(Math.cos(a) * 0.96, 0.55, Math.sin(a) * 0.96);
+    mesh.rotation.y = -a;
+    mesh.scale.setScalar(i % 2 === 0 ? 0.65 : 0.72);
+    umbralCastAura.add(mesh);
+    flameTongues.push(mesh);
+  }
+  umbralCastAura.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  umbralCastAura.userData = {
+    ringMat: castRingMat,
+    flameMatA,
+    flameMatB,
+    flameTongues,
+  };
+  root.add(umbralCastAura);
+
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+
+  // 2) Articulated Sculpted Fairy-Knight Armored Boots & Greaves (`leftLeg`, `rightLeg`)
+  const buildLeg = (side) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.21, 0.44, 0);
+    const legParts = [
+      // Tapered midnight-purple armored thigh & greave
+      { g: PRIM.cyl(8, 0.115, 0.125), c: p.hoodDark, p: [0, -0.10, 0], s: [1.0, 0.24, 1.05] },
+      { g: PRIM.cyl(8, 0.125, 0.11), c: p.gown, p: [0, -0.24, 0.01], s: [1.05, 0.22, 1.10] },
+      // Golden knee bezel & cuff band
+      { g: PRIM.cyl(8, 0.145, 0.135), c: p.trim, p: [0, -0.17, 0.02], s: [1.0, 0.075, 1.08] },
+      // Sculpted rounded fairy armored boot + golden toe trim
+      { g: PRIM.ico1(), c: p.hood, p: [0, -0.35, 0.05], s: [0.155, 0.115, 0.21] },
+      { g: PRIM.ico1(), c: p.trim, p: [0, -0.38, 0.13], s: [0.13, 0.075, 0.13] },
+    ];
+    legPivot.add(buildMergedParts(legParts, 0.026, true, p.gownAccent, ascended ? 0.10 : 0.05));
+    // Faceted 4-layer Cut Eclipse-Amethyst Knee Gemstone (exact L3!)
+    const kneeGem = makeCutEclipseAmethystCrystal(0.068, 0.092, 0.055, 0.013);
+    kneeGem.position.set(0, -0.17, 0.145);
+    legPivot.add(kneeGem);
+    return legPivot;
+  };
+  const leftLeg = buildLeg(-1);
+  const rightLeg = buildLeg(1);
+  bodyGroup.add(leftLeg, rightLeg);
+
+  // 3) Sculpted Tapered Armored Velvet Bodice, Layered Starry Petal Skirt, Filigree Pauldrons, Arms & Ornate Back Quiver
+  const sharpPetalGeo = getPetaliaL3SharpPetalGeo();
+  const tabardGeo = getPointedTabardGeo();
+  const torsoParts = [
+    // Graceful tapered midnight-purple velvet corset torso
+    { g: PRIM.cyl(8, 0.30, 0.38), c: p.gown, p: [0, 0.84, 0], s: [0.96, 0.56, 0.80] },
+    { g: PRIM.cyl(8, 0.34, 0.26), c: p.hoodDark, p: [0, 0.62, 0], s: [0.92, 0.22, 0.78] },
+    // Golden sculpted V-corset filigree breastplate ribs
+    { g: PRIM.cyl(8, 0.31, 0.34), c: p.trim, p: [0, 1.04, 0.02], s: [0.94, 0.085, 0.82] },
+    { g: PRIM.box(), c: p.trim, p: [-0.14, 0.88, 0.26], r: [0.06, -0.22, 0.32], s: [0.065, 0.30, 0.055] },
+    { g: PRIM.box(), c: p.trim, p: [0.14, 0.88, 0.26], r: [0.06, 0.22, -0.32], s: [0.065, 0.30, 0.055] },
+    // Circular Golden Collar Medallion Brooch framing the chest gemstone (exact L3!)
+    { g: PRIM.cyl(10, 0.16, 0.17), c: p.trim, p: [0, 0.96, 0.29], r: [Math.PI / 2 - 0.12, 0, 0], s: [1.0, 0.09, 1.0] },
+    { g: PRIM.cyl(10, 0.115, 0.12), c: p.hoodDark, p: [0, 0.96, 0.31], r: [Math.PI / 2 - 0.12, 0, 0], s: [1.0, 0.09, 1.0] },
+    // Ornate Golden Waist Corset Belt + Diamond Buckle Frame
+    { g: PRIM.cyl(8, 0.35, 0.37), c: p.trim, p: [0, 0.64, 0.01], s: [0.96, 0.105, 0.84] },
+    { g: PRIM.octa(), c: p.trimBright, p: [0, 0.64, 0.32], s: [0.14, 0.16, 0.09] },
+    // Front Central Pointed Starry Skirt Tabard (midnight-purple w/ crisp golden border & golden star!)
+    { g: tabardGeo, c: p.trim, p: [0, 0.44, 0.28], r: [-0.22, 0, 0], s: [0.46, 0.48, 0.38] },
+    { g: tabardGeo, c: p.gownMid, p: [0, 0.45, 0.305], r: [-0.22, 0, 0], s: [0.38, 0.42, 0.40] },
+    { g: star4Geo, c: p.trimBright, p: [0, 0.43, 0.345], r: [-0.22, 0, 0], s: [0.34, 0.34, 0.34] },
+  ];
+
+  // Layered Front & Flank Pointed Starry Skirt Petals (double-tiered overlapping midnight-purple & royal-violet petals!)
+  const frontSkirtAngles = [-1.22, -0.76, -0.34, 0.34, 0.76, 1.22];
+  frontSkirtAngles.forEach((a, idx) => {
+    const sx = Math.sin(a) * 0.34;
+    const sz = Math.cos(a) * 0.28;
+    // Lower wider golden-edged petal
+    torsoParts.push({
+      g: sharpPetalGeo,
+      c: p.trim,
+      p: [sx * 0.96, 0.66, sz * 0.96],
+      r: [Math.PI - Math.cos(a) * 0.46, a, -Math.sin(a) * 0.46],
+      s: [1.02, 0.96, 0.74],
+    });
+    torsoParts.push({
+      g: sharpPetalGeo,
+      c: idx % 2 === 0 ? p.gown : p.gownMid,
+      p: [sx * 1.04, 0.67, sz * 1.04],
+      r: [Math.PI - Math.cos(a) * 0.46, a, -Math.sin(a) * 0.46],
+      s: [0.86, 0.86, 0.94],
+    });
+    // Upper overlapping hip petal in Ascended for fuller royal fairy gown!
+    if (ascended) {
+      torsoParts.push({
+        g: sharpPetalGeo,
+        c: idx % 2 === 0 ? p.gownAccent : p.trim,
+        p: [sx * 1.08, 0.76, sz * 1.08],
+        r: [Math.PI - Math.cos(a) * 0.62, a, -Math.sin(a) * 0.62],
+        s: [0.68, 0.58, 0.80],
+      });
+    }
+  });
+
+  // Ornate Rounded Sculpted Eclipse Pauldrons + Circular Gold Shoulder Medallions + Arms + Filigree Gauntlets
+  for (const side of [-1, 1]) {
+    // Rounded sculpted shoulder dome + layered golden filigree leaf scrolls
+    torsoParts.push(
+      { g: PRIM.ico1(), c: p.hood, p: [side * 0.41, 1.02, 0.02], r: [0, 0, -side * 0.24], s: [0.24, 0.19, 0.25] },
+      { g: PRIM.ico1(), c: p.trim, p: [side * 0.43, 1.07, 0.01], r: [0, 0, -side * 0.30], s: [0.25, 0.085, 0.26] },
+      { g: sharpPetalGeo, c: p.trim, p: [side * 0.46, 1.04, 0.02], r: [0.10, side * 0.18, -side * 1.18], s: [0.54, 0.52, 0.54] },
+      // Prominent circular golden medallion frame on shoulder front (exact L3!)
+      { g: PRIM.cyl(10, 0.145, 0.155), c: p.trim, p: [side * 0.34, 1.00, 0.23], r: [Math.PI / 2 - 0.14, side * 0.22, 0], s: [1.0, 0.08, 1.0] },
+      // Slender tapered arm + dark-purple filigree gauntlet + golden cuff + rounded fist
+      { g: PRIM.cyl(8, 0.095, 0.105), c: p.hoodDark, p: [side * 0.44, 0.84, 0.06], r: [0.14, 0, -side * 0.14], s: [1.0, 0.24, 1.0] },
+      { g: PRIM.cyl(8, 0.115, 0.095), c: p.gownMid, p: [side * 0.46, 0.70, 0.10], r: [0.20, 0, -side * 0.08], s: [1.05, 0.22, 1.08] },
+      { g: PRIM.cyl(8, 0.13, 0.125), c: p.trim, p: [side * 0.46, 0.76, 0.09], r: [0.18, 0, -side * 0.08], s: [1.0, 0.06, 1.0] },
+      { g: PRIM.ico1(), c: p.hoodDark, p: [side * 0.47, 0.59, 0.13], s: [0.115, 0.11, 0.12] }
+    );
+    // Tiny sculpted Eclipse Moon-Blossom corsage perched on shoulder ridge!
+    pushPetaliaEclipseBlossomParts(torsoParts, side * 0.46, 1.12, 0.08, -0.25, side * 0.42, -side * 0.20, ascended ? 0.58 : 0.46, p);
+  }
+
+  // Ornate Diagonal Back Quiver holding 4 Starlight Eclipse Arrows (exact L3 Base & Ascended Back View!)
+  torsoParts.push(
+    // Dark-purple cylindrical quiver body slanted neatly across the back
+    { g: PRIM.cyl(8, 0.135, 0.115), c: p.hoodDark, p: [0.06, 0.90, -0.40], r: [-0.14, 0, -0.46], s: [1.0, 0.62, 0.88] },
+    { g: PRIM.cyl(8, 0.155, 0.150), c: p.trim, p: [0.18, 1.16, -0.44], r: [-0.14, 0, -0.46], s: [1.0, 0.08, 0.92] },
+    { g: PRIM.cyl(8, 0.145, 0.140), c: p.trim, p: [0.06, 0.90, -0.41], r: [-0.14, 0, -0.46], s: [1.0, 0.065, 0.92] },
+    { g: PRIM.cyl(8, 0.135, 0.130), c: p.trim, p: [-0.06, 0.65, -0.37], r: [-0.14, 0, -0.46], s: [1.0, 0.075, 0.90] },
+    // Embossed golden crescent emblem on quiver back
+    { g: miniCresGeo, c: p.trimBright, p: [0.06, 0.90, -0.52], r: [-0.14, Math.PI, 0.46], s: [0.42, 0.42, 0.40] },
+    // Diagonal golden quiver strap across torso
+    { g: PRIM.box(), c: p.trim, p: [0.0, 0.88, -0.28], r: [0, 0, -0.56], s: [0.64, 0.055, 0.055] }
+  );
+  // 4 Starlight Eclipse Arrows peeking cleanly out the top of the quiver!
+  const quiverArrows = [
+    [0.16, 1.28, -0.45, 0.30],
+    [0.24, 1.32, -0.47, 0.36],
+    [0.32, 1.26, -0.46, 0.32],
+    [0.22, 1.22, -0.40, 0.28],
+  ];
+  quiverArrows.forEach(([ax, ay, az, len], idx) => {
+    torsoParts.push(
+      { g: PRIM.cyl(5, 0.022, 0.022), c: p.trim, p: [ax, ay, az], r: [-0.14, 0, -0.46], s: [1.0, len, 1.0] },
+      { g: PRIM.octa(), c: idx % 2 === 0 ? p.crystalBright : p.trimBright, p: [ax + 0.06, ay + 0.12, az - 0.02], r: [-0.14, 0, -0.46], s: [0.065, 0.11, 0.05] }
+    );
+  });
+
+  const torsoMesh = buildMergedParts(torsoParts, 0.032, true, p.gownAccent, ascended ? 0.12 : 0.06);
+  bodyGroup.add(torsoMesh);
+
+  // 4-Layer Cut Eclipse-Amethyst Focal Gemstones mounted cleanly on Chest, Waist, Shoulders & Gauntlets!
+  const chestGem = makeCutEclipseAmethystCrystal(0.088, 0.105, 0.065, 0.014);
+  chestGem.position.set(0, 0.96, 0.355);
+  const waistGem = makeCutEclipseAmethystCrystal(0.075, 0.105, 0.065, 0.013);
+  waistGem.position.set(0, 0.64, 0.355);
+  bodyGroup.add(chestGem, waistGem);
+  for (const side of [-1, 1]) {
+    const shGem = makeCutEclipseAmethystCrystal(0.076, 0.088, 0.058, 0.013);
+    shGem.position.set(side * 0.35, 1.00, 0.29);
+    const wristGem = makeCutEclipseAmethystCrystal(0.052, 0.075, 0.050, 0.011);
+    wristGem.position.set(side * 0.54, 0.70, 0.12);
+    bodyGroup.add(shGem, wristGem);
+  }
+
+  // 4) Articulated Flowing 3-Panel Starry Night-Sky Fairy Petal Cape (`capePivot`, `capeLowerPivot`, `capeWingL/R`)
+  // Exact 3-lobed starry fairy-moth cape from L3 Base Back & Ascended Back — moves fluidly with breeze & stride!
+  const starryVelvetMat = new THREE.MeshToonMaterial({
+    map: getPetaliaStarryVelvetTexture(),
+    color: 0xffffff,
+    emissive: p.gownAccent,
+    emissiveIntensity: ascended ? 0.20 : 0.12,
+    gradientMap: getToonGradientMap(),
+    flatShading: true,
+    side: THREE.DoubleSide,
+  });
+  const capeGoldTrimMat = new THREE.MeshToonMaterial({
+    color: p.trim,
+    emissive: p.trim,
+    emissiveIntensity: 0.18,
+    gradientMap: getToonGradientMap(),
+    flatShading: true,
+  });
+
+  const starryCapePanelGeo = cachedGeometry('petalia_l3_starry_cape_panel_v1', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.22, 0.0);
+    sh.lineTo(0.22, 0.0);
+    sh.lineTo(0.38, -0.44);
+    sh.lineTo(0.0, -0.66);
+    sh.lineTo(-0.38, -0.44);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.045,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.014,
+      bevelSegments: 1,
+    });
+    g.translate(0, 0, -0.0225);
+    // Normalize UVs cleanly onto [0,1] so the starry velvet texture displays crisp stars!
+    const pos = g.attributes.position;
+    const uvArr = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvArr[i * 2] = (pos.getX(i) + 0.42) / 0.84;
+      uvArr[i * 2 + 1] = (pos.getY(i) + 0.68) / 0.72;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.computeVertexNormals();
+    return nonIdx;
+  });
+
+  const capePivot = new THREE.Group();
+  capePivot.position.set(0, 0.82, -0.26);
+  capePivot.userData.baseRotX = 0.24;
+  capePivot.userData.isFlowingShadowCloak = true;
+
+  // Upper central starry cape panel + golden trim edge (centered at z=0 with thinner rim Z so BOTH front & back show rich starry dark-purple velvet!)
+  const capeCenterUpper = addOutline(new THREE.Mesh(starryCapePanelGeo, starryVelvetMat), 0.024, INK_HEX);
+  capeCenterUpper.scale.set(0.98, 0.66, 1.0);
+  const capeCenterRim = new THREE.Mesh(starryCapePanelGeo, capeGoldTrimMat);
+  capeCenterRim.position.set(0, -0.006, 0.0);
+  capeCenterRim.scale.set(1.07, 0.71, 0.54);
+  capePivot.add(capeCenterUpper, capeCenterRim);
+
+  // Secondary lagged lower hem tail (`capeLowerPivot` — creates true billowing cloth wave!)
+  const capeLowerPivot = new THREE.Group();
+  capeLowerPivot.position.set(0, -0.34, -0.01);
+  capeLowerPivot.userData.baseRotX = 0.14;
+  const capeCenterLower = addOutline(new THREE.Mesh(starryCapePanelGeo, starryVelvetMat), 0.022, INK_HEX);
+  capeCenterLower.scale.set(0.84, 0.68, 0.96);
+  const capeLowerRim = new THREE.Mesh(starryCapePanelGeo, capeGoldTrimMat);
+  capeLowerRim.position.set(0, -0.006, 0.0);
+  capeLowerRim.scale.set(0.94, 0.73, 0.50);
+  const capeHemStar = new THREE.Mesh(star4Geo, new THREE.MeshBasicMaterial({ color: p.trimBright }));
+  capeHemStar.position.set(0, -0.28, -0.044);
+  capeHemStar.scale.setScalar(0.32);
+  capeHemStar.userData.noFlash = true;
+  capeLowerPivot.add(capeCenterLower, capeLowerRim, capeHemStar);
+  capePivot.add(capeLowerPivot);
+
+  // Side flaring starry wing-cape lobes (`capeWingL` & `capeWingR` — exact 3-lobed silhouette from L3 Back View!)
+  const buildSideStarryLobe = (side) => {
+    const wg = new THREE.Group();
+    wg.position.set(side * 0.22, -0.02, 0.01);
+    wg.userData.baseRotZ = side * 0.34;
+    wg.userData.baseRotX = 0.20;
+    const lobe = addOutline(new THREE.Mesh(starryCapePanelGeo, starryVelvetMat), 0.022, INK_HEX);
+    lobe.scale.set(0.76, 0.96, 0.96);
+    const rim = new THREE.Mesh(starryCapePanelGeo, capeGoldTrimMat);
+    rim.position.set(0, -0.006, 0.0);
+    rim.scale.set(0.86, 1.02, 0.50);
+    wg.add(lobe, rim);
+    return wg;
+  };
+  const capeWingL = buildSideStarryLobe(-1);
+  const capeWingR = buildSideStarryLobe(1);
+  capePivot.add(capeWingL, capeWingR);
+  bodyGroup.add(capePivot);
+
+  // 5) Iconic Sculpted Chibi Starry Velvet Hood, Warm Chin, Elf Ears, Twin Curved Horns & 360° Moon-Flower Tiara!
+  const headParts = [
+    // Warm blush-porcelain rounded chibi chin & jaw peeking warmly below the dark face visor!
+    { g: PRIM.ico1(), c: p.skin, p: [0, 1.27, 0.28], s: [0.34, 0.145, 0.26] },
+    // Sculpted rounded side cheek-cowls of the midnight-purple velvet hood framing the face cleanly
+    { g: PRIM.ico1(), c: p.hood, p: [-0.42, 1.50, 0.08], r: [0, 0.18, 0.12], s: [0.24, 0.36, 0.36] },
+    { g: PRIM.ico1(), c: p.hood, p: [0.42, 1.50, 0.08], r: [0, -0.18, -0.12], s: [0.24, 0.36, 0.36] },
+    // Upper pointed velvet brow arch & subtle hood peak sweeping gracefully upward-back
+    { g: PRIM.ico1(), c: p.hoodLight, p: [0, 1.84, 0.14], r: [-0.14, 0, 0], s: [0.46, 0.20, 0.34] },
+    { g: PRIM.cone(6), c: p.hood, p: [0, 1.98, -0.14], r: [-0.42, 0, 0], s: [0.36, 0.36, 0.36] },
+    // Sleek delicate antique-gold braided hood hairline framing the face opening cleanly
+    { g: PRIM.torus(14, 0.022), c: p.trim, p: [0, 1.53, 0.31], s: [0.44, 0.38, 0.32] },
+    // Draped velvety collar cowl tucked neatly around her chin/shoulders
+    { g: PRIM.cyl(8, 0.36, 0.44), c: p.hoodDark, p: [0, 1.13, -0.02], s: [0.96, 0.16, 0.88] },
+    { g: PRIM.cyl(8, 0.42, 0.46), c: p.trim, p: [0, 1.09, -0.02], s: [0.96, 0.055, 0.88] },
+    // Central Forehead Golden Crescent Moon Diadem (exact L3 signature!)
+    { g: miniCresGeo, c: p.trimBright, p: [0, 1.85, 0.46], r: [-0.16, 0, -Math.PI / 2], s: [0.76, 0.76, 0.72] },
+  ];
+
+  // Sleek Pointed Fairy Elf Ears poking playfully out from both sides of the hood (exact L3!)
+  for (const side of [-1, 1]) {
+    headParts.push(
+      { g: sharpPetalGeo, c: p.skin, p: [side * 0.45, 1.54, 0.06], r: [0.10, side * 0.26, -side * 1.16], s: [0.58, 0.64, 0.46] },
+      { g: sharpPetalGeo, c: 0xd98a9e, p: [side * 0.47, 1.54, 0.09], r: [0.10, side * 0.26, -side * 1.16], s: [0.34, 0.44, 0.32] }
+    );
+  }
+
+  // Twin Sculpted Multi-Segment Curved Eclipse Horns rising majestically through the starry hood (exact L3!)
+  const hornScale = ascended ? 1.08 : 0.92;
+  for (const side of [-1, 1]) {
+    headParts.push(
+      // Ornate antique-gold horn root collar
+      { g: PRIM.cyl(8, 0.11, 0.125), c: p.trim, p: [side * 0.31, 1.94, 0.06], r: [-0.08, 0, -side * 0.26], s: [1.0, 0.08, 1.0] },
+      // Lower curved pale-gold horn shaft
+      { g: PRIM.cyl(8, 0.072, 0.105), c: p.hornBase, p: [side * 0.35, 2.08 * (0.98 + (hornScale - 1) * 0.15), 0.05], r: [-0.08, 0, -side * 0.24], s: [1.0, 0.26 * hornScale, 1.0] },
+      // Upper gently inward-curving luminescent horn tip!
+      { g: PRIM.cone(7), c: p.horn, p: [side * 0.36, 2.29 + (ascended ? 0.05 : -0.02), 0.04], r: [-0.06, 0, side * 0.14], s: [0.145, 0.30 * hornScale, 0.145] }
+    );
+  }
+
+  // Full 360° Wreath of Sculpted 5-Petal Eclipse Moon-Blossoms encircling Front Forehead AND Back of Hood (exact L3!)
+  const crownFlowerDefs = [
+    // Front forehead garland flanking the golden crescent diadem
+    [-0.24, 1.84, 0.42, -0.18, -0.45, 0.12, 0.68],
+    [0.24, 1.84, 0.42, -0.18, 0.45, -0.12, 0.68],
+    [-0.44, 1.76, 0.26, -0.12, -1.02, 0.18, 0.62],
+    [0.44, 1.76, 0.26, -0.12, 1.02, -0.18, 0.62],
+    // Side-rear blossoms connecting seamlessly around the hood
+    [-0.46, 1.78, -0.08, 0.06, -1.78, 0.12, 0.60],
+    [0.46, 1.78, -0.08, 0.06, 1.78, -0.12, 0.60],
+    // Back of hood full floral wreath (exact L3 Base Back & Ascended Back!)
+    [-0.28, 1.81, -0.36, 0.16, -2.52, 0.08, 0.64],
+    [0.0, 1.84, -0.44, 0.20, Math.PI, 0.0, 0.72],
+    [0.28, 1.81, -0.36, 0.16, 2.52, -0.08, 0.64],
+  ];
+  for (const [fx, fy, fz, rx, ry, rz, sc] of crownFlowerDefs) {
+    pushPetaliaEclipseBlossomParts(headParts, fx, fy, fz, rx, ry, rz, sc, p);
+  }
+
+  const headMesh = buildMergedParts(headParts, 0.034, true, p.gownAccent, ascended ? 0.12 : 0.06);
+  bodyGroup.add(headMesh);
+
+  // Starry Cosmic-Velvet Main Hood Dome (mapped with `getPetaliaStarryVelvetTexture()` so stars shine cleanly on her hood!)
+  const hoodDomeGeo = cachedGeometry('petalia_l3_starry_hood_dome', () => new THREE.SphereGeometry(0.49, 14, 12));
+  const hoodDome = addOutline(new THREE.Mesh(hoodDomeGeo, starryVelvetMat), 0.036, INK_HEX);
+  hoodDome.position.set(0, 1.57, -0.04);
+  hoodDome.scale.set(1.06, 0.94, 0.98);
+  hoodDome.castShadow = true;
+  hoodDome.receiveShadow = true;
+  bodyGroup.add(hoodDome);
+
+  // Cut 4-Layer Amethyst Star Gem nestled directly inside the forehead Golden Crescent Diadem!
+  const browGem = makeCutEclipseAmethystCrystal(0.056, 0.072, 0.048, 0.011);
+  browGem.position.set(0, 1.88, 0.495);
+  bodyGroup.add(browGem);
+
+  // Recessed Pitch-Dark Chibi Face Visor & Expressive Large Glowing Golden-Starlight Chibi Eyes (exact L3!)
+  const visorMesh = new THREE.Mesh(
+    cachedGeometry('petalia_l3_chibi_visor', () => new THREE.BoxGeometry(0.66, 0.36, 0.14)),
+    new THREE.MeshBasicMaterial({ color: p.visor })
+  );
+  visorMesh.position.set(0, 1.51, 0.34);
+  visorMesh.userData.noFlash = true;
+  bodyGroup.add(visorMesh);
+
+  const eyeOuterMat = new THREE.MeshBasicMaterial({ color: p.eyes });
+  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: p.eyeCore });
+  const eyeGeoOuter = cachedGeometry('petalia_l3_eye_outer', () => new THREE.BoxGeometry(0.145, 0.175, 0.045));
+  const eyeGeoCore = cachedGeometry('petalia_l3_eye_core', () => new THREE.BoxGeometry(0.105, 0.135, 0.055));
+  for (const side of [-1, 1]) {
+    const eo = new THREE.Mesh(eyeGeoOuter, eyeOuterMat);
+    eo.position.set(side * 0.155, 1.52, 0.405);
+    eo.userData.noFlash = true;
+    const ec = new THREE.Mesh(eyeGeoCore, eyeCoreMat);
+    ec.position.set(side * 0.155, 1.525, 0.412);
+    ec.userData.noFlash = true;
+    bodyGroup.add(eo, ec);
+  }
+
+  // 6) Living Stained-Glass Lunar-Moth Wings (Delicate airy wings in Base; GRAND Empress wings in Ascended!)
+  const fairyWingL = makePetaliaEclipseMothWing(-1, ascended, p);
+  fairyWingL.position.set(-0.20, ascended ? 0.98 : 0.94, -0.32);
+  const fairyWingR = makePetaliaEclipseMothWing(1, ascended, p);
+  fairyWingR.position.set(0.20, ascended ? 0.98 : 0.94, -0.32);
+  bodyGroup.add(fairyWingL, fairyWingR);
+
+  // 7) Ascended Grand Lunar Crescent & Starlight Eclipse Back Halo (exact L3 Hero Showcase!)
+  let ascendedHalo = null;
+  if (ascended) {
+    ascendedHalo = makePetaliaEclipseCrescentHalo(p);
+    ascendedHalo.position.set(0, 1.98, -0.54);
+    bodyGroup.add(ascendedHalo);
+  }
+
+  // 8) Shared Status Paralysis Icon & Weapon Pivots (matching Classic Petalia coordinates!)
+  const paralysisIcon = new THREE.Group();
+  paralysisIcon.position.set(0, 2.75, 0);
+  paralysisIcon.visible = false;
+  const boltParts = [
+    { g: PRIM.box(), c: p.crystal, p: [0.06, 0.18, 0], r: [0, 0, -0.42], s: [0.14, 0.36, 0.10] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.0, 0.0, 0], r: [0, 0, 0.36], s: [0.26, 0.13, 0.10] },
+    { g: PRIM.box(), c: p.crystalBright, p: [-0.06, -0.18, 0], r: [0, 0, -0.42], s: [0.14, 0.36, 0.10] },
+  ];
+  const boltMesh = buildMergedParts(boltParts, 0.022, false, p.crystal, 0.65);
+  boltMesh.userData.noFlash = true;
+  paralysisIcon.add(boltMesh);
+  root.add(paralysisIcon);
+
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(0.49, 0.84, 0.16);
+  bodyGroup.add(weaponPivot);
+
+  const offhandWeaponPivot = new THREE.Group();
+  offhandWeaponPivot.position.set(-0.49, 0.84, 0.16);
+  offhandWeaponPivot.visible = false;
+  bodyGroup.add(offhandWeaponPivot);
+
+  root.userData.skinId = skin.id;
+  root.userData.ascendedVisual = Boolean(ascended);
+
+  return {
+    root,
+    bodyGroup,
+    weaponPivot,
+    offhandWeaponPivot,
+    leftLeg,
+    rightLeg,
+    auraRing,
+    shadowBlob,
+    ascendedHalo,
+    footFlameCrown,
+    umbralCastAura,
+    capePivot,
+    capeLowerPivot,
+    capeWingL,
+    capeWingR,
+    runeOrbGroup: null,
+    runeOrbGroup2: null,
+    dualFuryAura: null,
+    fairyWingL,
+    fairyWingR,
+    paralysisIcon,
+    skinId: skin.id,
+  };
+}
+
+/**
+ * Builds Petalia L3's Bespoke 3D Weapon Skin: "Arco del Eclipse Estelar" (`wskin_petalia_eclipse`)!
+ * Faithful 1-to-1 to the Starlight Bloom Bow in `petalia_prop_l3_v2_1798512372889.jpg`, adapted to
+ * Dark Eclipse Purple + Luminous Antique Gold + 4-Layer Cut Amethyst Centerpiece + Sculpted 5-Petal
+ * Eclipse Blossoms + Lv.5 Spinning Golden Star-Crescent Halo (`railRing`) + Full Live Bow-Draw Physics!
+ */
+function buildPetaliaEclipseBowMesh(isEvolved = false) {
+  const g = new THREE.Group();
+  const p = SKINS_DATA.petalia_eclipse.palette;
+  const sc = isEvolved ? 1.08 : 1.0;
+  const starGeo = getPetaliaL3Star4Geo();
+  const miniCresGeo = getPetaliaL3MiniCrescentGeo();
+
+  const bowParts = [
+    // Ornate midnight-purple velvet & antique-gold crescent riser grip
+    { g: PRIM.cyl(8, 0.085, 0.085), c: p.hoodDark, p: [0, 0, 0.44], s: [1.0, 0.34, 1.12] },
+    { g: PRIM.cyl(8, 0.105, 0.105), c: p.trim, p: [0, 0.13, 0.44], s: [1.0, 0.055, 1.14] },
+    { g: PRIM.cyl(8, 0.105, 0.105), c: p.trim, p: [0, -0.13, 0.44], s: [1.0, 0.055, 1.14] },
+    // Sculpted golden front crescent cradle framing the cut amethyst centerpiece!
+    { g: miniCresGeo, c: p.trimBright, p: [0, 0, 0.52], r: [0, Math.PI / 2, 0], s: [0.88, 0.88, 0.72] },
+  ];
+
+  // Sweeping S-Curved Recurve Limbs (upper + lower, dark-purple inner stave armored in antique gold filigree + curled crescent tips!)
+  for (const dir of [1, -1]) {
+    bowParts.push(
+      // Inner curved dark-purple limb core
+      { g: PRIM.cyl(7, 0.058, 0.072), c: p.hood, p: [0, dir * 0.28, 0.40], r: [-dir * 0.24, 0, 0], s: [0.92, 0.34, 1.15] },
+      { g: PRIM.cyl(7, 0.048, 0.058), c: p.gownMid, p: [0, dir * 0.56, 0.28], r: [-dir * 0.52, 0, 0], s: [0.88, 0.36, 1.12] },
+      { g: PRIM.cyl(6, 0.036, 0.048), c: p.trim, p: [0, dir * 0.78, 0.11], r: [-dir * 0.78, 0, 0], s: [0.90, 0.28, 1.05] },
+      // Outer sculpted antique-gold filigree spine hugging the recurve silhouette
+      { g: PRIM.box(), c: p.trim, p: [0, dir * 0.29, 0.46], r: [-dir * 0.24, 0, 0], s: [0.068, 0.34, 0.048] },
+      { g: PRIM.box(), c: p.trimBright, p: [0, dir * 0.57, 0.34], r: [-dir * 0.52, 0, 0], s: [0.056, 0.34, 0.042] },
+      // Curled golden crescent-hook nock tip (exact L3 Starlight Bloom Bow!)
+      { g: miniCresGeo, c: p.trimBright, p: [0, dir * 0.87, 0.04], r: [0, Math.PI / 2, dir > 0 ? 0.35 : Math.PI - 0.35], s: [0.58, 0.58, 0.55] }
+    );
+    // Lush Sculpted 5-Petal Eclipse Moon-Blossoms perched along upper & lower limbs!
+    pushPetaliaEclipseBlossomParts(bowParts, 0.075, dir * 0.44, 0.36, 0, Math.PI / 2, dir * 0.22, 0.56, p);
+    pushPetaliaEclipseBlossomParts(bowParts, -0.075, dir * 0.44, 0.36, 0, -Math.PI / 2, -dir * 0.22, 0.56, p);
+    if (isEvolved) {
+      // Lv.5 Evolved secondary blossoms near tips + golden-amethyst crystalline vines!
+      pushPetaliaEclipseBlossomParts(bowParts, 0.055, dir * 0.68, 0.21, 0, Math.PI / 2, dir * 0.45, 0.40, p);
+      bowParts.push({
+        g: PRIM.cyl(6, 0.025, 0.030),
+        c: p.crystalBright,
+        p: [0.06, dir * 0.22, 0.43],
+        r: [-dir * 0.20, 0, dir * 0.28],
+        s: [1.0, 0.26, 1.0],
+      });
+    }
+  }
+
+  const bowMesh = buildMergedParts(bowParts, 0.026, true, p.crystal, isEvolved ? 0.26 : 0.16);
+  bowMesh.scale.setScalar(sc);
+  g.add(bowMesh);
+
+  // 4-Layer Cut Eclipse-Amethyst Centerpiece Gem nestled inside the golden riser cradle!
+  const riserGem = makeCutEclipseAmethystCrystal(0.088 * sc, 0.115 * sc, 0.072 * sc, 0.013);
+  riserGem.position.set(0, 0, 0.555 * sc);
+  g.add(riserGem);
+
+  // Luminous Celestial Gold-Starlight Bowstring (top & bottom halves wired cleanly to player.js pullback!)
+  const stringMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+  const stringTop = new THREE.Mesh(
+    cachedGeometry('petalia_l3_bow_str_seg', () => new THREE.CylinderGeometry(0.018, 0.018, 0.84, 5)),
+    stringMat
+  );
+  stringTop.position.set(0, 0.42 * sc, -0.02);
+  stringTop.userData.noFlash = true;
+  const stringBot = new THREE.Mesh(
+    cachedGeometry('petalia_l3_bow_str_seg', () => new THREE.CylinderGeometry(0.018, 0.018, 0.84, 5)),
+    stringMat
+  );
+  stringBot.position.set(0, -0.42 * sc, -0.02);
+  stringBot.userData.noFlash = true;
+  g.add(stringTop, stringBot);
+
+  // Retractable Starlight Eclipse Arrow (`bowArrow`, positioned cleanly at z = 0 at rest so player.js `-pullDist` works 1-to-1!)
+  const arrowGroup = new THREE.Group();
+  const arrowParts = [
+    // Dark-purple celestial shaft wrapped in antique gold
+    { g: PRIM.cyl(6, 0.028, 0.028), c: p.hoodDark, p: [0, 0, 0.48 * sc], r: [Math.PI / 2, 0, 0], s: [1.0, 0.96 * sc, 1.0] },
+    { g: PRIM.cyl(6, 0.036, 0.036), c: p.trim, p: [0, 0, 0.78 * sc], r: [Math.PI / 2, 0, 0], s: [1.0, 0.08 * sc, 1.0] },
+    // Glowing lavender-gold starlight fletching feathers at nock
+    { g: PRIM.box(), c: p.crystalBright, p: [0, 0.072 * sc, 0.12 * sc], r: [0.34, 0, 0], s: [0.028, 0.115 * sc, 0.22 * sc] },
+    { g: PRIM.box(), c: p.crystalBright, p: [0, -0.072 * sc, 0.12 * sc], r: [-0.34, 0, 0], s: [0.028, 0.115 * sc, 0.22 * sc] },
+    { g: PRIM.box(), c: p.trimBright, p: [0.072 * sc, 0, 0.12 * sc], r: [0, -0.34, 0], s: [0.115 * sc, 0.028, 0.22 * sc] },
+    { g: PRIM.box(), c: p.trimBright, p: [-0.072 * sc, 0, 0.12 * sc], r: [0, 0.34, 0], s: [0.115 * sc, 0.028, 0.22 * sc] },
+    // Golden crescent guard + faceted Eclipse Starlight arrowhead!
+    { g: miniCresGeo, c: p.trimBright, p: [0, 0, 0.85 * sc], r: [Math.PI / 2, 0, -Math.PI / 2], s: [0.55 * sc, 0.55 * sc, 0.45 * sc] },
+    { g: PRIM.cone(4), c: p.crystalBright, p: [0, 0, 1.02 * sc], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.16 * sc, 0.28 * sc, 0.16 * sc] },
+  ];
+  arrowGroup.add(buildMergedParts(arrowParts, 0.020, false, p.trimBright, 0.34));
+  g.add(arrowGroup);
+
+  // Charge-ready glowing starlight crystal at the arrow tip (`bowTipGlow`, scales & shifts lavender -> blazing gold!)
+  const tipGlowMat = new THREE.MeshBasicMaterial({
+    color: p.crystal,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const tipGlow = new THREE.Mesh(starGeo, tipGlowMat);
+  tipGlow.position.set(0, 0, 0.96 * sc);
+  tipGlow.scale.setScalar(0.32);
+  tipGlow.userData.noFlash = true;
+  g.add(tipGlow);
+
+  // Lv.5 Evolved Floating Spinning Golden Star-Crescent Orbit Halo (`railRing` animated automatically in Codex & Combat!)
+  let railRing = null;
+  if (isEvolved) {
+    railRing = new THREE.Group();
+    railRing.position.set(0, 0, 0.56 * sc);
+    const ringMesh = new THREE.Mesh(
+      cachedGeometry('petalia_l3_bow_ev_ring', () => new THREE.TorusGeometry(0.28, 0.020, 8, 24)),
+      new THREE.MeshBasicMaterial({ color: p.trimBright })
+    );
+    railRing.add(ringMesh);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      const st = new THREE.Mesh(
+        starGeo,
+        new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? p.trimBright : p.crystalBright })
+      );
+      st.position.set(Math.cos(a) * 0.28, Math.sin(a) * 0.28, 0);
+      st.scale.setScalar(0.28);
+      railRing.add(st);
+    }
+    railRing.traverse((c) => {
+      c.userData.noFlash = true;
+    });
+    g.add(railRing);
+  }
+
+  g.userData.isBow = true;
+  g.userData.bowArrow = arrowGroup;
+  g.userData.bowStringTop = stringTop;
+  g.userData.bowStringBot = stringBot;
+  g.userData.bowTipGlow = tipGlow;
+  g.userData.bowTipGlowMat = tipGlowMat;
+  g.userData.bowChargeColor = p.crystal;
+  g.userData.bowFullChargeColor = p.trimBright;
+  if (railRing) g.userData.railRing = railRing;
+  return g;
+}
+
 /**
  * Builds a bespoke Season I ("Eclipse del Olimpo") 3D God Model for `skinId`.
  * Returns null if `skinId` is unknown so caller can fall back cleanly to default god model.
@@ -6456,6 +7826,9 @@ export function createSkinGodModel(godId, ascended = false, skinId = null) {
   }
   if (skinId === 'vulkanox_eclipse') {
     return buildVulkanoxSolarCoronaModel(Boolean(ascended), skin);
+  }
+  if (skinId === 'petalia_eclipse') {
+    return buildPetaliaEclipseModel(Boolean(ascended), skin);
   }
 
   const root = new THREE.Group();
@@ -6884,25 +8257,8 @@ export function createSkinWeaponMesh(weaponSkinId, isEvolved = false) {
   if (weaponSkinId === 'wskin_vulkanox_eclipse') {
     return buildVulkanoxCoronaMortarMesh(Boolean(isEvolved));
   }
-  const g = new THREE.Group();
-  const sc = isEvolved ? 1.12 : 1.0;
-
   if (weaponSkinId === 'wskin_petalia_eclipse') {
-    const parts = [
-      // Sweeping golden-lunar curved bow limbs
-      { g: PRIM.box(), c: 0x2d123b, p: [0, 0, 0.12], s: [0.14, 0.26, 0.18] },
-      { g: PRIM.box(), c: 0xf5c451, p: [0, 0.36, 0.22], r: [0.42, 0, 0], s: [0.11, 0.56, 0.14] },
-      { g: PRIM.box(), c: 0xf5c451, p: [0, -0.36, 0.22], r: [-0.42, 0, 0], s: [0.11, 0.56, 0.14] },
-      { g: PRIM.cone(4), c: 0xff5ca8, p: [0, 0.68, 0.06], r: [-0.5, 0, 0], s: [0.14, 0.28, 0.14] },
-      { g: PRIM.cone(4), c: 0xff5ca8, p: [0, -0.68, 0.06], r: [Math.PI + 0.5, 0, 0], s: [0.14, 0.28, 0.14] },
-      // Nocked luminescent Eclipse Arrow
-      { g: PRIM.box(), c: 0xffe485, p: [0, 0, 0.46], s: [0.06, 0.06, 0.96] },
-      { g: PRIM.cone(4), c: 0xff5ca8, p: [0, 0, 0.98], r: [Math.PI / 2, 0, 0], s: [0.15, 0.26, 0.15] },
-    ];
-    const m = buildMergedParts(parts, 0.032, true, 0xff5ca8, 0.24);
-    m.scale.setScalar(sc);
-    g.add(m);
-    return g;
+    return buildPetaliaEclipseBowMesh(Boolean(isEvolved));
   }
 
   return null;

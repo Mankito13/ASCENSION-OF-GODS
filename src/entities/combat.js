@@ -8,7 +8,11 @@ import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretMode
 import { animateGodHaloAndExtras } from './skinModels.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
-import { getBlackMoonMandalaTexture, getSolarCoronaMandalaTexture } from '../core/textures.js';
+import {
+  getBlackMoonMandalaTexture,
+  getSolarCoronaMandalaTexture,
+  getPetaliaEclipseMandalaTexture,
+} from '../core/textures.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
 import {
   isPointInCone,
@@ -242,6 +246,25 @@ export class CombatSystem {
     const kunaiTailGeo = new THREE.ConeGeometry(0.22, 1.44, 5);
     kunaiTailGeo.rotateX(-Math.PI / 2);
     kunaiTailGeo.translate(0, 0, -1.02);
+    // Shared 3D Starlight Eclipse Arrow geometries (Petalia L3 Arco del Eclipse Estelar: dark-purple shaft + golden crescent guard + faceted amethyst-gold star arrowhead + starlight ribbon tail!)
+    const starArrowShaftGeo = new THREE.CylinderGeometry(0.048, 0.044, 1.46, 6);
+    starArrowShaftGeo.rotateX(Math.PI / 2);
+    starArrowShaftGeo.translate(0, 0, -0.02);
+    const starArrowHeadGeo = new THREE.OctahedronGeometry(0.28, 0);
+    starArrowHeadGeo.scale(0.84, 0.36, 1.82);
+    starArrowHeadGeo.translate(0, 0, 0.72);
+    const starArrowCoreGeo = new THREE.OctahedronGeometry(0.17, 0);
+    starArrowCoreGeo.scale(0.56, 0.64, 1.54);
+    starArrowCoreGeo.translate(0, 0, 0.74);
+    const starArrowCrescentGeo = new THREE.TorusGeometry(0.26, 0.056, 5, 14, Math.PI * 1.20);
+    starArrowCrescentGeo.rotateX(Math.PI / 2);
+    starArrowCrescentGeo.rotateY(-Math.PI * 0.60);
+    starArrowCrescentGeo.translate(0, 0, 0.38);
+    const starArrowFletchGeo = new THREE.BoxGeometry(0.46, 0.046, 0.38);
+    starArrowFletchGeo.translate(0, 0, -0.66);
+    const starArrowTailGeo = new THREE.ConeGeometry(0.24, 1.62, 5);
+    starArrowTailGeo.rotateX(-Math.PI / 2);
+    starArrowTailGeo.translate(0, 0, -1.08);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
@@ -274,6 +297,12 @@ export class CombatSystem {
     kunaiRingGeo.userData.shared = true;
     kunaiGuardGeo.userData.shared = true;
     kunaiTailGeo.userData.shared = true;
+    starArrowShaftGeo.userData.shared = true;
+    starArrowHeadGeo.userData.shared = true;
+    starArrowCoreGeo.userData.shared = true;
+    starArrowCrescentGeo.userData.shared = true;
+    starArrowFletchGeo.userData.shared = true;
+    starArrowTailGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -486,7 +515,58 @@ export class CombatSystem {
         kunaiGroup.add(kunaiBlade, kunaiCore, kunaiHandle, kunaiRing, kunaiGuard, kunaiTail);
         kunaiGroup.visible = false;
 
-        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup, boltGroup, kunaiGroup);
+        // 3D Starlight Eclipse Arrow visual group (Petalia L3 Arco del Eclipse Estelar — zero alloc per shot!)
+        const starArrowGroup = new THREE.Group();
+        const starArrowShaft = addOutline(
+          new THREE.Mesh(starArrowShaftGeo, new THREE.MeshBasicMaterial({ color: 0x2a1448 })),
+          0.030,
+          INK_HEX
+        );
+        const starArrowHead = addOutline(
+          new THREE.Mesh(starArrowHeadGeo, new THREE.MeshBasicMaterial({ color: 0xd8b4fe })),
+          0.040,
+          INK_HEX
+        );
+        const starArrowCore = new THREE.Mesh(
+          starArrowCoreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xfff8dc })
+        );
+        const starArrowCrescent = addOutline(
+          new THREE.Mesh(starArrowCrescentGeo, new THREE.MeshBasicMaterial({ color: 0xffe799 })),
+          0.024,
+          INK_HEX
+        );
+        const starArrowFletchH = addOutline(
+          new THREE.Mesh(starArrowFletchGeo, new THREE.MeshBasicMaterial({ color: 0xf5c451 })),
+          0.020,
+          INK_HEX
+        );
+        const starArrowFletchV = new THREE.Mesh(
+          starArrowFletchGeo,
+          new THREE.MeshBasicMaterial({ color: 0xa855f7 })
+        );
+        starArrowFletchV.rotation.z = Math.PI / 2;
+        const starArrowTail = new THREE.Mesh(
+          starArrowTailGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xa855f7,
+            transparent: true,
+            opacity: 0.84,
+            depthWrite: false,
+          })
+        );
+        starArrowGroup.add(
+          starArrowShaft,
+          starArrowHead,
+          starArrowCore,
+          starArrowCrescent,
+          starArrowFletchH,
+          starArrowFletchV,
+          starArrowTail
+        );
+        starArrowGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup, boltGroup, kunaiGroup, starArrowGroup);
         g.visible = false;
         return {
           mesh: g,
@@ -515,6 +595,9 @@ export class CombatSystem {
           boltTail,
           kunaiGroup,
           kunaiTail,
+          starArrowGroup,
+          starArrowCrescent,
+          starArrowTail,
           ascendedFx: false,
           isArrow: false,
           skinProjStyle: null,
@@ -618,19 +701,21 @@ export class CombatSystem {
         const isDiamondLance = p.skinProjStyle === 'diamond_lance';
         const isCrescentBolt = p.skinProjStyle === 'crescent_bolt';
         const isShadowKunai = p.skinProjStyle === 'shadow_kunai';
-        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance || isCrescentBolt || isShadowKunai;
+        const isStarArrow = p.skinProjStyle === 'eclipse_star_arrow';
+        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance || isCrescentBolt || isShadowKunai || isStarArrow;
         const sc =
           (p.radius / 0.28) *
-          (isShadowKunai ? 1.32 : isCrescentBolt ? 1.24 : isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
+          (isStarArrow ? 1.24 : isShadowKunai ? 1.32 : isCrescentBolt ? 1.24 : isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
         p.mesh.scale.setScalar(sc);
         p.core.visible = !p.isArrow && !isCustomSkinProj;
         p.trail.visible = !isCustomSkinProj;
-        p.arrowGroup.visible = p.isArrow;
+        p.arrowGroup.visible = p.isArrow && !isStarArrow;
         p.cometGroup.visible = isSolarComet;
         p.lanceGroup.visible = isImperialLance;
         p.diamondGroup.visible = isDiamondLance;
         p.boltGroup.visible = isCrescentBolt;
         p.kunaiGroup.visible = isShadowKunai;
+        p.starArrowGroup.visible = isStarArrow;
         p.lanceWakeTimer = 0.04;
         if (isSolarComet) {
           p.cometHead.rotation.set(0, 0, 0);
@@ -650,8 +735,11 @@ export class CombatSystem {
         } else if (isShadowKunai) {
           p.kunaiGroup.rotation.set(0, 0, 0);
           p.kunaiTail.scale.set(1, 1, 1);
+        } else if (isStarArrow) {
+          p.starArrowCrescent.rotation.set(0, 0, 0);
+          p.starArrowTail.scale.set(1, 1, 1);
         }
-        if (p.isArrow) {
+        if (p.isArrow && !isStarArrow) {
           p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
           p.arrowTipMat.color.setHex(cfg.arrowTipColor ?? cfg.color ?? 0xf8c971);
           p.arrowFletchMat.color.setHex(cfg.arrowFletchingColor ?? cfg.trailColor ?? 0xec5f87);
@@ -686,6 +774,7 @@ export class CombatSystem {
         p.diamondGroup.visible = false;
         p.boltGroup.visible = false;
         p.kunaiGroup.visible = false;
+        p.starArrowGroup.visible = false;
         p.lanceWakeTimer = 0;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
@@ -1936,8 +2025,19 @@ export class CombatSystem {
     const slowDur = (weapon.slowDuration || 0) + (isCharged ? (weapon.chargedSlowDuration || 0) : 0);
     const poisonDur = (weapon.poisonDuration || 0) + (isCharged ? (weapon.chargedPoisonDuration || 0) : 0);
 
-    const flashCol = isCharged ? (weapon.arrowTipColor || 0xf8c971) : (weapon.color || 0xff70a6);
+    const isEclipseBow = weapon.weaponSkinId === 'wskin_petalia_eclipse';
+    const flashCol = isEclipseBow
+      ? isCharged
+        ? 0xffe799
+        : 0xa855f7
+      : isCharged
+      ? weapon.arrowTipColor || 0xf8c971
+      : weapon.color || 0xff70a6;
     this.spawnMuzzleFlash(muzzleX, muzzleZ, ascFx ? 0xffe485 : flashCol);
+    if (isEclipseBow) {
+      this.spawnParticles(muzzleX, 0.98, muzzleZ, 0xffe799, isCharged ? 8 : 4, 4.4, 0.82);
+      this.spawnParticles(muzzleX, 0.98, muzzleZ, 0xa855f7, isCharged ? 6 : 3, 3.8, 0.74);
+    }
 
     const baseArrowSize = (weapon.projectileSize || 0.26) * (isCharged ? 1.24 : 0.96);
     const multiCount = isCharged && (weapon.chargedMultiArrows || 1) >= 3 ? weapon.chargedMultiArrows : 1;
@@ -1961,6 +2061,7 @@ export class CombatSystem {
       slowDuration: slowDur,
       poisonDuration: poisonDur,
       isArrow: true,
+      skinProjStyle: isEclipseBow ? 'eclipse_star_arrow' : null,
       flowerBurstOnHit: Boolean(isCharged && weapon.chargedFlowerBurst),
       arrowShaftColor: weapon.arrowShaftColor ?? 0x754251,
       arrowTipColor: isCharged ? (ascFx ? 0xffe485 : weapon.arrowTipColor ?? 0xf8c971) : (weapon.arrowTipColor ?? 0xf8c971),
@@ -1968,7 +2069,7 @@ export class CombatSystem {
       color: weapon.color || 0xe83f55,
       trailColor: isCharged ? (weapon.arrowTipColor || 0xf8c971) : (weapon.trailColor || 0xff8fab),
       ascendedFx: ascFx && isCharged,
-      ascendedRingColor: 0xffe485,
+      ascendedRingColor: isEclipseBow ? 0xffe799 : 0xffe485,
       weaponRef: weapon,
     });
 
@@ -1998,6 +2099,7 @@ export class CombatSystem {
           poisonDuration: poisonDur * 0.75,
           homingTurnRate: weapon.chargedHomingSecondary ? 5.6 : 0,
           isArrow: true,
+          skinProjStyle: isEclipseBow ? 'eclipse_star_arrow' : null,
           arrowShaftColor: weapon.arrowShaftColor ?? 0x754251,
           arrowTipColor: weapon.arrowTipColor ?? 0xf8c971,
           arrowFletchingColor: weapon.arrowFletchingColor ?? 0xec5f87,
@@ -2009,7 +2111,9 @@ export class CombatSystem {
       }
     }
 
-    if (this.game.sound.playBowRelease) {
+    if (isEclipseBow && this.game.sound.playEclipseStarBowRelease) {
+      this.game.sound.playEclipseStarBowRelease(isCharged);
+    } else if (this.game.sound.playBowRelease) {
       this.game.sound.playBowRelease(isCharged);
     } else {
       this.game.sound.playBow();
@@ -2020,16 +2124,18 @@ export class CombatSystem {
   }
 
   /**
-   * Petalia Divine Ability ("Flecha de Floración"):
-   * Fires a grand magical floral arrow that slows on impact, releases 2–4 homing secondary floral arrows,
-   * and blooms a persistent magical flower zone on the ground dealing periodic magic damage + slow!
+   * Petalia Divine Ability ("Flecha de Floración" / "Prado del Eclipse Estelar"):
+   * Fires a grand magical arrow that slows on impact, releases 2–8 homing secondary arrows,
+   * and blooms a persistent magical flower/eclipse garden on the ground dealing periodic magic damage + slow!
    */
   firePetaliaSuperArrow(player, angle, cfg) {
     const spd = cfg.ascended ? 27.5 : 24.5;
     const asc = Boolean(cfg.ascended);
     const sv = cfg.skinVfx || null;
-    const mainCol = sv ? sv.primary : 0xff70a6;
-    const secCol = sv ? sv.secondary : asc ? 0xffe485 : 0xf8c971;
+    const isEclipseSkin = sv?.zoneStyle === 'eclipse_starlight' || sv?.projectileStyle === 'eclipse_star_arrow';
+    const mainCol = sv ? sv.primaryHex ?? sv.primary : 0xff70a6;
+    const secCol = sv ? sv.secondaryHex ?? sv.secondary : asc ? 0xffe485 : 0xf8c971;
+    const trailCol = sv ? sv.trailHex ?? sv.trail ?? secCol : asc ? 0xffe485 : 0xff9ec4;
     const desiredDist = Number.isFinite(cfg.targetDist) ? Math.min(13.5, Math.max(1.8, cfg.targetDist)) : null;
     const arrowLife = desiredDist !== null ? Math.min(1.05, Math.max(0.06, (desiredDist - 0.8) / spd)) : 1.05;
     this.spawnMuzzleFlash(player.x + Math.cos(angle) * 0.9, player.z + Math.sin(angle) * 0.9, mainCol);
@@ -2048,11 +2154,12 @@ export class CombatSystem {
       pierce: 0,
       slowDuration: 2.8,
       isArrow: true,
-      arrowShaftColor: sv ? 0x2d123b : 0x754251,
+      skinProjStyle: isEclipseSkin ? 'eclipse_star_arrow' : null,
+      arrowShaftColor: sv ? 0x2a1448 : 0x754251,
       arrowTipColor: secCol,
       arrowFletchingColor: mainCol,
       color: mainCol,
-      trailColor: sv ? sv.trail || secCol : asc ? 0xffe485 : 0xff9ec4,
+      trailColor: trailCol,
       ascendedFx: true,
       ascendedRingColor: secCol,
       onImpactFlowerSuper: {
@@ -2078,9 +2185,12 @@ export class CombatSystem {
 
     const asc = Boolean(info.ascended);
     const sv = info.skinVfx || null;
-    const mainCol = sv ? sv.primary : 0xff70a6;
-    const secCol = sv ? sv.secondary : asc ? 0xffe066 : 0xf8c971;
-    // 1) Bloom persistent magic flower garden on the floor!
+    const isEclipseSkin = sv?.zoneStyle === 'eclipse_starlight' || sv?.projectileStyle === 'eclipse_star_arrow';
+    const mainCol = sv ? sv.primaryHex ?? sv.primary : 0xff70a6;
+    const secCol = sv ? sv.secondaryHex ?? sv.secondary : asc ? 0xffe066 : 0xf8c971;
+    const trailCol = sv ? sv.trailHex ?? sv.trail ?? secCol : 0xff9ec4;
+
+    // 1) Bloom persistent magic flower / Lunar Eclipse Starlight garden on the floor!
     this.spawnFlowerZone(hitX, hitZ, {
       radius: info.zoneRadius,
       duration: info.zoneDuration,
@@ -2096,18 +2206,25 @@ export class CombatSystem {
       this.game.spawnFloatingText?.(hitX, 2.0, hitZ, '+10 ✦', 'mana');
     }
 
-    // 2) Immediate floral burst shockwave (base rosy garden palette + golden sparkles when Ascended, nocturnal violet-rose-gold with skin!)
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius, mainCol, 0.38);
-    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.62, secCol, 0.28);
-    this.spawnParticles(hitX, 0.9, hitZ, mainCol, 14, 5.8, 1.0);
-    this.spawnParticles(hitX, 1.0, hitZ, secCol, asc ? 14 : 9, 5.2, 0.92);
+    // 2) Immediate burst shockwaves & stardust/petal eruption!
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius * (isEclipseSkin ? 1.08 : 1.0), mainCol, 0.42);
+    this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.68, secCol, 0.30);
+    if (isEclipseSkin) {
+      this.spawnShockwave(hitX, hitZ, info.zoneRadius * 0.36, 0xfff6cc, 0.24);
+      this.spawnParticles(hitX, 1.05, hitZ, 0xffe799, asc ? 20 : 14, 6.2, 1.06);
+      this.spawnParticles(hitX, 0.95, hitZ, 0xa855f7, asc ? 18 : 14, 5.8, 1.0);
+      this.spawnParticles(hitX, 1.25, hitZ, 0xe9d5ff, 10, 5.0, 0.92);
+    } else {
+      this.spawnParticles(hitX, 0.9, hitZ, mainCol, 14, 5.8, 1.0);
+      this.spawnParticles(hitX, 1.0, hitZ, secCol, asc ? 14 : 9, 5.2, 0.92);
+    }
     for (const t of this._getAllLivingTargets()) {
       if (t.alive && dist2D(hitX, hitZ, t.x, t.z) <= info.zoneRadius + t.radius) {
         if (t.applySlow) t.applySlow(2.6);
       }
     }
 
-    // 3) Spawn 2–8 homing secondary floral arrows in a clean floral rosette!
+    // 3) Spawn 2–8 homing secondary arrows in a clean floral / celestial star rosette!
     const count = info.seekerCount || 2;
     const baseAng = Math.atan2(p.vz, p.vx);
     const livingOthers = this._getAllLivingTargets().filter((t) => t.alive && t !== directTarget);
@@ -2117,7 +2234,6 @@ export class CombatSystem {
         const tgt = livingOthers[k % livingOthers.length];
         launchAng = angleBetween(hitX, hitZ, tgt.x, tgt.z) + (k - (count - 1) / 2) * 0.35;
       } else {
-        // Full radiant floral rosette spread (especially stunning with 8 Ascended homing arrows!)
         launchAng = baseAng + ((k / Math.max(1, count)) * Math.PI * 2) + 0.35;
       }
       const seekerSpd = asc ? 18.8 : 16.5;
@@ -2136,97 +2252,234 @@ export class CombatSystem {
         slowDuration: 2.0,
         homingTurnRate: 9.2,
         isArrow: true,
-        arrowShaftColor: sv ? 0x2d123b : 0x754251,
-        arrowTipColor: isGoldenSeeker ? 0xffe485 : secCol,
-        arrowFletchingColor: isGoldenSeeker ? 0xffd15c : mainCol,
+        skinProjStyle: isEclipseSkin ? 'eclipse_star_arrow' : null,
+        arrowShaftColor: sv ? 0x2a1448 : 0x754251,
+        arrowTipColor: isGoldenSeeker ? 0xffe799 : secCol,
+        arrowFletchingColor: isGoldenSeeker ? 0xf5c451 : mainCol,
         color: isGoldenSeeker ? 0xffe066 : mainCol,
-        trailColor: isGoldenSeeker ? 0xffe485 : sv ? sv.trail || secCol : 0xff9ec4,
+        trailColor: isGoldenSeeker ? 0xffe799 : trailCol,
         ascendedFx: asc || Boolean(sv),
-        ascendedRingColor: isGoldenSeeker ? 0xffe485 : secCol,
+        ascendedRingColor: isGoldenSeeker ? 0xffe799 : secCol,
       });
     }
-    this.game.sound.playHeal?.();
+    if (isEclipseSkin && this.game.sound.playEclipseMeadowBloom) {
+      this.game.sound.playEclipseMeadowBloom(asc);
+    } else {
+      this.game.sound.playHeal?.();
+    }
   }
 
   /**
    * Spawns Petalia's persistent Magic Flower Garden on the dungeon floor:
-   * Base lush rose-pink & leafy 3D garden blossoms; when Ascended keeps the exact lush garden aesthetic
-   * while adding radiant golden-yellow blossoms and rising golden star sparkles!
+   * - Classic: lush rose-pink & leafy 3D garden blossoms (+ golden blossoms/glints when Ascended)
+   * - Petalia L3 Eclipse (`zoneStyle === 'eclipse_starlight'`): "Prado del Eclipse Estelar" —
+   *   Rotating 512x512 Lunar-Eclipse Astrolabe Mandala, hovering 3D Total Lunar Eclipse Sphere with
+   *   orbiting sculpted 3D Golden Crescent Moons & 4-Point Stars, ring of nocturnal dark-purple & gold
+   *   moon-blossoms, and rising celestial eclipse stardust!
    */
   spawnFlowerZone(x, z, { radius = 3.4, duration = 4.8, tickDmg = 12, critChance = 0.22, ascended = false, skinVfx = null } = {}) {
     const g = new THREE.Group();
     const isEclipse = Boolean(skinVfx);
-    // Keep lush rose-pink garden ground circle in default form, or midnight-violet luminescent moonlit meadow with Eclipse skin!
+    const isEclipseStarlight = skinVfx?.zoneStyle === 'eclipse_starlight';
+    const svPrim = skinVfx ? skinVfx.primaryHex ?? skinVfx.primary : 0xa855f7;
+    const svSec = skinVfx ? skinVfx.secondaryHex ?? skinVfx.secondary : 0xf5c451;
+
     const fillMat = new THREE.MeshBasicMaterial({
-      color: isEclipse ? 0x3c1659 : 0xff70a6,
+      color: isEclipseStarlight ? 0x1e093a : isEclipse ? 0x3c1659 : 0xff70a6,
       transparent: true,
-      opacity: isEclipse ? 0.34 : ascended ? 0.27 : 0.24,
+      opacity: isEclipseStarlight ? 0.56 : isEclipse ? 0.34 : ascended ? 0.27 : 0.24,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    fillMat.userData.baseOpacity = isEclipse ? 0.34 : ascended ? 0.27 : 0.24;
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 28), fillMat);
+    fillMat.userData.baseOpacity = fillMat.opacity;
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 32), fillMat);
     fill.rotation.x = -Math.PI / 2;
 
-    // Subtle lush mossy-emerald inner meadow ring (or nocturnal amethyst moonlit ring!)
     const meadowMat = new THREE.MeshBasicMaterial({
-      color: isEclipse ? 0x5c247a : 0x6ea858,
+      color: isEclipseStarlight ? 0x4c1d95 : isEclipse ? 0x5c247a : 0x6ea858,
       transparent: true,
-      opacity: isEclipse ? 0.24 : 0.19,
+      opacity: isEclipseStarlight ? 0.32 : isEclipse ? 0.24 : 0.19,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    meadowMat.userData.baseOpacity = isEclipse ? 0.24 : 0.19;
-    const meadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.78, 24), meadowMat);
+    meadowMat.userData.baseOpacity = meadowMat.opacity;
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.80, 28), meadowMat);
     meadow.rotation.x = -Math.PI / 2;
     meadow.position.y = 0.012;
 
     const rimMat = new THREE.MeshBasicMaterial({
-      color: isEclipse ? skinVfx.secondary : ascended ? 0xffe066 : 0xf8c971,
+      color: isEclipse ? svSec : ascended ? 0xffe066 : 0xf8c971,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.90,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    rimMat.userData.baseOpacity = 0.86;
-    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius, 28), rimMat);
+    rimMat.userData.baseOpacity = 0.90;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.90, radius, 32), rimMat);
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.024;
 
     const innerRimMat = new THREE.MeshBasicMaterial({
-      color: isEclipse ? skinVfx.primary : 0xff6fa1,
+      color: isEclipse ? svPrim : 0xff6fa1,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    innerRimMat.userData.baseOpacity = 0.65;
-    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.51, 14), innerRimMat);
+    innerRimMat.userData.baseOpacity = 0.72;
+    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.51, 20), innerRimMat);
     innerRim.rotation.x = -Math.PI / 2;
     innerRim.position.y = 0.032;
 
     g.add(fill, meadow, rim, innerRim);
 
-    // Lush blooming miniature 3D flowers growing out of the magic garden (Nocturnal violet/rose/gold moonblossoms with Eclipse skin!)
+    // Petalia L3 Eclipse Celestial Astrolabe Mandala + Hovering 3D Total Lunar Eclipse Centerpiece!
+    let eclipseMandala = null;
+    let eclipseCenter = null;
+    let eclipseOrbitRing = null;
+    let star4Geo = null;
+    let miniCresGeo = null;
+    if (isEclipseStarlight) {
+      const mandMat = new THREE.MeshBasicMaterial({
+        map: getPetaliaEclipseMandalaTexture(true),
+        transparent: true,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mandMat.userData.baseOpacity = 0.94;
+      eclipseMandala = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.14, radius * 2.14), mandMat);
+      eclipseMandala.rotation.x = -Math.PI / 2;
+      eclipseMandala.position.y = 0.042;
+      g.add(eclipseMandala);
+
+      // Cached 4-point star & golden crescent moon 3D geometries for the zone!
+      star4Geo = cachedGeometry('combat_petalia_zone_star4', () => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.24);
+        sh.lineTo(0.06, 0.06);
+        sh.lineTo(0.24, 0);
+        sh.lineTo(0.06, -0.06);
+        sh.lineTo(0, -0.24);
+        sh.lineTo(-0.06, -0.06);
+        sh.lineTo(-0.24, 0);
+        sh.lineTo(-0.06, 0.06);
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 1 });
+        geo.translate(0, 0, -0.02);
+        return geo;
+      });
+      miniCresGeo = cachedGeometry('combat_petalia_zone_crescent', () => {
+        const sh = new THREE.Shape();
+        const steps = 14;
+        for (let s = 0; s <= steps; s++) {
+          const a = 0.44 + (s / steps) * (Math.PI * 2 - 0.88);
+          const px = Math.cos(a) * 0.22;
+          const py = Math.sin(a) * 0.22;
+          if (s === 0) sh.moveTo(px, py);
+          else sh.lineTo(px, py);
+        }
+        for (let s = steps; s >= 0; s--) {
+          const a = 0.66 + (s / steps) * (Math.PI * 2 - 1.32);
+          sh.lineTo(0.09 + Math.cos(a) * 0.168, Math.sin(a) * 0.168);
+        }
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 1 });
+        geo.translate(0, 0, -0.0225);
+        return geo;
+      });
+
+      // Hovering 3D Total Lunar Eclipse centerpiece right above the center of the meadow!
+      eclipseCenter = new THREE.Group();
+      eclipseCenter.position.y = 0.92;
+      const darkMoonMat = new THREE.MeshBasicMaterial({ color: 0x0b0318, transparent: true, opacity: 0.96 });
+      darkMoonMat.userData.baseOpacity = 0.96;
+      const darkMoon = new THREE.Mesh(
+        cachedGeometry('combat_petalia_zone_moon', () => new THREE.IcosahedronGeometry(0.42, 1)),
+        darkMoonMat
+      );
+      const coronaGoldMat = new THREE.MeshBasicMaterial({
+        color: 0xffe799,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      coronaGoldMat.userData.baseOpacity = 0.95;
+      const coronaVioletMat = new THREE.MeshBasicMaterial({
+        color: 0xa855f7,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      coronaVioletMat.userData.baseOpacity = 0.85;
+      const ringA = new THREE.Mesh(
+        cachedGeometry('combat_petalia_zone_ringA', () => new THREE.TorusGeometry(0.50, 0.055, 8, 28)),
+        coronaGoldMat
+      );
+      ringA.rotation.x = Math.PI * 0.34;
+      const ringB = new THREE.Mesh(
+        cachedGeometry('combat_petalia_zone_ringB', () => new THREE.TorusGeometry(0.62, 0.042, 8, 28)),
+        coronaVioletMat
+      );
+      ringB.rotation.x = -Math.PI * 0.38;
+      ringB.rotation.y = 0.45;
+      const crownStar = new THREE.Mesh(star4Geo, coronaGoldMat);
+      crownStar.position.y = 0.56;
+      crownStar.scale.setScalar(1.05);
+      eclipseCenter.add(darkMoon, ringA, ringB, crownStar);
+
+      // Orbiting 3D Golden Crescent Moons & Radiant 4-Point Stars circling the Total Eclipse!
+      eclipseOrbitRing = new THREE.Group();
+      for (let m = 0; m < 3; m++) {
+        const ma = (m / 3) * Math.PI * 2;
+        const cMat = new THREE.MeshBasicMaterial({ color: 0xffe38a, transparent: true, opacity: 0.95 });
+        cMat.userData.baseOpacity = 0.95;
+        const cm = new THREE.Mesh(miniCresGeo, cMat);
+        cm.position.set(Math.cos(ma) * 1.18, 0.10 * Math.sin(ma * 2), Math.sin(ma) * 1.18);
+        cm.rotation.y = -ma;
+        cm.scale.setScalar(1.18);
+        eclipseOrbitRing.add(cm);
+
+        const sa = ma + Math.PI / 3;
+        const sMat = new THREE.MeshBasicMaterial({ color: m % 2 === 0 ? 0xfff6cc : 0xd8b4fe, transparent: true, opacity: 0.94 });
+        sMat.userData.baseOpacity = 0.94;
+        const sm = new THREE.Mesh(star4Geo, sMat);
+        sm.position.set(Math.cos(sa) * 1.24, -0.08, Math.sin(sa) * 1.24);
+        sm.rotation.y = -sa;
+        sm.scale.setScalar(0.92);
+        eclipseOrbitRing.add(sm);
+      }
+      eclipseCenter.add(eclipseOrbitRing);
+      g.add(eclipseCenter);
+    }
+
+    // Lush blooming miniature 3D flowers growing out of the magic garden (Nocturnal dark-purple/amethyst/gold moonblossoms for Petalia L3!)
     const flowers = [];
     const flowerCount = ascended ? 11 : 8;
-    const basePalette = isEclipse
+    const basePalette = isEclipseStarlight
+      ? [0x5b21b6, 0xa855f7, 0xf5c451, 0x7c3aed, 0xd8b4fe, 0x4c1d95, 0xffe799, 0x9333ea]
+      : isEclipse
       ? [0xff5ca8, 0x9b5de5, 0xf5c451, 0xd946ef, 0xff5ca8, 0xc084fc, 0xf5c451, 0xe879f9]
       : [0xd92e68, 0xff70a6, 0xf0783e, 0xe83f8c, 0xd92e68, 0xff85b8, 0xf0783e, 0xe83f8c];
-    const ascPalette = isEclipse
+    const ascPalette = isEclipseStarlight
+      ? [0x6d28d9, 0xffe799, 0xa855f7, 0xf5c451, 0x4c1d95, 0xd8b4fe, 0xffe38a, 0x9333ea, 0xf5c451, 0xc084fc, 0xffe799]
+      : isEclipse
       ? [0xff5ca8, 0xffe066, 0x9b5de5, 0xff6fc4, 0xffd15c, 0xd946ef, 0xff5ca8, 0xffe47a, 0xc084fc, 0xff70a6, 0xffd84d]
       : [
           0xd92e68,
-          0xffe066, // radiant yellow blossom!
+          0xffe066,
           0xff70a6,
           0xe83f8c,
-          0xffd15c, // golden-yellow blossom!
+          0xffd15c,
           0xf0783e,
           0xff70a6,
-          0xffe47a, // bright yellow blossom!
+          0xffe47a,
           0xd92e68,
           0xff85b8,
-          0xffd84d, // golden-yellow blossom!
+          0xffd84d,
         ];
     const stemGeo = new THREE.BoxGeometry(0.11, 0.24, 0.11);
     const leafGeo = new THREE.BoxGeometry(0.28, 0.05, 0.14);
@@ -2235,9 +2488,24 @@ export class CombatSystem {
     for (let i = 0; i < flowerCount; i++) {
       const fg = new THREE.Group();
       const ang = (i / flowerCount) * Math.PI * 2 + 0.32;
-      const dist = i === 0 ? 0.0 : radius * (0.42 + (i % 3) * 0.20);
+      // Keep center clear for the hovering 3D Total Eclipse Sphere when using Petalia L3!
+      const dist = isEclipseStarlight
+        ? radius * (0.48 + (i % 3) * 0.18)
+        : i === 0
+        ? 0.0
+        : radius * (0.42 + (i % 3) * 0.20);
       const leafMat = new THREE.MeshBasicMaterial({
-        color: isEclipse ? (i % 2 === 0 ? 0x3b235c : 0x4f3078) : i % 2 === 0 ? 0x638c62 : 0x7ea842,
+        color: isEclipseStarlight
+          ? i % 2 === 0
+            ? 0x261045
+            : 0x3b1969
+          : isEclipse
+          ? i % 2 === 0
+            ? 0x3b235c
+            : 0x4f3078
+          : i % 2 === 0
+          ? 0x638c62
+          : 0x7ea842,
       });
       const stem = new THREE.Mesh(stemGeo, leafMat);
       stem.position.y = 0.11;
@@ -2250,42 +2518,52 @@ export class CombatSystem {
       fg.add(stem, lf1, lf2);
 
       const pCol = ascended ? ascPalette[i % ascPalette.length] : basePalette[i % basePalette.length];
-      const isYellowFlower = ascended && (pCol === 0xffe066 || pCol === 0xffd15c || pCol === 0xffe47a || pCol === 0xffd84d);
-      for (let p = 0; p < 5; p++) {
-        const pa = (p / 5) * Math.PI * 2;
+      const isGoldFlower = pCol === 0xffe066 || pCol === 0xffd15c || pCol === 0xffe47a || pCol === 0xffd84d || pCol === 0xffe799 || pCol === 0xffe38a || pCol === 0xf5c451;
+      for (let pt = 0; pt < 5; pt++) {
+        const pa = (pt / 5) * Math.PI * 2;
         const pm = new THREE.Mesh(petalGeo, new THREE.MeshBasicMaterial({ color: pCol }));
         pm.position.set(Math.cos(pa) * 0.145, 0.23, Math.sin(pa) * 0.145);
         pm.rotation.y = -pa;
         fg.add(pm);
       }
-      const fc = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: isYellowFlower ? 0xfff8c4 : 0xf6ce7b }));
+      const fc = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: isGoldFlower ? 0xfff8dc : 0xffe799 }));
       fc.position.y = 0.27;
       fg.add(fc);
       fg.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
       fg.scale.setScalar(0.1);
       g.add(fg);
-      flowers.push({ group: fg, phase: i * 0.85, baseScale: i === 0 ? 1.28 : 0.92 + (i % 2) * 0.18 });
+      flowers.push({ group: fg, phase: i * 0.85, baseScale: !isEclipseStarlight && i === 0 ? 1.28 : 0.96 + (i % 2) * 0.18 });
     }
 
-    // Golden-yellow twinkling star glints floating gracefully inside the evolved/ascended garden!
+    // Floating twinkling 3D Golden 4-Point Stars & Crescent Charms (always active on Eclipse Starlight, or Ascended Classic!)
     const glints = [];
-    if (ascended) {
-      const glintGeo = new THREE.OctahedronGeometry(0.13, 0);
-      for (let k = 0; k < 8; k++) {
-        const ga = (k / 8) * Math.PI * 2 + 0.4;
-        const gd = radius * (0.28 + (k % 3) * 0.24);
+    if (ascended || isEclipseStarlight) {
+      const glintCount = isEclipseStarlight ? (ascended ? 12 : 8) : 8;
+      const glintGeo = isEclipseStarlight && star4Geo ? star4Geo : new THREE.OctahedronGeometry(0.13, 0);
+      for (let k = 0; k < glintCount; k++) {
+        const ga = (k / glintCount) * Math.PI * 2 + 0.4;
+        const gd = radius * (0.34 + (k % 3) * 0.24);
+        const useCres = isEclipseStarlight && miniCresGeo && k % 3 === 2;
         const gmMat = new THREE.MeshBasicMaterial({
-          color: k % 2 === 0 ? 0xffe46b : 0xfff6b0,
+          color: isEclipseStarlight
+            ? k % 3 === 0
+              ? 0xffe799
+              : k % 3 === 1
+              ? 0xd8b4fe
+              : 0xf5c451
+            : k % 2 === 0
+            ? 0xffe46b
+            : 0xfff6b0,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.92,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
-        gmMat.userData.baseOpacity = 0.9;
-        const gm = new THREE.Mesh(glintGeo, gmMat);
-        gm.position.set(Math.cos(ga) * gd, 0.45 + (k % 3) * 0.22, Math.sin(ga) * gd);
+        gmMat.userData.baseOpacity = 0.92;
+        const gm = new THREE.Mesh(useCres ? miniCresGeo : glintGeo, gmMat);
+        gm.position.set(Math.cos(ga) * gd, 0.52 + (k % 3) * 0.28, Math.sin(ga) * gd);
         g.add(gm);
-        glints.push({ mesh: gm, baseY: 0.42 + (k % 3) * 0.22, phase: k * 0.95 });
+        glints.push({ mesh: gm, baseY: 0.50 + (k % 3) * 0.28, phase: k * 0.95 });
       }
     }
 
@@ -2301,10 +2579,14 @@ export class CombatSystem {
       tickDmg,
       critChance,
       ascended,
+      isEclipseStarlight,
       animTime: 0,
       mesh: g,
       rim,
       innerRim,
+      eclipseMandala,
+      eclipseCenter,
+      eclipseOrbitRing,
       flowers,
       glints,
     });
@@ -2325,6 +2607,21 @@ export class CombatSystem {
       const bloomIn = Math.min(1, fz.animTime / 0.28);
       const fadeOut = Math.min(1, Math.max(0, fz.life / 0.65));
       const vis = bloomIn * fadeOut;
+
+      if (fz.eclipseMandala) {
+        fz.eclipseMandala.rotation.z += dt * 0.62;
+      }
+      if (fz.eclipseCenter) {
+        fz.eclipseCenter.position.y = 0.90 + Math.sin(fz.animTime * 2.8) * 0.14;
+        fz.eclipseCenter.rotation.y += dt * 1.35;
+        const ecSc = bloomIn * (0.94 + Math.sin(fz.animTime * 5.2) * 0.06) * Math.max(0.15, fadeOut);
+        fz.eclipseCenter.scale.setScalar(ecSc);
+      }
+      if (fz.eclipseOrbitRing) {
+        fz.eclipseOrbitRing.rotation.y -= dt * 2.65;
+        fz.eclipseOrbitRing.rotation.x = Math.sin(fz.animTime * 1.8) * 0.24;
+      }
+
       fz.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.transparent) {
           const baseOp = child.material.userData?.baseOpacity ?? 0.4;
@@ -2338,21 +2635,27 @@ export class CombatSystem {
       }
       if (fz.glints && fz.glints.length > 0) {
         for (const gl of fz.glints) {
-          gl.mesh.position.y = gl.baseY + Math.sin(fz.animTime * 3.8 + gl.phase) * 0.22;
-          gl.mesh.rotation.y += dt * 3.6;
-          gl.mesh.rotation.z += dt * 2.2;
-          const tw = 0.65 + 0.55 * Math.abs(Math.sin(fz.animTime * 5.2 + gl.phase));
+          gl.mesh.position.y = gl.baseY + Math.sin(fz.animTime * 3.8 + gl.phase) * 0.24;
+          gl.mesh.rotation.y += dt * 3.2;
+          gl.mesh.rotation.z += dt * 1.8;
+          const tw = 0.68 + 0.52 * Math.abs(Math.sin(fz.animTime * 5.2 + gl.phase));
           gl.mesh.scale.setScalar(tw * bloomIn);
         }
       }
 
-      if (Math.random() < dt * (fz.ascended ? 16 : 11)) {
+      if (Math.random() < dt * (fz.isEclipseStarlight ? 20 : fz.ascended ? 16 : 11)) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * fz.radius * 0.88;
-        const pCol = fz.ascended
+        const pCol = fz.isEclipseStarlight
+          ? Math.random() < 0.48
+            ? 0xffe799 // golden eclipse starlight!
+            : Math.random() < 0.65
+            ? 0xa855f7 // royal eclipse amethyst!
+            : 0xe9d5ff // pale lavender stardust!
+          : fz.ascended
           ? Math.random() < 0.58
-            ? 0xffe46b // radiant yellow sparkle glints!
-            : 0xff70a6 // rose garden petals!
+            ? 0xffe46b
+            : 0xff70a6
           : Math.random() < 0.62
           ? 0xff70a6
           : 0xf8c971;
@@ -2361,11 +2664,11 @@ export class CombatSystem {
           0.32,
           fz.z + Math.sin(a) * r,
           randRange(-0.5, 0.5),
-          randRange(1.2, 2.9),
+          randRange(1.2, 3.0),
           randRange(-0.5, 0.5),
           pCol,
-          fz.ascended ? 0.44 : 0.40,
-          0.82,
+          fz.ascended || fz.isEclipseStarlight ? 0.46 : 0.40,
+          0.84,
           0
         );
       }
@@ -6885,6 +7188,24 @@ export class CombatSystem {
             1.48
           );
         }
+      } else if (p.skinProjStyle === 'eclipse_star_arrow') {
+        p.starArrowCrescent.rotation.z += dt * 8.5;
+        const flick = 0.88 + Math.sin(p.life * 44.0) * 0.18;
+        p.starArrowTail.scale.set(1.0, 1.0, flick);
+        if (Math.random() < 0.76 && this.particlePool.active.length < this.maxActiveParticles) {
+          this.particlePool.acquire(
+            p.x - p.vx * 0.024 + randRange(-0.10, 0.10),
+            0.95 + randRange(-0.08, 0.08),
+            p.z - p.vz * 0.024 + randRange(-0.10, 0.10),
+            randRange(-1.1, 1.1),
+            randRange(0.4, 1.9),
+            randRange(-1.1, 1.1),
+            Math.random() < 0.52 ? 0xffe799 : Math.random() < 0.68 ? 0xa855f7 : 0xe9d5ff,
+            0.20,
+            0.56,
+            1.42
+          );
+        }
       }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
@@ -6905,7 +7226,12 @@ export class CombatSystem {
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
-          if (p.skinProjStyle === 'shadow_kunai') {
+          if (p.skinProjStyle === 'eclipse_star_arrow') {
+            this.spawnShockwave(p.x, p.z, 1.14, 0xa855f7, 0.19);
+            this.spawnShockwave(p.x, p.z, 0.76, 0xffe799, 0.15);
+            this.spawnParticles(p.x, 0.96, p.z, 0xffe799, 6, 4.8, 0.86);
+            this.spawnParticles(p.x, 0.96, p.z, 0xa855f7, 5, 4.2, 0.78);
+          } else if (p.skinProjStyle === 'shadow_kunai') {
             this.spawnShockwave(p.x, p.z, 1.08, 0xf472b6, 0.18);
             this.spawnShockwave(p.x, p.z, 0.72, 0xffdf80, 0.14);
             this.spawnParticles(p.x, 0.96, p.z, 0xf472b6, 6, 4.9, 0.86);
@@ -7139,7 +7465,12 @@ export class CombatSystem {
               });
               this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
-            if (p.skinProjStyle === 'shadow_kunai') {
+            if (p.skinProjStyle === 'eclipse_star_arrow') {
+              this.spawnShockwave(p.x, p.z, 1.44, 0xa855f7, 0.22);
+              this.spawnShockwave(p.x, p.z, 0.96, 0xffe799, 0.18);
+              this.spawnParticles(p.x, 1.06, p.z, 0xffe799, 7, 5.6, 0.94);
+              this.spawnParticles(p.x, 1.02, p.z, 0xa855f7, 6, 4.9, 0.86);
+            } else if (p.skinProjStyle === 'shadow_kunai') {
               this.spawnShockwave(p.x, p.z, 1.40, 0xf472b6, 0.21);
               this.spawnShockwave(p.x, p.z, 0.92, 0xffdf80, 0.17);
               this.spawnParticles(p.x, 1.06, p.z, 0xf472b6, 7, 5.6, 0.94);

@@ -1695,20 +1695,40 @@ export class Player {
         const released = input.isBowReleased();
         const sameFrameTap = !input.isTouchDevice && input.fireJustPressed && input.fireJustReleased;
         if (holding) {
+          const isEclipseBow = this._resolveWeaponSkinId?.(fireWeapon.id) === 'wskin_petalia_eclipse';
           if (!this.bowCharging) {
             this.bowCharging = true;
             this.bowCharge = 0;
             this.bowFullFlashDone = false;
-            game.sound.playBowDraw?.(false);
+            if (isEclipseBow) {
+              game.sound.playEclipseStarBowDraw?.(false);
+            } else {
+              game.sound.playBowDraw?.(false);
+            }
           }
           const cTime = Math.max(0.22, (fireWeapon.chargeTime || 0.58) / Math.max(0.75, Math.sqrt(this.getFireRateMult())));
           this.bowCharge = Math.min(1, this.bowCharge + dt / cTime);
           if (this.bowCharge >= 0.72 && !this.bowFullFlashDone) {
             this.bowFullFlashDone = true;
-            game.sound.playBowDraw?.(true);
+            if (isEclipseBow) {
+              game.sound.playEclipseStarBowDraw?.(true);
+            } else {
+              game.sound.playBowDraw?.(true);
+            }
             const tipX = this.x + Math.cos(this.aimAngle) * 0.95;
             const tipZ = this.z + Math.sin(this.aimAngle) * 0.95;
-            game.combat.spawnParticles(tipX, 1.05, tipZ, fireWeapon.arrowTipColor || 0xf8c971, 6, 3.6, 0.72);
+            game.combat.spawnParticles(
+              tipX,
+              1.05,
+              tipZ,
+              isEclipseBow ? 0xffe799 : fireWeapon.arrowTipColor || 0xf8c971,
+              isEclipseBow ? 8 : 6,
+              3.8,
+              0.78
+            );
+            if (isEclipseBow) {
+              game.combat.spawnParticles(tipX, 1.05, tipZ, 0xa855f7, 5, 3.2, 0.72);
+            }
           }
         }
         if ((released && this.bowCharging) || sameFrameTap) {
@@ -2756,6 +2776,11 @@ export class Player {
     } else if (this.godId === 'petalia') {
       // Flecha de Floración: hold-to-aim grand floral arrow -> slows, splits into 2–8 homing arrows & blooms a persistent magic flower garden!
       this.petaliaBreezeTimer = Math.max(this.petaliaBreezeTimer, 3.2);
+      const isEclipsePetalia = skinVfx?.zoneStyle === 'eclipse_starlight' || this.skinId === 'petalia_eclipse';
+      if (isEclipsePetalia) {
+        // Ignites Petalia's Grand Lunar Crescent Back Halo into a Total Lunar Eclipse + swirling moons & stars vortex!
+        this.umbralCastSurgeTimer = Math.max(this.umbralCastSurgeTimer || 0, 2.35);
+      }
       const aimedDist =
         ov && Number.isFinite(ov.targetDist)
           ? ov.targetDist
@@ -2775,21 +2800,34 @@ export class Player {
         targetDist: aimedDist,
         skinVfx,
       });
-      const petMain = skinVfx ? skinVfx.primary : 0xff70a6;
-      const petSub = skinVfx ? skinVfx.secondary : 0xffe066;
-      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.2 : 2.4, petMain, 0.32);
-      game.combat.spawnParticles(this.x, 1.1, this.z, petMain, 14, 5.4, 1.0);
+      const petMain = skinVfx ? skinVfx.primaryHex ?? skinVfx.primary : 0xff70a6;
+      const petSub = skinVfx ? skinVfx.secondaryHex ?? skinVfx.secondary : 0xffe066;
+      game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.4 : 2.5, petMain, 0.34);
+      if (isEclipsePetalia) {
+        game.combat.spawnShockwave(this.x, this.z, this.ascended ? 2.3 : 1.7, petSub, 0.26);
+      }
+      game.combat.spawnParticles(this.x, 1.1, this.z, petMain, isEclipsePetalia ? 18 : 14, 5.6, 1.0);
       if (this.ascended || skinVfx) {
-        game.combat.spawnParticles(this.x, 1.2, this.z, petSub, 10, 5.0, 0.9);
+        game.combat.spawnParticles(this.x, 1.2, this.z, petSub, isEclipsePetalia ? 14 : 10, 5.2, 0.94);
       }
       game.spawnFloatingText(
         this.x,
         2.35,
         this.z,
-        this.ascended ? '🌸👑 ¡FLORACIÓN SUPREMA!' : '🌸 ¡FLECHA DE FLORACIÓN!',
+        isEclipsePetalia
+          ? this.ascended
+            ? '🌙✨ ¡ECLIPSE ESTELAR SUPREMO!'
+            : '🌙✨ ¡FLECHA DEL ECLIPSE!'
+          : this.ascended
+          ? '🌸👑 ¡FLORACIÓN SUPREMA!'
+          : '🌸 ¡FLECHA DE FLORACIÓN!',
         'crit'
       );
-      game.sound.playBowRelease?.(true);
+      if (isEclipsePetalia) {
+        game.sound.playEclipseStarBowRelease?.(true);
+      } else {
+        game.sound.playBowRelease?.(true);
+      }
       game.addShake(this.ascended ? 0.36 : 0.24);
     }
   }
@@ -3100,7 +3138,7 @@ export class Player {
           const gScale = full ? 1.35 + Math.sin(this.animTime * 18) * 0.24 : 0.55 + ch * 0.75;
           ud.bowTipGlow.scale.setScalar(gScale);
           ud.bowTipGlow.position.z = 0.62 - pullDist;
-          ud.bowTipGlowMat.color.setHex(full ? 0xffe485 : 0xff70a6);
+          ud.bowTipGlowMat.color.setHex(full ? (ud.bowFullChargeColor ?? 0xffe485) : (ud.bowChargeColor ?? 0xff70a6));
           ud.bowTipGlowMat.opacity = full ? 0.96 : 0.45 + ch * 0.4;
         }
       }

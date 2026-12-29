@@ -1379,6 +1379,513 @@ export function getUmbralShadowFlameWingTexture() {
 }
 
 /**
+ * Generates a luminous 512x512 painted Stained-Glass Lunar-Moth Wing texture for Petalia L3
+ * ("Hada Estelar del Eclipse") adapted to Season I's Dark Eclipse Purple + Antique Gold palette!
+ * Root sits on the left edge (u = 0.04, v = 0.50); sweeping scalloped upper forewing & swallowtail
+ * lower hindwing glow with deep twilight-purple -> radiant royal-amethyst -> champagne-gold stained-glass
+ * cells, ornate golden filigree veins, golden crescent moon inlays, and scattered eclipse starlight!
+ */
+export function getPetaliaEclipseMothWingTexture(ascended = true) {
+  const key = `petalia_eclipse_moth_wing_512_${ascended ? 'asc' : 'base'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Helper: draw a crisp 4-point star
+  const drawStar4 = (x, y, rOuter, rInner, fill) => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? rOuter : rInner;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  // Helper: draw a golden crescent moon inside a wing cell
+  const drawCrescent = (cx, cy, r, rot, fill, stroke) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    // Outer halo glow behind crescent
+    const halo = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.6);
+    halo.addColorStop(0.0, 'rgba(255, 231, 153, 0.58)');
+    halo.addColorStop(0.6, 'rgba(168, 85, 247, 0.26)');
+    halo.addColorStop(1.0, 'rgba(168, 85, 247, 0.0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // True crescent using two intersecting arcs
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0.34, Math.PI * 2 - 0.34, false);
+    ctx.arc(r * 0.42, 0, r * 0.78, Math.PI * 2 - 0.52, 0.52, true);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  // Upper Forewing silhouette (sweeps diagonally up-right to elegant moth tip, scalloped trailing edge)
+  const drawUpperWing = () => {
+    ctx.beginPath();
+    ctx.moveTo(22, 248);
+    ctx.bezierCurveTo(132, 168, 294, 62, 466, 28);
+    ctx.bezierCurveTo(494, 24, 496, 62, 474, 114);
+    ctx.bezierCurveTo(448, 174, 412, 214, 376, 236);
+    ctx.bezierCurveTo(396, 246, 384, 274, 336, 280);
+    ctx.bezierCurveTo(256, 290, 144, 284, 24, 270);
+    ctx.closePath();
+  };
+
+  // Lower Hindwing silhouette (scalloped lunar-moth lower lobe with graceful swallowtail tip!)
+  const drawLowerWing = () => {
+    ctx.beginPath();
+    ctx.moveTo(26, 266);
+    ctx.bezierCurveTo(156, 274, 294, 278, 378, 296);
+    ctx.bezierCurveTo(426, 308, 424, 356, 378, 382);
+    ctx.bezierCurveTo(334, 406, 296, 418, 278, 454);
+    ctx.bezierCurveTo(262, 486, 220, 488, 198, 454);
+    ctx.bezierCurveTo(176, 422, 134, 404, 88, 372);
+    ctx.bezierCurveTo(50, 344, 28, 308, 22, 276);
+    ctx.closePath();
+  };
+
+  // 1) Soft Outer Iridescent Amethyst-Gold Starlight Glow Bloom
+  ctx.save();
+  ctx.filter = 'blur(10px)';
+  const bloomGrad = ctx.createLinearGradient(24, 260, 480, 60);
+  bloomGrad.addColorStop(0.0, 'rgba(88, 28, 135, 0.55)');
+  bloomGrad.addColorStop(0.45, 'rgba(168, 85, 247, 0.65)');
+  bloomGrad.addColorStop(0.85, 'rgba(245, 196, 81, 0.72)');
+  bloomGrad.addColorStop(1.0, 'rgba(255, 244, 196, 0.70)');
+  ctx.fillStyle = bloomGrad;
+  drawUpperWing();
+  ctx.fill();
+  drawLowerWing();
+  ctx.fill();
+  ctx.restore();
+
+  // 2) Fill Upper Forewing with Deep Dark-Purple -> Royal Amethyst -> Champagne-Gold Iridescent Membrane
+  ctx.save();
+  drawUpperWing();
+  ctx.clip();
+  const upGrad = ctx.createLinearGradient(28, 262, 476, 48);
+  if (ascended) {
+    upGrad.addColorStop(0.0, 'rgba(26, 9, 48, 0.96)');
+    upGrad.addColorStop(0.28, 'rgba(67, 25, 118, 0.92)');
+    upGrad.addColorStop(0.56, 'rgba(128, 48, 212, 0.88)');
+    upGrad.addColorStop(0.78, 'rgba(198, 132, 255, 0.86)');
+    upGrad.addColorStop(0.92, 'rgba(248, 206, 114, 0.92)');
+    upGrad.addColorStop(1.0, 'rgba(255, 245, 206, 0.96)');
+  } else {
+    upGrad.addColorStop(0.0, 'rgba(30, 12, 54, 0.92)');
+    upGrad.addColorStop(0.42, 'rgba(82, 34, 146, 0.84)');
+    upGrad.addColorStop(0.76, 'rgba(164, 98, 240, 0.80)');
+    upGrad.addColorStop(1.0, 'rgba(245, 206, 122, 0.88)');
+  }
+  ctx.fillStyle = upGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle luminous lavender-gold stained-glass radial shine near outer tip
+  const shineUp = ctx.createRadialGradient(345, 145, 12, 345, 145, 160);
+  shineUp.addColorStop(0.0, 'rgba(255, 238, 178, 0.44)');
+  shineUp.addColorStop(0.55, 'rgba(216, 180, 254, 0.24)');
+  shineUp.addColorStop(1.0, 'rgba(42, 16, 76, 0.0)');
+  ctx.fillStyle = shineUp;
+  ctx.fillRect(0, 0, size, size);
+
+  // Ornate Stained-Glass Filigree Veins inside Upper Wing
+  const upVeins = [
+    [32, 252, 160, 198, 300, 118, 456, 46],
+    [36, 256, 182, 224, 312, 180, 444, 134],
+    [38, 262, 174, 252, 294, 236, 390, 212],
+    [224, 174, 268, 122, 318, 86, 372, 56],
+    [256, 212, 316, 192, 358, 164, 410, 112],
+    [164, 252, 228, 236, 286, 254, 342, 272],
+  ];
+  for (const [x0, y0, c1x, c1y, c2x, c2y, x1, y1] of upVeins) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = 'rgba(22, 8, 40, 0.62)';
+    ctx.stroke();
+    ctx.lineWidth = 4.0;
+    ctx.strokeStyle = '#f5c451';
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#fff3c4';
+    ctx.stroke();
+  }
+
+  // Iconic Golden Crescent Moon Inlay perched inside the Upper Wing stained-glass cell!
+  drawCrescent(292, 152, ascended ? 36 : 30, -0.35, '#ffe38a', '#b87e20');
+  drawStar4(312, 144, 10, 3.6, '#fff8dc');
+  drawStar4(410, 82, 12, 4.2, '#ffe89e');
+  drawStar4(192, 206, 8, 2.8, '#e9d5ff');
+  ctx.restore();
+
+  // 3) Fill Lower Hindwing with Rich Midnight-Plum -> Royal-Amethyst -> Golden Scallop Membrane
+  ctx.save();
+  drawLowerWing();
+  ctx.clip();
+  const loGrad = ctx.createLinearGradient(30, 276, 360, 456);
+  loGrad.addColorStop(0.0, 'rgba(24, 9, 44, 0.96)');
+  loGrad.addColorStop(0.36, 'rgba(68, 24, 122, 0.90)');
+  loGrad.addColorStop(0.72, 'rgba(138, 56, 224, 0.86)');
+  loGrad.addColorStop(0.92, 'rgba(232, 174, 118, 0.90)');
+  loGrad.addColorStop(1.0, 'rgba(255, 236, 172, 0.94)');
+  ctx.fillStyle = loGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  const loVeins = [
+    [32, 276, 162, 294, 280, 312, 386, 336],
+    [32, 282, 142, 326, 236, 370, 318, 404],
+    [32, 288, 116, 344, 184, 402, 234, 464],
+    [164, 316, 224, 336, 272, 368, 332, 378],
+  ];
+  for (const [x0, y0, c1x, c1y, c2x, c2y, x1, y1] of loVeins) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = 'rgba(22, 8, 40, 0.58)';
+    ctx.stroke();
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = '#f5c451';
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = '#fff3c4';
+    ctx.stroke();
+  }
+
+  // Lower Hindwing Golden Crescent + Eclipse Star Medallion!
+  drawCrescent(236, 358, ascended ? 24 : 20, 0.45, '#ffe38a', '#b87e20');
+  drawStar4(248, 354, 7.5, 2.6, '#fff8dc');
+  drawStar4(340, 342, 9.5, 3.4, '#ffe89e');
+  drawStar4(236, 434, 10.5, 3.6, '#fff6cc');
+  ctx.restore();
+
+  // 4) Crisp Double-Rim Antique-Gold + Comic-Ink Wing Frame Border (reads razor-sharp in Day & Night lighting!)
+  for (const drawFn of [drawUpperWing, drawLowerWing]) {
+    ctx.save();
+    drawFn();
+    ctx.lineWidth = 13;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#18092c';
+    ctx.stroke();
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = '#f5c451';
+    ctx.stroke();
+    ctx.lineWidth = 3.0;
+    ctx.strokeStyle = '#fff4c8';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5) Scattered Stardust Motes across both wing lobes
+  const stars = [
+    [136, 224, 5.5], [220, 146, 6.5], [362, 118, 6.0], [442, 62, 7.5],
+    [354, 212, 5.2], [272, 248, 4.8], [156, 344, 5.8], [296, 386, 5.5],
+    [186, 412, 5.0], [110, 320, 4.2], [412, 170, 5.4], [248, 96, 5.0],
+  ];
+  for (let i = 0; i < stars.length; i++) {
+    const [sx, sy, sr] = stars[i];
+    drawStar4(sx, sy, sr, sr * 0.34, i % 2 === 0 ? '#fff6cc' : '#e9d5ff');
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a rich 256x256 Starry Midnight-Purple Velvet fabric texture for Petalia L3's
+ * hooded cloak, starry petal skirt panels, and flowing night-sky cape!
+ */
+export function getPetaliaStarryVelvetTexture() {
+  const key = 'petalia_starry_velvet_256';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Deep midnight-plum to royal twilight-violet velvet gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, size);
+  bg.addColorStop(0.0, '#1e0c38');
+  bg.addColorStop(0.45, '#2d1552');
+  bg.addColorStop(0.82, '#45227a');
+  bg.addColorStop(1.0, '#6231a3');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle violet cosmic nebula shimmer streaks
+  for (let i = 0; i < 4; i++) {
+    const gx = 48 + i * 54;
+    const gy = 86 + (i % 2) * 76;
+    const neb = ctx.createRadialGradient(gx, gy, 4, gx, gy, 58);
+    neb.addColorStop(0.0, 'rgba(168, 85, 247, 0.24)');
+    neb.addColorStop(1.0, 'rgba(42, 16, 72, 0.0)');
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  // Crisp embroidered 4-point golden stars & tiny golden crescents
+  const drawStar4 = (x, y, r, fill) => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const rad = i % 2 === 0 ? r : r * 0.30;
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  const starPts = [
+    [128, 128, 16, '#ffe799'],
+    [64, 62, 11, '#f5c451'],
+    [194, 72, 10, '#ffe799'],
+    [54, 184, 12, '#ffe799'],
+    [202, 188, 11, '#f5c451'],
+    [128, 44, 8, '#e9d5ff'],
+    [128, 212, 9, '#ffe799'],
+    [32, 124, 7, '#e9d5ff'],
+    [224, 126, 8, '#e9d5ff'],
+  ];
+  for (const [x, y, r, col] of starPts) {
+    drawStar4(x, y, r, col);
+  }
+
+  // Scattered fine starlight sparkles
+  for (let i = 0; i < 36; i++) {
+    const px = ((i * 67 + 19) % 236) + 10;
+    const py = ((i * 97 + 29) % 236) + 10;
+    const rad = i % 4 === 0 ? 2.6 : 1.5;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 240, 184, 0.90)' : 'rgba(233, 213, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a luminous 512x512 Celestial Lunar Eclipse & Starlight Astrolabe Mandala for Petalia L3
+ * ("Hada Estelar del Eclipse") — used BOTH for her Ascended ground mandala (`footFlameCrown`) AND
+ * for her "Prado del Eclipse Estelar" ability zone in combat!
+ * Features dark-purple cosmic aura, concentric antique-gold orbital rings, 8 eclipse/crescent moon
+ * phases, 8 golden 4-point stars, nocturnal moon-blossom medallions, and a central Total Lunar Eclipse!
+ */
+export function getPetaliaEclipseMandalaTexture(isZone = false) {
+  const key = `petalia_eclipse_mandala_512_${isZone ? 'zone' : 'foot'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const cx = size / 2;
+  const cy = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Deep Midnight-Purple & Radiant Amethyst Twilight Ground Nebula
+  const bg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 244);
+  if (isZone) {
+    bg.addColorStop(0.0, 'rgba(38, 12, 72, 0.88)');
+    bg.addColorStop(0.32, 'rgba(92, 32, 162, 0.68)');
+    bg.addColorStop(0.68, 'rgba(56, 18, 104, 0.48)');
+    bg.addColorStop(0.90, 'rgba(245, 196, 81, 0.24)');
+    bg.addColorStop(1.0, 'rgba(24, 8, 48, 0.0)');
+  } else {
+    bg.addColorStop(0.0, 'rgba(255, 232, 156, 0.24)');
+    bg.addColorStop(0.38, 'rgba(138, 56, 224, 0.34)');
+    bg.addColorStop(0.75, 'rgba(56, 18, 104, 0.22)');
+    bg.addColorStop(1.0, 'rgba(24, 8, 48, 0.0)');
+  }
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 244, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Helper: 4-point star
+  const drawStar4 = (x, y, rOut, rIn, fill) => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? rOut : rIn;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  // 2) Concentric Antique-Gold & Radiant Violet Astrolabe Rings
+  const rings = [
+    [234, 5.5, '#f5c451'],
+    [224, 2.2, '#ffe89e'],
+    [192, 3.0, 'rgba(216, 180, 254, 0.85)'],
+    [146, 3.6, '#f5c451'],
+    [104, 2.2, 'rgba(255, 232, 158, 0.78)'],
+  ];
+  for (const [r, lw, col] of rings) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = col;
+    ctx.stroke();
+  }
+
+  // 3) Sacred 8-Pointed Starlight Constellation Web linking inner & outer orbital rings
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 224, 130, 0.62)';
+  ctx.lineWidth = 2.2;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + (pass * Math.PI) / 4;
+      const px = cx + Math.cos(a) * 190;
+      const py = cy + Math.sin(a) * 190;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4) 8 Alternating Lunar Eclipse Phases & Golden Crescent Moons around the Outer Band (r = 212)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const mx = cx + Math.cos(a) * 212;
+    const my = cy + Math.sin(a) * 212;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(a + Math.PI / 2);
+    if (i % 2 === 0) {
+      // Cardinal Total Lunar Eclipse Emblem (dark obsidian moon ringed by blazing golden corona!)
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe89e';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b0933';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#c084fc';
+      ctx.stroke();
+    } else {
+      // Diagonal Golden Crescent Moon
+      ctx.beginPath();
+      ctx.arc(0, 0, 13.5, 0.36, Math.PI * 2 - 0.36, false);
+      ctx.arc(5.5, 0, 10.6, Math.PI * 2 - 0.56, 0.56, true);
+      ctx.closePath();
+      ctx.fillStyle = '#ffe38a';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Alternating radiant 4-point star tucked between moon medallions
+    const sa = a + Math.PI / 8;
+    const sx = cx + Math.cos(sa) * 212;
+    const sy = cy + Math.sin(sa) * 212;
+    drawStar4(sx, sy, 13, 4.2, i % 2 === 0 ? '#fff6cc' : '#e9d5ff');
+  }
+
+  // 5) 8 Delicate Nocturnal Eclipse 5-Petal Blossoms inlaid along the mid-ring (r = 146)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const fx = cx + Math.cos(a) * 146;
+    const fy = cy + Math.sin(a) * 146;
+    for (let p = 0; p < 5; p++) {
+      const pa = (p / 5) * Math.PI * 2 + a;
+      ctx.save();
+      ctx.translate(fx + Math.cos(pa) * 9.5, fy + Math.sin(pa) * 9.5);
+      ctx.rotate(pa);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.2, 4.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 === 0 ? '#c084fc' : '#f5c451';
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(fx, fy, 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff8dc';
+    ctx.fill();
+  }
+
+  // 6) Central Total Eclipse Seal (dark velvet moon encircled by molten golden corona + 12 starlight rays!)
+  ctx.save();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rLen = i % 2 === 0 ? 96 : 74;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+    ctx.lineTo(cx + Math.cos(a + 0.08) * (44 + (rLen - 44) * 0.45), cy + Math.sin(a + 0.08) * (44 + (rLen - 44) * 0.45));
+    ctx.lineTo(cx + Math.cos(a) * rLen, cy + Math.sin(a) * rLen);
+    ctx.lineTo(cx + Math.cos(a - 0.08) * (44 + (rLen - 44) * 0.45), cy + Math.sin(a - 0.08) * (44 + (rLen - 44) * 0.45));
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 156, 0.85)' : 'rgba(192, 132, 252, 0.72)';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe89e';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.fillStyle = '#150729';
+  ctx.fill();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#c084fc';
+  ctx.stroke();
+  drawStar4(cx, cy, 18, 5.5, '#ffe799');
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

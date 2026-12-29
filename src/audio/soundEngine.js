@@ -465,6 +465,56 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Petalia "Hada Estelar del Eclipse" (L3) Starlight Eclipse Bow Draw SFX:
+   * Shimmering velvet harp-string pull + golden crystal star-chime when full charge locks in!
+   */
+  playEclipseStarBowDraw(fullReady = false) {
+    if (fullReady) {
+      this._playTone(880, 1318.5, 0.15, 'sine', 0.14);
+      this._playTone(1318.5, 1760, 0.18, 'triangle', 0.10, 0.025);
+      this._playTone(2093, 2637, 0.12, 'sine', 0.06, 0.05);
+    } else {
+      this._playTone(293.66, 440, 0.16, 'triangle', 0.11);
+      this._playTone(587.33, 659.25, 0.12, 'sine', 0.07, 0.03);
+    }
+  }
+
+  /**
+   * Petalia "Hada Estelar del Eclipse" (L3) Starlight Eclipse Bow Release SFX:
+   * Crisp celestial harp-string snap + sparkling starlight chime cascade (richer eclipse chord when charged!).
+   */
+  playEclipseStarBowRelease(charged = false) {
+    this._playNoise(charged ? 0.11 : 0.07, charged ? 2800 : 2100, 'bandpass', charged ? 0.18 : 0.12);
+    this._playTone(charged ? 587.33 : 493.88, charged ? 220 : 246.94, charged ? 0.16 : 0.11, 'triangle', charged ? 0.20 : 0.14);
+    // Sparkling lunar-amethyst starlight harmonics
+    this._playTone(charged ? 1174.66 : 987.77, charged ? 1760 : 1318.5, charged ? 0.20 : 0.13, 'sine', charged ? 0.14 : 0.09, 0.012);
+    if (charged) {
+      this._playTone(1479.98, 2217.46, 0.22, 'sine', 0.11, 0.035);
+      this._playTone(880, 1174.66, 0.18, 'triangle', 0.09, 0.02);
+    }
+  }
+
+  /**
+   * Petalia "Hada Estelar del Eclipse" (L3) "Prado del Eclipse Estelar" Ability Bloom SFX:
+   * Dreamy resonant lunar-eclipse bell + ascending celestial starlight harp arpeggio + moth-wing shimmer!
+   */
+  playEclipseMeadowBloom(ascended = false) {
+    // Soft gossamer lunar-moth wing wind shimmer
+    this._playNoise(0.32, 2600, 'bandpass', 0.18);
+    // Deep warm twilight temple chime fundamental (A3 -> A4)
+    this._playTone(220, 440, 0.42, 'triangle', 0.16, 0.0);
+    // Shimmering ascending celestial starlight harp arpeggio (A4 -> C#5 -> E5 -> A5 -> B5)
+    const notes = ascended ? [440, 554.37, 659.25, 880, 1108.73, 1318.51] : [440, 554.37, 659.25, 880];
+    notes.forEach((f, idx) => {
+      this._playTone(f, f * 1.008, 0.34, 'sine', 0.12 - idx * 0.012, idx * 0.048);
+    });
+    if (ascended) {
+      // Radiant golden eclipse overtone bell shimmer
+      this._playTone(1760, 2217.46, 0.38, 'sine', 0.08, 0.16);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);
