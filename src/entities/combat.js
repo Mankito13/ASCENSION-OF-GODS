@@ -11,6 +11,9 @@ import { isSharedResource, cachedGeometry } from '../core/geometry.js';
 import {
   getBlackMoonMandalaTexture,
   getSolarCoronaMandalaTexture,
+  getSolarCalderaEclipseTexture,
+  getUmbralCoronaMandalaTexture,
+  getUmbralPillarVeilTexture,
   getPetaliaEclipseMandalaTexture,
 } from '../core/textures.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
@@ -3816,7 +3819,17 @@ export class CombatSystem {
     }
 
     if (leavesEmbers) {
-      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx, Boolean(isEnemy), Boolean(hitsAll), skinVfx);
+      this._spawnEmberPatch(
+        x,
+        z,
+        Math.max(1.8, radius * 0.72),
+        emberDuration,
+        ascendedFx,
+        Boolean(isEnemy),
+        Boolean(hitsAll),
+        skinVfx,
+        Boolean(isMega)
+      );
     }
 
     return killedCount;
@@ -4602,10 +4615,229 @@ export class CombatSystem {
     }
   }
 
-  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false, skinVfx = null) {
+  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false, skinVfx = null, isMega = false) {
     const isSolarCorona = !isEnemy && skinVfx?.bombStyle === 'solar_corona';
+    const isMegaCaldera = isSolarCorona && Boolean(isMega);
     let mesh;
-    if (isSolarCorona) {
+    let calderaDisc = null;
+    let calderaInnerRim = null;
+    let calderaOuterRim = null;
+    let calderaCenter = null;
+    let calderaOrbit = null;
+    let calderaSpires = null;
+    let calderaFlames = null;
+
+    if (isMegaCaldera) {
+      // ==================== VULKANOX ABILITY: IMPOSING 3D "CALDERA DEL ECLIPSE SOLAR" ====================
+      const g = new THREE.Group();
+
+      // 1) Deep Shattered Obsidian Magma Pit Base + Painted 512x512 Solar Eclipse Caldera Fissures!
+      const pitFillMat = new THREE.MeshBasicMaterial({
+        color: 0x160726,
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pitFillMat.userData.baseOpacity = 0.62;
+      const pitFill = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.04, 32), pitFillMat);
+      pitFill.rotation.x = -Math.PI / 2;
+
+      const discMat = new THREE.MeshBasicMaterial({
+        map: getSolarCalderaEclipseTexture(),
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      discMat.userData.baseOpacity = 0.96;
+      calderaDisc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.34, radius * 2.34), discMat);
+      calderaDisc.rotation.x = -Math.PI / 2;
+      calderaDisc.position.y = 0.018;
+
+      const outerRimMat = new THREE.MeshBasicMaterial({
+        color: 0x6d28d9,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      outerRimMat.userData.baseOpacity = 0.88;
+      calderaOuterRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.93, radius * 1.05, 32), outerRimMat);
+      calderaOuterRim.rotation.x = -Math.PI / 2;
+      calderaOuterRim.position.y = 0.026;
+
+      const innerRimMat = new THREE.MeshBasicMaterial({
+        color: 0xffa629,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      innerRimMat.userData.baseOpacity = 0.92;
+      calderaInnerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 0.51, 20), innerRimMat);
+      calderaInnerRim.rotation.x = -Math.PI / 2;
+      calderaInnerRim.position.y = 0.034;
+
+      g.add(pitFill, calderaDisc, calderaOuterRim, calderaInnerRim);
+
+      // 2) Hovering 3D Black-Sun Eclipse Singularity Centerpiece rising dramatically from the magma pit!
+      calderaCenter = new THREE.Group();
+      calderaCenter.position.y = 1.06;
+      const blackSunMat = new THREE.MeshBasicMaterial({ color: 0x07020e, transparent: true, opacity: 0.99 });
+      blackSunMat.userData.baseOpacity = 0.99;
+      const blackSun = addOutline(
+        new THREE.Mesh(
+          cachedGeometry('combat_vulkanox_caldera_sun_v2', () => new THREE.IcosahedronGeometry(0.56, 1)),
+          blackSunMat
+        ),
+        0.034,
+        0xffc83d
+      );
+      const goldAccMat = new THREE.MeshBasicMaterial({
+        color: 0xffd15c,
+        transparent: true,
+        opacity: 0.96,
+      });
+      goldAccMat.userData.baseOpacity = 0.96;
+      const lavaAccMat = new THREE.MeshBasicMaterial({
+        color: 0xff7b1c,
+        transparent: true,
+        opacity: 0.94,
+      });
+      lavaAccMat.userData.baseOpacity = 0.94;
+      const violetAccMat = new THREE.MeshBasicMaterial({
+        color: 0x9333ea,
+        transparent: true,
+        opacity: 0.92,
+      });
+      violetAccMat.userData.baseOpacity = 0.92;
+
+      const ringGold = addOutline(
+        new THREE.Mesh(
+          cachedGeometry('combat_vulkanox_caldera_ringG_v2', () => new THREE.TorusGeometry(0.72, 0.082, 8, 28)),
+          goldAccMat
+        ),
+        0.018,
+        INK_HEX
+      );
+      ringGold.rotation.x = Math.PI * 0.34;
+      const ringLava = addOutline(
+        new THREE.Mesh(
+          cachedGeometry('combat_vulkanox_caldera_ringL_v2', () => new THREE.TorusGeometry(0.88, 0.064, 8, 28)),
+          lavaAccMat
+        ),
+        0.016,
+        INK_HEX
+      );
+      ringLava.rotation.x = -Math.PI * 0.36;
+      ringLava.rotation.y = 0.55;
+      const ringViolet = addOutline(
+        new THREE.Mesh(
+          cachedGeometry('combat_vulkanox_caldera_ringV_v2', () => new THREE.TorusGeometry(1.04, 0.050, 8, 28)),
+          violetAccMat
+        ),
+        0.015,
+        INK_HEX
+      );
+      ringViolet.rotation.x = Math.PI * 0.52;
+      ringViolet.rotation.z = 0.42;
+      calderaCenter.add(blackSun, ringGold, ringLava, ringViolet);
+
+      // 4 Orbiting Cut Solar-Gold & Astral-Amethyst Crystal Shards circling the Black-Sun core!
+      calderaOrbit = new THREE.Group();
+      const shardGeo = cachedGeometry('combat_vulkanox_caldera_shard', () => new THREE.OctahedronGeometry(0.22, 0));
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2;
+        const isViolet = k % 2 === 1;
+        const sm = new THREE.MeshBasicMaterial({
+          color: isViolet ? 0xc084fc : 0xffd86b,
+          transparent: true,
+          opacity: 0.96,
+        });
+        sm.userData.baseOpacity = 0.96;
+        const sh = addOutline(new THREE.Mesh(shardGeo, sm), 0.020, INK_HEX);
+        sh.position.set(Math.cos(a) * 1.32, 0.16 * Math.sin(a * 2), Math.sin(a) * 1.32);
+        sh.scale.set(0.74, 1.65, 0.74);
+        sh.rotation.z = 0.35 * (isViolet ? 1 : -1);
+        calderaOrbit.add(sh);
+      }
+      calderaCenter.add(calderaOrbit);
+      g.add(calderaCenter);
+
+      // 3) Ring of 8 Erupting 3D Volcanic Basalt Spires & Cut Astral Amethyst-Lava Crystals around the Caldera Rim!
+      calderaSpires = [];
+      const basaltGeo = cachedGeometry('combat_vulkanox_caldera_basalt_v2', () => new THREE.ConeGeometry(0.34, 1.46, 5));
+      const veinGeo = cachedGeometry('combat_vulkanox_caldera_vein_v2', () => new THREE.ConeGeometry(0.22, 1.12, 4));
+      const crystalOuterGeo = cachedGeometry('combat_vulkanox_caldera_crys_v2', () => new THREE.OctahedronGeometry(0.33, 0));
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + 0.18;
+        const dist = radius * (i % 2 === 0 ? 0.85 : 0.75);
+        const sg = new THREE.Group();
+        const isCrystal = i % 2 === 1;
+        if (isCrystal) {
+          // 3-layer glowing Cut Astral Amethyst Crystal Spire matching Vulkanox's V3 wings!
+          const outerM = new THREE.MeshBasicMaterial({ color: 0xe9d5ff, transparent: true, opacity: 0.96 });
+          outerM.userData.baseOpacity = 0.96;
+          const heartM = new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.98 });
+          heartM.userData.baseOpacity = 0.98;
+          const specM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+          specM.userData.baseOpacity = 0.96;
+          const cOut = addOutline(new THREE.Mesh(crystalOuterGeo, outerM), 0.025, INK_HEX);
+          cOut.scale.set(0.88, 2.15, 0.74);
+          cOut.position.y = 0.56;
+          const cHeart = new THREE.Mesh(crystalOuterGeo, heartM);
+          cHeart.scale.set(0.66, 1.78, 0.86);
+          cHeart.position.y = 0.52;
+          const cGlint = new THREE.Mesh(crystalOuterGeo, specM);
+          cGlint.scale.set(0.24, 1.22, 0.92);
+          cGlint.position.set(-0.06, 0.64, 0);
+          sg.add(cOut, cHeart, cGlint);
+        } else {
+          // Jagged Volcanic Obsidian-Basalt Spike split by a glowing molten solar-orange magma seam!
+          const rockM = new THREE.MeshBasicMaterial({ color: 0x1e1330, transparent: true, opacity: 0.99 });
+          rockM.userData.baseOpacity = 0.99;
+          const magmaM = new THREE.MeshBasicMaterial({ color: 0xff9224, transparent: true, opacity: 0.96 });
+          magmaM.userData.baseOpacity = 0.96;
+          const rock = addOutline(new THREE.Mesh(basaltGeo, rockM), 0.030, INK_HEX);
+          rock.position.y = 0.66;
+          const vein = new THREE.Mesh(veinGeo, magmaM);
+          vein.position.set(0, 0.56, 0.11);
+          sg.add(rock, vein);
+        }
+        sg.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+        sg.rotation.y = -ang + Math.PI / 2;
+        // Lean outward dramatically like a shattered volcanic crater crown!
+        sg.rotation.x = -0.32;
+        sg.scale.setScalar(0.08);
+        g.add(sg);
+        calderaSpires.push({ group: sg, baseScale: isCrystal ? (ascendedFx ? 1.24 : 1.08) : (ascendedFx ? 1.28 : 1.12), phase: i * 0.78 });
+      }
+
+      // 4) 6 Flickering Solar-Plasma Magma Flame Plumes dancing around the inner caldera cracks!
+      calderaFlames = [];
+      const flameGeo = cachedGeometry('combat_vulkanox_caldera_flame', () => new THREE.ConeGeometry(0.22, 0.92, 5));
+      for (let f = 0; f < 6; f++) {
+        const fa = (f / 6) * Math.PI * 2 + 0.52;
+        const fd = radius * (0.44 + (f % 2) * 0.16);
+        const fMat = new THREE.MeshBasicMaterial({
+          color: f % 3 === 0 ? 0xffe596 : f % 3 === 1 ? 0xff9224 : 0xc084fc,
+          transparent: true,
+          opacity: 0.84,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        fMat.userData.baseOpacity = 0.84;
+        const fm = new THREE.Mesh(flameGeo, fMat);
+        fm.position.set(Math.cos(fa) * fd, 0.44, Math.sin(fa) * fd);
+        g.add(fm);
+        calderaFlames.push({ mesh: fm, baseY: 0.42, phase: f * 1.12 });
+      }
+
+      g.position.set(x, 0.074, z);
+      mesh = g;
+    } else if (isSolarCorona) {
+      // Basic Corona Mortar Shots: keep clean, punchy rotating Solar Corona Mandala floor patch!
       const g = new THREE.Group();
       const discMat = new THREE.MeshBasicMaterial({
         map: getSolarCoronaMandalaTexture(true),
@@ -4676,7 +4908,28 @@ export class CombatSystem {
       mesh.position.set(x, 0.07, z);
     }
     this.scene.add(mesh);
-    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx, isEnemy, hitsAll, isSolarCorona });
+    this.embers.push({
+      x,
+      z,
+      radius,
+      life: duration,
+      maxLife: duration,
+      animTime: 0,
+      tickTimer: 0.2,
+      mesh,
+      ascendedFx,
+      isEnemy,
+      hitsAll,
+      isSolarCorona,
+      isMegaCaldera,
+      calderaDisc,
+      calderaInnerRim,
+      calderaOuterRim,
+      calderaCenter,
+      calderaOrbit,
+      calderaSpires,
+      calderaFlames,
+    });
   }
 
   /**
@@ -6045,6 +6298,10 @@ export class CombatSystem {
       this.spawnParticles(pos.x, 1.0, pos.z, fxHex, 12, 5.8, 1.05);
     }
 
+    if (skinVfx?.cloneStyle === 'umbral_corona') {
+      this._spawnUmbralRiftEruption(player, spawned, effectiveVisAsc);
+    }
+
     const bannerText =
       skinVfx?.cloneStyle === 'umbral_corona'
         ? spawned.length >= 2
@@ -6061,6 +6318,456 @@ export class CombatSystem {
       'info'
     );
     return spawned;
+  }
+
+  /**
+   * Nyxario (`nyxario_eclipse` · Asesino de la Corona Umbría) bespoke Ability Cast VFX:
+   * "Ruptura de la Corona Umbría" — tears open a dramatic multi-layered Shadow-Eclipse Rift
+   * at Nyxario's feet (mandala seal + obsidian-magenta vertical pillar + 3 rising gold helix rings +
+   * twin giant crossed 3D rose-gold crescent slash arcs + 6 erupting cut rose crystals) AND
+   * opens matching Clone Emergence Rift Portals linked to Nyxario by glowing Shadow-Tether Ribbons.
+   * Once the 1.25–1.50s eruption concludes, the summoned clones remain crisp, clean, and uncluttered!
+   */
+  _spawnUmbralRiftEruption(player, clones = [], ascended = false) {
+    const px = player.x;
+    const pz = player.z;
+    const facing = player.facingAngle ?? -Math.PI / 2;
+
+    // 1) CENTRAL UMBRAL SHADOW-ECLIPSE RIFT + TOWERING PILLAR + CROSSED CRESCENT SLASH ARCS
+    const riftRoot = new THREE.Group();
+    riftRoot.position.set(px, 0.08, pz);
+
+    const riftRadius = ascended ? 3.25 : 2.85;
+    const sealMat = new THREE.MeshBasicMaterial({
+      map: getUmbralCoronaMandalaTexture(true),
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    sealMat.userData.baseOpacity = 0.96;
+    const riftSeal = new THREE.Mesh(
+      new THREE.PlaneGeometry(riftRadius * 2.1, riftRadius * 2.1),
+      sealMat
+    );
+    riftSeal.rotation.x = -Math.PI / 2;
+    riftRoot.add(riftSeal);
+
+    // Pitch-black Abyssal Eclipse Rift Core framed by glowing rose-magenta & champagne-gold rings
+    const abyssMat = new THREE.MeshBasicMaterial({
+      color: 0x070210,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    abyssMat.userData.baseOpacity = 0.92;
+    const abyssDisk = new THREE.Mesh(
+      cachedGeometry('combat_n1_rift_abyss', () => new THREE.CircleGeometry(1.18, 28)),
+      abyssMat
+    );
+    abyssDisk.rotation.x = -Math.PI / 2;
+    abyssDisk.position.y = 0.015;
+
+    const roseRimMat = new THREE.MeshBasicMaterial({
+      color: 0xec4899,
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    roseRimMat.userData.baseOpacity = 0.94;
+    const roseRim = new THREE.Mesh(
+      cachedGeometry('combat_n1_rift_rose_rim', () => new THREE.RingGeometry(1.06, 1.32, 28)),
+      roseRimMat
+    );
+    roseRim.rotation.x = -Math.PI / 2;
+    roseRim.position.y = 0.025;
+
+    const goldRimMat = new THREE.MeshBasicMaterial({
+      color: 0xffe596,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    goldRimMat.userData.baseOpacity = 0.92;
+    const goldRim = new THREE.Mesh(
+      cachedGeometry('combat_n1_rift_gold_rim', () => new THREE.RingGeometry(1.30, 1.44, 28)),
+      goldRimMat
+    );
+    goldRim.rotation.x = -Math.PI / 2;
+    goldRim.position.y = 0.032;
+    riftRoot.add(abyssDisk, roseRim, goldRim);
+
+    // Towering Feathered Shadow-Flame Eclipse Vortex (ZERO blunt top rim!) + 6 Razor Shadow-Flame Blades
+    const shadowPillar = new THREE.Group();
+    const outerColMat = new THREE.MeshBasicMaterial({
+      map: getUmbralPillarVeilTexture(),
+      transparent: true,
+      opacity: 0.90,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    outerColMat.userData.baseOpacity = 0.90;
+    const outerCol = new THREE.Mesh(
+      cachedGeometry('combat_n1_pillar_outer_v2', () => new THREE.CylinderGeometry(0.42, 1.24, 4.3, 22, 1, true)),
+      outerColMat
+    );
+    outerCol.position.y = 2.15;
+
+    const innerColMat = new THREE.MeshBasicMaterial({
+      map: getUmbralPillarVeilTexture(),
+      color: 0xffcce8,
+      transparent: true,
+      opacity: 0.64,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    innerColMat.userData.baseOpacity = 0.64;
+    const innerCol = new THREE.Mesh(
+      cachedGeometry('combat_n1_pillar_inner_v2', () => new THREE.CylinderGeometry(0.18, 0.72, 4.6, 16, 1, true)),
+      innerColMat
+    );
+    innerCol.position.y = 2.30;
+    innerCol.rotation.y = Math.PI * 0.5;
+
+    const bladeGeo = cachedGeometry('combat_n1_pillar_blade', () => new THREE.ConeGeometry(0.19, 2.75, 4));
+    for (let s = 0; s < 6; s++) {
+      const sa = (s / 6) * Math.PI * 2;
+      const isDark = s % 2 === 0;
+      const stMat = new THREE.MeshBasicMaterial({
+        color: isDark ? 0x260842 : s % 3 === 1 ? 0xec4899 : 0xffd15c,
+        transparent: true,
+        opacity: isDark ? 0.88 : 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      stMat.userData.baseOpacity = isDark ? 0.88 : 0.92;
+      const stMesh = new THREE.Mesh(bladeGeo, stMat);
+      const rad = isDark ? 0.98 : 0.82;
+      stMesh.position.set(Math.cos(sa) * rad, 1.28 + (s % 2) * 0.25, Math.sin(sa) * rad);
+      stMesh.rotation.z = -Math.cos(sa) * 0.24;
+      stMesh.rotation.x = Math.sin(sa) * 0.24;
+      shadowPillar.add(stMesh);
+    }
+    shadowPillar.add(outerCol, innerCol);
+    riftRoot.add(shadowPillar);
+
+    // 3 Rising Golden-Rose Corona Helix Rings spiraling up the shadow vortex
+    const helixRings = [];
+    for (let r = 0; r < 3; r++) {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: r === 1 ? 0xec4899 : 0xffd15c,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+      });
+      rMat.userData.baseOpacity = 0.94;
+      const ring = new THREE.Mesh(
+        cachedGeometry(`combat_n1_helix_ring_${r}`, () => new THREE.TorusGeometry(1.06 + r * 0.34, 0.056, 8, 28)),
+        rMat
+      );
+      ring.rotation.x = Math.PI / 2 + (r === 1 ? 0.14 : -0.10);
+      ring.position.y = 0.25 + r * 0.42;
+      riftRoot.add(ring);
+      helixRings.push({ mesh: ring, startY: 0.25 + r * 0.42, rise: 2.6 + r * 0.50, dir: r % 2 === 0 ? 1 : -1 });
+    }
+
+    // Twin Giant Crossed 3D Curved Rose-Gold Crescent Slash Arcs cleaving outward in an X!
+    const crossSlashes = [];
+    const slashOuterGeo = cachedGeometry('combat_n1_slash_outer', () => {
+      const sh = new THREE.Shape();
+      const segs = 22;
+      const span = Math.PI * 0.84;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const rOut = 2.48 - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.42;
+        const x = Math.cos(a) * rOut;
+        const y = Math.sin(a) * rOut;
+        if (k === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let k = segs; k >= 0; k--) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const thick = 0.56 * Math.sin(u * Math.PI);
+        const rIn = Math.max(1.32, 2.48 - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.42 - thick);
+        sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    });
+    const slashInnerGeo = cachedGeometry('combat_n1_slash_inner', () => {
+      const sh = new THREE.Shape();
+      const segs = 20;
+      const span = Math.PI * 0.76;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const rOut = 2.38 - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.36;
+        const x = Math.cos(a) * rOut;
+        const y = Math.sin(a) * rOut;
+        if (k === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let k = segs; k >= 0; k--) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const thick = 0.22 * Math.sin(u * Math.PI);
+        const rIn = Math.max(1.62, 2.38 - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.36 - thick);
+        sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    });
+
+    for (let s = 0; s < 2; s++) {
+      const sg = new THREE.Group();
+      sg.position.y = 1.16 + s * 0.14;
+      // High-contrast obsidian-violet shadow backing behind the glowing magenta & gold crescent blade!
+      const mShadow = new THREE.MeshBasicMaterial({
+        color: 0x1b0536,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mShadow.userData.baseOpacity = 0.88;
+      const mOuter = new THREE.MeshBasicMaterial({
+        color: s === 0 ? 0xec4899 : 0xc026d3,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mOuter.userData.baseOpacity = 0.96;
+      const mInner = new THREE.MeshBasicMaterial({
+        color: 0xffe89c,
+        transparent: true,
+        opacity: 0.99,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mInner.userData.baseOpacity = 0.99;
+
+      const shadowArc = new THREE.Mesh(slashOuterGeo, mShadow);
+      shadowArc.rotation.x = -Math.PI / 2;
+      shadowArc.position.y = -0.025;
+      shadowArc.scale.setScalar(1.045);
+
+      const outerArc = new THREE.Mesh(slashOuterGeo, mOuter);
+      outerArc.rotation.x = -Math.PI / 2;
+      const innerArc = new THREE.Mesh(slashInnerGeo, mInner);
+      innerArc.rotation.x = -Math.PI / 2;
+      innerArc.position.y = 0.03;
+      sg.add(shadowArc, outerArc, innerArc);
+      // Tilt opposite diagonals to create an unmistakable X-cross eclipse cleave!
+      sg.rotation.set(s === 0 ? 0.26 : -0.26, Math.PI / 2 - facing + (s === 0 ? -0.75 : 0.75), s === 0 ? 0.34 : -0.34);
+      sg.scale.setScalar(0.45);
+      riftRoot.add(sg);
+      crossSlashes.push({ group: sg, spinDir: s === 0 ? 1 : -1 });
+    }
+
+    // 6 Erupting Cut Rose-Amethyst & Gold Crystal Shards around the rift edge
+    const riftShards = [];
+    const shardGeo = cachedGeometry('combat_n1_rift_shard', () => new THREE.OctahedronGeometry(0.21, 0));
+    for (let k = 0; k < 6; k++) {
+      const ka = (k / 6) * Math.PI * 2 + 0.22;
+      const kd = riftRadius * 0.72;
+      const sMat = new THREE.MeshBasicMaterial({
+        color: k % 2 === 0 ? 0xf472b6 : 0xffd86b,
+        transparent: true,
+        opacity: 0.96,
+      });
+      sMat.userData.baseOpacity = 0.96;
+      const sh = addOutline(new THREE.Mesh(shardGeo, sMat), 0.020, INK_HEX);
+      sh.scale.set(0.76, 1.95, 0.76);
+      sh.position.set(Math.cos(ka) * kd, 0.34, Math.sin(ka) * kd);
+      riftRoot.add(sh);
+      riftShards.push({ mesh: sh, startY: 0.30 + (k % 2) * 0.16, rise: 1.55 + (k % 3) * 0.35, phase: k * 1.05 });
+    }
+
+    this.scene.add(riftRoot);
+    this.vfxTransient.push({
+      mesh: riftRoot,
+      life: 1.48,
+      maxLife: 1.48,
+      type: 'umbral_rift',
+      riftSeal,
+      shadowPillar,
+      helixRings,
+      crossSlashes,
+      riftShards,
+    });
+
+    // 2) CLONE EMERGENCE RIFT PORTALS + HIGH-CONTRAST SHADOW-TETHER RIBBONS LINKING NYXARIO TO EACH CLONE
+    const spikeGeo = cachedGeometry('combat_n1_portal_spike', () => new THREE.ConeGeometry(0.18, 1.85, 4));
+    for (let i = 0; i < clones.length; i++) {
+      const cl = clones[i];
+      const pRoot = new THREE.Group();
+      pRoot.position.set(cl.x, 0.085, cl.z);
+
+      const pSealMat = new THREE.MeshBasicMaterial({
+        map: getUmbralCoronaMandalaTexture(true),
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pSealMat.userData.baseOpacity = 0.94;
+      const portalSeal = new THREE.Mesh(
+        cachedGeometry('combat_n1_portal_seal', () => new THREE.PlaneGeometry(3.1, 3.1)),
+        pSealMat
+      );
+      portalSeal.rotation.x = -Math.PI / 2;
+
+      const pAbyssMat = new THREE.MeshBasicMaterial({
+        color: 0x090214,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pAbyssMat.userData.baseOpacity = 0.90;
+      const pAbyss = new THREE.Mesh(
+        cachedGeometry('combat_n1_portal_abyss', () => new THREE.CircleGeometry(0.76, 22)),
+        pAbyssMat
+      );
+      pAbyss.rotation.x = -Math.PI / 2;
+      pAbyss.position.y = 0.015;
+
+      const pRimMat = new THREE.MeshBasicMaterial({
+        color: 0xffd15c,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pRimMat.userData.baseOpacity = 0.96;
+      const pRim = new THREE.Mesh(
+        cachedGeometry('combat_n1_portal_rim', () => new THREE.RingGeometry(0.72, 0.88, 22)),
+        pRimMat
+      );
+      pRim.rotation.x = -Math.PI / 2;
+      pRim.position.y = 0.025;
+      pRoot.add(portalSeal, pAbyss, pRim);
+
+      // 4 Jagged Rising Shadow-Flame Spikes erupting around the emerging clone
+      const portalSpikes = [];
+      for (let k = 0; k < 4; k++) {
+        const ka = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const spMat = new THREE.MeshBasicMaterial({
+          color: k % 2 === 0 ? 0xec4899 : 0x3b0764,
+          transparent: true,
+          opacity: 0.88,
+          depthWrite: false,
+        });
+        spMat.userData.baseOpacity = 0.88;
+        const sp = new THREE.Mesh(spikeGeo, spMat);
+        sp.position.set(Math.cos(ka) * 0.82, 0.80, Math.sin(ka) * 0.82);
+        sp.rotation.z = -Math.cos(ka) * 0.18;
+        sp.rotation.x = Math.sin(ka) * 0.18;
+        pRoot.add(sp);
+        portalSpikes.push(sp);
+      }
+
+      // Sweeping Horizontal Rose-Gold Emergence Ring rising up the clone
+      const pRingMat = new THREE.MeshBasicMaterial({
+        color: 0xec4899,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+      });
+      pRingMat.userData.baseOpacity = 0.94;
+      const portalRing = new THREE.Mesh(
+        cachedGeometry('combat_n1_portal_ring', () => new THREE.TorusGeometry(0.92, 0.056, 8, 24)),
+        pRingMat
+      );
+      portalRing.rotation.x = Math.PI / 2;
+      portalRing.position.y = 0.22;
+      pRoot.add(portalRing);
+
+      // High-Contrast 3D Shadow-Tether Ribbon (obsidian backing + rose glow + gold core) linking Nyxario to each Clone!
+      const dx = cl.x - px;
+      const dz = cl.z - pz;
+      const tDist = Math.max(0.4, Math.hypot(dx, dz));
+      const tetherAngle = Math.atan2(dz, dx);
+      const tetherGroup = new THREE.Group();
+      tetherGroup.position.set(-dx * 0.5, 0.94, -dz * 0.5);
+      tetherGroup.rotation.y = -tetherAngle;
+
+      const tDarkMat = new THREE.MeshBasicMaterial({
+        color: 0x1e0638,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      tDarkMat.userData.baseOpacity = 0.86;
+      const tOuterMat = new THREE.MeshBasicMaterial({
+        color: 0xec4899,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      tOuterMat.userData.baseOpacity = 0.94;
+      const tCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xffe89c,
+        transparent: true,
+        opacity: 0.98,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      tCoreMat.userData.baseOpacity = 0.98;
+
+      const tHDark = new THREE.Mesh(new THREE.PlaneGeometry(tDist, 0.44), tDarkMat);
+      tHDark.rotation.x = -Math.PI / 2;
+      tHDark.position.y = -0.01;
+      const tHOuter = new THREE.Mesh(new THREE.PlaneGeometry(tDist, 0.28), tOuterMat);
+      tHOuter.rotation.x = -Math.PI / 2;
+      const tVOuter = new THREE.Mesh(new THREE.PlaneGeometry(tDist, 0.26), tOuterMat);
+      const tHCore = new THREE.Mesh(new THREE.PlaneGeometry(tDist, 0.11), tCoreMat);
+      tHCore.rotation.x = -Math.PI / 2;
+      tHCore.position.y = 0.018;
+      const tVCore = new THREE.Mesh(new THREE.PlaneGeometry(tDist, 0.10), tCoreMat);
+      tetherGroup.add(tHDark, tHOuter, tVOuter, tHCore, tVCore);
+      pRoot.add(tetherGroup);
+
+      this.scene.add(pRoot);
+      this.vfxTransient.push({
+        mesh: pRoot,
+        life: 1.24,
+        maxLife: 1.24,
+        type: 'umbral_portal',
+        portalSeal,
+        portalRing,
+        portalSpikes,
+        tetherGroup,
+      });
+
+      // Stream rose-gold & violet shadow sparks along the tether from Nyxario to clone
+      for (let sp = 1; sp <= 4; sp++) {
+        const u = sp / 5;
+        this.particlePool.acquire(
+          px + dx * u + randRange(-0.18, 0.18),
+          0.95 + randRange(-0.15, 0.25),
+          pz + dz * u + randRange(-0.18, 0.18),
+          randRange(-0.9, 0.9),
+          randRange(1.4, 3.2),
+          randRange(-0.9, 0.9),
+          sp % 2 === 0 ? 0xffe89c : 0xec4899,
+          0.42,
+          0.92,
+          0
+        );
+      }
+    }
   }
 
   /**
@@ -7790,8 +8497,47 @@ export class CombatSystem {
       const em = this.embers[i];
       em.life -= dt;
       em.tickTimer -= dt;
-      const fade = Math.min(1, em.life * 0.65);
-      if (em.isSolarCorona) {
+      em.animTime = (em.animTime || 0) + dt;
+      const fade = Math.min(1, em.life / 0.65);
+      if (em.isMegaCaldera) {
+        // Imposing 3D Caldera del Eclipse Solar animation: rooted spires + spinning magma rings + levitating Black-Sun!
+        const eruptIn = Math.min(1, em.animTime / 0.24);
+        const popEase = 1 - Math.pow(1 - eruptIn, 3);
+        const settleScale = Math.min(1, Math.max(0.05, em.life / 0.45));
+        if (em.calderaDisc) em.calderaDisc.rotation.z += dt * 0.55;
+        if (em.calderaOuterRim) {
+          em.calderaOuterRim.rotation.z += dt * 1.15;
+          const os = 0.98 + Math.sin(em.animTime * 6.5) * 0.035;
+          em.calderaOuterRim.scale.set(os, os, 1);
+        }
+        if (em.calderaInnerRim) em.calderaInnerRim.rotation.z -= dt * 1.85;
+        if (em.calderaCenter) {
+          em.calderaCenter.position.y = 0.94 + Math.sin(em.animTime * 3.0) * 0.14;
+          em.calderaCenter.rotation.y += dt * 1.45;
+          const cs = popEase * settleScale * (1.0 + Math.sin(em.animTime * 5.2) * 0.05);
+          em.calderaCenter.scale.setScalar(cs);
+        }
+        if (em.calderaOrbit) {
+          em.calderaOrbit.rotation.y -= dt * 2.8;
+          em.calderaOrbit.rotation.x = Math.sin(em.animTime * 2.0) * 0.22;
+        }
+        if (em.calderaSpires) {
+          for (let s = 0; s < em.calderaSpires.length; s++) {
+            const sp = em.calderaSpires[s];
+            const spScale = sp.baseScale * popEase * settleScale * (0.97 + Math.sin(em.animTime * 3.8 + sp.phase) * 0.045);
+            sp.group.scale.setScalar(spScale);
+          }
+        }
+        if (em.calderaFlames) {
+          for (let f = 0; f < em.calderaFlames.length; f++) {
+            const fl = em.calderaFlames[f];
+            const flicker = 0.84 + Math.sin(em.animTime * 11.5 + fl.phase) * 0.28;
+            fl.mesh.scale.set(0.92 + Math.cos(em.animTime * 8.5 + fl.phase) * 0.14, flicker * popEase * settleScale, 0.92);
+            fl.mesh.position.y = fl.baseY * flicker * popEase;
+            fl.mesh.rotation.y += dt * 2.4;
+          }
+        }
+      } else if (em.isSolarCorona) {
         em.mesh.rotation.y += dt * 0.72;
       }
       em.mesh.traverse((child) => {
@@ -7801,26 +8547,27 @@ export class CombatSystem {
         }
       });
 
-      if (Math.random() < dt * (em.isSolarCorona ? 14 : em.ascendedFx ? 12 : 8)) {
+      const emberRate = em.isMegaCaldera ? 24 : em.isSolarCorona ? 14 : em.ascendedFx ? 12 : 8;
+      if (Math.random() < dt * emberRate) {
         const emCol = em.isSolarCorona
-          ? Math.random() < 0.4
+          ? Math.random() < 0.36
             ? 0xa855f7
-            : Math.random() < 0.55
+            : Math.random() < 0.52
             ? 0xff9224
             : 0xffe596
           : em.ascendedFx && Math.random() < 0.5
           ? 0xfff0a0
           : 0xffbe0b;
         this.particlePool.acquire(
-          em.x + randRange(-em.radius * 0.7, em.radius * 0.7),
-          0.2,
-          em.z + randRange(-em.radius * 0.7, em.radius * 0.7),
+          em.x + randRange(-em.radius * 0.78, em.radius * 0.78),
+          em.isMegaCaldera ? randRange(0.22, 0.75) : 0.2,
+          em.z + randRange(-em.radius * 0.78, em.radius * 0.78),
           0,
-          randRange(1.4, 3.2),
+          randRange(em.isMegaCaldera ? 1.8 : 1.4, em.isMegaCaldera ? 4.1 : 3.2),
           0,
           emCol,
-          0.36,
-          em.ascendedFx || em.isSolarCorona ? 0.88 : 0.7,
+          em.isMegaCaldera ? 0.46 : 0.36,
+          em.isMegaCaldera ? 1.05 : em.ascendedFx || em.isSolarCorona ? 0.88 : 0.7,
           0
         );
       }
@@ -8032,13 +8779,80 @@ export class CombatSystem {
       const vf = this.vfxTransient[i];
       vf.life -= dt;
       const t = Math.max(0, vf.life / vf.maxLife);
+      const p = 1 - t;
+      const isUmbral = vf.type === 'umbral_rift' || vf.type === 'umbral_portal';
+      const alphaScale = isUmbral ? Math.min(1, t * 1.45) : t;
+
       vf.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.transparent) {
           const baseOp = child.material.userData?.baseOpacity ?? 0.9;
-          child.material.opacity = t * baseOp;
+          child.material.opacity = alphaScale * baseOp;
         }
       });
-      if (vf.type === 'beam') vf.mesh.scale.z = (vf.baseScaleZ || 1) * (0.35 + t * 0.65);
+
+      if (vf.type === 'beam') {
+        vf.mesh.scale.z = (vf.baseScaleZ || 1) * (0.35 + t * 0.65);
+      } else if (vf.type === 'umbral_rift') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 3.8), 3);
+        if (vf.riftSeal) {
+          vf.riftSeal.rotation.z += dt * 2.4;
+          const sScale = 0.68 + popEase * 0.36;
+          vf.riftSeal.scale.set(sScale, sScale, 1);
+        }
+        if (vf.shadowPillar) {
+          const w = (1.18 - p * 0.62) * popEase;
+          vf.shadowPillar.scale.set(Math.max(0.18, w), 0.72 + popEase * 0.35, Math.max(0.18, w));
+          vf.shadowPillar.rotation.y += dt * 3.2;
+        }
+        if (vf.helixRings) {
+          for (let r = 0; r < vf.helixRings.length; r++) {
+            const hr = vf.helixRings[r];
+            hr.mesh.position.y = hr.startY + p * hr.rise;
+            hr.mesh.rotation.z += dt * 4.8 * hr.dir;
+            const rs = 0.85 + p * 0.42;
+            hr.mesh.scale.set(rs, rs, 1);
+          }
+        }
+        if (vf.crossSlashes) {
+          const slashPop = 1 - Math.pow(1 - Math.min(1, p * 2.6), 3);
+          for (let s = 0; s < vf.crossSlashes.length; s++) {
+            const cs = vf.crossSlashes[s];
+            cs.group.scale.setScalar(0.50 + slashPop * 1.18);
+            cs.group.rotation.y += dt * (4.6 - p * 2.4) * cs.spinDir;
+          }
+        }
+        if (vf.riftShards) {
+          for (let k = 0; k < vf.riftShards.length; k++) {
+            const rs = vf.riftShards[k];
+            rs.mesh.position.y = rs.startY + p * rs.rise;
+            rs.mesh.rotation.y += dt * 6.0;
+          }
+        }
+      } else if (vf.type === 'umbral_portal') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 4.2), 3);
+        if (vf.portalSeal) {
+          vf.portalSeal.rotation.z -= dt * 3.1;
+          const ps = 0.58 + popEase * 0.48;
+          vf.portalSeal.scale.set(ps, ps, 1);
+        }
+        if (vf.portalRing) {
+          vf.portalRing.position.y = 0.22 + p * 2.15;
+          const rs = 0.82 + p * 0.45;
+          vf.portalRing.scale.set(rs, rs, 1);
+        }
+        if (vf.portalSpikes) {
+          for (let k = 0; k < vf.portalSpikes.length; k++) {
+            const sp = vf.portalSpikes[k];
+            sp.scale.set(1.0 - p * 0.38, popEase * (1.15 - p * 0.45), 1.0 - p * 0.38);
+            sp.position.y = 0.72 + p * 0.65;
+          }
+        }
+        if (vf.tetherGroup) {
+          const pulse = 0.85 + Math.sin(p * Math.PI * 6) * 0.22;
+          vf.tetherGroup.scale.set(1, pulse * (1.0 - p * 0.45), pulse);
+        }
+      }
+
       if (vf.life <= 0) {
         this._releaseTransient(vf);
         this.vfxTransient.splice(i, 1);

@@ -421,16 +421,19 @@ export class SoundEngine {
    */
   playUmbralCloneSummon(ascended = false) {
     const r = 196;
-    // Airy dark-veil rift sweep
-    this._playNoise(0.28, 1900, 'bandpass', 0.22);
-    // Duplicated twin-clone mirror chime (0ms + 110ms staggered echo matching Lote 2 SFX studio!)
-    this._playTone(r * 2.2, r * 0.9, 0.32, 'triangle', 0.20, 0.0);
-    this._playTone(r * 2.2 * 1.12, r * 0.95, 0.34, 'triangle', 0.18, 0.11);
-    this._playTone(r * 3.0, r * 3.35, 0.24, 'sine', 0.12, 0.05);
+    // Deep shadow-eclipse rift sub-drop + airy dark-veil tear
+    this._playTone(124, 48, 0.36, 'sawtooth', 0.24, 0.0);
+    this._playNoise(0.32, 1950, 'bandpass', 0.25);
+    // Duplicated twin-clone mirror chime + razor crescent slash metallic glint!
+    this._playTone(r * 2.2, r * 0.9, 0.34, 'triangle', 0.22, 0.0);
+    this._playTone(r * 2.2 * 1.12, r * 0.95, 0.36, 'triangle', 0.20, 0.10);
+    this._playTone(r * 3.0, r * 3.65, 0.26, 'sine', 0.14, 0.04);
+    this._playTone(1318.5, 880, 0.18, 'sine', 0.10, 0.02);
     if (ascended) {
       // Luminous twin rose-gold corona shimmer chord
-      this._playTone(784, 1175, 0.28, 'sine', 0.12, 0.12);
-      this._playTone(1046.5, 1568, 0.26, 'sine', 0.09, 0.17);
+      this._playTone(784, 1175, 0.30, 'sine', 0.14, 0.11);
+      this._playTone(1046.5, 1568, 0.28, 'sine', 0.11, 0.16);
+      this._playTone(1568, 2093, 0.24, 'sine', 0.08, 0.20);
     }
   }
 

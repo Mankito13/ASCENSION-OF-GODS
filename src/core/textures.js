@@ -1220,6 +1220,234 @@ export function getSolarEclipseHaloTexture() {
 }
 
 /**
+ * Generates an imposing 512x512 painted Volcanic Basalt & Solar Eclipse Caldera texture
+ * exclusively for Vulkanox's Ability Megabomb Crater ("Caldera del Eclipse Solar"):
+ * Shattered obsidian-basalt crust split by 12 glowing lava-gold & royal-violet magma fissures,
+ * double solar-corona rune rings, and a blazing pitch-black eclipsed sun core in the pit!
+ */
+export function getSolarCalderaEclipseTexture() {
+  const key = 'solar_caldera_eclipse_512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const cx = size / 2;
+  const cy = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Deep Shattered Volcanic Obsidian & Royal-Violet Abyssal Caldera Base
+  const baseGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 246);
+  baseGrad.addColorStop(0.0, 'rgba(10, 3, 20, 0.98)');
+  baseGrad.addColorStop(0.28, 'rgba(34, 10, 48, 0.94)');
+  baseGrad.addColorStop(0.58, 'rgba(66, 18, 56, 0.84)');
+  baseGrad.addColorStop(0.80, 'rgba(218, 86, 22, 0.64)');
+  baseGrad.addColorStop(0.92, 'rgba(168, 85, 247, 0.42)');
+  baseGrad.addColorStop(1.0, 'rgba(20, 6, 36, 0.0)');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) 12 Jagged Glowing Molten Magma & Violet-Plasma Fissure Cracks radiating across shattered basalt!
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const isMajor = i % 2 === 0;
+    const len = isMajor ? 228 : 186;
+    const perp = a + Math.PI / 2;
+    const jag1 = (i % 2 === 0 ? 1 : -1) * 14;
+    const jag2 = (i % 2 === 0 ? -1 : 1) * 16;
+
+    const p0x = cx + Math.cos(a) * 52;
+    const p0y = cy + Math.sin(a) * 52;
+    const p1x = cx + Math.cos(a) * (len * 0.44) + Math.cos(perp) * jag1;
+    const p1y = cy + Math.sin(a) * (len * 0.44) + Math.sin(perp) * jag1;
+    const p2x = cx + Math.cos(a) * (len * 0.74) + Math.cos(perp) * jag2;
+    const p2y = cy + Math.sin(a) * (len * 0.74) + Math.sin(perp) * jag2;
+    const p3x = cx + Math.cos(a) * len;
+    const p3y = cy + Math.sin(a) * len;
+
+    // Outer molten orange / royal-amethyst glow
+    ctx.beginPath();
+    ctx.moveTo(p0x, p0y);
+    ctx.lineTo(p1x, p1y);
+    ctx.lineTo(p2x, p2y);
+    ctx.lineTo(p3x, p3y);
+    ctx.lineWidth = isMajor ? 14 : 9;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = isMajor ? 'rgba(255, 128, 24, 0.78)' : 'rgba(168, 85, 247, 0.72)';
+    ctx.stroke();
+
+    // Inner incandescent white-gold magma heart
+    ctx.lineWidth = isMajor ? 5.5 : 3.5;
+    ctx.strokeStyle = isMajor ? 'rgba(255, 242, 188, 0.95)' : 'rgba(233, 213, 255, 0.90)';
+    ctx.stroke();
+  }
+
+  // 3) Double Concentric Volcanic Solar-Eclipse Rune Rings & Jagged Flame Teeth
+  ctx.beginPath();
+  ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#ff9224';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 212, 0, Math.PI * 2);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#ffe89c';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.90)';
+  ctx.stroke();
+
+  // 16 Solar Corona Flame Spikes around the outer volcanic ring!
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const r0 = 194;
+    const r1 = i % 2 === 0 ? 244 : 230;
+    const w = i % 2 === 0 ? 0.085 : 0.055;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a - w) * r0, cy + Math.sin(a - w) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.lineTo(cx + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? '#ffd15c' : '#c084fc';
+    ctx.fill();
+  }
+
+  // 4) Blazing Central Total Solar Eclipse Caldera Pit (pitch-black sun core + molten white-gold diamond ring!)
+  const pitGlow = ctx.createRadialGradient(cx, cy, 42, cx, cy, 128);
+  pitGlow.addColorStop(0.0, 'rgba(255, 246, 200, 0.96)');
+  pitGlow.addColorStop(0.35, 'rgba(255, 146, 36, 0.85)');
+  pitGlow.addColorStop(0.75, 'rgba(168, 85, 247, 0.45)');
+  pitGlow.addColorStop(1.0, 'rgba(20, 6, 36, 0.0)');
+  ctx.fillStyle = pitGlow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+  ctx.fillStyle = '#090212';
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#fff5cc';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = '#ff9224';
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a 256x512 seamless feathered vertical shadow-flame vortex texture for Nyxario's
+ * "Ruptura de la Corona Umbría" cast cyclone & shadow-rift spire:
+ * Fades cleanly to 0% alpha at the top 24% and bottom 10% (ZERO hard blunt cylinder rim!)
+ * while painting swirling obsidian-plum flames, rose-magenta crescent filaments, and gold sparks.
+ */
+export function getUmbralPillarVeilTexture() {
+  const key = 'umbral_pillar_veil_256x512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Soft vertical obsidian-violet flame veil fading to 0% alpha at top and base
+  const veilGrad = ctx.createLinearGradient(0, 0, 0, h);
+  veilGrad.addColorStop(0.00, 'rgba(18, 4, 34, 0.0)');
+  veilGrad.addColorStop(0.24, 'rgba(42, 8, 72, 0.0)');
+  veilGrad.addColorStop(0.46, 'rgba(56, 12, 92, 0.48)');
+  veilGrad.addColorStop(0.72, 'rgba(30, 6, 54, 0.72)');
+  veilGrad.addColorStop(0.90, 'rgba(16, 4, 30, 0.54)');
+  veilGrad.addColorStop(1.00, 'rgba(12, 2, 24, 0.0)');
+  ctx.fillStyle = veilGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) 10 Jagged Rising Shadow-Flame Tongues (wrapping horizontally across U for seamless cylinder!)
+  for (let i = 0; i < 10; i++) {
+    const baseX = (i / 10) * w + 12;
+    const tipY = 58 + (i % 3) * 44;
+    const lean = (i % 2 === 0 ? 1 : -1) * 28;
+    const halfW = 14 + (i % 2) * 8;
+
+    for (const shift of [-w, 0, w]) {
+      const bx = baseX + shift;
+      const g = ctx.createLinearGradient(bx, h * 0.96, bx + lean, tipY);
+      g.addColorStop(0.0, 'rgba(20, 4, 38, 0.0)');
+      g.addColorStop(0.18, i % 2 === 0 ? 'rgba(190, 24, 130, 0.82)' : 'rgba(116, 28, 168, 0.78)');
+      g.addColorStop(0.60, i % 2 === 0 ? 'rgba(236, 72, 153, 0.88)' : 'rgba(255, 198, 112, 0.86)');
+      g.addColorStop(0.86, 'rgba(255, 232, 160, 0.76)');
+      g.addColorStop(1.0, 'rgba(255, 232, 160, 0.0)');
+
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, h * 0.94);
+      ctx.bezierCurveTo(bx - halfW * 0.7, h * 0.62, bx + lean * 0.6 - 8, h * 0.36, bx + lean, tipY);
+      ctx.bezierCurveTo(bx + lean * 0.5 + 10, h * 0.38, bx + halfW * 0.9, h * 0.66, bx + halfW, h * 0.94);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+  }
+
+  // 3) Swirling Diagonal Champagne-Gold & Rose Energy Filaments
+  for (let s = 0; s < 6; s++) {
+    const sx = (s / 6) * w;
+    for (const shift of [-w, 0, w]) {
+      const x0 = sx + shift;
+      const lg = ctx.createLinearGradient(x0, h * 0.92, x0 + 64, h * 0.18);
+      lg.addColorStop(0.0, 'rgba(255, 224, 130, 0.0)');
+      lg.addColorStop(0.25, s % 2 === 0 ? 'rgba(255, 229, 150, 0.90)' : 'rgba(255, 138, 208, 0.85)');
+      lg.addColorStop(0.75, 'rgba(255, 240, 190, 0.70)');
+      lg.addColorStop(1.0, 'rgba(255, 240, 190, 0.0)');
+      ctx.beginPath();
+      ctx.moveTo(x0, h * 0.92);
+      ctx.bezierCurveTo(x0 + 28, h * 0.68, x0 + 18, h * 0.42, x0 + 64, h * 0.18);
+      ctx.lineWidth = s % 2 === 0 ? 4.0 : 2.8;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lg;
+      ctx.stroke();
+    }
+  }
+
+  // 4) Soft top & bottom alpha mask guarantee (0% alpha at y=0..48 and y=492..512)
+  ctx.globalCompositeOperation = 'destination-in';
+  const maskGrad = ctx.createLinearGradient(0, 0, 0, h);
+  maskGrad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+  maskGrad.addColorStop(0.16, 'rgba(255,255,255,0.55)');
+  maskGrad.addColorStop(0.28, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(0.88, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = maskGrad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a luminous 512x512 painted Shadow-Flame Wing Plume texture for Nyxario N1
  * ("Asesino de la Corona Umbría") matching `nyxario_prop_n1_1798472781416.jpg` 1-to-1!
  * Root sits on the left edge (u = 0.04, v = 0.56); organic swirling obsidian-violet shadow-fire

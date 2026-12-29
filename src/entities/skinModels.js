@@ -17,6 +17,7 @@ import {
   getSolarCoronaMandalaTexture,
   getSolarEclipseHaloTexture,
   getUmbralShadowFlameWingTexture,
+  getUmbralPillarVeilTexture,
   getPetaliaEclipseMothWingTexture,
   getPetaliaStarryVelvetTexture,
   getPetaliaEclipseMandalaTexture,
@@ -81,13 +82,17 @@ export function animateGodHaloAndExtras(
 
         // Luminous Eclipse Corona plasma aura breathes in idle (airy for Petalia, fiery for Vulkanox), kicks on shots & blazes on cast!
         if (fx.coronaAuraMesh) {
-          fx.coronaAuraMesh.rotation.z -= dt * (surge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
-          const aScale = 1.0 + surge * 0.24 + atkKick * 0.8 + Math.sin(time * (surge > 0 ? 14.0 : 3.6) + phase) * (0.035 + surge * 0.05);
-          fx.coronaAuraMesh.scale.setScalar(aScale);
           const idleOp = fx.idleAuraOpacity ?? 0.88;
           const idleSideOp = fx.idleSideOpacity ?? 0.56;
-          if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, idleOp + surge * (0.98 - idleOp) + atkKick * 0.45);
-          if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, idleSideOp + surge * (0.84 - idleSideOp) + atkKick * 0.30);
+          const auraVisible = idleOp > 0.01 || surge > 0.01 || atkKick > 0.01;
+          fx.coronaAuraMesh.visible = auraVisible;
+          if (auraVisible) {
+            fx.coronaAuraMesh.rotation.z -= dt * (surge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
+            const aScale = 1.0 + surge * 0.24 + atkKick * 0.8 + Math.sin(time * (surge > 0 ? 14.0 : 3.6) + phase) * (0.035 + surge * 0.05);
+            fx.coronaAuraMesh.scale.setScalar(aScale);
+            if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, idleOp + surge * (0.98 - idleOp) + atkKick * 0.45);
+            if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, idleSideOp + surge * (0.84 - idleSideOp) + atkKick * 0.30);
+          }
         }
 
         // Total Solar Eclipse Singularity Core (pitch-black eclipsed sun + blazing white-gold diamond ring!)
@@ -172,7 +177,7 @@ export function animateGodHaloAndExtras(
     model.runeOrbGroup.rotation.y += dt * 1.45;
   }
 
-  // 2B) Nyxario N1 Self-Cast Blazing Umbral Eclipse Vortex Aura (ONLY active on Nyxario himself when umbralSurge > 0!)
+  // 2B) Self-Cast Blazing Umbral / Eclipse Vortex Aura (ONLY active on the god himself when umbralSurge > 0!)
   if (model.umbralCastAura) {
     const ua = model.umbralCastAura;
     const active = surge > 0.01;
@@ -181,16 +186,30 @@ export function animateGodHaloAndExtras(
       ua.rotation.y += dt * 3.8;
       const uScale = 0.96 + surge * 0.28 + Math.sin(time * 12.0) * 0.05;
       ua.scale.set(uScale, 0.85 + surge * 0.42, uScale);
-      if (ua.userData.ringMat) ua.userData.ringMat.opacity = 0.92 * surge;
-      if (ua.userData.flameMatA) ua.userData.flameMatA.opacity = 0.82 * surge;
-      if (ua.userData.flameMatB) ua.userData.flameMatB.opacity = 0.88 * surge;
+      if (ua.userData.ringMat) ua.userData.ringMat.opacity = 0.94 * surge;
+      if (ua.userData.flameMatA) ua.userData.flameMatA.opacity = 0.86 * surge;
+      if (ua.userData.flameMatB) ua.userData.flameMatB.opacity = 0.90 * surge;
+      if (ua.userData.veilMat) ua.userData.veilMat.opacity = 0.78 * surge;
+      if (ua.userData.innerSpinRim) {
+        ua.userData.innerSpinRim.rotation.z -= dt * 7.6;
+      }
       const tongues = ua.userData.flameTongues;
       if (tongues) {
         for (let i = 0; i < tongues.length; i++) {
           const tg = tongues[i];
-          const ph = i * 1.05;
-          tg.position.y = 0.42 + ((time * 2.6 + ph) % 1.0) * 0.72;
-          tg.scale.y = 0.85 + Math.sin(time * 14.0 + ph) * 0.35;
+          const ph = i * 0.88;
+          tg.position.y = 0.36 + ((time * 2.6 + ph) % 1.0) * 0.98;
+          tg.scale.y = 0.90 + Math.sin(time * 14.0 + ph) * 0.38;
+        }
+      }
+      const shards = ua.userData.risingShards;
+      if (shards) {
+        for (let i = 0; i < shards.length; i++) {
+          const sh = shards[i];
+          const ph = i * 1.57;
+          sh.position.y = 0.55 + ((time * 2.1 + ph) % 1.0) * 1.25;
+          sh.rotation.y += dt * 6.5;
+          sh.scale.setScalar(0.85 + Math.sin(time * 12.0 + ph) * 0.22);
         }
       }
     }
@@ -4318,8 +4337,167 @@ function makeUmbralCrescentHalo(p) {
   }
 
   halo.add(crescentGlow, crescentBody, crescentGroove, innerGoldArc, spikesMesh, innerSpinRing);
+
+  // 3) LIVING UMBRAL ECLIPSE CAST-ANIMATION RIG (`eclipseCastFX`) — 100% CLEAN IN IDLE, ROARS ON ABILITY CAST!
+  const coronaAuraMesh = new THREE.Group();
+  const coronaAuraMat = new THREE.MeshBasicMaterial({
+    map: getUmbralCoronaMandalaTexture(true),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const coronaSideMat = new THREE.MeshBasicMaterial({
+    map: getUmbralCoronaMandalaTexture(true),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const auraPlaneGeo = cachedGeometry('n1_cast_halo_aura_plane', () => new THREE.PlaneGeometry(2.68, 2.68));
+  const auraFront = new THREE.Mesh(auraPlaneGeo, coronaAuraMat);
+  auraFront.position.z = -0.08;
+  const auraSideL = new THREE.Mesh(auraPlaneGeo, coronaSideMat);
+  auraSideL.rotation.y = 0.58;
+  const auraSideR = new THREE.Mesh(auraPlaneGeo, coronaSideMat);
+  auraSideR.rotation.y = -0.58;
+  coronaAuraMesh.add(auraFront, auraSideL, auraSideR);
+  halo.add(coronaAuraMesh);
+
+  // Pitch-Black Umbral Eclipse Singularity Core + Blazing Rose-Magenta & Champagne-Gold Corona Rings!
+  const eclipseSingularity = new THREE.Group();
+  eclipseSingularity.visible = false;
+  const darkVoidDisk = new THREE.Mesh(
+    cachedGeometry('n1_cast_umbral_void_disk', () => new THREE.CylinderGeometry(0.56, 0.56, 0.14, 28)),
+    new THREE.MeshBasicMaterial({ color: 0x090214 })
+  );
+  darkVoidDisk.rotation.x = Math.PI / 2;
+  const eclipseDiamondMat = new THREE.MeshBasicMaterial({
+    color: goldBright,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const goldEclipseRim = new THREE.Mesh(
+    cachedGeometry('n1_cast_gold_rim', () => new THREE.TorusGeometry(0.59, 0.095, 10, 32)),
+    eclipseDiamondMat
+  );
+  const roseEclipseRim = new THREE.Mesh(
+    cachedGeometry('n1_cast_rose_rim', () => new THREE.TorusGeometry(0.71, 0.078, 10, 32)),
+    new THREE.MeshBasicMaterial({
+      color: magentaBright,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const flareDiamond = new THREE.Mesh(
+    cachedGeometry('n1_cast_flare_star', () => new THREE.OctahedronGeometry(0.18, 0)),
+    eclipseDiamondMat
+  );
+  flareDiamond.position.set(0, 0.62, 0.04);
+  flareDiamond.scale.set(1.2, 1.8, 1.0);
+  eclipseSingularity.add(darkVoidDisk, goldEclipseRim, roseEclipseRim, flareDiamond);
+  halo.add(eclipseSingularity);
+
+  // 6 Crossed 3D Scythe-Blade Rose-Magenta & Gold Slash Rays erupting behind Nyxario!
+  const eclipseRays = new THREE.Group();
+  eclipseRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: goldBright,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: magenta,
+    transparent: true,
+    opacity: 0.86,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const scytheRayGeo = cachedGeometry('n1_cast_scythe_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.56);
+    sh.lineTo(0.14, 1.06);
+    sh.lineTo(0.05, 1.98);
+    sh.lineTo(-0.08, 1.12);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 6; i++) {
+    const ray = new THREE.Mesh(scytheRayGeo, i % 2 === 0 ? rayMatViolet : rayMatGold);
+    ray.rotation.z = (i / 6) * Math.PI * 2;
+    eclipseRays.add(ray);
+    if (i % 2 === 0) {
+      const sideRay = new THREE.Mesh(scytheRayGeo, rayMatGold);
+      sideRay.rotation.z = (i / 6) * Math.PI * 2;
+      sideRay.rotation.y = Math.PI / 2;
+      eclipseRays.add(sideRay);
+    }
+  }
+  halo.add(eclipseRays);
+
+  // Twin Orbiting 3D Rose-Gold Razor Shadow-Crescents + 4 Cut Rose Crystals circling the cast halo!
+  const orbitingCrescents = new THREE.Group();
+  orbitingCrescents.visible = false;
+  const miniUmbralCresGeo = makeCrescentGeo('n1_cast_orbit_crescent', 0.28, 0.10, 0.78, 0.055, 0.012);
+  for (let k = 0; k < 2; k++) {
+    const a = k * Math.PI;
+    const cm = addOutline(new THREE.Mesh(miniUmbralCresGeo, new THREE.MeshBasicMaterial({ color: goldBright })), 0.014, INK_HEX);
+    cm.position.set(Math.cos(a) * 1.16, Math.sin(a) * 1.16, 0.06);
+    cm.rotation.z = a;
+    orbitingCrescents.add(cm);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const cg = makeCutRoseCrystal(0.095, 0.165, 0.075, 0.013);
+    cg.position.set(Math.cos(a) * 1.12, Math.sin(a) * 1.12, 0.06);
+    cg.rotation.z = a - Math.PI / 2;
+    orbitingCrescents.add(cg);
+  }
+  halo.add(orbitingCrescents);
+
+  // Expanding Rose-Gold Vertical Shockwave Ring pulsing off Nyxario's back!
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: magentaBright,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const eclipseShockRing = new THREE.Mesh(
+    cachedGeometry('n1_cast_back_shockring', () => new THREE.TorusGeometry(0.76, 0.076, 10, 34)),
+    shockRingMat
+  );
+  eclipseShockRing.visible = false;
+  halo.add(eclipseShockRing);
+
   halo.userData.fixedSpireBackHalo = true;
   halo.userData.innerSpinRing = innerSpinRing;
+  halo.userData.baseY = 1.74;
+  halo.userData.eclipseCastFX = {
+    coronaAuraMesh,
+    coronaAuraMat,
+    coronaSideMat,
+    idleAuraOpacity: 0.0,
+    idleSideOpacity: 0.0,
+    eclipseSingularity,
+    eclipseDiamondMat,
+    eclipseRays,
+    rayMatGold,
+    rayMatViolet,
+    orbitingCrescents,
+    eclipseShockRing,
+    shockRingMat,
+  };
   halo.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -5101,29 +5279,29 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   paralysisIcon.add(boltMesh);
   root.add(paralysisIcon);
 
-  // 8B) Self-Cast Blazing Umbral Eclipse Vortex Aura (ONLY ignites on Nyxario himself during ability cast — clones stay clean!)
+  // 8B) Self-Cast Imposing Umbral Eclipse Cyclone Aura (ONLY ignites on Nyxario himself during ability cast — clones stay clean!)
   const umbralCastAura = new THREE.Group();
   umbralCastAura.visible = false;
   const ringMat = new THREE.MeshBasicMaterial({
     map: getUmbralCoronaMandalaTexture(true),
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const castDisc = new THREE.Mesh(
-    cachedGeometry('n1_cast_vortex_disc', () => new THREE.PlaneGeometry(3.25, 3.25)),
+    cachedGeometry('n1_cast_vortex_disc_v2', () => new THREE.PlaneGeometry(4.25, 4.25)),
     ringMat
   );
   castDisc.rotation.x = -Math.PI / 2;
-  castDisc.position.y = 0.068;
+  castDisc.position.y = 0.070;
   umbralCastAura.add(castDisc);
 
   const flameMatA = new THREE.MeshBasicMaterial({
     color: magenta,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.86,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
@@ -5131,34 +5309,69 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   const flameMatB = new THREE.MeshBasicMaterial({
     color: goldBright,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.90,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  const veilMat = new THREE.MeshBasicMaterial({
+    map: getUmbralPillarVeilTexture(),
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  // Towering feathered shadow-flame cyclone shroud rising around Nyxario (zero hard top edge!)
+  const castVeilCone = new THREE.Mesh(
+    cachedGeometry('n1_cast_veil_cone_v2', () => new THREE.CylinderGeometry(1.56, 0.92, 2.55, 20, 1, true)),
+    veilMat
+  );
+  castVeilCone.position.y = 1.24;
+  umbralCastAura.add(castVeilCone);
+
   const castRimRing = new THREE.Mesh(
-    cachedGeometry('n1_cast_vortex_rim', () => new THREE.RingGeometry(0.84, 1.14, 32)),
+    cachedGeometry('n1_cast_vortex_rim_v2', () => new THREE.RingGeometry(1.12, 1.48, 36)),
     flameMatB
   );
   castRimRing.rotation.x = -Math.PI / 2;
-  castRimRing.position.y = 0.074;
+  castRimRing.position.y = 0.078;
   umbralCastAura.add(castRimRing);
 
+  const innerSpinRim = new THREE.Mesh(
+    cachedGeometry('n1_cast_inner_spin_rim', () => new THREE.RingGeometry(0.68, 0.92, 12)),
+    flameMatA
+  );
+  innerSpinRim.rotation.x = -Math.PI / 2;
+  innerSpinRim.position.y = 0.084;
+  umbralCastAura.add(innerSpinRim);
+
+  // 8 tall curved Rose-Magenta & Champagne-Gold Shadow-Flame Cyclone Ribbons spiraling upward!
   const flameTongues = [];
-  for (let i = 0; i < 6; i++) {
-    const ang = (i / 6) * Math.PI * 2;
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
     const tongue = new THREE.Mesh(featherGeo, i % 2 === 0 ? flameMatA : flameMatB);
-    tongue.position.set(Math.cos(ang) * 0.96, 0.56, Math.sin(ang) * 0.96);
+    tongue.position.set(Math.cos(ang) * 1.18, 0.62, Math.sin(ang) * 1.18);
     tongue.rotation.y = -ang + Math.PI / 2;
-    tongue.rotation.x = -0.22;
-    tongue.scale.set(0.38, 1.05, 0.34);
+    tongue.rotation.x = -0.26;
+    tongue.scale.set(0.46, 1.38, 0.38);
     umbralCastAura.add(tongue);
     flameTongues.push(tongue);
   }
+
+  // 4 Ascending 4-Layer Cut Rose-Amethyst Crystal Shards orbiting in the cyclone!
+  const risingShards = [];
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const sh = makeCutRoseCrystal(0.11, 0.24, 0.085, 0.013);
+    sh.position.set(Math.cos(ang) * 1.34, 0.95, Math.sin(ang) * 1.34);
+    umbralCastAura.add(sh);
+    risingShards.push(sh);
+  }
+
   umbralCastAura.traverse((c) => {
     c.userData.noFlash = true;
   });
-  umbralCastAura.userData = { ringMat, flameMatA, flameMatB, flameTongues };
+  umbralCastAura.userData = { ringMat, flameMatA, flameMatB, veilMat, innerSpinRim, flameTongues, risingShards };
   root.add(umbralCastAura);
 
   // 9) Dual-Wield Weapon Pivots (Sleek Agile Assassin Fist Positions!)
