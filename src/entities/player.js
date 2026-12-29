@@ -1257,12 +1257,19 @@ export class Player {
         this._umbralSparkAccum = 0;
         const backAng = this.facingAngle + Math.PI;
         const sideAng = this.facingAngle + Math.PI / 2;
-        const colL = this.godId === 'vulkanox' ? 0xff9224 : 0xec4899;
-        const colR = this.godId === 'vulkanox' ? 0xa855f7 : 0xffe596;
+        const isVulkanox = this.godId === 'vulkanox';
+        const colL = isVulkanox ? 0xff9224 : 0xec4899;
+        const colR = isVulkanox ? 0xa855f7 : 0xffe596;
         for (const side of [-1, 1]) {
-          const wx = this.x + Math.cos(backAng) * 0.34 + Math.cos(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
-          const wz = this.z + Math.sin(backAng) * 0.34 + Math.sin(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
+          const wx = this.x + Math.cos(backAng) * 0.36 + Math.cos(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
+          const wz = this.z + Math.sin(backAng) * 0.36 + Math.sin(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
           game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? colL : colR, 1, 2.8, 0.86);
+        }
+        if (isVulkanox) {
+          // Rising Solar-Gold & Violet Eclipse Corona Sparks pouring directly out of the back Eclipse Halo!
+          const hx = this.x + Math.cos(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
+          const hz = this.z + Math.sin(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
+          game.combat.spawnParticles(hx, 1.95 + Math.random() * 0.55, hz, Math.random() < 0.55 ? 0xffe596 : 0xc084fc, 1, 3.2, 0.90);
         }
       }
     }
@@ -2525,12 +2532,23 @@ export class Player {
       });
       if (isSolarCorona) {
         game.sound.playSolarCoronaMortarLaunch?.(true);
-        this.umbralCastSurgeTimer = 1.45;
+        this.umbralCastSurgeTimer = 2.65;
         this._umbralSparkAccum = 0;
-        game.combat.spawnShockwave(this.x, this.z, 2.75, 0xa855f7, 0.34);
-        game.combat.spawnShockwave(this.x, this.z, 1.85, 0xffcf54, 0.28);
-        game.combat.spawnParticles(this.x, 1.15, this.z, 0xff9224, 12, 5.4, 0.96);
-        game.combat.spawnParticles(this.x, 1.25, this.z, 0xa855f7, 10, 4.8, 0.92);
+        game.combat.spawnShockwave(this.x, this.z, 3.1, 0xa855f7, 0.36);
+        game.combat.spawnShockwave(this.x, this.z, 2.05, 0xffe596, 0.30);
+        game.combat.spawnParticles(this.x, 1.15, this.z, 0xff9224, 14, 5.6, 0.96);
+        game.combat.spawnParticles(this.x, 1.30, this.z, 0xa855f7, 12, 5.0, 0.94);
+        // Elevated Solar Eclipse Halo ignition burst right behind Vulkanox's greathelm!
+        const backAng = this.facingAngle + Math.PI;
+        game.combat.spawnParticles(
+          this.x + Math.cos(backAng) * 0.46,
+          2.05,
+          this.z + Math.sin(backAng) * 0.46,
+          0xfff2b2,
+          12,
+          5.8,
+          1.0
+        );
       } else {
         game.sound.playBombLaunch();
       }

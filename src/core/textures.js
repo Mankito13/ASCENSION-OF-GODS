@@ -1112,6 +1112,114 @@ export function getSolarCoronaMandalaTexture(intense = false) {
 }
 
 /**
+ * Generates a luminous 512x512 Solar Eclipse Corona Halo aura & curved plasma-wisp texture
+ * for Vulkanox V1 ("Titán de la Corona Solar")!
+ * Features an incandescent white-gold inner eclipse rim, flowing solar-amber corona flames,
+ * ethereal violet-magenta outer plasma wisps, and delicate orbiting stardust sparks.
+ */
+export function getSolarEclipseHaloTexture() {
+  const key = 'solar_eclipse_halo_plasma_512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Radiant Eclipse Corona Radial Bloom (hollow pitch-transparent center -> white-gold ring -> fiery amber -> violet outer glow)
+  const bloom = ctx.createRadialGradient(cx, cy, 98, cx, cy, 246);
+  bloom.addColorStop(0.0, 'rgba(10, 4, 20, 0.0)');
+  bloom.addColorStop(0.14, 'rgba(255, 248, 214, 0.96)');
+  bloom.addColorStop(0.24, 'rgba(255, 198, 76, 0.88)');
+  bloom.addColorStop(0.46, 'rgba(255, 126, 30, 0.56)');
+  bloom.addColorStop(0.70, 'rgba(180, 62, 232, 0.36)');
+  bloom.addColorStop(0.88, 'rgba(139, 52, 224, 0.14)');
+  bloom.addColorStop(1.0, 'rgba(24, 10, 42, 0.0)');
+  ctx.fillStyle = bloom;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) 16 Sweeping Curved Solar-Flame Corona Wisps (amber -> fuchsia-violet outer licking tips, tallest at 12 o'clock!)
+  const wispCount = 16;
+  for (let i = 0; i < wispCount; i++) {
+    const angle = -Math.PI / 2 + (i / wispCount) * Math.PI * 2;
+    const isTop = i === 0;
+    const isMajor = i % 2 === 0;
+    const len = isTop ? 132 : isMajor ? 104 : 78;
+    const baseW = isTop ? 26 : isMajor ? 20 : 14;
+    const curl = (i % 2 === 0 ? 1 : -1) * (isTop ? 0 : 12);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    // Outer violet-magenta plasma wisp halo
+    const vGrad = ctx.createLinearGradient(108, 0, 114 + len, 0);
+    vGrad.addColorStop(0.0, 'rgba(255, 190, 70, 0.85)');
+    vGrad.addColorStop(0.45, 'rgba(244, 104, 52, 0.72)');
+    vGrad.addColorStop(0.80, 'rgba(186, 68, 246, 0.52)');
+    vGrad.addColorStop(1.0, 'rgba(147, 51, 234, 0.0)');
+    ctx.fillStyle = vGrad;
+    ctx.beginPath();
+    ctx.moveTo(106, -baseW);
+    ctx.quadraticCurveTo(116 + len * 0.52, -baseW * 0.58 + curl, 116 + len, curl * 0.65);
+    ctx.quadraticCurveTo(116 + len * 0.52, baseW * 0.58 + curl, 106, baseW);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner incandescent white-gold solar tongue
+    const gGrad = ctx.createLinearGradient(108, 0, 110 + len * 0.68, 0);
+    gGrad.addColorStop(0.0, 'rgba(255, 252, 228, 0.96)');
+    gGrad.addColorStop(0.55, 'rgba(255, 210, 96, 0.82)');
+    gGrad.addColorStop(1.0, 'rgba(255, 146, 36, 0.0)');
+    ctx.fillStyle = gGrad;
+    ctx.beginPath();
+    ctx.moveTo(108, -baseW * 0.52);
+    ctx.quadraticCurveTo(114 + len * 0.36, -baseW * 0.24 + curl * 0.45, 112 + len * 0.70, curl * 0.35);
+    ctx.quadraticCurveTo(114 + len * 0.36, baseW * 0.24 + curl * 0.45, 108, baseW * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 3) Razor-Sharp Incandescent Eclipse Corona Ring Rim (white-gold diamond ring!)
+  ctx.beginPath();
+  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(255, 248, 216, 0.96)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 124, 0, Math.PI * 2);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(255, 168, 52, 0.72)';
+  ctx.stroke();
+
+  // 4) Delicate Floating Corona Embers & Starlight Sparks orbiting the eclipse
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + 0.13;
+    const r = 152 + ((i * 37) % 66);
+    const ex = cx + Math.cos(a) * r;
+    const ey = cy + Math.sin(a) * r;
+    const rad = i % 3 === 0 ? 4.2 : 2.6;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 244, 198, 0.92)' : i % 3 === 1 ? 'rgba(216, 180, 254, 0.86)' : 'rgba(255, 168, 52, 0.85)';
+    ctx.beginPath();
+    ctx.arc(ex, ey, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

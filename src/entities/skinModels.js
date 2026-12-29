@@ -15,6 +15,7 @@ import {
   getBlackMoonMandalaTexture,
   getUmbralCoronaMandalaTexture,
   getSolarCoronaMandalaTexture,
+  getSolarEclipseHaloTexture,
 } from '../core/textures.js';
 import {
   PRIM,
@@ -58,16 +59,74 @@ export function animateGodHaloAndExtras(
       const hPulse = dualActive ? 1.14 + Math.sin(time * 11.0) * 0.06 : 1.0;
       ah.scale.setScalar(hPulse);
     } else if (ah.userData?.fixedSpireBackHalo) {
-      // Prestige Upright Sunburst / 7-Phase Lunar / Umbral Crescent Halo: keeps 12 o'clock regally upright while inner ring rotates!
+      // Prestige Upright Sunburst / 7-Phase Lunar / Umbral Crescent / Solar Eclipse Halo:
+      // keeps 12 o'clock spire regally upright while inner ring rotates — AND erupts in full Total Solar Eclipse Supernova on Vulkanox cast!
       ah.rotation.z = 0;
-      const spin = dualActive ? 4.6 : surge > 0 ? 1.25 + surge * 5.2 : 1.25;
+      const fx = ah.userData.eclipseCastFX;
+      const atkKick = fx ? attackBoost * 0.10 : 0;
+      const spin = dualActive ? 4.6 : surge > 0 ? 1.35 + surge * 6.4 : 1.25 + atkKick * 9.0;
       if (ah.userData.innerSpinRing) ah.userData.innerSpinRing.rotation.z += dt * spin;
-      const hPulse = dualActive
-        ? 1.16 + Math.sin(time * 11.5) * 0.07
-        : surge > 0
-        ? 1.0 + surge * 0.17 + Math.sin(time * 13.0 + phase) * (0.065 * surge)
-        : 1.0 + Math.sin(time * 3.0 + phase) * 0.025;
-      ah.scale.setScalar(hPulse);
+      if (fx) {
+        const baseY = ah.userData.baseY ?? 1.98;
+        const hPulse = surge > 0
+          ? 1.0 + surge * 0.34 + Math.sin(time * 15.0 + phase) * (0.065 * surge)
+          : 1.0 + atkKick * 0.78 + Math.sin(time * 3.2 + phase) * 0.028;
+        ah.scale.setScalar(hPulse);
+        ah.position.y = baseY + surge * 0.14 + Math.sin(time * (surge > 0 ? 11.0 : 2.8) + phase) * (surge > 0 ? 0.032 : 0.018);
+        ah.rotation.x = surge * 0.14;
+
+        // Luminous Solar Eclipse Corona plasma aura breathes in idle, kicks on shots & blazes on cast!
+        if (fx.coronaAuraMesh) {
+          fx.coronaAuraMesh.rotation.z -= dt * (surge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
+          const aScale = 1.0 + surge * 0.24 + atkKick * 0.8 + Math.sin(time * (surge > 0 ? 14.0 : 3.6) + phase) * (0.035 + surge * 0.05);
+          fx.coronaAuraMesh.scale.setScalar(aScale);
+          if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, 0.86 + surge * 0.14 + atkKick * 0.6);
+        }
+
+        // Total Solar Eclipse Singularity Core (pitch-black eclipsed sun + blazing white-gold diamond ring!)
+        if (fx.eclipseSingularity) {
+          const coreActive = surge > 0.02;
+          fx.eclipseSingularity.visible = coreActive;
+          if (coreActive) {
+            const cScale = Math.min(1.12, surge * 1.18) * (0.96 + Math.sin(time * 16.0 + phase) * 0.07);
+            fx.eclipseSingularity.scale.setScalar(cScale);
+            fx.eclipseSingularity.rotation.z -= dt * 3.6;
+            if (fx.eclipseDiamondMat) fx.eclipseDiamondMat.opacity = Math.min(1.0, surge * 1.15);
+          }
+        }
+
+        // 8 Spinning Golden-Amber & Violet Supernova Prominence Rays bursting outward from the back halo!
+        if (fx.eclipseRays) {
+          const raysActive = surge > 0.02;
+          fx.eclipseRays.visible = raysActive;
+          if (raysActive) {
+            fx.eclipseRays.rotation.z += dt * 5.8;
+            const rScale = 0.68 + surge * 0.78 + Math.sin(time * 18.0 + phase) * 0.08;
+            fx.eclipseRays.scale.setScalar(rScale);
+            if (fx.rayMatGold) fx.rayMatGold.opacity = 0.88 * surge;
+            if (fx.rayMatViolet) fx.rayMatViolet.opacity = 0.84 * surge;
+          }
+        }
+
+        // Expanding Vertical Back-Halo Corona Shockwave Ring pulsing off Vulkanox's back!
+        if (fx.eclipseShockRing) {
+          const waveActive = surge > 0.04;
+          fx.eclipseShockRing.visible = waveActive;
+          if (waveActive) {
+            const cycle = (time * 1.85 + phase) % 1.0;
+            const wScale = 0.85 + cycle * 1.65;
+            fx.eclipseShockRing.scale.setScalar(wScale);
+            if (fx.shockRingMat) fx.shockRingMat.opacity = (1.0 - cycle) * 0.90 * surge;
+          }
+        }
+      } else {
+        const hPulse = dualActive
+          ? 1.16 + Math.sin(time * 11.5) * 0.07
+          : surge > 0
+          ? 1.0 + surge * 0.17 + Math.sin(time * 13.0 + phase) * (0.065 * surge)
+          : 1.0 + Math.sin(time * 3.0 + phase) * 0.025;
+        ah.scale.setScalar(hPulse);
+      }
     } else if (dualActive) {
       ah.rotation.z += dt * 4.8;
       const hPulse = 1.22 + Math.sin(time * 12.0) * 0.10;
@@ -192,17 +251,19 @@ export function animateGodHaloAndExtras(
       }
     } else if (isFloatingShards) {
       // Floating Crystal Shards / Detached Imperial Sword-Blades / Vulkanox Astral Crystal Wings:
-      // weightless cosmic levitation + dynamic flare & surge on movement, firing, and Megabomba cast!
+      // weightless cosmic levitation + dynamic flare & crystalline overdrive surge on firing & Megabomba cast!
       const boost = Math.max(surge, attackBoost * 0.55);
-      const sFreq = dualActive || boost > 0.2 ? 9.4 : excitedWings ? 5.6 : 2.8;
-      const sAmp = dualActive ? 0.18 : boost > 0.1 ? 0.16 + boost * 0.10 : excitedWings ? 0.13 : 0.075;
-      const spread = (dualActive ? 0.14 : 0.0) + boost * 0.18;
+      const sFreq = dualActive || boost > 0.2 ? 9.8 : excitedWings ? 5.6 : 2.9;
+      const sAmp = dualActive ? 0.18 : boost > 0.1 ? 0.16 + boost * 0.14 : excitedWings ? 0.13 : 0.075;
+      const spread = (dualActive ? 0.14 : 0.0) + boost * 0.24;
       const breath = Math.sin(time * sFreq + phase) * sAmp;
       model.fairyWingL.rotation.y = 0.14 + spread + breath;
       model.fairyWingR.rotation.y = -0.14 - spread - breath;
-      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04 + boost * 0.06;
-      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04 + boost * 0.06;
-      const shardScale = 1.0 + boost * 0.10;
+      model.fairyWingL.rotation.z = -surge * 0.12;
+      model.fairyWingR.rotation.z = surge * 0.12;
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04 + boost * 0.07;
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.0 + phase) * 0.04 + boost * 0.07;
+      const shardScale = 1.0 + boost * 0.16;
       model.fairyWingL.scale.setScalar(shardScale);
       model.fairyWingR.scale.setScalar(shardScale);
       for (const wing of [model.fairyWingL, model.fairyWingR]) {
@@ -212,9 +273,22 @@ export function animateGodHaloAndExtras(
             const sh = shards[i];
             const bp = sh.userData.basePos;
             const sp = sh.userData.phase || 0;
-            const liftAmp = dualActive || boost > 0.2 ? 0.095 : 0.055;
-            sh.position.y = bp[1] + boost * 0.08 + Math.sin(time * (dualActive || boost > 0.2 ? 7.2 : 3.6) + sp + phase) * liftAmp;
-            sh.position.x = bp[0] + boost * 0.12 + Math.cos(time * (dualActive || boost > 0.2 ? 4.8 : 2.4) + sp + phase) * 0.028;
+            const liftAmp = dualActive || boost > 0.2 ? 0.105 : 0.055;
+            sh.position.y = bp[1] + boost * 0.10 + Math.sin(time * (dualActive || boost > 0.2 ? 7.6 : 3.6) + sp + phase) * liftAmp;
+            sh.position.x = bp[0] + boost * 0.14 + Math.cos(time * (dualActive || boost > 0.2 ? 5.0 : 2.4) + sp + phase) * 0.030;
+          }
+        }
+        const ovList = wing.userData?.crystalOverdriveMeshes;
+        if (ovList) {
+          const ovActive = surge > 0.02;
+          for (let i = 0; i < ovList.length; i++) {
+            const ov = ovList[i];
+            ov.visible = ovActive;
+            if (ovActive) {
+              const pOsc = 1.0 + Math.sin(time * 16.0 + i * 0.9 + phase) * 0.10;
+              ov.scale.set(ov.userData.bx * pOsc, ov.userData.by * pOsc, ov.userData.bz);
+              ov.material.opacity = 0.72 * surge;
+            }
           }
         }
       }
@@ -5276,255 +5350,381 @@ export function applySkinSpectralCloneStyle(model, ascended = false, skinId = nu
  */
 function makeSolarCoronaBackHalo(p) {
   const grp = new THREE.Group();
-  const gold = p.trim || 0xf5c451;
   const goldBright = p.trimBright || 0xffe596;
   const lava = p.lava || 0xff9224;
+  const lavaBright = p.lavaBright || 0xffcf54;
   const violet = p.lavaSecondary || 0xa855f7;
 
-  // 1) Extruded 12-Flare Sunburst Solar Corona Ring (tall spire at 12 o'clock matching V1 Showcase!)
-  const coronaGeo = cachedGeometry('v1_solar_corona_halo_geo', () => {
-    const sh = new THREE.Shape();
-    const spikes = 12;
-    const pts = spikes * 2;
-    for (let i = 0; i < pts; i++) {
-      // Start at 12 o'clock (Math.PI / 2) so index 0 is the towering crown spire!
-      const a = Math.PI / 2 + (i / pts) * Math.PI * 2;
-      const isTip = i % 2 === 0;
-      const isMajor = isTip && (i % 4 === 0);
-      const isTopSpire = i === 0;
-      const r = isTopSpire ? 1.12 : isMajor ? 0.96 : isTip ? 0.84 : 0.65;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
-      if (i === 0) sh.moveTo(x, y);
-      else sh.lineTo(x, y);
-    }
-    sh.closePath();
-    const hole = new THREE.Path();
-    hole.absarc(0, 0, 0.51, 0, Math.PI * 2, true);
-    sh.holes.push(hole);
-    const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.056,
-      bevelEnabled: true,
-      bevelThickness: 0.014,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-      curveSegments: 24,
-    });
-    geo.translate(0, 0, -0.028);
-    return geo;
+  // 1) High-Res 512x512 Solar Eclipse Corona Plasma Aura & Flowing Violet-Gold Wisps (double-sided, zero cardboard edge!)
+  const coronaAuraMat = new THREE.MeshBasicMaterial({
+    map: getSolarEclipseHaloTexture(),
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
   });
+  const coronaAuraMesh = new THREE.Mesh(
+    cachedGeometry('v1_v2_solar_corona_aura_plane_b', () => new THREE.PlaneGeometry(2.94, 2.94)),
+    coronaAuraMat
+  );
+  coronaAuraMesh.position.z = 0.0;
+  grp.add(coronaAuraMesh);
+
+  // 2) Graceful Sculpted Curved-Flame 12-Spire 3D Solar Corona Wreath (curved Bezier flames — ZERO chunky gear teeth!)
+  const makeCurvedCoronaGeo = (cacheKey, innerR, baseR, topR, majorR, minorR, depth) =>
+    cachedGeometry(cacheKey, () => {
+      const sh = new THREE.Shape();
+      const spikes = 12;
+      const step = (Math.PI * 2) / spikes;
+      for (let i = 0; i < spikes; i++) {
+        const aTip = Math.PI / 2 + i * step;
+        const aPrev = aTip - step * 0.5;
+        const aNext = aTip + step * 0.5;
+        const isTop = i === 0;
+        const isMajor = i % 2 === 0;
+        const rTip = isTop ? topR : isMajor ? majorR : minorR;
+        const lean = isTop ? 0 : (i % 2 === 0 ? 1 : -1) * 0.095;
+
+        const px = Math.cos(aPrev) * baseR;
+        const py = Math.sin(aPrev) * baseR;
+        const tx = Math.cos(aTip + lean) * rTip;
+        const ty = Math.sin(aTip + lean) * rTip;
+        const nx = Math.cos(aNext) * baseR;
+        const ny = Math.sin(aNext) * baseR;
+
+        // Curved inward-pinched flame tongue control points (authentic solar prominence licks!)
+        const c1a = aTip - step * 0.17 + lean * 0.45;
+        const c2a = aTip + step * 0.17 + lean * 0.45;
+        const cR = baseR + (rTip - baseR) * 0.44;
+
+        if (i === 0) sh.moveTo(px, py);
+        sh.quadraticCurveTo(Math.cos(c1a) * cR, Math.sin(c1a) * cR, tx, ty);
+        sh.quadraticCurveTo(Math.cos(c2a) * cR, Math.sin(c2a) * cR, nx, ny);
+      }
+      sh.closePath();
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+      sh.holes.push(hole);
+      const geo = new THREE.ExtrudeGeometry(sh, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        bevelSegments: 1,
+        curveSegments: 14,
+      });
+      geo.translate(0, 0, -depth * 0.5);
+      return geo;
+    });
+
+  // Outer sculpted solar-amber curved flames with crisp thin comic outline
+  const outerCoronaGeo = makeCurvedCoronaGeo('v1_v2_solar_flames_outer_b', 0.65, 0.75, 1.24, 1.03, 0.90, 0.036);
   const coronaMesh = addOutline(
-    new THREE.Mesh(coronaGeo, new THREE.MeshBasicMaterial({ color: lava })),
-    0.022,
+    new THREE.Mesh(outerCoronaGeo, new THREE.MeshBasicMaterial({ color: lava })),
+    0.015,
     INK_HEX
   );
   grp.add(coronaMesh);
 
-  // 2) Bright Incandescent Champagne-Gold Inner Corona Ring Rim (both faces crisp!)
+  // Inner hot champagne-gold flame tongues centered slightly thicker so BOTH Front & Back show rich fire gradient!
+  const innerCoronaGeo = makeCurvedCoronaGeo('v1_v2_solar_flames_inner_b', 0.66, 0.72, 1.08, 0.90, 0.82, 0.050);
+  const innerFlameMesh = new THREE.Mesh(innerCoronaGeo, new THREE.MeshBasicMaterial({ color: 0xfff0b8 }));
+  grp.add(innerFlameMesh);
+
+  // 3) Razor-Crisp Incandescent White-Gold Eclipse Diamond Ring + Pitch-Black Obsidian Inner Eclipse Rim
   const innerGoldRim = new THREE.Mesh(
-    cachedGeometry('v1_solar_corona_inner_rim', () => new THREE.TorusGeometry(0.555, 0.052, 8, 30)),
-    new THREE.MeshBasicMaterial({ color: goldBright })
+    cachedGeometry('v1_v2_eclipse_whitegold_rim', () => new THREE.TorusGeometry(0.71, 0.036, 8, 36)),
+    new THREE.MeshBasicMaterial({ color: 0xfff8dc })
   );
-  grp.add(innerGoldRim);
-
-  // 3) Deep Black-Sun Eclipsed Inner Band edging the void inside the corona
   const eclipseBand = new THREE.Mesh(
-    cachedGeometry('v1_solar_corona_dark_edge', () => new THREE.TorusGeometry(0.50, 0.022, 6, 26)),
-    new THREE.MeshBasicMaterial({ color: 0x160a24 })
+    cachedGeometry('v1_v2_eclipse_black_rim', () => new THREE.TorusGeometry(0.668, 0.028, 8, 34)),
+    new THREE.MeshBasicMaterial({ color: 0x0b0414 })
   );
-  grp.add(eclipseBand);
+  grp.add(innerGoldRim, eclipseBand);
 
-  // 4) Crisp Violet Eclipse Outer Flare Tips centered in Z so BOTH Front & Back gleam fiery golden-amber!
-  const violetCoronaMesh = new THREE.Mesh(
-    coronaGeo,
-    new THREE.MeshBasicMaterial({ color: violet })
-  );
-  violetCoronaMesh.position.z = 0.0;
-  violetCoronaMesh.rotation.z = Math.PI / 12;
-  violetCoronaMesh.scale.set(1.04, 1.04, 0.36);
-  grp.add(violetCoronaMesh);
-
-  // 5) Slowly Orbiting Inner Solar-Rune Diamonds (`innerSpinRing`)
+  // 4) Slowly Orbiting Inner Solar-Eclipse Diamond Sparks (`innerSpinRing`)
   const innerSpinRing = new THREE.Group();
-  const pipGeo = cachedGeometry('v1_halo_rune_pip', () => new THREE.OctahedronGeometry(0.052, 0));
-  const pipMatGold = new THREE.MeshBasicMaterial({ color: goldBright });
+  const pipGeo = cachedGeometry('v1_v2_halo_spark_pip', () => new THREE.OctahedronGeometry(0.044, 0));
+  const pipMatGold = new THREE.MeshBasicMaterial({ color: 0xfff6d0 });
   const pipMatViolet = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const pip = new THREE.Mesh(pipGeo, i % 2 === 0 ? pipMatGold : pipMatViolet);
-    pip.position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.036);
+    pip.position.set(Math.cos(a) * 0.77, Math.sin(a) * 0.77, 0.0);
     pip.rotation.z = a;
-    pip.scale.set(0.75, 1.35, 0.75);
+    pip.scale.set(0.70, 1.45, 0.90);
     innerSpinRing.add(pip);
   }
   grp.add(innerSpinRing);
+
+  // 5) LIVING SOLAR ECLIPSE CAST-ANIMATION RIG (`eclipseCastFX`) — IGNITES ON MEGABOMBA DE LA CORONA!
+  // 5A) Pitch-Black Total Solar Eclipse Singularity Core + Blazing White-Gold & Violet Diamond-Ring Corona
+  const eclipseSingularity = new THREE.Group();
+  eclipseSingularity.visible = false;
+  const blackSunCore = new THREE.Mesh(
+    cachedGeometry('v1_v2_cast_blacksun_core', () => new THREE.CylinderGeometry(0.58, 0.58, 0.06, 28)),
+    new THREE.MeshBasicMaterial({ color: 0x06020d })
+  );
+  blackSunCore.rotation.x = Math.PI / 2;
+  const eclipseDiamondMat = new THREE.MeshBasicMaterial({
+    color: 0xfff7d6,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const diamondRing = new THREE.Mesh(
+    cachedGeometry('v1_v2_cast_diamond_ring', () => new THREE.TorusGeometry(0.60, 0.068, 8, 32)),
+    eclipseDiamondMat
+  );
+  const violetRim = new THREE.Mesh(
+    cachedGeometry('v1_v2_cast_violet_ring', () => new THREE.TorusGeometry(0.69, 0.048, 8, 32)),
+    new THREE.MeshBasicMaterial({
+      color: violet,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  // Blazing diamond-ring crown flare star at 12 o'clock of the eclipsed core!
+  const diamondStar = new THREE.Mesh(
+    cachedGeometry('v1_v2_cast_diamond_star', () => new THREE.OctahedronGeometry(0.18, 0)),
+    eclipseDiamondMat
+  );
+  diamondStar.position.set(0, 0.62, 0);
+  diamondStar.scale.set(1.2, 1.8, 0.5);
+  eclipseSingularity.add(blackSunCore, diamondRing, violetRim, diamondStar);
+  grp.add(eclipseSingularity);
+
+  // 5B) 8 Spinning Supernova Prominence Sunbeams bursting outward from the Back Eclipse Halo!
+  const eclipseRays = new THREE.Group();
+  eclipseRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: lavaBright,
+    transparent: true,
+    opacity: 0.86,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: violet,
+    transparent: true,
+    opacity: 0.82,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayGeo = cachedGeometry('v1_v2_cast_supernova_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.62);
+    sh.lineTo(0.11, 1.05);
+    sh.lineTo(0, 1.88);
+    sh.lineTo(-0.11, 1.05);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(rayGeo, i % 2 === 0 ? rayMatGold : rayMatViolet);
+    ray.rotation.z = (i / 8) * Math.PI * 2;
+    eclipseRays.add(ray);
+  }
+  grp.add(eclipseRays);
+
+  // 5C) Expanding Vertical Back-Halo Corona Shockwave Ring pulsing repeatedly off Vulkanox's back!
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: goldBright,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const eclipseShockRing = new THREE.Mesh(
+    cachedGeometry('v1_v2_cast_back_shockring', () => new THREE.TorusGeometry(0.76, 0.044, 8, 34)),
+    shockRingMat
+  );
+  eclipseShockRing.visible = false;
+  grp.add(eclipseShockRing);
 
   grp.traverse((c) => {
     c.userData.noFlash = true;
   });
   grp.userData.fixedSpireBackHalo = true;
   grp.userData.innerSpinRing = innerSpinRing;
+  grp.userData.eclipseCastFX = {
+    coronaAuraMesh,
+    coronaAuraMat,
+    eclipseSingularity,
+    eclipseDiamondMat,
+    eclipseRays,
+    rayMatGold,
+    rayMatViolet,
+    eclipseShockRing,
+    shockRingMat,
+  };
   return grp;
 }
 
 /**
- * Builds one side of Vulkanox's V3 Floating Astral Crystal Wings (`isFloatingShards`):
- * - Sculpted sweeping golden-claw shoulder bracket + twilight-violet inner wing webbing
- * - 4 large detached faceted glowing amethyst-violet crystal wing shards with bright lavender-white
- *   prism cores visible cleanly from BOTH front and back + 3 hovering diamond starlight sparkles!
- * Exact silhouette match to `vulkanox_prop_v3_1798512248822.jpg` harmonized into V1 Solar Corona!
+ * Builds one side of Vulkanox's V3 Floating Astral Crystal Wings (`isFloatingShards`) at Seleneira S1 Gemstone Standard!
+ * - Sweeping S-curved golden talon shoulder-claw bracket + royal twilight-violet crystalline inner webbing
+ * - 6 Perfect Cut 3D Multi-Faceted Amethyst Gemstone Crystal Prisms per side (12 crystals total!):
+ *   4 Grand Sweeping V3 Radial Crystal Spears + 2 Floating Satellite Cut-Crystal Slivers,
+ *   EVERY crystal sculpted from 4 symmetric front-and-back 3D octahedron refraction layers
+ *   (luminous pale-lilac outer shell w/ crisp ink outline + rich amethyst heart + deep royal-violet root shadow
+ *    + razor pure-white crystal specular glint) + golden filigree crystal-root collar + starlight motes
+ *   + hidden golden-amethyst `crystalOverdriveMeshes` that blaze during Megabomba Solar Eclipse Surge!
  */
 function makeVulkanoxAstralCrystalWing(side, p) {
   const pivot = new THREE.Group();
-  const mirrorGroup = new THREE.Group();
-  mirrorGroup.scale.x = side;
-  pivot.add(mirrorGroup);
-
+  const s = side;
   const gold = p.trim || 0xf5c451;
   const goldBright = p.trimBright || 0xffe596;
-  const crystalMain = p.crystal || 0x9d5cff;
-  const crystalBright = p.crystalBright || 0xd8b4fe;
-  const crystalCore = p.crystalCore || 0xf8f0ff;
 
-  // 1) Sweeping S-Curved Golden Shoulder-Claw Wing Mount Arm (matches V3 Hero Showcase & Back View!)
-  const bracketGeo = cachedGeometry('v3_wing_gold_bracket', () => {
+  // 1) Ornate Sweeping S-Curved Golden Talon Shoulder-Claw Wing Frame (mirrored cleanly on X!)
+  const bracketGrp = new THREE.Group();
+  bracketGrp.scale.x = s;
+  const bracketGeo = cachedGeometry('v3_v2_wing_gold_bracket', () => {
     const sh = new THREE.Shape();
     sh.moveTo(0.02, -0.10);
-    sh.bezierCurveTo(0.24, -0.12, 0.42, 0.08, 0.56, 0.34);
-    sh.bezierCurveTo(0.62, 0.44, 0.68, 0.52, 0.74, 0.56);
-    sh.bezierCurveTo(0.60, 0.50, 0.48, 0.42, 0.42, 0.28);
-    sh.bezierCurveTo(0.32, 0.14, 0.20, 0.04, 0.02, 0.06);
+    sh.bezierCurveTo(0.24, -0.10, 0.44, 0.10, 0.58, 0.36);
+    sh.bezierCurveTo(0.64, 0.47, 0.70, 0.55, 0.78, 0.60);
+    sh.bezierCurveTo(0.62, 0.53, 0.49, 0.43, 0.42, 0.28);
+    sh.bezierCurveTo(0.32, 0.13, 0.20, 0.04, 0.02, 0.07);
     sh.closePath();
     const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.072,
+      depth: 0.070,
       bevelEnabled: true,
       bevelThickness: 0.014,
       bevelSize: 0.012,
       bevelSegments: 2,
       curveSegments: 10,
     });
-    geo.translate(0, 0, -0.036);
+    geo.translate(0, 0, -0.035);
     return geo;
   });
-  const bracketMesh = addOutline(new THREE.Mesh(bracketGeo, makeToonMat(gold, goldBright, 0.24)), 0.020, INK_HEX);
+  const bracketMesh = addOutline(new THREE.Mesh(bracketGeo, makeToonMat(gold, goldBright, 0.24)), 0.018, INK_HEX);
 
-  // Sculpted twilight-violet inner scalloped wing-vane nestled cleanly beneath the golden claw arm
-  const vaneGeo = cachedGeometry('v3_wing_inner_vane', () => {
+  // Scalloped twilight-violet crystalline inner webbing nestled inside the golden claw arm
+  const vaneGeo = cachedGeometry('v3_v2_wing_inner_vane', () => {
     const sh = new THREE.Shape();
-    sh.moveTo(0.06, -0.06);
-    sh.bezierCurveTo(0.32, 0.02, 0.48, 0.18, 0.60, 0.38);
-    sh.bezierCurveTo(0.54, 0.20, 0.50, 0.06, 0.52, -0.04);
-    sh.bezierCurveTo(0.42, -0.06, 0.36, -0.14, 0.34, -0.22);
+    sh.moveTo(0.06, -0.04);
+    sh.bezierCurveTo(0.32, 0.04, 0.48, 0.20, 0.62, 0.40);
+    sh.bezierCurveTo(0.55, 0.22, 0.50, 0.08, 0.52, -0.02);
+    sh.bezierCurveTo(0.42, -0.05, 0.36, -0.14, 0.34, -0.22);
     sh.bezierCurveTo(0.24, -0.18, 0.16, -0.20, 0.06, -0.24);
     sh.closePath();
     const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.046,
+      depth: 0.044,
       bevelEnabled: true,
       bevelThickness: 0.008,
       bevelSize: 0.008,
       bevelSegments: 1,
       curveSegments: 8,
     });
-    geo.translate(0, 0, -0.023);
+    geo.translate(0, 0, -0.022);
     return geo;
   });
-  const vaneMesh = addOutline(new THREE.Mesh(vaneGeo, makeToonMat(0x4b2b7a, 0x8b5cf6, 0.28)), 0.016, INK_HEX);
-  vaneMesh.position.z = -0.012;
-  mirrorGroup.add(bracketMesh, vaneMesh);
+  const vaneMesh = addOutline(new THREE.Mesh(vaneGeo, makeToonMat(0x52288a, 0xa855f7, 0.32)), 0.015, INK_HEX);
+  vaneMesh.position.z = -0.010;
+  bracketGrp.add(bracketMesh, vaneMesh);
+  pivot.add(bracketGrp);
 
-  // 2) Custom Elongated Faceted Crystal Shard Geometry (double-tapered hexagonal crystal prism!)
-  const shardOuterGeo = cachedGeometry('v3_astral_shard_outer', () => {
-    const sh = new THREE.Shape();
-    sh.moveTo(-0.24, 0.0);
-    sh.lineTo(-0.08, 0.11);
-    sh.lineTo(0.26, 0.135);
-    sh.lineTo(0.58, 0.0);
-    sh.lineTo(0.26, -0.135);
-    sh.lineTo(-0.08, -0.11);
-    sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.062,
-      bevelEnabled: true,
-      bevelThickness: 0.024,
-      bevelSize: 0.018,
-      bevelSegments: 1,
-    });
-    geo.translate(0, 0, -0.031);
-    return geo;
-  });
-  const shardCoreGeo = cachedGeometry('v3_astral_shard_core', () => {
-    const sh = new THREE.Shape();
-    sh.moveTo(-0.14, 0.0);
-    sh.lineTo(0.18, 0.062);
-    sh.lineTo(0.46, 0.0);
-    sh.lineTo(0.18, -0.062);
-    sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.118, bevelEnabled: false });
-    geo.translate(0, 0, -0.059);
-    return geo;
-  });
-  const shardGoldRootGeo = cachedGeometry('v3_astral_shard_gold_root', () => new THREE.OctahedronGeometry(0.065, 0));
+  // 2) Seleneira S1 Multi-Layered 3D Perfect-Cut Faceted Amethyst Crystal Prisms (6 per side = 12 total!)
+  const outerMat = new THREE.MeshBasicMaterial({ color: 0xf0deff }); // Luminous pale-lilac cut facet shell
+  const midMat = new THREE.MeshBasicMaterial({ color: 0xb66ef7 });   // Rich vibrant amethyst heart
+  const deepMat = new THREE.MeshBasicMaterial({ color: 0x5b189a });  // Deep royal-violet root shadow facet
+  const specMat = new THREE.MeshBasicMaterial({ color: 0xffffff });  // Pure-white diamond edge glint
+  const goldSparkMat = new THREE.MeshBasicMaterial({ color: goldBright });
+  const goldCollarMat = makeToonMat(gold, goldBright, 0.26);
 
-  const shardBodyMat = makeToonMat(crystalMain, 0xa855f7, 0.36);
-  const shardRimMat = new THREE.MeshBasicMaterial({ color: crystalBright });
-  const shardCoreMat = new THREE.MeshBasicMaterial({ color: crystalCore });
-  const goldGlintMat = new THREE.MeshBasicMaterial({ color: goldBright });
-
-  // 4 Detached Large Faceted Crystal Wing Shards (exact V3 heroic radial fan with clean daylight gaps!)
+  // Exact V3 heroic sweeping radial fan + 2 Seleneira-style floating satellite crystal slivers!
   const shardSpecs = [
-    { pos: [0.98, 0.68, -0.01], rotZ: 0.66, sx: 1.24, sy: 1.06, ph: 0.0 },
-    { pos: [1.18, 0.24, -0.02], rotZ: 0.20, sx: 1.12, sy: 1.00, ph: 1.3 },
-    { pos: [1.06, -0.18, -0.02], rotZ: -0.24, sx: 0.96, sy: 0.90, ph: 2.6 },
-    { pos: [0.78, -0.52, -0.01], rotZ: -0.68, sx: 0.76, sy: 0.78, ph: 3.9 },
+    { x: s * 1.06, y: 0.78, z: -0.06, rotZ: -s * 0.76, len: 1.56, wid: 0.32, ph: 0.0, main: true },  // Towering upper amethyst spear
+    { x: s * 1.24, y: 0.28, z: -0.09, rotZ: -s * 1.24, len: 1.40, wid: 0.29, ph: 1.1, main: true },  // Sweeping upper-mid royal crystal
+    { x: s * 1.12, y: -0.18, z: -0.09, rotZ: -s * 1.66, len: 1.14, wid: 0.25, ph: 2.2, main: true }, // Lower-mid faceted crystal blade
+    { x: s * 0.84, y: -0.54, z: -0.06, rotZ: -s * 2.08, len: 0.84, wid: 0.20, ph: 3.3, main: true }, // Lower angled crystal prism
+    { x: s * 0.72, y: 0.92, z: -0.02, rotZ: -s * 0.50, len: 0.62, wid: 0.16, ph: 4.1, main: false }, // Floating inner upper crystal sliver
+    { x: s * 1.38, y: -0.02, z: -0.11, rotZ: -s * 1.48, len: 0.58, wid: 0.15, ph: 5.0, main: false }, // Floating outer trailing diamond prism
   ];
 
   const floatingShards = [];
+  const crystalOverdriveMeshes = [];
   for (let i = 0; i < shardSpecs.length; i++) {
-    const sp = shardSpecs[i];
-    const sg = new THREE.Group();
-    sg.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
-    sg.rotation.z = sp.rotZ;
-    sg.scale.set(sp.sx, sp.sy, 1.0);
+    const f = shardSpecs[i];
+    const shGrp = new THREE.Group();
+    shGrp.position.set(f.x, f.y, f.z);
+    shGrp.rotation.set(0.04, -s * 0.14, f.rotZ);
+    shGrp.userData.basePos = [f.x, f.y, f.z];
+    shGrp.userData.phase = f.ph;
 
-    const outer = addOutline(new THREE.Mesh(shardOuterGeo, shardBodyMat), 0.020, INK_HEX);
-    const core = new THREE.Mesh(shardCoreGeo, shardCoreMat);
-    const edgeHi = new THREE.Mesh(shardCoreGeo, shardRimMat);
-    edgeHi.scale.set(1.12, 1.32, 0.90);
-    const rootGlint = new THREE.Mesh(shardGoldRootGeo, goldGlintMat);
-    rootGlint.position.set(-0.18, 0, 0);
-    rootGlint.scale.set(1.1, 0.75, 0.9);
+    // Layer 1: Outer luminous pale-lilac cut diamond prism shell with crisp comic ink outline
+    const shell = addOutline(new THREE.Mesh(PRIM.octa(), outerMat), 0.024, INK_HEX);
+    shell.scale.set(f.wid, f.len * 0.52, 0.090);
+    shGrp.add(shell);
 
-    sg.add(outer, edgeHi, core, rootGlint);
-    sg.userData.basePos = sp.pos;
-    sg.userData.phase = sp.ph;
-    mirrorGroup.add(sg);
-    floatingShards.push(sg);
-  }
+    // Layer 2: Rich glowing amethyst faceted heart (symmetric front & back!)
+    const heart = new THREE.Mesh(PRIM.octa(), midMat);
+    heart.position.set(0, -f.len * 0.015, 0);
+    heart.scale.set(f.wid * 0.75, f.len * 0.44, 0.106);
+    shGrp.add(heart);
 
-  // 3 Floating Diamond Starlight Sparkles between the crystal shards (matches V3 cosmic glints!)
-  const starGeo = cachedGeometry('v3_wing_star_mote', () => new THREE.OctahedronGeometry(0.048, 0));
-  const starSpecs = [
-    { pos: [0.80, 0.88, 0.04], gold: true, ph: 0.7 },
-    { pos: [1.34, 0.46, 0.04], gold: false, ph: 2.1 },
-    { pos: [1.14, -0.44, 0.04], gold: true, ph: 3.4 },
-  ];
-  for (let i = 0; i < starSpecs.length; i++) {
-    const st = starSpecs[i];
-    const m = new THREE.Mesh(starGeo, st.gold ? goldGlintMat : shardCoreMat);
-    m.position.set(st.pos[0], st.pos[1], st.pos[2]);
-    m.scale.set(0.75, 1.35, 0.75);
-    m.userData.basePos = st.pos;
-    m.userData.phase = st.ph;
-    mirrorGroup.add(m);
-    floatingShards.push(m);
+    // Layer 3: Deep royal-violet crystal root shadow facet (symmetric front & back!)
+    const rootGem = new THREE.Mesh(PRIM.octa(), deepMat);
+    rootGem.position.set(0, -f.len * 0.17, 0);
+    rootGem.scale.set(f.wid * 0.52, f.len * 0.25, 0.114);
+    shGrp.add(rootGem);
+
+    // Layer 4: Razor-sharp pure-white diamond specular edge glint (symmetric front & back!)
+    const glint = new THREE.Mesh(PRIM.octa(), specMat);
+    glint.position.set(-s * 0.028, f.len * 0.14, 0);
+    glint.scale.set(f.wid * 0.24, f.len * 0.30, 0.120);
+    shGrp.add(glint);
+
+    // Layer 5: Gilded crystal-root collar & floating golden 4-point starlight mote near outer tip!
+    if (f.main) {
+      const collar = addOutline(new THREE.Mesh(PRIM.octa(), goldCollarMat), 0.014, INK_HEX);
+      collar.position.set(0, -f.len * 0.44, 0);
+      collar.scale.set(f.wid * 0.54, f.len * 0.11, 0.115);
+      shGrp.add(collar);
+
+      const mote = new THREE.Mesh(PRIM.octa(), goldSparkMat);
+      mote.position.set(s * 0.08, f.len * 0.56, 0.04);
+      mote.scale.set(0.044, 0.068, 0.044);
+      shGrp.add(mote);
+
+      // Layer 6: Hidden Additive Golden-Amethyst Overdrive Sheath (IGNITES during Solar Eclipse Cast!)
+      const ovMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xffcf54 : 0xd8b4fe,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const ovMesh = new THREE.Mesh(PRIM.octa(), ovMat);
+      ovMesh.visible = false;
+      const bx = f.wid * 1.42;
+      const by = f.len * 0.62;
+      const bz = 0.16;
+      ovMesh.scale.set(bx, by, bz);
+      ovMesh.userData = { bx, by, bz, noFlash: true };
+      shGrp.add(ovMesh);
+      crystalOverdriveMeshes.push(ovMesh);
+    }
+
+    pivot.add(shGrp);
+    floatingShards.push(shGrp);
   }
 
   pivot.traverse((c) => {
     c.userData.noFlash = true;
   });
+  pivot.userData.isCrystalWing = true;
   pivot.userData.isFloatingShards = true;
   pivot.userData.floatingShards = floatingShards;
-  pivot.userData.baseY = 1.08;
+  pivot.userData.crystalOverdriveMeshes = crystalOverdriveMeshes;
+  pivot.userData.baseY = 1.00;
   return pivot;
 }
 
@@ -5554,14 +5754,14 @@ function makeSolarCoronaMandala() {
 }
 
 /**
- * Builds Vulkanox Hybrid V1 + V3 ("Titán de la Corona Solar") 1-to-1 Sculpted 3D God Model!
- * - Organic chunky heroic armored chibi silhouette (zero boxy blocks!) matching `vulkanox_prop_v1_1798512251077.jpg`:
- *   cool royal twilight-basalt plates, antique-gold filigree, live unlit glowing solar-amber magma fissures,
- *   horned Solar-Eclipse forge helm with black-sun crest, deeply recessed visor with crisp glowing amber eyes
- *   & chin grille, Black-Sun furnace backpack seal (Base & Ascended), colossal blazing 12-flare Solar Corona
- *   Halo (`fixedSpireBackHalo`), and Solar Corona Floor Mandala.
- * - Ascended Wings: 8 detached floating faceted amethyst-violet Astral Crystal Shards mounted on curved
- *   golden-claw wing brackets (`vulkanox_prop_v3_1798512248822.jpg`), animated smoothly via `isFloatingShards`!
+ * Builds Vulkanox Hybrid V1 + V3 ("Titán de la Corona Solar" — Polish v2) 1-to-1 Sculpted 3D God Model!
+ * - True Ascension of Gods heroic chibi proportions (massive sculpted armored knight/forge greathelm matching
+ *   Classic Vulkanox & Seleneira S1 head-to-body ratio!) with central golden dome keel, armored gilded ear-bosses,
+ *   heavy cheek-plates, wide recessed pitch-black visor, bold glowing amber eyes, sculpted metallic chin-bevor with
+ *   breathing vents, prominent Black-Sun crown crest, and mighty curved golden bull-forge horns.
+ * - Colossal curved-flame Solar Eclipse Back Halo (`makeSolarCoronaBackHalo`) with 512x512 eclipse plasma aura
+ *   and full Total Solar Eclipse Supernova cast animation rig (`eclipseCastFX`).
+ * - Seleneira S1-grade 12-crystal 3D faceted amethyst V3 Astral Crystal Wings (`makeVulkanoxAstralCrystalWing`).
  */
 function buildVulkanoxSolarCoronaModel(ascended, skin) {
   const p = skin.palette;
@@ -5624,28 +5824,28 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
   // 2) Heavy Armored Sculpted Titan Legs, Knee-Guards & Sabatons (`leftLeg`, `rightLeg`)
   const buildTitanLeg = (side) => {
     const legPivot = new THREE.Group();
-    legPivot.position.set(side * 0.27, 0.44, 0);
+    legPivot.position.set(side * 0.25, 0.42, 0);
     const parts = [
-      { g: PRIM.cyl(8, 0.56, 0.46), c: bodyDark, p: [0, -0.06, 0], s: [0.30, 0.20, 0.30] },
-      { g: PRIM.cyl(8, 0.58, 0.48), c: plateCol, p: [0, -0.22, 0.01], s: [0.33, 0.24, 0.34] },
-      { g: PRIM.cyl(8, 0.60, 0.54), c: gold, p: [0, -0.14, 0.02], s: [0.35, 0.065, 0.36] },
-      { g: PRIM.ico1(), c: ascended ? gold : bodyLight, p: [0, -0.12, 0.16], s: [0.16, 0.14, 0.10] },
-      { g: PRIM.ico1(), c: bodyCol, p: [0, -0.35, 0.06], s: [0.30, 0.16, 0.40] },
-      { g: PRIM.ico1(), c: gold, p: [0, -0.37, 0.16], s: [0.24, 0.11, 0.24] },
+      { g: PRIM.cyl(8, 0.56, 0.46), c: bodyDark, p: [0, -0.05, 0], s: [0.28, 0.18, 0.28] },
+      { g: PRIM.cyl(8, 0.58, 0.48), c: plateCol, p: [0, -0.20, 0.01], s: [0.31, 0.22, 0.32] },
+      { g: PRIM.cyl(8, 0.60, 0.54), c: gold, p: [0, -0.12, 0.02], s: [0.33, 0.062, 0.34] },
+      { g: PRIM.ico1(), c: ascended ? gold : bodyLight, p: [0, -0.10, 0.15], s: [0.15, 0.13, 0.09] },
+      { g: PRIM.ico1(), c: bodyCol, p: [0, -0.33, 0.06], s: [0.28, 0.15, 0.38] },
+      { g: PRIM.ico1(), c: gold, p: [0, -0.35, 0.15], s: [0.22, 0.10, 0.22] },
     ];
     if (ascended) {
       parts.push(
-        { g: PRIM.octa(), c: lavaBright, p: [0, -0.12, 0.21], s: [0.09, 0.10, 0.06] },
-        { g: PRIM.cone(4), c: gold, p: [0, -0.34, -0.14], r: [-1.1, 0, 0], s: [0.08, 0.14, 0.08] }
+        { g: PRIM.octa(), c: lavaBright, p: [0, -0.10, 0.20], s: [0.085, 0.095, 0.058] },
+        { g: PRIM.cone(4), c: gold, p: [0, -0.32, -0.13], r: [-1.1, 0, 0], s: [0.075, 0.13, 0.075] }
       );
     }
-    legPivot.add(buildMergedParts(parts, 0.036, true, coolEmissive, 0.06));
+    legPivot.add(buildMergedParts(parts, 0.034, true, coolEmissive, 0.06));
     if (ascended) {
       const shinCrack = new THREE.Mesh(
-        cachedGeometry('v1_shin_crack', () => new THREE.BoxGeometry(0.15, 0.036, 0.034)),
+        cachedGeometry('v1_shin_crack', () => new THREE.BoxGeometry(0.14, 0.034, 0.032)),
         new THREE.MeshBasicMaterial({ color: lava })
       );
-      shinCrack.position.set(side * 0.03, -0.23, 0.178);
+      shinCrack.position.set(side * 0.03, -0.21, 0.168);
       shinCrack.rotation.z = side * 0.48;
       shinCrack.userData.noFlash = true;
       legPivot.add(shinCrack);
@@ -5656,51 +5856,52 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
   const rightLeg = buildTitanLeg(1);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // 3) Broad Heroic Sculpted Basalt-Gold Cuirass, Belt, Tabards, Pauldrons & Heavy Gauntlets!
+  // 3) Compact Heroic Chibi Basalt-Gold Cuirass, Belt, Tabards, Pauldrons & Heavy Gauntlets
+  //    (Proportioned cleanly beneath the big iconic armored greathelm — matching Classic & Seleneira S1!)
   const tabardGeo = getPointedTabardGeo();
   const armorParts = [
-    // Tapered broad athletic basalt titan torso (zero flat cube!)
-    { g: PRIM.cyl(8, 0.56, 0.46), c: bodyCol, p: [0, 0.88, 0], s: [1.10, 0.72, 0.84] },
-    { g: PRIM.ico1(), c: plateCol, p: [0, 1.02, 0.05], s: [0.92, 0.42, 0.62] },
-    { g: PRIM.cyl(8, 0.54, 0.48), c: bodyDark, p: [0, 0.64, 0], s: [0.92, 0.26, 0.72] },
-    // High armored gorget collar with golden rim
-    { g: PRIM.cyl(8, 0.56, 0.50), c: bodyDark, p: [0, 1.24, -0.02], s: [0.74, 0.14, 0.62] },
-    { g: PRIM.cyl(8, 0.60, 0.56), c: gold, p: [0, 1.20, 0.02], s: [0.78, 0.075, 0.66] },
+    // Tapered heroic titan cuirass (compact chibi height y = 0.56..1.08 so the greathelm dominates!)
+    { g: PRIM.cyl(8, 0.56, 0.46), c: bodyCol, p: [0, 0.80, 0], s: [0.98, 0.58, 0.76] },
+    { g: PRIM.ico1(), c: plateCol, p: [0, 0.92, 0.04], s: [0.84, 0.34, 0.56] },
+    { g: PRIM.cyl(8, 0.54, 0.48), c: bodyDark, p: [0, 0.60, 0], s: [0.84, 0.22, 0.66] },
+    // Armored gilded gorget collar cradling the greathelm cleanly
+    { g: PRIM.cyl(8, 0.58, 0.52), c: bodyDark, p: [0, 1.11, -0.02], s: [0.76, 0.12, 0.64] },
+    { g: PRIM.cyl(8, 0.60, 0.56), c: gold, p: [0, 1.08, 0.02], s: [0.80, 0.068, 0.68] },
     // Sculpted V-shaped golden pectoral trim bands
-    { g: PRIM.box(), c: gold, p: [-0.23, 0.96, 0.33], r: [0.06, 0.22, -0.44], s: [0.38, 0.07, 0.07] },
-    { g: PRIM.box(), c: gold, p: [0.23, 0.96, 0.33], r: [0.06, -0.22, 0.44], s: [0.38, 0.07, 0.07] },
+    { g: PRIM.box(), c: gold, p: [-0.21, 0.88, 0.30], r: [0.06, 0.22, -0.44], s: [0.34, 0.064, 0.068] },
+    { g: PRIM.box(), c: gold, p: [0.21, 0.88, 0.30], r: [0.06, -0.22, 0.44], s: [0.34, 0.064, 0.068] },
     // Heavy antique-gold waist belt + center diamond clasp
-    { g: PRIM.cyl(8, 0.58, 0.54), c: goldDeep, p: [0, 0.58, 0.01], s: [0.98, 0.13, 0.78] },
-    { g: PRIM.cyl(8, 0.60, 0.56), c: gold, p: [0, 0.61, 0.02], s: [1.00, 0.055, 0.80] },
-    { g: PRIM.octa(), c: goldBright, p: [0, 0.58, 0.38], s: [0.20, 0.24, 0.12] },
+    { g: PRIM.cyl(8, 0.58, 0.54), c: goldDeep, p: [0, 0.54, 0.01], s: [0.90, 0.12, 0.72] },
+    { g: PRIM.cyl(8, 0.60, 0.56), c: gold, p: [0, 0.57, 0.02], s: [0.92, 0.052, 0.74] },
+    { g: PRIM.octa(), c: goldBright, p: [0, 0.54, 0.35], s: [0.18, 0.22, 0.11] },
     // Layered Front & Back Pointed Battle Tabard + Armored Hip Faulds
-    { g: tabardGeo, c: ascended ? 0x4b2a78 : plateCol, p: [0, 0.50, 0.32], r: [-0.08, 0, 0], s: [0.48, 0.46, 0.90] },
-    { g: tabardGeo, c: gold, p: [0, 0.51, 0.30], r: [-0.08, 0, 0], s: [0.56, 0.51, 0.62] },
-    { g: tabardGeo, c: ascended ? 0x4b2a78 : plateCol, p: [0, 0.50, -0.32], r: [0.10, Math.PI, 0], s: [0.56, 0.46, 0.90] },
-    { g: tabardGeo, c: gold, p: [0, 0.51, -0.30], r: [0.10, Math.PI, 0], s: [0.64, 0.51, 0.62] },
+    { g: tabardGeo, c: ascended ? 0x4b2a78 : plateCol, p: [0, 0.46, 0.30], r: [-0.08, 0, 0], s: [0.44, 0.42, 0.86] },
+    { g: tabardGeo, c: gold, p: [0, 0.47, 0.28], r: [-0.08, 0, 0], s: [0.52, 0.47, 0.60] },
+    { g: tabardGeo, c: ascended ? 0x4b2a78 : plateCol, p: [0, 0.46, -0.30], r: [0.10, Math.PI, 0], s: [0.52, 0.42, 0.86] },
+    { g: tabardGeo, c: gold, p: [0, 0.47, -0.28], r: [0.10, Math.PI, 0], s: [0.60, 0.47, 0.60] },
     // Side hip armor faulds
-    { g: PRIM.box(), c: plateCol, p: [-0.45, 0.46, 0.02], r: [0, 0, 0.24], s: [0.15, 0.32, 0.40] },
-    { g: PRIM.box(), c: gold, p: [-0.47, 0.33, 0.02], r: [0, 0, 0.24], s: [0.17, 0.06, 0.43] },
-    { g: PRIM.box(), c: plateCol, p: [0.45, 0.46, 0.02], r: [0, 0, -0.24], s: [0.15, 0.32, 0.40] },
-    { g: PRIM.box(), c: gold, p: [0.47, 0.33, 0.02], r: [0, 0, -0.24], s: [0.17, 0.06, 0.43] },
+    { g: PRIM.box(), c: plateCol, p: [-0.42, 0.43, 0.02], r: [0, 0, 0.24], s: [0.14, 0.28, 0.36] },
+    { g: PRIM.box(), c: gold, p: [-0.44, 0.31, 0.02], r: [0, 0, 0.24], s: [0.16, 0.056, 0.39] },
+    { g: PRIM.box(), c: plateCol, p: [0.42, 0.43, 0.02], r: [0, 0, -0.24], s: [0.14, 0.28, 0.36] },
+    { g: PRIM.box(), c: gold, p: [0.44, 0.31, 0.02], r: [0, 0, -0.24], s: [0.16, 0.056, 0.39] },
     // Back Armored Furnace Reactor Drum (visible in BOTH Base & Ascended Back Views — matches V1!)
-    { g: PRIM.cyl(10, 0.54, 0.52), c: bodyDark, p: [0, 0.96, -0.33], r: [Math.PI / 2, 0, 0], s: [0.54, 0.18, 0.54] },
-    { g: PRIM.cyl(10, 0.58, 0.56), c: gold, p: [0, 0.96, -0.37], r: [Math.PI / 2, 0, 0], s: [0.46, 0.12, 0.46] },
-    { g: PRIM.cyl(10, 0.50, 0.50), c: 0x10081a, p: [0, 0.96, -0.42], r: [Math.PI / 2, 0, 0], s: [0.28, 0.08, 0.28] },
-    // Massive Rounded Domed Basalt-Gold Pauldrons
-    { g: PRIM.ico1(), c: plateCol, p: [-0.58, 1.12, 0.0], r: [0, 0, 0.22], s: [0.46, 0.36, 0.50] },
-    { g: PRIM.cyl(8, 0.62, 0.56), c: gold, p: [-0.61, 1.00, 0.0], r: [0, 0, 0.26], s: [0.50, 0.085, 0.52] },
-    { g: PRIM.ico1(), c: plateCol, p: [0.58, 1.12, 0.0], r: [0, 0, -0.22], s: [0.46, 0.36, 0.50] },
-    { g: PRIM.cyl(8, 0.62, 0.56), c: gold, p: [0.61, 1.00, 0.0], r: [0, 0, -0.26], s: [0.50, 0.085, 0.52] },
+    { g: PRIM.cyl(10, 0.54, 0.52), c: bodyDark, p: [0, 0.86, -0.30], r: [Math.PI / 2, 0, 0], s: [0.50, 0.16, 0.50] },
+    { g: PRIM.cyl(10, 0.58, 0.56), c: gold, p: [0, 0.86, -0.34], r: [Math.PI / 2, 0, 0], s: [0.43, 0.11, 0.43] },
+    { g: PRIM.cyl(10, 0.50, 0.50), c: 0x10081a, p: [0, 0.86, -0.39], r: [Math.PI / 2, 0, 0], s: [0.26, 0.075, 0.26] },
+    // Sculpted Domed Basalt-Gold Pauldrons (positioned snugly below the wide greathelm!)
+    { g: PRIM.ico1(), c: plateCol, p: [-0.53, 1.00, 0.0], r: [0, 0, 0.24], s: [0.42, 0.32, 0.46] },
+    { g: PRIM.cyl(8, 0.62, 0.56), c: gold, p: [-0.56, 0.90, 0.0], r: [0, 0, 0.28], s: [0.45, 0.078, 0.48] },
+    { g: PRIM.ico1(), c: plateCol, p: [0.53, 1.00, 0.0], r: [0, 0, -0.24], s: [0.42, 0.32, 0.46] },
+    { g: PRIM.cyl(8, 0.62, 0.56), c: gold, p: [0.56, 0.90, 0.0], r: [0, 0, -0.28], s: [0.45, 0.078, 0.48] },
     // Chunky Armored Arms, Heavy Gauntlets & Clenched Titan Fists
-    { g: PRIM.cyl(8, 0.52, 0.46), c: bodyDark, p: [-0.58, 0.86, 0.04], r: [0.10, 0, 0.14], s: [0.27, 0.26, 0.27] },
-    { g: PRIM.cyl(8, 0.56, 0.50), c: plateCol, p: [-0.62, 0.68, 0.08], r: [0.18, 0, 0.10], s: [0.30, 0.26, 0.30] },
-    { g: PRIM.cyl(8, 0.58, 0.54), c: gold, p: [-0.62, 0.76, 0.07], r: [0.16, 0, 0.10], s: [0.33, 0.07, 0.33] },
-    { g: PRIM.ico1(), c: bodyCol, p: [-0.64, 0.54, 0.12], s: [0.23, 0.19, 0.23] },
-    { g: PRIM.cyl(8, 0.52, 0.46), c: bodyDark, p: [0.58, 0.86, 0.04], r: [0.10, 0, -0.14], s: [0.27, 0.26, 0.27] },
-    { g: PRIM.cyl(8, 0.56, 0.50), c: plateCol, p: [0.62, 0.68, 0.08], r: [0.18, 0, -0.10], s: [0.30, 0.26, 0.30] },
-    { g: PRIM.cyl(8, 0.58, 0.54), c: gold, p: [0.62, 0.76, 0.07], r: [0.16, 0, -0.10], s: [0.33, 0.07, 0.33] },
-    { g: PRIM.ico1(), c: bodyCol, p: [0.64, 0.54, 0.12], s: [0.23, 0.19, 0.23] },
+    { g: PRIM.cyl(8, 0.52, 0.46), c: bodyDark, p: [-0.54, 0.78, 0.04], r: [0.10, 0, 0.14], s: [0.25, 0.23, 0.25] },
+    { g: PRIM.cyl(8, 0.56, 0.50), c: plateCol, p: [-0.58, 0.62, 0.08], r: [0.18, 0, 0.10], s: [0.28, 0.24, 0.28] },
+    { g: PRIM.cyl(8, 0.58, 0.54), c: gold, p: [-0.58, 0.70, 0.07], r: [0.16, 0, 0.10], s: [0.31, 0.066, 0.31] },
+    { g: PRIM.ico1(), c: bodyCol, p: [-0.60, 0.49, 0.12], s: [0.22, 0.18, 0.22] },
+    { g: PRIM.cyl(8, 0.52, 0.46), c: bodyDark, p: [0.54, 0.78, 0.04], r: [0.10, 0, -0.14], s: [0.25, 0.23, 0.25] },
+    { g: PRIM.cyl(8, 0.56, 0.50), c: plateCol, p: [0.58, 0.62, 0.08], r: [0.18, 0, -0.10], s: [0.28, 0.24, 0.28] },
+    { g: PRIM.cyl(8, 0.58, 0.54), c: gold, p: [0.58, 0.70, 0.07], r: [0.16, 0, -0.10], s: [0.31, 0.066, 0.31] },
+    { g: PRIM.ico1(), c: bodyCol, p: [0.60, 0.49, 0.12], s: [0.22, 0.18, 0.22] },
   ];
 
   // 8 Radiating Golden Solar Rays around the Back Furnace Black-Sun Seal (Base & Ascended Back View!)
@@ -5709,94 +5910,110 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
     armorParts.push({
       g: PRIM.cone(4),
       c: ascended ? lavaBright : gold,
-      p: [Math.cos(a) * 0.23, 0.96 + Math.sin(a) * 0.23, -0.42],
+      p: [Math.cos(a) * 0.21, 0.86 + Math.sin(a) * 0.21, -0.39],
       r: [0, 0, a - Math.PI / 2],
-      s: [0.056, 0.125, 0.042],
+      s: [0.052, 0.115, 0.040],
     });
   }
 
   if (ascended) {
     armorParts.push(
       // Ascended Extra Layered Shoulder Trim + Curved Upward Golden Shoulder Horns (matching V1 Hero!)
-      { g: PRIM.ico1(), c: gold, p: [-0.60, 1.24, 0.0], r: [0, 0, 0.34], s: [0.42, 0.13, 0.46] },
-      { g: PRIM.ico1(), c: gold, p: [0.60, 1.24, 0.0], r: [0, 0, -0.34], s: [0.42, 0.13, 0.46] },
-      { g: PRIM.cone(5), c: goldBright, p: [-0.76, 1.38, -0.02], r: [0, 0, 0.62], s: [0.13, 0.34, 0.13] },
-      { g: PRIM.cone(5), c: goldBright, p: [0.76, 1.38, -0.02], r: [0, 0, -0.62], s: [0.13, 0.34, 0.13] },
+      { g: PRIM.ico1(), c: gold, p: [-0.56, 1.12, 0.0], r: [0, 0, 0.34], s: [0.38, 0.12, 0.42] },
+      { g: PRIM.ico1(), c: gold, p: [0.56, 1.12, 0.0], r: [0, 0, -0.34], s: [0.38, 0.12, 0.42] },
+      { g: PRIM.cone(5), c: goldBright, p: [-0.71, 1.24, -0.02], r: [0, 0, 0.64], s: [0.12, 0.30, 0.12] },
+      { g: PRIM.cone(5), c: goldBright, p: [0.71, 1.24, -0.02], r: [0, 0, -0.64], s: [0.12, 0.30, 0.12] },
       // Golden Solar Chest Ring housing the blazing Solar Furnace Core
-      { g: PRIM.cyl(10, 0.56, 0.56), c: gold, p: [0, 0.94, 0.34], r: [Math.PI / 2, 0, 0], s: [0.26, 0.08, 0.26] },
+      { g: PRIM.cyl(10, 0.56, 0.56), c: gold, p: [0, 0.86, 0.31], r: [Math.PI / 2, 0, 0], s: [0.24, 0.075, 0.24] },
       // Golden forearm cuff spikes
-      { g: PRIM.octa(), c: goldBright, p: [-0.72, 0.68, 0.12], s: [0.10, 0.18, 0.12] },
-      { g: PRIM.octa(), c: goldBright, p: [0.72, 0.68, 0.12], s: [0.10, 0.18, 0.12] }
+      { g: PRIM.octa(), c: goldBright, p: [-0.67, 0.62, 0.12], s: [0.095, 0.17, 0.11] },
+      { g: PRIM.octa(), c: goldBright, p: [0.67, 0.62, 0.12], s: [0.095, 0.17, 0.11] }
     );
   }
-  bodyGroup.add(buildMergedParts(armorParts, 0.042, true, coolEmissive, 0.06));
+  bodyGroup.add(buildMergedParts(armorParts, 0.040, true, coolEmissive, 0.06));
 
-  // 4) Iconic Sculpted Horned Solar-Corona Forge Helmet (`headParts` — ZERO face occlusion!)
+  // 4) MASSIVE ICONIC CHIBI ARMORED FORGE GREATHELM (Matches Classic Vulkanox `1.16` & Seleneira S1 `1.14`!)
+  //    True knight/titan armor construction: broad domed skull, central golden keel ridge, armored ear-bosses,
+  //    sculpted heavy cheek-plates, deep wide T-visor, armored chin-bevor with vents & curved golden bull horns!
   const headParts = [
-    // Smooth rounded sculpted helmet dome cranium set cleanly behind the open visor face (`z_front = 0.26`)!
-    { g: PRIM.ico1(), c: plateCol, p: [0, 1.64, -0.06], s: [0.78, 0.68, 0.64] },
-    { g: PRIM.cyl(10, 0.52, 0.48), c: bodyCol, p: [0, 1.44, -0.08], s: [0.74, 0.28, 0.56] },
-    // Contoured Cheekguards flanking ONLY the outer sides of the pitch-black visor
-    { g: PRIM.ico1(), c: plateCol, p: [-0.30, 1.49, 0.20], r: [0, 0.26, 0.08], s: [0.20, 0.34, 0.24] },
-    { g: PRIM.ico1(), c: plateCol, p: [0.30, 1.49, 0.20], r: [0, -0.26, -0.08], s: [0.20, 0.34, 0.24] },
-    { g: PRIM.box(), c: gold, p: [-0.25, 1.50, 0.31], r: [0, 0.24, 0.08], s: [0.055, 0.29, 0.075] },
-    { g: PRIM.box(), c: gold, p: [0.25, 1.50, 0.31], r: [0, -0.24, -0.08], s: [0.055, 0.29, 0.075] },
-    // Arched Golden Brow Diadem Rim cleanly ABOVE the glowing amber eyes (`y = 1.71`)!
-    { g: PRIM.box(), c: gold, p: [-0.14, 1.71, 0.33], r: [0.16, 0.14, 0.22], s: [0.27, 0.072, 0.095] },
-    { g: PRIM.box(), c: gold, p: [0.14, 1.71, 0.33], r: [0.16, -0.14, -0.22], s: [0.27, 0.072, 0.095] },
-    // Compact Central Nasal Bridge Point + Lower Chin Guard (cleanly below eyes!)
-    { g: PRIM.cone(4), c: gold, p: [0, 1.65, 0.36], r: [Math.PI, 0, 0], s: [0.09, 0.13, 0.07] },
-    { g: PRIM.cyl(8, 0.48, 0.42), c: bodyDark, p: [0, 1.32, 0.22], s: [0.38, 0.13, 0.22] },
-    // Twin Sweeping Curved Golden Bull-Forge Horns (3 sculpted tapered segments per horn!)
-    { g: PRIM.cyl(7, 0.52, 0.40), c: goldDeep, p: [-0.36, 1.85, 0.0], r: [-0.08, 0, 0.72], s: [0.16, 0.24, 0.16] },
-    { g: PRIM.cyl(7, 0.42, 0.30), c: gold, p: [-0.46, 2.03, 0.04], r: [-0.10, 0, 0.28], s: [0.14, 0.24, 0.14] },
-    { g: PRIM.cone(6), c: goldBright, p: [-0.46, 2.23, 0.07], r: [0.06, 0, -0.14], s: [0.11, 0.24, 0.11] },
-    { g: PRIM.cyl(7, 0.52, 0.40), c: goldDeep, p: [0.36, 1.85, 0.0], r: [-0.08, 0, -0.72], s: [0.16, 0.24, 0.16] },
-    { g: PRIM.cyl(7, 0.42, 0.30), c: gold, p: [0.46, 2.03, 0.04], r: [-0.10, 0, -0.28], s: [0.14, 0.24, 0.14] },
-    { g: PRIM.cone(6), c: goldBright, p: [0.46, 2.23, 0.07], r: [0.06, 0, 0.14], s: [0.11, 0.24, 0.11] },
+    // Massive rounded twilight-basalt armored greathelm skull dome (`z_front = 0.46`, width = 1.14, height = 0.98!)
+    { g: PRIM.ico1(), c: plateCol, p: [0, 1.56, -0.04], s: [1.14, 0.98, 1.00] },
+    // Layered lower armored helm jaw-skirt / neck flange wrapping smoothly around the rear & sides
+    { g: PRIM.cyl(10, 0.54, 0.52), c: bodyCol, p: [0, 1.26, -0.04], s: [1.06, 0.28, 0.92] },
+    // Armored central golden knight-helm spine keel running front-to-back over the dome
+    { g: PRIM.box(), c: gold, p: [0, 2.02, -0.06], r: [-0.14, 0, 0], s: [0.12, 0.11, 0.78] },
+    { g: PRIM.box(), c: goldDeep, p: [0, 1.80, -0.48], r: [-0.72, 0, 0], s: [0.11, 0.10, 0.36] },
+    // Rear horizontal armored helm nape-plate & golden trim bar (clean heroic knight armor from behind!)
+    { g: PRIM.cyl(10, 0.54, 0.56), c: gold, p: [0, 1.19, -0.06], s: [1.04, 0.068, 0.90] },
+    // Twin Armored Gilded Ear-Boss Discs & Rivet Studs on left/right temples (pure heavy knight armor DNA!)
+    { g: PRIM.cyl(10, 0.52, 0.52), c: bodyDark, p: [-0.56, 1.48, -0.02], r: [0, 0, Math.PI / 2], s: [0.30, 0.13, 0.30] },
+    { g: PRIM.cyl(10, 0.52, 0.52), c: gold, p: [-0.60, 1.48, -0.02], r: [0, 0, Math.PI / 2], s: [0.19, 0.09, 0.19] },
+    { g: PRIM.cyl(10, 0.52, 0.52), c: bodyDark, p: [0.56, 1.48, -0.02], r: [0, 0, Math.PI / 2], s: [0.30, 0.13, 0.30] },
+    { g: PRIM.cyl(10, 0.52, 0.52), c: gold, p: [0.60, 1.48, -0.02], r: [0, 0, Math.PI / 2], s: [0.19, 0.09, 0.19] },
+    // Heavy Sculpted Armored Cheek-Plates & Thick Golden Visor Side Frames flanking the wide recessed visor!
+    { g: PRIM.ico1(), c: plateCol, p: [-0.44, 1.43, 0.30], r: [0, 0.24, 0.08], s: [0.28, 0.46, 0.36] },
+    { g: PRIM.ico1(), c: plateCol, p: [0.44, 1.43, 0.30], r: [0, -0.24, -0.08], s: [0.28, 0.46, 0.36] },
+    { g: PRIM.box(), c: gold, p: [-0.36, 1.44, 0.47], r: [0, 0.22, 0.08], s: [0.080, 0.40, 0.11] },
+    { g: PRIM.box(), c: gold, p: [0.36, 1.44, 0.47], r: [0, -0.22, -0.08], s: [0.080, 0.40, 0.11] },
+    // Bold Angled Golden V-Brow Armor Diadem cleanly framing the top of the visor (`y = 1.72`)!
+    { g: PRIM.box(), c: goldBright, p: [-0.20, 1.72, 0.48], r: [0.14, 0.16, 0.24], s: [0.42, 0.095, 0.13] },
+    { g: PRIM.box(), c: goldBright, p: [0.20, 1.72, 0.48], r: [0.14, -0.16, -0.24], s: [0.42, 0.095, 0.13] },
+    // Central Armored Golden Nasal-Guard Wedge descending cleanly between the eyes (zero eye overlap!)
+    { g: PRIM.cone(4), c: goldBright, p: [0, 1.63, 0.53], r: [Math.PI, 0, 0], s: [0.11, 0.18, 0.09] },
+    // Heavy Sculpted Armored Chin-Bevor / Lower Jawplate framing the bottom of the visor (`y = 1.21`)!
+    { g: PRIM.box(), c: plateCol, p: [0, 1.21, 0.44], s: [0.56, 0.18, 0.20] },
+    { g: PRIM.box(), c: gold, p: [0, 1.29, 0.47], s: [0.58, 0.055, 0.15] },
+    { g: PRIM.box(), c: goldDeep, p: [0, 1.13, 0.46], s: [0.46, 0.048, 0.14] },
+    // Gilded Armored Horn Sockets + Twin Mighty Sweeping Curved Bull-Forge Horns (3 tapered segments each!)
+    { g: PRIM.cyl(8, 0.56, 0.50), c: goldDeep, p: [-0.48, 1.78, 0.04], r: [-0.06, 0, 0.82], s: [0.24, 0.14, 0.24] },
+    { g: PRIM.cyl(7, 0.52, 0.40), c: goldDeep, p: [-0.56, 1.92, 0.06], r: [-0.08, 0, 0.68], s: [0.21, 0.28, 0.21] },
+    { g: PRIM.cyl(7, 0.42, 0.30), c: gold, p: [-0.66, 2.14, 0.10], r: [-0.10, 0, 0.24], s: [0.18, 0.28, 0.18] },
+    { g: PRIM.cone(6), c: goldBright, p: [-0.64, 2.38, 0.13], r: [0.06, 0, -0.18], s: [0.14, 0.28, 0.14] },
+    { g: PRIM.cyl(8, 0.56, 0.50), c: goldDeep, p: [0.48, 1.78, 0.04], r: [-0.06, 0, -0.82], s: [0.24, 0.14, 0.24] },
+    { g: PRIM.cyl(7, 0.52, 0.40), c: goldDeep, p: [0.56, 1.92, 0.06], r: [-0.08, 0, -0.68], s: [0.21, 0.28, 0.21] },
+    { g: PRIM.cyl(7, 0.42, 0.30), c: gold, p: [0.66, 2.14, 0.10], r: [-0.10, 0, -0.24], s: [0.18, 0.28, 0.18] },
+    { g: PRIM.cone(6), c: goldBright, p: [0.64, 2.38, 0.13], r: [0.06, 0, 0.18], s: [0.14, 0.28, 0.14] },
   ];
 
   if (ascended) {
     headParts.push(
-      // Ascended Black-Sun Eclipse Forehead Emblem + 5 Radiant Golden Crown Flares (matches V1 Hero!)
-      { g: PRIM.cyl(10, 0.54, 0.54), c: goldBright, p: [0, 1.86, 0.31], r: [Math.PI / 2 - 0.18, 0, 0], s: [0.24, 0.08, 0.24] },
-      { g: PRIM.cyl(10, 0.48, 0.48), c: 0x0b0514, p: [0, 1.86, 0.35], r: [Math.PI / 2 - 0.18, 0, 0], s: [0.15, 0.05, 0.15] },
-      { g: PRIM.cone(4), c: goldBright, p: [0, 2.08, 0.26], r: [-0.18, 0, 0], s: [0.12, 0.28, 0.10] },
-      { g: PRIM.cone(4), c: gold, p: [-0.16, 2.00, 0.28], r: [-0.16, 0, 0.44], s: [0.085, 0.20, 0.085] },
-      { g: PRIM.cone(4), c: gold, p: [0.16, 2.00, 0.28], r: [-0.16, 0, -0.44], s: [0.085, 0.20, 0.085] },
-      // Sculpted 3-bar Metallic Chin Breathing Grille (cleanly below visor at y = 1.31!)
-      { g: PRIM.box(), c: gold, p: [0, 1.34, 0.32], s: [0.25, 0.042, 0.05] },
-      { g: PRIM.box(), c: bodyLight, p: [-0.07, 1.30, 0.34], s: [0.030, 0.10, 0.04] },
-      { g: PRIM.box(), c: bodyLight, p: [0.0, 1.30, 0.345], s: [0.030, 0.10, 0.04] },
-      { g: PRIM.box(), c: bodyLight, p: [0.07, 1.30, 0.34], s: [0.030, 0.10, 0.04] },
-      // Golden dorsal helm spine crest (clean rear silhouette!)
-      { g: PRIM.box(), c: gold, p: [0, 1.88, -0.18], r: [-0.45, 0, 0], s: [0.08, 0.16, 0.34] }
+      // Prominent Ascended Black-Sun Eclipse Forehead Crown Crest + 5 Radiant Golden Sun-Flares (matches V1 Hero!)
+      { g: PRIM.cyl(12, 0.54, 0.54), c: goldBright, p: [0, 1.90, 0.43], r: [Math.PI / 2 - 0.16, 0, 0], s: [0.32, 0.095, 0.32] },
+      { g: PRIM.cyl(12, 0.48, 0.48), c: 0x090412, p: [0, 1.90, 0.47], r: [Math.PI / 2 - 0.16, 0, 0], s: [0.20, 0.06, 0.20] },
+      { g: PRIM.cone(4), c: goldBright, p: [0, 2.16, 0.38], r: [-0.18, 0, 0], s: [0.15, 0.34, 0.11] },
+      { g: PRIM.cone(4), c: gold, p: [-0.21, 2.06, 0.40], r: [-0.16, 0, 0.48], s: [0.105, 0.24, 0.095] },
+      { g: PRIM.cone(4), c: gold, p: [0.21, 2.06, 0.40], r: [-0.16, 0, -0.48], s: [0.105, 0.24, 0.095] },
+      { g: PRIM.cone(4), c: gold, p: [-0.28, 1.88, 0.42], r: [-0.12, 0, 0.96], s: [0.085, 0.18, 0.08] },
+      { g: PRIM.cone(4), c: gold, p: [0.28, 1.88, 0.42], r: [-0.12, 0, -0.96], s: [0.085, 0.18, 0.08] },
+      // 4 Crisp Recessed Dark Metallic Chin-Bevor Breathing Vent Slits (authentic heavy forge-knight armor!)
+      { g: PRIM.box(), c: 0x0b0614, p: [-0.135, 1.21, 0.545], s: [0.036, 0.11, 0.028] },
+      { g: PRIM.box(), c: 0x0b0614, p: [-0.045, 1.21, 0.550], s: [0.036, 0.11, 0.028] },
+      { g: PRIM.box(), c: 0x0b0614, p: [0.045, 1.21, 0.550], s: [0.036, 0.11, 0.028] },
+      { g: PRIM.box(), c: 0x0b0614, p: [0.135, 1.21, 0.545], s: [0.036, 0.11, 0.028] }
     );
   }
-  bodyGroup.add(buildMergedParts(headParts, 0.038, true, coolEmissive, 0.06));
+  bodyGroup.add(buildMergedParts(headParts, 0.042, true, coolEmissive, 0.06));
 
-  // 5) Crisp Pitch-Black Visor Cavity (`z_front = 0.362`) + Unobstructed Glowing Warm Solar-Amber Eyes (`z = 0.382`)!
-  const faceVoid = new THREE.Mesh(
-    cachedGeometry('v1_visor_void_v2', () => new THREE.SphereGeometry(0.32, 12, 10)),
-    new THREE.MeshBasicMaterial({ color: 0x06030b })
+  // 5) Wide Iconic Recessed Pitch-Black Knight Visor (`z_front = 0.53`) + BIG Bold Glowing Solar-Amber Eyes (`z = 0.555`)!
+  const visorBox = buildMergedParts(
+    [{ g: PRIM.box(), c: 0x07030e, p: [0, 1.46, 0.435], s: [0.66, 0.36, 0.19] }],
+    0.028,
+    false
   );
-  faceVoid.position.set(0, 1.52, 0.23);
-  faceVoid.scale.set(0.76, 0.72, 0.41);
-  faceVoid.userData.noFlash = true;
-  bodyGroup.add(faceVoid);
+  bodyGroup.add(visorBox);
 
   const eyeGlowMat = new THREE.MeshBasicMaterial({ color: p.eyes || 0xffb838 });
-  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: p.eyeCore || 0xfff5cc });
-  const eyeOuterGeo = cachedGeometry(ascended ? 'v1_eye_asc_v2' : 'v1_eye_base_v2', () =>
-    ascended ? new THREE.BoxGeometry(0.155, 0.082, 0.034) : new THREE.BoxGeometry(0.115, 0.135, 0.034)
+  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: p.eyeCore || 0xfff6d2 });
+  const eyeOuterGeo = cachedGeometry(ascended ? 'v1_v2_eye_asc' : 'v1_v2_eye_base', () =>
+    ascended ? new THREE.BoxGeometry(0.188, 0.106, 0.038) : new THREE.BoxGeometry(0.148, 0.182, 0.038)
   );
-  const eyeInnerGeo = cachedGeometry(ascended ? 'v1_eye_core_asc_v2' : 'v1_eye_core_base_v2', () =>
-    ascended ? new THREE.BoxGeometry(0.105, 0.048, 0.042) : new THREE.BoxGeometry(0.076, 0.090, 0.042)
+  const eyeInnerGeo = cachedGeometry(ascended ? 'v1_v2_eye_core_asc' : 'v1_v2_eye_core_base', () =>
+    ascended ? new THREE.BoxGeometry(0.128, 0.062, 0.046) : new THREE.BoxGeometry(0.098, 0.122, 0.046)
   );
   for (const s of [-1, 1]) {
     const eg = new THREE.Group();
-    eg.position.set(s * 0.128, 1.525, 0.382);
-    if (ascended) eg.rotation.z = -s * 0.24; // Fierce heroic angled warrior eyes in Ascended!
+    eg.position.set(s * 0.168, 1.465, 0.555);
+    if (ascended) eg.rotation.z = -s * 0.21; // Fierce heroic angled warrior eyes in Ascended!
     const eo = new THREE.Mesh(eyeOuterGeo, eyeGlowMat);
     const ei = new THREE.Mesh(eyeInnerGeo, eyeCoreMat);
     eg.add(eo, ei);
@@ -5814,52 +6031,52 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
 
   // Back Furnace Black-Sun Glowing Ring (visible in Base & Ascended!)
   const backSunRing = new THREE.Mesh(
-    cachedGeometry('v1_back_sun_ring', () => new THREE.TorusGeometry(0.155, 0.028, 6, 20)),
+    cachedGeometry('v1_v2_back_sun_ring', () => new THREE.TorusGeometry(0.145, 0.026, 6, 20)),
     lavaBrightMat
   );
-  backSunRing.position.set(0, 0.96, -0.44);
+  backSunRing.position.set(0, 0.86, -0.415);
   jewelGroup.add(backSunRing);
 
   if (ascended) {
     // Blazing Chest Solar Furnace Orb
     const chestOrb = addOutline(
-      new THREE.Mesh(cachedGeometry('v1_chest_solar_orb', () => new THREE.OctahedronGeometry(0.112, 1)), lavaMat),
-      0.016,
+      new THREE.Mesh(cachedGeometry('v1_chest_solar_orb', () => new THREE.OctahedronGeometry(0.106, 1)), lavaMat),
+      0.015,
       INK_HEX
     );
-    chestOrb.position.set(0, 0.94, 0.38);
+    chestOrb.position.set(0, 0.86, 0.35);
     const chestGlint = new THREE.Mesh(
-      cachedGeometry('v1_chest_solar_glint', () => new THREE.OctahedronGeometry(0.066, 0)),
+      cachedGeometry('v1_chest_solar_glint', () => new THREE.OctahedronGeometry(0.062, 0)),
       lavaCoreMat
     );
-    chestGlint.position.set(0, 0.95, 0.425);
+    chestGlint.position.set(0, 0.87, 0.392);
 
     // Belt Radiant Amber Diamond Jewel
     const beltGem = addOutline(
-      new THREE.Mesh(cachedGeometry('v1_belt_gem', () => new THREE.OctahedronGeometry(0.105, 0)), lavaBrightMat),
-      0.016,
+      new THREE.Mesh(cachedGeometry('v1_belt_gem', () => new THREE.OctahedronGeometry(0.098, 0)), lavaBrightMat),
+      0.015,
       INK_HEX
     );
-    beltGem.position.set(0, 0.58, 0.42);
+    beltGem.position.set(0, 0.54, 0.39);
     beltGem.scale.set(0.95, 1.18, 0.65);
 
     // Forehead Black-Sun Solar Ring Glint
     const browRing = new THREE.Mesh(
-      cachedGeometry('v1_brow_sun_ring', () => new THREE.TorusGeometry(0.092, 0.020, 6, 18)),
+      cachedGeometry('v1_v2_brow_sun_ring', () => new THREE.TorusGeometry(0.118, 0.024, 6, 20)),
       lavaBrightMat
     );
-    browRing.position.set(0, 1.86, 0.365);
-    browRing.rotation.x = -0.18;
+    browRing.position.set(0, 1.90, 0.495);
+    browRing.rotation.x = -0.16;
 
-    // Live Unlit Glowing Solar-Amber Magma Cracks across Chest & Pauldrons!
-    const crackGeo = cachedGeometry('v1_magma_crack_strip', () => new THREE.BoxGeometry(0.22, 0.034, 0.034));
+    // Live Unlit Glowing Solar-Amber Magma Cracks across Chest, Pauldrons & Helmet Temples!
+    const crackGeo = cachedGeometry('v1_magma_crack_strip', () => new THREE.BoxGeometry(0.20, 0.032, 0.032));
     const crackSpecs = [
-      { p: [-0.25, 1.05, 0.35], r: [0.06, 0.24, -0.32], s: [1.05, 1, 1] },
-      { p: [0.25, 1.05, 0.35], r: [0.06, -0.24, 0.32], s: [1.05, 1, 1] },
-      { p: [-0.19, 0.80, 0.36], r: [0, 0.16, 0.44], s: [0.85, 1, 1] },
-      { p: [0.19, 0.80, 0.36], r: [0, -0.16, -0.44], s: [0.85, 1, 1] },
-      { p: [-0.64, 1.14, 0.22], r: [0.12, 0.44, 0.36], s: [1.0, 1, 1] },
-      { p: [0.64, 1.14, 0.22], r: [0.12, -0.44, -0.36], s: [1.0, 1, 1] },
+      { p: [-0.22, 0.96, 0.32], r: [0.06, 0.24, -0.32], s: [1.0, 1, 1] },
+      { p: [0.22, 0.96, 0.32], r: [0.06, -0.24, 0.32], s: [1.0, 1, 1] },
+      { p: [-0.17, 0.74, 0.33], r: [0, 0.16, 0.44], s: [0.82, 1, 1] },
+      { p: [0.17, 0.74, 0.33], r: [0, -0.16, -0.44], s: [0.82, 1, 1] },
+      { p: [-0.58, 1.02, 0.20], r: [0.12, 0.44, 0.36], s: [0.95, 1, 1] },
+      { p: [0.58, 1.02, 0.20], r: [0.12, -0.44, -0.36], s: [0.95, 1, 1] },
     ];
     for (let i = 0; i < crackSpecs.length; i++) {
       const cs = crackSpecs[i];
@@ -5873,11 +6090,11 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
     // Forearm Glowing Solar Gems
     for (const s of [-1, 1]) {
       const fGem = addOutline(
-        new THREE.Mesh(cachedGeometry('v1_forearm_gem', () => new THREE.OctahedronGeometry(0.062, 0)), lavaBrightMat),
+        new THREE.Mesh(cachedGeometry('v1_forearm_gem', () => new THREE.OctahedronGeometry(0.058, 0)), lavaBrightMat),
         0.014,
         INK_HEX
       );
-      fGem.position.set(s * 0.74, 0.68, 0.14);
+      fGem.position.set(s * 0.69, 0.62, 0.14);
       fGem.scale.set(0.75, 1.30, 0.75);
       jewelGroup.add(fGem);
     }
@@ -5888,23 +6105,24 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
   });
   bodyGroup.add(jewelGroup);
 
-  // 7) Ascended Colossal Solar Corona Halo (V1) + 8 Floating Astral Crystal Wings (V3 Hybrid Pick!)
+  // 7) Ascended Colossal Blazing Solar Eclipse Back Halo (V1) + 12 Cut-Gemstone Astral Crystal Wings (V3 × Seleneira S1!)
   let ascendedHalo = null;
   let fairyWingL = null;
   let fairyWingR = null;
   if (ascended) {
     ascendedHalo = makeSolarCoronaBackHalo(p);
-    ascendedHalo.position.set(0, 1.94, -0.36);
+    ascendedHalo.position.set(0, 1.86, -0.46);
+    ascendedHalo.userData.baseY = 1.86;
     bodyGroup.add(ascendedHalo);
 
     fairyWingL = makeVulkanoxAstralCrystalWing(-1, p);
-    fairyWingL.position.set(-0.30, 1.08, -0.28);
+    fairyWingL.position.set(-0.26, 1.00, -0.30);
     fairyWingR = makeVulkanoxAstralCrystalWing(1, p);
-    fairyWingR.position.set(0.30, 1.08, -0.28);
+    fairyWingR.position.set(0.26, 1.00, -0.30);
     bodyGroup.add(fairyWingL, fairyWingR);
   }
 
-  // 8) Self-Cast Solar Corona Surge Aura (flares briefly beneath Vulkanox when launching Megabomba de la Corona!)
+  // 8) Self-Cast Solar Corona Surge Aura (flares beneath Vulkanox during Megabomba de la Corona Eclipse Supernova!)
   const umbralCastAura = new THREE.Group();
   umbralCastAura.visible = false;
   const ringMat = new THREE.MeshBasicMaterial({
@@ -5959,7 +6177,7 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
 
   // 9) Shared Status Paralysis Icon
   const paralysisIcon = new THREE.Group();
-  paralysisIcon.position.set(0, 2.86, 0);
+  paralysisIcon.position.set(0, 3.04, 0);
   paralysisIcon.visible = false;
   const boltParts = [
     { g: PRIM.box(), c: lava, p: [0.06, 0.18, 0], r: [0, 0, -0.42], s: [0.14, 0.36, 0.10] },
@@ -5973,12 +6191,12 @@ function buildVulkanoxSolarCoronaModel(ascended, skin) {
 
   // 10) Heavy Titan Mortar Weapon Pivots (sleek slightly angled artillery grip so torso & mortar both read clearly!)
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.68, 0.64, 0.14);
+  weaponPivot.position.set(0.64, 0.60, 0.14);
   weaponPivot.rotation.y = 0.14;
   bodyGroup.add(weaponPivot);
 
   const offhandWeaponPivot = new THREE.Group();
-  offhandWeaponPivot.position.set(-0.68, 0.64, 0.14);
+  offhandWeaponPivot.position.set(-0.64, 0.60, 0.14);
   offhandWeaponPivot.visible = false;
   bodyGroup.add(offhandWeaponPivot);
 
