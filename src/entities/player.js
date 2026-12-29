@@ -1257,10 +1257,12 @@ export class Player {
         this._umbralSparkAccum = 0;
         const backAng = this.facingAngle + Math.PI;
         const sideAng = this.facingAngle + Math.PI / 2;
+        const colL = this.godId === 'vulkanox' ? 0xff9224 : 0xec4899;
+        const colR = this.godId === 'vulkanox' ? 0xa855f7 : 0xffe596;
         for (const side of [-1, 1]) {
           const wx = this.x + Math.cos(backAng) * 0.34 + Math.cos(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
           const wz = this.z + Math.sin(backAng) * 0.34 + Math.sin(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
-          game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? 0xec4899 : 0xffe596, 1, 2.8, 0.86);
+          game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? colL : colR, 1, 2.8, 0.86);
         }
       }
     }
@@ -2491,7 +2493,7 @@ export class Player {
       }
       game.addShake(this.ascended ? 0.52 : 0.38);
     } else if (this.godId === 'vulkanox') {
-      // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended, Obsidian Eclipse Plasma with skin!)
+      // Launch giant Megabomb toward aim target (Crowned Solar-Magma Meteor when Ascended, Black-Sun Solar Corona with skin!)
       const tPos = resolveTarget();
       const dx = tPos.x - this.x;
       const dz = tPos.z - this.z;
@@ -2499,6 +2501,9 @@ export class Player {
       const ang = dist > 0.1 ? Math.atan2(dz, dx) : castAngle;
       const tx = this.x + Math.cos(ang) * dist;
       const tz = this.z + Math.sin(ang) * dist;
+      const isSolarCorona = skinVfx?.bombStyle === 'solar_corona';
+      const svPrimary = skinVfx ? skinVfx.primaryHex ?? skinVfx.primary : null;
+      const svSecondary = skinVfx ? skinVfx.secondaryHex ?? skinVfx.secondary : null;
       game.combat.launchParabolicBomb({
         startX: this.x,
         startZ: this.z,
@@ -2508,8 +2513,8 @@ export class Player {
         radius: st.abilityRadius,
         knockback: this.ascended ? 5.2 : 4.0,
         flightTime: 0.52,
-        color: skinVfx ? skinVfx.primary : this.ascended ? 0xffa630 : 0xff3b00,
-        telegraphColor: skinVfx ? skinVfx.secondary : undefined,
+        color: svPrimary ?? (this.ascended ? 0xffa630 : 0xff3b00),
+        telegraphColor: svSecondary ?? undefined,
         skinVfx,
         isMega: true,
         ascendedFx: this.ascended,
@@ -2518,7 +2523,17 @@ export class Player {
         critChance: 0.25 + st.critBonus + extraCrit,
         critMult: 1.9,
       });
-      game.sound.playBombLaunch();
+      if (isSolarCorona) {
+        game.sound.playSolarCoronaMortarLaunch?.(true);
+        this.umbralCastSurgeTimer = 1.45;
+        this._umbralSparkAccum = 0;
+        game.combat.spawnShockwave(this.x, this.z, 2.75, 0xa855f7, 0.34);
+        game.combat.spawnShockwave(this.x, this.z, 1.85, 0xffcf54, 0.28);
+        game.combat.spawnParticles(this.x, 1.15, this.z, 0xff9224, 12, 5.4, 0.96);
+        game.combat.spawnParticles(this.x, 1.25, this.z, 0xa855f7, 10, 4.8, 0.92);
+      } else {
+        game.sound.playBombLaunch();
+      }
     } else if (this.godId === 'zephyrion') {
       // Invulnerable Wind Dash slashing through enemies (Electric Storm-Gold Cyclone when Ascended!)
       if (this.ascended) {

@@ -1011,6 +1011,107 @@ export function getUmbralCoronaMandalaTexture(intense = false) {
 }
 
 /**
+ * Generates Vulkanox V1 ("Titán de la Corona Solar") swirling Solar-Amber & Eclipse-Violet Ground Seal:
+ * - Deep volcanic eclipsed violet-obsidian core ringed with blazing solar-amber fire & champagne-gold arcs
+ * - 12 radiating solar-corona flare spikes + double gilded eclipse rings + glowing embers
+ * Used both as Vulkanox's Ascended Floor Mandala (`intense = false`) AND Solar Corona Suelo Ardiente craters (`intense = true`)!
+ */
+export function getSolarCoronaMandalaTexture(intense = false) {
+  const key = `solar_corona_mandala_${intense ? 'crater' : 'idle'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Volcanic eclipsed black-sun & violet-amber radial aura
+  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 124);
+  grad.addColorStop(0, intense ? 'rgba(255, 146, 36, 0.54)' : 'rgba(22, 11, 36, 0.68)');
+  grad.addColorStop(0.42, intense ? 'rgba(255, 110, 28, 0.38)' : 'rgba(168, 85, 247, 0.28)');
+  grad.addColorStop(0.76, intense ? 'rgba(168, 85, 247, 0.32)' : 'rgba(255, 152, 42, 0.24)');
+  grad.addColorStop(1, 'rgba(18, 10, 30, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 124, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Swirling Solar-Amber & Eclipse-Violet Corona Flame Ribbons
+  for (let i = 0; i < 4; i++) {
+    const startA = (i / 4) * Math.PI * 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 98, startA, startA + Math.PI * 0.44);
+    ctx.lineWidth = intense ? 12 : 8.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 146, 36, 0.90)' : 'rgba(168, 85, 247, 0.86)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 102, startA + 0.1, startA + Math.PI * 0.36);
+    ctx.lineWidth = intense ? 5.5 : 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffe596';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3) Crisp double gilded eclipse ring + inner black-sun corona band
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+  ctx.lineWidth = intense ? 5.0 : 3.5;
+  ctx.strokeStyle = '#ffcf54';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.lineWidth = intense ? 3.5 : 2.4;
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+  ctx.stroke();
+
+  // 4) 12 Alternating Solar-Corona Spikes & Glowing Embers!
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const isMajor = i % 2 === 0;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, isMajor ? -120 : -106);
+    ctx.lineTo(isMajor ? 7.5 : 5, -86);
+    ctx.lineTo(0, -76);
+    ctx.lineTo(isMajor ? -7.5 : -5, -86);
+    ctx.closePath();
+    ctx.fillStyle = isMajor ? '#ffe596' : '#c084fc';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (intense) {
+    // Cracked magma fissures radiating across the crater floor!
+    ctx.strokeStyle = 'rgba(255, 229, 150, 0.82)';
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.25;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 16, cy + Math.sin(a) * 16);
+      ctx.lineTo(cx + Math.cos(a + 0.14) * 44, cy + Math.sin(a + 0.14) * 44);
+      ctx.lineTo(cx + Math.cos(a - 0.08) * 68, cy + Math.sin(a - 0.08) * 68);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

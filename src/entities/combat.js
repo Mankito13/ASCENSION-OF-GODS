@@ -8,7 +8,7 @@ import { createSacredTreeMesh, createShadowCloneModel, createCelestialTurretMode
 import { animateGodHaloAndExtras } from './skinModels.js';
 import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './statusEffects.js';
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
-import { getBlackMoonMandalaTexture } from '../core/textures.js';
+import { getBlackMoonMandalaTexture, getSolarCoronaMandalaTexture } from '../core/textures.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
 import {
   isPointInCone,
@@ -1117,7 +1117,13 @@ export class CombatSystem {
       });
       this.game.sound.playTrapWarning();
     } else if (effWeapon.type === 'parabolic_bomb') {
-      this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color);
+      const isSolarCorona = wSkinVfx?.bombStyle === 'solar_corona';
+      const wPrim = wSkinVfx ? wSkinVfx.primaryHex ?? wSkinVfx.primary : null;
+      const wSec = wSkinVfx ? wSkinVfx.secondaryHex ?? wSkinVfx.secondary : null;
+      this.spawnMuzzleFlash(muzzleX, muzzleZ, wPrim ?? (ascFx ? 0xffe57f : effWeapon.color));
+      if (isSolarCorona) {
+        this.spawnParticles(muzzleX, 0.96, muzzleZ, 0xa855f7, 6, 4.4, 0.84);
+      }
       this.launchParabolicBomb({
         startX: player.x,
         startZ: player.z,
@@ -1128,8 +1134,8 @@ export class CombatSystem {
         knockback: effWeapon.blastKnockback || 2.5,
         clusterKnockback: effWeapon.clusterKnockback || 1.6,
         flightTime: effWeapon.flightTime,
-        color: wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffa630 : effWeapon.color,
-        telegraphColor: wSkinVfx ? wSkinVfx.secondary : undefined,
+        color: wPrim ?? (ascFx ? 0xffa630 : effWeapon.color),
+        telegraphColor: wSec ?? undefined,
         skinVfx: wSkinVfx,
         ascendedFx: ascFx,
         leavesEmbers: effWeapon.leavesEmbers || player.godId === 'vulkanox',
@@ -1139,7 +1145,11 @@ export class CombatSystem {
         critMult: effWeapon.critMult,
         weaponRef: effWeapon,
       });
-      this.game.sound.playBombLaunch();
+      if (isSolarCorona) {
+        this.game.sound.playSolarCoronaMortarLaunch?.(false);
+      } else {
+        this.game.sound.playBombLaunch();
+      }
     } else if (effWeapon.type === 'beam') {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, wSkinVfx ? wSkinVfx.primary : ascFx ? 0xffe57f : effWeapon.color);
       this.fireAstralBeam(player.x, player.z, aimAngle, effWeapon.range, effWeapon.beamWidth || 0.9, scaledDmg, false, effWeapon, totalCrit, ascFx, false, wSkinVfx);
@@ -3156,29 +3166,73 @@ export class CombatSystem {
   launchParabolicBomb(cfg) {
     const ascFx = Boolean(cfg.ascendedFx);
     const sv = cfg.skinVfx || null;
-    const coreRad = cfg.isMega ? (ascFx ? 0.64 : 0.56) : (ascFx ? 0.40 : 0.36);
-    const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
-    const core = addOutline(
-      new THREE.Mesh(this._getUnitBombIcoGeo(), mat),
-      0.052 / coreRad,
-      INK_HEX
-    );
-    core.scale.setScalar(coreRad);
+    const isSolarCorona = sv?.bombStyle === 'solar_corona';
+    const svPrimary = sv ? sv.primaryHex ?? sv.primary ?? 0xff9224 : null;
+    const svSecondary = sv ? sv.secondaryHex ?? sv.secondary ?? 0xa855f7 : null;
+    const coreRad = cfg.isMega ? (ascFx ? 0.66 : 0.58) : (ascFx ? 0.42 : 0.37);
 
-    let mesh = core;
-    if (ascFx || sv) {
-      // Crowned Solar-Magma or Eclipse Plasma Meteor with spinning golden/violet ring
+    let mesh;
+    if (isSolarCorona) {
+      // V1 "SOLAR METEOR BOMB": Pitch-dark eclipsed Black-Sun core ringed in blazing solar-amber & violet corona rings!
       const g = new THREE.Group();
-      const ringMat = new THREE.MeshBasicMaterial({ color: sv ? sv.secondary : 0xffe57f });
-      const ring = addOutline(
-        new THREE.Mesh(this._getUnitBombRingGeo(), ringMat),
-        0.04 / coreRad,
+      const darkCore = addOutline(
+        new THREE.Mesh(this._getUnitBombIcoGeo(), new THREE.MeshBasicMaterial({ color: sv.coreHex ?? 0x160a24 })),
+        0.048 / coreRad,
+        0xffa62b
+      );
+      darkCore.scale.setScalar(coreRad * 0.88);
+
+      const amberRing = addOutline(
+        new THREE.Mesh(this._getUnitBombRingGeo(), new THREE.MeshBasicMaterial({ color: svPrimary || 0xff9224 })),
+        0.040 / coreRad,
         INK_HEX
       );
-      ring.scale.setScalar(coreRad);
-      ring.rotation.x = Math.PI / 3;
-      g.add(core, ring);
+      amberRing.scale.setScalar(coreRad * 1.06);
+      amberRing.rotation.x = Math.PI / 3;
+
+      const violetRing = new THREE.Mesh(
+        this._getUnitBombRingGeo(),
+        new THREE.MeshBasicMaterial({ color: svSecondary || 0xa855f7 })
+      );
+      violetRing.scale.setScalar(coreRad * (cfg.isMega ? 1.24 : 1.14));
+      violetRing.rotation.x = -Math.PI / 3.2;
+      violetRing.rotation.y = Math.PI / 4;
+
+      g.add(darkCore, amberRing, violetRing);
+      if (cfg.isMega) {
+        const goldCrown = new THREE.Mesh(
+          this._getUnitBombRingGeo(),
+          new THREE.MeshBasicMaterial({ color: 0xffe596 })
+        );
+        goldCrown.scale.setScalar(coreRad * 1.38);
+        goldCrown.rotation.x = Math.PI / 2;
+        g.add(goldCrown);
+      }
       mesh = g;
+    } else {
+      const mat = new THREE.MeshBasicMaterial({ color: cfg.color || 0xff6b35 });
+      const core = addOutline(
+        new THREE.Mesh(this._getUnitBombIcoGeo(), mat),
+        0.052 / coreRad,
+        INK_HEX
+      );
+      core.scale.setScalar(coreRad);
+
+      mesh = core;
+      if (ascFx || sv) {
+        // Crowned Solar-Magma or Eclipse Plasma Meteor with spinning golden/violet ring
+        const g = new THREE.Group();
+        const ringMat = new THREE.MeshBasicMaterial({ color: sv ? svSecondary : 0xffe57f });
+        const ring = addOutline(
+          new THREE.Mesh(this._getUnitBombRingGeo(), ringMat),
+          0.04 / coreRad,
+          INK_HEX
+        );
+        ring.scale.setScalar(coreRad);
+        ring.rotation.x = Math.PI / 3;
+        g.add(core, ring);
+        mesh = g;
+      }
     }
 
     mesh.position.set(cfg.startX, 1.2, cfg.startZ);
@@ -3189,14 +3243,14 @@ export class CombatSystem {
     const teleCol = cfg.isEnemy
       ? cfg.telegraphColor || 0xff2244
       : sv
-      ? sv.secondary
+      ? svSecondary
       : ascFx
       ? 0xffc83b
       : 0xff7b1c;
     const shadowMat = new THREE.MeshBasicMaterial({
       color: teleCol,
       transparent: true,
-      opacity: cfg.isEnemy ? 0.82 : ascFx ? 0.48 : 0.38,
+      opacity: cfg.isEnemy ? 0.82 : isSolarCorona ? 0.56 : ascFx ? 0.48 : 0.38,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -3204,6 +3258,22 @@ export class CombatSystem {
     const visualRad = cfg.radius * bmPreviewMult;
     const outerRing = new THREE.Mesh(this._getUnitRing84Geo(), shadowMat);
     shadow.add(outerRing);
+
+    if (isSolarCorona && !cfg.isEnemy) {
+      const innerGoldRing = new THREE.Mesh(
+        this._getUnitRing84Geo(),
+        new THREE.MeshBasicMaterial({
+          color: 0xffcf54,
+          transparent: true,
+          opacity: 0.52,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      innerGoldRing.scale.setScalar(0.68);
+      innerGoldRing.position.y = 0.01;
+      shadow.add(innerGoldRing);
+    }
 
     let innerFill = null;
     if (cfg.isEnemy) {
@@ -3264,6 +3334,8 @@ export class CombatSystem {
     ascendedFx = false,
     fromClone = false,
     triggerAlchemionRunes = true,
+    skinVfx = null,
+    isMega = false,
   }) {
     const player = this.game.player;
     // Blessing: Pólvora Divina (blast_mastery) — +25% radius & damage, +20% explosive knockback on player/clone blasts!
@@ -3273,11 +3345,22 @@ export class CombatSystem {
       if (knockback > 0) knockback *= 1.2;
     }
 
-    this.spawnShockwave(x, z, radius, color, 0.38);
-    this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
-    if (ascendedFx) {
-      this.spawnShockwave(x, z, radius * 0.72, 0xffe57f, 0.32);
-      this.spawnParticles(x, 0.8, z, 0xfff2a6, 12, 8.8, 1.2);
+    const isSolarCorona = skinVfx?.bombStyle === 'solar_corona';
+    if (isSolarCorona) {
+      // V1 "ECLIPSE MEGABOMB" Triple-Layered Violet-Amber-Gold Solar Corona Detonation!
+      this.spawnShockwave(x, z, radius * 1.06, 0xa855f7, isMega ? 0.46 : 0.36);
+      this.spawnShockwave(x, z, radius * 0.88, 0xff9224, isMega ? 0.40 : 0.32);
+      this.spawnShockwave(x, z, radius * 0.56, 0xffe596, isMega ? 0.34 : 0.26);
+      this.spawnParticles(x, 0.75, z, 0xa855f7, isMega ? 24 : 16, isMega ? 9.2 : 7.4, isMega ? 1.45 : 1.25);
+      this.spawnParticles(x, 0.65, z, 0xff9224, isMega ? 22 : 16, isMega ? 8.2 : 6.8, isMega ? 1.38 : 1.22);
+      this.spawnParticles(x, 0.90, z, 0xffe596, isMega ? 16 : 10, isMega ? 9.6 : 7.8, 1.15);
+    } else {
+      this.spawnShockwave(x, z, radius, color, 0.38);
+      this.spawnParticles(x, 0.6, z, color, ascendedFx ? 22 : 18, 7.5, ascendedFx ? 1.4 : 1.3);
+      if (ascendedFx) {
+        this.spawnShockwave(x, z, radius * 0.72, 0xffe57f, 0.32);
+        this.spawnParticles(x, 0.8, z, 0xfff2a6, 12, 8.8, 1.2);
+      }
     }
     this.game.addShake(fromClone ? 0.14 : radius > 3.5 ? 0.52 : 0.28);
 
@@ -3429,7 +3512,7 @@ export class CombatSystem {
     }
 
     if (leavesEmbers) {
-      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx, Boolean(isEnemy), Boolean(hitsAll));
+      this._spawnEmberPatch(x, z, Math.max(1.8, radius * 0.72), emberDuration, ascendedFx, Boolean(isEnemy), Boolean(hitsAll), skinVfx);
     }
 
     return killedCount;
@@ -4215,9 +4298,39 @@ export class CombatSystem {
     }
   }
 
-  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false) {
+  _spawnEmberPatch(x, z, radius, duration, ascendedFx = false, isEnemy = false, hitsAll = false, skinVfx = null) {
+    const isSolarCorona = !isEnemy && skinVfx?.bombStyle === 'solar_corona';
     let mesh;
-    if (ascendedFx) {
+    if (isSolarCorona) {
+      const g = new THREE.Group();
+      const discMat = new THREE.MeshBasicMaterial({
+        map: getSolarCoronaMandalaTexture(true),
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      discMat.userData.baseOpacity = 0.88;
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.25, radius * 2.25), discMat);
+      disc.rotation.x = -Math.PI / 2;
+
+      const rimMat = new THREE.MeshBasicMaterial({
+        color: 0xa855f7,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      rimMat.userData.baseOpacity = 0.65;
+      const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius * 1.04, 24), rimMat);
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.y = 0.015;
+
+      g.add(disc, rim);
+      g.position.set(x, 0.072, z);
+      mesh = g;
+    } else if (ascendedFx) {
       const g = new THREE.Group();
       const fillMat = new THREE.MeshBasicMaterial({
         color: 0xff7b1c,
@@ -4259,7 +4372,7 @@ export class CombatSystem {
       mesh.position.set(x, 0.07, z);
     }
     this.scene.add(mesh);
-    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx, isEnemy, hitsAll });
+    this.embers.push({ x, z, radius, life: duration, tickTimer: 0.2, mesh, ascendedFx, isEnemy, hitsAll, isSolarCorona });
   }
 
   /**
@@ -7195,8 +7308,20 @@ export class CombatSystem {
         b.innerFill.material.opacity = 0.16 + p * 0.34;
       }
 
-      // Solar-gold comet sparks trailing behind Ascended meteors (or elemental trail for enemy throwers)
-      if ((b.ascendedFx || b.isEnemy) && Math.random() < dt * (b.ascendedFx ? 26 : 14)) {
+      // Solar-gold / Solar-Corona violet-amber comet sparks trailing behind meteors!
+      const isSolarBomb = b.skinVfx?.bombStyle === 'solar_corona';
+      if ((b.ascendedFx || b.isEnemy || isSolarBomb) && Math.random() < dt * (isSolarBomb ? 32 : b.ascendedFx ? 26 : 14)) {
+        const sparkCol = isSolarBomb
+          ? Math.random() < 0.36
+            ? 0xa855f7
+            : Math.random() < 0.6
+            ? 0xff9224
+            : 0xffe596
+          : b.ascendedFx
+          ? Math.random() < 0.55
+            ? 0xffe57f
+            : 0xff7b1c
+          : b.color || 0xff6b35;
         this.particlePool.acquire(
           x + randRange(-0.22, 0.22),
           y,
@@ -7204,9 +7329,9 @@ export class CombatSystem {
           randRange(-1.2, 1.2),
           randRange(0.4, 1.8),
           randRange(-1.2, 1.2),
-          b.ascendedFx ? (Math.random() < 0.55 ? 0xffe57f : 0xff7b1c) : (b.color || 0xff6b35),
-          0.26,
-          b.isMega ? 1.15 : 0.78,
+          sparkCol,
+          0.28,
+          b.isMega ? 1.20 : 0.84,
           3
         );
       }
@@ -7235,11 +7360,17 @@ export class CombatSystem {
           shooterRef: b.shooterRef || null,
           weaponRef: b.weaponRef,
           fromClone: Boolean(b.fromClone),
+          skinVfx: b.skinVfx || null,
+          isMega: Boolean(b.isMega),
         });
         if (!b.isEnemy && bombKb >= 3.2) {
-          this.spawnShockwave(b.targetX, b.targetZ, b.radius * 1.14, 0xfff3d1, 0.25);
+          this.spawnShockwave(b.targetX, b.targetZ, b.radius * 1.14, isSolarBomb ? 0xc084fc : 0xfff3d1, 0.25);
         }
-        this.game.sound.playExplosion(Boolean(b.isMega));
+        if (isSolarBomb) {
+          this.game.sound.playSolarCoronaExplosion?.(Boolean(b.isMega));
+        } else {
+          this.game.sound.playExplosion(Boolean(b.isMega));
+        }
 
         // Celestial Bloom Poison Mushroom / Mycelium Titan bombs leave lingering toxic puddles on impact!
         if (b.leavesPoisonPool) {
@@ -7276,7 +7407,7 @@ export class CombatSystem {
           }
         }
 
-        // Vulkanox Lv5 / Supernova cluster sub-bombs
+        // Vulkanox Lv5 / Supernova cluster sub-bombs (preserve Solar Corona skinVfx!)
         if (b.clusterBombs > 0) {
           const subKb = b.clusterKnockback || b.weaponRef?.clusterKnockback || 1.6;
           for (let c = 0; c < b.clusterBombs; c++) {
@@ -7291,7 +7422,9 @@ export class CombatSystem {
               radius: 1.75,
               knockback: subKb,
               flightTime: 0.34,
-              color: b.ascendedFx ? 0xffe066 : 0xffbe0b,
+              color: isSolarBomb ? 0xff9224 : b.ascendedFx ? 0xffe066 : 0xffbe0b,
+              telegraphColor: isSolarBomb ? 0xa855f7 : undefined,
+              skinVfx: b.skinVfx || null,
               ascendedFx: Boolean(b.ascendedFx),
               leavesEmbers: true,
               emberDuration: b.ascendedFx ? 3.2 : 2.5,
@@ -7317,6 +7450,9 @@ export class CombatSystem {
       em.life -= dt;
       em.tickTimer -= dt;
       const fade = Math.min(1, em.life * 0.65);
+      if (em.isSolarCorona) {
+        em.mesh.rotation.y += dt * 0.72;
+      }
       em.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.transparent) {
           const baseOp = child.material.userData?.baseOpacity ?? 0.45;
@@ -7324,7 +7460,16 @@ export class CombatSystem {
         }
       });
 
-      if (Math.random() < dt * (em.ascendedFx ? 12 : 8)) {
+      if (Math.random() < dt * (em.isSolarCorona ? 14 : em.ascendedFx ? 12 : 8)) {
+        const emCol = em.isSolarCorona
+          ? Math.random() < 0.4
+            ? 0xa855f7
+            : Math.random() < 0.55
+            ? 0xff9224
+            : 0xffe596
+          : em.ascendedFx && Math.random() < 0.5
+          ? 0xfff0a0
+          : 0xffbe0b;
         this.particlePool.acquire(
           em.x + randRange(-em.radius * 0.7, em.radius * 0.7),
           0.2,
@@ -7332,9 +7477,9 @@ export class CombatSystem {
           0,
           randRange(1.4, 3.2),
           0,
-          em.ascendedFx && Math.random() < 0.5 ? 0xfff0a0 : 0xffbe0b,
-          0.35,
-          em.ascendedFx ? 0.85 : 0.7,
+          emCol,
+          0.36,
+          em.ascendedFx || em.isSolarCorona ? 0.88 : 0.7,
           0
         );
       }

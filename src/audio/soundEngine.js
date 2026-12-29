@@ -434,6 +434,37 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Vulkanox "Titán de la Corona Solar" (V1 + V3) Corona Mortar Launch SFX:
+   * Deep volcanic-basalt cannon thump + resonant golden-corona ring overtone (matches Lote 3 V1 studio!).
+   */
+  playSolarCoronaMortarLaunch(isMega = false) {
+    const fStart = isMega ? 210 : 185;
+    const fEnd = isMega ? 42 : 52;
+    this._playTone(fStart, fEnd, isMega ? 0.28 : 0.22, 'sawtooth', isMega ? 0.28 : 0.22);
+    this._playNoise(isMega ? 0.18 : 0.12, isMega ? 520 : 680, 'lowpass', isMega ? 0.24 : 0.18);
+    // Floating golden Solar Corona ring chime!
+    this._playTone(520, isMega ? 754 : 635, isMega ? 0.19 : 0.14, 'sine', isMega ? 0.15 : 0.11, 0.01);
+    if (isMega) {
+      this._playTone(260, 440, 0.24, 'triangle', 0.14, 0.03);
+    }
+  }
+
+  /**
+   * Vulkanox "Titán de la Corona Solar" (V1 + V3) Solar Meteor & Megabomb Detonation SFX:
+   * Heavy sub-bass volcanic shockwave + crystalline astral-gold eclipse corona reverberation!
+   */
+  playSolarCoronaExplosion(isMega = false) {
+    const r = 92;
+    this._playNoise(isMega ? 0.62 : 0.34, isMega ? 380 : 620, 'lowpass', isMega ? 0.56 : 0.38);
+    this._playTone(isMega ? r * 1.45 : r * 1.8, isMega ? 26 : 42, isMega ? 0.56 : 0.30, 'sawtooth', isMega ? 0.36 : 0.25);
+    // Radiant golden-violet eclipse resonance overtone
+    this._playTone(isMega ? 580 : 480, isMega ? 240 : 210, isMega ? 0.36 : 0.24, 'triangle', isMega ? 0.16 : 0.10, 0.015);
+    if (isMega) {
+      this._playTone(784, 392, 0.34, 'sine', 0.11, 0.04);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);
