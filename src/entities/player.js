@@ -90,6 +90,8 @@ export class Player {
     this.dualWieldMaxDuration = 4.5;
     this.aureliusTemperTimer = 0;
     this._dualParticleAccum = 0;
+    this.umbralCastSurgeTimer = 0;
+    this._umbralSparkAccum = 0;
     this.bowCharging = false;
     this.bowCharge = 0;
     this.bowFullFlashDone = false;
@@ -305,6 +307,8 @@ export class Player {
     this.dualWieldMaxDuration = st.dualDuration || 4.5;
     this.aureliusTemperTimer = 0;
     this._dualParticleAccum = 0;
+    this.umbralCastSurgeTimer = 0;
+    this._umbralSparkAccum = 0;
     this.bowCharging = false;
     this.bowCharge = 0;
     this.bowFullFlashDone = false;
@@ -391,6 +395,8 @@ export class Player {
       this.abilityCooldown = 0;
       this.dualWieldTimer = 0;
       this.aureliusTemperTimer = 0;
+      this.umbralCastSurgeTimer = 0;
+      this._umbralSparkAccum = 0;
     }
 
     // Upgrade starter weapon slot in place if still equipped, preserving any Prayer Statue weapon in the other slot!
@@ -1241,6 +1247,20 @@ export class Player {
           game.sound.playShieldRegen();
           game.combat.spawnShockwave(this.x, this.z, 2.6, dualSubCol, 0.30);
           game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
+        }
+      }
+    }
+    if (this.umbralCastSurgeTimer > 0) {
+      this.umbralCastSurgeTimer = Math.max(0, this.umbralCastSurgeTimer - dt);
+      this._umbralSparkAccum += dt;
+      if (this._umbralSparkAccum >= 0.065) {
+        this._umbralSparkAccum = 0;
+        const backAng = this.facingAngle + Math.PI;
+        const sideAng = this.facingAngle + Math.PI / 2;
+        for (const side of [-1, 1]) {
+          const wx = this.x + Math.cos(backAng) * 0.34 + Math.cos(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
+          const wz = this.z + Math.sin(backAng) * 0.34 + Math.sin(sideAng) * (0.76 * side) + (Math.random() - 0.5) * 0.35;
+          game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? 0xec4899 : 0xffe596, 1, 2.8, 0.86);
         }
       }
     }
@@ -2552,6 +2572,13 @@ export class Player {
       });
       if (skinVfx?.cloneStyle === 'umbral_corona') {
         game.sound.playUmbralCloneSummon?.(this.ascended);
+        this.umbralCastSurgeTimer = 2.6;
+        this._umbralSparkAccum = 0;
+        // Self-cast roaring wing-flame eruption on Nyxario himself (summoned clones stay clean & normal!)
+        game.combat.spawnShockwave(this.x, this.z, 2.85, 0xec4899, 0.38);
+        game.combat.spawnShockwave(this.x, this.z, 1.85, 0xffe596, 0.30);
+        game.combat.spawnParticles(this.x, 1.15, this.z, 0xec4899, 14, 6.2, 1.05);
+        game.combat.spawnParticles(this.x, 1.25, this.z, 0xffe596, 12, 5.4, 0.96);
       }
       this.hasActiveClones = true;
     } else if (this.godId === 'alchemion') {
@@ -2863,12 +2890,14 @@ export class Player {
       this.bowCharging ||
       dualActiveNow;
     const attackBoostNow = this.attackAnimTimer > 0 ? this.attackAnimTimer / 0.18 : 0;
+    const umbralSurgeNow = this.umbralCastSurgeTimer > 0 ? Math.min(1, this.umbralCastSurgeTimer / 0.55) : 0;
     animateGodHaloAndExtras(this.model, dt, this.animTime, {
       dualActive: this.godId === 'aurelius' && dualActiveNow,
       excitedWings: excitedWingsNow,
       attackBoost: attackBoostNow,
       isMoving: this.walkCycle > 0,
       walkCycle: this.walkCycle,
+      umbralSurge: umbralSurgeNow,
     });
 
     // Alchemion live floating shoulder rune crystal(s) showing the currently loaded random element(s) (🔥/❄️/☠️/⚡)

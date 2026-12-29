@@ -34,9 +34,10 @@ export function animateGodHaloAndExtras(
   model,
   dt,
   time,
-  { dualActive = false, excitedWings = false, phase = 0, attackBoost = 0, isMoving = false, walkCycle = 0 } = {}
+  { dualActive = false, excitedWings = false, phase = 0, attackBoost = 0, isMoving = false, walkCycle = 0, umbralSurge = 0 } = {}
 ) {
   if (!model) return;
+  const surge = Math.max(0, Math.min(1, umbralSurge || 0));
 
   // 1) Ascended Halo (overhead straight horizontal orbitY, upright fixed-spire back halo, or classic vertical spin)
   if (model.ascendedHalo) {
@@ -56,12 +57,14 @@ export function animateGodHaloAndExtras(
       const hPulse = dualActive ? 1.14 + Math.sin(time * 11.0) * 0.06 : 1.0;
       ah.scale.setScalar(hPulse);
     } else if (ah.userData?.fixedSpireBackHalo) {
-      // Prestige Upright Sunburst / 7-Phase Lunar Halo: keeps 12 o'clock regally upright while inner ring rotates!
+      // Prestige Upright Sunburst / 7-Phase Lunar / Umbral Crescent Halo: keeps 12 o'clock regally upright while inner ring rotates!
       ah.rotation.z = 0;
-      const spin = dualActive ? 4.6 : 1.25;
+      const spin = dualActive ? 4.6 : surge > 0 ? 1.25 + surge * 5.2 : 1.25;
       if (ah.userData.innerSpinRing) ah.userData.innerSpinRing.rotation.z += dt * spin;
       const hPulse = dualActive
         ? 1.16 + Math.sin(time * 11.5) * 0.07
+        : surge > 0
+        ? 1.0 + surge * 0.17 + Math.sin(time * 13.0 + phase) * (0.065 * surge)
         : 1.0 + Math.sin(time * 3.0 + phase) * 0.025;
       ah.scale.setScalar(hPulse);
     } else if (dualActive) {
@@ -78,8 +81,8 @@ export function animateGodHaloAndExtras(
   if (model.footFlameCrown) {
     const ffc = model.footFlameCrown;
     if (ffc.userData?.isMandala) {
-      ffc.rotation.y += dt * (dualActive ? 1.65 : 0.42);
-      const ms = (dualActive ? 1.18 : 1.0) + Math.sin(time * (dualActive ? 9.5 : 3.2) + phase) * 0.035;
+      ffc.rotation.y += dt * (dualActive ? 1.65 : surge > 0 ? 0.42 + surge * 2.2 : 0.42);
+      const ms = (dualActive ? 1.18 : 1.0 + surge * 0.24) + Math.sin(time * (dualActive || surge > 0 ? 10.0 : 3.2) + phase) * (surge > 0 ? 0.06 : 0.035);
       ffc.scale.set(ms, 1.0, ms);
     } else {
       ffc.rotation.y -= dt * (dualActive ? 3.2 : 0.9);
@@ -89,6 +92,30 @@ export function animateGodHaloAndExtras(
   }
   if (model.runeOrbGroup?.userData?.isCloneSparkles) {
     model.runeOrbGroup.rotation.y += dt * 1.45;
+  }
+
+  // 2B) Nyxario N1 Self-Cast Blazing Umbral Eclipse Vortex Aura (ONLY active on Nyxario himself when umbralSurge > 0!)
+  if (model.umbralCastAura) {
+    const ua = model.umbralCastAura;
+    const active = surge > 0.01;
+    ua.visible = active;
+    if (active) {
+      ua.rotation.y += dt * 3.8;
+      const uScale = 0.96 + surge * 0.28 + Math.sin(time * 12.0) * 0.05;
+      ua.scale.set(uScale, 0.85 + surge * 0.42, uScale);
+      if (ua.userData.ringMat) ua.userData.ringMat.opacity = 0.92 * surge;
+      if (ua.userData.flameMatA) ua.userData.flameMatA.opacity = 0.82 * surge;
+      if (ua.userData.flameMatB) ua.userData.flameMatB.opacity = 0.88 * surge;
+      const tongues = ua.userData.flameTongues;
+      if (tongues) {
+        for (let i = 0; i < tongues.length; i++) {
+          const tg = tongues[i];
+          const ph = i * 1.05;
+          tg.position.y = 0.42 + ((time * 2.6 + ph) % 1.0) * 0.72;
+          tg.scale.y = 0.85 + Math.sin(time * 14.0 + ph) * 0.35;
+        }
+      }
+    }
   }
 
   // 3) Articulated Wings, Crystalline Ruby/Amethyst Wings, Shadow-Flame Wings, OR 8 Floating Imperial Blades Fan!
@@ -108,23 +135,47 @@ export function animateGodHaloAndExtras(
       model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
       model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
     } else if (isUmbralFlameWing) {
-      // Nyxario N1 Organic Tattered Shadow-Flame Wings: billowing fiery breath + licking outer flame flicker + drifting embers!
-      const fFreq = dualActive ? 8.8 : excitedWings ? 6.2 : 3.2;
-      const fAmp = dualActive ? 0.20 : excitedWings ? 0.15 : 0.085;
+      // Nyxario N1 Organic Tattered Shadow-Flame Wings: calm fiery breath in idle, IGNITES into roaring living fire & wide dramatic wingbeats on cast (`umbralSurge > 0`)!
+      const fFreq = surge > 0 ? 11.8 : dualActive ? 8.8 : excitedWings ? 6.2 : 3.2;
+      const fAmp = surge > 0 ? 0.36 * surge + 0.08 : dualActive ? 0.20 : excitedWings ? 0.15 : 0.085;
       const sweep = Math.sin(time * fFreq + phase) * fAmp;
-      const spread = dualActive ? 0.14 : isMoving ? 0.08 : 0.0;
+      const spread = surge * 0.22 + (dualActive ? 0.14 : isMoving ? 0.08 : 0.0);
+      const liftTilt = surge * 0.18;
       model.fairyWingL.rotation.y = 0.20 + spread + sweep;
       model.fairyWingR.rotation.y = -0.20 - spread - sweep;
-      model.fairyWingL.rotation.z = sweep * 0.18;
-      model.fairyWingR.rotation.z = -sweep * 0.18;
-      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.04) + Math.sin(time * 3.4 + phase) * 0.036;
-      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.04) + Math.sin(time * 3.4 + phase) * 0.036;
+      model.fairyWingL.rotation.z = sweep * (surge > 0 ? 0.34 : 0.18) - liftTilt;
+      model.fairyWingR.rotation.z = -sweep * (surge > 0 ? 0.34 : 0.18) + liftTilt;
+      const wScale = 1.0 + surge * 0.20 + (surge > 0 ? Math.sin(time * 15.0 + phase) * 0.05 * surge : 0);
+      model.fairyWingL.scale.setScalar(wScale);
+      model.fairyWingR.scale.setScalar(wScale);
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.04) + Math.sin(time * (surge > 0 ? 9.0 : 3.4) + phase) * (0.036 + surge * 0.04);
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.04) + Math.sin(time * (surge > 0 ? 9.0 : 3.4) + phase) * (0.036 + surge * 0.04);
       for (const wing of [model.fairyWingL, model.fairyWingR]) {
         const flOuter = wing.userData?.flameOuterMesh;
         if (flOuter) {
-          const sx = 1.0 + Math.sin(time * 7.4 + phase) * 0.032;
-          const sy = 1.0 + Math.cos(time * 8.6 + phase + 0.7) * 0.045;
+          const sx = 1.0 + Math.sin(time * (surge > 0 ? 16.0 : 7.4) + phase) * (0.032 + surge * 0.065);
+          const sy = 1.0 + Math.cos(time * (surge > 0 ? 18.0 : 8.6) + phase + 0.7) * (0.045 + surge * 0.085);
           flOuter.scale.set(sx, sy, 1.0);
+        }
+        const blaze = wing.userData?.flameBlazeMesh;
+        if (blaze) {
+          blaze.visible = surge > 0.02;
+          if (blaze.visible) {
+            const bsx = 1.09 + Math.sin(time * 19.0 + phase) * 0.09;
+            const bsy = 1.12 + Math.cos(time * 22.0 + phase + 0.5) * 0.11;
+            blaze.scale.set(bsx, bsy, 2.45);
+            blaze.material.opacity = 0.78 * surge;
+          }
+        }
+        const coreBlaze = wing.userData?.flameCoreBlaze;
+        if (coreBlaze) {
+          coreBlaze.visible = surge > 0.02;
+          if (coreBlaze.visible) {
+            const csx = 1.05 + Math.cos(time * 21.0 + phase) * 0.08;
+            const csy = 1.08 + Math.sin(time * 24.0 + phase) * 0.09;
+            coreBlaze.scale.set(csx, csy, 2.15);
+            coreBlaze.material.opacity = 0.90 * surge;
+          }
         }
         const embers = wing.userData?.floatingEmbers;
         if (embers) {
@@ -132,8 +183,9 @@ export function animateGodHaloAndExtras(
             const em = embers[i];
             const bp = em.userData.basePos;
             const ep = em.userData.phase || 0;
-            em.position.y = bp[1] + Math.sin(time * 4.4 + ep + phase) * 0.068;
-            em.position.x = bp[0] + Math.cos(time * 3.1 + ep + phase) * 0.035;
+            const burstOut = surge * 0.24;
+            em.position.y = bp[1] + burstOut * 0.65 + Math.sin(time * (4.4 + surge * 8.5) + ep + phase) * (0.068 + surge * 0.09);
+            em.position.x = bp[0] + burstOut + Math.cos(time * (3.1 + surge * 7.5) + ep + phase) * (0.035 + surge * 0.06);
           }
         }
       }
@@ -187,9 +239,9 @@ export function animateGodHaloAndExtras(
   // Gently billows in an ambient breeze while idle, and sweeps backward with secondary hem waves when running/fighting!
   if (model.capePivot) {
     const cp = model.capePivot;
-    const moving = Boolean(isMoving || excitedWings);
-    const activeLift = dualActive ? 0.28 : isMoving ? 0.24 : excitedWings ? 0.16 : 0.0;
-    const waveFreq = dualActive ? 10.5 : isMoving ? 8.6 : 3.2;
+    const moving = Boolean(isMoving || excitedWings || surge > 0);
+    const activeLift = (dualActive ? 0.28 : isMoving ? 0.24 : excitedWings ? 0.16 : 0.0) + surge * 0.24;
+    const waveFreq = dualActive || surge > 0 ? 11.2 : isMoving ? 8.6 : 3.2;
     const primaryWave = Math.sin(time * waveFreq + phase);
     const harmonicWave = Math.sin(time * (waveFreq * 1.72) + phase + 0.8);
     const stepLift = isMoving ? Math.abs(Math.sin(walkCycle || time * 9.0)) * 0.08 : 0.0;
@@ -4276,12 +4328,41 @@ function makeUmbralFlameWing(side, p) {
     floatingEmbers.push(em);
   }
 
-  mirrorGroup.add(flameOuterMesh, flameGoldRim, flameDarkCore, innerSwirl, boneMesh);
+  // 6) Hidden Additive Roaring Flame Blaze Layers (ignite ONLY on Nyxario himself during Reflejo Umbrío cast surge!)
+  const flameBlazeMesh = new THREE.Mesh(
+    flameOuterGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0xe11d8a,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  flameBlazeMesh.position.z = -0.01;
+  flameBlazeMesh.visible = false;
+
+  const flameCoreBlaze = new THREE.Mesh(
+    flameGoldRimGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0xffb732,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  flameCoreBlaze.position.z = -0.008;
+  flameCoreBlaze.visible = false;
+
+  mirrorGroup.add(flameOuterMesh, flameGoldRim, flameDarkCore, innerSwirl, boneMesh, flameBlazeMesh, flameCoreBlaze);
   pivot.traverse((c) => {
     c.userData.noFlash = true;
   });
   pivot.userData.isUmbralFlameWing = true;
   pivot.userData.flameOuterMesh = flameOuterMesh;
+  pivot.userData.flameBlazeMesh = flameBlazeMesh;
+  pivot.userData.flameCoreBlaze = flameCoreBlaze;
   pivot.userData.floatingEmbers = floatingEmbers;
   pivot.userData.baseY = 1.04;
   return pivot;
@@ -4862,6 +4943,66 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   paralysisIcon.add(boltMesh);
   root.add(paralysisIcon);
 
+  // 8B) Self-Cast Blazing Umbral Eclipse Vortex Aura (ONLY ignites on Nyxario himself during ability cast — clones stay clean!)
+  const umbralCastAura = new THREE.Group();
+  umbralCastAura.visible = false;
+  const ringMat = new THREE.MeshBasicMaterial({
+    map: getUmbralCoronaMandalaTexture(true),
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const castDisc = new THREE.Mesh(
+    cachedGeometry('n1_cast_vortex_disc', () => new THREE.PlaneGeometry(3.25, 3.25)),
+    ringMat
+  );
+  castDisc.rotation.x = -Math.PI / 2;
+  castDisc.position.y = 0.068;
+  umbralCastAura.add(castDisc);
+
+  const flameMatA = new THREE.MeshBasicMaterial({
+    color: magenta,
+    transparent: true,
+    opacity: 0.82,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const flameMatB = new THREE.MeshBasicMaterial({
+    color: goldBright,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const castRimRing = new THREE.Mesh(
+    cachedGeometry('n1_cast_vortex_rim', () => new THREE.RingGeometry(0.84, 1.14, 32)),
+    flameMatB
+  );
+  castRimRing.rotation.x = -Math.PI / 2;
+  castRimRing.position.y = 0.074;
+  umbralCastAura.add(castRimRing);
+
+  const flameTongues = [];
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const tongue = new THREE.Mesh(featherGeo, i % 2 === 0 ? flameMatA : flameMatB);
+    tongue.position.set(Math.cos(ang) * 0.96, 0.56, Math.sin(ang) * 0.96);
+    tongue.rotation.y = -ang + Math.PI / 2;
+    tongue.rotation.x = -0.22;
+    tongue.scale.set(0.38, 1.05, 0.34);
+    umbralCastAura.add(tongue);
+    flameTongues.push(tongue);
+  }
+  umbralCastAura.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  umbralCastAura.userData = { ringMat, flameMatA, flameMatB, flameTongues };
+  root.add(umbralCastAura);
+
   // 9) Dual-Wield Weapon Pivots (Sleek Agile Assassin Fist Positions!)
   const weaponPivot = new THREE.Group();
   weaponPivot.position.set(0.55, 0.62, 0.15);
@@ -4889,6 +5030,7 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     runeOrbGroup: null,
     runeOrbGroup2: null,
     dualFuryAura: null,
+    umbralCastAura,
     fairyWingL,
     fairyWingR,
     capePivot,
