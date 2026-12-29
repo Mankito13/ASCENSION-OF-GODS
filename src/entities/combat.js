@@ -10,6 +10,8 @@ import { createStatusVfxRig, updateStatusVfxRig, disposeStatusVfxRig } from './s
 import { isSharedResource, cachedGeometry } from '../core/geometry.js';
 import {
   getBlackMoonMandalaTexture,
+  getBlackMoonBeamCoreTexture,
+  getBlackMoonScorchTrailTexture,
   getSolarCoronaMandalaTexture,
   getSolarCalderaEclipseTexture,
   getUmbralCoronaMandalaTexture,
@@ -79,6 +81,10 @@ export class CombatSystem {
 
   _releaseTransient(vf) {
     this.scene.remove(vf.mesh);
+    if (vf.beamTex) {
+      vf.beamTex.dispose();
+      vf.beamTex = null;
+    }
     if (vf.pooledArc) {
       vf.mesh.traverse((child) => {
         if (child.isMesh && child.material?.userData?._pooledArcMat) {
@@ -1795,94 +1801,352 @@ export class CombatSystem {
     const unitBeamGeo = this._getUnitBeamGeo();
     const isBlackMoonBeam = skinVfx?.beamStyle === 'black_moon';
     if (isBlackMoonBeam) {
+      // ==================== SELENEIRA S1: IMPOSING 3D "CONVERGENCIA DE LA LUNA NEGRA" RAILBEAM ====================
       const beamGroup = new THREE.Group();
-      const makeBand = (bandW, col, op, yOff) => {
-        const m = new THREE.MeshBasicMaterial({
-          color: col,
+
+      // 1) Volumetric Crossed Scrolling High-Contrast Celestial Plasma Beam (NO boxy outer rectangle — feathered texture edges!)
+      const beamCoreTex = getBlackMoonBeamCoreTexture().clone();
+      beamCoreTex.needsUpdate = true;
+      beamCoreTex.wrapS = THREE.RepeatWrapping;
+      beamCoreTex.wrapT = THREE.ClampToEdgeWrapping;
+      beamCoreTex.repeat.set(Math.max(1.8, finalLen / 4.0), 1);
+
+      const coreBandGroup = new THREE.Group();
+      const coreMatH = new THREE.MeshBasicMaterial({
+        map: beamCoreTex,
+        transparent: true,
+        opacity: 0.98,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      coreMatH.userData.baseOpacity = 0.98;
+      const coreMeshH = new THREE.Mesh(unitBeamGeo, coreMatH);
+      coreMeshH.scale.set(finalLen, 1, width * 1.95);
+      coreMeshH.position.y = 0.0;
+
+      // Crossed Vertical Beam Plane for rich 3D volume from angled isometric camera!
+      const coreMatV = new THREE.MeshBasicMaterial({
+        map: beamCoreTex,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      coreMatV.userData.baseOpacity = 0.90;
+      const vertBeamGeo = cachedGeometry('s1_unit_beam_vert', () => {
+        const g = new THREE.PlaneGeometry(1, 1);
+        g.translate(0.5, 0, 0);
+        return g;
+      });
+      const coreMeshV = new THREE.Mesh(vertBeamGeo, coreMatV);
+      coreMeshV.scale.set(finalLen, width * 1.24, 1);
+      coreMeshV.position.y = 0.0;
+
+      coreBandGroup.add(coreMeshH, coreMeshV);
+      beamGroup.add(coreBandGroup);
+
+      // 2) Twin 3D Spiraling Double-Helix Astral Energy Strands (Lunar Gold + Royal Amethyst, cleanly above floor!)
+      const helixGroup = new THREE.Group();
+      const hSegs = Math.max(20, Math.min(52, Math.round(finalLen * 2.5)));
+      const turns = Math.max(2.4, finalLen / 3.0);
+      const hRad = 0.44;
+      for (let s = 0; s < 2; s++) {
+        const pts = [];
+        for (let k = 0; k <= hSegs; k++) {
+          const u = k / hSegs;
+          const th = u * Math.PI * 2 * turns + s * Math.PI;
+          const env = Math.sin(Math.min(1, u * 6) * (Math.PI / 2)) * (1.0 - Math.max(0, (u - 0.92) / 0.08) * 0.65);
+          pts.push(new THREE.Vector3(u * finalLen, Math.sin(th) * hRad * env, Math.cos(th) * hRad * env));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tubeGeo = new THREE.TubeGeometry(curve, hSegs, s === 0 ? 0.084 : 0.074, 6, false);
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: s === 0 ? 0xffe38f : 0xc084fc,
           transparent: true,
-          opacity: op,
-          side: THREE.DoubleSide,
+          opacity: 0.96,
           depthWrite: false,
         });
-        m.userData.baseOpacity = op;
-        const bMesh = new THREE.Mesh(unitBeamGeo, m);
-        bMesh.scale.set(finalLen, 1, bandW);
-        bMesh.position.y = yOff;
-        return bMesh;
-      };
-      // 4-Layer Black Moon Beam (exact S1 VFX Preview: wide violet halo -> golden eclipse rails -> radiant lavender plasma -> obsidian-violet Black Moon core!)
-      beamGroup.add(
-        makeBand(width * 1.56, 0x9333ea, 0.44, 0.0),
-        makeBand(width * 1.12, 0xffe38f, 0.88, 0.025),
-        makeBand(width * 0.78, 0xd8b4fe, 0.94, 0.05),
-        makeBand(width * 0.34, ascendedFx ? 0x260e4d : 0x1b0933, 0.98, 0.075),
-        makeBand(width * 0.14, 0xfff5d6, 0.96, 0.095)
-      );
+        tubeMat.userData.baseOpacity = 0.96;
+        helixGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+      }
+      beamGroup.add(helixGroup);
 
-      // Spiraling Golden & Amethyst Crescent Focus Rings spaced along the beam trajectory!
-      const ringCount = Math.max(3, Math.min(8, Math.floor(finalLen / 2.6)));
-      const ringGeo = cachedGeometry('s1_beam_ring', () => new THREE.TorusGeometry(0.62, 0.068, 6, 18));
+      // 3) Celestial Astrolabe Muzzle Firing Gate (100% transparent fade-safe, sized cleanly above floor!)
+      const muzzleGate = new THREE.Group();
+      muzzleGate.position.set(0.95, 0.0, 0);
+      const mMandalaMat = new THREE.MeshBasicMaterial({
+        map: getBlackMoonMandalaTexture(true),
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mMandalaMat.userData.baseOpacity = 0.96;
+      const mMandala = new THREE.Mesh(
+        cachedGeometry('s1_muzzle_mandala_v2', () => new THREE.PlaneGeometry(1.92, 1.92)),
+        mMandalaMat
+      );
+      mMandala.rotation.y = Math.PI / 2;
+
+      const mRingDarkMat = new THREE.MeshBasicMaterial({ color: 0x1a0734, transparent: true, opacity: 0.85, depthWrite: false });
+      mRingDarkMat.userData.baseOpacity = 0.85;
+      const mRingOuterMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.98, depthWrite: false });
+      mRingOuterMat.userData.baseOpacity = 0.98;
+      const mRingOuterBack = new THREE.Mesh(
+        cachedGeometry('s1_muzzle_ring_out_bg', () => new THREE.TorusGeometry(0.84, 0.088, 8, 28)),
+        mRingDarkMat
+      );
+      mRingOuterBack.rotation.y = Math.PI / 2;
+      const mRingOuter = new THREE.Mesh(
+        cachedGeometry('s1_muzzle_ring_out_v2', () => new THREE.TorusGeometry(0.84, 0.058, 8, 28)),
+        mRingOuterMat
+      );
+      mRingOuter.rotation.y = Math.PI / 2;
+
+      const mRingInnerMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.96, depthWrite: false });
+      mRingInnerMat.userData.baseOpacity = 0.96;
+      const mRingInner = new THREE.Mesh(
+        cachedGeometry('s1_muzzle_ring_in_v2', () => new THREE.TorusGeometry(0.56, 0.048, 8, 24)),
+        mRingInnerMat
+      );
+      mRingInner.rotation.y = Math.PI / 2;
+
+      // 4 Sculpted Golden-Amethyst Focus Spikes framing the muzzle gate crosswise (all transparent, zero black ghosts!)
+      const mBladeGeo = cachedGeometry('s1_muzzle_blade_v2', () => new THREE.ConeGeometry(0.11, 0.48, 4));
+      for (let b = 0; b < 4; b++) {
+        const ba = (b / 4) * Math.PI * 2 + Math.PI / 4;
+        const bm = new THREE.MeshBasicMaterial({
+          color: b % 2 === 0 ? 0xffe38f : 0xd8b4fe,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        });
+        bm.userData.baseOpacity = 0.96;
+        const blade = new THREE.Mesh(mBladeGeo, bm);
+        blade.position.set(0.05, Math.cos(ba) * 0.94, Math.sin(ba) * 0.94);
+        blade.rotation.x = ba + Math.PI;
+        muzzleGate.add(blade);
+      }
+      muzzleGate.add(mMandala, mRingOuterBack, mRingOuter, mRingInner);
+      beamGroup.add(muzzleGate);
+
+      // 4) Forward-Surging Phased Lunar Accelerator Rings (100% above floor, dual-layer transparent contrast!)
+      const beamRings = [];
+      const ringCount = Math.max(4, Math.min(8, Math.floor(finalLen / 2.4)));
+      const ringBackGeo = cachedGeometry('s1_beam_ring_bg_v2', () => new THREE.TorusGeometry(0.62, 0.082, 8, 24));
+      const ringGeo = cachedGeometry('s1_beam_ring_v3', () => new THREE.TorusGeometry(0.62, 0.052, 8, 24));
       for (let r = 0; r < ringCount; r++) {
-        const frac = (r + 0.5) / ringCount;
+        const frac = (r + 0.45) / ringCount;
         const isGold = r % 2 === 0;
+        const rGrp = new THREE.Group();
+        const rBgMat = new THREE.MeshBasicMaterial({ color: 0x1c0836, transparent: true, opacity: 0.80, depthWrite: false });
+        rBgMat.userData.baseOpacity = 0.80;
         const rMat = new THREE.MeshBasicMaterial({
           color: isGold ? 0xffe38f : 0xc084fc,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        });
+        rMat.userData.baseOpacity = 0.96;
+        const rBg = new THREE.Mesh(ringBackGeo, rBgMat);
+        rBg.rotation.y = Math.PI / 2;
+        const rMain = new THREE.Mesh(ringGeo, rMat);
+        rMain.rotation.y = Math.PI / 2;
+        rGrp.add(rBg, rMain);
+        const startX = Math.max(1.8, finalLen * frac);
+        rGrp.position.set(startX, 0.0, 0);
+        const rSc = 0.82 + Math.sin(frac * Math.PI) * 0.24;
+        rGrp.scale.setScalar(rSc);
+        beamGroup.add(rGrp);
+        beamRings.push({ mesh: rGrp, startX, baseScale: rSc, speed: 3.4 + (r % 3) * 0.9 });
+      }
+
+      // 5) Erupting Faceted Amethyst & Lunar-Gold 3D Crystal Shards bursting outward along the beam (transparent fade-safe!)
+      const beamShards = [];
+      const bShardGeo = cachedGeometry('s1_beam_shard', () => new THREE.OctahedronGeometry(0.18, 0));
+      const shardCount = Math.max(6, Math.min(12, Math.floor(finalLen / 1.7)));
+      for (let k = 0; k < shardCount; k++) {
+        const frac = (k + 0.5) / shardCount;
+        const side = k % 2 === 0 ? 1 : -1;
+        const isGold = k % 3 === 0;
+        const shGrp = new THREE.Group();
+        const smOuter = new THREE.MeshBasicMaterial({
+          color: isGold ? 0xffe38f : 0xd8b4fe,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        });
+        smOuter.userData.baseOpacity = 0.96;
+        const smCore = new THREE.MeshBasicMaterial({
+          color: isGold ? 0xffffff : 0x9333ea,
           transparent: true,
           opacity: 0.92,
           depthWrite: false,
         });
-        rMat.userData.baseOpacity = 0.92;
-        const ring = new THREE.Mesh(ringGeo, rMat);
-        ring.position.set(finalLen * frac, 0.06, 0);
-        ring.rotation.y = Math.PI / 2;
-        const rSc = (width * 0.62) * (0.78 + Math.sin(frac * Math.PI) * 0.42);
-        ring.scale.set(rSc, rSc, 1.0);
-        beamGroup.add(ring);
+        smCore.userData.baseOpacity = 0.92;
+        const shOut = new THREE.Mesh(bShardGeo, smOuter);
+        shOut.scale.set(0.68, 1.55, 0.68);
+        const shIn = new THREE.Mesh(bShardGeo, smCore);
+        shIn.scale.set(0.42, 1.15, 0.42);
+        shGrp.add(shOut, shIn);
+        const bx = Math.max(1.5, finalLen * frac);
+        const bz = side * (width * 0.54 + 0.24);
+        shGrp.position.set(bx, 0.04 + (k % 3) * 0.14, bz);
+        shGrp.rotation.z = -0.45;
+        beamGroup.add(shGrp);
+        beamShards.push({ mesh: shGrp, startZ: bz, dirZ: side, startY: shGrp.position.y });
       }
 
-      // Radiant Golden-Amethyst Muzzle Starburst at crossbow origin & Black Moon Impact Crown at beam tip!
-      const burstGeo = cachedGeometry('s1_beam_burst', () => new THREE.OctahedronGeometry(0.55, 0));
-      const mMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.95, depthWrite: false });
-      mMat.userData.baseOpacity = 0.95;
-      const mBurst = new THREE.Mesh(burstGeo, mMat);
-      mBurst.position.set(0.55, 0.06, 0);
-      mBurst.scale.set(1.35, 0.65, width * 0.95);
-      const tMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.95, depthWrite: false });
-      tMat.userData.baseOpacity = 0.95;
-      const tBurst = new THREE.Mesh(burstGeo, tMat);
-      tBurst.position.set(finalLen, 0.06, 0);
-      tBurst.scale.set(1.5, 0.72, width * 1.15);
-      beamGroup.add(mBurst, tBurst);
+      // 6) Cataclysmic Black Moon Singularity Impact Detonation Crown at beam terminus (transparent fade-safe!)
+      const impactCrown = new THREE.Group();
+      impactCrown.position.set(finalLen, 0.0, 0);
+      const voidSphereMat = new THREE.MeshBasicMaterial({ color: 0x070212, transparent: true, opacity: 0.98, depthWrite: false });
+      voidSphereMat.userData.baseOpacity = 0.98;
+      const voidSphere = new THREE.Mesh(
+        cachedGeometry('s1_impact_blackmoon', () => new THREE.IcosahedronGeometry(0.56, 1)),
+        voidSphereMat
+      );
+      const voidAuraMat = new THREE.MeshBasicMaterial({
+        color: 0xffe38f,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      voidAuraMat.userData.baseOpacity = 0.72;
+      const voidAura = new THREE.Mesh(
+        cachedGeometry('s1_impact_blackmoon_aura', () => new THREE.IcosahedronGeometry(0.68, 1)),
+        voidAuraMat
+      );
+      const impRingGMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.96, depthWrite: false });
+      impRingGMat.userData.baseOpacity = 0.96;
+      const impRingG = new THREE.Mesh(
+        cachedGeometry('s1_impact_ringG', () => new THREE.TorusGeometry(0.84, 0.072, 8, 28)),
+        impRingGMat
+      );
+      impRingG.rotation.x = Math.PI * 0.35;
+      const impRingVMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.94, depthWrite: false });
+      impRingVMat.userData.baseOpacity = 0.94;
+      const impRingV = new THREE.Mesh(
+        cachedGeometry('s1_impact_ringV', () => new THREE.TorusGeometry(1.02, 0.058, 8, 28)),
+        impRingVMat
+      );
+      impRingV.rotation.x = -Math.PI * 0.35;
+      impRingV.rotation.y = 0.65;
+      impactCrown.add(voidSphere, voidAura, impRingG, impRingV);
 
-      beamGroup.position.set(ox, 0.95, oz);
+      // 6 Erupting Faceted Amethyst & Gold Impact Spikes bursting out of the Black Moon singularity!
+      const impSpikeGeo = cachedGeometry('s1_impact_spike', () => new THREE.ConeGeometry(0.16, 1.28, 4));
+      for (let sp = 0; sp < 6; sp++) {
+        const sa = (sp / 6) * Math.PI * 2;
+        const sm = new THREE.MeshBasicMaterial({
+          color: sp % 2 === 0 ? 0xd8b4fe : 0xffe38f,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+        });
+        sm.userData.baseOpacity = 0.95;
+        const spike = new THREE.Mesh(impSpikeGeo, sm);
+        spike.position.set(Math.cos(sa) * 0.80, Math.sin(sa) * 0.56, Math.sin(sa) * 0.80);
+        spike.rotation.z = sa - Math.PI / 2;
+        spike.rotation.y = sa * 0.5;
+        impactCrown.add(spike);
+      }
+      beamGroup.add(impactCrown);
+
+      beamGroup.position.set(ox, 1.04, oz);
       beamGroup.rotation.y = -angle;
       this.scene.add(beamGroup);
-      this.vfxTransient.push({ mesh: beamGroup, life: 0.46, maxLife: 0.46, type: 'beam', baseScaleZ: 1 });
+      this.vfxTransient.push({
+        mesh: beamGroup,
+        life: 1.18,
+        maxLife: 1.18,
+        type: 'black_moon_beam',
+        baseScaleZ: 1,
+        beamTex: beamCoreTex,
+        coreBandGroup,
+        helixGroup,
+        muzzleGate,
+        mRingOuter,
+        mRingInner,
+        beamRings,
+        beamShards,
+        impactCrown,
+        finalLen,
+      });
 
-      // Expanding Lunar Phases Floor Seal directly beneath Seleneira when unleashing Haz de la Luna Negra!
-      const sealGeo = cachedGeometry('s1_beam_floor_seal', () => new THREE.PlaneGeometry(3.9, 3.9));
+      // 7) Grand Expanding 7-Phase Lunar Ritual Floor Seal beneath Seleneira + Lingering Astral Rift Floor Scar!
+      const scorchRoot = new THREE.Group();
+      scorchRoot.position.set(ox, 0.082, oz);
+      scorchRoot.rotation.y = -angle;
+
+      const scorchMat = new THREE.MeshBasicMaterial({
+        map: getBlackMoonScorchTrailTexture(),
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      scorchMat.userData.baseOpacity = 0.94;
+      const scorchPlane = new THREE.Mesh(unitBeamGeo, scorchMat);
+      scorchPlane.scale.set(finalLen, 1, width * 2.15);
+      scorchRoot.add(scorchPlane);
+
       const sealMat = new THREE.MeshBasicMaterial({
+        map: getBlackMoonMandalaTexture(true),
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      sealMat.userData.baseOpacity = 0.96;
+      const originSeal = new THREE.Mesh(
+        cachedGeometry('s1_beam_floor_seal_v2', () => new THREE.PlaneGeometry(5.1, 5.1)),
+        sealMat
+      );
+      originSeal.rotation.x = -Math.PI / 2;
+      originSeal.position.y = 0.012;
+      scorchRoot.add(originSeal);
+
+      const impactSealMat = new THREE.MeshBasicMaterial({
         map: getBlackMoonMandalaTexture(true),
         transparent: true,
         opacity: 0.94,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      sealMat.userData.baseOpacity = 0.94;
-      const sealMesh = new THREE.Mesh(sealGeo, sealMat);
-      sealMesh.rotation.x = -Math.PI / 2;
-      sealMesh.position.set(ox, 0.085, oz);
-      this.scene.add(sealMesh);
-      this.vfxTransient.push({ mesh: sealMesh, life: 0.56, maxLife: 0.56, type: 'slash', baseScaleZ: 1 });
+      impactSealMat.userData.baseOpacity = 0.94;
+      const impactSeal = new THREE.Mesh(
+        cachedGeometry('s1_beam_impact_seal', () => new THREE.PlaneGeometry(4.0, 4.0)),
+        impactSealMat
+      );
+      impactSeal.rotation.x = -Math.PI / 2;
+      impactSeal.position.set(finalLen, 0.014, 0);
+      scorchRoot.add(impactSeal);
 
-      this.spawnShockwave(ox, oz, 2.7, 0xc084fc, 0.30);
-      this.spawnShockwave(ox, oz, 1.9, 0xffe38f, 0.24);
-      this.spawnShockwave(endX, endZ, 2.1, 0xc084fc, 0.28);
-      for (const frac of [0.18, 0.42, 0.66, 0.90]) {
+      this.scene.add(scorchRoot);
+      this.vfxTransient.push({
+        mesh: scorchRoot,
+        life: 1.85,
+        maxLife: 1.85,
+        type: 'black_moon_scorch',
+        originSeal,
+        impactSeal,
+        ox,
+        oz,
+        angle,
+        finalLen,
+      });
+
+      this.spawnShockwave(ox, oz, 3.2, 0xa855f7, 0.36);
+      this.spawnShockwave(ox, oz, 2.2, 0xffe38f, 0.28);
+      this.spawnShockwave(endX, endZ, 3.0, 0x9333ea, 0.38);
+      this.spawnShockwave(endX, endZ, 2.0, 0xffe38f, 0.30);
+      for (const frac of [0.14, 0.32, 0.50, 0.68, 0.86, 0.98]) {
         const bx = ox + Math.cos(angle) * (finalLen * frac);
         const bz = oz + Math.sin(angle) * (finalLen * frac);
-        this.spawnParticles(bx, 1.0, bz, 0xc084fc, 4, 5.2, 1.0);
-        this.spawnParticles(bx, 1.0, bz, 0xffe38f, 3, 4.6, 0.92);
+        this.spawnParticles(bx, 1.0, bz, 0xc084fc, 5, 5.8, 1.05);
+        this.spawnParticles(bx, 1.05, bz, 0xffe38f, 4, 5.2, 0.98);
       }
     } else if (ascendedFx || skinVfx) {
       const beamGroup = new THREE.Group();
@@ -3822,7 +4086,7 @@ export class CombatSystem {
       this._spawnEmberPatch(
         x,
         z,
-        Math.max(1.8, radius * 0.72),
+        isMega ? radius : Math.max(1.8, radius * 0.72),
         emberDuration,
         ascendedFx,
         Boolean(isEnemy),
@@ -4640,7 +4904,7 @@ export class CombatSystem {
         depthWrite: false,
       });
       pitFillMat.userData.baseOpacity = 0.62;
-      const pitFill = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.04, 32), pitFillMat);
+      const pitFill = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.00, 36), pitFillMat);
       pitFill.rotation.x = -Math.PI / 2;
 
       const discMat = new THREE.MeshBasicMaterial({
@@ -4651,7 +4915,7 @@ export class CombatSystem {
         depthWrite: false,
       });
       discMat.userData.baseOpacity = 0.96;
-      calderaDisc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.34, radius * 2.34), discMat);
+      calderaDisc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.22, radius * 2.22), discMat);
       calderaDisc.rotation.x = -Math.PI / 2;
       calderaDisc.position.y = 0.018;
 
@@ -4663,7 +4927,7 @@ export class CombatSystem {
         depthWrite: false,
       });
       outerRimMat.userData.baseOpacity = 0.88;
-      calderaOuterRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.93, radius * 1.05, 32), outerRimMat);
+      calderaOuterRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.94, radius * 1.01, 36), outerRimMat);
       calderaOuterRim.rotation.x = -Math.PI / 2;
       calderaOuterRim.position.y = 0.026;
 
@@ -4675,7 +4939,7 @@ export class CombatSystem {
         depthWrite: false,
       });
       innerRimMat.userData.baseOpacity = 0.92;
-      calderaInnerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 0.51, 20), innerRimMat);
+      calderaInnerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 0.51, 24), innerRimMat);
       calderaInnerRim.rotation.x = -Math.PI / 2;
       calderaInnerRim.position.y = 0.034;
 
@@ -8781,7 +9045,14 @@ export class CombatSystem {
       const t = Math.max(0, vf.life / vf.maxLife);
       const p = 1 - t;
       const isUmbral = vf.type === 'umbral_rift' || vf.type === 'umbral_portal';
-      const alphaScale = isUmbral ? Math.min(1, t * 1.45) : t;
+      const isBlackMoon = vf.type === 'black_moon_beam' || vf.type === 'black_moon_scorch';
+      const alphaScale = vf.type === 'black_moon_beam'
+        ? Math.min(1, t * 2.15)
+        : vf.type === 'black_moon_scorch'
+        ? Math.min(1, t * 1.55)
+        : isUmbral
+        ? Math.min(1, t * 1.45)
+        : t;
 
       vf.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.transparent) {
@@ -8792,6 +9063,80 @@ export class CombatSystem {
 
       if (vf.type === 'beam') {
         vf.mesh.scale.z = (vf.baseScaleZ || 1) * (0.35 + t * 0.65);
+      } else if (vf.type === 'black_moon_beam') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 5.2), 3);
+        const tailPinch = t < 0.45 ? 0.16 + (t / 0.45) * 0.88 : 1.04 + Math.sin(p * Math.PI * 10) * 0.05;
+        if (vf.beamTex) {
+          vf.beamTex.offset.x -= dt * 4.8;
+        }
+        if (vf.coreBandGroup) {
+          vf.coreBandGroup.scale.set(1, tailPinch * popEase, tailPinch * popEase);
+        }
+        if (vf.helixGroup) {
+          vf.helixGroup.rotation.x += dt * 10.5;
+          const hs = popEase * (0.28 + Math.min(1, t * 1.7) * 0.82);
+          vf.helixGroup.scale.set(1, hs, hs);
+        }
+        if (vf.muzzleGate) {
+          const ms = 0.62 + popEase * 0.46;
+          vf.muzzleGate.scale.setScalar(ms);
+          vf.muzzleGate.rotation.x += dt * 2.4;
+          if (vf.mRingOuter) vf.mRingOuter.rotation.z += dt * 5.4;
+          if (vf.mRingInner) vf.mRingInner.rotation.z -= dt * 7.8;
+        }
+        if (vf.beamRings) {
+          for (let r = 0; r < vf.beamRings.length; r++) {
+            const br = vf.beamRings[r];
+            br.mesh.position.x = Math.min(vf.finalLen - 0.35, br.startX + p * br.speed);
+            br.mesh.rotation.z += dt * (r % 2 === 0 ? 5.2 : -5.2);
+            const rs = br.baseScale * (0.78 + popEase * 0.36 + p * 0.24);
+            br.mesh.scale.setScalar(rs);
+          }
+        }
+        if (vf.beamShards) {
+          for (let k = 0; k < vf.beamShards.length; k++) {
+            const bs = vf.beamShards[k];
+            bs.mesh.position.z = bs.startZ + bs.dirZ * p * 1.15;
+            bs.mesh.position.y = bs.startY + p * 0.55;
+            bs.mesh.rotation.y += dt * 7.5;
+            bs.mesh.rotation.x += dt * 4.5;
+          }
+        }
+        if (vf.impactCrown) {
+          const icScale = popEase * (0.85 + Math.sin(p * Math.PI * 6) * 0.14);
+          vf.impactCrown.scale.setScalar(icScale);
+          vf.impactCrown.rotation.y += dt * 4.6;
+          vf.impactCrown.rotation.x += dt * 2.8;
+        }
+      } else if (vf.type === 'black_moon_scorch') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 4.6), 3);
+        if (vf.originSeal) {
+          vf.originSeal.rotation.z += dt * 1.85;
+          const os = 0.64 + popEase * 0.42;
+          vf.originSeal.scale.set(os, os, 1);
+        }
+        if (vf.impactSeal) {
+          vf.impactSeal.rotation.z -= dt * 2.45;
+          const isc = 0.60 + popEase * 0.48;
+          vf.impactSeal.scale.set(isc, isc, 1);
+        }
+        if (t > 0.15 && Math.random() < dt * 18) {
+          const d = Math.random() * vf.finalLen;
+          const sideOff = randRange(-0.85, 0.85);
+          const perp = vf.angle + Math.PI / 2;
+          this.particlePool.acquire(
+            vf.ox + Math.cos(vf.angle) * d + Math.cos(perp) * sideOff,
+            randRange(0.18, 0.65),
+            vf.oz + Math.sin(vf.angle) * d + Math.sin(perp) * sideOff,
+            0,
+            randRange(1.5, 3.4),
+            0,
+            Math.random() < 0.48 ? 0xffe38f : 0xc084fc,
+            0.42,
+            0.94,
+            0
+          );
+        }
       } else if (vf.type === 'umbral_rift') {
         const popEase = 1 - Math.pow(1 - Math.min(1, p * 3.8), 3);
         if (vf.riftSeal) {

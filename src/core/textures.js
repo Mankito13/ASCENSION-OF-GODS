@@ -1448,6 +1448,178 @@ export function getUmbralPillarVeilTexture() {
 }
 
 /**
+ * Generates a 512x128 seamless scrolling high-contrast Celestial Railbeam texture for
+ * Seleneira S1 ("Sacerdotisa de la Luna Negra" · Haz de la Luna Negra):
+ * Deep indigo-obsidian outer border, blazing lunar-gold rail trims, swirling royal amethyst
+ * & lavender plasma streams, twinkling 4-point starlight runes, and a pitch-black eclipsed void slit core!
+ */
+export function getBlackMoonBeamCoreTexture() {
+  const key = 'black_moon_beam_core_512x128';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 512;
+  const h = 128;
+  const cy = h / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Cross-section high-contrast cosmic lunar plasma gradient (top->bottom = across beam width)
+  const bandGrad = ctx.createLinearGradient(0, 0, 0, h);
+  bandGrad.addColorStop(0.00, 'rgba(20, 6, 40, 0.0)');
+  bandGrad.addColorStop(0.10, 'rgba(32, 10, 64, 0.86)');
+  bandGrad.addColorStop(0.18, 'rgba(147, 51, 234, 0.96)');
+  bandGrad.addColorStop(0.24, 'rgba(255, 227, 143, 0.98)'); // Upper lunar-gold rail!
+  bandGrad.addColorStop(0.32, 'rgba(192, 132, 252, 0.96)');
+  bandGrad.addColorStop(0.41, 'rgba(248, 236, 255, 0.98)'); // Inner diamond-white corona edge
+  bandGrad.addColorStop(0.45, 'rgba(12, 3, 26, 0.99)');     // Pitch-black Black Moon void core slit!
+  bandGrad.addColorStop(0.55, 'rgba(12, 3, 26, 0.99)');
+  bandGrad.addColorStop(0.59, 'rgba(248, 236, 255, 0.98)');
+  bandGrad.addColorStop(0.68, 'rgba(192, 132, 252, 0.96)');
+  bandGrad.addColorStop(0.76, 'rgba(255, 227, 143, 0.98)'); // Lower lunar-gold rail!
+  bandGrad.addColorStop(0.82, 'rgba(147, 51, 234, 0.96)');
+  bandGrad.addColorStop(0.90, 'rgba(32, 10, 64, 0.86)');
+  bandGrad.addColorStop(1.00, 'rgba(20, 6, 40, 0.0)');
+  ctx.fillStyle = bandGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) Flowing Seamless Sine-Wave Amethyst & Gold Astral Current Filaments along U!
+  for (let s = 0; s < 4; s++) {
+    const isGold = s % 2 === 0;
+    const amp = 16 + s * 6;
+    const freq = (s % 2 === 0 ? 2 : 3) * Math.PI * 2;
+    const ph = s * 1.4;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 6) {
+      const u = x / w;
+      const y = cy + Math.sin(u * freq + ph) * amp;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineWidth = isGold ? 4.2 : 5.5;
+    ctx.strokeStyle = isGold ? 'rgba(255, 232, 160, 0.92)' : 'rgba(216, 180, 254, 0.78)';
+    ctx.stroke();
+  }
+
+  // 3) Crisp Lunar Star-Diamonds & Crescent Glints embedded inside the plasma stream!
+  for (let i = 0; i < 14; i++) {
+    const sx = (i / 14) * w + 18;
+    const sy = i % 2 === 0 ? cy - 22 - (i % 3) * 6 : cy + 22 + (i % 3) * 6;
+    const sr = i % 3 === 0 ? 8.5 : 5.5;
+    ctx.fillStyle = i % 2 === 0 ? '#fff5cc' : '#f3e8ff';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr);
+    ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
+    ctx.lineTo(sx + sr * 1.4, sy);
+    ctx.lineTo(sx + sr * 0.35, sy + sr * 0.35);
+    ctx.lineTo(sx, sy + sr);
+    ctx.lineTo(sx - sr * 0.35, sy + sr * 0.35);
+    ctx.lineTo(sx - sr * 1.4, sy);
+    ctx.lineTo(sx - sr * 0.35, sy - sr * 0.35);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Center luminous ivory-gold hairline inside the pitch-black lunar void core
+  ctx.fillStyle = 'rgba(255, 245, 204, 0.94)';
+  ctx.fillRect(0, cy - 1.5, w, 3);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a 512x128 lingering Astral Moon-Rift Floor Scorch Trail texture burned beneath
+ * Seleneira S1's "Haz de la Luna Negra": charred starlit obsidian-indigo floor rift veined
+ * with glowing lavender-amethyst moonlight cracks & golden lunar runes!
+ */
+export function getBlackMoonScorchTrailTexture() {
+  const key = 'black_moon_scorch_trail_512x128';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 512;
+  const h = 128;
+  const cy = h / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Charred obsidian-indigo astral rift gouge across floor
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+  baseGrad.addColorStop(0.00, 'rgba(18, 6, 36, 0.0)');
+  baseGrad.addColorStop(0.18, 'rgba(42, 12, 78, 0.56)');
+  baseGrad.addColorStop(0.36, 'rgba(16, 4, 34, 0.88)');
+  baseGrad.addColorStop(0.50, 'rgba(8, 2, 18, 0.95)');
+  baseGrad.addColorStop(0.64, 'rgba(16, 4, 34, 0.88)');
+  baseGrad.addColorStop(0.82, 'rgba(42, 12, 78, 0.56)');
+  baseGrad.addColorStop(1.00, 'rgba(18, 6, 36, 0.0)');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) Glowing Jagged Amethyst-Gold Moonlight Fracture Cracks running down the center!
+  ctx.beginPath();
+  ctx.moveTo(24, cy);
+  for (let x = 44; x <= w - 24; x += 28) {
+    const jitter = ((x * 37) % 19) - 9;
+    ctx.lineTo(x, cy + jitter);
+  }
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(168, 85, 247, 0.78)';
+  ctx.stroke();
+
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(255, 232, 160, 0.95)';
+  ctx.stroke();
+
+  // Branching lunar fissure sparks + scattered golden crescent runes
+  for (let i = 1; i < 10; i++) {
+    const bx = (i / 10) * w;
+    const dir = i % 2 === 0 ? -1 : 1;
+    ctx.beginPath();
+    ctx.moveTo(bx, cy);
+    ctx.lineTo(bx + 14, cy + dir * 24);
+    ctx.lineTo(bx + 26, cy + dir * 36);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.82)';
+    ctx.stroke();
+
+    // Small glowing golden star mote beside each fracture
+    const mx = bx + 20;
+    const my = cy - dir * 26;
+    ctx.fillStyle = 'rgba(255, 227, 143, 0.92)';
+    ctx.beginPath();
+    ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3) Soft fade-out mask at both horizontal ends (muzzle & impact tip)
+  ctx.globalCompositeOperation = 'destination-in';
+  const hMask = ctx.createLinearGradient(0, 0, w, 0);
+  hMask.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+  hMask.addColorStop(0.08, 'rgba(255,255,255,1.0)');
+  hMask.addColorStop(0.92, 'rgba(255,255,255,1.0)');
+  hMask.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = hMask;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a luminous 512x512 painted Shadow-Flame Wing Plume texture for Nyxario N1
  * ("Asesino de la Corona Umbría") matching `nyxario_prop_n1_1798472781416.jpg` 1-to-1!
  * Root sits on the left edge (u = 0.04, v = 0.56); organic swirling obsidian-violet shadow-fire

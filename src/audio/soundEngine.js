@@ -379,22 +379,21 @@ export class SoundEngine {
    * Ethereal lunar choir chord + sweeping piercing astral laser resonance + deep eclipse sub-pulse.
    */
   playBlackMoonBeam(ascended = false) {
-    // Deep eclipse sub-pulse + cosmic air-shear sweep
-    this._playTone(110, 55, 0.52, 'sawtooth', 0.24);
-    this._playNoise(0.42, 1650, 'bandpass', 0.26);
-    // Ethereal Black Moon harmonic chord (A3=220Hz root, E4, A4, E5 — matching Lote 2 SFX studio!)
+    // Deep gravitational Black Moon sub-drop + crystalline railbow discharge crack
+    this._playTone(96, 36, 0.64, 'sawtooth', 0.28, 0.0);
+    this._playTone(720, 210, 0.16, 'triangle', 0.22, 0.0);
+    this._playNoise(0.52, 1850, 'bandpass', 0.28);
+    // Ethereal Black Moon choir chord (A3=220Hz root, E4, A4, E5) with resonant sustain
     const r = 220;
-    this._playTone(r * 0.85, r * 1.12, 0.28, 'sawtooth', 0.18, 0.0);
-    this._playTone(r * 1.12, r * 0.94, 0.56, 'triangle', 0.16, 0.14);
-    this._playTone(r * 1.5, r * 1.68, 0.54, 'triangle', 0.15, 0.04);
-    this._playTone(r * 2.0, r * 2.24, 0.52, 'sine', 0.14, 0.08);
-    this._playTone(r * 3.0, r * 3.12, 0.48, 'sine', 0.12, 0.12);
-    if (ascended) {
-      // Shimmering 7-phase lunar crown overtone sparkle
-      const shimmer = [1318.5, 1760.0, 2093.0, 2637.0];
-      for (let i = 0; i < shimmer.length; i++) {
-        this._playTone(shimmer[i], shimmer[i] * 1.03, 0.22, 'sine', 0.09, 0.03 * i);
-      }
+    this._playTone(r * 0.85, r * 1.15, 0.34, 'sawtooth', 0.19, 0.0);
+    this._playTone(r * 1.15, r * 0.94, 0.72, 'triangle', 0.17, 0.14);
+    this._playTone(r * 1.5, r * 1.72, 0.68, 'triangle', 0.16, 0.04);
+    this._playTone(r * 2.0, r * 2.28, 0.64, 'sine', 0.15, 0.07);
+    this._playTone(r * 3.0, r * 3.16, 0.58, 'sine', 0.13, 0.11);
+    // Shimmering crystalline 7-phase lunar astrolabe bell cascade
+    const shimmer = ascended ? [1046.5, 1318.5, 1568.0, 1760.0, 2093.0, 2637.0] : [1046.5, 1318.5, 1760.0, 2093.0];
+    for (let i = 0; i < shimmer.length; i++) {
+      this._playTone(shimmer[i], shimmer[i] * 1.04, 0.26, 'sine', ascended ? 0.10 : 0.08, 0.028 * i);
     }
   }
 

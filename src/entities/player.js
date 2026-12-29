@@ -1258,15 +1258,16 @@ export class Player {
         const backAng = this.facingAngle + Math.PI;
         const sideAng = this.facingAngle + Math.PI / 2;
         const isVulkanox = this.godId === 'vulkanox';
-        const colL = isVulkanox ? 0xff9224 : 0xec4899;
-        const colR = isVulkanox ? 0xa855f7 : 0xffe596;
+        const isSeleneira = this.godId === 'seleneira';
+        const colL = isVulkanox ? 0xff9224 : isSeleneira ? 0xc084fc : 0xec4899;
+        const colR = isVulkanox ? 0xa855f7 : isSeleneira ? 0xffe38f : 0xffe596;
         for (const side of [-1, 1]) {
           const wx = this.x + Math.cos(backAng) * 0.36 + Math.cos(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
           const wz = this.z + Math.sin(backAng) * 0.36 + Math.sin(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
           game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? colL : colR, 1, 2.8, 0.86);
         }
-        if (isVulkanox) {
-          // Rising Solar-Gold & Violet Eclipse Corona Sparks pouring directly out of the back Eclipse Halo!
+        if (isVulkanox || isSeleneira) {
+          // Rising Eclipse Corona / 7-Phase Lunar Sparks pouring directly out of the back Halo!
           const hx = this.x + Math.cos(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
           const hz = this.z + Math.sin(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
           game.combat.spawnParticles(hx, 1.95 + Math.random() * 0.55, hz, Math.random() < 0.55 ? 0xffe596 : 0xc084fc, 1, 3.2, 0.90);
@@ -2064,13 +2065,15 @@ export class Player {
     }
     if (this.godId === 'vulkanox') {
       const dist = 1.8 + pull * (13.0 - 1.8);
+      const bmMult = this.hasBlessing('blast_mastery') ? 1.25 : 1.0;
+      const isSolarSkin = this.skinId === 'vulkanox_eclipse';
       return {
         shape: 'circle',
         angle,
         targetX: this.x + Math.cos(angle) * dist,
         targetZ: this.z + Math.sin(angle) * dist,
-        radius: st.abilityRadius || 3.6,
-        color: this.ascended ? 0xffbe0b : 0xff6b2b,
+        radius: (st.abilityRadius || 3.6) * bmMult,
+        color: isSolarSkin ? 0xa855f7 : this.ascended ? 0xffbe0b : 0xff6b2b,
       };
     }
     if (this.godId === 'alchemion') {
@@ -2104,13 +2107,14 @@ export class Player {
     }
     if (this.godId === 'seleneira') {
       const len = 14.5;
+      const isBlackMoon = this.skinId === 'seleneira_eclipse';
       return {
         shape: 'line',
         angle,
         targetX: this.x + Math.cos(angle) * len,
         targetZ: this.z + Math.sin(angle) * len,
         length: len,
-        color: this.ascended ? 0xffe57f : 0x7ef5ff,
+        color: isBlackMoon ? 0xc084fc : this.ascended ? 0xffe57f : 0x7ef5ff,
       };
     }
     if (this.godId === 'zephyrion') {
@@ -2515,6 +2519,10 @@ export class Player {
       );
       if (skinVfx?.beamStyle === 'black_moon') {
         game.sound.playBlackMoonBeam?.(this.ascended);
+        this.umbralCastSurgeTimer = 2.15;
+        this._umbralSparkAccum = 0;
+        game.combat.spawnParticles(this.x, 1.25, this.z, 0xc084fc, 14, 6.2, 1.08);
+        game.combat.spawnParticles(this.x, 1.35, this.z, 0xffe38f, 12, 5.8, 1.0);
       } else {
         game.sound.playBeam();
       }

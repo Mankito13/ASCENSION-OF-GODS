@@ -209,7 +209,13 @@ export function animateGodHaloAndExtras(
           const ph = i * 1.57;
           sh.position.y = 0.55 + ((time * 2.1 + ph) % 1.0) * 1.25;
           sh.rotation.y += dt * 6.5;
-          sh.scale.setScalar(0.85 + Math.sin(time * 12.0 + ph) * 0.22);
+          const pulse = 0.85 + Math.sin(time * 12.0 + ph) * 0.22;
+          const bs = sh.userData.baseScale;
+          if (bs) {
+            sh.scale.set(bs[0] * pulse, bs[1] * pulse, bs[2] * pulse);
+          } else {
+            sh.scale.setScalar(pulse);
+          }
         }
       }
     }
@@ -3577,8 +3583,191 @@ function makeBlackMoonPhasesHalo(p) {
     halo.add(mGrp);
   }
 
+  // ==================== CAST-ONLY BLACK MOON ECLIPSE CONVERGENCE FX (100% CLEAN IN IDLE!) ====================
+  const goldBright = p.trimBright || 0xffe38f;
+  const amethyst = p.amethyst || 0xc084fc;
+  const amethystBright = 0xf3e8ff;
+
+  // 1) Spinning Black Moon Mandala Aura Plane behind the 7-Phase Halo (opacity 0 in idle, blazes on cast!)
+  const coronaAuraMat = new THREE.MeshBasicMaterial({
+    map: getBlackMoonMandalaTexture(true),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const coronaAuraMesh = new THREE.Mesh(
+    cachedGeometry('s1_cast_halo_corona', () => new THREE.PlaneGeometry(3.25, 3.25)),
+    coronaAuraMat
+  );
+  coronaAuraMesh.position.z = -0.06;
+  coronaAuraMesh.visible = false;
+  halo.add(coronaAuraMesh);
+
+  // 2) Total Black Moon Eclipse Singularity at the heart of the 7-Phase Halo!
+  const eclipseSingularity = new THREE.Group();
+  eclipseSingularity.visible = false;
+  const darkVoidDisk = new THREE.Mesh(
+    cachedGeometry('s1_cast_void_disk', () => new THREE.CircleGeometry(0.62, 28)),
+    new THREE.MeshBasicMaterial({ color: 0x070212, side: THREE.DoubleSide })
+  );
+  darkVoidDisk.position.z = 0.01;
+  const eclipseDiamondMat = new THREE.MeshBasicMaterial({
+    color: 0xfff5cc,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const goldEclipseRim = new THREE.Mesh(
+    cachedGeometry('s1_cast_gold_rim', () => new THREE.RingGeometry(0.56, 0.72, 32)),
+    eclipseDiamondMat
+  );
+  goldEclipseRim.position.z = 0.025;
+  const violetEclipseRim = new THREE.Mesh(
+    cachedGeometry('s1_cast_violet_rim', () => new THREE.RingGeometry(0.68, 0.86, 32)),
+    new THREE.MeshBasicMaterial({
+      color: amethyst,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  violetEclipseRim.position.z = 0.02;
+  const diamondFlare = new THREE.Mesh(
+    cachedGeometry('s1_cast_diamond_flare', () => new THREE.OctahedronGeometry(0.18, 0)),
+    eclipseDiamondMat
+  );
+  diamondFlare.position.set(0, 0.64, 0.04);
+  diamondFlare.scale.set(1.2, 1.9, 0.8);
+  eclipseSingularity.add(darkVoidDisk, goldEclipseRim, violetEclipseRim, diamondFlare);
+  halo.add(eclipseSingularity);
+
+  // 3) 8 Radiant Lunar-Gold & Royal-Amethyst Starburst Rays shooting out from behind the 7-Phase Halo!
+  const eclipseRays = new THREE.Group();
+  eclipseRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: goldBright,
+    transparent: true,
+    opacity: 0.90,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: amethyst,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const lunarRayGeo = cachedGeometry('s1_cast_star_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.64);
+    sh.lineTo(0.12, 1.15);
+    sh.lineTo(0.0, 2.24);
+    sh.lineTo(-0.12, 1.15);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(lunarRayGeo, i % 2 === 0 ? rayMatGold : rayMatViolet);
+    ray.rotation.z = (i / 8) * Math.PI * 2;
+    eclipseRays.add(ray);
+  }
+  halo.add(eclipseRays);
+
+  // 4) Twin Orbiting 3D Lunar-Gold Crescents + 4 Faceted Amethyst Star-Prisms circling the 7-Phase Halo!
+  const orbitingCrescents = new THREE.Group();
+  orbitingCrescents.visible = false;
+  const miniLunarCresGeo = cachedGeometry('s1_cast_orbit_crescent', () => {
+    const sh = new THREE.Shape();
+    const steps = 16;
+    const aStart = -Math.PI * 0.56;
+    const aEnd = Math.PI * 0.56;
+    const rOuter = 0.28;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const a = aStart + (aEnd - aStart) * u;
+      const x = Math.cos(a) * rOuter;
+      const y = Math.sin(a) * rOuter;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const u = i / steps;
+      const a = aStart + (aEnd - aStart) * u;
+      const rIn = rOuter - 0.11 * Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.78);
+      sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.055,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+    });
+    geo.translate(0, 0, -0.0275);
+    ensureOutlineNormals(geo);
+    return geo;
+  });
+  const orbGoldMat = new THREE.MeshBasicMaterial({ color: goldBright });
+  const orbAmeMat = new THREE.MeshBasicMaterial({ color: amethystBright });
+  for (let k = 0; k < 2; k++) {
+    const a = k * Math.PI;
+    const cm = addOutline(new THREE.Mesh(miniLunarCresGeo, orbGoldMat), 0.014, INK_HEX);
+    cm.position.set(Math.cos(a) * 1.24, Math.sin(a) * 1.24, 0.05);
+    cm.rotation.z = a;
+    orbitingCrescents.add(cm);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const cr = addOutline(new THREE.Mesh(PRIM.octa(), orbAmeMat), 0.014, INK_HEX);
+    cr.scale.set(0.11, 0.22, 0.09);
+    cr.position.set(Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0.05);
+    cr.rotation.z = a - Math.PI / 2;
+    orbitingCrescents.add(cr);
+  }
+  halo.add(orbitingCrescents);
+
+  // 5) Expanding Vertical Lunar-Gold Shockwave Ring pulsing off her back!
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: amethyst,
+    transparent: true,
+    opacity: 0.90,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const eclipseShockRing = new THREE.Mesh(
+    cachedGeometry('s1_cast_back_shockring', () => new THREE.TorusGeometry(0.88, 0.072, 10, 34)),
+    shockRingMat
+  );
+  eclipseShockRing.visible = false;
+  halo.add(eclipseShockRing);
+
   halo.userData.fixedSpireBackHalo = true;
   halo.userData.innerSpinRing = innerSpinRing;
+  halo.userData.baseY = 1.62;
+  halo.userData.eclipseCastFX = {
+    coronaAuraMesh,
+    coronaAuraMat,
+    idleAuraOpacity: 0.0,
+    idleSideOpacity: 0.0,
+    eclipseSingularity,
+    eclipseDiamondMat,
+    eclipseRays,
+    rayMatGold,
+    rayMatViolet,
+    orbitingCrescents,
+    eclipseShockRing,
+    shockRingMat,
+  };
   halo.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -3594,6 +3783,7 @@ function makeBlackMoonCrystalWing(side, p) {
   const pivot = new THREE.Group();
   const s = side;
   const floatingShards = [];
+  const crystalOverdriveMeshes = [];
 
   // Exact S1 Hero Showcase & Rear View floating crystal shard layout (3 grand blades + 2 floating outer/lower crystal prisms!)
   const shardSpecs = [
@@ -3641,6 +3831,23 @@ function makeBlackMoonCrystalWing(side, p) {
     glint.scale.set(f.wid * 0.24, f.len * 0.28, 0.104);
     shGrp.add(glint);
 
+    // Cast-Only Sleek Luminous Lunar-Gold & Amethyst Energy Sheen hugging each elongated crystal spear!
+    const ovMat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? (p.trimBright || 0xffe38f) : 0xd8b4fe,
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ov = new THREE.Mesh(PRIM.octa(), ovMat);
+    ov.userData.bx = f.wid * 0.92;
+    ov.userData.by = f.len * 0.56;
+    ov.userData.bz = 0.11;
+    ov.scale.set(ov.userData.bx, ov.userData.by, ov.userData.bz);
+    ov.visible = false;
+    shGrp.add(ov);
+    crystalOverdriveMeshes.push(ov);
+
     // Floating golden starlight mote near outer tip
     if (i < 3) {
       const mote = new THREE.Mesh(PRIM.octa(), goldSparkMat);
@@ -3656,6 +3863,7 @@ function makeBlackMoonCrystalWing(side, p) {
   pivot.userData.isCrystalWing = true;
   pivot.userData.isFloatingShards = true;
   pivot.userData.floatingShards = floatingShards;
+  pivot.userData.crystalOverdriveMeshes = crystalOverdriveMeshes;
   pivot.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -4024,6 +4232,85 @@ function buildSeleneiraBlackMoonModel(ascended, skin) {
     root.add(footFlameCrown);
   }
 
+  // 8B) Cast-Only Black Moon Ritual Convergence Aura (hidden in idle; blazes on BOTH Base & Ascended during Haz de la Luna Negra!)
+  const umbralCastAura = new THREE.Group();
+  umbralCastAura.visible = false;
+  const s1GoldBright = p.trimBright || 0xffe38f;
+  const s1Ame = p.amethyst || 0xc084fc;
+  const ringMat = new THREE.MeshBasicMaterial({
+    map: getBlackMoonMandalaTexture(true),
+    transparent: true,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const castDisc = new THREE.Mesh(
+    cachedGeometry('s1_cast_vortex_disc', () => new THREE.PlaneGeometry(4.35, 4.35)),
+    ringMat
+  );
+  castDisc.rotation.x = -Math.PI / 2;
+  castDisc.position.y = 0.070;
+  umbralCastAura.add(castDisc);
+
+  const flameMatA = new THREE.MeshBasicMaterial({
+    color: s1Ame,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const flameMatB = new THREE.MeshBasicMaterial({
+    color: s1GoldBright,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const veilMat = new THREE.MeshBasicMaterial({
+    map: getUmbralPillarVeilTexture(),
+    color: 0xd8b4fe,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const castVeilCone = new THREE.Mesh(
+    cachedGeometry('s1_cast_veil_cone', () => new THREE.CylinderGeometry(1.52, 0.92, 2.45, 20, 1, true)),
+    veilMat
+  );
+  castVeilCone.position.y = 1.20;
+  umbralCastAura.add(castVeilCone);
+
+  const innerSpinRim = new THREE.Mesh(
+    cachedGeometry('s1_cast_inner_spin_rim', () => new THREE.RingGeometry(0.95, 1.22, 16)),
+    flameMatB
+  );
+  innerSpinRim.rotation.x = -Math.PI / 2;
+  innerSpinRim.position.y = 0.082;
+  umbralCastAura.add(innerSpinRim);
+
+  // 6 Ascending Faceted Amethyst-Gold Starlight Prisms orbiting Seleneira during beam discharge!
+  const risingShards = [];
+  const s1ShardMatA = new THREE.MeshBasicMaterial({ color: 0xe9d5ff });
+  const s1ShardMatB = new THREE.MeshBasicMaterial({ color: s1GoldBright });
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const sh = addOutline(new THREE.Mesh(PRIM.octa(), i % 2 === 0 ? s1ShardMatA : s1ShardMatB), 0.015, INK_HEX);
+    sh.scale.set(0.10, 0.24, 0.085);
+    sh.userData.baseScale = [0.10, 0.24, 0.085];
+    sh.position.set(Math.cos(ang) * 1.36, 0.85, Math.sin(ang) * 1.36);
+    umbralCastAura.add(sh);
+    risingShards.push(sh);
+  }
+
+  umbralCastAura.traverse((c) => {
+    c.userData.noFlash = true;
+  });
+  umbralCastAura.userData = { ringMat, flameMatA, flameMatB, veilMat, innerSpinRim, risingShards };
+  root.add(umbralCastAura);
+
   // Paralysis icon placeholder
   const paralysisIcon = new THREE.Group();
   paralysisIcon.position.set(0, 2.55, 0);
@@ -4044,6 +4331,7 @@ function buildSeleneiraBlackMoonModel(ascended, skin) {
     shadowBlob,
     ascendedHalo,
     footFlameCrown,
+    umbralCastAura,
     capePivot,
     capeLowerPivot,
     capeWingL,
