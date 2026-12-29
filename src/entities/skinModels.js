@@ -91,11 +91,12 @@ export function animateGodHaloAndExtras(
     model.runeOrbGroup.rotation.y += dt * 1.45;
   }
 
-  // 3) Articulated Wings, Crystalline Ruby/Amethyst Wings, OR 8 Floating Imperial Blades Fan!
+  // 3) Articulated Wings, Crystalline Ruby/Amethyst Wings, Shadow-Flame Wings, OR 8 Floating Imperial Blades Fan!
   if (model.fairyWingL && model.fairyWingR) {
     const isBladeFan = Boolean(model.fairyWingL.userData?.isBladeFan);
     const isCrystalWing = Boolean(model.fairyWingL.userData?.isCrystalWing);
     const isFloatingShards = Boolean(model.fairyWingL.userData?.isFloatingShards);
+    const isUmbralFlameWing = Boolean(model.fairyWingL.userData?.isUmbralFlameWing);
     if (isBladeFan) {
       // Floating Imperial Blades breathe gently outward & hum briskly during Furia del Trono Imperial!
       const bFreq = dualActive ? 11.0 : excitedWings ? 6.5 : 3.4;
@@ -106,6 +107,36 @@ export function animateGodHaloAndExtras(
       model.fairyWingR.rotation.y = -0.16 - spreadOff - fan;
       model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
       model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.06) + Math.sin(time * 3.8 + phase) * 0.045;
+    } else if (isUmbralFlameWing) {
+      // Nyxario N1 Organic Tattered Shadow-Flame Wings: billowing fiery breath + licking outer flame flicker + drifting embers!
+      const fFreq = dualActive ? 8.8 : excitedWings ? 6.2 : 3.2;
+      const fAmp = dualActive ? 0.20 : excitedWings ? 0.15 : 0.085;
+      const sweep = Math.sin(time * fFreq + phase) * fAmp;
+      const spread = dualActive ? 0.14 : isMoving ? 0.08 : 0.0;
+      model.fairyWingL.rotation.y = 0.20 + spread + sweep;
+      model.fairyWingR.rotation.y = -0.20 - spread - sweep;
+      model.fairyWingL.rotation.z = sweep * 0.18;
+      model.fairyWingR.rotation.z = -sweep * 0.18;
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.04) + Math.sin(time * 3.4 + phase) * 0.036;
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.04) + Math.sin(time * 3.4 + phase) * 0.036;
+      for (const wing of [model.fairyWingL, model.fairyWingR]) {
+        const flOuter = wing.userData?.flameOuterMesh;
+        if (flOuter) {
+          const sx = 1.0 + Math.sin(time * 7.4 + phase) * 0.032;
+          const sy = 1.0 + Math.cos(time * 8.6 + phase + 0.7) * 0.045;
+          flOuter.scale.set(sx, sy, 1.0);
+        }
+        const embers = wing.userData?.floatingEmbers;
+        if (embers) {
+          for (let i = 0; i < embers.length; i++) {
+            const em = embers[i];
+            const bp = em.userData.basePos;
+            const ep = em.userData.phase || 0;
+            em.position.y = bp[1] + Math.sin(time * 4.4 + ep + phase) * 0.068;
+            em.position.x = bp[0] + Math.cos(time * 3.1 + ep + phase) * 0.035;
+          }
+        }
+      }
     } else if (isFloatingShards) {
       // Floating Crystal Shards / Detached Imperial Sword-Blades: weightless cosmic levitation + staggered individual bobbing!
       const sFreq = dualActive ? 9.6 : excitedWings ? 5.6 : 2.8;
@@ -152,42 +183,60 @@ export function animateGodHaloAndExtras(
     }
   }
 
-  // 4) Fluid Articulated Multi-Panel Cape Cloth Physics (`capePivot`, `capeLowerPivot`, `capeWingL`, `capeWingR`)!
-  // Gently billows in an ambient royal breeze while idle, and sweeps backward with secondary hem waves when running/fighting!
+  // 4) Fluid Articulated Multi-Panel Cape & Side Hood-Cowl Cloth Physics (`capePivot`, `capeLowerPivot`, `capeWingL`, `capeWingR`)!
+  // Gently billows in an ambient breeze while idle, and sweeps backward with secondary hem waves when running/fighting!
   if (model.capePivot) {
     const cp = model.capePivot;
     const moving = Boolean(isMoving || excitedWings);
     const activeLift = dualActive ? 0.28 : isMoving ? 0.24 : excitedWings ? 0.16 : 0.0;
-    const waveFreq = dualActive ? 10.5 : isMoving ? 8.6 : 2.9;
+    const waveFreq = dualActive ? 10.5 : isMoving ? 8.6 : 3.2;
     const primaryWave = Math.sin(time * waveFreq + phase);
     const harmonicWave = Math.sin(time * (waveFreq * 1.72) + phase + 0.8);
     const stepLift = isMoving ? Math.abs(Math.sin(walkCycle || time * 9.0)) * 0.08 : 0.0;
 
-    // Upper cape pivot smoothly pitches back & gently drifts side-to-side like real draped velvet
-    const baseTiltX = cp.userData.baseRotX ?? 0.14;
-    cp.rotation.x = baseTiltX + activeLift + stepLift + primaryWave * (moving ? 0.095 : 0.055) + harmonicWave * 0.025 + attackBoost * 0.12;
-    cp.rotation.z = (cp.userData.baseRotZ ?? 0) + Math.cos(time * (moving ? 4.8 : 1.9) + phase) * (moving ? 0.055 : 0.032);
-
-    // Secondary lower hem pivot lags in phase (-0.95 rad) to create a true fluid cloth-ripple undulation!
-    if (model.capeLowerPivot) {
-      const cl = model.capeLowerPivot;
-      const hemWave = Math.sin(time * waveFreq - 0.95 + phase);
-      const hemHarmonic = Math.sin(time * (waveFreq * 1.85) - 1.4 + phase);
-      cl.rotation.x = (cl.userData.baseRotX ?? 0.06) + activeLift * 0.42 + hemWave * (moving ? 0.14 : 0.08) + hemHarmonic * 0.035;
-      cl.rotation.z = (cl.userData.baseRotZ ?? 0) + Math.sin(time * (moving ? 5.2 : 2.1) - 0.7 + phase) * (moving ? 0.065 : 0.035);
-    }
-
-    // Side cape drapes billow smoothly outward when catching the wind (supports symmetric OR asymmetric single-hip mantles!)
-    if (model.capeWingL || model.capeWingR) {
-      const flare = (activeLift * 0.36) + (primaryWave * 0.5 + 0.5) * (moving ? 0.12 : 0.06);
-      const flutter = harmonicWave * (moving ? 0.065 : 0.035);
-      if (model.capeWingL) {
-        model.capeWingL.rotation.z = (model.capeWingL.userData.baseRotZ ?? -0.26) - flare - flutter;
-        model.capeWingL.rotation.x = (model.capeWingL.userData.baseRotX ?? 0.14) + activeLift * 0.55 + primaryWave * 0.06;
+    if (cp.userData?.isSideScarf) {
+      // Continuous side-flowing assassin hood-cowl scarf: ripples sinuously in the wind on Y & Z + trails back on X!
+      const baseX = cp.userData.baseRotX ?? 0.12;
+      const baseY = cp.userData.baseRotY ?? -0.28;
+      const baseZ = cp.userData.baseRotZ ?? -0.06;
+      cp.rotation.x = baseX + activeLift * 0.92 + stepLift + primaryWave * (moving ? 0.08 : 0.045) + attackBoost * 0.10;
+      cp.rotation.y = baseY - (moving ? 0.26 : 0.0) + primaryWave * (moving ? 0.15 : 0.095) + harmonicWave * 0.035;
+      cp.rotation.z = baseZ + Math.cos(time * (waveFreq * 0.92) + phase) * (moving ? 0.11 : 0.068);
+      if (model.capeLowerPivot) {
+        const cl = model.capeLowerPivot;
+        const lagWave = Math.sin(time * waveFreq - 1.05 + phase);
+        const lagHarm = Math.cos(time * (waveFreq * 1.45) - 1.3 + phase);
+        cl.rotation.x = (cl.userData.baseRotX ?? 0.04) + activeLift * 0.35 + lagWave * (moving ? 0.10 : 0.055);
+        cl.rotation.y = (cl.userData.baseRotY ?? -0.14) + lagWave * (moving ? 0.24 : 0.15) + lagHarm * 0.05;
+        cl.rotation.z = (cl.userData.baseRotZ ?? -0.04) + lagHarm * (moving ? 0.14 : 0.085);
       }
-      if (model.capeWingR) {
-        model.capeWingR.rotation.z = (model.capeWingR.userData.baseRotZ ?? 0.26) + flare + flutter;
-        model.capeWingR.rotation.x = (model.capeWingR.userData.baseRotX ?? 0.14) + activeLift * 0.55 - primaryWave * 0.04;
+    } else {
+      // Upper cape pivot smoothly pitches back & gently drifts side-to-side like real draped velvet
+      const baseTiltX = cp.userData.baseRotX ?? 0.14;
+      cp.rotation.x = baseTiltX + activeLift + stepLift + primaryWave * (moving ? 0.095 : 0.055) + harmonicWave * 0.025 + attackBoost * 0.12;
+      cp.rotation.z = (cp.userData.baseRotZ ?? 0) + Math.cos(time * (moving ? 4.8 : 1.9) + phase) * (moving ? 0.055 : 0.032);
+
+      // Secondary lower hem pivot lags in phase (-0.95 rad) to create a true fluid cloth-ripple undulation!
+      if (model.capeLowerPivot) {
+        const cl = model.capeLowerPivot;
+        const hemWave = Math.sin(time * waveFreq - 0.95 + phase);
+        const hemHarmonic = Math.sin(time * (waveFreq * 1.85) - 1.4 + phase);
+        cl.rotation.x = (cl.userData.baseRotX ?? 0.06) + activeLift * 0.42 + hemWave * (moving ? 0.14 : 0.08) + hemHarmonic * 0.035;
+        cl.rotation.z = (cl.userData.baseRotZ ?? 0) + Math.sin(time * (moving ? 5.2 : 2.1) - 0.7 + phase) * (moving ? 0.065 : 0.035);
+      }
+
+      // Side cape drapes billow smoothly outward when catching the wind (supports symmetric OR asymmetric single-hip mantles!)
+      if (model.capeWingL || model.capeWingR) {
+        const flare = (activeLift * 0.36) + (primaryWave * 0.5 + 0.5) * (moving ? 0.12 : 0.06);
+        const flutter = harmonicWave * (moving ? 0.065 : 0.035);
+        if (model.capeWingL) {
+          model.capeWingL.rotation.z = (model.capeWingL.userData.baseRotZ ?? -0.26) - flare - flutter;
+          model.capeWingL.rotation.x = (model.capeWingL.userData.baseRotX ?? 0.14) + activeLift * 0.55 + primaryWave * 0.06;
+        }
+        if (model.capeWingR) {
+          model.capeWingR.rotation.z = (model.capeWingR.userData.baseRotZ ?? 0.26) + flare + flutter;
+          model.capeWingR.rotation.x = (model.capeWingR.userData.baseRotX ?? 0.14) + activeLift * 0.55 - primaryWave * 0.04;
+        }
       }
     }
   }
@@ -3884,93 +3933,157 @@ function buildSeleneiraBlackMoonCrossbowMesh(isEvolved = false) {
  */
 function makeUmbralCrescentHalo(p) {
   const halo = new THREE.Group();
-  const obsidian = p.armorDark || 0x180e2a;
-  const plum = p.hood || 0x463268;
-  const goldBright = p.trimBright || 0xffe596;
+  const obsidian = p.armorDark || 0x1a0e2e;
+  const plum = p.hood || 0x4b3274;
+  const gold = p.trim || 0xf5c451;
+  const goldBright = p.trimBright || 0xffe89c;
   const magenta = p.magenta || 0xec4899;
-  const magentaCore = p.magentaCore || 0xffd9f0;
+  const magentaBright = p.magentaBright || 0xff8ad0;
+  const magentaCore = p.magentaCore || 0xffddf4;
 
-  // Crescent arc wrapper (oriented gracefully around top-right side of hood, exact N1 angle!)
-  const crescentArc = new THREE.Group();
-  crescentArc.rotation.z = -Math.PI * 0.44;
+  // 1) True Sculpted Tapered Crescent Moon Body (thick bold spine pinching cleanly to razor-sharp lunar horns!)
+  const aStart = -0.82;
+  const aEnd = 2.04;
+  const steps = 28;
+  const makeCrescentGeo = (key, rOuter, maxThick, thickExp, depth, bevel = 0.022) =>
+    cachedGeometry(key, () => {
+      const sh = new THREE.Shape();
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const a = aStart + (aEnd - aStart) * u;
+        const x = Math.cos(a) * rOuter;
+        const y = Math.sin(a) * rOuter;
+        if (i === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const u = i / steps;
+        const a = aStart + (aEnd - aStart) * u;
+        const bulge = Math.sin(u * Math.PI);
+        const rIn = rOuter - maxThick * Math.pow(Math.max(0, bulge), thickExp);
+        sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, {
+        depth,
+        bevelEnabled: bevel > 0,
+        bevelThickness: bevel,
+        bevelSize: bevel * 0.85,
+        bevelSegments: 2,
+        curveSegments: 10,
+      });
+      geo.translate(0, 0, -depth / 2);
+      return geo;
+    });
 
-  // Outer thick dark-obsidian crescent body with crisp ink outline
-  const outerCrescent = addOutline(
-    new THREE.Mesh(
-      cachedGeometry('n1_crescent_outer', () => new THREE.TorusGeometry(0.78, 0.086, 7, 24, Math.PI * 1.18)),
-      makeToonMat(plum, magenta, 0.14)
-    ),
+  // Outer sculpted twilight-plum crescent moon with crisp bevel & comic-ink outline
+  const crescentBodyGeo = makeCrescentGeo('n1_v2_crescent_body', 0.90, 0.25, 0.76, 0.082, 0.024);
+  const crescentBody = addOutline(
+    new THREE.Mesh(crescentBodyGeo, makeToonMat(plum, magenta, 0.14)),
     0.026,
     INK_HEX
   );
-  // Inner blazing champagne-gold eclipse rim hugging the inside of the crescent
-  const innerGoldRim = new THREE.Mesh(
-    cachedGeometry('n1_crescent_gold_rim', () => new THREE.TorusGeometry(0.70, 0.038, 6, 22, Math.PI * 1.14)),
-    new THREE.MeshBasicMaterial({ color: goldBright })
-  );
-  innerGoldRim.position.z = 0.01;
-  // Soft luminous magenta additive aura glow ribbon along the crescent
-  const coronaGlow = new THREE.Mesh(
-    cachedGeometry('n1_crescent_glow', () => new THREE.RingGeometry(0.58, 0.88, 22, 1, 0, Math.PI * 1.18)),
+
+  // Embossed obsidian-violet inner lunar groove running cleanly down the spine (front & back jewelry detail!)
+  const crescentGrooveGeo = makeCrescentGeo('n1_v2_crescent_groove', 0.84, 0.12, 0.85, 0.118, 0.008);
+  const crescentGroove = new THREE.Mesh(crescentGrooveGeo, makeToonMat(obsidian, plum, 0.10));
+
+  // Blazing Tapered Champagne-Gold & Rose Inner Crescent Filament hugging the concave curve!
+  const innerArcGeo = cachedGeometry('n1_v2_crescent_inner_gold', () => {
+    const sh = new THREE.Shape();
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const a = aStart + (aEnd - aStart) * u;
+      const bulge = Math.sin(u * Math.PI);
+      const rOut = 0.90 - 0.175 * Math.pow(Math.max(0, bulge), 0.76);
+      const x = Math.cos(a) * rOut;
+      const y = Math.sin(a) * rOut;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const u = i / steps;
+      const a = aStart + (aEnd - aStart) * u;
+      const bulge = Math.sin(u * Math.PI);
+      const rIn = 0.90 - 0.268 * Math.pow(Math.max(0, bulge), 0.72);
+      sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.125, bevelEnabled: false });
+    geo.translate(0, 0, -0.0625);
+    return geo;
+  });
+  const innerGoldArc = new THREE.Mesh(innerArcGeo, new THREE.MeshBasicMaterial({ color: goldBright }));
+
+  // Soft radiant rose-magenta outer & inner lunar eclipse backlight halo
+  const crescentGlowGeo = makeCrescentGeo('n1_v2_crescent_glow', 0.96, 0.34, 0.68, 0.02, 0);
+  const crescentGlow = new THREE.Mesh(
+    crescentGlowGeo,
     new THREE.MeshBasicMaterial({
-      color: magenta,
+      color: magentaBright,
       transparent: true,
-      opacity: 0.44,
-      side: THREE.DoubleSide,
+      opacity: 0.34,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
   );
-  coronaGlow.position.z = -0.025;
+  crescentGlow.position.z = -0.055;
 
-  // 4 Sharp Outer Obsidian-Gold Eclipse Spikes jutting cleanly from the crescent outer rim!
-  const spikeAngles = [0.22, 0.56, 0.92, 1.32].map((f) => f * Math.PI * 0.82);
+  // 2) 5 Sculpted Faceted Lunar Eclipse Spikes along the Outer Rim (2 Hero Long Spikes + 3 Medium Barbs!)
+  const spikeSpecs = [
+    { u: 0.18, len: 0.22, w: 0.11 },
+    { u: 0.37, len: 0.40, w: 0.16 }, // Hero spike 1 (outer-right)
+    { u: 0.56, len: 0.25, w: 0.12 },
+    { u: 0.73, len: 0.38, w: 0.15 }, // Hero spike 2 (top-right!)
+    { u: 0.88, len: 0.19, w: 0.10 },
+  ];
   const spikeParts = [];
-  for (let i = 0; i < spikeAngles.length; i++) {
-    const a = spikeAngles[i];
-    const len = i === 1 || i === 2 ? 0.34 : 0.24;
-    const rad = 0.84 + len * 0.36;
+  for (let i = 0; i < spikeSpecs.length; i++) {
+    const sp = spikeSpecs[i];
+    const a = aStart + (aEnd - aStart) * sp.u;
+    const rad = 0.87 + sp.len * 0.42;
+    // Beveled dark-plum lunar spike body
     spikeParts.push(
       {
         g: PRIM.cone(4),
-        c: obsidian,
+        c: plum,
         p: [Math.cos(a) * rad, Math.sin(a) * rad, 0],
         r: [0, 0, a - Math.PI / 2],
-        s: [0.13, len, 0.09],
+        s: [sp.w, sp.len, 0.095],
       },
+      // Raised champagne-gold central spine ridge + luminous rose-magenta core flare
       {
         g: PRIM.cone(4),
-        c: i % 2 === 0 ? goldBright : magenta,
-        p: [Math.cos(a) * (rad + len * 0.22), Math.sin(a) * (rad + len * 0.22), 0.01],
+        c: goldBright,
+        p: [Math.cos(a) * (rad + sp.len * 0.08), Math.sin(a) * (rad + sp.len * 0.08), 0],
         r: [0, 0, a - Math.PI / 2],
-        s: [0.065, len * 0.56, 0.055],
+        s: [sp.w * 0.46, sp.len * 0.82, 0.115],
+      },
+      {
+        g: PRIM.octa(),
+        c: i === 1 || i === 3 ? magentaBright : gold,
+        p: [Math.cos(a) * 0.85, Math.sin(a) * 0.85, 0],
+        r: [0, 0, a],
+        s: [0.068, 0.068, 0.125],
       }
     );
   }
-  const spikesMesh = buildMergedParts(spikeParts, 0.022, false, magenta, 0.22);
+  const spikesMesh = buildMergedParts(spikeParts, 0.022, false, magenta, 0.20);
 
-  // Tapered golden horn-tips capping BOTH ends of the crescent!
-  const capParts = [
-    { g: PRIM.cone(4), c: goldBright, p: [0.76, -0.08, 0], r: [0, 0, Math.PI], s: [0.12, 0.24, 0.09] },
-    { g: PRIM.cone(4), c: goldBright, p: [-0.66, -0.44, 0], r: [0, 0, 2.52], s: [0.12, 0.24, 0.09] },
-  ];
-  const capsMesh = buildMergedParts(capParts, 0.02, false, goldBright, 0.25);
-
-  crescentArc.add(coronaGlow, outerCrescent, innerGoldRim, spikesMesh, capsMesh);
-
-  // Subtle orbiting rose-gold eclipse star embers drifting cleanly inside (`innerSpinRing`)
+  // Subtle orbiting rose-gold eclipse starlight motes drifting cleanly inside (`innerSpinRing`)
   const innerSpinRing = new THREE.Group();
-  const starGeo = cachedGeometry('n1_halo_star', () => new THREE.OctahedronGeometry(0.052, 0));
+  const starGeo = cachedGeometry('n1_v2_halo_star', () => new THREE.OctahedronGeometry(0.048, 0));
   const starMatA = new THREE.MeshBasicMaterial({ color: goldBright });
   const starMatB = new THREE.MeshBasicMaterial({ color: magentaCore });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
     const st = new THREE.Mesh(starGeo, i % 2 === 0 ? starMatA : starMatB);
-    st.position.set(Math.cos(a) * 0.64, Math.sin(a) * 0.64, 0.025);
+    st.position.set(Math.cos(a) * 0.56, Math.sin(a) * 0.56, 0.02);
+    st.scale.set(0.75, 1.35, 0.75);
     innerSpinRing.add(st);
   }
 
-  halo.add(crescentArc, innerSpinRing);
+  halo.add(crescentGlow, crescentBody, crescentGroove, innerGoldArc, spikesMesh, innerSpinRing);
   halo.userData.fixedSpireBackHalo = true;
   halo.userData.innerSpinRing = innerSpinRing;
   halo.traverse((c) => {
@@ -3980,106 +4093,197 @@ function makeUmbralCrescentHalo(p) {
 }
 
 /**
- * Builds one Ascended Nyxario N1 Tattered Shadow-Flame Wing!
+ * Builds one Ascended Nyxario N1 Organic Billowing Tattered Shadow-Flame Wing!
  * Exact 1-to-1 match to `nyxario_prop_n1_1798472781416.jpg`:
- * - Sculpted sweeping golden wing-bone upper arch spine + inner golden spur
- * - 5 jagged layered dark-violet shadow flames rimmed in incandescent rose-magenta & golden fire tips
- * - 3 detached floating magenta-gold fire-ember shards trailing off the jagged wingtips!
+ * - Smooth sculpted Bezier curved golden upper wing-bone arch + claw spur
+ * - Continuous undulating tattered shadow-fire wing web (deep obsidian-violet inner shadow-flame body
+ *   protruding cleanly on BOTH front & back faces, rimmed in glowing rose-magenta & golden fire tongues!)
+ * - 4 detached curved flame-ember wisps floating past the burning wingtips (`isUmbralFlameWing`)!
+ * - Uses `mirrorGroup.rotation.y = Math.PI` for the left wing so outlines stay 100% crisp with positive determinant!
  */
 function makeUmbralFlameWing(side, p) {
   const pivot = new THREE.Group();
-  const s = side; // -1 = left, +1 = right
-  const featherGeo = getFeatherBladeGeo();
+  const mirrorGroup = new THREE.Group();
+  if (side < 0) mirrorGroup.rotation.y = Math.PI;
+  pivot.add(mirrorGroup);
+
   const gold = p.trim || 0xf5c451;
-  const goldBright = p.trimBright || 0xffe596;
-  const shadowCore = p.wing || 0x1c0f30;
-  const plumDeep = p.hoodDark || 0x2b1d45;
+  const goldBright = p.trimBright || 0xffe89c;
   const magenta = p.magenta || 0xec4899;
   const magentaBright = p.magentaBright || 0xff7bc4;
 
-  // 1) Sculpted Golden Wing-Bone Upper Arch Spine + Dark-Violet Shadow-Core Inner Flames
-  const solidParts = [
-    // Sweeping upper golden wing-bone arm arcing proudly up & outward!
-    { g: PRIM.box(), c: gold, p: [s * 0.34, 0.30, -0.02], r: [0, -s * 0.14, -s * 0.72], s: [0.10, 0.72, 0.08] },
-    { g: PRIM.cone(4), c: goldBright, p: [s * 0.68, 0.68, -0.04], r: [0, -s * 0.14, -s * 0.62], s: [0.12, 0.44, 0.09] },
-    // Secondary golden wing-joint claw spur
-    { g: PRIM.cone(4), c: goldBright, p: [s * 0.48, 0.56, -0.01], r: [0, 0, -s * 0.25], s: [0.09, 0.28, 0.07] },
-  ];
-
-  // 5 Jagged Layered Shadow-Flame Plumes fanning dramatically outward!
-  const plumeSpecs = [
-    { ang: 0.78, dist: 0.32, len: 1.38, w: 0.94, zOff: -0.04 },
-    { ang: 0.48, dist: 0.30, len: 1.24, w: 0.88, zOff: -0.06 },
-    { ang: 0.18, dist: 0.28, len: 1.08, w: 0.82, zOff: -0.08 },
-    { ang: -0.14, dist: 0.26, len: 0.92, w: 0.76, zOff: -0.10 },
-    { ang: -0.44, dist: 0.22, len: 0.72, w: 0.68, zOff: -0.11 },
-  ];
-
-  const glowGroup = new THREE.Group();
-  const magMat = new THREE.MeshBasicMaterial({ color: magenta });
-  const magBrightMat = new THREE.MeshBasicMaterial({ color: magentaBright });
-  const goldGlowMat = new THREE.MeshBasicMaterial({ color: goldBright });
-  const emberGeo = cachedGeometry('n1_wing_ember', () => new THREE.OctahedronGeometry(0.085, 0));
-
-  for (let i = 0; i < plumeSpecs.length; i++) {
-    const sp = plumeSpecs[i];
-    const dx = Math.cos(sp.ang) * s;
-    const dy = Math.sin(sp.ang);
-    const rotZ = Math.atan2(dy, dx) - Math.PI / 2;
-    const rx = dx * sp.dist;
-    const ry = dy * sp.dist + 0.04;
-
-    // Outer blazing magenta-gold jagged flame rim (visible cleanly from BOTH front & back!)
-    const flameOuter = addOutline(
-      new THREE.Mesh(featherGeo, i === 0 || i === 2 ? magBrightMat : magMat),
-      0.018,
-      INK_HEX
-    );
-    flameOuter.position.set(rx, ry, sp.zOff);
-    flameOuter.rotation.set(0.04, -s * 0.14, rotZ);
-    flameOuter.scale.set(sp.w * 1.15, sp.len * 1.04, 0.72);
-    glowGroup.add(flameOuter);
-
-    // Golden incandescent flame-tip flare licking off the jagged wingtip!
-    const tipFlare = new THREE.Mesh(featherGeo, goldGlowMat);
-    tipFlare.position.set(rx + dx * (sp.len * 0.44), ry + dy * (sp.len * 0.44), sp.zOff);
-    tipFlare.rotation.set(0.04, -s * 0.14, rotZ);
-    tipFlare.scale.set(sp.w * 0.54, sp.len * 0.46, 0.82);
-    glowGroup.add(tipFlare);
-
-    // Deep Abyssal Obsidian-Violet Shadow-Flame Core protruding cleanly on BOTH Front & Back faces!
-    solidParts.push({
-      g: featherGeo,
-      c: i % 2 === 0 ? 0x160926 : 0x24103c,
-      p: [rx + dx * 0.03, ry + dy * 0.03, sp.zOff],
-      r: [0.04, -s * 0.14, rotZ],
-      s: [sp.w * 0.84, sp.len * 0.82, 1.44],
+  // 1) Sculpted Curved Golden Wing-Bone Upper Arch Spine (`ExtrudeGeometry`)
+  const boneGeo = cachedGeometry('n1_v2_wing_bone', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.0, -0.02);
+    sh.quadraticCurveTo(0.24, 0.08, 0.44, 0.28);
+    // Sharp ornate upward bone claw spur at wing elbow
+    sh.lineTo(0.45, 0.56);
+    sh.quadraticCurveTo(0.54, 0.44, 0.56, 0.36);
+    // Sweeping curved upper bone arc toward blazing tip
+    sh.quadraticCurveTo(0.76, 0.54, 0.96, 0.80);
+    sh.quadraticCurveTo(0.78, 0.72, 0.52, 0.48);
+    sh.quadraticCurveTo(0.26, 0.24, -0.02, 0.10);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.072,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.014,
+      bevelSegments: 2,
+      curveSegments: 10,
     });
-  }
+    geo.translate(0, 0, -0.036);
+    return geo;
+  });
+  const boneMesh = addOutline(new THREE.Mesh(boneGeo, makeToonMat(gold, goldBright, 0.22)), 0.022, INK_HEX);
 
-  // 3 Detached Hovering Magenta-Gold Fire-Ember Shards drifting past the jagged wingtips!
+  // 2) Continuous Organic Billowing Outer Flame Silhouette (glowing rose-magenta fire rim!)
+  const flameOuterGeo = cachedGeometry('n1_v2_wing_flame_outer', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.04, 0.06);
+    // Sweeps under bone up into towering curved upper flame tongue
+    sh.bezierCurveTo(0.48, 0.32, 1.06, 0.76, 1.62, 1.12);
+    // Curled downward flame lick into deep fiery notch 1
+    sh.bezierCurveTo(1.44, 0.84, 1.32, 0.70, 1.08, 0.64);
+    // Second billowing flame tongue flaring outward
+    sh.bezierCurveTo(1.28, 0.58, 1.44, 0.52, 1.56, 0.44);
+    // Fiery notch 2
+    sh.bezierCurveTo(1.32, 0.28, 1.16, 0.20, 0.94, 0.14);
+    // Third curved flame tongue curling outward
+    sh.bezierCurveTo(1.12, 0.08, 1.24, 0.01, 1.32, -0.08);
+    // Ragged wavy smoky lower fire scallops curving back to shoulder root
+    sh.bezierCurveTo(1.10, -0.18, 0.98, -0.26, 0.84, -0.34);
+    sh.bezierCurveTo(0.76, -0.24, 0.68, -0.20, 0.58, -0.22);
+    sh.bezierCurveTo(0.50, -0.30, 0.44, -0.36, 0.36, -0.40);
+    sh.bezierCurveTo(0.26, -0.30, 0.16, -0.22, 0.04, -0.20);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.044,
+      bevelEnabled: true,
+      bevelThickness: 0.010,
+      bevelSize: 0.008,
+      bevelSegments: 1,
+      curveSegments: 12,
+    });
+    geo.translate(0, 0, -0.022);
+    return geo;
+  });
+  const flameOuterMesh = addOutline(
+    new THREE.Mesh(flameOuterGeo, new THREE.MeshBasicMaterial({ color: magenta })),
+    0.020,
+    INK_HEX
+  );
+  flameOuterMesh.position.z = -0.01;
+
+  // 3) Incandescent Champagne-Gold / Peach Flame-Tip Rim licking along the outer fire crests!
+  const flameGoldRimGeo = cachedGeometry('n1_v2_wing_flame_gold', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.52, 0.40);
+    sh.bezierCurveTo(0.96, 0.68, 1.34, 0.94, 1.66, 1.16);
+    sh.bezierCurveTo(1.48, 0.88, 1.36, 0.74, 1.16, 0.67);
+    sh.bezierCurveTo(1.34, 0.60, 1.48, 0.54, 1.60, 0.45);
+    sh.bezierCurveTo(1.38, 0.30, 1.24, 0.22, 1.04, 0.16);
+    sh.bezierCurveTo(1.20, 0.08, 1.28, 0.02, 1.36, -0.09);
+    sh.bezierCurveTo(1.18, -0.04, 1.06, 0.04, 0.92, 0.12);
+    sh.bezierCurveTo(1.12, 0.26, 1.24, 0.34, 1.36, 0.42);
+    sh.bezierCurveTo(1.16, 0.48, 1.02, 0.56, 0.90, 0.64);
+    sh.bezierCurveTo(1.14, 0.76, 1.26, 0.86, 1.40, 0.98);
+    sh.bezierCurveTo(1.12, 0.82, 0.84, 0.62, 0.52, 0.40);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.056, bevelEnabled: false, curveSegments: 10 });
+    geo.translate(0, 0, -0.028);
+    return geo;
+  });
+  const flameGoldRim = new THREE.Mesh(flameGoldRimGeo, new THREE.MeshBasicMaterial({ color: 0xffd27d }));
+  flameGoldRim.position.z = -0.01;
+
+  // 4) Deep Abyssal Obsidian-Violet Shadow-Fire Body (thicker in Z = 0.088 so BOTH Front & Back show rich dark flame!)
+  const flameDarkCoreGeo = cachedGeometry('n1_v2_wing_dark_core', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.06, 0.02);
+    sh.bezierCurveTo(0.46, 0.26, 0.92, 0.60, 1.36, 0.88);
+    sh.bezierCurveTo(1.18, 0.64, 1.08, 0.54, 0.90, 0.48);
+    sh.bezierCurveTo(1.06, 0.44, 1.18, 0.38, 1.28, 0.32);
+    sh.bezierCurveTo(1.06, 0.20, 0.94, 0.14, 0.78, 0.08);
+    sh.bezierCurveTo(0.92, 0.02, 1.00, -0.04, 1.06, -0.10);
+    sh.bezierCurveTo(0.88, -0.16, 0.78, -0.22, 0.68, -0.26);
+    sh.bezierCurveTo(0.58, -0.16, 0.52, -0.14, 0.44, -0.16);
+    sh.bezierCurveTo(0.36, -0.22, 0.30, -0.26, 0.22, -0.28);
+    sh.bezierCurveTo(0.14, -0.20, 0.10, -0.16, 0.06, -0.14);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.082,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.008,
+      bevelSegments: 1,
+      curveSegments: 10,
+    });
+    geo.translate(0, 0, -0.041);
+    return geo;
+  });
+  const flameDarkCore = new THREE.Mesh(flameDarkCoreGeo, makeToonMat(0x180a2b, 0x3b1259, 0.14));
+  flameDarkCore.position.z = -0.01;
+
+  // Inner royal twilight-purple flame-swirl highlight veins floating inside the obsidian body!
+  const innerSwirlGeo = cachedGeometry('n1_v2_wing_swirl', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.24, 0.04);
+    sh.bezierCurveTo(0.56, 0.24, 0.84, 0.44, 1.10, 0.62);
+    sh.bezierCurveTo(0.92, 0.42, 0.78, 0.34, 0.64, 0.28);
+    sh.bezierCurveTo(0.78, 0.22, 0.88, 0.16, 0.96, 0.10);
+    sh.bezierCurveTo(0.76, 0.02, 0.62, -0.04, 0.46, -0.10);
+    sh.bezierCurveTo(0.34, -0.06, 0.28, -0.02, 0.24, 0.04);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.102, bevelEnabled: false, curveSegments: 8 });
+    geo.translate(0, 0, -0.051);
+    return geo;
+  });
+  const innerSwirl = new THREE.Mesh(innerSwirlGeo, new THREE.MeshBasicMaterial({ color: 0x3d1963 }));
+  innerSwirl.position.z = -0.01;
+
+  // 5) 4 Detached Curved Flame-Wisp Embers drifting organically off the burning wingtips!
+  const wispGeo = cachedGeometry('n1_v2_wing_ember_wisp', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -0.06);
+    sh.quadraticCurveTo(0.06, 0.0, 0.02, 0.13);
+    sh.quadraticCurveTo(-0.04, 0.05, -0.05, -0.01);
+    sh.quadraticCurveTo(-0.04, -0.06, 0, -0.06);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: false, curveSegments: 6 });
+    geo.translate(0, 0, -0.018);
+    return geo;
+  });
+  const wispMatA = new THREE.MeshBasicMaterial({ color: magentaBright });
+  const wispMatB = new THREE.MeshBasicMaterial({ color: 0xffd27d });
   const emberSpecs = [
-    [s * 1.48, 1.06, -0.04, 1.15],
-    [s * 1.56, 0.42, -0.07, 0.95],
-    [s * 1.32, -0.18, -0.09, 0.85],
+    { pos: [1.56, 0.84, -0.01], rot: -0.62, sc: 1.35, gold: false, ph: 0.2 },
+    { pos: [1.68, 0.26, -0.02], rot: -0.95, sc: 1.10, gold: true, ph: 1.5 },
+    { pos: [1.24, -0.32, -0.02], rot: -1.18, sc: 0.96, gold: false, ph: 2.9 },
+    { pos: [0.96, 0.96, -0.01], rot: -0.44, sc: 0.88, gold: true, ph: 4.1 },
   ];
+  const floatingEmbers = [];
   for (let i = 0; i < emberSpecs.length; i++) {
-    const [ex, ey, ez, esc] = emberSpecs[i];
-    const em = addOutline(new THREE.Mesh(emberGeo, i === 1 ? goldGlowMat : magBrightMat), 0.014, INK_HEX);
-    em.position.set(ex, ey, ez);
-    em.rotation.z = -s * (0.45 + i * 0.25);
-    em.scale.set(0.75 * esc, 1.55 * esc, 0.65 * esc);
-    glowGroup.add(em);
+    const es = emberSpecs[i];
+    const em = addOutline(new THREE.Mesh(wispGeo, es.gold ? wispMatB : wispMatA), 0.014, INK_HEX);
+    em.position.set(es.pos[0], es.pos[1], es.pos[2]);
+    em.rotation.z = es.rot;
+    em.scale.setScalar(es.sc);
+    em.userData.basePos = es.pos;
+    em.userData.phase = es.ph;
+    mirrorGroup.add(em);
+    floatingEmbers.push(em);
   }
 
-  const solidMesh = buildMergedParts(solidParts, 0.024, true, 0x120620, 0.03);
-  solidMesh.userData.noFlash = true;
-  glowGroup.traverse((c) => {
+  mirrorGroup.add(flameOuterMesh, flameGoldRim, flameDarkCore, innerSwirl, boneMesh);
+  pivot.traverse((c) => {
     c.userData.noFlash = true;
   });
-  pivot.add(solidMesh, glowGroup);
-  pivot.userData.isCrystalWing = true;
-  pivot.userData.baseY = 1.06;
+  pivot.userData.isUmbralFlameWing = true;
+  pivot.userData.flameOuterMesh = flameOuterMesh;
+  pivot.userData.floatingEmbers = floatingEmbers;
+  pivot.userData.baseY = 1.04;
   return pivot;
 }
 
@@ -4109,15 +4313,15 @@ function makeUmbralCoronaMandala() {
 }
 
 /**
- * Builds Nyxario Concept N1 ("Asesino de la Corona Umbría") 1-to-1 Sculpted 3D God Model!
+ * Builds Nyxario Concept N1 ("Asesino de la Corona Umbría") 1-to-1 Sculpted 3D God Model (v2 Masterpiece)!
  * Faithfully matches approved sheet `nyxario_prop_n1_1798472781416.jpg` under `aog-3d-character-design`:
- * - Zero boxy blocks: rounded `PRIM.ico1()` deep twilight-plum assassin hood & layered pauldrons,
- *   tapered `PRIM.cyl(8)` obsidian-violet cuirass, arms, vambraces, legs & golden-toed assassin boots.
- * - Twin 3-segment curved golden horns poking cleanly through the hood + glowing warm rose-pink chibi eyes.
- * - Base: Draped plum ninja scarf collar + FLUID ARTICULATED twin swallowtail scarf tails with gold notched tips!
- * - Ascended: Blazing Black-Sun Eclipse Chest Core, comic-outlined magenta jewels (forehead, collarbone clasps,
- *   belt, gauntlets, knees), FLUID ARTICULATED split twin-tail flaming magenta-edged cloak, Spiked Dark-Eclipse
- *   Crescent Moon Halo, Tattered Magenta-Gold Shadow-Flame Wings, Swirling Ground Seal, & Twin Twilight Daggers!
+ * - Vertex-sculpted smooth peaked twilight-plum Assassin Hood with concave recessed interior, continuous
+ *   sculpted curved golden cowl arch (zero floating box sticks!), draped rear cloth fold, and twin curved horns.
+ * - Deeply recessed pitch-black shadow face with soft glowing warm cream-rose chibi eyes tucked cleanly INSIDE the hood!
+ * - Base Form: Seamless draped hood-cowl neck wrap extending continuously (zero gaps!) into a sculpted curved
+ *   forked swallowtail cloth tail animated with fluid wind-wave physics (`isSideScarf`).
+ * - Ascended Form: Blazing Black-Sun Eclipse Chest Core, comic-outlined magenta jewels, Split Twin-Tail Flaming
+ *   Cloak, Detailed Tapered Spiked Crescent Moon Halo, Organic Billowing Shadow-Flame Wings, and Swirling Ground Seal!
  */
 function buildNyxarioUmbralCoronaModel(ascended, skin) {
   const p = skin.palette;
@@ -4184,13 +4388,9 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     const leg = new THREE.Group();
     leg.position.set(xOff, 0.42, 0);
     const parts = [
-      // Tapered contoured dark-violet assassin thigh
       { g: PRIM.cyl(8, 0.44, 0.40), c: armorDark, p: [0, 0.02, 0], s: [0.32, 0.24, 0.32] },
-      // Tapered royal-plum armored shin greave
       { g: PRIM.cyl(8, 0.40, 0.46), c: hood, p: [0, -0.15, 0.02], s: [0.33, 0.22, 0.35] },
-      // Sculpted golden diamond kneepad trim
       { g: PRIM.octa(), c: gold, p: [0, -0.04, 0.18], s: [0.15, 0.18, 0.08] },
-      // Rounded assassin boot + curved golden ankle band + sculpted golden toe-cap!
       { g: PRIM.cyl(8, 0.44, 0.50), c: armor, p: [0, -0.29, 0.05], s: [0.35, 0.16, 0.45] },
       { g: PRIM.cyl(8, 0.48, 0.48), c: gold, p: [0, -0.21, 0.03], s: [0.35, 0.05, 0.37] },
       { g: PRIM.ico1(), c: gold, p: [0, -0.30, 0.23], s: [0.23, 0.11, 0.16] },
@@ -4209,21 +4409,21 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   const rightLeg = makeLeg(0.23);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // 3) Organic Sculpted Assassin Cuirass, Draped Scarf Cowl, Layered Pauldrons & Pointed Tabards!
+  // 3) Organic Sculpted Assassin Cuirass, Seamless Draped Hood-Cowl Collar, Pauldrons & Pointed Tabards!
   const torsoParts = [
-    // Tapered octagonal obsidian-violet assassin cuirass (athletic agile silhouette — zero blocks!)
+    // Tapered octagonal obsidian-violet assassin cuirass
     { g: PRIM.cyl(8, 0.54, 0.42), c: armor, p: [0, 0.87, 0], s: [0.92, 0.48, 0.64] },
     // Contoured tapered dark-violet waist
     { g: PRIM.cyl(8, 0.44, 0.40), c: armorDark, p: [0, 0.60, 0], s: [0.76, 0.24, 0.54] },
-    // Draped twilight-plum assassin cowl scarf wrapping collar + crisp golden edging!
-    { g: PRIM.cyl(8, 0.46, 0.52), c: hood, p: [0, 1.09, 0.01], s: [0.82, 0.14, 0.64] },
-    { g: PRIM.cyl(8, 0.48, 0.50), c: hoodLight, p: [0, 1.03, 0.03], s: [0.76, 0.09, 0.62] },
-    { g: PRIM.cyl(8, 0.50, 0.50), c: gold, p: [0, 1.13, 0.02], s: [0.74, 0.048, 0.58] },
+    // Seamless layered hood-cowl mantle draping smoothly from lower hood over collar & upper chest!
+    { g: PRIM.cyl(10, 0.44, 0.54), c: hood, p: [0, 1.11, 0.01], s: [0.88, 0.18, 0.68] },
+    { g: PRIM.cyl(10, 0.48, 0.50), c: hoodLight, p: [0, 1.03, 0.03], s: [0.82, 0.10, 0.66] },
+    { g: PRIM.cyl(10, 0.50, 0.50), c: gold, p: [0, 0.99, 0.04], s: [0.78, 0.042, 0.62] },
     // Crisp golden V-chevron breastplate armor lines framing chest
-    { g: PRIM.box(), c: gold, p: [-0.20, 0.96, 0.30], r: [0, 0.14, -0.44], s: [0.28, 0.044, 0.05] },
-    { g: PRIM.box(), c: gold, p: [0.20, 0.96, 0.30], r: [0, -0.14, 0.44], s: [0.28, 0.044, 0.05] },
-    { g: PRIM.box(), c: gold, p: [-0.18, 0.77, 0.29], r: [0, 0.12, -0.34], s: [0.23, 0.042, 0.05] },
-    { g: PRIM.box(), c: gold, p: [0.18, 0.77, 0.29], r: [0, -0.12, 0.34], s: [0.23, 0.042, 0.05] },
+    { g: PRIM.box(), c: gold, p: [-0.20, 0.93, 0.30], r: [0, 0.14, -0.44], s: [0.27, 0.042, 0.05] },
+    { g: PRIM.box(), c: gold, p: [0.20, 0.93, 0.30], r: [0, -0.14, 0.44], s: [0.27, 0.042, 0.05] },
+    { g: PRIM.box(), c: gold, p: [-0.18, 0.76, 0.29], r: [0, 0.12, -0.34], s: [0.23, 0.040, 0.05] },
+    { g: PRIM.box(), c: gold, p: [0.18, 0.76, 0.29], r: [0, -0.12, 0.34], s: [0.23, 0.040, 0.05] },
 
     // Contoured golden waist belt + diamond buckle + Pointed Twilight-Plum Front & Rear Tabards!
     { g: PRIM.cyl(8, 0.46, 0.48), c: gold, p: [0, 0.58, 0.01], s: [0.84, 0.096, 0.60] },
@@ -4236,7 +4436,7 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     { g: PRIM.box(), c: armor, p: [-0.35, 0.45, 0.165], r: [0.08, 0.28, -0.22], s: [0.22, 0.24, 0.12] },
     { g: PRIM.box(), c: gold, p: [0.34, 0.44, 0.14], r: [0.08, -0.28, 0.22], s: [0.27, 0.29, 0.12] },
     { g: PRIM.box(), c: armor, p: [0.35, 0.45, 0.165], r: [0.08, -0.28, 0.22], s: [0.22, 0.24, 0.12] },
-    // Rear Pointed Tabard + Clean Backplate Gold V-Trim (crisp in Base Back View!)
+    // Rear Pointed Tabard + Clean Backplate Gold V-Trim
     { g: tabardGeo, c: gold, p: [0, 0.36, -0.28], r: [0.10, Math.PI, 0], s: [0.42, 0.42, 0.45] },
     { g: tabardGeo, c: hood, p: [0, 0.37, -0.305], r: [0.10, Math.PI, 0], s: [0.33, 0.36, 0.47] },
     { g: PRIM.box(), c: gold, p: [-0.16, 0.85, -0.31], r: [0, 0, 0.36], s: [0.30, 0.044, 0.05] },
@@ -4263,13 +4463,11 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   ];
 
   if (ascended) {
-    // Ascended Double-Tiered Winged Golden Pauldron Plates + Golden Collarbone Clasps!
     torsoParts.push(
       { g: PRIM.cyl(8, 0.44, 0.48), c: goldBright, p: [-0.54, 1.07, 0.0], r: [0, 0, 0.24], s: [0.40, 0.06, 0.46] },
       { g: PRIM.cyl(8, 0.44, 0.48), c: goldBright, p: [0.54, 1.07, 0.0], r: [0, 0, -0.24], s: [0.40, 0.06, 0.46] },
       { g: featherGeo, c: goldBright, p: [-0.63, 1.05, -0.01], r: [0, 0, 0.66], s: [0.60, 0.40, 0.72] },
       { g: featherGeo, c: goldBright, p: [0.63, 1.05, -0.01], r: [0, 0, -0.66], s: [0.60, 0.40, 0.72] },
-      // Golden round collarbone clasp bezels (matching Hero Showcase!)
       { g: PRIM.cyl(8, 0.5, 0.5), c: goldBright, p: [-0.32, 1.06, 0.25], r: [Math.PI / 2, 0, 0], s: [0.18, 0.06, 0.18] },
       { g: PRIM.cyl(8, 0.5, 0.5), c: goldBright, p: [0.32, 1.06, 0.25], r: [Math.PI / 2, 0, 0], s: [0.18, 0.06, 0.18] }
     );
@@ -4277,18 +4475,17 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   bodyGroup.add(buildMergedParts(torsoParts, 0.038, true, 0x1a0d2b, 0.05));
 
   // 3B) TRUE ARTICULATED FLUID CLOTH PHYSICS (`capePivot` + `capeLowerPivot` + `capeWingL`/`capeWingR`)!
-  // - Base Form: Iconic Flowing Twin Swallowtail Assassin Scarf Tails trailing gracefully to left-rear!
-  // - Ascended Form: Split Twin-Tail Flaming Umbral Assassin Cloak with incandescent magenta-gold hems!
+  // - Base Form: Seamless Draped Hood-Cowl Continuation (`isSideScarf`) flowing smoothly with ZERO gaps into curved swallowtail tips!
+  // - Ascended Form: Split Twin-Tail Flaming Umbral Assassin Cloak with rose-magenta shoulder-blade gems & incandescent hems!
   const capePivot = new THREE.Group();
-  capePivot.position.set(0, 1.06, -0.24);
-  capePivot.userData.baseRotX = ascended ? 0.16 : 0.22;
-
   let capeLowerPivot = null;
   let capeWingL = null;
   let capeWingR = null;
 
   if (ascended) {
-    // Upper royal twilight-plum mantle yoke with twin golden clasp bezels & comic-outlined magenta shoulder-blade diamonds!
+    capePivot.position.set(0, 1.06, -0.24);
+    capePivot.userData.baseRotX = 0.16;
+
     const capeUpperParts = [
       { g: PRIM.cyl(8, 0.46, 0.52), c: hoodDark, p: [0, 0.01, -0.02], s: [0.76, 0.14, 0.24] },
       { g: PRIM.box(), c: gold, p: [-0.22, -0.18, -0.11], r: [0.06, 0, 0.30], s: [0.056, 0.36, 0.048] },
@@ -4297,7 +4494,6 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
       { g: PRIM.octa(), c: goldBright, p: [0.24, -0.03, -0.13], s: [0.14, 0.18, 0.075] },
     ];
     capePivot.add(buildMergedParts(capeUpperParts, 0.028, true, 0x240c38, 0.06));
-    // Twin rose-magenta shoulder-blade diamond gems (EXACT match to ASCENDED FORM - BACK VIEW!)
     const backGemMat = new THREE.MeshBasicMaterial({ color: magenta });
     const backGemCoreMat = new THREE.MeshBasicMaterial({ color: magentaCore });
     for (const s of [-1, 1]) {
@@ -4312,16 +4508,13 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
       capePivot.add(bg, bc);
     }
 
-    // Secondary lower SPLIT TWIN-TAIL flaming cloak hem pivot (open V-split down center reveals plum rear tabard!)
     capeLowerPivot = new THREE.Group();
     capeLowerPivot.position.set(0, -0.34, -0.08);
     capeLowerPivot.userData.baseRotX = 0.09;
     const lowerParts = [
-      // Left flaming swallowtail coattail
       { g: capeGeo, c: goldBright, p: [-0.30, -0.24, -0.02], r: [0.08, 0.14, -0.20], s: [0.46, 0.56, 0.72] },
       { g: capeGeo, c: hood, p: [-0.30, -0.22, -0.032], r: [0.08, 0.14, -0.20], s: [0.38, 0.46, 0.76] },
       { g: capeGeo, c: magenta, p: [-0.33, -0.38, -0.04], r: [0.08, 0.14, -0.22], s: [0.40, 0.28, 0.78] },
-      // Right flaming swallowtail coattail
       { g: capeGeo, c: goldBright, p: [0.30, -0.24, -0.02], r: [0.08, -0.14, 0.20], s: [0.46, 0.56, 0.72] },
       { g: capeGeo, c: hood, p: [0.30, -0.22, -0.032], r: [0.08, -0.14, 0.20], s: [0.38, 0.46, 0.76] },
       { g: capeGeo, c: magenta, p: [0.33, -0.38, -0.04], r: [0.08, -0.14, 0.22], s: [0.40, 0.28, 0.78] },
@@ -4329,7 +4522,6 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     capeLowerPivot.add(buildMergedParts(lowerParts, 0.026, true, magenta, 0.14));
     capePivot.add(capeLowerPivot);
 
-    // Flaring Outer Twin-Tail Umbral Cloak Side Drapes (framing BOTH hips cleanly from Front & Back View!)
     const makeUmbralTail = (side) => {
       const wg = new THREE.Group();
       wg.position.set(side * 0.28, -0.08, -0.02);
@@ -4338,7 +4530,6 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
       const wParts = [
         { g: capeGeo, c: goldBright, p: [side * 0.22, -0.44, 0.02], r: [0.04, -side * 0.42, 0], s: [0.54, 0.88, 0.70] },
         { g: capeGeo, c: hood, p: [side * 0.22, -0.42, 0.00], r: [0.04, -side * 0.42, 0], s: [0.45, 0.76, 0.74] },
-        // Glowing rose-magenta flame edge licking up the lower swallowtail hem!
         { g: capeGeo, c: magenta, p: [side * 0.24, -0.60, 0.01], r: [0.04, -side * 0.42, 0], s: [0.46, 0.38, 0.76] },
         { g: PRIM.octa(), c: goldBright, p: [side * 0.30, -0.74, 0.03], r: [0.04, -side * 0.44, 0], s: [0.075, 0.13, 0.042] },
       ];
@@ -4349,92 +4540,239 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     capeWingR = makeUmbralTail(1);
     capePivot.add(capeWingL, capeWingR);
   } else {
-    // BASE FORM (EXACT match to Top-Right Turnaround!): Flowing Twin Notched Assassin Scarf Tails!
-    const scarfKnotParts = [
-      { g: PRIM.cyl(8, 0.46, 0.50), c: hood, p: [0, 0.01, -0.02], s: [0.74, 0.15, 0.26] },
-      { g: PRIM.box(), c: gold, p: [0.10, -0.04, -0.10], r: [0.12, 0, -0.22], s: [0.56, 0.046, 0.05] },
-      // Primary upper flowing scarf ribbon streaming diagonally out to the RIGHT-rear (+X from front, LEFT from back!)
-      { g: PRIM.box(), c: gold, p: [0.32, -0.07, -0.10], r: [0.12, -0.28, -0.24], s: [0.62, 0.18, 0.052] },
-      { g: PRIM.box(), c: hood, p: [0.32, -0.07, -0.115], r: [0.12, -0.28, -0.24], s: [0.56, 0.13, 0.058] },
-    ];
-    capePivot.add(buildMergedParts(scarfKnotParts, 0.026, true, 0x240c38, 0.06));
+    // BASE FORM (EXACT match to `BASE FORM - FRONT VIEW` & `BASE FORM - BACK VIEW` in concept art!):
+    // Continuous draped hood-cowl mantle sweeping seamlessly from the neck collar into a sculpted curved
+    // twin-swallowtail cloth ribbon (`isSideScarf = true`) with ZERO gaps & live wind ripple!
+    capePivot.position.set(0.14, 1.07, -0.21);
+    capePivot.userData.isSideScarf = true;
+    capePivot.userData.baseRotX = 0.08;
+    capePivot.userData.baseRotY = -0.10;
+    capePivot.userData.baseRotZ = -0.04;
 
-    // Secondary trailing lower scarf tail lagging fluidly behind (`capeLowerPivot`)!
+    // Continuous sculpted upper cowl-ribbon sweeping proudly out from inside the hood-cowl neck wrap!
+    const cowlUpperGoldGeo = cachedGeometry('n1_v2_cowl_upper_gold_b', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.26, 0.11);
+      sh.quadraticCurveTo(0.16, 0.13, 0.56, 0.04);
+      sh.lineTo(0.56, -0.17);
+      sh.quadraticCurveTo(0.16, -0.11, -0.26, -0.12);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 1, curveSegments: 8 });
+      geo.translate(0, 0, -0.024);
+      return geo;
+    });
+    const cowlUpperPlumGeo = cachedGeometry('n1_v2_cowl_upper_plum_b', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.24, 0.075);
+      sh.quadraticCurveTo(0.16, 0.095, 0.55, 0.01);
+      sh.lineTo(0.55, -0.135);
+      sh.quadraticCurveTo(0.16, -0.08, -0.24, -0.09);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.068, bevelEnabled: false, curveSegments: 8 });
+      geo.translate(0, 0, -0.034);
+      return geo;
+    });
+    capePivot.add(
+      addOutline(new THREE.Mesh(cowlUpperGoldGeo, makeToonMat(gold, goldBright, 0.12)), 0.022, INK_HEX),
+      new THREE.Mesh(cowlUpperPlumGeo, makeToonMat(hood, 0x240c38, 0.06))
+    );
+
+    // Secondary trailing forked swallowtail extension hinged OVERLAPPING inside the upper ribbon (ZERO gap!)
     capeLowerPivot = new THREE.Group();
-    capeLowerPivot.position.set(0.56, -0.14, -0.16);
-    capeLowerPivot.userData.baseRotX = 0.08;
-    capeLowerPivot.userData.baseRotZ = -0.12;
-    const scarfTailParts = [
-      // Upper forked swallowtail tip with crisp golden edge
-      { g: PRIM.box(), c: goldBright, p: [0.24, 0.02, -0.02], r: [0.06, -0.26, 0.14], s: [0.52, 0.15, 0.048] },
-      { g: PRIM.box(), c: hood, p: [0.24, 0.02, -0.032], r: [0.06, -0.26, 0.14], s: [0.46, 0.10, 0.054] },
-      { g: PRIM.cone(4), c: goldBright, p: [0.50, 0.08, -0.06], r: [0, -0.26, -Math.PI / 2 + 0.18], s: [0.11, 0.24, 0.05] },
-      // Lower flowing twin ribbon stream
-      { g: PRIM.box(), c: gold, p: [0.16, -0.16, -0.05], r: [0.10, -0.34, -0.38], s: [0.52, 0.14, 0.046] },
-      { g: PRIM.box(), c: hoodDark, p: [0.16, -0.16, -0.062], r: [0.10, -0.34, -0.38], s: [0.46, 0.095, 0.052] },
-      { g: PRIM.cone(4), c: goldBright, p: [0.38, -0.26, -0.10], r: [0, -0.34, -Math.PI / 2 - 0.34], s: [0.10, 0.22, 0.05] },
-    ];
-    capeLowerPivot.add(buildMergedParts(scarfTailParts, 0.024, true, 0x240c38, 0.06));
+    capeLowerPivot.position.set(0.49, -0.05, 0.0);
+    capeLowerPivot.userData.baseRotX = 0.03;
+    capeLowerPivot.userData.baseRotY = -0.08;
+    capeLowerPivot.userData.baseRotZ = -0.03;
+
+    const cowlForkGoldGeo = cachedGeometry('n1_v2_cowl_fork_gold_b', () => {
+      const sh = new THREE.Shape();
+      // Generous rounded overlapping root at x = -0.10 so hinge NEVER breaks open during cloth wind ripple!
+      sh.moveTo(-0.10, 0.10);
+      // Upper flowing swallowtail tip arcing proudly up & outward
+      sh.quadraticCurveTo(0.28, 0.18, 0.68, 0.04);
+      sh.quadraticCurveTo(0.44, -0.03, 0.24, -0.05);
+      // Fork V-notch between upper and lower cloth tails
+      sh.lineTo(0.18, -0.08);
+      // Lower longer draped swallowtail tip curving gracefully down & outward
+      sh.quadraticCurveTo(0.42, -0.15, 0.58, -0.35);
+      sh.quadraticCurveTo(0.22, -0.27, -0.10, -0.11);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.044, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1, curveSegments: 10 });
+      geo.translate(0, 0, -0.022);
+      return geo;
+    });
+    const cowlForkPlumGeo = cachedGeometry('n1_v2_cowl_fork_plum_b', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.08, 0.065);
+      sh.quadraticCurveTo(0.24, 0.13, 0.54, 0.03);
+      sh.quadraticCurveTo(0.36, -0.02, 0.18, -0.045);
+      sh.lineTo(0.12, -0.07);
+      sh.quadraticCurveTo(0.32, -0.14, 0.44, -0.28);
+      sh.quadraticCurveTo(0.18, -0.21, -0.08, -0.08);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.064, bevelEnabled: false, curveSegments: 10 });
+      geo.translate(0, 0, -0.032);
+      return geo;
+    });
+    capeLowerPivot.add(
+      addOutline(new THREE.Mesh(cowlForkGoldGeo, makeToonMat(gold, goldBright, 0.12)), 0.020, INK_HEX),
+      new THREE.Mesh(cowlForkPlumGeo, makeToonMat(hoodDark, 0x240c38, 0.06))
+    );
     capePivot.add(capeLowerPivot);
   }
   bodyGroup.add(capePivot);
 
-  // 4) SCULPTED ORGANIC TWILIGHT-PLUM ASSASSIN HOOD (`PRIM.ico1()`) + TWIN CURVED GOLDEN HORNS!
-  const headParts = [
-    // Smooth faceted rounded assassin hood cranium (EXACT A3/S1 chibi curvature — zero square block!)
-    { g: PRIM.ico1(), c: hood, p: [0, 1.50, -0.02], s: [1.10, 1.04, 1.12] },
-    // Sculpted pointed assassin hood crown crest & smooth folded rear cloth drape (clean Back View!)
-    { g: PRIM.cone(5), c: hood, p: [0, 1.89, -0.04], r: [-0.22, Math.PI / 5, 0], s: [0.76, 0.48, 0.80] },
-    { g: PRIM.ico1(), c: hoodLight, p: [0, 1.62, -0.24], s: [0.84, 0.56, 0.58] },
-    { g: PRIM.ico1(), c: hoodDark, p: [0, 1.34, -0.28], s: [0.86, 0.38, 0.50] },
-    // Sleek tapered diamond-chevron hood cheek curtains narrowing gracefully toward the chin!
-    { g: PRIM.cyl(8, 0.42, 0.46), c: hood, p: [-0.36, 1.38, 0.34], r: [0.06, 0.26, 0.28], s: [0.21, 0.44, 0.24] },
-    { g: PRIM.cyl(8, 0.42, 0.46), c: hood, p: [0.36, 1.38, 0.34], r: [0.06, -0.26, -0.28], s: [0.21, 0.44, 0.24] },
-    // Crisp golden V-brow hood border edging + central diamond hood crown peak!
-    { g: PRIM.box(), c: goldBright, p: [-0.24, 1.66, 0.46], r: [0, 0.24, 0.50], s: [0.48, 0.082, 0.11] },
-    { g: PRIM.box(), c: goldBright, p: [0.24, 1.66, 0.46], r: [0, -0.24, -0.50], s: [0.48, 0.082, 0.11] },
-    { g: PRIM.octa(), c: goldBright, p: [0, 1.83, 0.46], s: [0.20, 0.26, 0.10] },
-    // Tapered golden cheek-edge hood trim strips angling cleanly into the chin collar!
-    { g: PRIM.box(), c: gold, p: [-0.34, 1.37, 0.43], r: [0, 0.28, 0.26], s: [0.056, 0.42, 0.075] },
-    { g: PRIM.box(), c: gold, p: [0.34, 1.37, 0.43], r: [0, -0.28, -0.26], s: [0.056, 0.42, 0.075] },
-  ];
+  // 4) AUTHENTIC VERTEX-SCULPTED PEAKED ASSASSIN HOOD + OPEN-CHIN GOLDEN COWL ARCH + CURVED HORNS!
+  const hoodShellGeo = cachedGeometry('n1_v2_assassin_hood_shell', () => {
+    const geo = new THREE.SphereGeometry(0.58, 20, 14);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      const yn = y / 0.58;
+      if (yn > 0.05) {
+        const peak = Math.pow((yn - 0.05) / 0.95, 1.35);
+        x *= 1.0 - peak * 0.48;
+        y += peak * 0.16;
+        z -= peak * 0.12;
+      } else {
+        const low = Math.min(1, (-yn) / 0.95);
+        x *= 1.02 - low * 0.08;
+        z *= 1.04 - low * 0.06;
+      }
+      if (z > 0.14) {
+        const nx = Math.abs(x) / 0.36;
+        const ny = (y - 0.02) / 0.34;
+        const cavityDist = Math.hypot(nx, ny);
+        if (cavityDist < 1.05) {
+          const push = Math.cos(Math.min(1, cavityDist / 1.05) * (Math.PI / 2));
+          z -= push * 0.34;
+        }
+      }
+      if (z < -0.10) {
+        const foldWave = Math.exp(-Math.pow((y + 0.08 - x * 0.18) / 0.14, 2));
+        z -= foldWave * 0.055;
+      }
+      pos.setXYZ(i, x, y, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  });
+  const hoodShellMesh = addOutline(new THREE.Mesh(hoodShellGeo, makeToonMat(hood, 0x1a0d2b, 0.05)), 0.036, INK_HEX);
+  hoodShellMesh.position.set(0, 1.51, -0.02);
+  bodyGroup.add(hoodShellMesh);
 
-  // Iconic Twin 3-Segment Curved Golden Eclipse Horns poking cleanly through BOTH sides of the hood!
+  // Open-Chin Gothic Peaked Assassin Cowl Archway Lip (sharp V-brow tapering cleanly into dark chin shadow!)
+  const makeOpenGothicArchGeo = (key, outerW, outerTop, chinY, innerW, innerTop, depth, bevel = 0.016) =>
+    cachedGeometry(key, () => {
+      const sh = new THREE.Shape();
+      // Left outer chin -> sweeps up left cheek -> sharp gothic peak -> sweeps down right cheek -> right outer chin
+      sh.moveTo(-outerW * 0.56, chinY);
+      sh.quadraticCurveTo(-outerW * 0.98, chinY * 0.42, -outerW, -0.04);
+      sh.quadraticCurveTo(-outerW * 0.80, outerTop - 0.14, 0, outerTop);
+      sh.quadraticCurveTo(outerW * 0.80, outerTop - 0.14, outerW, -0.04);
+      sh.quadraticCurveTo(outerW * 0.98, chinY * 0.42, outerW * 0.56, chinY);
+      // Taper cleanly inward to inner right chin -> sweep up inner arch -> sharp inner V-brow peak -> inner left chin
+      sh.lineTo(innerW * 0.58, chinY + 0.03);
+      sh.quadraticCurveTo(innerW * 0.92, chinY * 0.35, innerW, -0.05);
+      sh.quadraticCurveTo(innerW * 0.68, innerTop - 0.12, 0, innerTop);
+      sh.quadraticCurveTo(-innerW * 0.68, innerTop - 0.12, -innerW, -0.05);
+      sh.quadraticCurveTo(-innerW * 0.92, chinY * 0.35, -innerW * 0.58, chinY + 0.03);
+      sh.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(sh, {
+        depth,
+        bevelEnabled: bevel > 0,
+        bevelThickness: bevel,
+        bevelSize: bevel * 0.85,
+        bevelSegments: 2,
+        curveSegments: 14,
+      });
+      geo.translate(0, 0, -depth / 2);
+      return geo;
+    });
+
+  // Outer twilight-plum cowl lip curving naturally forward over the dark void (open-chin gothic silhouette!)
+  const hoodLipGeo = makeOpenGothicArchGeo('n1_v2_hood_lip_open', 0.51, 0.44, -0.32, 0.37, 0.28, 0.18, 0.020);
+  const hoodLipMesh = addOutline(new THREE.Mesh(hoodLipGeo, makeToonMat(hoodLight, 0x1a0d2b, 0.05)), 0.026, INK_HEX);
+  hoodLipMesh.position.set(0, 1.46, 0.31);
+  hoodLipMesh.rotation.x = 0.07;
+  bodyGroup.add(hoodLipMesh);
+
+  // Continuous golden gothic assassin hood border lining top V-brow & cheeks cleanly (zero clunky chin bar!)
+  const hoodTrimGeo = makeOpenGothicArchGeo('n1_v2_hood_gold_open', 0.445, 0.385, -0.28, 0.362, 0.255, 0.068, 0.011);
+  const hoodTrimMesh = addOutline(new THREE.Mesh(hoodTrimGeo, makeToonMat(goldBright, gold, 0.16)), 0.017, INK_HEX);
+  hoodTrimMesh.position.set(0, 1.46, 0.405);
+  hoodTrimMesh.rotation.x = 0.07;
+  bodyGroup.add(hoodTrimMesh);
+
+  // Sculpted Golden Forehead Peak Crest + Twin Iconic 3-Segment Curved Golden Eclipse Horns!
+  const headAccParts = [
+    { g: PRIM.octa(), c: goldBright, p: [0, 1.84, 0.425], r: [0.08, 0, 0], s: [0.21, 0.26, 0.095] },
+  ];
   const hornScale = ascended ? 1.12 : 0.98;
   for (const s of [-1, 1]) {
-    headParts.push(
-      { g: PRIM.cyl(6, 0.48, 0.56), c: gold, p: [s * 0.38, 1.84, 0.14], r: [0.04, 0, -s * 0.48], s: [0.16 * hornScale, 0.28 * hornScale, 0.16 * hornScale] },
-      { g: PRIM.cyl(6, 0.38, 0.48), c: goldBright, p: [s * 0.47, 2.06, 0.12], r: [0.06, 0, -s * 0.10], s: [0.14 * hornScale, 0.28 * hornScale, 0.14 * hornScale] },
-      { g: PRIM.cone(5), c: goldBright, p: [s * 0.44, 2.30, 0.10], r: [0.06, 0, s * 0.28], s: [0.11 * hornScale, 0.32 * hornScale, 0.11 * hornScale] }
+    headAccParts.push(
+      { g: PRIM.cyl(7, 0.46, 0.56), c: gold, p: [s * 0.35, 1.82, 0.14], r: [0.06, 0, -s * 0.46], s: [0.16 * hornScale, 0.27 * hornScale, 0.16 * hornScale] },
+      { g: PRIM.cyl(7, 0.36, 0.46), c: goldBright, p: [s * 0.43, 2.04, 0.12], r: [0.06, 0, -s * 0.08], s: [0.14 * hornScale, 0.27 * hornScale, 0.14 * hornScale] },
+      { g: PRIM.cone(6), c: goldBright, p: [s * 0.40, 2.28, 0.10], r: [0.06, 0, s * 0.28], s: [0.11 * hornScale, 0.31 * hornScale, 0.11 * hornScale] }
     );
   }
+  bodyGroup.add(buildMergedParts(headAccParts, 0.036, true, 0x1a0d2b, 0.06));
 
-  bodyGroup.add(buildMergedParts(headParts, 0.042, true, 0x1a0d2b, 0.05));
-
-  // 5) Deep Abyssal Shadow Hood Face + Iconic Glowing Warm Rose-Pink Square-Rounded Chibi Eyes!
+  // 5) DEEPLY RECESSED ABYSSAL SHADOW FACE + SOFT WARM GLOWING CHIBI EYES (Clearly visible & tucked INSIDE hood!)
   const visorGroup = new THREE.Group();
-  visorGroup.position.set(0, 1.42, 0.34);
-  const faceVoid = buildMergedParts(
-    [{ g: PRIM.ico1(), c: 0x0b0514, s: [0.74, 0.62, 0.44] }],
-    0.022,
-    false
+  visorGroup.position.set(0, 1.42, 0.16);
+  // Front surface of faceVoid sits at z_local = 0.41 * 0.38 = 0.156 (z_world = 0.316) — cleanly BEHIND eyes!
+  const faceVoid = new THREE.Mesh(
+    cachedGeometry('n1_v2_face_void', () => new THREE.SphereGeometry(0.41, 14, 10)),
+    new THREE.MeshBasicMaterial({ color: 0x06020c })
   );
+  faceVoid.scale.set(0.96, 0.90, 0.38);
+  faceVoid.userData.noFlash = true;
   visorGroup.add(faceVoid);
 
-  const eyeOuterGeo = cachedGeometry('n1_eye_outer', () => new THREE.BoxGeometry(0.145, 0.205, 0.052));
-  const eyeCoreGeo = cachedGeometry('n1_eye_core', () => new THREE.BoxGeometry(0.092, 0.145, 0.058));
-  const eyeOuterMat = new THREE.MeshBasicMaterial({ color: magentaBright });
-  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: p.eyeCore || 0xffeef8 });
+  // Smooth rounded vertical capsule chibi eyes (soft warm cream-rose glow, deeply recessed at z_world = 0.355 INSIDE the z=0.44 hood arch!)
+  const eyeCapsuleGeo = cachedGeometry('n1_v2_eye_capsule_b', () => {
+    const sh = new THREE.Shape();
+    const w = 0.062;
+    const h = 0.102;
+    const r = 0.036;
+    sh.moveTo(-w + r, -h);
+    sh.lineTo(w - r, -h);
+    sh.quadraticCurveTo(w, -h, w, -h + r);
+    sh.lineTo(w, h - r);
+    sh.quadraticCurveTo(w, h, w - r, h);
+    sh.lineTo(-w + r, h);
+    sh.quadraticCurveTo(-w, h, -w, h - r);
+    sh.lineTo(-w, -h + r);
+    sh.quadraticCurveTo(-w, -h, -w + r, -h);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: false, curveSegments: 6 });
+    geo.translate(0, 0, -0.011);
+    return geo;
+  });
+  const eyeSoftHaloMat = new THREE.MeshBasicMaterial({
+    color: 0xffbed6,
+    transparent: true,
+    opacity: 0.62,
+  });
+  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff4f8 });
   for (const s of [-1, 1]) {
-    const eo = new THREE.Mesh(eyeOuterGeo, eyeOuterMat);
-    eo.position.set(s * 0.165, 0.02, 0.20);
-    eo.userData.noFlash = true;
-    eo.userData.isCloneEye = true;
-    const ec = new THREE.Mesh(eyeCoreGeo, eyeCoreMat);
-    ec.position.set(s * 0.165, 0.02, 0.206);
-    ec.userData.noFlash = true;
-    ec.userData.isCloneEye = true;
-    visorGroup.add(eo, ec);
+    // Positioned at z_local = 0.190 / 0.198 (z_world = 0.350 / 0.358): proud of faceVoid (0.316), yet recessed 0.08m INSIDE hood arch (0.44)!
+    const halo = new THREE.Mesh(eyeCapsuleGeo, eyeSoftHaloMat);
+    halo.position.set(s * 0.142, 0.015, 0.188);
+    halo.scale.set(1.18, 1.14, 0.8);
+    halo.userData.noFlash = true;
+    halo.userData.isCloneEye = true;
+
+    const core = new THREE.Mesh(eyeCapsuleGeo, eyeCoreMat);
+    core.position.set(s * 0.142, 0.015, 0.198);
+    core.userData.noFlash = true;
+    core.userData.isCloneEye = true;
+
+    visorGroup.add(halo, core);
   }
   bodyGroup.add(visorGroup);
 
@@ -4446,36 +4784,33 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     const goldGlowMat = new THREE.MeshBasicMaterial({ color: goldBright });
     const blackSunMat = new THREE.MeshBasicMaterial({ color: 0x090412 });
 
-    // Blazing Black-Sun Eclipse Core centered on his chest (EXACT match to Hero Showcase & Spectral Clone!)
     const chestEclipse = new THREE.Group();
-    chestEclipse.position.set(0, 0.89, 0.36);
+    chestEclipse.position.set(0, 0.86, 0.355);
     const blackOrb = new THREE.Mesh(PRIM.ico1(), blackSunMat);
-    blackOrb.scale.set(0.165, 0.165, 0.085);
+    blackOrb.scale.set(0.155, 0.155, 0.082);
     const coronaRing = new THREE.Mesh(
-      cachedGeometry('n1_chest_eclipse_ring', () => new THREE.TorusGeometry(0.115, 0.028, 6, 18)),
+      cachedGeometry('n1_chest_eclipse_ring', () => new THREE.TorusGeometry(0.112, 0.026, 6, 18)),
       goldGlowMat
     );
     coronaRing.position.z = 0.01;
     const magRing = new THREE.Mesh(
-      cachedGeometry('n1_chest_eclipse_mag', () => new THREE.TorusGeometry(0.145, 0.022, 6, 18)),
+      cachedGeometry('n1_chest_eclipse_mag', () => new THREE.TorusGeometry(0.142, 0.020, 6, 18)),
       magMat
     );
     magRing.position.z = -0.005;
-    // 4 crisp golden starburst corona rays around chest black-sun
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
       const ray = new THREE.Mesh(PRIM.cone(4), goldGlowMat);
-      ray.position.set(Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.01);
+      ray.position.set(Math.cos(a) * 0.155, Math.sin(a) * 0.155, 0.01);
       ray.rotation.z = a - Math.PI / 2;
-      ray.scale.set(0.055, 0.11, 0.04);
+      ray.scale.set(0.052, 0.105, 0.04);
       chestEclipse.add(ray);
     }
     chestEclipse.add(blackOrb, coronaRing, magRing);
     glowGroup.add(chestEclipse);
 
-    // Bold Comic-Outlined Faceted Magenta Jewels (Forehead Peak, Belt Buckle, Collarbone Clasps & Gauntlets!)
     const addMagGem = (x, y, z, sx, sy, sz) => {
-      const gem = addOutline(new THREE.Mesh(PRIM.octa(), magMat), 0.016, INK_HEX);
+      const gem = addOutline(new THREE.Mesh(PRIM.octa(), magMat), 0.015, INK_HEX);
       gem.position.set(x, y, z);
       gem.scale.set(sx, sy, sz);
       const core = new THREE.Mesh(PRIM.octa(), magCoreMat);
@@ -4483,12 +4818,13 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
       core.scale.set(sx * 0.46, sy * 0.46, sz * 0.44);
       glowGroup.add(gem, core);
     };
-    addMagGem(0, 1.83, 0.51, 0.11, 0.16, 0.075);
-    addMagGem(0, 0.58, 0.38, 0.105, 0.14, 0.075);
-    addMagGem(-0.32, 1.06, 0.29, 0.078, 0.088, 0.068);
-    addMagGem(0.32, 1.06, 0.29, 0.078, 0.088, 0.068);
-    addMagGem(-0.65, 0.58, 0.15, 0.082, 0.115, 0.068);
-    addMagGem(0.65, 0.58, 0.15, 0.082, 0.115, 0.068);
+    // Forehead peak gem nestled flush inside the golden assassin hood crest!
+    addMagGem(0, 1.84, 0.47, 0.10, 0.145, 0.068);
+    addMagGem(0, 0.58, 0.38, 0.102, 0.135, 0.072);
+    addMagGem(-0.32, 1.06, 0.29, 0.076, 0.086, 0.065);
+    addMagGem(0.32, 1.06, 0.29, 0.076, 0.086, 0.065);
+    addMagGem(-0.65, 0.58, 0.15, 0.080, 0.110, 0.065);
+    addMagGem(0.65, 0.58, 0.15, 0.080, 0.110, 0.065);
 
     glowGroup.traverse((c) => {
       c.userData.noFlash = true;
@@ -4496,19 +4832,19 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
     bodyGroup.add(glowGroup);
   }
 
-  // 7) Ascended Signature Exclusives: Spiked Dark-Eclipse Crescent Halo + Tattered Shadow-Flame Wings!
+  // 7) Ascended Signature Exclusives: Detailed Tapered Crescent Moon Halo + Organic Shadow-Flame Wings!
   let ascendedHalo = null;
   let fairyWingL = null;
   let fairyWingR = null;
   if (ascended) {
     fairyWingL = makeUmbralFlameWing(-1, p);
-    fairyWingL.position.set(-0.24, 1.06, -0.26);
+    fairyWingL.position.set(-0.22, 1.04, -0.26);
     fairyWingR = makeUmbralFlameWing(1, p);
-    fairyWingR.position.set(0.24, 1.06, -0.26);
+    fairyWingR.position.set(0.22, 1.04, -0.26);
     bodyGroup.add(fairyWingL, fairyWingR);
 
     ascendedHalo = makeUmbralCrescentHalo(p);
-    ascendedHalo.position.set(0.14, 1.72, -0.34);
+    ascendedHalo.position.set(0.10, 1.72, -0.34);
     bodyGroup.add(ascendedHalo);
   }
 
@@ -4526,13 +4862,13 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
   paralysisIcon.add(boltMesh);
   root.add(paralysisIcon);
 
-  // 9) Dual-Wield Weapon Pivots (Heroic Outward-Flared Right Hand + Offhand Twilight Twin Dagger on Ascended!)
+  // 9) Dual-Wield Weapon Pivots (Sleek Agile Assassin Fist Positions!)
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.58, 0.66, 0.14);
+  weaponPivot.position.set(0.55, 0.62, 0.15);
   bodyGroup.add(weaponPivot);
 
   const offhandWeaponPivot = new THREE.Group();
-  offhandWeaponPivot.position.set(-0.58, 0.66, 0.14);
+  offhandWeaponPivot.position.set(-0.55, 0.62, 0.15);
   offhandWeaponPivot.visible = false;
   bodyGroup.add(offhandWeaponPivot);
 
@@ -4566,7 +4902,8 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
 
 /**
  * Builds Nyxario Concept N1 3D Weapon Skin: "Dagas Gemelas del Crepúsculo" (`wskin_nyxario_eclipse`)!
- * Exact 1-to-1 match to `TWILIGHT TWIN DAGGERS` in `nyxario_prop_n1_1798472781416.jpg`:
+ * Sleek, proportionate assassin dagger scale (`0.68` Base / `0.74` Lv.5 Evolved) matching `TWILIGHT TWIN DAGGERS`
+ * in `nyxario_prop_n1_1798472781416.jpg`:
  * - Obsidian-violet wrapped assassin hilt + golden diamond pommel housing a magenta gem
  * - Swept angular golden diamond crossguard with comic-outlined faceted magenta crystal jewel
  * - Broad tapered obsidian-violet faceted dagger blade inlaid with blazing rose-magenta energy core
@@ -4574,7 +4911,7 @@ function buildNyxarioUmbralCoronaModel(ascended, skin) {
  */
 function buildNyxarioTwilightDaggerMesh(isEvolved = false) {
   const g = new THREE.Group();
-  const sc = isEvolved ? 1.12 : 1.0;
+  const sc = isEvolved ? 0.74 : 0.68;
 
   const obsidian = 0x221538;
   const obsidianDark = 0x130b22;
@@ -4586,31 +4923,30 @@ function buildNyxarioTwilightDaggerMesh(isEvolved = false) {
 
   const parts = [
     // 1) Wrapped obsidian assassin grip + golden collar bands + golden diamond pommel
-    { g: PRIM.cyl(6), c: obsidianDark, p: [0, 0, -0.05], r: [Math.PI / 2, 0, 0], s: [0.135, 0.42, 0.135] },
-    { g: PRIM.cyl(6), c: gold, p: [0, 0, -0.18], r: [Math.PI / 2, 0, 0], s: [0.16, 0.045, 0.16] },
-    { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.06], r: [Math.PI / 2, 0, 0], s: [0.16, 0.045, 0.16] },
-    { g: PRIM.octa(), c: goldBright, p: [0, 0, -0.30], s: [0.20, 0.17, 0.22] },
+    { g: PRIM.cyl(6), c: obsidianDark, p: [0, 0, -0.04], r: [Math.PI / 2, 0, 0], s: [0.135, 0.42, 0.135] },
+    { g: PRIM.cyl(6), c: gold, p: [0, 0, -0.17], r: [Math.PI / 2, 0, 0], s: [0.16, 0.045, 0.16] },
+    { g: PRIM.cyl(6), c: gold, p: [0, 0, 0.07], r: [Math.PI / 2, 0, 0], s: [0.16, 0.045, 0.16] },
+    { g: PRIM.octa(), c: goldBright, p: [0, 0, -0.29], s: [0.20, 0.17, 0.22] },
 
     // 2) Swept Angular Golden Diamond-Winged Crossguard
-    { g: PRIM.box(), c: gold, p: [0, 0, 0.20], s: [0.64, 0.13, 0.15] },
-    { g: PRIM.cone(4), c: goldBright, p: [-0.36, 0, 0.26], r: [Math.PI / 2, 0, 0.56], s: [0.12, 0.26, 0.10] },
-    { g: PRIM.cone(4), c: goldBright, p: [0.36, 0, 0.26], r: [Math.PI / 2, 0, -0.56], s: [0.12, 0.26, 0.10] },
-    { g: PRIM.octa(), c: goldBright, p: [0, 0, 0.23], s: [0.26, 0.19, 0.25] },
+    { g: PRIM.box(), c: gold, p: [0, 0, 0.21], s: [0.64, 0.13, 0.15] },
+    { g: PRIM.cone(4), c: goldBright, p: [-0.36, 0, 0.27], r: [Math.PI / 2, 0, 0.56], s: [0.12, 0.26, 0.10] },
+    { g: PRIM.cone(4), c: goldBright, p: [0.36, 0, 0.27], r: [Math.PI / 2, 0, -0.56], s: [0.12, 0.26, 0.10] },
+    { g: PRIM.octa(), c: goldBright, p: [0, 0, 0.24], s: [0.26, 0.19, 0.25] },
 
     // 3) Broad Tapered Double-Edged Twilight Assassin Blade (dark-violet spine + razor champagne-gold bevels!)
-    { g: PRIM.box(), c: obsidian, p: [0, 0, 0.72], s: [0.24, 0.11, 0.78] },
-    { g: PRIM.box(), c: goldBright, p: [-0.14, 0, 0.74], r: [0, -0.06, 0], s: [0.068, 0.085, 0.76] },
-    { g: PRIM.box(), c: goldBright, p: [0.14, 0, 0.74], r: [0, 0.06, 0], s: [0.068, 0.085, 0.76] },
+    { g: PRIM.box(), c: obsidian, p: [0, 0, 0.72], s: [0.24, 0.11, 0.76] },
+    { g: PRIM.box(), c: goldBright, p: [-0.14, 0, 0.74], r: [0, -0.06, 0], s: [0.068, 0.085, 0.74] },
+    { g: PRIM.box(), c: goldBright, p: [0.14, 0, 0.74], r: [0, 0.06, 0], s: [0.068, 0.085, 0.74] },
     // Razor tapered spear-diamond blade tip (obsidian center + golden razor tip!)
-    { g: PRIM.cone(4), c: goldBright, p: [0, 0, 1.32], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.36, 0.50, 0.11] },
-    { g: PRIM.cone(4), c: obsidian, p: [0, 0, 1.24], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.24, 0.36, 0.125] },
+    { g: PRIM.cone(4), c: goldBright, p: [0, 0, 1.30], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.36, 0.48, 0.11] },
+    { g: PRIM.cone(4), c: obsidian, p: [0, 0, 1.22], r: [Math.PI / 2, Math.PI / 4, 0], s: [0.24, 0.34, 0.125] },
   ];
 
   if (isEvolved) {
-    // Lv.5 Evolved twin golden crescent wing-spurs flanking the upper blade!
     parts.push(
-      { g: PRIM.cone(4), c: goldBright, p: [-0.24, 0.02, 0.62], r: [Math.PI / 2, 0, 0.42], s: [0.095, 0.32, 0.08] },
-      { g: PRIM.cone(4), c: goldBright, p: [0.24, 0.02, 0.62], r: [Math.PI / 2, 0, -0.42], s: [0.095, 0.32, 0.08] }
+      { g: PRIM.cone(4), c: goldBright, p: [-0.24, 0.02, 0.62], r: [Math.PI / 2, 0, 0.42], s: [0.095, 0.30, 0.08] },
+      { g: PRIM.cone(4), c: goldBright, p: [0.24, 0.02, 0.62], r: [Math.PI / 2, 0, -0.42], s: [0.095, 0.30, 0.08] }
     );
   }
 
@@ -4626,14 +4962,12 @@ function buildNyxarioTwilightDaggerMesh(isEvolved = false) {
   const magBrightMat = new THREE.MeshBasicMaterial({ color: magentaBright });
   const coreMat = new THREE.MeshBasicMaterial({ color: magentaCore });
 
-  // Pommel magenta spark gem
   const pomGem = new THREE.Mesh(
     cachedGeometry('n1_wpn_pom_gem', () => new THREE.OctahedronGeometry(0.068, 0)),
     magBrightMat
   );
-  pomGem.position.set(0, 0, -0.34);
+  pomGem.position.set(0, 0, -0.33);
 
-  // Guard diamond magenta jewel + bright core (visible top & bottom!)
   const guardGem = addOutline(
     new THREE.Mesh(
       cachedGeometry('n1_wpn_guard_gem', () => new THREE.OctahedronGeometry(0.105, 0)),
@@ -4642,34 +4976,32 @@ function buildNyxarioTwilightDaggerMesh(isEvolved = false) {
     0.015,
     INK_HEX
   );
-  guardGem.position.set(0, 0, 0.23);
+  guardGem.position.set(0, 0, 0.24);
   guardGem.scale.set(0.95, 1.32, 1.15);
 
   const guardCore = new THREE.Mesh(
     cachedGeometry('n1_wpn_guard_core', () => new THREE.OctahedronGeometry(0.056, 0)),
     coreMat
   );
-  guardCore.position.set(0, 0.04, 0.24);
+  guardCore.position.set(0, 0.04, 0.25);
   guardCore.scale.set(0.85, 1.15, 0.95);
 
-  // Blazing Rose-Magenta Inner Blade Energy Channel running cleanly down BOTH sides of the blade!
   const bladeEnergy = new THREE.Mesh(
     cachedGeometry('n1_wpn_blade_energy', () => new THREE.OctahedronGeometry(0.11, 0)),
     magBrightMat
   );
   bladeEnergy.position.set(0, 0, 0.84);
-  bladeEnergy.scale.set(1.15, 0.68, 4.65);
+  bladeEnergy.scale.set(1.15, 0.68, 4.55);
 
   const bladeCore = new THREE.Mesh(
     cachedGeometry('n1_wpn_blade_core', () => new THREE.OctahedronGeometry(0.065, 0)),
     coreMat
   );
   bladeCore.position.set(0, 0, 0.88);
-  bladeCore.scale.set(0.82, 0.98, 4.10);
+  bladeCore.scale.set(0.82, 0.98, 4.00);
 
   glowGroup.add(pomGem, guardGem, guardCore, bladeEnergy, bladeCore);
 
-  // Lv.5 Evolved animated hovering rose-gold eclipse shard hovering cleanly above the crossguard!
   let crystalFloat = null;
   if (isEvolved) {
     crystalFloat = new THREE.Group();

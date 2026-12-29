@@ -598,7 +598,9 @@ export class Player {
     if (w) {
       const wSkinId = this._resolveWeaponSkinId(w.id);
       this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity, wSkinId);
-      if (this.godId === 'nyxario' && (wSkinId === 'wskin_nyxario_eclipse' || this.skinId === 'nyxario_eclipse')) {
+      const isNyxarioDagger =
+        wSkinId === 'wskin_nyxario_eclipse' || w.id === 'starter_nyxario' || w.id === 'starter_nyxario_lv5';
+      if (this.godId === 'nyxario' && isNyxarioDagger && (wSkinId === 'wskin_nyxario_eclipse' || this.skinId === 'nyxario_eclipse')) {
         this.weaponMesh.rotation.set(0.14, 0.36, 0.08);
       }
       this.model.weaponPivot.add(this.weaponMesh);
@@ -621,9 +623,12 @@ export class Player {
     const w = this.getActiveWeapon();
     const wSkinId = w ? this._resolveWeaponSkinId(w.id) : null;
     const isAureliusDual = this.godId === 'aurelius' && this.dualWieldTimer > 0 && Boolean(w);
+    const isNyxarioDagger =
+      Boolean(w) &&
+      (wSkinId === 'wskin_nyxario_eclipse' || w.id === 'starter_nyxario' || w.id === 'starter_nyxario_lv5');
     const isNyxarioTwin =
       this.godId === 'nyxario' &&
-      Boolean(w) &&
+      isNyxarioDagger &&
       (wSkinId === 'wskin_nyxario_eclipse' || (this.skinId === 'nyxario_eclipse' && this.visualAscended));
     const shouldShow = isAureliusDual || isNyxarioTwin;
     pivot.visible = shouldShow;

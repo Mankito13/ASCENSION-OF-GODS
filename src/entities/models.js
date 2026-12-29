@@ -2857,13 +2857,16 @@ export function createShadowCloneModel(weapon, ascended = false, skinId = null, 
   // Mount a spectral copy of the weapon being duplicated by this clone
   if (weapon) {
     const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
-    if (skinId === 'nyxario_eclipse') {
+    const isNyxDagger =
+      weaponSkinId === 'wskin_nyxario_eclipse' || weapon.id === 'starter_nyxario' || weapon.id === 'starter_nyxario_lv5';
+    if (skinId === 'nyxario_eclipse' && isNyxDagger) {
       wMesh.rotation.set(0.14, 0.36, 0.08);
     }
     model.weaponPivot.add(wMesh);
     if (
       skinId === 'nyxario_eclipse' &&
       model.offhandWeaponPivot &&
+      isNyxDagger &&
       (ascended || weaponSkinId === 'wskin_nyxario_eclipse')
     ) {
       const offMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
