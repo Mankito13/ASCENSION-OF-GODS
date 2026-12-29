@@ -304,7 +304,20 @@ export class SanctuaryScene {
     }
     const weapon = getStarterWeapon(godId, weaponUpgraded);
     const wMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
+    if (godId === 'nyxario' && (weaponSkinId === 'wskin_nyxario_eclipse' || skinId === 'nyxario_eclipse')) {
+      wMesh.rotation.set(0.16, 0.36, 0.08);
+    }
     this.currentGodModel.weaponPivot.add(wMesh);
+    if (
+      godId === 'nyxario' &&
+      this.currentGodModel.offhandWeaponPivot &&
+      (weaponSkinId === 'wskin_nyxario_eclipse' || (skinId === 'nyxario_eclipse' && ascended))
+    ) {
+      const offMesh = createWeaponMesh(weapon.id, weapon.color, weapon.type, weapon.rarity, weaponSkinId);
+      offMesh.rotation.set(0.16, -0.36, -0.08);
+      this.currentGodModel.offhandWeaponPivot.add(offMesh);
+      this.currentGodModel.offhandWeaponPivot.visible = true;
+    }
 
     // Hide gameplay ground rings on the marble altar pedestal
     if (this.currentGodModel.shadowBlob) this.currentGodModel.shadowBlob.visible = false;

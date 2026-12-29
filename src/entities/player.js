@@ -598,6 +598,9 @@ export class Player {
     if (w) {
       const wSkinId = this._resolveWeaponSkinId(w.id);
       this.weaponMesh = createWeaponMesh(w.id, w.color, w.type, w.rarity, wSkinId);
+      if (this.godId === 'nyxario' && (wSkinId === 'wskin_nyxario_eclipse' || this.skinId === 'nyxario_eclipse')) {
+        this.weaponMesh.rotation.set(0.14, 0.36, 0.08);
+      }
       this.model.weaponPivot.add(this.weaponMesh);
     }
     this._refreshOffhandWeaponVisual();
@@ -616,12 +619,24 @@ export class Player {
     this.offhandWeaponMesh = null;
 
     const w = this.getActiveWeapon();
-    const shouldShow = this.godId === 'aurelius' && this.dualWieldTimer > 0 && Boolean(w);
+    const wSkinId = w ? this._resolveWeaponSkinId(w.id) : null;
+    const isAureliusDual = this.godId === 'aurelius' && this.dualWieldTimer > 0 && Boolean(w);
+    const isNyxarioTwin =
+      this.godId === 'nyxario' &&
+      Boolean(w) &&
+      (wSkinId === 'wskin_nyxario_eclipse' || (this.skinId === 'nyxario_eclipse' && this.visualAscended));
+    const shouldShow = isAureliusDual || isNyxarioTwin;
     pivot.visible = shouldShow;
     if (!shouldShow) return;
 
-    const wSkinId = this._resolveWeaponSkinId(w.id);
     const mesh = createWeaponMesh(w.id, w.color, w.type, w.rarity, wSkinId);
+    if (isNyxarioTwin) {
+      mesh.rotation.set(0.14, -0.36, -0.08);
+      pivot.add(mesh);
+      pivot.userData.glowRing = null;
+      this.offhandWeaponMesh = mesh;
+      return;
+    }
     const skinVfx = this.getSkinVfx();
     // Luminous summoning halo ring around the offhand grip so Furia Dual reads unmistakably at a glance!
     const glowRing = new THREE.Mesh(
@@ -2530,6 +2545,9 @@ export class Player {
         visualAscended: this.visualAscended,
         weaponSkinResolver: this.weaponSkinResolver,
       });
+      if (skinVfx?.cloneStyle === 'umbral_corona') {
+        game.sound.playUmbralCloneSummon?.(this.ascended);
+      }
       this.hasActiveClones = true;
     } else if (this.godId === 'alchemion') {
       // Runa Forjada (Opción A — Parabolic Thrower Throw!):

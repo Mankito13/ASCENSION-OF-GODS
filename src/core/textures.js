@@ -902,6 +902,115 @@ export function getBlackMoonMandalaTexture(intense = false) {
 }
 
 /**
+ * Generates Nyxario N1 ("Asesino de la Corona Umbría") swirling magenta-gold Umbral Flame Ground Seal:
+ * - Deep violet-obsidian vortex aura ringed by interlocking rose-magenta & champagne-gold flame ribbons
+ * - 6 curved shadow-crescent rune flares + sparkling rose-white embers around the perimeter
+ * Exact match to N1 Ascended Back View (`nyxario_prop_n1_1798472781416.jpg`)!
+ */
+export function getUmbralCoronaMandalaTexture(intense = false) {
+  const key = `umbral_corona_mandala_${intense ? 'cast' : 'idle'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // 1) Deep violet-magenta radial shadow base glow
+  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 122);
+  grad.addColorStop(0, intense ? 'rgba(236, 72, 153, 0.34)' : 'rgba(26, 12, 42, 0.56)');
+  grad.addColorStop(0.55, intense ? 'rgba(244, 114, 182, 0.24)' : 'rgba(130, 32, 115, 0.28)');
+  grad.addColorStop(0.84, 'rgba(245, 196, 81, 0.16)');
+  grad.addColorStop(1, 'rgba(18, 10, 30, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 124, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Swirling rose-magenta & golden flame ribbons (3 sweeping arcs matching N1 Back View!)
+  for (let i = 0; i < 3; i++) {
+    const startA = (i / 3) * Math.PI * 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 98, startA, startA + Math.PI * 0.56);
+    ctx.lineWidth = intense ? 11 : 8;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(236, 72, 153, 0.88)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 102, startA + 0.14, startA + Math.PI * 0.46);
+    ctx.lineWidth = intense ? 5.5 : 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffe596';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 80, startA + 0.52, startA + Math.PI * 0.92);
+    ctx.lineWidth = intense ? 6.5 : 4.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(244, 114, 182, 0.72)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3) Crisp inner double eclipse ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = 'rgba(245, 196, 81, 0.78)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = 'rgba(236, 72, 153, 0.65)';
+  ctx.stroke();
+
+  // 4) 6 Sharp Shadow-Flame Spikes + Sparkling Rose-Gold Diamond Embers!
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -118);
+    ctx.lineTo(7, -96);
+    ctx.lineTo(0, -86);
+    ctx.lineTo(-7, -96);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? '#ffe596' : '#ff7bc4';
+    ctx.fill();
+    ctx.restore();
+
+    const sa = a + Math.PI / 6;
+    const sx = cx + Math.cos(sa) * 74;
+    const sy = cy + Math.sin(sa) * 74;
+    ctx.fillStyle = '#fff0fa';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 5.5);
+    ctx.lineTo(sx + 2, sy - 2);
+    ctx.lineTo(sx + 5.5, sy);
+    ctx.lineTo(sx + 2, sy + 2);
+    ctx.lineTo(sx, sy + 5.5);
+    ctx.lineTo(sx - 2, sy + 2);
+    ctx.lineTo(sx - 5.5, sy);
+    ctx.lineTo(sx - 2, sy - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

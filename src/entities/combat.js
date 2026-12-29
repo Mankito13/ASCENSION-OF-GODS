@@ -223,6 +223,25 @@ export class CombatSystem {
     const boltTailGeo = new THREE.ConeGeometry(0.20, 1.48, 5);
     boltTailGeo.rotateX(-Math.PI / 2);
     boltTailGeo.translate(0, 0, -1.04);
+    // Shared 3D Shadow Kunai geometries (Nyxario N1 Twilight Twin Daggers: golden ring pommel + plum grip + faceted magenta-obsidian kunai blade + shadow ribbon wake!)
+    const kunaiBladeGeo = new THREE.OctahedronGeometry(0.27, 0);
+    kunaiBladeGeo.scale(0.92, 0.30, 1.92);
+    kunaiBladeGeo.translate(0, 0, 0.42);
+    const kunaiCoreGeo = new THREE.OctahedronGeometry(0.18, 0);
+    kunaiCoreGeo.scale(0.58, 0.66, 1.62);
+    kunaiCoreGeo.translate(0, 0, 0.44);
+    const kunaiHandleGeo = new THREE.CylinderGeometry(0.058, 0.052, 0.56, 6);
+    kunaiHandleGeo.rotateX(Math.PI / 2);
+    kunaiHandleGeo.translate(0, 0, -0.30);
+    const kunaiRingGeo = new THREE.TorusGeometry(0.145, 0.042, 5, 12);
+    kunaiRingGeo.rotateX(Math.PI / 2);
+    kunaiRingGeo.translate(0, 0, -0.68);
+    const kunaiGuardGeo = new THREE.OctahedronGeometry(0.14, 0);
+    kunaiGuardGeo.scale(1.15, 0.52, 0.58);
+    kunaiGuardGeo.translate(0, 0, -0.02);
+    const kunaiTailGeo = new THREE.ConeGeometry(0.22, 1.44, 5);
+    kunaiTailGeo.rotateX(-Math.PI / 2);
+    kunaiTailGeo.translate(0, 0, -1.02);
     projGeo.userData.shared = true;
     trailGeo.userData.shared = true;
     ascRingGeo.userData.shared = true;
@@ -249,6 +268,12 @@ export class CombatSystem {
     boltCrescentGeo.userData.shared = true;
     boltFletchGeo.userData.shared = true;
     boltTailGeo.userData.shared = true;
+    kunaiBladeGeo.userData.shared = true;
+    kunaiCoreGeo.userData.shared = true;
+    kunaiHandleGeo.userData.shared = true;
+    kunaiRingGeo.userData.shared = true;
+    kunaiGuardGeo.userData.shared = true;
+    kunaiTailGeo.userData.shared = true;
 
     this.projectilePool = new ObjectPool(
       () => {
@@ -423,7 +448,45 @@ export class CombatSystem {
         boltGroup.add(boltShaft, boltHead, boltHeadCore, boltCrescent, boltFletch, boltTail);
         boltGroup.visible = false;
 
-        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup, boltGroup);
+        // 3D Shadow Kunai visual group (Nyxario N1 Twilight Twin Daggers — zero alloc per shot!)
+        const kunaiGroup = new THREE.Group();
+        const kunaiBlade = addOutline(
+          new THREE.Mesh(kunaiBladeGeo, new THREE.MeshBasicMaterial({ color: 0x261540 })),
+          0.036,
+          INK_HEX
+        );
+        const kunaiCore = new THREE.Mesh(
+          kunaiCoreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xff7bc4 })
+        );
+        const kunaiHandle = addOutline(
+          new THREE.Mesh(kunaiHandleGeo, new THREE.MeshBasicMaterial({ color: 0x3b285c })),
+          0.024,
+          INK_HEX
+        );
+        const kunaiRing = addOutline(
+          new THREE.Mesh(kunaiRingGeo, new THREE.MeshBasicMaterial({ color: 0xffe596 })),
+          0.022,
+          INK_HEX
+        );
+        const kunaiGuard = addOutline(
+          new THREE.Mesh(kunaiGuardGeo, new THREE.MeshBasicMaterial({ color: 0xf5c451 })),
+          0.022,
+          INK_HEX
+        );
+        const kunaiTail = new THREE.Mesh(
+          kunaiTailGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0xec4899,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+          })
+        );
+        kunaiGroup.add(kunaiBlade, kunaiCore, kunaiHandle, kunaiRing, kunaiGuard, kunaiTail);
+        kunaiGroup.visible = false;
+
+        g.add(core, trail, ascRing, enemyHalo, arrowGroup, cometGroup, lanceGroup, diamondGroup, boltGroup, kunaiGroup);
         g.visible = false;
         return {
           mesh: g,
@@ -450,6 +513,8 @@ export class CombatSystem {
           boltGroup,
           boltCrescent,
           boltTail,
+          kunaiGroup,
+          kunaiTail,
           ascendedFx: false,
           isArrow: false,
           skinProjStyle: null,
@@ -552,10 +617,11 @@ export class CombatSystem {
         const isImperialLance = p.skinProjStyle === 'imperial_lance';
         const isDiamondLance = p.skinProjStyle === 'diamond_lance';
         const isCrescentBolt = p.skinProjStyle === 'crescent_bolt';
-        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance || isCrescentBolt;
+        const isShadowKunai = p.skinProjStyle === 'shadow_kunai';
+        const isCustomSkinProj = isSolarComet || isImperialLance || isDiamondLance || isCrescentBolt || isShadowKunai;
         const sc =
           (p.radius / 0.28) *
-          (isCrescentBolt ? 1.24 : isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
+          (isShadowKunai ? 1.32 : isCrescentBolt ? 1.24 : isDiamondLance ? 1.22 : isImperialLance ? 1.24 : isSolarComet ? 1.18 : 1.0);
         p.mesh.scale.setScalar(sc);
         p.core.visible = !p.isArrow && !isCustomSkinProj;
         p.trail.visible = !isCustomSkinProj;
@@ -564,6 +630,7 @@ export class CombatSystem {
         p.lanceGroup.visible = isImperialLance;
         p.diamondGroup.visible = isDiamondLance;
         p.boltGroup.visible = isCrescentBolt;
+        p.kunaiGroup.visible = isShadowKunai;
         p.lanceWakeTimer = 0.04;
         if (isSolarComet) {
           p.cometHead.rotation.set(0, 0, 0);
@@ -580,6 +647,9 @@ export class CombatSystem {
         } else if (isCrescentBolt) {
           p.boltCrescent.rotation.set(0, 0, 0);
           p.boltTail.scale.set(1, 1, 1);
+        } else if (isShadowKunai) {
+          p.kunaiGroup.rotation.set(0, 0, 0);
+          p.kunaiTail.scale.set(1, 1, 1);
         }
         if (p.isArrow) {
           p.arrowShaftMat.color.setHex(cfg.arrowShaftColor ?? 0x754251);
@@ -615,6 +685,7 @@ export class CombatSystem {
         p.lanceGroup.visible = false;
         p.diamondGroup.visible = false;
         p.boltGroup.visible = false;
+        p.kunaiGroup.visible = false;
         p.lanceWakeTimer = 0;
         p.ascRing.visible = false;
         p.enemyHalo.visible = false;
@@ -1085,6 +1156,9 @@ export class CombatSystem {
       } else if (skinProjStyle === 'diamond_lance') {
         this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
         this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xff4d6d);
+      } else if (skinProjStyle === 'shadow_kunai') {
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xec4899);
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
       }
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
@@ -1120,7 +1194,9 @@ export class CombatSystem {
           weaponRef: weapon,
         });
       }
-      if (skinProjStyle === 'diamond_lance') {
+      if (skinProjStyle === 'shadow_kunai') {
+        this.game.sound.playUmbralKunai?.(ascFx);
+      } else if (skinProjStyle === 'diamond_lance') {
         this.game.sound.playPorcelainRubyShot?.(ascFx);
       } else if (skinProjStyle === 'imperial_lance') {
         this.game.sound.playImperialRailShot?.(ascFx);
@@ -1235,6 +1311,9 @@ export class CombatSystem {
         } else if (skinProjStyle === 'crescent_bolt') {
           this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xc084fc);
           this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe38f);
+        } else if (skinProjStyle === 'shadow_kunai') {
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xec4899);
+          this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
         }
 
         this.spawnProjectile({
@@ -1300,7 +1379,8 @@ export class CombatSystem {
         }
       }
 
-      if (skinProjStyle === 'crescent_bolt') this.game.sound.playBlackMoonBolt?.(ascFx);
+      if (skinProjStyle === 'shadow_kunai') this.game.sound.playUmbralKunai?.(ascFx);
+      else if (skinProjStyle === 'crescent_bolt') this.game.sound.playBlackMoonBolt?.(ascFx);
       else if (skinProjStyle === 'diamond_lance') this.game.sound.playPorcelainRubyShot?.(ascFx);
       else if (skinProjStyle === 'imperial_lance') this.game.sound.playImperialRailShot?.(ascFx);
       else if (skinProjStyle === 'solar_comet') this.game.sound.playTwilightShot?.(ascFx);
@@ -5398,7 +5478,8 @@ export class CombatSystem {
     const dungeon = this._getArena();
     const perpAngle = player.facingAngle + Math.PI / 2;
     const skinVfx = skinId ? getSkinById(skinId)?.vfx || null : null;
-    const fxHex = skinVfx ? skinVfx.secondary : ascended ? 0xffe27a : 0x2ce8c2;
+    const fxHex = skinVfx ? skinVfx.primaryHex ?? skinVfx.primary : ascended ? 0xffe27a : 0x2ce8c2;
+    const fxSubHex = skinVfx ? skinVfx.secondaryHex ?? skinVfx.secondary : ascended ? 0x52ffd8 : 0xffe27a;
     const effectiveVisAsc = visualAscended !== null ? Boolean(visualAscended) : Boolean(ascended);
     const spawned = [];
 
@@ -5437,6 +5518,8 @@ export class CombatSystem {
         life: duration,
         dmgMult,
         ascended: Boolean(ascended),
+        skinId: skinId || null,
+        weaponSkinId: wSkinId || null,
         weapon: copiedWeapon,
         fireCooldown: 0.25 + i * 0.12,
         invulnTimer: 0.32,
@@ -5528,15 +5611,27 @@ export class CombatSystem {
       this.clones.push(clone);
       spawned.push(clone);
 
-      this.spawnShockwave(pos.x, pos.z, 1.85, fxHex, 0.32);
+      this.spawnShockwave(pos.x, pos.z, 1.95, fxHex, 0.34);
+      if (skinVfx) {
+        this.spawnShockwave(pos.x, pos.z, 1.30, fxSubHex, 0.26);
+        this.spawnParticles(pos.x, 1.0, pos.z, fxSubHex, 8, 5.2, 0.96);
+      }
       this.spawnParticles(pos.x, 1.0, pos.z, fxHex, 12, 5.8, 1.05);
     }
 
+    const bannerText =
+      skinVfx?.cloneStyle === 'umbral_corona'
+        ? spawned.length >= 2
+          ? '🌑 ¡REFLEJOS DE LA CORONA!'
+          : '🌑 ¡REFLEJO UMBRÍO!'
+        : spawned.length >= 2
+          ? '👥 ¡CLONES GEMELOS!'
+          : '👥 ¡CLON UMBRÍO!';
     this.game.spawnFloatingText(
       player.x,
       2.35,
       player.z,
-      spawned.length >= 2 ? '👥 ¡CLONES GEMELOS!' : '👥 ¡CLON UMBRÍO!',
+      bannerText,
       'info'
     );
     return spawned;
@@ -5551,7 +5646,8 @@ export class CombatSystem {
     if (living.length === 0) return;
 
     const baseAng = playerPos.facingAngle ?? -Math.PI / 2;
-    const fxHex = living[0].ascended ? 0xffe27a : 0x2ce8c2;
+    const cVfx = living[0].skinId ? getSkinById(living[0].skinId)?.vfx : null;
+    const fxHex = cVfx ? cVfx.primaryHex ?? cVfx.primary : living[0].ascended ? 0xffe27a : 0x2ce8c2;
 
     for (let i = 0; i < living.length; i++) {
       const c = living[i];
@@ -5589,7 +5685,8 @@ export class CombatSystem {
     clone.model.hpFill.scale.x = ratio;
     clone.model.hpFill.position.x = -(1 - ratio) * 0.44;
 
-    const sparkHex = clone.ascended ? 0xffe27a : 0x2ce8c2;
+    const cVfx = clone.skinId ? getSkinById(clone.skinId)?.vfx : null;
+    const sparkHex = cVfx ? cVfx.primaryHex ?? cVfx.primary : clone.ascended ? 0xffe27a : 0x2ce8c2;
     this.spawnParticles(clone.x, 1.0, clone.z, sparkHex, 7, 4.8, 0.85);
     this.game.sound.playShieldDamage();
 
@@ -5610,6 +5707,7 @@ export class CombatSystem {
     const cx = clone.x;
     const cz = clone.z;
     const ascended = clone.ascended;
+    const cloneSkinId = clone.skinId;
 
     if (clone.statusRig) {
       disposeStatusVfxRig(clone.statusRig);
@@ -5623,11 +5721,17 @@ export class CombatSystem {
     if (!triggerEcho) return;
 
     const player = this.game.player;
-    const fxHex = ascended ? 0xffe27a : 0x2ce8c2;
+    const cVfx = cloneSkinId ? getSkinById(cloneSkinId)?.vfx : null;
+    const fxHex = cVfx ? cVfx.primaryHex ?? cVfx.primary : ascended ? 0xffe27a : 0x2ce8c2;
+    const fxSubHex = cVfx ? cVfx.secondaryHex ?? cVfx.secondary : 0xffe27a;
     const pulseRadius = 2.6;
     const pulseDmg = Math.max(8, Math.round(28 * (player ? player.getDamageMult() : 1.0)));
 
     this.spawnShockwave(cx, cz, pulseRadius, fxHex, 0.36);
+    if (cVfx) {
+      this.spawnShockwave(cx, cz, pulseRadius * 0.68, fxSubHex, 0.28);
+      this.spawnParticles(cx, 0.95, cz, fxSubHex, 10, 5.8, 0.95);
+    }
     this.spawnParticles(cx, 0.95, cz, fxHex, 16, 6.4, 1.05);
     this.game.sound.playSpore();
 
@@ -5660,7 +5764,10 @@ export class CombatSystem {
     const ascFx = Boolean(clone.ascended);
     const muzzleX = clone.x + Math.cos(aimAngle) * 0.8;
     const muzzleZ = clone.z + Math.sin(aimAngle) * 0.8;
-    const spectralCol = ascFx ? 0xffe27a : weapon.color || 0x2ce8c2;
+    const wSkinMeta = clone.weaponSkinId ? WEAPON_SKINS_DATA[clone.weaponSkinId] : null;
+    const wSkinVfx = wSkinMeta ? getSkinById(wSkinMeta.skinId)?.vfx || null : null;
+    const skinProjStyle = wSkinVfx?.projectileStyle || null;
+    const spectralCol = wSkinVfx ? wSkinVfx.primaryHex ?? wSkinVfx.primary : ascFx ? 0xffe27a : weapon.color || 0x2ce8c2;
 
     if (this._isFirearmType(weapon.type)) {
       this._fireFirearmWeapon(clone, weapon, aimAngle, totalCrit, scaledDmg, bonusBounces, ascFx, true);
@@ -5724,11 +5831,15 @@ export class CombatSystem {
         weapon,
         totalCrit,
         ascFx,
-        true
+        true,
+        wSkinVfx
       );
       this.game.sound.playBeam();
     } else if (weapon.type === 'spread') {
       this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      if (skinProjStyle === 'shadow_kunai') {
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
+      }
       const count = weapon.pellets || 3;
       const spreadRad = ((weapon.spreadDeg || 24) * Math.PI) / 180;
       for (let i = 0; i < count; i++) {
@@ -5753,16 +5864,22 @@ export class CombatSystem {
           frostStacks: weapon.frostStacks || 0,
           poisonDuration: weapon.poisonDuration || 0,
           shockStacks: weapon.shockStacks || 0,
-          color: weapon.color,
-          trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
-          ascendedFx: ascFx,
+          color: wSkinVfx ? wSkinVfx.primaryHex ?? wSkinVfx.primary : weapon.color,
+          trailColor: wSkinVfx ? wSkinVfx.trailHex ?? wSkinVfx.secondaryHex : ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
+          ascendedFx: ascFx || Boolean(wSkinVfx),
+          ascendedRingColor: wSkinVfx ? wSkinVfx.secondaryHex ?? 0xffe596 : 0xffe27a,
+          skinProjStyle,
           weaponRef: weapon,
         });
       }
-      this.game.sound.playBow();
+      if (skinProjStyle === 'shadow_kunai') this.game.sound.playUmbralKunai?.(ascFx);
+      else this.game.sound.playBow();
     } else {
       // Standard projectile or spore_bounce
       this.spawnMuzzleFlash(muzzleX, muzzleZ, spectralCol);
+      if (skinProjStyle === 'shadow_kunai') {
+        this.spawnMuzzleFlash(muzzleX, muzzleZ, 0xffe596);
+      }
       this.spawnProjectile({
         x: clone.x + Math.cos(aimAngle) * 0.7,
         z: clone.z + Math.sin(aimAngle) * 0.7,
@@ -5782,9 +5899,11 @@ export class CombatSystem {
         frostStacks: weapon.frostStacks || 0,
         poisonDuration: weapon.poisonDuration || 0,
         shockStacks: weapon.shockStacks || 0,
-        color: weapon.color,
-        trailColor: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
-        ascendedFx: ascFx,
+        color: wSkinVfx ? wSkinVfx.primaryHex ?? wSkinVfx.primary : weapon.color,
+        trailColor: wSkinVfx ? wSkinVfx.trailHex ?? wSkinVfx.secondaryHex : ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
+        ascendedFx: ascFx || Boolean(wSkinVfx),
+        ascendedRingColor: wSkinVfx ? wSkinVfx.secondaryHex ?? 0xffe596 : 0xffe27a,
+        skinProjStyle,
         weaponRef: weapon,
       });
 
@@ -5812,12 +5931,15 @@ export class CombatSystem {
             color: ascFx ? 0xffe27a : weapon.trailColor || 0x2ce8c2,
             trailColor: weapon.color,
             ascendedFx: ascFx,
+            skinProjStyle: skinProjStyle === 'crescent_bolt' ? 'crescent_bolt' : null,
             weaponRef: weapon,
           });
         }
       }
 
-      if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
+      if (skinProjStyle === 'shadow_kunai') this.game.sound.playUmbralKunai?.(ascFx);
+      else if (skinProjStyle === 'crescent_bolt') this.game.sound.playBlackMoonBolt?.(ascFx);
+      else if (weapon.type === 'spore_bounce') this.game.sound.playSpore();
       else this.game.sound.playBow();
     }
 
@@ -6014,7 +6136,8 @@ export class CombatSystem {
 
           // Shadow-Step Blink catch-up if snagged behind geometry or far away!
           if ((c.stuckTimer || 0) >= 0.45 || distAnchor > 8.5) {
-            const fxHex = c.ascended ? 0xffe27a : 0x2ce8c2;
+            const cVfx = c.skinId ? getSkinById(c.skinId)?.vfx : null;
+            const fxHex = cVfx ? cVfx.primaryHex ?? cVfx.primary : c.ascended ? 0xffe27a : 0x2ce8c2;
             this.spawnParticles(prevX, 0.9, prevZ, fxHex, 7, 4.2, 0.85);
             c.x = anchorPos.x;
             c.z = anchorPos.z;
@@ -6051,6 +6174,9 @@ export class CombatSystem {
 
       animateGodHaloAndExtras(c.model, dt, c.animTime || 0, {
         attackBoost: c.attackAnimTimer > 0 ? c.attackAnimTimer / 0.18 : 0,
+        excitedWings: c.attackAnimTimer > 0,
+        isMoving: c.walkCycle > 0,
+        walkCycle: c.walkCycle,
       });
       c.model.auraRing.rotation.z -= dt * 2.1;
 
@@ -6063,9 +6189,15 @@ export class CombatSystem {
           c.model.weaponPivot.position.z = 0.15 - p * 0.24;
           c.model.weaponPivot.rotation.y = 0;
         }
+        if (c.model.offhandWeaponPivot?.visible) {
+          c.model.offhandWeaponPivot.position.z = 0.16 + p * 0.20;
+        }
       } else {
         c.model.weaponPivot.position.z = 0.15;
         c.model.weaponPivot.rotation.y = 0;
+        if (c.model.offhandWeaponPivot?.visible) {
+          c.model.offhandWeaponPivot.position.z = 0.16;
+        }
       }
     }
   }
@@ -6612,6 +6744,24 @@ export class CombatSystem {
             1.45
           );
         }
+      } else if (p.skinProjStyle === 'shadow_kunai') {
+        p.kunaiGroup.rotation.z += dt * 14.0;
+        const flick = 0.86 + Math.sin(p.life * 46.0) * 0.20;
+        p.kunaiTail.scale.set(1.0, 1.0, flick);
+        if (Math.random() < 0.74 && this.particlePool.active.length < this.maxActiveParticles) {
+          this.particlePool.acquire(
+            p.x - p.vx * 0.022 + randRange(-0.10, 0.10),
+            0.94 + randRange(-0.08, 0.08),
+            p.z - p.vz * 0.022 + randRange(-0.10, 0.10),
+            randRange(-1.3, 1.3),
+            randRange(0.3, 1.8),
+            randRange(-1.3, 1.3),
+            Math.random() < 0.54 ? 0xf472b6 : Math.random() < 0.68 ? 0xffdf80 : 0x581c87,
+            0.18,
+            0.52,
+            1.48
+          );
+        }
       }
       if (p.ascendedFx) {
         p.ascRing.rotation.z += dt * 11;
@@ -6632,7 +6782,12 @@ export class CombatSystem {
           if (p.fromPlayer && p.alchemionElem) {
             this._triggerAlchemionVialSplash(p, p.x, p.z, null);
           }
-          if (p.skinProjStyle === 'crescent_bolt') {
+          if (p.skinProjStyle === 'shadow_kunai') {
+            this.spawnShockwave(p.x, p.z, 1.08, 0xf472b6, 0.18);
+            this.spawnShockwave(p.x, p.z, 0.72, 0xffdf80, 0.14);
+            this.spawnParticles(p.x, 0.96, p.z, 0xf472b6, 6, 4.9, 0.86);
+            this.spawnParticles(p.x, 0.96, p.z, 0xffdf80, 5, 4.2, 0.76);
+          } else if (p.skinProjStyle === 'crescent_bolt') {
             this.spawnShockwave(p.x, p.z, 1.10, 0xc084fc, 0.19);
             this.spawnShockwave(p.x, p.z, 0.74, 0xffe38f, 0.15);
             this.spawnParticles(p.x, 0.96, p.z, 0xc084fc, 6, 4.8, 0.86);
@@ -6861,7 +7016,12 @@ export class CombatSystem {
               });
               this.spawnShockwave(t.x, t.z, 2.2, 0xf8c971, 0.28);
             }
-            if (p.skinProjStyle === 'crescent_bolt') {
+            if (p.skinProjStyle === 'shadow_kunai') {
+              this.spawnShockwave(p.x, p.z, 1.40, 0xf472b6, 0.21);
+              this.spawnShockwave(p.x, p.z, 0.92, 0xffdf80, 0.17);
+              this.spawnParticles(p.x, 1.06, p.z, 0xf472b6, 7, 5.6, 0.94);
+              this.spawnParticles(p.x, 1.02, p.z, 0xffdf80, 6, 4.8, 0.84);
+            } else if (p.skinProjStyle === 'crescent_bolt') {
               this.spawnShockwave(p.x, p.z, 1.42, 0xc084fc, 0.22);
               this.spawnShockwave(p.x, p.z, 0.94, 0xffe38f, 0.18);
               this.spawnParticles(p.x, 1.06, p.z, 0xc084fc, 7, 5.6, 0.94);

@@ -398,6 +398,42 @@ export class SoundEngine {
     }
   }
 
+  /**
+   * Nyxario "Asesino de la Corona Umbría" (Concept N1) Twilight Twin Daggers / Shadow Kunai SFX:
+   * Razor double-blade shadow slash + crisp magenta-gold umbra whistle (matches Lote 2 SFX studio N1!).
+   */
+  playUmbralKunai(ascended = false) {
+    const pitch = ascended ? 1.10 : 1.0;
+    // Razor double-blade shadow slice (480 -> 140 Hz sawtooth!)
+    this._playTone(480 * pitch, 140, 0.14, 'sawtooth', 0.18);
+    this._playNoise(0.085, 3100, 'bandpass', 0.17);
+    // Crystalline rose-gold shadow whistle chime (920 -> 1178 Hz sine!)
+    this._playTone(920 * pitch, 1178 * pitch, 0.11, 'sine', 0.14, 0.008);
+    if (ascended) {
+      // Twin-dagger rapid second micro-slash harmonic
+      this._playTone(620, 210, 0.10, 'triangle', 0.11, 0.028);
+    }
+  }
+
+  /**
+   * Nyxario "Asesino de la Corona Umbría" (Concept N1) Reflejo de la Corona Umbría (Clone Summon) SFX:
+   * Ethereal shadow-split burst with duplicated spectral mirror-chime echo (G3 = 196 Hz root!).
+   */
+  playUmbralCloneSummon(ascended = false) {
+    const r = 196;
+    // Airy dark-veil rift sweep
+    this._playNoise(0.28, 1900, 'bandpass', 0.22);
+    // Duplicated twin-clone mirror chime (0ms + 110ms staggered echo matching Lote 2 SFX studio!)
+    this._playTone(r * 2.2, r * 0.9, 0.32, 'triangle', 0.20, 0.0);
+    this._playTone(r * 2.2 * 1.12, r * 0.95, 0.34, 'triangle', 0.18, 0.11);
+    this._playTone(r * 3.0, r * 3.35, 0.24, 'sine', 0.12, 0.05);
+    if (ascended) {
+      // Luminous twin rose-gold corona shimmer chord
+      this._playTone(784, 1175, 0.28, 'sine', 0.12, 0.12);
+      this._playTone(1046.5, 1568, 0.26, 'sine', 0.09, 0.17);
+    }
+  }
+
   playFreeze() {
     this._playTone(1480, 2240, 0.14, 'triangle', 0.20);
     this._playTone(960, 1680, 0.18, 'sine', 0.16, 0.03);

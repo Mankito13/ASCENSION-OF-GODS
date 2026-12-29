@@ -2431,7 +2431,20 @@ export class PantheonLobby {
           // Equip visual starter weapon (base, Lv.5 forged, or equipped Weapon Skin!) in right hand!
           const wDef = getStarterWeapon(godId, prog.weaponUpgraded);
           const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, wSkinId);
+          if (godId === 'nyxario' && (wSkinId === 'wskin_nyxario_eclipse' || skinId === 'nyxario_eclipse')) {
+            wMesh.rotation.set(0.16, 0.36, 0.08);
+          }
           model.weaponPivot.add(wMesh);
+          if (
+            godId === 'nyxario' &&
+            model.offhandWeaponPivot &&
+            (wSkinId === 'wskin_nyxario_eclipse' || (skinId === 'nyxario_eclipse' && visualAsc))
+          ) {
+            const offMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, wSkinId);
+            offMesh.rotation.set(0.16, -0.36, -0.08);
+            model.offhandWeaponPivot.add(offMesh);
+            model.offhandWeaponPivot.visible = true;
+          }
           if (godId === 'alchemion' && model.runeOrbGroup2) {
             model.runeOrbGroup2.visible = prog.level >= 4;
           }
@@ -3380,8 +3393,9 @@ export class PantheonLobby {
       }
     }
 
-    if (this.nyxClone?.bodyGroup) {
+    if (this.nyxClone?.bodyGroup && this.nyxClone.root?.visible) {
       this.nyxClone.bodyGroup.position.y = Math.sin(t * 3.2 + 1.1) * 0.05;
+      animateGodHaloAndExtras(this.nyxClone, dt, t, { phase: 1.1 });
     }
     if (this.hefaestionPropTurret?.headGroup) {
       this.hefaestionPropTurret.headGroup.rotation.y = -0.95 + Math.sin(t * 1.15) * 0.55;

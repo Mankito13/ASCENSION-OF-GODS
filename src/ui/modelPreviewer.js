@@ -88,7 +88,16 @@ export function getGodPortraitUrl(godId, { ascended = false, skinId = null, weap
     const resolvedWSkin = weaponSkinId || (skinDef ? skinDef.weaponSkinId : null);
     if (wDef && model.weaponPivot) {
       const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+      if (godId === 'nyxario' && skinId === 'nyxario_eclipse') {
+        wMesh.rotation.set(0.16, 0.38, 0.08);
+      }
       model.weaponPivot.add(wMesh);
+      if (godId === 'nyxario' && skinId === 'nyxario_eclipse' && ascended && model.offhandWeaponPivot) {
+        const offMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+        offMesh.rotation.set(0.16, -0.38, -0.08);
+        model.offhandWeaponPivot.add(offMesh);
+        model.offhandWeaponPivot.visible = true;
+      }
     }
 
     // Heroic 3/4 portrait pose
@@ -104,7 +113,9 @@ export function getGodPortraitUrl(godId, { ascended = false, skinId = null, weap
     }
 
     // Center camera nicely on hero silhouette (including crowns/halos/wings/floating blades)
-    const isGrandAsc = ascended && (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial');
+    const isGrandAsc =
+      ascended &&
+      (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial' || skinId === 'nyxario_eclipse');
     const camY = isGrandAsc ? 2.34 : ascended ? 2.15 : 1.95;
     const camZ = isGrandAsc ? 6.65 : ascended ? 5.65 : 5.15;
     _offscreenCam.position.set(0, camY, camZ);
@@ -271,7 +282,16 @@ export class Model3DTurntableViewer {
     const resolvedWSkin = weaponSkinId || (skinDef ? skinDef.weaponSkinId : null);
     if (wDef && this.model.weaponPivot) {
       const wMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+      if (godId === 'nyxario' && skinId === 'nyxario_eclipse') {
+        wMesh.rotation.set(0.16, 0.38, 0.08);
+      }
       this.model.weaponPivot.add(wMesh);
+      if (godId === 'nyxario' && skinId === 'nyxario_eclipse' && ascended && this.model.offhandWeaponPivot) {
+        const offMesh = createWeaponMesh(wDef.id, wDef.color, wDef.type, wDef.rarity, resolvedWSkin);
+        offMesh.rotation.set(0.16, -0.38, -0.08);
+        this.model.offhandWeaponPivot.add(offMesh);
+        this.model.offhandWeaponPivot.visible = true;
+      }
     }
     this.holder.add(this.model.root);
 
@@ -285,7 +305,9 @@ export class Model3DTurntableViewer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const isGrandAsc = ascended && (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial');
+    const isGrandAsc =
+      ascended &&
+      (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial' || skinId === 'nyxario_eclipse');
     this.camera.position.set(0, isGrandAsc ? 2.48 : ascended ? 2.25 : 2.02, isGrandAsc ? 7.45 : ascended ? 6.55 : 5.85);
     this.camera.lookAt(0, isGrandAsc ? 1.24 : ascended ? 1.06 : 0.96, 0);
 
