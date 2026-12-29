@@ -1220,6 +1220,165 @@ export function getSolarEclipseHaloTexture() {
 }
 
 /**
+ * Generates a luminous 512x512 painted Shadow-Flame Wing Plume texture for Nyxario N1
+ * ("Asesino de la Corona Umbría") matching `nyxario_prop_n1_1798472781416.jpg` 1-to-1!
+ * Root sits on the left edge (u = 0.04, v = 0.56); organic swirling obsidian-violet shadow-fire
+ * erupts diagonally upward & outward into blazing rose-magenta flames and warm peach-gold licking tips!
+ */
+export function getUmbralShadowFlameWingTexture() {
+  const key = 'umbral_shadow_flame_wing_512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Helper to draw a flowing multi-tongue organic flame wing silhouette
+  const drawWingShape = (inset = 0) => {
+    const s = (x, y) => [x - inset * 0.45, y + inset * 0.20];
+    ctx.beginPath();
+    ctx.moveTo(...s(24, 244));
+    // Sweeps under golden wing bone up to towering curved primary flame spire (top-right!)
+    ctx.bezierCurveTo(...s(155, 198), ...s(310, 108), ...s(472, 34));
+    // Curled inward lick into fiery notch 1
+    ctx.bezierCurveTo(...s(426, 106), ...s(394, 144), ...s(328, 166));
+    // Second sweeping billowing flame tongue flaring outward
+    ctx.bezierCurveTo(...s(398, 178), ...s(452, 186), ...s(488, 208));
+    // Curled fiery notch 2
+    ctx.bezierCurveTo(...s(414, 246), ...s(364, 264), ...s(298, 276));
+    // Third licking fire plume
+    ctx.bezierCurveTo(...s(364, 294), ...s(408, 314), ...s(438, 344));
+    // Fiery notch 3
+    ctx.bezierCurveTo(...s(362, 360), ...s(322, 370), ...s(264, 376));
+    // Fourth lower trailing flame lick
+    ctx.bezierCurveTo(...s(310, 404), ...s(334, 424), ...s(348, 448));
+    // Wavy smoky tattered lower shadow-flame hem returning to root
+    ctx.bezierCurveTo(...s(268, 434), ...s(226, 412), ...s(192, 390));
+    ctx.bezierCurveTo(...s(156, 420), ...s(128, 432), ...s(98, 436));
+    ctx.bezierCurveTo(...s(76, 384), ...s(46, 340), ...s(20, 316));
+    ctx.closePath();
+  };
+
+  // 1) Soft Ethereal Outer Rose-Gold Flame Aura Bloom (gives living glowing fire atmosphere!)
+  ctx.save();
+  ctx.filter = 'blur(12px)';
+  const auraGrad = ctx.createLinearGradient(40, 310, 470, 80);
+  auraGrad.addColorStop(0.0, 'rgba(126, 34, 206, 0.55)');
+  auraGrad.addColorStop(0.45, 'rgba(236, 72, 153, 0.78)');
+  auraGrad.addColorStop(0.82, 'rgba(255, 180, 96, 0.85)');
+  auraGrad.addColorStop(1.0, 'rgba(255, 244, 198, 0.75)');
+  drawWingShape(-8);
+  ctx.fillStyle = auraGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // 2) Crisp Blazing Outer Flame Rim (Rose-Magenta -> Warm Peach-Gold -> Incandescent Champagne Tips!)
+  const outerGrad = ctx.createLinearGradient(30, 320, 480, 60);
+  outerGrad.addColorStop(0.0, '#7e22ce');
+  outerGrad.addColorStop(0.32, '#db2777');
+  outerGrad.addColorStop(0.65, '#ff5cb8');
+  outerGrad.addColorStop(0.86, '#ffba6b');
+  outerGrad.addColorStop(1.0, '#fff3c4');
+  drawWingShape(0);
+  ctx.fillStyle = outerGrad;
+  ctx.fill();
+
+  // Subtle dark comic ink edge framing ONLY the inner half so flame tips glow fiery & weightless!
+  ctx.save();
+  drawWingShape(0);
+  const inkGrad = ctx.createLinearGradient(24, 300, 380, 120);
+  inkGrad.addColorStop(0.0, 'rgba(18, 8, 28, 0.82)');
+  inkGrad.addColorStop(0.55, 'rgba(72, 14, 62, 0.45)');
+  inkGrad.addColorStop(1.0, 'rgba(255, 190, 100, 0.0)');
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = inkGrad;
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Deep Smoky Abyssal Obsidian-Violet Shadow-Fire Heart (inset smoothly inside the blazing rim!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(32, 256);
+  ctx.bezierCurveTo(148, 214, 274, 142, 396, 86);
+  ctx.bezierCurveTo(354, 146, 324, 174, 268, 192);
+  ctx.bezierCurveTo(324, 202, 368, 210, 404, 224);
+  ctx.bezierCurveTo(340, 254, 302, 268, 246, 282);
+  ctx.bezierCurveTo(298, 298, 332, 314, 356, 336);
+  ctx.bezierCurveTo(286, 350, 248, 358, 198, 360);
+  ctx.bezierCurveTo(222, 384, 238, 396, 246, 408);
+  ctx.bezierCurveTo(186, 390, 152, 372, 120, 356);
+  ctx.bezierCurveTo(88, 370, 62, 356, 30, 306);
+  ctx.closePath();
+  const coreGrad = ctx.createLinearGradient(28, 290, 390, 110);
+  coreGrad.addColorStop(0.0, '#120620');
+  coreGrad.addColorStop(0.50, '#270c45');
+  coreGrad.addColorStop(0.82, '#5a166e');
+  coreGrad.addColorStop(1.0, 'rgba(219, 39, 119, 0.85)');
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // 4) Swirling Luminous Royal-Violet & Rose-Gold Flame Veins dancing inside the dark shadow-fire body!
+  const veins = [
+    [60, 272, 168, 212, 266, 156, 366, 102, 14, 'rgba(192, 68, 232, 0.62)'],
+    [76, 292, 186, 252, 278, 234, 382, 222, 11, 'rgba(236, 72, 153, 0.58)'],
+    [82, 314, 176, 306, 248, 312, 332, 330, 9, 'rgba(255, 168, 92, 0.52)'],
+    [90, 274, 188, 220, 294, 164, 424, 72, 5, 'rgba(255, 236, 178, 0.78)'],
+    [104, 296, 210, 258, 314, 236, 444, 212, 4.5, 'rgba(255, 230, 166, 0.72)'],
+    [118, 316, 206, 310, 286, 318, 394, 338, 4, 'rgba(255, 198, 130, 0.66)'],
+  ];
+  for (const [x0, y0, cx1, cy1, cx2, cy2, x1, y1, lw, col] of veins) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(cx1, cy1, cx2, cy2, x1, y1);
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5) Detached Curling Flame Wisps & Floating Rose-Gold Fire Embers licking off the wing edges!
+  const wisps = [
+    [456, 106, 488, 76, 10, '#ffba6b'],
+    [474, 156, 502, 136, 8, '#ff7bc4'],
+    [454, 266, 490, 252, 9, '#ffd27d'],
+    [396, 384, 434, 394, 8, '#ff6ec4'],
+    [298, 454, 334, 474, 7, '#ffba6b'],
+  ];
+  for (const [x0, y0, x1, y1, r, col] of wisps) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5, y0 - r, x1, y1);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5, y1 + r * 0.7, x0, y0);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 6) Tiny sparkling fire motes scattered around the outer flames
+  for (let i = 0; i < 18; i++) {
+    const px = 210 + ((i * 73) % 276);
+    const py = 46 + ((i * 119) % 412);
+    const rad = i % 3 === 0 ? 4.5 : 2.8;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 240, 186, 0.90)' : 'rgba(255, 130, 210, 0.85)';
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

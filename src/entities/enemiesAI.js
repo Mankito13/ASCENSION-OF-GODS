@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { TILE_SIZE } from '../core/constants.js';
 import { cachedGeometry, isSharedResource, disposeObjectResources } from '../core/geometry.js';
+import { getUmbralCoronaMandalaTexture } from '../core/textures.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createEnemyModel, prewarmEnemyTemplates, setHitFlash } from './models.js';
@@ -289,8 +290,15 @@ export class Enemy {
     return false;
   }
 
-  applyShadowMark(duration) {
+  applyShadowMark(duration, style = null, game = null) {
+    const fresh = this.shadowMarkTimer <= 0 || this.shadowMarkStyle !== style;
     this.shadowMarkTimer = Math.max(this.shadowMarkTimer, duration);
+    this.shadowMarkStyle = style || null;
+    if (fresh && style === 'umbral_corona' && game?.combat) {
+      game.combat.spawnShockwave(this.x, this.z, 1.55 * (this.baseScale || 1), 0xec4899, 0.24);
+      game.combat.spawnParticles(this.x, 0.9, this.z, 0xec4899, 6, 3.6, 0.78);
+      game.combat.spawnParticles(this.x, 1.0, this.z, 0xffe596, 4, 3.0, 0.72);
+    }
   }
 
   takeDamage(amount, game) {
@@ -569,17 +577,65 @@ export class Enemy {
     updateStatusVfxRig(this.statusRig, this, dt, this.animTime);
     this.model.hpBg.lookAt(game.camera.position);
 
-    // Seleneira passive cover detection ring / Nyxario Lv.5 Marca Umbría spectral turquoise ring
+    // Seleneira passive cover detection ring / Nyxario Lv.5 Marca Umbría (adapts to Eclipse weapon skin!)
     const inCover = dungeon.isInsideBush(this.x, this.z) || !dungeon.hasLineOfSight(player.x, player.z, this.x, this.z);
     if (this.shadowMarkTimer > 0) {
-      this.model.detectRing.material.color.setHex(0x2ce8c2);
-      this.model.detectRing.material.opacity = 0.82;
-      this.model.detectRing.rotation.z -= dt * 4.2;
+      if (this.shadowMarkStyle === 'umbral_corona') {
+        const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 9.0);
+        this.model.detectRing.material.color.setHex(pulse > 0.45 ? 0xff4db8 : 0xffe596);
+        this.model.detectRing.material.opacity = 0.90;
+        this.model.detectRing.rotation.z -= dt * 5.2;
+        if (!this.model.eclipseMarkSeal) {
+          const seal = new THREE.Mesh(
+            cachedGeometry('enemy_umbral_mark_seal', () => new THREE.PlaneGeometry(2.55, 2.55)),
+            new THREE.MeshBasicMaterial({
+              map: getUmbralCoronaMandalaTexture(true),
+              transparent: true,
+              opacity: 0.92,
+              blending: THREE.AdditiveBlending,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            })
+          );
+          seal.rotation.x = -Math.PI / 2;
+          seal.position.y = 0.095;
+          seal.scale.setScalar(this.baseScale || 1);
+          seal.userData.noFlash = true;
+          this.model.root.add(seal);
+          this.model.eclipseMarkSeal = seal;
+        }
+        const seal = this.model.eclipseMarkSeal;
+        seal.visible = true;
+        seal.rotation.z -= dt * 4.4;
+        const sScale = (this.baseScale || 1) * (0.96 + pulse * 0.14);
+        seal.scale.set(sScale, sScale, 1);
+        this._shadowMarkSparkAccum = (this._shadowMarkSparkAccum || 0) + dt;
+        if (this._shadowMarkSparkAccum >= 0.28) {
+          this._shadowMarkSparkAccum = 0;
+          game.combat.spawnParticles(
+            this.x + (Math.random() - 0.5) * 0.7,
+            0.35 + Math.random() * 0.5,
+            this.z + (Math.random() - 0.5) * 0.7,
+            Math.random() < 0.58 ? 0xec4899 : 0xffe596,
+            1,
+            2.2,
+            0.66
+          );
+        }
+      } else {
+        if (this.model.eclipseMarkSeal) this.model.eclipseMarkSeal.visible = false;
+        this.model.detectRing.material.color.setHex(0x2ce8c2);
+        this.model.detectRing.material.opacity = 0.82;
+        this.model.detectRing.rotation.z -= dt * 4.2;
+      }
     } else if (player.godId === 'seleneira' && inCover) {
-      this.model.detectRing.material.color.setHex(0xb78cff);
+      if (this.model.eclipseMarkSeal) this.model.eclipseMarkSeal.visible = false;
+      this.model.detectRing.material.color.setHex(player.skinId === 'seleneira_eclipse' ? 0xd8b4fe : 0xb78cff);
       this.model.detectRing.material.opacity = 0.72;
       this.model.detectRing.rotation.z += dt * 3;
     } else {
+      if (this.model.eclipseMarkSeal) this.model.eclipseMarkSeal.visible = false;
+      this.shadowMarkStyle = null;
       this.model.detectRing.material.opacity = 0;
     }
 

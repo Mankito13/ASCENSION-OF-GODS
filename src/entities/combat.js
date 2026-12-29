@@ -1078,10 +1078,11 @@ export class CombatSystem {
     const effWeapon = wSkinVfx
       ? {
           ...weapon,
-          color: wSkinVfx.primary,
-          trailColor: wSkinVfx.trail || wSkinVfx.secondary,
-          arrowTipColor: wSkinVfx.secondary,
-          arrowFletchingColor: wSkinVfx.primary,
+          weaponSkinId: wSkinId,
+          color: wSkinVfx.primaryHex ?? wSkinVfx.primary,
+          trailColor: wSkinVfx.trailHex ?? wSkinVfx.trail ?? wSkinVfx.secondaryHex ?? wSkinVfx.secondary,
+          arrowTipColor: wSkinVfx.secondaryHex ?? wSkinVfx.secondary,
+          arrowFletchingColor: wSkinVfx.primaryHex ?? wSkinVfx.primary,
         }
       : weapon;
     const playerPoisoned = (player.poisonTimer || 0) > 0;
@@ -4732,17 +4733,26 @@ export class CombatSystem {
   damageTarget(target, baseDamage, critChance, critMult = 1.8, weaponRef = null, distanceBonusMult = 1.0, fromClone = false) {
     if (!target || !target.alive) return false;
 
+    const pl = this.game.player;
     // Nyxario Lv.5 Grimorio del Eclipse +★: applies Marca Umbría (clones deal +20% bonus damage for 4.5s!)
+    // Adapts visual ground seal & sparks to the equipped weapon skin (`wskin_nyxario_eclipse` -> Umbral Corona!)
     if (!fromClone && weaponRef && weaponRef.shadowMark && target.applyShadowMark) {
-      target.applyShadowMark(4.5);
+      const wSkinId =
+        weaponRef.weaponSkinId ||
+        (pl?._resolveWeaponSkinId && weaponRef.id ? pl._resolveWeaponSkinId(weaponRef.id) : null);
+      const markStyle = wSkinId === 'wskin_nyxario_eclipse' ? 'umbral_corona' : null;
+      target.applyShadowMark(4.5, markStyle, this.game);
     }
 
-    const pl = this.game.player;
     const isCrit = Math.random() < critChance;
     let finalDmg = baseDamage * distanceBonusMult;
 
     if (fromClone && target.shadowMarkTimer > 0) {
       finalDmg *= 1.2;
+      if (target.shadowMarkStyle === 'umbral_corona') {
+        this.spawnParticles(target.x, 1.05, target.z, 0xec4899, 4, 3.8, 0.78);
+        this.spawnParticles(target.x, 1.12, target.z, 0xffe596, 3, 3.2, 0.72);
+      }
     }
 
     const activeStatusCount = this._countActiveStatuses(target);

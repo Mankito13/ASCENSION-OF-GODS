@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 import { TILE_SIZE } from '../core/constants.js';
-import { disposeObjectResources } from '../core/geometry.js';
+import { cachedGeometry, disposeObjectResources } from '../core/geometry.js';
+import { getUmbralCoronaMandalaTexture } from '../core/textures.js';
 import { getBossDefinitionForBiome } from '../data/enemies.js';
 import { getBiome } from '../world/biomes.js';
 import { createBossModel, setHitFlash } from './models.js';
@@ -292,8 +293,15 @@ export class BossController {
         if (game) game.combat.spawnParticles(this.x, 1.6, this.z, 0x4ceeff, 5, 4.2, 0.85);
         return false;
       },
-      applyShadowMark(duration) {
+      applyShadowMark(duration, style = null, game = null) {
+        const fresh = this.shadowMarkTimer <= 0 || this.shadowMarkStyle !== style;
         this.shadowMarkTimer = Math.max(this.shadowMarkTimer, duration);
+        this.shadowMarkStyle = style || null;
+        if (fresh && style === 'umbral_corona' && game?.combat) {
+          game.combat.spawnShockwave(this.x, this.z, Math.max(2.2, (this.radius || 1.5) * 1.45), 0xec4899, 0.28);
+          game.combat.spawnParticles(this.x, 1.2, this.z, 0xec4899, 8, 4.2, 0.86);
+          game.combat.spawnParticles(this.x, 1.3, this.z, 0xffe596, 5, 3.6, 0.80);
+        }
       },
       takeDamage: (amount, game) => this._damageBoss(amount, game),
     };
@@ -419,6 +427,36 @@ export class BossController {
     }
     if (b.shadowMarkTimer > 0) {
       b.shadowMarkTimer = Math.max(0, b.shadowMarkTimer - dt);
+      const isEclipseMark = b.shadowMarkStyle === 'umbral_corona';
+      if (!b.model.shadowMarkSeal) {
+        const sealSize = Math.max(3.4, (b.radius || 1.6) * 2.45);
+        const seal = new THREE.Mesh(
+          cachedGeometry(`boss_mark_seal_${sealSize.toFixed(1)}`, () => new THREE.PlaneGeometry(sealSize, sealSize)),
+          new THREE.MeshBasicMaterial({
+            map: getUmbralCoronaMandalaTexture(true),
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.90,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        seal.rotation.x = -Math.PI / 2;
+        seal.position.y = 0.11;
+        seal.userData.noFlash = true;
+        b.model.root.add(seal);
+        b.model.shadowMarkSeal = seal;
+      }
+      const seal = b.model.shadowMarkSeal;
+      seal.visible = true;
+      seal.material.color.setHex(isEclipseMark ? 0xffffff : 0x2ce8c2);
+      seal.rotation.z -= dt * (isEclipseMark ? 4.4 : 3.4);
+      const bPulse = 0.96 + 0.08 * Math.sin(b.animTime * 8.5);
+      seal.scale.set(bPulse, bPulse, 1);
+    } else if (b.model.shadowMarkSeal) {
+      b.model.shadowMarkSeal.visible = false;
+      b.shadowMarkStyle = null;
     }
     if (b.hitPopTimer > 0) {
       b.hitPopTimer = Math.max(0, b.hitPopTimer - dt);
