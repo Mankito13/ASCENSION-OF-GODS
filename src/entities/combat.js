@@ -17,6 +17,10 @@ import {
   getUmbralCoronaMandalaTexture,
   getUmbralPillarVeilTexture,
   getPetaliaEclipseMandalaTexture,
+  getTwilightFuryAuraTexture,
+  getTwilightFuryVortexTexture,
+  getPorcelainRubyVortexTexture,
+  getPorcelainRubyCrownSealTexture,
 } from '../core/textures.js';
 import { getSkinById, WEAPON_SKINS_DATA } from '../data/skins.js';
 import {
@@ -7035,6 +7039,720 @@ export class CombatSystem {
   }
 
   /**
+   * Aurelius Season I Battle Pass Activation Eruption VFX (`twilight_a3` Lv.1 & `porcelain_p1` Lv.30 Prestige):
+   * - `twilight_a3` ("Furia del Crepúsculo" · BP Lv.1):
+   *   Feathered obsidian-violet & molten-gold vortex pillar (4.6m, 0% alpha top rim), expanding Twilight
+   *   Mandala seal, sweeping 3D Twilight Crescent Slash wave, 2 rising golden-violet helix rings, and 6
+   *   erupting twilight crystal spires (100% transparent fade-safe, ZERO opaque outline ghosts!).
+   * - `porcelain_p1` ("Furia de la Corona Carmesí" · BP Lv.30 Prestige — THE CROWN JEWEL!):
+   *   Colossal lingering 6.6x6.6 Sovereign Crown Throne Seal (`2.45s`), towering feathered Imperial
+   *   Crimson-Gold-Porcelain pillar (5.6m) + 8 flame blades, Twin Giant Crossed 3D Crimson-Gold Sovereign
+   *   Slash Arcs (3.15m X-cleave!), 8 Levitating 3D Porcelain-Ruby Imperial Sword-Lances erupting in a
+   *   royal throne circle & launching skyward, 3 rising Sovereign Crown helix rings, and 8 faceted ruby monoliths!
+   */
+  _spawnAureliusFuryEruption(player, variant = 'twilight_a3', ascended = false) {
+    const px = player.x;
+    const pz = player.z;
+    const facing = player.facingAngle ?? -Math.PI / 2;
+    const isPrestige = variant === 'porcelain_p1';
+
+    if (!isPrestige) {
+      // === BATTLE PASS LV. 1 · AURELIUS A3 ("FURIA DEL CREPÚSCULO") ===
+      const root = new THREE.Group();
+      root.position.set(px, 0.08, pz);
+
+      const sealSpan = ascended ? 5.15 : 4.35;
+      const sealMat = new THREE.MeshBasicMaterial({
+        map: getTwilightFuryAuraTexture(),
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      sealMat.userData.baseOpacity = 0.96;
+      const sealDisc = new THREE.Mesh(
+        cachedGeometry(ascended ? 'combat_a3_seal_asc' : 'combat_a3_seal_base', () => new THREE.PlaneGeometry(sealSpan, sealSpan)),
+        sealMat
+      );
+      sealDisc.rotation.x = -Math.PI / 2;
+      root.add(sealDisc);
+
+      // Dark obsidian-violet eclipse core + crisp gold & magenta concentric rim rings
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0x120624,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      coreMat.userData.baseOpacity = 0.86;
+      const coreDisk = new THREE.Mesh(
+        cachedGeometry('combat_a3_core_disk', () => new THREE.CircleGeometry(1.18, 28)),
+        coreMat
+      );
+      coreDisk.rotation.x = -Math.PI / 2;
+      coreDisk.position.y = 0.014;
+
+      const goldRingMat = new THREE.MeshBasicMaterial({
+        color: 0xffdb73,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      goldRingMat.userData.baseOpacity = 0.94;
+      const goldRing = new THREE.Mesh(
+        cachedGeometry('combat_a3_gold_rim', () => new THREE.RingGeometry(1.22, 1.44, 28)),
+        goldRingMat
+      );
+      goldRing.rotation.x = -Math.PI / 2;
+      goldRing.position.y = 0.024;
+      root.add(coreDisk, goldRing);
+
+      // Feathered Twilight Solar-Violet Vortex Pillar (0% alpha top & bottom, balanced opacity so A3 remains heroically readable!)
+      const pillar = new THREE.Group();
+      const pOuterMat = new THREE.MeshBasicMaterial({
+        map: getTwilightFuryVortexTexture(),
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pOuterMat.userData.baseOpacity = 0.58;
+      const pOuter = new THREE.Mesh(
+        cachedGeometry('combat_a3_pillar_outer_v2', () => new THREE.CylinderGeometry(0.74, 1.56, 4.45, 22, 1, true)),
+        pOuterMat
+      );
+      pOuter.position.y = 2.22;
+
+      const pInnerMat = new THREE.MeshBasicMaterial({
+        map: getTwilightFuryVortexTexture(),
+        color: 0xffe6a3,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      pInnerMat.userData.baseOpacity = 0.34;
+      const pInner = new THREE.Mesh(
+        cachedGeometry('combat_a3_pillar_inner_v2', () => new THREE.CylinderGeometry(0.46, 1.08, 4.75, 16, 1, true)),
+        pInnerMat
+      );
+      pInner.position.y = 2.38;
+      pInner.rotation.y = Math.PI * 0.5;
+
+      const bladeGeo = cachedGeometry('combat_a3_pillar_blade', () => new THREE.ConeGeometry(0.20, 2.75, 4));
+      for (let s = 0; s < 6; s++) {
+        const sa = (s / 6) * Math.PI * 2;
+        const bMat = new THREE.MeshBasicMaterial({
+          color: s % 2 === 0 ? 0xf5b841 : 0xc026d3,
+          transparent: true,
+          opacity: 0.68,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        bMat.userData.baseOpacity = 0.68;
+        const bMesh = new THREE.Mesh(bladeGeo, bMat);
+        const rad = s % 2 === 0 ? 1.44 : 1.28;
+        bMesh.position.set(Math.cos(sa) * rad, 1.32 + (s % 2) * 0.24, Math.sin(sa) * rad);
+        bMesh.rotation.z = -Math.cos(sa) * 0.28;
+        bMesh.rotation.x = Math.sin(sa) * 0.28;
+        pillar.add(bMesh);
+      }
+      pillar.add(pOuter, pInner);
+      root.add(pillar);
+
+      // Sweeping 3D Twilight Crescent Slash Wave (3 high-contrast transparent layers — zero washout!)
+      const slashOuterGeo = cachedGeometry('combat_a3_slash_outer', () => {
+        const sh = new THREE.Shape();
+        const segs = 22;
+        const span = Math.PI * 1.15;
+        for (let k = 0; k <= segs; k++) {
+          const u = k / segs;
+          const a = -span * 0.5 + u * span;
+          const rOut = 2.65 - Math.pow(Math.abs(u - 0.5) * 2, 1.7) * 0.44;
+          const x = Math.cos(a) * rOut;
+          const y = Math.sin(a) * rOut;
+          if (k === 0) sh.moveTo(x, y);
+          else sh.lineTo(x, y);
+        }
+        for (let k = segs; k >= 0; k--) {
+          const u = k / segs;
+          const a = -span * 0.5 + u * span;
+          const thick = 0.58 * Math.sin(u * Math.PI);
+          const rIn = Math.max(1.42, 2.65 - Math.pow(Math.abs(u - 0.5) * 2, 1.7) * 0.44 - thick);
+          sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        }
+        sh.closePath();
+        return new THREE.ShapeGeometry(sh);
+      });
+      const slashInnerGeo = cachedGeometry('combat_a3_slash_inner', () => {
+        const sh = new THREE.Shape();
+        const segs = 20;
+        const span = Math.PI * 1.02;
+        for (let k = 0; k <= segs; k++) {
+          const u = k / segs;
+          const a = -span * 0.5 + u * span;
+          const rOut = 2.56 - Math.pow(Math.abs(u - 0.5) * 2, 1.7) * 0.38;
+          const x = Math.cos(a) * rOut;
+          const y = Math.sin(a) * rOut;
+          if (k === 0) sh.moveTo(x, y);
+          else sh.lineTo(x, y);
+        }
+        for (let k = segs; k >= 0; k--) {
+          const u = k / segs;
+          const a = -span * 0.5 + u * span;
+          const thick = 0.24 * Math.sin(u * Math.PI);
+          const rIn = Math.max(1.75, 2.56 - Math.pow(Math.abs(u - 0.5) * 2, 1.7) * 0.38 - thick);
+          sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        }
+        sh.closePath();
+        return new THREE.ShapeGeometry(sh);
+      });
+
+      const slashGroup = new THREE.Group();
+      slashGroup.position.y = 1.18;
+      const smDark = new THREE.MeshBasicMaterial({ color: 0x1c0736, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+      smDark.userData.baseOpacity = 0.88;
+      const smMid = new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+      smMid.userData.baseOpacity = 0.96;
+      const smGold = new THREE.MeshBasicMaterial({ color: 0xffe485, transparent: true, opacity: 0.99, side: THREE.DoubleSide, depthWrite: false });
+      smGold.userData.baseOpacity = 0.99;
+
+      const sDark = new THREE.Mesh(slashOuterGeo, smDark);
+      sDark.rotation.x = -Math.PI / 2;
+      sDark.position.y = -0.024;
+      sDark.scale.setScalar(1.045);
+      const sMid = new THREE.Mesh(slashOuterGeo, smMid);
+      sMid.rotation.x = -Math.PI / 2;
+      const sGold = new THREE.Mesh(slashInnerGeo, smGold);
+      sGold.rotation.x = -Math.PI / 2;
+      sGold.position.y = 0.030;
+      slashGroup.add(sDark, sMid, sGold);
+      slashGroup.rotation.set(0.22, Math.PI / 2 - facing, 0.16);
+      slashGroup.scale.setScalar(0.45);
+      root.add(slashGroup);
+
+      // 2 Rising Golden-Violet Eclipse Helix Rings
+      const helixRings = [];
+      for (let r = 0; r < 2; r++) {
+        const rMat = new THREE.MeshBasicMaterial({
+          color: r === 0 ? 0xffdb73 : 0xd946ef,
+          transparent: true,
+          opacity: 0.94,
+          depthWrite: false,
+        });
+        rMat.userData.baseOpacity = 0.94;
+        const ring = new THREE.Mesh(
+          cachedGeometry(`combat_a3_helix_ring_${r}`, () => new THREE.TorusGeometry(1.16 + r * 0.40, 0.062, 8, 30)),
+          rMat
+        );
+        ring.rotation.x = Math.PI / 2 + (r === 0 ? -0.10 : 0.14);
+        ring.position.y = 0.28 + r * 0.48;
+        root.add(ring);
+        helixRings.push({ mesh: ring, startY: 0.28 + r * 0.48, rise: 2.65 + r * 0.52, dir: r === 0 ? 1 : -1 });
+      }
+
+      // 6 Erupting Faceted Twilight Crystal Spires (100% transparent dual-layer — ZERO opaque outlines!)
+      const crystals = [];
+      const crysGeo = cachedGeometry('combat_a3_erupt_crystal', () => new THREE.OctahedronGeometry(0.23, 0));
+      for (let k = 0; k < 6; k++) {
+        const ka = (k / 6) * Math.PI * 2 + 0.25;
+        const kd = (ascended ? 2.18 : 1.85);
+        const cg = new THREE.Group();
+        const cBackMat = new THREE.MeshBasicMaterial({ color: 0x1a0830, transparent: true, opacity: 0.88, depthWrite: false });
+        cBackMat.userData.baseOpacity = 0.88;
+        const cBack = new THREE.Mesh(crysGeo, cBackMat);
+        cBack.scale.set(0.92, 2.25, 0.92);
+        const cCoreMat = new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xffdb73 : 0xd946ef, transparent: true, opacity: 0.96, depthWrite: false });
+        cCoreMat.userData.baseOpacity = 0.96;
+        const cCore = new THREE.Mesh(crysGeo, cCoreMat);
+        cCore.scale.set(0.72, 1.98, 0.72);
+        cg.add(cBack, cCore);
+        cg.position.set(Math.cos(ka) * kd, 0.34, Math.sin(ka) * kd);
+        root.add(cg);
+        crystals.push({ mesh: cg, startY: 0.32 + (k % 2) * 0.14, rise: 1.50 + (k % 3) * 0.32 });
+      }
+
+      this.scene.add(root);
+      this.vfxTransient.push({
+        mesh: root,
+        life: 1.42,
+        maxLife: 1.42,
+        type: 'aurelius_twilight_eruption',
+        sealDisc,
+        pillar,
+        slashGroup,
+        helixRings,
+        crystals,
+      });
+
+      // Rich twilight solar-gold & violet eruption sparks
+      for (let i = 0; i < (ascended ? 22 : 14); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = randRange(2.4, 6.2);
+        this.particlePool.acquire(
+          px + Math.cos(a) * randRange(0.25, 1.45),
+          randRange(0.35, 1.85),
+          pz + Math.sin(a) * randRange(0.25, 1.45),
+          Math.cos(a) * spd,
+          randRange(2.6, 6.0),
+          Math.sin(a) * spd,
+          i % 2 === 0 ? 0xffdb73 : 0xd946ef,
+          0.54,
+          1.05,
+          0.18
+        );
+      }
+      return;
+    }
+
+    // === BATTLE PASS LV. 30 PRESTIGE · AURELIUS P1 ("FURIA DE LA CORONA CARMESÍ") — THE CROWN JEWEL! ===
+    // 1) COLOSSAL LINGERING SOVEREIGN THRONE SEAL (6.6 x 6.6 Ascended / 5.4 x 5.4 Base, stays 2.45s!)
+    const sealRoot = new THREE.Group();
+    sealRoot.position.set(px, 0.062, pz);
+    const throneSpan = ascended ? 6.65 : 5.45;
+    const throneSealMat = new THREE.MeshBasicMaterial({
+      map: getPorcelainRubyCrownSealTexture(),
+      transparent: true,
+      opacity: 0.98,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    throneSealMat.userData.baseOpacity = 0.98;
+    const throneSeal = new THREE.Mesh(
+      cachedGeometry(ascended ? 'combat_p1_throne_seal_asc' : 'combat_p1_throne_seal_base', () => new THREE.PlaneGeometry(throneSpan, throneSpan)),
+      throneSealMat
+    );
+    throneSeal.rotation.x = -Math.PI / 2;
+
+    // Crisp gilded Sovereign Crown outer border torus resting cleanly on the seal rim
+    const throneRimMat = new THREE.MeshBasicMaterial({
+      color: 0xffe696,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    throneRimMat.userData.baseOpacity = 0.94;
+    const throneRim = new THREE.Mesh(
+      cachedGeometry(ascended ? 'combat_p1_throne_rim_asc' : 'combat_p1_throne_rim_base', () =>
+        new THREE.RingGeometry(throneSpan * 0.46, throneSpan * 0.495, 42)
+      ),
+      throneRimMat
+    );
+    throneRim.rotation.x = -Math.PI / 2;
+    throneRim.position.y = 0.014;
+
+    const throneRubyRimMat = new THREE.MeshBasicMaterial({
+      color: 0xff385c,
+      transparent: true,
+      opacity: 0.90,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    throneRubyRimMat.userData.baseOpacity = 0.90;
+    const throneRubyRim = new THREE.Mesh(
+      cachedGeometry(ascended ? 'combat_p1_throne_ruby_rim_asc' : 'combat_p1_throne_ruby_rim_base', () =>
+        new THREE.RingGeometry(throneSpan * 0.425, throneSpan * 0.455, 42)
+      ),
+      throneRubyRimMat
+    );
+    throneRubyRim.rotation.x = -Math.PI / 2;
+    throneRubyRim.position.y = 0.018;
+    sealRoot.add(throneSeal, throneRim, throneRubyRim);
+
+    this.scene.add(sealRoot);
+    this.vfxTransient.push({
+      mesh: sealRoot,
+      life: 2.45,
+      maxLife: 2.45,
+      type: 'aurelius_prestige_seal',
+      throneSeal,
+      throneRim,
+      px,
+      pz,
+      sealRadius: throneSpan * 0.44,
+    });
+
+    // 2) GRAND IMPERIAL ERUPTION: Towering Feathered Crimson-Gold-Porcelain Pillar + Twin Giant X-Slash Arcs +
+    //    8 Levitating 3D Sovereign Sword-Lances + 3 Sovereign Crown Helix Rings + 8 Faceted Ruby Monoliths!
+    const eruptRoot = new THREE.Group();
+    eruptRoot.position.set(px, 0.08, pz);
+
+    // Towering Feathered Imperial Cyclone Pillar (wide framing + luminous translucency so Sovereign Aurelius gleams heroically inside!)
+    const pillar = new THREE.Group();
+    const pOuterMat = new THREE.MeshBasicMaterial({
+      map: getPorcelainRubyVortexTexture(),
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    pOuterMat.userData.baseOpacity = 0.56;
+    const pOuter = new THREE.Mesh(
+      cachedGeometry('combat_p1_pillar_outer_v2', () => new THREE.CylinderGeometry(0.94, 1.84, 5.25, 24, 1, true)),
+      pOuterMat
+    );
+    pOuter.position.y = 2.62;
+
+    const pInnerMat = new THREE.MeshBasicMaterial({
+      map: getPorcelainRubyVortexTexture(),
+      color: 0xfff3d4,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    pInnerMat.userData.baseOpacity = 0.34;
+    const pInner = new THREE.Mesh(
+      cachedGeometry('combat_p1_pillar_inner_v2', () => new THREE.CylinderGeometry(0.56, 1.24, 5.55, 18, 1, true)),
+      pInnerMat
+    );
+    pInner.position.y = 2.78;
+    pInner.rotation.y = Math.PI * 0.5;
+
+    // 8 Razor Imperial Crimson-Gold-Porcelain Flame Blades framing the outer perimeter (never blocking Aurelius's face!)
+    const pBladeGeo = cachedGeometry('combat_p1_pillar_blade', () => new THREE.ConeGeometry(0.22, 3.35, 4));
+    for (let s = 0; s < 8; s++) {
+      const sa = (s / 8) * Math.PI * 2;
+      const col = s % 3 === 0 ? 0xffe696 : s % 3 === 1 ? 0xff2b55 : 0xfafbfd;
+      const bMat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.66,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      bMat.userData.baseOpacity = 0.66;
+      const bm = new THREE.Mesh(pBladeGeo, bMat);
+      const rad = s % 2 === 0 ? 1.66 : 1.46;
+      bm.position.set(Math.cos(sa) * rad, 1.50 + (s % 2) * 0.28, Math.sin(sa) * rad);
+      bm.rotation.z = -Math.cos(sa) * 0.28;
+      bm.rotation.x = Math.sin(sa) * 0.28;
+      pillar.add(bm);
+    }
+    pillar.add(pOuter, pInner);
+    eruptRoot.add(pillar);
+
+    // 3 Rising Golden-Ruby-Porcelain Sovereign Crown Helix Rings spiraling majestically up the pillar!
+    const helixRings = [];
+    const helixColors = [0xffe696, 0xff2b55, 0xfafbfd];
+    for (let r = 0; r < 3; r++) {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: helixColors[r],
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+      });
+      rMat.userData.baseOpacity = 0.96;
+      const ring = new THREE.Mesh(
+        cachedGeometry(`combat_p1_helix_ring_${r}`, () => new THREE.TorusGeometry(1.24 + r * 0.44, 0.068, 8, 34)),
+        rMat
+      );
+      ring.rotation.x = Math.PI / 2 + (r === 1 ? 0.16 : -0.12);
+      ring.position.y = 0.26 + r * 0.48;
+      eruptRoot.add(ring);
+      helixRings.push({ mesh: ring, startY: 0.26 + r * 0.48, rise: 3.15 + r * 0.56, dir: r % 2 === 0 ? 1 : -1 });
+    }
+
+    // Twin Giant Crossed 3D Curved Crimson-Gold Sovereign Slash Arcs (3.15m imperial X-cleave!)
+    const crossSlashes = [];
+    const p1SlashOuterGeo = cachedGeometry('combat_p1_slash_outer', () => {
+      const sh = new THREE.Shape();
+      const segs = 24;
+      const span = Math.PI * 0.92;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const rOut = 3.15 - Math.pow(Math.abs(u - 0.5) * 2, 1.75) * 0.48;
+        const x = Math.cos(a) * rOut;
+        const y = Math.sin(a) * rOut;
+        if (k === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let k = segs; k >= 0; k--) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const thick = 0.68 * Math.sin(u * Math.PI);
+        const rIn = Math.max(1.62, 3.15 - Math.pow(Math.abs(u - 0.5) * 2, 1.75) * 0.48 - thick);
+        sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    });
+    const p1SlashInnerGeo = cachedGeometry('combat_p1_slash_inner', () => {
+      const sh = new THREE.Shape();
+      const segs = 22;
+      const span = Math.PI * 0.84;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const rOut = 3.04 - Math.pow(Math.abs(u - 0.5) * 2, 1.75) * 0.42;
+        const x = Math.cos(a) * rOut;
+        const y = Math.sin(a) * rOut;
+        if (k === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let k = segs; k >= 0; k--) {
+        const u = k / segs;
+        const a = -span * 0.5 + u * span;
+        const thick = 0.28 * Math.sin(u * Math.PI);
+        const rIn = Math.max(2.05, 3.04 - Math.pow(Math.abs(u - 0.5) * 2, 1.75) * 0.42 - thick);
+        sh.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    });
+
+    for (let s = 0; s < 2; s++) {
+      const sg = new THREE.Group();
+      sg.position.y = 1.28 + s * 0.16;
+      const mVelvet = new THREE.MeshBasicMaterial({
+        color: 0x320614,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mVelvet.userData.baseOpacity = 0.90;
+      const mRuby = new THREE.MeshBasicMaterial({
+        color: s === 0 ? 0xff2a55 : 0xe11d48,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mRuby.userData.baseOpacity = 0.96;
+      const mGold = new THREE.MeshBasicMaterial({
+        color: 0xfff3c6,
+        transparent: true,
+        opacity: 0.99,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      mGold.userData.baseOpacity = 0.99;
+
+      const velvetArc = new THREE.Mesh(p1SlashOuterGeo, mVelvet);
+      velvetArc.rotation.x = -Math.PI / 2;
+      velvetArc.position.y = -0.028;
+      velvetArc.scale.setScalar(1.045);
+
+      const rubyArc = new THREE.Mesh(p1SlashOuterGeo, mRuby);
+      rubyArc.rotation.x = -Math.PI / 2;
+
+      const goldArc = new THREE.Mesh(p1SlashInnerGeo, mGold);
+      goldArc.rotation.x = -Math.PI / 2;
+      goldArc.position.y = 0.032;
+
+      sg.add(velvetArc, rubyArc, goldArc);
+      sg.rotation.set(s === 0 ? 0.28 : -0.28, Math.PI / 2 - facing + (s === 0 ? -0.78 : 0.78), s === 0 ? 0.36 : -0.36);
+      sg.scale.setScalar(0.45);
+      eruptRoot.add(sg);
+      crossSlashes.push({ group: sg, spinDir: s === 0 ? 1 : -1 });
+    }
+
+    // SIGNATURE LV.30 PRESTIGE SHOWSTOPPER: 8 Levitating 3D Imperial Ruby-Gold Sovereign Greatswords
+    // erupting around the Sovereign Throne Seal with winged champagne-gold crossguards & ascending skyward!
+    const sovereignSwords = [];
+    const swordCount = ascended ? 8 : 6;
+    const swRingRad = ascended ? 2.58 : 2.16;
+    const swBackGeo = cachedGeometry('combat_p1_erupt_sw_back_v2', () => new THREE.BoxGeometry(0.22, 1.24, 0.072));
+    const swBodyGeo = cachedGeometry('combat_p1_erupt_sw_body_v2', () => new THREE.BoxGeometry(0.18, 1.16, 0.088));
+    const swTipGeo = cachedGeometry('combat_p1_erupt_sw_tip', () => new THREE.ConeGeometry(0.145, 0.62, 4));
+    const swCoreGeo = cachedGeometry('combat_p1_erupt_sw_core', () => new THREE.BoxGeometry(0.095, 1.14, 0.10));
+    const swGuardGeo = cachedGeometry('combat_p1_erupt_sw_guard_v2', () => new THREE.BoxGeometry(0.62, 0.13, 0.11));
+    const swWingGeo = cachedGeometry('combat_p1_erupt_sw_wing', () => new THREE.ConeGeometry(0.085, 0.26, 4));
+    const swHiltGeo = cachedGeometry('combat_p1_erupt_sw_hilt', () => new THREE.CylinderGeometry(0.055, 0.055, 0.32, 6));
+    const swGemGeo = cachedGeometry('combat_p1_erupt_sw_gem', () => new THREE.OctahedronGeometry(0.125, 0));
+
+    for (let k = 0; k < swordCount; k++) {
+      const ka = (k / swordCount) * Math.PI * 2;
+      const swGrp = new THREE.Group();
+
+      const mDark = new THREE.MeshBasicMaterial({ color: 0x260610, transparent: true, opacity: 0.90, depthWrite: false });
+      mDark.userData.baseOpacity = 0.90;
+      const mPorc = new THREE.MeshBasicMaterial({ color: 0xfafbfd, transparent: true, opacity: 0.98, depthWrite: false });
+      mPorc.userData.baseOpacity = 0.98;
+      const mRuby = new THREE.MeshBasicMaterial({ color: 0xff2b55, transparent: true, opacity: 0.98, depthWrite: false });
+      mRuby.userData.baseOpacity = 0.98;
+      const mGold = new THREE.MeshBasicMaterial({ color: 0xffe696, transparent: true, opacity: 0.98, depthWrite: false });
+      mGold.userData.baseOpacity = 0.98;
+      const mHilt = new THREE.MeshBasicMaterial({ color: 0x7a1228, transparent: true, opacity: 0.96, depthWrite: false });
+      mHilt.userData.baseOpacity = 0.96;
+
+      const sBack = new THREE.Mesh(swBackGeo, mDark);
+      sBack.position.y = 0.44;
+      const sBody = new THREE.Mesh(swBodyGeo, mPorc);
+      sBody.position.y = 0.40;
+      const sTip = new THREE.Mesh(swTipGeo, mPorc);
+      sTip.position.y = 1.26;
+      sTip.rotation.y = Math.PI / 4;
+      const sCore = new THREE.Mesh(swCoreGeo, mRuby);
+      sCore.position.y = 0.48;
+      const sGuard = new THREE.Mesh(swGuardGeo, mGold);
+      sGuard.position.y = -0.18;
+      const sWingL = new THREE.Mesh(swWingGeo, mGold);
+      sWingL.position.set(-0.34, -0.10, 0);
+      sWingL.rotation.z = 0.68;
+      const sWingR = new THREE.Mesh(swWingGeo, mGold);
+      sWingR.position.set(0.34, -0.10, 0);
+      sWingR.rotation.z = -0.68;
+      const sGem = new THREE.Mesh(swGemGeo, mRuby);
+      sGem.position.set(0, -0.18, 0.065);
+      const sHilt = new THREE.Mesh(swHiltGeo, mHilt);
+      sHilt.position.y = -0.38;
+      const sPommel = new THREE.Mesh(swGemGeo, mGold);
+      sPommel.position.y = -0.56;
+      sPommel.scale.setScalar(0.85);
+      swGrp.add(sBack, sBody, sTip, sCore, sGuard, sWingL, sWingR, sGem, sHilt, sPommel);
+
+      swGrp.position.set(Math.cos(ka) * swRingRad, 0.64, Math.sin(ka) * swRingRad);
+      // Fan outward heroically like an imperial throne circle of levitating Sovereign Greatswords!
+      swGrp.rotation.set(0, -ka + Math.PI / 2, -0.26);
+      eruptRoot.add(swGrp);
+      sovereignSwords.push({
+        group: swGrp,
+        angle: ka,
+        baseRad: swRingRad,
+        startY: 0.62 + (k % 2) * 0.22,
+        rise: 2.25 + (k % 2) * 0.45,
+      });
+    }
+
+    // 8 Faceted Ruby & Champagne-Gold Monolith Crystals bursting radially around the Throne Seal! (100% fade-safe!)
+    const monoliths = [];
+    const monoGeo = cachedGeometry('combat_p1_erupt_monolith', () => new THREE.OctahedronGeometry(0.25, 0));
+    for (let k = 0; k < 8; k++) {
+      const ka = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const kd = throneSpan * 0.39;
+      const mg = new THREE.Group();
+      const mBack = new THREE.MeshBasicMaterial({ color: 0x2b0512, transparent: true, opacity: 0.90, depthWrite: false });
+      mBack.userData.baseOpacity = 0.90;
+      const mCol = new THREE.MeshBasicMaterial({
+        color: k % 2 === 0 ? 0xff385c : 0xffe696,
+        transparent: true,
+        opacity: 0.98,
+        depthWrite: false,
+      });
+      mCol.userData.baseOpacity = 0.98;
+      const backMesh = new THREE.Mesh(monoGeo, mBack);
+      backMesh.scale.set(0.94, 2.45, 0.94);
+      const colMesh = new THREE.Mesh(monoGeo, mCol);
+      colMesh.scale.set(0.74, 2.15, 0.74);
+      mg.add(backMesh, colMesh);
+      mg.position.set(Math.cos(ka) * kd, 0.36, Math.sin(ka) * kd);
+      eruptRoot.add(mg);
+      monoliths.push({ mesh: mg, startY: 0.34 + (k % 2) * 0.16, rise: 1.75 + (k % 3) * 0.35 });
+    }
+
+    this.scene.add(eruptRoot);
+    this.vfxTransient.push({
+      mesh: eruptRoot,
+      life: 1.72,
+      maxLife: 1.72,
+      type: 'aurelius_prestige_eruption',
+      pillar,
+      helixRings,
+      crossSlashes,
+      sovereignSwords,
+      monoliths,
+    });
+
+    // Lavish Sovereign Ruby, Champagne-Gold & Porcelain-Ivory Eruption Spark Fountain!
+    const sparkCols = [0xff2b55, 0xffe696, 0xfafbfd, 0xff6b8b];
+    for (let i = 0; i < (ascended ? 36 : 24); i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = randRange(2.8, 7.6);
+      this.particlePool.acquire(
+        px + Math.cos(a) * randRange(0.25, 2.15),
+        randRange(0.35, 2.35),
+        pz + Math.sin(a) * randRange(0.25, 2.15),
+        Math.cos(a) * spd,
+        randRange(3.0, 7.2),
+        Math.sin(a) * spd,
+        sparkCols[i % sparkCols.length],
+        0.62,
+        1.15,
+        0.16
+      );
+    }
+  }
+
+  /**
+   * Aurelius P1 Prestige Lv.30 Finale Nova when "Furia de la Corona Carmesí" concludes:
+   * Crisp expanding porcelain-gold & ruby sovereign burst ring + 8 radiating ruby diamond shards (100% fade-safe!).
+   */
+  _spawnAureliusPrestigeFinale(player, ascended = false) {
+    const px = player.x;
+    const pz = player.z;
+    const root = new THREE.Group();
+    root.position.set(px, 0.14, pz);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe696,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    ringMat.userData.baseOpacity = 0.96;
+    const crownRing = new THREE.Mesh(
+      cachedGeometry('combat_p1_finale_ring', () => new THREE.TorusGeometry(1.15, 0.085, 8, 32)),
+      ringMat
+    );
+    crownRing.rotation.x = Math.PI / 2;
+    crownRing.position.y = 0.85;
+    root.add(crownRing);
+
+    const rubyDiscMat = new THREE.MeshBasicMaterial({
+      map: getPorcelainRubyCrownSealTexture(),
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    rubyDiscMat.userData.baseOpacity = 0.88;
+    const crownDisc = new THREE.Mesh(
+      cachedGeometry('combat_p1_finale_disc', () => new THREE.PlaneGeometry(ascended ? 4.4 : 3.6, ascended ? 4.4 : 3.6)),
+      rubyDiscMat
+    );
+    crownDisc.rotation.x = -Math.PI / 2;
+    root.add(crownDisc);
+
+    const finaleShards = [];
+    const shGeo = cachedGeometry('combat_p1_finale_shard', () => new THREE.OctahedronGeometry(0.16, 0));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const m = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xff2b55 : 0xffe696,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+      });
+      m.userData.baseOpacity = 0.96;
+      const sh = new THREE.Mesh(shGeo, m);
+      sh.position.set(Math.cos(a) * 0.9, 1.0, Math.sin(a) * 0.9);
+      sh.scale.set(0.75, 1.65, 0.75);
+      root.add(sh);
+      finaleShards.push({ mesh: sh, angle: a });
+    }
+
+    this.scene.add(root);
+    this.vfxTransient.push({
+      mesh: root,
+      life: 0.68,
+      maxLife: 0.68,
+      type: 'aurelius_prestige_finale',
+      crownRing,
+      crownDisc,
+      finaleShards,
+    });
+  }
+
+  /**
    * Carries surviving Shadow Clones across doorways on the SAME floor,
    * repositioning them cleanly alongside Nyxario with their remaining HP, timer & weapon intact.
    */
@@ -9045,11 +9763,14 @@ export class CombatSystem {
       const t = Math.max(0, vf.life / vf.maxLife);
       const p = 1 - t;
       const isUmbral = vf.type === 'umbral_rift' || vf.type === 'umbral_portal';
-      const isBlackMoon = vf.type === 'black_moon_beam' || vf.type === 'black_moon_scorch';
+      const isAureliusErupt =
+        vf.type === 'aurelius_twilight_eruption' ||
+        vf.type === 'aurelius_prestige_eruption' ||
+        vf.type === 'aurelius_prestige_seal';
       const alphaScale = vf.type === 'black_moon_beam'
         ? Math.min(1, t * 2.15)
-        : vf.type === 'black_moon_scorch'
-        ? Math.min(1, t * 1.55)
+        : vf.type === 'black_moon_scorch' || isAureliusErupt
+        ? Math.min(1, t * 1.60)
         : isUmbral
         ? Math.min(1, t * 1.45)
         : t;
@@ -9195,6 +9916,135 @@ export class CombatSystem {
         if (vf.tetherGroup) {
           const pulse = 0.85 + Math.sin(p * Math.PI * 6) * 0.22;
           vf.tetherGroup.scale.set(1, pulse * (1.0 - p * 0.45), pulse);
+        }
+      } else if (vf.type === 'aurelius_twilight_eruption') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 4.0), 3);
+        if (vf.sealDisc) {
+          vf.sealDisc.rotation.z += dt * 2.2;
+          const sc = 0.66 + popEase * 0.40;
+          vf.sealDisc.scale.set(sc, sc, 1);
+        }
+        if (vf.pillar) {
+          const w = (1.18 - p * 0.56) * popEase;
+          vf.pillar.scale.set(Math.max(0.20, w), 0.72 + popEase * 0.36, Math.max(0.20, w));
+          vf.pillar.rotation.y += dt * 3.4;
+        }
+        if (vf.slashGroup) {
+          const slashPop = 1 - Math.pow(1 - Math.min(1, p * 2.8), 3);
+          vf.slashGroup.scale.setScalar(0.48 + slashPop * 1.12);
+          vf.slashGroup.rotation.y += dt * (5.2 - p * 2.6);
+        }
+        if (vf.helixRings) {
+          for (let r = 0; r < vf.helixRings.length; r++) {
+            const hr = vf.helixRings[r];
+            hr.mesh.position.y = hr.startY + p * hr.rise;
+            hr.mesh.rotation.z += dt * 5.0 * hr.dir;
+            const rs = 0.86 + p * 0.44;
+            hr.mesh.scale.set(rs, rs, 1);
+          }
+        }
+        if (vf.crystals) {
+          for (let k = 0; k < vf.crystals.length; k++) {
+            const cr = vf.crystals[k];
+            cr.mesh.position.y = cr.startY + p * cr.rise;
+            cr.mesh.rotation.y += dt * 5.6;
+          }
+        }
+      } else if (vf.type === 'aurelius_prestige_eruption') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 4.2), 3);
+        if (vf.pillar) {
+          const w = (1.22 - p * 0.58) * popEase;
+          vf.pillar.scale.set(Math.max(0.22, w), 0.76 + popEase * 0.38, Math.max(0.22, w));
+          vf.pillar.rotation.y += dt * 3.6;
+        }
+        if (vf.helixRings) {
+          for (let r = 0; r < vf.helixRings.length; r++) {
+            const hr = vf.helixRings[r];
+            hr.mesh.position.y = hr.startY + p * hr.rise;
+            hr.mesh.rotation.z += dt * 5.4 * hr.dir;
+            const rs = 0.84 + p * 0.50;
+            hr.mesh.scale.set(rs, rs, 1);
+          }
+        }
+        if (vf.crossSlashes) {
+          const slashPop = 1 - Math.pow(1 - Math.min(1, p * 2.7), 3);
+          for (let s = 0; s < vf.crossSlashes.length; s++) {
+            const cs = vf.crossSlashes[s];
+            cs.group.scale.setScalar(0.50 + slashPop * 1.24);
+            cs.group.rotation.y += dt * (4.8 - p * 2.2) * cs.spinDir;
+          }
+        }
+        if (vf.sovereignSwords) {
+          // 8 Levitating Imperial Sword-Lances erupt upward, orbit majestically & launch skyward!
+          const swordEase = 1 - Math.pow(1 - Math.min(1, p * 3.2), 3);
+          for (let k = 0; k < vf.sovereignSwords.length; k++) {
+            const sw = vf.sovereignSwords[k];
+            const curAng = sw.angle + p * 1.45;
+            const curRad = sw.baseRad * (0.86 + swordEase * 0.24 + p * 0.14);
+            sw.group.position.set(
+              Math.cos(curAng) * curRad,
+              sw.startY + p * sw.rise,
+              Math.sin(curAng) * curRad
+            );
+            sw.group.rotation.y = -curAng + Math.PI / 2;
+            const sSc = 0.72 + swordEase * 0.42;
+            sw.group.scale.setScalar(sSc);
+          }
+        }
+        if (vf.monoliths) {
+          for (let k = 0; k < vf.monoliths.length; k++) {
+            const m = vf.monoliths[k];
+            m.mesh.position.y = m.startY + p * m.rise;
+            m.mesh.rotation.y += dt * 6.2;
+          }
+        }
+      } else if (vf.type === 'aurelius_prestige_seal') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 4.8), 3);
+        if (vf.throneSeal) {
+          vf.throneSeal.rotation.z += dt * 1.25;
+          const ts = 0.62 + popEase * 0.42;
+          vf.throneSeal.scale.set(ts, ts, 1);
+        }
+        if (vf.throneRim) {
+          vf.throneRim.rotation.z -= dt * 2.1;
+          const rs = 0.66 + popEase * 0.40 + Math.sin(p * Math.PI * 8) * 0.025;
+          vf.throneRim.scale.set(rs, rs, 1);
+        }
+        if (t > 0.15 && Math.random() < dt * 20) {
+          const a = Math.random() * Math.PI * 2;
+          const r = randRange(0.45, vf.sealRadius || 2.8);
+          this.particlePool.acquire(
+            vf.px + Math.cos(a) * r,
+            randRange(0.18, 0.72),
+            vf.pz + Math.sin(a) * r,
+            0,
+            randRange(1.8, 3.8),
+            0,
+            Math.random() < 0.45 ? 0xffe696 : Math.random() < 0.75 ? 0xff2b55 : 0xfafbfd,
+            0.46,
+            0.95,
+            0
+          );
+        }
+      } else if (vf.type === 'aurelius_prestige_finale') {
+        const popEase = 1 - Math.pow(1 - Math.min(1, p * 3.4), 3);
+        if (vf.crownRing) {
+          const rs = 0.85 + popEase * 2.15;
+          vf.crownRing.scale.set(rs, rs, 1);
+          vf.crownRing.position.y = 0.85 + p * 0.95;
+        }
+        if (vf.crownDisc) {
+          vf.crownDisc.rotation.z -= dt * 3.6;
+          const ds = 0.72 + popEase * 0.68;
+          vf.crownDisc.scale.set(ds, ds, 1);
+        }
+        if (vf.finaleShards) {
+          for (let k = 0; k < vf.finaleShards.length; k++) {
+            const fs = vf.finaleShards[k];
+            const dist = 0.9 + popEase * 2.65;
+            fs.mesh.position.set(Math.cos(fs.angle) * dist, 1.0 + p * 1.15, Math.sin(fs.angle) * dist);
+            fs.mesh.rotation.y += dt * 7.5;
+          }
         }
       }
 

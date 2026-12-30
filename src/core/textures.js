@@ -2286,6 +2286,424 @@ export function getPetaliaEclipseMandalaTexture(isZone = false) {
 }
 
 /**
+ * Generates a seamless 256x512 vertical-fade Twilight Eclipse Flame Cyclone texture for
+ * Aurelius BP Lv.1 ("Heraldo del Crepúsculo" · Concept A3 · Furia del Crepúsculo).
+ * Dissolves cleanly to 0% alpha on the top 18% and bottom 10% (ZERO hard blunt cylinder rim!)
+ * while painting swirling obsidian-violet shadows, royal purple-magenta flames, and molten solar-gold veins.
+ */
+export function getTwilightFuryVortexTexture() {
+  const key = 'aurelius_a3_twilight_vortex_256x512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Deep obsidian-violet atmospheric veil fading softly to 0% at top & base
+  const veilGrad = ctx.createLinearGradient(0, 0, 0, h);
+  veilGrad.addColorStop(0.00, 'rgba(24, 10, 44, 0.0)');
+  veilGrad.addColorStop(0.22, 'rgba(46, 16, 82, 0.0)');
+  veilGrad.addColorStop(0.48, 'rgba(88, 28, 135, 0.50)');
+  veilGrad.addColorStop(0.74, 'rgba(54, 16, 92, 0.72)');
+  veilGrad.addColorStop(0.92, 'rgba(26, 8, 46, 0.52)');
+  veilGrad.addColorStop(1.00, 'rgba(18, 6, 32, 0.0)');
+  ctx.fillStyle = veilGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) 10 Jagged Spiraling Twilight Purple-Magenta & Molten-Gold Flame Tongues (seamless horizontal wrap)
+  for (let i = 0; i < 10; i++) {
+    const baseX = (i / 10) * w + 10;
+    const tipY = 54 + (i % 3) * 42;
+    const lean = (i % 2 === 0 ? 1 : -1) * 32;
+    const halfW = 14 + (i % 2) * 8;
+    const isGold = i % 2 === 0;
+
+    for (const shift of [-w, 0, w]) {
+      const bx = baseX + shift;
+      const g = ctx.createLinearGradient(bx, h * 0.96, bx + lean, tipY);
+      g.addColorStop(0.0, 'rgba(30, 12, 54, 0.0)');
+      g.addColorStop(0.18, isGold ? 'rgba(217, 70, 239, 0.84)' : 'rgba(126, 34, 206, 0.82)');
+      g.addColorStop(0.58, isGold ? 'rgba(245, 184, 65, 0.90)' : 'rgba(217, 70, 239, 0.88)');
+      g.addColorStop(0.86, isGold ? 'rgba(255, 229, 138, 0.82)' : 'rgba(245, 198, 255, 0.78)');
+      g.addColorStop(1.0, 'rgba(255, 235, 160, 0.0)');
+
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, h * 0.94);
+      ctx.bezierCurveTo(bx - halfW * 0.65, h * 0.62, bx + lean * 0.55 - 8, h * 0.34, bx + lean, tipY);
+      ctx.bezierCurveTo(bx + lean * 0.55 + 10, h * 0.38, bx + halfW * 0.85, h * 0.66, bx + halfW, h * 0.94);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+  }
+
+  // 3) Swirling Diagonal Molten-Gold & Lavender Solar-Eclipse Filaments
+  for (let s = 0; s < 7; s++) {
+    const sx = (s / 7) * w;
+    for (const shift of [-w, 0, w]) {
+      const x0 = sx + shift;
+      const lg = ctx.createLinearGradient(x0, h * 0.92, x0 + 74, h * 0.16);
+      lg.addColorStop(0.0, 'rgba(255, 219, 115, 0.0)');
+      lg.addColorStop(0.28, s % 2 === 0 ? 'rgba(255, 219, 115, 0.92)' : 'rgba(232, 121, 249, 0.88)');
+      lg.addColorStop(0.76, 'rgba(255, 242, 190, 0.76)');
+      lg.addColorStop(1.0, 'rgba(255, 242, 190, 0.0)');
+      ctx.beginPath();
+      ctx.moveTo(x0, h * 0.92);
+      ctx.bezierCurveTo(x0 + 30, h * 0.66, x0 + 22, h * 0.40, x0 + 74, h * 0.16);
+      ctx.lineWidth = s % 2 === 0 ? 4.2 : 2.8;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lg;
+      ctx.stroke();
+    }
+  }
+
+  // 4) Strict vertical fade-out alpha mask (0% at top & bottom edges)
+  ctx.globalCompositeOperation = 'destination-in';
+  const maskGrad = ctx.createLinearGradient(0, 0, 0, h);
+  maskGrad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+  maskGrad.addColorStop(0.16, 'rgba(255,255,255,0.52)');
+  maskGrad.addColorStop(0.28, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(0.88, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = maskGrad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a seamless 256x512 vertical-fade Imperial Crimson, Molten Ruby, Porcelain-Ivory &
+ * Champagne-Gold Royal Cyclone texture for Aurelius BP Lv.30 Prestige ("Soberano de Porcelana y Rubí" · Concept P1).
+ * Dissolves cleanly to 0% alpha at top & bottom (ZERO blunt tube edge!) with radiant helical gold ribbons
+ * and twinkling 4-point Sovereign stars!
+ */
+export function getPorcelainRubyVortexTexture() {
+  const key = 'aurelius_p1_porcelain_ruby_vortex_256x512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Rich Imperial Velvet-Crimson base veil fading softly to 0% at top & bottom
+  const veilGrad = ctx.createLinearGradient(0, 0, 0, h);
+  veilGrad.addColorStop(0.00, 'rgba(72, 10, 26, 0.0)');
+  veilGrad.addColorStop(0.20, 'rgba(110, 16, 40, 0.0)');
+  veilGrad.addColorStop(0.46, 'rgba(165, 22, 54, 0.52)');
+  veilGrad.addColorStop(0.74, 'rgba(98, 14, 34, 0.74)');
+  veilGrad.addColorStop(0.92, 'rgba(60, 8, 22, 0.56)');
+  veilGrad.addColorStop(1.00, 'rgba(42, 6, 16, 0.0)');
+  ctx.fillStyle = veilGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) 12 Sweeping Royal Molten-Ruby, Porcelain-Rose & Champagne-Gold Flame Plumes (seamless U wrap!)
+  for (let i = 0; i < 12; i++) {
+    const baseX = (i / 12) * w + 8;
+    const tipY = 42 + (i % 3) * 38;
+    const lean = (i % 2 === 0 ? 1 : -1) * 34;
+    const halfW = 13 + (i % 3) * 5;
+    const mode = i % 3;
+
+    for (const shift of [-w, 0, w]) {
+      const bx = baseX + shift;
+      const g = ctx.createLinearGradient(bx, h * 0.96, bx + lean, tipY);
+      g.addColorStop(0.0, 'rgba(70, 10, 26, 0.0)');
+      if (mode === 0) {
+        g.addColorStop(0.20, 'rgba(190, 20, 56, 0.88)');
+        g.addColorStop(0.56, 'rgba(255, 74, 109, 0.92)');
+        g.addColorStop(0.86, 'rgba(255, 224, 148, 0.86)');
+        g.addColorStop(1.0, 'rgba(255, 246, 220, 0.0)');
+      } else if (mode === 1) {
+        g.addColorStop(0.20, 'rgba(220, 42, 74, 0.84)');
+        g.addColorStop(0.56, 'rgba(239, 184, 66, 0.92)');
+        g.addColorStop(0.86, 'rgba(255, 244, 210, 0.88)');
+        g.addColorStop(1.0, 'rgba(255, 252, 240, 0.0)');
+      } else {
+        g.addColorStop(0.20, 'rgba(136, 18, 46, 0.84)');
+        g.addColorStop(0.58, 'rgba(255, 166, 186, 0.88)');
+        g.addColorStop(0.86, 'rgba(255, 248, 250, 0.90)');
+        g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, h * 0.94);
+      ctx.bezierCurveTo(bx - halfW * 0.6, h * 0.60, bx + lean * 0.55 - 8, h * 0.32, bx + lean, tipY);
+      ctx.bezierCurveTo(bx + lean * 0.55 + 10, h * 0.36, bx + halfW * 0.8, h * 0.64, bx + halfW, h * 0.94);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+  }
+
+  // 3) Helical Imperial Champagne-Gold & Porcelain-White Starlight Ribbons
+  for (let s = 0; s < 8; s++) {
+    const sx = (s / 8) * w;
+    for (const shift of [-w, 0, w]) {
+      const x0 = sx + shift;
+      const lg = ctx.createLinearGradient(x0, h * 0.92, x0 + 86, h * 0.14);
+      lg.addColorStop(0.0, 'rgba(255, 230, 150, 0.0)');
+      lg.addColorStop(0.26, s % 2 === 0 ? 'rgba(255, 232, 152, 0.96)' : 'rgba(255, 245, 248, 0.90)');
+      lg.addColorStop(0.74, s % 2 === 0 ? 'rgba(255, 114, 140, 0.86)' : 'rgba(255, 236, 174, 0.84)');
+      lg.addColorStop(1.0, 'rgba(255, 252, 240, 0.0)');
+      ctx.beginPath();
+      ctx.moveTo(x0, h * 0.92);
+      ctx.bezierCurveTo(x0 + 36, h * 0.66, x0 + 26, h * 0.38, x0 + 86, h * 0.14);
+      ctx.lineWidth = s % 2 === 0 ? 4.6 : 3.0;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lg;
+      ctx.stroke();
+    }
+  }
+
+  // 4) Twinkling 4-point Imperial Gold & Porcelain Diamond Stars ascending through the vortex
+  const drawStar = (x, y, r, fill) => {
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 - Math.PI / 2;
+      const rad = k % 2 === 0 ? r : r * 0.30;
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  for (let i = 0; i < 16; i++) {
+    const sx = ((i * 53 + 17) % (w - 24)) + 12;
+    const sy = 104 + ((i * 71) % 330);
+    drawStar(sx, sy, i % 3 === 0 ? 9.5 : 6.2, i % 2 === 0 ? 'rgba(255, 244, 198, 0.95)' : 'rgba(255, 250, 252, 0.92)');
+  }
+
+  // 5) Strict vertical fade-out alpha mask (0% at top & bottom edges)
+  ctx.globalCompositeOperation = 'destination-in';
+  const maskGrad = ctx.createLinearGradient(0, 0, 0, h);
+  maskGrad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+  maskGrad.addColorStop(0.15, 'rgba(255,255,255,0.55)');
+  maskGrad.addColorStop(0.27, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(0.88, 'rgba(255,255,255,1.0)');
+  maskGrad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = maskGrad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a high-resolution 512x512 Prestige Sovereign Crown Seal texture for Aurelius BP Lv.30 Prestige
+ * ("Soberano de Porcelana y Rubí" · Concept P1 · Furia de la Corona Carmesí).
+ * Features a deep imperial velvet-crimson shadow field (high contrast on bright marble/sand floors!),
+ * triple concentric champagne-gold & porcelain-white filigree rings, 12 radiant sunburst sword-rays,
+ * 4 cardinal Imperial Crown crests, 8 faceted ruby diamond inlays, and a central Porcelain-Ruby Sovereign Eclipse!
+ */
+export function getPorcelainRubyCrownSealTexture() {
+  const key = 'aurelius_p1_sovereign_crown_seal_512';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const cx = size / 2;
+  const cy = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // 1) Deep Velvet-Crimson to Radiant Ruby Ground Field (pops crisply even on sunlit Olympus marble!)
+  const bg = ctx.createRadialGradient(cx, cy, 16, cx, cy, 246);
+  bg.addColorStop(0.00, 'rgba(54, 8, 22, 0.88)');
+  bg.addColorStop(0.36, 'rgba(138, 18, 46, 0.72)');
+  bg.addColorStop(0.68, 'rgba(84, 12, 32, 0.56)');
+  bg.addColorStop(0.88, 'rgba(239, 184, 66, 0.34)');
+  bg.addColorStop(1.00, 'rgba(42, 6, 16, 0.0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) Crisp Concentric Imperial Rings (dark velvet ink outline + champagne-gold + porcelain-white + ruby!)
+  const drawRing = (r, lw, col) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = col;
+    ctx.stroke();
+  };
+  drawRing(234, 12.0, '#22060e');
+  drawRing(234, 6.5, '#efb842');
+  drawRing(234, 2.2, '#fff5d6');
+  drawRing(218, 3.6, '#ff4d6d');
+  drawRing(186, 6.5, '#22060e');
+  drawRing(186, 3.6, '#fafbfd');
+  drawRing(142, 4.4, '#efb842');
+  drawRing(96, 3.0, 'rgba(255, 198, 210, 0.90)');
+
+  // 3) 12 Radiant Imperial Sunburst Sword-Rays fanning from center out to the Sovereign Rim!
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    const isMajor = i % 3 === 0;
+    const rTip = isMajor ? 242 : 210;
+    const halfSpread = isMajor ? 0.095 : 0.062;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 56, cy + Math.sin(a) * 56);
+    ctx.lineTo(cx + Math.cos(a + halfSpread) * 126, cy + Math.sin(a + halfSpread) * 126);
+    ctx.lineTo(cx + Math.cos(a) * rTip, cy + Math.sin(a) * rTip);
+    ctx.lineTo(cx + Math.cos(a - halfSpread) * 126, cy + Math.sin(a - halfSpread) * 126);
+    ctx.closePath();
+    ctx.fillStyle = isMajor ? 'rgba(255, 224, 134, 0.88)' : 'rgba(255, 77, 109, 0.62)';
+    ctx.fill();
+    ctx.lineWidth = isMajor ? 2.6 : 1.6;
+    ctx.strokeStyle = isMajor ? '#fff7e0' : '#ffcf86';
+    ctx.stroke();
+  }
+
+  // 4) Ornate Porcelain-White 8-Petal Royal Rose Filigree Arch linking the mid-ring!
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a1 = (i / 8) * Math.PI * 2;
+    const a2 = ((i + 1) / 8) * Math.PI * 2;
+    const mid = (a1 + a2) * 0.5;
+    const x1 = cx + Math.cos(a1) * 136;
+    const y1 = cy + Math.sin(a1) * 136;
+    const cpx = cx + Math.cos(mid) * 194;
+    const cpy = cy + Math.sin(mid) * 194;
+    const x2 = cx + Math.cos(a2) * 136;
+    const y2 = cy + Math.sin(a2) * 136;
+    if (i === 0) ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cpx, cpy, x2, y2);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = '#fafbfd';
+  ctx.stroke();
+
+  // 5) 4 Cardinal Imperial Crown Emblems + 8 Cut Faceted Ruby Diamonds around the Sovereign Ring (r = 204)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const mx = cx + Math.cos(a) * 204;
+    const my = cy + Math.sin(a) * 204;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(a + Math.PI / 2);
+
+    if (i % 2 === 0) {
+      // Cardinal Golden-Porcelain 3-Spire Sovereign Crown Crest!
+      ctx.beginPath();
+      ctx.moveTo(-20, 10);
+      ctx.lineTo(-24, -8);
+      ctx.lineTo(-9, 1);
+      ctx.lineTo(0, -18);
+      ctx.lineTo(9, 1);
+      ctx.lineTo(24, -8);
+      ctx.lineTo(20, 10);
+      ctx.closePath();
+      ctx.fillStyle = '#ffe28a';
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#22060e';
+      ctx.stroke();
+      // Center Ruby Gem inside Crown
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.lineTo(6.5, 0);
+      ctx.lineTo(0, 7.5);
+      ctx.lineTo(-6.5, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ff2a55';
+      ctx.fill();
+    } else {
+      // Diagonal Faceted Ruby-Porcelain Diamond Medallion!
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(13, 0);
+      ctx.lineTo(0, 18);
+      ctx.lineTo(-13, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#fafbfd';
+      ctx.fill();
+      ctx.lineWidth = 3.0;
+      ctx.strokeStyle = '#22060e';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(8.5, 0);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(-8.5, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ff385c';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 6) Central Sovereign Porcelain & Ruby Eclipse Crest!
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe696';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.fillStyle = '#290510';
+  ctx.fill();
+  ctx.lineWidth = 4.0;
+  ctx.strokeStyle = '#ff4d6d';
+  ctx.stroke();
+
+  // Inner Porcelain-White + Blazing Ruby 4-Point Royal Star
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 - Math.PI / 2;
+    const rad = k % 2 === 0 ? 44 : 15;
+    const px = cx + Math.cos(a) * rad;
+    const py = cy + Math.sin(a) * rad;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#fafbfd';
+  ctx.fill();
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 - Math.PI / 2;
+    const rad = k % 2 === 0 ? 28 : 9.5;
+    const px = cx + Math.cos(a) * rad;
+    const py = cy + Math.sin(a) * rad;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ff385c';
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
  * Generates a crisp flat-sticker icon medallion texture for a single random Divine Blessing
  * displayed directly on a Merchant pedestal!
  */

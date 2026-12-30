@@ -10,8 +10,11 @@ import {
   getRuneRingTexture,
   getFootRingTexture,
   getTwilightFuryAuraTexture,
+  getTwilightFuryVortexTexture,
   getImperialMandalaTexture,
   getPorcelainRubyMandalaTexture,
+  getPorcelainRubyVortexTexture,
+  getPorcelainRubyCrownSealTexture,
   getBlackMoonMandalaTexture,
   getUmbralCoronaMandalaTexture,
   getSolarCoronaMandalaTexture,
@@ -52,93 +55,117 @@ export function animateGodHaloAndExtras(
     if (ah.userData?.orbitY) {
       // Strictly upright & straight horizontal orbit — never tilts/cartwheels sideways!
       ah.rotation.set(0, 0, 0);
-      const spin = dualActive ? 4.2 : 1.15;
+      const ovBoost = dualActive ? Math.max(0.88, surge) : surge;
+      const spin = ovBoost > 0.02 ? 4.4 + ovBoost * 2.2 : 1.15;
       if (ah.userData.orbitRing) ah.userData.orbitRing.rotation.y += dt * spin;
       if (ah.userData.sunGroup) {
-        const sunScale = dualActive
-          ? 1.22 + Math.sin(time * 13.0) * 0.10
+        const sunScale = ovBoost > 0.02
+          ? 1.24 + ovBoost * 0.14 + Math.sin(time * 13.5 + phase) * 0.10
           : 1.0 + Math.sin(time * 3.8 + phase) * 0.05;
         ah.userData.sunGroup.scale.setScalar(sunScale);
       }
-      ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(time * 2.5 + phase) * 0.045;
-      const hPulse = dualActive ? 1.14 + Math.sin(time * 11.0) * 0.06 : 1.0;
+      const cov = ah.userData.crownOverdrive;
+      if (cov) {
+        const covOn = ovBoost > 0.02;
+        if (cov.solarBurstRays) {
+          cov.solarBurstRays.visible = covOn;
+          if (covOn) {
+            cov.solarBurstRays.rotation.z += dt * 4.8;
+            const rs = 0.78 + ovBoost * 0.56 + Math.sin(time * 15.0 + phase) * 0.08;
+            cov.solarBurstRays.scale.setScalar(rs);
+            if (cov.rayMatGold) cov.rayMatGold.opacity = 0.88 * ovBoost;
+            if (cov.rayMatViolet) cov.rayMatViolet.opacity = 0.86 * ovBoost;
+          }
+        }
+        if (cov.crownShockRing) {
+          cov.crownShockRing.visible = covOn;
+          if (covOn) {
+            const cyc = (time * 1.9 + phase) % 1.0;
+            cov.crownShockRing.scale.setScalar(0.65 + cyc * 1.55);
+            if (cov.shockMat) cov.shockMat.opacity = (1.0 - cyc) * 0.88 * ovBoost;
+          }
+        }
+      }
+      ah.position.y = (ah.userData.baseY ?? 2.38) + Math.sin(time * 2.5 + phase) * 0.045 + ovBoost * 0.08;
+      const hPulse = ovBoost > 0.02 ? 1.14 + ovBoost * 0.08 + Math.sin(time * 11.0) * 0.06 : 1.0;
       ah.scale.setScalar(hPulse);
     } else if (ah.userData?.fixedSpireBackHalo) {
-      // Prestige Upright Sunburst / 7-Phase Lunar / Umbral Crescent / Solar Eclipse Halo:
-      // keeps 12 o'clock spire regally upright while inner ring rotates — AND erupts in full Total Solar Eclipse Supernova on Vulkanox cast!
+      // Prestige Upright Sunburst / 7-Phase Lunar / Umbral Crescent / Solar Eclipse / Porcelain-Ruby Halo:
+      // keeps 12 o'clock spire regally upright while inner ring rotates — AND erupts in full Total Eclipse Supernova on cast/Fury!
       ah.rotation.z = 0;
       const fx = ah.userData.eclipseCastFX;
+      const fxSurge = fx?.triggerOnDual ? Math.max(surge, dualActive ? 0.92 : 0) : surge;
       const atkKick = fx ? attackBoost * 0.10 : 0;
-      const spin = dualActive ? 4.6 : surge > 0 ? 1.35 + surge * 6.4 : 1.25 + atkKick * 9.0;
+      const spin = fxSurge > 0 ? 1.35 + fxSurge * 6.4 : dualActive ? 4.6 : 1.25 + atkKick * 9.0;
       if (ah.userData.innerSpinRing) ah.userData.innerSpinRing.rotation.z += dt * spin;
       if (fx) {
         const baseY = ah.userData.baseY ?? 1.98;
-        const hPulse = surge > 0
-          ? 1.0 + surge * 0.34 + Math.sin(time * 15.0 + phase) * (0.065 * surge)
+        const hPulse = fxSurge > 0
+          ? 1.0 + fxSurge * 0.34 + Math.sin(time * 15.0 + phase) * (0.065 * fxSurge)
           : 1.0 + atkKick * 0.78 + Math.sin(time * 3.2 + phase) * 0.028;
         ah.scale.setScalar(hPulse);
-        ah.position.y = baseY + surge * 0.14 + Math.sin(time * (surge > 0 ? 11.0 : 2.8) + phase) * (surge > 0 ? 0.032 : 0.018);
-        ah.rotation.x = surge * 0.14;
+        ah.position.y = baseY + fxSurge * 0.14 + Math.sin(time * (fxSurge > 0 ? 11.0 : 2.8) + phase) * (fxSurge > 0 ? 0.032 : 0.018);
+        ah.rotation.x = fxSurge * 0.14;
 
-        // Luminous Eclipse Corona plasma aura breathes in idle (airy for Petalia, fiery for Vulkanox), kicks on shots & blazes on cast!
+        // Luminous Eclipse Corona plasma aura breathes in idle (or stays hidden at 0.0 in idle!), kicks on shots & blazes on cast/Fury!
         if (fx.coronaAuraMesh) {
           const idleOp = fx.idleAuraOpacity ?? 0.88;
           const idleSideOp = fx.idleSideOpacity ?? 0.56;
-          const auraVisible = idleOp > 0.01 || surge > 0.01 || atkKick > 0.01;
+          const auraVisible = idleOp > 0.01 || fxSurge > 0.01 || atkKick > 0.01;
           fx.coronaAuraMesh.visible = auraVisible;
           if (auraVisible) {
-            fx.coronaAuraMesh.rotation.z -= dt * (surge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
-            const aScale = 1.0 + surge * 0.24 + atkKick * 0.8 + Math.sin(time * (surge > 0 ? 14.0 : 3.6) + phase) * (0.035 + surge * 0.05);
+            fx.coronaAuraMesh.rotation.z -= dt * (fxSurge > 0 ? 2.4 : 0.38 + atkKick * 3.0);
+            const aScale = 1.0 + fxSurge * 0.24 + atkKick * 0.8 + Math.sin(time * (fxSurge > 0 ? 14.0 : 3.6) + phase) * (0.035 + fxSurge * 0.05);
             fx.coronaAuraMesh.scale.setScalar(aScale);
-            if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, idleOp + surge * (0.98 - idleOp) + atkKick * 0.45);
-            if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, idleSideOp + surge * (0.84 - idleSideOp) + atkKick * 0.30);
+            if (fx.coronaAuraMat) fx.coronaAuraMat.opacity = Math.min(1.0, idleOp + fxSurge * (0.98 - idleOp) + atkKick * 0.45);
+            if (fx.coronaSideMat) fx.coronaSideMat.opacity = Math.min(0.88, idleSideOp + fxSurge * (0.84 - idleSideOp) + atkKick * 0.30);
           }
         }
 
-        // Total Solar Eclipse Singularity Core (pitch-black eclipsed sun + blazing white-gold diamond ring!)
+        // Total Eclipse Singularity Core (dark eclipsed core + blazing diamond corona ring!)
         if (fx.eclipseSingularity) {
-          const coreActive = surge > 0.02;
+          const coreActive = fxSurge > 0.02;
           fx.eclipseSingularity.visible = coreActive;
           if (coreActive) {
-            const cScale = Math.min(1.12, surge * 1.18) * (0.96 + Math.sin(time * 16.0 + phase) * 0.07);
+            const cScale = Math.min(1.14, fxSurge * 1.18) * (0.96 + Math.sin(time * 16.0 + phase) * 0.07);
             fx.eclipseSingularity.scale.setScalar(cScale);
             fx.eclipseSingularity.rotation.z -= dt * 3.6;
-            if (fx.eclipseDiamondMat) fx.eclipseDiamondMat.opacity = Math.min(1.0, surge * 1.15);
+            if (fx.eclipseDiamondMat) fx.eclipseDiamondMat.opacity = Math.min(1.0, fxSurge * 1.15);
           }
         }
 
-        // 8 Spinning Golden-Amber & Violet Supernova Prominence Rays bursting outward from the back halo!
+        // 8 Spinning Sunburst Prominence Rays bursting outward from the back halo!
         if (fx.eclipseRays) {
-          const raysActive = surge > 0.02;
+          const raysActive = fxSurge > 0.02;
           fx.eclipseRays.visible = raysActive;
           if (raysActive) {
             fx.eclipseRays.rotation.z += dt * 5.8;
-            const rScale = 0.68 + surge * 0.78 + Math.sin(time * 18.0 + phase) * 0.08;
+            const rScale = 0.68 + fxSurge * 0.78 + Math.sin(time * 18.0 + phase) * 0.08;
             fx.eclipseRays.scale.setScalar(rScale);
-            if (fx.rayMatGold) fx.rayMatGold.opacity = 0.88 * surge;
-            if (fx.rayMatViolet) fx.rayMatViolet.opacity = 0.84 * surge;
+            if (fx.rayMatGold) fx.rayMatGold.opacity = 0.90 * fxSurge;
+            if (fx.rayMatViolet) fx.rayMatViolet.opacity = 0.86 * fxSurge;
           }
         }
 
         // Expanding Vertical Back-Halo Corona Shockwave Ring pulsing off the god's back!
         if (fx.eclipseShockRing) {
-          const waveActive = surge > 0.04;
+          const waveActive = fxSurge > 0.04;
           fx.eclipseShockRing.visible = waveActive;
           if (waveActive) {
             const cycle = (time * 1.85 + phase) % 1.0;
             const wScale = 0.85 + cycle * 1.65;
             fx.eclipseShockRing.scale.setScalar(wScale);
-            if (fx.shockRingMat) fx.shockRingMat.opacity = (1.0 - cycle) * 0.90 * surge;
+            if (fx.shockRingMat) fx.shockRingMat.opacity = (1.0 - cycle) * 0.90 * fxSurge;
           }
         }
 
-        // Orbiting 3D Golden Crescent Moons & Starlight Ring for Petalia L3 Total Lunar Eclipse cast!
+        // Orbiting 3D Emblems (Lunar Crescents / Imperial Sovereign Lances & Ruby Gems) circling the back halo!
         if (fx.orbitingCrescents) {
-          const ocActive = surge > 0.02;
+          const ocActive = fxSurge > 0.02;
           fx.orbitingCrescents.visible = ocActive;
           if (ocActive) {
             fx.orbitingCrescents.rotation.z -= dt * 4.2;
-            const ocScale = 0.82 + surge * 0.42 + Math.sin(time * 12.0 + phase) * 0.06;
+            const ocScale = 0.84 + fxSurge * 0.42 + Math.sin(time * 12.0 + phase) * 0.06;
             fx.orbitingCrescents.scale.setScalar(ocScale);
           }
         }
@@ -345,17 +372,36 @@ export function animateGodHaloAndExtras(
         }
       }
     } else if (isCrystalWing) {
-      // Sovereign of Porcelain & Ruby Crystalline Wings: majestic slow seraphic breath & wide radiant flare during Fury!
-      const cFreq = dualActive ? 9.5 : excitedWings ? 6.8 : 3.6;
-      const cAmp = dualActive ? 0.22 : excitedWings ? 0.16 : 0.095;
+      // Sovereign of Porcelain & Ruby Crystalline Wings: majestic seraphic breath in idle & blazing ruby-gold flare + 10-wing crystal overdrive during Fury!
+      const wingBoost = Math.max(surge, dualActive ? 0.92 : 0);
+      const cFreq = dualActive || wingBoost > 0.2 ? 9.8 : excitedWings ? 6.8 : 3.6;
+      const cAmp = dualActive || wingBoost > 0.2 ? 0.24 : excitedWings ? 0.16 : 0.095;
       const sweep = Math.sin(time * cFreq + phase) * cAmp;
-      const spread = dualActive ? 0.16 : 0.0;
+      const spread = (dualActive ? 0.18 : 0.0) + wingBoost * 0.12;
       model.fairyWingL.rotation.y = 0.18 + spread + sweep;
       model.fairyWingR.rotation.y = -0.18 - spread - sweep;
-      model.fairyWingL.rotation.z = sweep * 0.16;
-      model.fairyWingR.rotation.z = -sweep * 0.16;
-      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035;
-      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035;
+      model.fairyWingL.rotation.z = sweep * 0.18 - wingBoost * 0.08;
+      model.fairyWingR.rotation.z = -sweep * 0.18 + wingBoost * 0.08;
+      model.fairyWingL.position.y = (model.fairyWingL.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035 + wingBoost * 0.06;
+      model.fairyWingR.position.y = (model.fairyWingR.userData.baseY ?? 1.08) + Math.sin(time * 3.4 + phase) * 0.035 + wingBoost * 0.06;
+      const cScale = 1.0 + wingBoost * 0.14;
+      model.fairyWingL.scale.setScalar(cScale);
+      model.fairyWingR.scale.setScalar(cScale);
+      for (const wing of [model.fairyWingL, model.fairyWingR]) {
+        const ovList = wing.userData?.crystalOverdriveMeshes;
+        if (ovList) {
+          const ovActive = wingBoost > 0.02;
+          for (let i = 0; i < ovList.length; i++) {
+            const ov = ovList[i];
+            ov.visible = ovActive;
+            if (ovActive) {
+              const pOsc = 1.0 + Math.sin(time * 16.0 + i * 0.85 + phase) * 0.10;
+              ov.scale.set(ov.userData.bx * pOsc, ov.userData.by * pOsc, ov.userData.bz);
+              ov.material.opacity = (ov.userData.baseOpacity ?? 0.50) * wingBoost;
+            }
+          }
+        }
+      }
     } else if (model.fairyWingL.userData?.isEclipseMothWing) {
       // Petalia L3 Stained-Glass Lunar-Moth Wings: graceful iridescent fairy moth flutter in idle,
       // wide radiant starlight flare during bow charge, movement & "Prado del Eclipse Estelar" cast (`umbralSurge > 0`)!
@@ -396,13 +442,29 @@ export function animateGodHaloAndExtras(
         }
       }
     } else {
+      const ovBoost = dualActive ? Math.max(0.88, surge) : surge;
       const wFreq = dualActive ? 10.5 : excitedWings ? 9.5 : 4.8;
       const wAmp = dualActive ? 0.30 : excitedWings ? 0.26 : 0.16;
       const flap = Math.sin(time * wFreq + phase) * wAmp;
-      model.fairyWingL.rotation.y = 0.24 + flap;
-      model.fairyWingR.rotation.y = -0.24 - flap;
+      model.fairyWingL.rotation.y = 0.24 + (dualActive ? 0.10 : 0) + flap;
+      model.fairyWingR.rotation.y = -0.24 - (dualActive ? 0.10 : 0) - flap;
       model.fairyWingL.rotation.z = flap * 0.22;
       model.fairyWingR.rotation.z = -flap * 0.22;
+      for (const wing of [model.fairyWingL, model.fairyWingR]) {
+        const wOv = wing.userData?.wingOverdriveMeshes;
+        if (wOv) {
+          const on = ovBoost > 0.02;
+          for (let i = 0; i < wOv.length; i++) {
+            const ov = wOv[i];
+            ov.visible = on;
+            if (on) {
+              const pOsc = 1.0 + Math.sin(time * 15.0 + i * 0.9 + phase) * 0.10;
+              ov.scale.set(ov.userData.bx * pOsc, ov.userData.by * pOsc, ov.userData.bz);
+              ov.material.opacity = (ov.userData.baseOpacity ?? 0.46) * ovBoost;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -793,14 +855,45 @@ function makeTwilightSeraphWing(side, p) {
   goldMesh.userData.noFlash = true;
   obsidianMesh.userData.noFlash = true;
   pivot.add(goldMesh, obsidianMesh);
+
+  // Fury-Only Sleek Twilight Solar-Magenta Pinion Energy Sheens (100% hidden in idle; ignite along every golden pinion during Furia del Crepúsculo!)
+  const wingOverdriveMeshes = [];
+  for (let i = 0; i < primarySpecs.length; i++) {
+    const sp = primarySpecs[i];
+    const dx = Math.cos(sp.ang) * s;
+    const dy = Math.sin(sp.ang);
+    const rotZ = Math.atan2(dy, dx) - Math.PI / 2;
+    const rootX = s * 0.16;
+    const rootY = 0.06 + sp.ang * 0.15;
+    const ovMat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? 0xffdb73 : 0xe879f9,
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ov = new THREE.Mesh(featherGeo, ovMat);
+    ov.position.set(rootX, rootY, sp.zOff - 0.01);
+    ov.rotation.set(0.06, -s * 0.14, rotZ);
+    ov.userData.bx = sp.w * 1.14;
+    ov.userData.by = sp.len * 1.07;
+    ov.userData.bz = 1.18;
+    ov.userData.baseOpacity = 0.46;
+    ov.scale.set(ov.userData.bx, ov.userData.by, ov.userData.bz);
+    ov.visible = false;
+    ov.userData.noFlash = true;
+    pivot.add(ov);
+    wingOverdriveMeshes.push(ov);
+  }
+  pivot.userData.wingOverdriveMeshes = wingOverdriveMeshes;
   return pivot;
 }
 
 /**
  * Builds Aurelius Concept A3 Floating Overhead Twilight Eclipse Crown Halo:
- * - Horizontal ornate molten-gold & violet-penumbra halo ring tilted heroically toward the viewer
+ * - Horizontal ornate molten-gold & violet-penumbra halo ring orbiting straight around Y
  * - Pitch-black eclipsed sun orb framed in blazing molten-gold corona + tall central golden crown spike
- * - 4 orbiting twilight diamond sparks!
+ * - 4 orbiting twilight diamond sparks + hidden Fury-only solar-eclipse sunburst rays & shockwave ring!
  * Tagged `userData.orbitY = true` so Player, Lobby & 3D Previewer orbit it gracefully around Y!
  */
 function makeTwilightEclipseCrownHalo(p) {
@@ -856,6 +949,54 @@ function makeTwilightEclipseCrownHalo(p) {
   botSpike.rotation.z = Math.PI;
   botSpike.position.y = -0.20;
   sunGroup.add(darkOrb, coronaRing, violetGlow, topSpike, botSpike);
+
+  // Fury-Only Overhead Twilight Eclipse Sunburst Rays + Pulsing Corona Ring (100% hidden in idle!)
+  const solarBurstRays = new THREE.Group();
+  solarBurstRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: 0xffcf4d,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: 0xc026d3,
+    transparent: true,
+    opacity: 0.86,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const a3RayGeo = cachedGeometry('a3_crown_fury_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.16);
+    sh.lineTo(0.055, 0.36);
+    sh.lineTo(0.0, 0.82);
+    sh.lineTo(-0.055, 0.36);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(a3RayGeo, i % 2 === 0 ? rayMatGold : rayMatViolet);
+    ray.rotation.z = (i / 8) * Math.PI * 2;
+    solarBurstRays.add(ray);
+  }
+  sunGroup.add(solarBurstRays);
+
+  const shockMat = new THREE.MeshBasicMaterial({
+    color: violet,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const crownShockRing = new THREE.Mesh(
+    cachedGeometry('a3_crown_fury_shock', () => new THREE.TorusGeometry(0.46, 0.044, 8, 28)),
+    shockMat
+  );
+  crownShockRing.rotation.x = Math.PI / 2;
+  crownShockRing.visible = false;
+  halo.add(crownShockRing);
   halo.add(sunGroup);
 
   // 2) Horizontal Ornate Golden-Violet Eclipse Crown Ring (orbits around Y!)
@@ -907,6 +1048,13 @@ function makeTwilightEclipseCrownHalo(p) {
   halo.userData.orbitRing = orbitRing;
   halo.userData.sunGroup = sunGroup;
   halo.userData.baseY = 2.38;
+  halo.userData.crownOverdrive = {
+    solarBurstRays,
+    rayMatGold,
+    rayMatViolet,
+    crownShockRing,
+    shockMat,
+  };
   halo.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -1253,20 +1401,21 @@ function buildAureliusTwilightHeraldModel(ascended, skin) {
     bodyGroup.add(ascendedHalo);
   }
 
-  // 7) Bespoke "Furia del Crepúsculo" 3D Battle Aura:
-  // Deep royal-purple energy field with 12 razor-sharp interior purple-magenta spikes + crisp molten-gold outer border!
+  // 7) Bespoke "Furia del Crepúsculo" 3D Battle Aura (Tier-S BP Lv.1):
+  // Enlarged royal-purple & molten-gold Twilight Mandala + dual counter-rotating feathered flame-cyclone veils (ZERO blunt rim!) + 6 faceted twilight crystals + 10 dancing spires!
   const dualFuryAura = new THREE.Group();
   dualFuryAura.visible = false;
   dualFuryAura.userData.noFlash = true;
   const primaryAuraHex = 0xf5b841;
   const accentAuraHex = 0xc026d3;
 
+  const discSize = ascended ? 3.95 : 3.25;
   const ringGround = new THREE.Mesh(
-    cachedGeometry('a3_fury_purple_gold_disc', () => new THREE.PlaneGeometry(3.25, 3.25)),
+    cachedGeometry(ascended ? 'a3_fury_purple_gold_disc_v2_asc' : 'a3_fury_purple_gold_disc_v2_base', () => new THREE.PlaneGeometry(discSize, discSize)),
     new THREE.MeshBasicMaterial({
       map: getTwilightFuryAuraTexture(),
       transparent: true,
-      opacity: ascended ? 0.96 : 0.86,
+      opacity: ascended ? 0.98 : 0.88,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
@@ -1275,11 +1424,11 @@ function buildAureliusTwilightHeraldModel(ascended, skin) {
   ringGround.position.y = 0.088;
 
   const ringInner = new THREE.Mesh(
-    cachedGeometry('a3_fury_ring_inner', () => new THREE.RingGeometry(0.62, 0.94, 20)),
+    cachedGeometry('a3_fury_ring_inner_v2', () => new THREE.RingGeometry(0.76, 1.08, 24)),
     new THREE.MeshBasicMaterial({
-      color: 0xa855f7,
+      color: 0xd946ef,
       transparent: true,
-      opacity: ascended ? 0.62 : 0.48,
+      opacity: ascended ? 0.72 : 0.56,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
@@ -1287,73 +1436,78 @@ function buildAureliusTwilightHeraldModel(ascended, skin) {
   ringInner.rotation.x = -Math.PI / 2;
   ringInner.position.y = 0.098;
 
+  // Dual counter-rotating feathered Twilight Flame Cyclone Veils (0% alpha top & bottom — wide framing so A3 stays crystal-clear!)
   const auraShell = new THREE.Mesh(
-    cachedGeometry('a3_fury_veil', () => new THREE.CylinderGeometry(1.18, 0.88, 2.1, 10, 1, true)),
+    cachedGeometry('a3_fury_veil_v3', () => new THREE.CylinderGeometry(1.66, 1.18, 2.38, 20, 1, true)),
     new THREE.MeshBasicMaterial({
-      color: 0xa855f7,
+      map: getTwilightFuryVortexTexture(),
       transparent: true,
-      opacity: ascended ? 0.24 : 0.16,
+      opacity: ascended ? 0.50 : 0.38,
       side: THREE.DoubleSide,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     })
   );
-  auraShell.position.y = 1.05;
+  auraShell.position.y = 1.18;
+
+  const auraShellInner = new THREE.Mesh(
+    cachedGeometry('a3_fury_veil_inner_v3', () => new THREE.CylinderGeometry(1.24, 0.86, 2.52, 16, 1, true)),
+    new THREE.MeshBasicMaterial({
+      map: getTwilightFuryVortexTexture(),
+      color: 0xffe49e,
+      transparent: true,
+      opacity: ascended ? 0.28 : 0.20,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  auraShellInner.position.y = 1.26;
+  auraShellInner.rotation.y = Math.PI * 0.5;
 
   const orbitRingA = new THREE.Mesh(
-    cachedGeometry('a3_fury_orbit_a', () => new THREE.TorusGeometry(1.16, 0.052, 6, 24)),
+    cachedGeometry('a3_fury_orbit_a_v2', () => new THREE.TorusGeometry(1.28, 0.056, 8, 28)),
     new THREE.MeshBasicMaterial({
       color: 0xd946ef,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.92,
       depthWrite: false,
     })
   );
-  orbitRingA.position.y = 0.96;
+  orbitRingA.position.y = 1.02;
   orbitRingA.rotation.x = Math.PI / 2.8;
 
   const orbitRingB = new THREE.Mesh(
-    cachedGeometry('a3_fury_orbit_b', () => new THREE.TorusGeometry(1.26, 0.044, 6, 24)),
+    cachedGeometry('a3_fury_orbit_b_v2', () => new THREE.TorusGeometry(1.40, 0.048, 8, 28)),
     new THREE.MeshBasicMaterial({
       color: primaryAuraHex,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.94,
       depthWrite: false,
     })
   );
-  orbitRingB.position.y = 1.06;
+  orbitRingB.position.y = 1.12;
   orbitRingB.rotation.x = -Math.PI / 2.6;
   orbitRingB.rotation.y = Math.PI / 4;
 
+  // 6 Faceted Twilight Amethyst & Molten-Gold Orbiting Crystal Prisms (crisp silhouette on every biome floor!)
   const shardGroup = new THREE.Group();
-  shardGroup.position.y = 1.15;
-  const shardGeo = cachedGeometry('a3_fury_shard', () => new THREE.OctahedronGeometry(0.16, 0));
-  const shardMatA = new THREE.MeshBasicMaterial({
-    color: 0xffdb73,
-    transparent: true,
-    opacity: 0.94,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const shardMatB = new THREE.MeshBasicMaterial({
-    color: 0xe879f9,
-    transparent: true,
-    opacity: 0.90,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  for (let i = 0; i < 4; i++) {
-    const ang = (i / 4) * Math.PI * 2;
-    const sh = new THREE.Mesh(shardGeo, i % 2 === 0 ? shardMatA : shardMatB);
-    sh.position.set(Math.cos(ang) * 1.26, i % 2 === 0 ? 0.24 : -0.14, Math.sin(ang) * 1.26);
-    sh.scale.set(0.75, 1.48, 0.75);
+  shardGroup.position.y = 1.18;
+  const shardGeo = cachedGeometry('a3_fury_shard_v2', () => new THREE.OctahedronGeometry(0.15, 0));
+  const shardMatA = new THREE.MeshBasicMaterial({ color: 0xffdb73 });
+  const shardMatB = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
+  const shardCount = ascended ? 6 : 4;
+  for (let i = 0; i < shardCount; i++) {
+    const ang = (i / shardCount) * Math.PI * 2;
+    const sh = addOutline(new THREE.Mesh(shardGeo, i % 2 === 0 ? shardMatA : shardMatB), 0.018, INK_HEX);
+    sh.position.set(Math.cos(ang) * 1.44, i % 2 === 0 ? 0.24 : -0.14, Math.sin(ang) * 1.44);
+    sh.scale.set(0.74, 1.56, 0.74);
     shardGroup.add(sh);
   }
 
   // 10 Jagged Twilight Flame Spires dancing around Aurelius during Furia del Crepúsculo!
   const flares = [];
   const flareCount = ascended ? 10 : 6;
-  const flareGeo = cachedGeometry('a3_fury_flare', () => new THREE.ConeGeometry(0.17, 0.94, 4));
+  const flareGeo = cachedGeometry('a3_fury_flare_v2', () => new THREE.ConeGeometry(0.17, 0.96, 4));
   for (let i = 0; i < flareCount; i++) {
     const ang = (i / flareCount) * Math.PI * 2;
     const fm = new THREE.Mesh(
@@ -1361,12 +1515,11 @@ function buildAureliusTwilightHeraldModel(ascended, skin) {
       new THREE.MeshBasicMaterial({
         color: i % 2 === 0 ? primaryAuraHex : accentAuraHex,
         transparent: true,
-        opacity: ascended ? 0.64 : 0.46,
+        opacity: ascended ? 0.74 : 0.54,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
       })
     );
-    const rad = ascended ? 1.06 : 0.94;
+    const rad = ascended ? 1.18 : 1.02;
     fm.position.set(Math.cos(ang) * rad, 0.72, Math.sin(ang) * rad);
     fm.userData.baseAngle = ang;
     fm.userData.baseRad = rad;
@@ -1374,13 +1527,14 @@ function buildAureliusTwilightHeraldModel(ascended, skin) {
     dualFuryAura.add(fm);
     flares.push(fm);
   }
-  dualFuryAura.add(ringGround, ringInner, auraShell, orbitRingA, orbitRingB, shardGroup);
+  dualFuryAura.add(ringGround, ringInner, auraShell, auraShellInner, orbitRingA, orbitRingB, shardGroup);
   dualFuryAura.userData = {
     noFlash: true,
     ascended,
     ringGround,
     ringInner,
     auraShell,
+    auraShellInner,
     orbitRingA,
     orbitRingB,
     shardGroup,
@@ -2580,6 +2734,7 @@ function makePorcelainRubyCrystalWing(side, p) {
   const deepRubyMat = new THREE.MeshBasicMaterial({ color: 0xb81634 });
   const specMat = new THREE.MeshBasicMaterial({ color: 0xfff4f5 });
   const sparkMat = new THREE.MeshBasicMaterial({ color: p.goldBright });
+  const crystalOverdriveMeshes = [];
 
   for (let i = 0; i < featherSpecs.length; i++) {
     const f = featherSpecs[i];
@@ -2610,6 +2765,24 @@ function makePorcelainRubyCrystalWing(side, p) {
     glint.scale.set(f.wid * 0.26, f.len * 0.28, 0.096);
     bladeGrp.add(glint);
 
+    // Fury-Only Sleek Molten Champagne-Gold & Radiant Ruby Crystal Sheen (tightly hugs each blade — 100% hidden in idle!)
+    const ovMat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? 0xffe696 : 0xff6b8b,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ov = new THREE.Mesh(PRIM.octa(), ovMat);
+    ov.userData.bx = f.wid * 0.90;
+    ov.userData.by = f.len * 0.56;
+    ov.userData.bz = 0.11;
+    ov.userData.baseOpacity = 0.48;
+    ov.scale.set(ov.userData.bx, ov.userData.by, ov.userData.bz);
+    ov.visible = false;
+    bladeGrp.add(ov);
+    crystalOverdriveMeshes.push(ov);
+
     if (i < 3) {
       const mote = new THREE.Mesh(PRIM.octa(), sparkMat);
       mote.position.set(s * 0.05, f.len * 0.54, 0.03);
@@ -2621,6 +2794,7 @@ function makePorcelainRubyCrystalWing(side, p) {
   }
 
   pivot.userData.isCrystalWing = true;
+  pivot.userData.crystalOverdriveMeshes = crystalOverdriveMeshes;
   pivot.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -2629,7 +2803,9 @@ function makePorcelainRubyCrystalWing(side, p) {
 
 /**
  * Ascended P1 Warm Coral-Gold 7-Spike Solar Halo (`fixedSpireBackHalo: true`):
- * Exact match to the wide luminous coral-gold double ring & 7 broad diamond spikes framing the crown in P1!
+ * Exact match to the wide luminous coral-gold double ring & 7 broad diamond spikes framing the crown in P1 —
+ * PLUS full hidden Prestige Total Crimson-Gold Eclipse `eclipseCastFX` that erupts behind Sovereign Aurelius
+ * whenever "Furia de la Corona Carmesí" is unleashed! (100% clean in idle: `idleAuraOpacity: 0.0`).
  */
 function makePorcelainRubyCrownHalo(p) {
   const halo = new THREE.Group();
@@ -2704,8 +2880,174 @@ function makePorcelainRubyCrownHalo(p) {
     halo.add(spark);
   }
 
+  // === PRESTIGE LV.30 FURY-ONLY TOTAL CRIMSON-GOLD ECLIPSE BACK-HALO OVERDRIVE (`eclipseCastFX`) ===
+  // 100% invisible in idle (`idleAuraOpacity: 0.0`) -> blazes magnificently during "Furia de la Corona Carmesí"!
+
+  // 1) Radiant Back-Halo Sovereign Seal Corona Disc
+  const coronaAuraMat = new THREE.MeshBasicMaterial({
+    map: getPorcelainRubyCrownSealTexture(),
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const coronaAuraMesh = new THREE.Mesh(
+    cachedGeometry('p1_cast_back_corona_plane', () => new THREE.PlaneGeometry(2.68, 2.68)),
+    coronaAuraMat
+  );
+  coronaAuraMesh.position.z = -0.07;
+  coronaAuraMesh.visible = false;
+  halo.add(coronaAuraMesh);
+
+  // 2) Total Crimson-Gold Eclipse Singularity Core (velvet-crimson void core + blazing champagne-gold diamond ring!)
+  const eclipseSingularity = new THREE.Group();
+  eclipseSingularity.position.z = -0.03;
+  eclipseSingularity.visible = false;
+  const singVoid = new THREE.Mesh(
+    cachedGeometry('p1_cast_sing_void', () => new THREE.CircleGeometry(0.47, 26)),
+    new THREE.MeshBasicMaterial({
+      color: 0x24040e,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  const eclipseDiamondMat = new THREE.MeshBasicMaterial({
+    color: 0xffe89e,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const singGoldRing = new THREE.Mesh(
+    cachedGeometry('p1_cast_sing_ring', () => new THREE.TorusGeometry(0.51, 0.062, 8, 28)),
+    eclipseDiamondMat
+  );
+  const singRubyRing = new THREE.Mesh(
+    cachedGeometry('p1_cast_sing_ruby', () => new THREE.TorusGeometry(0.60, 0.044, 8, 28)),
+    new THREE.MeshBasicMaterial({
+      color: 0xff385c,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const singFlare = new THREE.Mesh(
+    cachedGeometry('p1_cast_sing_flare', () => new THREE.OctahedronGeometry(0.16, 0)),
+    new THREE.MeshBasicMaterial({
+      color: 0xfffaf0,
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  singFlare.position.set(0.36, 0.36, 0.03);
+  singFlare.scale.set(1.35, 1.35, 0.4);
+  eclipseSingularity.add(singVoid, singGoldRing, singRubyRing, singFlare);
+  halo.add(eclipseSingularity);
+
+  // 3) 8 Spinning Imperial Champagne-Gold & Molten-Ruby Sunburst Prominence Rays bursting outward (high-contrast on bright marble!)
+  const eclipseRays = new THREE.Group();
+  eclipseRays.position.z = -0.05;
+  eclipseRays.visible = false;
+  const rayMatGold = new THREE.MeshBasicMaterial({
+    color: 0xffd66b,
+    transparent: true,
+    opacity: 0.90,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const rayMatViolet = new THREE.MeshBasicMaterial({
+    color: 0xff2b55,
+    transparent: true,
+    opacity: 0.90,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const p1RayGeo = cachedGeometry('p1_cast_sunburst_ray', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.64);
+    sh.lineTo(0.13, 1.24);
+    sh.lineTo(0.0, 2.42);
+    sh.lineTo(-0.13, 1.24);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(p1RayGeo, i % 2 === 0 ? rayMatGold : rayMatViolet);
+    ray.rotation.z = (i / 8) * Math.PI * 2;
+    eclipseRays.add(ray);
+  }
+  halo.add(eclipseRays);
+
+  // 4) 4 Orbiting 3D Porcelain-Gold Sovereign Lance-Tips + 4 Faceted Cut Ruby Octahedron Jewels circling the Halo!
+  const orbitingCrescents = new THREE.Group();
+  orbitingCrescents.visible = false;
+  const orbPorcelainMat = new THREE.MeshBasicMaterial({ color: 0xfafbfd });
+  const orbGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe696 });
+  const orbRubyMat = new THREE.MeshBasicMaterial({ color: 0xff2b55 });
+  const miniLanceGeo = cachedGeometry('p1_cast_orbit_lance', () => new THREE.ConeGeometry(0.095, 0.44, 4));
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const lanceGrp = new THREE.Group();
+    const blade = addOutline(new THREE.Mesh(miniLanceGeo, orbPorcelainMat), 0.014, INK_HEX);
+    const guard = new THREE.Mesh(PRIM.box(), orbGoldMat);
+    guard.position.y = -0.14;
+    guard.scale.set(0.24, 0.055, 0.055);
+    const gem = new THREE.Mesh(PRIM.octa(), orbRubyMat);
+    gem.position.y = -0.05;
+    gem.scale.set(0.055, 0.11, 0.055);
+    lanceGrp.add(blade, guard, gem);
+    lanceGrp.position.set(Math.cos(a) * 1.28, Math.sin(a) * 1.28, 0.05);
+    lanceGrp.rotation.z = a - Math.PI / 2;
+    orbitingCrescents.add(lanceGrp);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const cr = addOutline(new THREE.Mesh(PRIM.octa(), k % 2 === 0 ? orbRubyMat : orbGoldMat), 0.014, INK_HEX);
+    cr.scale.set(0.11, 0.24, 0.09);
+    cr.position.set(Math.cos(a) * 1.20, Math.sin(a) * 1.20, 0.05);
+    cr.rotation.z = a - Math.PI / 2;
+    orbitingCrescents.add(cr);
+  }
+  halo.add(orbitingCrescents);
+
+  // 5) Expanding Vertical Crimson-Gold Sovereign Shockwave Ring pulsing off Aurelius's back!
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: 0xff4d6d,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const eclipseShockRing = new THREE.Mesh(
+    cachedGeometry('p1_cast_back_shockring', () => new THREE.TorusGeometry(0.92, 0.078, 10, 34)),
+    shockRingMat
+  );
+  eclipseShockRing.visible = false;
+  halo.add(eclipseShockRing);
+
   halo.userData.fixedSpireBackHalo = true;
   halo.userData.innerSpinRing = innerSpinRing;
+  halo.userData.baseY = 1.62;
+  halo.userData.eclipseCastFX = {
+    triggerOnDual: true,
+    coronaAuraMesh,
+    coronaAuraMat,
+    idleAuraOpacity: 0.0,
+    idleSideOpacity: 0.0,
+    eclipseSingularity,
+    eclipseDiamondMat,
+    eclipseRays,
+    rayMatGold,
+    rayMatViolet,
+    orbitingCrescents,
+    eclipseShockRing,
+    shockRingMat,
+  };
   halo.traverse((c) => {
     c.userData.noFlash = true;
   });
@@ -3080,15 +3422,20 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
     root.add(footFlameCrown);
   }
 
-  // 9) Bespoke "Furia de la Corona Carmesí" Overdrive Aura (`dualFuryAura`)!
+  // 9) Bespoke Prestige Lv.30 "Furia de la Corona Carmesí" Sovereign Overdrive Aura (`dualFuryAura`) — THE CROWN JEWEL!
+  // Giant 512x512 Sovereign Crown Seal + dual counter-rotating feathered Crimson-Gold-Porcelain cyclone veils +
+  // 4 levitating orbiting 3D Imperial Sword-Lances + twin gilded crown tori + 8 ruby-gold prisms + 12 flame spires!
   const dualFuryAura = new THREE.Group();
   dualFuryAura.visible = false;
+
+  const p1SealSize = ascended ? 4.45 : 3.60;
   const ringGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(ascended ? 3.55 : 2.95, ascended ? 3.55 : 2.95),
+    cachedGeometry(ascended ? 'p1_fury_sovereign_seal_asc' : 'p1_fury_sovereign_seal_base', () => new THREE.PlaneGeometry(p1SealSize, p1SealSize)),
     new THREE.MeshBasicMaterial({
-      map: getPorcelainRubyMandalaTexture(true),
+      map: getPorcelainRubyCrownSealTexture(),
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.98,
+      side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
@@ -3097,70 +3444,174 @@ function buildAureliusPorcelainRubyModel(ascended, skin) {
   dualFuryAura.add(ringGround);
 
   const ringInner = new THREE.Mesh(
-    new THREE.RingGeometry(0.94, 1.18, 28),
+    cachedGeometry('p1_fury_ring_inner_v2', () => new THREE.RingGeometry(1.12, 1.38, 32)),
     new THREE.MeshBasicMaterial({
       color: p.goldBright,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
   ringInner.rotation.x = -Math.PI / 2;
-  ringInner.position.y = 0.078;
+  ringInner.position.y = 0.080;
   dualFuryAura.add(ringInner);
 
+  // Dual counter-rotating feathered Imperial Crimson-Gold-Porcelain Cyclone Veils (0% alpha top & bottom — wide framing so P1 armor stays razor-sharp!)
   const auraShell = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.12, 1.44, 1.78, 12, 1, true),
+    cachedGeometry('p1_fury_vortex_outer_v3', () => new THREE.CylinderGeometry(1.88, 1.36, 2.55, 24, 1, true)),
     new THREE.MeshBasicMaterial({
-      color: p.ruby,
+      map: getPorcelainRubyVortexTexture(),
       transparent: true,
-      opacity: ascended ? 0.24 : 0.16,
+      opacity: ascended ? 0.50 : 0.38,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  auraShell.position.y = 0.90;
+  auraShell.position.y = 1.28;
   dualFuryAura.add(auraShell);
 
-  const orbitRingA = new THREE.Mesh(
-    new THREE.TorusGeometry(1.36, 0.052, 6, 26),
-    new THREE.MeshBasicMaterial({ color: p.goldBright, transparent: true, opacity: 0.92 })
+  const auraShellInner = new THREE.Mesh(
+    cachedGeometry('p1_fury_vortex_inner_v3', () => new THREE.CylinderGeometry(1.38, 0.96, 2.75, 18, 1, true)),
+    new THREE.MeshBasicMaterial({
+      map: getPorcelainRubyVortexTexture(),
+      color: 0xfff0cc,
+      transparent: true,
+      opacity: ascended ? 0.28 : 0.20,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
   );
-  orbitRingA.position.y = 1.06;
+  auraShellInner.position.y = 1.38;
+  auraShellInner.rotation.y = Math.PI * 0.5;
+  dualFuryAura.add(auraShellInner);
+
+  const orbitRingA = new THREE.Mesh(
+    cachedGeometry('p1_fury_orbit_ring_a_v2', () => new THREE.TorusGeometry(1.52, 0.058, 8, 32)),
+    new THREE.MeshBasicMaterial({ color: p.goldBright, transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  orbitRingA.position.y = 1.10;
   orbitRingA.rotation.x = 1.16;
   dualFuryAura.add(orbitRingA);
 
   const orbitRingB = new THREE.Mesh(
-    new THREE.TorusGeometry(1.24, 0.044, 6, 24),
-    new THREE.MeshBasicMaterial({ color: p.rubyBright, transparent: true, opacity: 0.88 })
+    cachedGeometry('p1_fury_orbit_ring_b_v2', () => new THREE.TorusGeometry(1.38, 0.050, 8, 30)),
+    new THREE.MeshBasicMaterial({ color: 0xff385c, transparent: true, opacity: 0.92, depthWrite: false })
   );
-  orbitRingB.position.y = 1.18;
+  orbitRingB.position.y = 1.24;
   orbitRingB.rotation.x = -1.10;
   dualFuryAura.add(orbitRingB);
 
+  // SIGNATURE PRESTIGE ARSENAL: 4 Levitating Orbiting 3D Miniature Crimson-Corona Sovereign Sword-Lances!
+  const orbitSwordsGroup = new THREE.Group();
+  orbitSwordsGroup.position.y = 1.26;
+  const swCount = ascended ? 4 : 2;
+  const swPorcelainMat = new THREE.MeshBasicMaterial({ color: 0xfafbfd });
+  const swRubyMat = new THREE.MeshBasicMaterial({ color: 0xff2b55 });
+  const swGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe696 });
+  const swCrimsonMat = new THREE.MeshBasicMaterial({ color: 0x7a1228 });
+  const swTipGeo = cachedGeometry('p1_orbit_sword_tip', () => new THREE.ConeGeometry(0.11, 0.52, 4));
+  const swBladeGeo = cachedGeometry('p1_orbit_sword_blade', () => new THREE.BoxGeometry(0.16, 0.58, 0.048));
+  const swCoreGeo = cachedGeometry('p1_orbit_sword_core', () => new THREE.BoxGeometry(0.085, 0.62, 0.062));
+  const orbitSwords = [];
+  for (let i = 0; i < swCount; i++) {
+    const a = (i / swCount) * Math.PI * 2 + Math.PI / 4;
+    const sw = new THREE.Group();
+    const bladeOuter = addOutline(new THREE.Mesh(swBladeGeo, swPorcelainMat), 0.014, INK_HEX);
+    bladeOuter.position.y = 0.24;
+    const bladeTip = addOutline(new THREE.Mesh(swTipGeo, swPorcelainMat), 0.014, INK_HEX);
+    bladeTip.position.y = 0.78;
+    bladeTip.rotation.y = Math.PI / 4;
+    const rubyHeart = new THREE.Mesh(swCoreGeo, swRubyMat);
+    rubyHeart.position.y = 0.30;
+    const crossGuard = addOutline(new THREE.Mesh(PRIM.box(), swGoldMat), 0.014, INK_HEX);
+    crossGuard.position.y = -0.06;
+    crossGuard.scale.set(0.42, 0.085, 0.085);
+    const guardWingL = new THREE.Mesh(PRIM.cone(4), swGoldMat);
+    guardWingL.position.set(-0.24, 0.0, 0);
+    guardWingL.rotation.z = 0.75;
+    guardWingL.scale.set(0.055, 0.16, 0.055);
+    const guardWingR = new THREE.Mesh(PRIM.cone(4), swGoldMat);
+    guardWingR.position.set(0.24, 0.0, 0);
+    guardWingR.rotation.z = -0.75;
+    guardWingR.scale.set(0.055, 0.16, 0.055);
+    const guardGem = new THREE.Mesh(PRIM.octa(), swRubyMat);
+    guardGem.position.set(0, -0.06, 0.05);
+    guardGem.scale.set(0.075, 0.11, 0.05);
+    const hilt = new THREE.Mesh(PRIM.cyl(6), swCrimsonMat);
+    hilt.position.y = -0.22;
+    hilt.scale.set(0.055, 0.24, 0.055);
+    const pommel = new THREE.Mesh(PRIM.octa(), swGoldMat);
+    pommel.position.y = -0.35;
+    pommel.scale.set(0.085, 0.085, 0.085);
+    sw.add(bladeOuter, bladeTip, rubyHeart, crossGuard, guardWingL, guardWingR, guardGem, hilt, pommel);
+
+    const rad = ascended ? 1.88 : 1.56;
+    sw.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+    // Point radially outward & slightly skyward like an imperial throne halo of swords!
+    sw.rotation.set(0, -a + Math.PI / 2, -0.36);
+    sw.userData.baseAngle = a;
+    sw.userData.baseRad = rad;
+    sw.userData.phase = i * 1.57;
+    orbitSwordsGroup.add(sw);
+    orbitSwords.push(sw);
+  }
+  orbitSwordsGroup.userData.swords = orbitSwords;
+  dualFuryAura.add(orbitSwordsGroup);
+
+  // 8 Orbiting Faceted Cut Ruby & Champagne-Gold Crystal Prisms
   const shardGroup = new THREE.Group();
-  shardGroup.position.y = 1.16;
-  const shardMatA = new THREE.MeshBasicMaterial({ color: p.ruby });
+  shardGroup.position.y = 1.24;
+  const shardMatA = new THREE.MeshBasicMaterial({ color: 0xff2b55 });
   const shardMatB = new THREE.MeshBasicMaterial({ color: p.goldBright });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const sh = addOutline(new THREE.Mesh(PRIM.octa(), i % 2 === 0 ? shardMatA : shardMatB), 0.02, INK_HEX);
-    sh.position.set(Math.cos(a) * 1.42, (i % 2 === 0 ? 0.18 : -0.10), Math.sin(a) * 1.42);
-    sh.scale.set(0.11, 0.26, 0.08);
+  const shardMatC = new THREE.MeshBasicMaterial({ color: 0xfafbfd });
+  const shardCount = ascended ? 8 : 6;
+  for (let i = 0; i < shardCount; i++) {
+    const a = (i / shardCount) * Math.PI * 2;
+    const mat = i % 3 === 0 ? shardMatA : i % 3 === 1 ? shardMatB : shardMatC;
+    const sh = addOutline(new THREE.Mesh(PRIM.octa(), mat), 0.018, INK_HEX);
+    sh.position.set(Math.cos(a) * 1.54, i % 2 === 0 ? 0.28 : -0.14, Math.sin(a) * 1.54);
+    sh.scale.set(0.12, 0.29, 0.085);
     shardGroup.add(sh);
   }
   dualFuryAura.add(shardGroup);
+
+  // 12 Dancing Molten-Ruby & Champagne-Gold Imperial Flame Spires circling Sovereign Aurelius!
+  const flares = [];
+  const flareCount = ascended ? 12 : 8;
+  const flareGeo = cachedGeometry('p1_fury_imperial_spire', () => new THREE.ConeGeometry(0.17, 1.06, 4));
+  for (let i = 0; i < flareCount; i++) {
+    const ang = (i / flareCount) * Math.PI * 2;
+    const fm = new THREE.Mesh(
+      flareGeo,
+      new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0xffe696 : i % 3 === 1 ? 0xff385c : 0xfafbfd,
+        transparent: true,
+        opacity: ascended ? 0.78 : 0.56,
+        depthWrite: false,
+      })
+    );
+    const rad = ascended ? 1.32 : 1.12;
+    fm.position.set(Math.cos(ang) * rad, 0.74, Math.sin(ang) * rad);
+    fm.userData.baseAngle = ang;
+    fm.userData.baseRad = rad;
+    fm.userData.phase = i * 0.78;
+    dualFuryAura.add(fm);
+    flares.push(fm);
+  }
 
   dualFuryAura.userData = {
     ascended,
     ringGround,
     ringInner,
     auraShell,
+    auraShellInner,
     orbitRingA,
     orbitRingB,
+    orbitSwordsGroup,
     shardGroup,
-    flares: [],
+    flares,
   };
   dualFuryAura.traverse((c) => {
     c.userData.noFlash = true;

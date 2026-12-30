@@ -256,21 +256,26 @@ export class SoundEngine {
   }
 
   /**
-   * Aurelius "Heraldo del Crepúsculo" (A3) Furia del Crepúsculo Activation SFX:
-   * Winged twilight flame surge + resonant eclipse fifth chord + heavy solar shockwave boom.
+   * Aurelius "Heraldo del Crepúsculo" (A3 · BP Lv.1) Furia del Crepúsculo Activation SFX:
+   * Deep eclipse shockwave + sweeping twilight wing flame surge + resonant E-eclipse chord & golden chime!
    */
   playTwilightFury(ascended = false) {
-    // Sub-solar shockwave boom & winged flame rush
-    this._playTone(145, 42, 0.42, 'sawtooth', 0.28);
-    this._playNoise(0.36, 980, 'bandpass', 0.30);
-    this._playNoise(0.28, 2200, 'highpass', 0.16, 0.05);
-    // Resonant E3-B3-E4 eclipse fifth chord (+ B4 shimmer when Ascended)
+    // Sub-eclipse shockwave boom & winged twilight flame rush
+    this._playTone(150, 38, 0.48, 'sawtooth', 0.30);
+    this._playTone(82.4, 36, 0.50, 'sine', 0.24);
+    this._playNoise(0.40, 1020, 'bandpass', 0.32);
+    this._playNoise(0.32, 2350, 'highpass', 0.18, 0.04);
+    // Twilight crescent sweep chime
+    this._playTone(987.8, 659.3, 0.22, 'triangle', 0.15, 0.02);
+    // Resonant E3-B3-E4-F#4 eclipse fifth+ninth chord (+ B4-E5 shimmer when Ascended)
     const root = 164.8;
-    this._playTone(root, root * 1.01, 0.48, 'triangle', 0.22, 0.02);
-    this._playTone(root * 1.5, root * 1.505, 0.44, 'triangle', 0.18, 0.07);
-    this._playTone(root * 2.0, root * 2.01, 0.40, 'sine', 0.16, 0.13);
+    this._playTone(root, root * 1.01, 0.54, 'triangle', 0.24, 0.02);
+    this._playTone(root * 1.5, root * 1.505, 0.50, 'triangle', 0.20, 0.06);
+    this._playTone(root * 2.0, root * 2.01, 0.46, 'sine', 0.18, 0.11);
+    this._playTone(root * 2.25, root * 2.26, 0.42, 'sine', 0.14, 0.16);
     if (ascended) {
-      this._playTone(root * 3.0, root * 3.02, 0.36, 'sine', 0.14, 0.19);
+      this._playTone(root * 3.0, root * 3.02, 0.44, 'sine', 0.16, 0.20);
+      this._playTone(root * 4.0, root * 4.02, 0.40, 'triangle', 0.12, 0.25);
     }
   }
 
@@ -334,27 +339,37 @@ export class SoundEngine {
   }
 
   /**
-   * Aurelius "Soberano de Porcelana y Rubí" (P1 Prestige Lv.30) Furia de la Corona Carmesí SFX:
-   * Radiant porcelain-bell & crystalline ruby-wing arpeggio + grand royal D-major fanfare chord.
+   * Aurelius "Soberano de Porcelana y Rubí" (P1 Prestige Lv.30 · CROWN JEWEL) Furia de la Corona Carmesí SFX:
+   * Monumental timpani sovereign impact + twin crossed ruby-steel sword cleaves + 7-note crystalline porcelain
+   * glass-harp cascade + grand imperial D-major royal brass fanfare chord & heavenly crown-bell shimmer tail!
    */
   playPorcelainRubyFury(ascended = false) {
-    // Velvet ruby shockwave surge
-    this._playTone(146.8, 48, 0.44, 'sawtooth', 0.24);
-    this._playNoise(0.30, 1450, 'bandpass', 0.24);
-    // Shimmering crystalline ruby wings fanning open (ascending glass-harp arpeggio)
-    const crystalNotes = [1174.7, 1480.0, 1760.0, 2349.3, 2960.0];
+    // 1) Monumental Imperial Timpani & Crimson Pillar Sub-Impact
+    this._playTone(146.83, 42, 0.56, 'sawtooth', 0.30);
+    this._playTone(73.42, 34, 0.62, 'sine', 0.28);
+    this._playNoise(0.38, 1380, 'bandpass', 0.30);
+    // 2) Twin Crossed Sovereign Sword-Lance Metallic Cleave Shimmer
+    this._playNoise(0.22, 3800, 'highpass', 0.22, 0.02);
+    this._playTone(1760.0, 880.0, 0.18, 'triangle', 0.15, 0.02);
+    this._playTone(2349.3, 1174.7, 0.20, 'triangle', 0.14, 0.06);
+    // 3) Cascading 7-Note Crystalline Porcelain & 10-Ruby-Wing Arpeggio (D5 -> A6!)
+    const crystalNotes = [587.33, 739.99, 880.0, 1174.7, 1480.0, 1760.0, 2349.3];
     for (let i = 0; i < crystalNotes.length; i++) {
-      this._playTone(crystalNotes[i], crystalNotes[i] * 1.02, 0.18, 'sine', 0.12, 0.022 * i);
+      this._playTone(crystalNotes[i], crystalNotes[i] * 1.015, 0.22, 'sine', 0.12, 0.024 * i);
     }
-    // Sovereign D3 - A3 - D4 - F#4 royal porcelain chord
+    // 4) Triumphant Imperial D-Major Royal Fanfare Chord (D3 - A3 - D4 - F#4 - A4 - D5)
     const root = 146.83;
-    this._playTone(root, root * 1.004, 0.54, 'triangle', 0.22, 0.03);
-    this._playTone(root * 1.5, root * 1.504, 0.50, 'triangle', 0.18, 0.07);
-    this._playTone(root * 2.0, root * 2.006, 0.46, 'sine', 0.16, 0.12);
-    this._playTone(root * 2.52, root * 2.53, 0.42, 'sine', 0.14, 0.16);
+    this._playTone(root, root * 1.003, 0.68, 'sawtooth', 0.16, 0.04);
+    this._playTone(root, root * 1.004, 0.68, 'triangle', 0.24, 0.04);
+    this._playTone(root * 1.5, root * 1.504, 0.64, 'triangle', 0.20, 0.08);
+    this._playTone(root * 2.0, root * 2.005, 0.60, 'triangle', 0.18, 0.12);
+    this._playTone(root * 2.52, root * 2.53, 0.56, 'sine', 0.16, 0.16);
+    this._playTone(root * 3.0, root * 3.01, 0.52, 'sine', 0.15, 0.20);
     if (ascended) {
-      this._playTone(root * 3.0, root * 3.01, 0.40, 'sine', 0.13, 0.20);
-      this._playTone(root * 4.0, root * 4.01, 0.36, 'sine', 0.10, 0.24);
+      // Heavenly Porcelain Crown-Bell Overtones for Ascended Prestige!
+      this._playTone(root * 4.0, root * 4.01, 0.52, 'sine', 0.14, 0.24);
+      this._playTone(root * 6.0, root * 6.02, 0.46, 'sine', 0.11, 0.30);
+      this._playTone(root * 8.0, root * 8.02, 0.40, 'sine', 0.08, 0.36);
     }
   }
 

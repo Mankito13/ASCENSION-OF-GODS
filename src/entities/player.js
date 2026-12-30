@@ -1222,30 +1222,50 @@ export class Player {
       this.dualWieldTimer = Math.max(0, this.dualWieldTimer - dt);
       this._dualParticleAccum += dt;
       const dualVfx = this.getSkinVfx();
+      const isP1Dual = this.skinId === 'aurelius_eclipse_astral';
+      const isA3Dual = this.skinId === 'aurelius_eclipse_solar';
       const dualMainCol = dualVfx ? dualVfx.primary : this.ascended ? 0xffe57f : 0x62b4ff;
       const dualSubCol = dualVfx ? dualVfx.secondary : 0xffe57f;
-      if (this._dualParticleAccum >= 0.16) {
+      const pInterval = isP1Dual ? 0.11 : isA3Dual ? 0.13 : 0.16;
+      if (this._dualParticleAccum >= pInterval) {
         this._dualParticleAccum = 0;
-        game.combat.spawnParticles(
-          this.x + (Math.random() - 0.5) * 0.7,
-          0.95,
-          this.z + (Math.random() - 0.5) * 0.7,
-          dualMainCol,
-          2,
-          2.6,
-          0.78
-        );
+        if (isP1Dual) {
+          const pCols = [0xff2b55, 0xffe696, 0xfafbfd];
+          const cPick = pCols[Math.floor(Math.random() * pCols.length)];
+          game.combat.spawnParticles(
+            this.x + (Math.random() - 0.5) * 1.15,
+            0.88 + Math.random() * 0.55,
+            this.z + (Math.random() - 0.5) * 1.15,
+            cPick,
+            2,
+            3.1,
+            0.88
+          );
+        } else {
+          game.combat.spawnParticles(
+            this.x + (Math.random() - 0.5) * 0.85,
+            0.95,
+            this.z + (Math.random() - 0.5) * 0.85,
+            isA3Dual && Math.random() < 0.5 ? 0xd946ef : dualMainCol,
+            2,
+            2.7,
+            0.80
+          );
+        }
       }
       if (this.dualWieldTimer === 0) {
         // Dismiss Aurelius's materialized offhand weapon cleanly with a burst at the opposite hand!
         this._refreshOffhandWeaponVisual();
         const offX = this.x - Math.sin(this.facingAngle) * 0.56;
         const offZ = this.z + Math.cos(this.facingAngle) * 0.56;
-        game.combat.spawnParticles(offX, 0.95, offZ, dualMainCol, 8, 3.8, 0.85);
+        game.combat.spawnParticles(offX, 0.95, offZ, dualMainCol, isP1Dual ? 14 : 8, isP1Dual ? 4.8 : 3.8, 0.92);
+        if (isP1Dual) {
+          game.combat._spawnAureliusPrestigeFinale?.(this, this.ascended);
+        }
         if (this.godId === 'aurelius' && this.ascended) {
           const gained = this.healShield(1);
           game.sound.playShieldRegen();
-          game.combat.spawnShockwave(this.x, this.z, 2.6, dualSubCol, 0.30);
+          game.combat.spawnShockwave(this.x, this.z, isP1Dual ? 3.2 : 2.6, dualSubCol, 0.34);
           game.spawnFloatingText(this.x, 2.25, this.z, gained > 0 ? '⚔️👑 +1 ESCUDO' : '⚔️👑 FURIA FIN', 'shield');
         }
       }
@@ -1259,18 +1279,25 @@ export class Player {
         const sideAng = this.facingAngle + Math.PI / 2;
         const isVulkanox = this.godId === 'vulkanox';
         const isSeleneira = this.godId === 'seleneira';
-        const colL = isVulkanox ? 0xff9224 : isSeleneira ? 0xc084fc : 0xec4899;
-        const colR = isVulkanox ? 0xa855f7 : isSeleneira ? 0xffe38f : 0xffe596;
+        const isAureliusP1 = this.godId === 'aurelius' && this.skinId === 'aurelius_eclipse_astral';
+        const isAureliusA3 = this.godId === 'aurelius' && this.skinId === 'aurelius_eclipse_solar';
+        const colL = isVulkanox ? 0xff9224 : isSeleneira ? 0xc084fc : isAureliusP1 ? 0xff2b55 : isAureliusA3 ? 0xd946ef : 0xec4899;
+        const colR = isVulkanox ? 0xa855f7 : isSeleneira ? 0xffe38f : isAureliusP1 ? 0xffe696 : isAureliusA3 ? 0xffdb73 : 0xffe596;
         for (const side of [-1, 1]) {
           const wx = this.x + Math.cos(backAng) * 0.36 + Math.cos(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
           const wz = this.z + Math.sin(backAng) * 0.36 + Math.sin(sideAng) * (0.86 * side) + (Math.random() - 0.5) * 0.35;
           game.combat.spawnParticles(wx, 1.05 + Math.random() * 0.55, wz, side < 0 ? colL : colR, 1, 2.8, 0.86);
         }
-        if (isVulkanox || isSeleneira) {
-          // Rising Eclipse Corona / 7-Phase Lunar Sparks pouring directly out of the back Halo!
-          const hx = this.x + Math.cos(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
-          const hz = this.z + Math.sin(backAng) * 0.48 + (Math.random() - 0.5) * 0.72;
-          game.combat.spawnParticles(hx, 1.95 + Math.random() * 0.55, hz, Math.random() < 0.55 ? 0xffe596 : 0xc084fc, 1, 3.2, 0.90);
+        if (isVulkanox || isSeleneira || isAureliusP1 || isAureliusA3) {
+          // Rising Eclipse Halo / Sovereign Crown Sparks pouring directly out of the Ascended Halo!
+          const hx = this.x + Math.cos(backAng) * 0.44 + (Math.random() - 0.5) * 0.72;
+          const hz = this.z + Math.sin(backAng) * 0.44 + (Math.random() - 0.5) * 0.72;
+          const haloCol = isAureliusP1
+            ? (Math.random() < 0.45 ? 0xffe696 : Math.random() < 0.78 ? 0xff385c : 0xfafbfd)
+            : isAureliusA3
+            ? (Math.random() < 0.55 ? 0xffdb73 : 0xd946ef)
+            : (Math.random() < 0.55 ? 0xffe596 : 0xc084fc);
+          game.combat.spawnParticles(hx, (isAureliusA3 ? 2.25 : 1.95) + Math.random() * 0.55, hz, haloCol, 1, 3.2, 0.90);
         }
       }
     }
@@ -2727,13 +2754,18 @@ export class Player {
       game.combat.spawnShockwave(this.x, this.z, this.ascended ? 3.8 : 2.9, burstMain, 0.40);
       game.combat.spawnShockwave(this.x, this.z, isPrestigeFury ? 2.85 : isTwilightA3 ? 2.6 : 2.0, burstSub, 0.32);
       if (isPorcelainP1) {
-        game.combat.spawnShockwave(this.x, this.z, 1.80, 0xffe596, 0.26);
-        game.combat.spawnShockwave(this.x, this.z, 4.45, 0xff4d6d, 0.44);
+        game.combat.spawnShockwave(this.x, this.z, 1.95, 0xffe696, 0.28);
+        game.combat.spawnShockwave(this.x, this.z, 4.85, 0xff2b55, 0.48);
+        this.umbralCastSurgeTimer = Math.max(this.umbralCastSurgeTimer || 0, 2.35);
+        game.combat._spawnAureliusFuryEruption?.(this, 'porcelain_p1', this.ascended);
       } else if (isImperialP3) {
         game.combat.spawnShockwave(this.x, this.z, 1.75, 0xffe8a3, 0.26);
         game.combat.spawnShockwave(this.x, this.z, 4.35, 0xb5243b, 0.44);
       } else if (isTwilightA3) {
-        game.combat.spawnShockwave(this.x, this.z, 1.45, 0xffe37d, 0.24);
+        game.combat.spawnShockwave(this.x, this.z, 1.55, 0xffe37d, 0.26);
+        game.combat.spawnShockwave(this.x, this.z, 4.10, 0xd946ef, 0.42);
+        this.umbralCastSurgeTimer = Math.max(this.umbralCastSurgeTimer || 0, 1.85);
+        game.combat._spawnAureliusFuryEruption?.(this, 'twilight_a3', this.ascended);
       }
       game.combat.spawnParticles(offX, 1.0, offZ, burstMain, isPrestigeFury ? 20 : isTwilightA3 ? 16 : 12, 5.6, 1.1);
       game.combat.spawnParticles(
@@ -2746,7 +2778,7 @@ export class Player {
         1.18
       );
       if (isPorcelainP1) {
-        game.combat.spawnParticles(this.x, 1.38, this.z, 0xffe8ee, 16, 7.4, 1.05);
+        game.combat.spawnParticles(this.x, 1.38, this.z, 0xffe8ee, 18, 7.6, 1.08);
       } else if (isImperialP3) {
         game.combat.spawnParticles(this.x, 1.35, this.z, 0xffe8a3, 14, 7.2, 1.0);
       }
@@ -2780,7 +2812,7 @@ export class Player {
       } else {
         game.sound.playUpgrade?.();
       }
-      game.addShake(this.ascended ? 0.34 : 0.22);
+      game.addShake(isPorcelainP1 ? (this.ascended ? 0.44 : 0.32) : isTwilightA3 ? (this.ascended ? 0.38 : 0.26) : (this.ascended ? 0.34 : 0.22));
     } else if (this.godId === 'petalia') {
       // Flecha de Floración: hold-to-aim grand floral arrow -> slows, splits into 2–8 homing arrows & blooms a persistent magic flower garden!
       this.petaliaBreezeTimer = Math.max(this.petaliaBreezeTimer, 3.2);
@@ -3098,6 +3130,11 @@ export class Player {
           ud.auraShell.rotation.y += dt * 3.4;
           ud.auraShell.scale.set(pulse, 0.94 + Math.sin(this.animTime * 13.0) * 0.09, pulse);
         }
+        if (ud.auraShellInner) {
+          ud.auraShellInner.rotation.y -= dt * 4.8;
+          const ip = pulse * (0.96 + Math.cos(this.animTime * 11.5) * 0.06);
+          ud.auraShellInner.scale.set(ip, 0.96 + Math.cos(this.animTime * 14.0) * 0.10, ip);
+        }
         if (ud.orbitRingA) {
           ud.orbitRingA.rotation.z += dt * 5.2;
           ud.orbitRingA.rotation.y += dt * 2.8;
@@ -3106,9 +3143,23 @@ export class Player {
           ud.orbitRingB.rotation.z -= dt * 4.6;
           ud.orbitRingB.rotation.y -= dt * 3.2;
         }
+        if (ud.orbitSwordsGroup) {
+          ud.orbitSwordsGroup.rotation.y += dt * 2.65;
+          ud.orbitSwordsGroup.position.y = 1.24 + Math.sin(this.animTime * 5.5) * 0.10;
+          const swords = ud.orbitSwordsGroup.userData?.swords;
+          if (swords) {
+            for (let i = 0; i < swords.length; i++) {
+              const sw = swords[i];
+              const ph = sw.userData.phase || 0;
+              sw.position.y = Math.sin(this.animTime * 7.2 + ph) * 0.16;
+              sw.rotation.z = -0.34 + Math.sin(this.animTime * 6.0 + ph) * 0.09;
+              sw.scale.setScalar(0.92 + 0.14 * fade);
+            }
+          }
+        }
         if (ud.shardGroup) {
           ud.shardGroup.rotation.y += dt * 4.4;
-          ud.shardGroup.position.y = 1.12 + Math.sin(this.animTime * 8.0) * 0.12;
+          ud.shardGroup.position.y = 1.18 + Math.sin(this.animTime * 8.0) * 0.12;
         }
         if (ud.flares) {
           for (const fm of ud.flares) {
