@@ -976,6 +976,7 @@ export class CloudSyncService {
     const payload = JSON.parse(JSON.stringify(saveData));
     const unlockedSkinIds = Object.keys(payload.unlockedSkins || {}).filter((k) => payload.unlockedSkins[k]);
     const unlockedWeaponSkinIds = Object.keys(payload.unlockedWeaponSkins || {}).filter((k) => payload.unlockedWeaponSkins[k]);
+    const unlockedPetSkinIds = Object.keys(payload.unlockedPetSkins || {}).filter((k) => payload.unlockedPetSkins[k]);
     const unlockedEmblemIds = Object.keys(payload.unlockedEmblems || {}).filter((k) => payload.unlockedEmblems[k]);
     const enrichedEntitlements = {
       ...(payload.entitlements || {}),
@@ -984,6 +985,7 @@ export class CloudSyncService {
       battlePassLevel: Number(payload.battlePass?.level || 1),
       unlockedSkins: unlockedSkinIds,
       unlockedWeaponSkins: unlockedWeaponSkinIds,
+      unlockedPetSkins: unlockedPetSkinIds,
       unlockedEmblems: unlockedEmblemIds,
     };
     if (this.mode === 'supabase') {

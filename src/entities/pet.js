@@ -4,10 +4,13 @@
 
 import * as THREE from 'three';
 import { PETS_DATA, getPetStatsAtLevel } from '../data/pets.js';
+import { getPetSkinById } from '../data/skins.js';
 import { GAME_STATES } from '../core/constants.js';
 import { createPetModel, setHitFlash } from './models.js';
+import { animatePetSkinExtras } from './petSkinModels.js';
+import { getPetEclipseFloorMandalaTexture } from '../core/textures.js';
 import { dist2D, angleBetween, angleDiff } from '../core/math.js';
-import { isSharedResource } from '../core/geometry.js';
+import { isSharedResource, PRIM } from '../core/geometry.js';
 
 export class PetCompanion {
   constructor(scene) {
@@ -18,11 +21,14 @@ export class PetCompanion {
 
     this.active = false;
     this.petId = null;
+    this.petSkinId = null;
+    this.petSkinDef = null;
     this.level = 1;
     this.treeAwakened = false;
     this.def = null;
     this.stats = null;
     this.model = null;
+    this._activeVfxBursts = [];
 
     this.x = 0;
     this.z = 0;
@@ -93,9 +99,7 @@ export class PetCompanion {
       this.model.legSetB.rotation.x = -lWave * 0.55;
       this.model.legSetB.position.y = Math.max(0, -lWave) * 0.14;
     }
-    if (this.model.treeHalo) {
-      this.model.treeHalo.rotation.z = t * 2.1;
-    }
+    animatePetSkinExtras(this.model, dt, t, { excited, resting: false });
   }
 
   isActive() {
@@ -106,14 +110,116 @@ export class PetCompanion {
     return this.active && !this.resting && this.hp > 0;
   }
 
+  _clearVfxBursts() {
+    for (const b of this._activeVfxBursts) {
+      this.scene.remove(b.group);
+      b.group.traverse((obj) => {
+        if (obj.isMesh) {
+          if (obj.geometry && !isSharedResource(obj.geometry)) obj.geometry.dispose?.();
+          if (obj.material && !isSharedResource(obj.material)) obj.material.dispose?.();
+        }
+      });
+    }
+    this._activeVfxBursts.length = 0;
+  }
+
+  _spawnSkinMandalaBurst(x, z, radius, style, duration = 0.95, { spikeHex = 0xc084fc, domeHex = 0, spikeCount = 8 } = {}) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.08, z);
+
+    const floorMat = new THREE.MeshBasicMaterial({
+      map: getPetEclipseFloorMandalaTexture(style),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.15, radius * 2.15), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    g.add(floor);
+
+    let dome = null;
+    let domeMat = null;
+    if (domeHex) {
+      domeMat = new THREE.MeshBasicMaterial({
+        color: domeHex,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      dome = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.48, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
+      g.add(dome);
+    }
+
+    const spikes = [];
+    const spikeMat = new THREE.MeshBasicMaterial({
+      color: spikeHex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    for (let i = 0; i < spikeCount; i++) {
+      const a = (i / spikeCount) * Math.PI * 2;
+      const dist = radius * (i % 2 === 0 ? 0.62 : 0.44);
+      const sp = new THREE.Mesh(PRIM.octa(), spikeMat);
+      sp.position.set(Math.cos(a) * dist, 0.32, Math.sin(a) * dist);
+      sp.rotation.set((i % 2 === 0 ? 0.25 : -0.18), a, (i % 2 === 0 ? 0.2 : -0.2));
+      sp.scale.set(0.18, 0.52, 0.18);
+      g.add(sp);
+      spikes.push(sp);
+    }
+
+    this.scene.add(g);
+    this._activeVfxBursts.push({ group: g, floor, floorMat, dome, domeMat, spikes, spikeMat, age: 0, duration });
+  }
+
+  _updateVfxBursts(dt) {
+    for (let i = this._activeVfxBursts.length - 1; i >= 0; i--) {
+      const b = this._activeVfxBursts[i];
+      b.age += dt;
+      const u = Math.min(1, b.age / Math.max(0.05, b.duration));
+      const fade = u < 0.22 ? u / 0.22 : Math.max(0, 1 - (u - 0.22) / 0.78);
+      const sc = 0.68 + Math.sin(Math.min(1, u * 1.45) * Math.PI * 0.5) * 0.42;
+      b.floor.scale.setScalar(sc);
+      b.floor.rotation.z += dt * 1.65;
+      b.floorMat.opacity = 0.92 * fade;
+      if (b.dome && b.domeMat) {
+        b.dome.scale.setScalar(0.72 + u * 0.65);
+        b.dome.rotation.y += dt * 2.0;
+        b.domeMat.opacity = 0.36 * fade;
+      }
+      b.spikeMat.opacity = 0.92 * fade;
+      for (let j = 0; j < b.spikes.length; j++) {
+        const sp = b.spikes[j];
+        sp.position.y = 0.28 + Math.sin(u * Math.PI) * 0.38;
+        sp.rotation.y += dt * 3.0;
+      }
+      if (u >= 1) {
+        this.scene.remove(b.group);
+        b.group.traverse((obj) => {
+          if (obj.isMesh) {
+            if (obj.geometry && !isSharedResource(obj.geometry)) obj.geometry.dispose?.();
+            if (obj.material && !isSharedResource(obj.material)) obj.material.dispose?.();
+          }
+        });
+        this._activeVfxBursts.splice(i, 1);
+      }
+    }
+  }
+
   clear() {
     this.active = false;
     this.petId = null;
+    this.petSkinId = null;
+    this.petSkinDef = null;
     this.def = null;
     this.stats = null;
     this.resting = false;
     this.lungeState = null;
     this.group.visible = false;
+    this._clearVfxBursts();
     this._disposeModel();
   }
 
@@ -132,15 +238,18 @@ export class PetCompanion {
     this.model = null;
   }
 
-  initForCompanion(petId, level = 1, treeAwakened = false, startX = 0, startZ = 0) {
+  initForCompanion(petId, level = 1, treeAwakened = false, startX = 0, startZ = 0, petSkinId = null) {
     if (!petId || !PETS_DATA[petId]) {
       this.clear();
       return;
     }
 
     this._disposeModel();
+    this._clearVfxBursts();
     this.active = true;
     this.petId = petId;
+    this.petSkinId = petSkinId || null;
+    this.petSkinDef = petSkinId ? getPetSkinById(petSkinId) : null;
     this.level = level;
     this.treeAwakened = Boolean(treeAwakened);
     this.def = PETS_DATA[petId];
@@ -163,7 +272,7 @@ export class PetCompanion {
     this.z = startZ + 0.85;
     this.facingAngle = 0;
 
-    this.model = createPetModel(petId, level, this.treeAwakened);
+    this.model = createPetModel(petId, level, this.treeAwakened, this.petSkinId);
     this.group.add(this.model.root);
     this.group.position.set(this.x, 0, this.z);
     this.group.visible = true;
@@ -249,13 +358,16 @@ export class PetCompanion {
     }
 
     if (game) {
-      game.combat.spawnShockwave(this.x, this.z, 2.2, this.stats.hex, 0.36);
-      game.combat.spawnParticles(this.x, 0.6, this.z, this.stats.hex, 14, 5.2, 0.95);
+      const skinFx = this.petSkinDef?.vfx;
+      const fxPrimary = skinFx?.primaryHex || this.stats.hex;
+      const restLabel = this.petSkinDef?.restFormName || this.def.restFormName;
+      game.combat.spawnShockwave(this.x, this.z, 2.2, fxPrimary, 0.36);
+      game.combat.spawnParticles(this.x, 0.6, this.z, skinFx?.secondaryHex || fxPrimary, 14, 5.2, 0.95);
       game.spawnFloatingText(
         this.x,
         1.95,
         this.z,
-        `${this.def.restIcon} ${this.def.restFormName.toUpperCase()}`,
+        `${this.def.restIcon} ${restLabel.toUpperCase()}`,
         'info'
       );
       if (this.treeAwakened) {
@@ -317,11 +429,26 @@ export class PetCompanion {
       }
       game.spawnFloatingText(this.x, 2.55, this.z, '🦉✨ ¡LLUVIA DE SABIDURÍA! +35✦', 'mana');
     } else if (this.petId === 'chelonio') {
-      // 🐢 Égida Glacial: frost nova + strong knockback + +2 Frost + restores +1 Shield to the God!
-      game.sound.playFreeze();
-      game.addShake(0.32);
-      game.combat.spawnShockwave(this.x, this.z, 4.5, 0x7ef5ff, 0.46);
-      game.combat.spawnParticles(this.x, 0.9, this.z, 0xb8f8ff, 24, 6.6, 1.15);
+      // 🐢 Égida Glacial (or Q1 Égida del Eclipse!): nova + strong knockback + +2 Frost + restores +1 Shield!
+      const isQ1 = this.petSkinId === 'pet_chelonio_eclipse_solar';
+      if (isQ1) {
+        game.sound.playPetEclipseAegis?.(true);
+        game.addShake(0.38);
+        game.combat.spawnShockwave(this.x, this.z, 4.7, 0xc084fc, 0.52);
+        game.combat.spawnShockwave(this.x, this.z, 3.6, 0xf5c451, 0.42);
+        game.combat.spawnParticles(this.x, 0.9, this.z, 0xc084fc, 22, 6.8, 1.18);
+        game.combat.spawnParticles(this.x, 0.95, this.z, 0xffd166, 18, 6.2, 1.1);
+        this._spawnSkinMandalaBurst(this.x, this.z, 4.5, 'chelonio_eclipse_solar', 1.15, {
+          spikeHex: 0xc084fc,
+          domeHex: 0xa855f7,
+          spikeCount: 10,
+        });
+      } else {
+        game.sound.playFreeze();
+        game.addShake(0.32);
+        game.combat.spawnShockwave(this.x, this.z, 4.5, 0x7ef5ff, 0.46);
+        game.combat.spawnParticles(this.x, 0.9, this.z, 0xb8f8ff, 24, 6.6, 1.15);
+      }
       if (player && player.alive) {
         player.healShield(1);
       }
@@ -336,7 +463,13 @@ export class PetCompanion {
           }
         }
       }
-      game.spawnFloatingText(this.x, 2.55, this.z, '🛡️❄️ ¡ÉGIDA GLACIAL! +1 ESCUDO', 'shield');
+      game.spawnFloatingText(
+        this.x,
+        2.55,
+        this.z,
+        isQ1 ? '🌑🛡️ ¡ÉGIDA DEL ECLIPSE! +1 ESCUDO' : '🛡️❄️ ¡ÉGIDA GLACIAL! +1 ESCUDO',
+        'shield'
+      );
     } else if (this.petId === 'bichito') {
       // 🪲 Floración Iridiscente: prismatic pollen explosion (slow + poison) & restores +1 HP and +2 Shield to the God + Pink Shield Aura!
       this.shieldAuraVisualTimer = Math.max(this.shieldAuraVisualTimer, 3.0);
@@ -363,11 +496,39 @@ export class PetCompanion {
       }
       game.spawnFloatingText(this.x, 2.55, this.z, '🪲🌸 ¡FLORACIÓN IRIDISCENTE! +1♥ +2🛡️', 'heal');
     } else {
-      // 🐺 Aullido del Inframundo: AoE stun + knockback + +22% speed & fire rate buff to God!
-      game.sound.playAbilityCast();
-      game.addShake(0.38);
-      game.combat.spawnShockwave(this.x, this.z, 4.5, 0xc77dff, 0.46);
-      game.combat.spawnParticles(this.x, 0.9, this.z, 0xff5a7a, 24, 7.0, 1.15);
+      // 🐺 Aullido del Inframundo (or C1 Aullido Crepuscular / C2 Aullido de Rubí Imperial!): AoE stun + knockback + haste!
+      const isC1 = this.petSkinId === 'pet_cerberito_eclipse_twilight';
+      const isC2 = this.petSkinId === 'pet_cerberito_porcelain_ruby';
+      if (isC2) {
+        game.sound.playPetRubyHowl?.(true);
+        game.addShake(0.42);
+        game.combat.spawnShockwave(this.x, this.z, 4.7, 0xff3b62, 0.52);
+        game.combat.spawnShockwave(this.x, this.z, 3.5, 0xefb842, 0.42);
+        game.combat.spawnParticles(this.x, 0.95, this.z, 0xff4d6d, 24, 7.2, 1.2);
+        game.combat.spawnParticles(this.x, 0.95, this.z, 0xffe899, 18, 6.4, 1.1);
+        this._spawnSkinMandalaBurst(this.x, this.z, 4.5, 'cerberito_porcelain_ruby', 1.15, {
+          spikeHex: 0xff3b62,
+          domeHex: 0,
+          spikeCount: 10,
+        });
+      } else if (isC1) {
+        game.sound.playPetTwilightHowl?.(true);
+        game.addShake(0.40);
+        game.combat.spawnShockwave(this.x, this.z, 4.6, 0xc084fc, 0.50);
+        game.combat.spawnShockwave(this.x, this.z, 3.4, 0xf5c451, 0.40);
+        game.combat.spawnParticles(this.x, 0.95, this.z, 0xe879f9, 22, 7.0, 1.18);
+        game.combat.spawnParticles(this.x, 0.95, this.z, 0xffd166, 16, 6.2, 1.05);
+        this._spawnSkinMandalaBurst(this.x, this.z, 4.5, 'cerberito_eclipse_twilight', 1.15, {
+          spikeHex: 0xe879f9,
+          domeHex: 0,
+          spikeCount: 8,
+        });
+      } else {
+        game.sound.playAbilityCast();
+        game.addShake(0.38);
+        game.combat.spawnShockwave(this.x, this.z, 4.5, 0xc77dff, 0.46);
+        game.combat.spawnParticles(this.x, 0.9, this.z, 0xff5a7a, 24, 7.0, 1.15);
+      }
       if (player && player.alive) {
         player.petHasteTimer = Math.max(player.petHasteTimer || 0, 3.5);
       }
@@ -384,7 +545,17 @@ export class PetCompanion {
           }
         }
       }
-      game.spawnFloatingText(this.x, 2.55, this.z, '🐺⚡ ¡AULLIDO DEL INFRAMUNDO!', 'crit');
+      game.spawnFloatingText(
+        this.x,
+        2.55,
+        this.z,
+        isC2
+          ? '👑💎 ¡AULLIDO DE RUBÍ IMPERIAL!'
+          : isC1
+          ? '🌑🐺 ¡AULLIDO CREPUSCULAR!'
+          : '🐺⚡ ¡AULLIDO DEL INFRAMUNDO!',
+        'crit'
+      );
     }
   }
 
@@ -438,8 +609,9 @@ export class PetCompanion {
       }
     }
 
-    // Update Bichito's glowing pink shield aura (visible both while active AND during Lv.5 Capullo Prismático shield burst!)
+    // Update Bichito's glowing pink shield aura & any active Season I Pet Skin mandala bursts
     this._updateBichitoShieldAura(dt, t);
+    this._updateVfxBursts(dt);
 
     // Resting state: stays safely in its unique Resting Form until next room!
     if (this.resting) {
@@ -451,6 +623,7 @@ export class PetCompanion {
       if (this.model.restGroup.userData.restRing) {
         this.model.restGroup.userData.restRing.rotation.z = t * 0.7;
       }
+      animatePetSkinExtras(this.model, dt, t, { excited: false, resting: true });
       this.group.position.set(this.x, 0, this.z);
       return;
     }
@@ -488,10 +661,12 @@ export class PetCompanion {
         if (pr.fromPlayer) continue;
         if (dist2D(this.x, this.z, pr.x, pr.z) <= 1.55 + (pr.radius || 0.2)) {
           this.blockCooldown = this.stats.blockCooldown;
-          game.sound.playShieldRegen();
-          game.combat.spawnShockwave(this.x, this.z, 1.6, 0x7ef5ff, 0.26);
-          game.combat.spawnParticles(pr.x, 0.7, pr.z, 0xb8f8ff, 8, 4.5, 0.8);
-          game.spawnFloatingText(this.x, 1.85, this.z, '🛡️ ¡BLOQUEO!', 'shield');
+          const isQ1 = this.petSkinId === 'pet_chelonio_eclipse_solar';
+          if (isQ1) game.sound.playPetEclipseAegis?.(false);
+          else game.sound.playShieldRegen();
+          game.combat.spawnShockwave(this.x, this.z, 1.75, isQ1 ? 0xc084fc : 0x7ef5ff, 0.28);
+          game.combat.spawnParticles(pr.x, 0.7, pr.z, isQ1 ? 0xf5c451 : 0xb8f8ff, 10, 4.8, 0.85);
+          game.spawnFloatingText(this.x, 1.85, this.z, isQ1 ? '🌑🛡️ ¡ÉGIDA!' : '🛡️ ¡BLOQUEO!', 'shield');
           game.combat.projectilePool.releaseAt(i);
           break;
         }
@@ -577,10 +752,27 @@ export class PetCompanion {
         // Strike target on arrival!
         const trg = ls.target;
         if (trg && trg.alive && dist2D(this.x, this.z, trg.x, trg.z) <= 1.85 + (trg.radius || 0.5)) {
-          game.sound.playMelee();
+          const isC1 = this.petSkinId === 'pet_cerberito_eclipse_twilight';
+          const isC2 = this.petSkinId === 'pet_cerberito_porcelain_ruby';
+          if (isC2) game.sound.playPetRubyHowl?.(false);
+          else if (isC1) game.sound.playPetTwilightHowl?.(false);
+          else game.sound.playMelee();
           game.combat.damageTarget(trg, this.stats.damage, 0.14, 1.65, null, 1.0, false);
-          game.combat.spawnShockwave(trg.x, trg.z, 1.5, this.stats.hex, 0.24);
-          game.combat.spawnParticles(trg.x, 0.8, trg.z, this.stats.hex, 8, 4.6, 0.85);
+          const hitCol = isC2 ? 0xff3b62 : isC1 ? 0xc084fc : this.stats.hex;
+          const sparkCol = isC2 ? 0xefb842 : isC1 ? 0xf5c451 : this.stats.hex;
+          game.combat.spawnShockwave(trg.x, trg.z, isC1 || isC2 ? 1.85 : 1.5, hitCol, 0.28);
+          game.combat.spawnParticles(trg.x, 0.8, trg.z, sparkCol, isC1 || isC2 ? 12 : 8, 5.0, 0.9);
+          if (isC2) {
+            this._spawnSkinMandalaBurst(trg.x, trg.z, 1.45, 'cerberito_porcelain_ruby', 0.52, {
+              spikeHex: 0xff4d6d,
+              spikeCount: 5,
+            });
+          } else if (isC1) {
+            this._spawnSkinMandalaBurst(trg.x, trg.z, 1.45, 'cerberito_eclipse_twilight', 0.52, {
+              spikeHex: 0xe879f9,
+              spikeCount: 5,
+            });
+          }
           if (trg.alive) {
             if (!trg.isBoss && trg.applyKnockback) {
               trg.applyKnockback(trg.x - this.x, trg.z - this.z, this.stats.knockback, arena, game);
@@ -674,9 +866,7 @@ export class PetCompanion {
       this.model.legSetB.rotation.x = -scurry * 0.55;
       this.model.legSetB.position.y = Math.max(0, -scurry) * 0.14;
     }
-    if (this.model.treeHalo) {
-      this.model.treeHalo.rotation.z = t * 1.9;
-    }
+    animatePetSkinExtras(this.model, dt, t, { excited: this.attackAnimTimer > 0, resting: false });
   }
 
   _performAttack(target, player, arena, game) {
@@ -760,11 +950,25 @@ export class PetCompanion {
         game.spawnFloatingText(this.x, 1.65, this.z, `+${this.stats.manaOnHit} ✦`, 'mana');
       }
     } else if (this.petId === 'chelonio') {
-      // 🐢 Quelonio: short defensive glacial shockwave pushing nearby foes (+ Frost at Lv.4+)
-      game.sound.playFreeze();
+      // 🐢 Quelonio: short defensive glacial shockwave (or Q1 Eclipse Aegis pulse!) pushing nearby foes
+      const isQ1 = this.petSkinId === 'pet_chelonio_eclipse_solar';
       const rad = this.stats.range;
-      game.combat.spawnShockwave(this.x, this.z, rad, 0x63e6be, 0.34);
-      game.combat.spawnParticles(this.x, 0.55, this.z, 0x7ef5ff, 12, 4.8, 0.85);
+      if (isQ1) {
+        game.sound.playPetEclipseAegis?.(false);
+        game.combat.spawnShockwave(this.x, this.z, rad, 0xc084fc, 0.36);
+        game.combat.spawnShockwave(this.x, this.z, rad * 0.72, 0xf5c451, 0.28);
+        game.combat.spawnParticles(this.x, 0.55, this.z, 0xc084fc, 12, 5.0, 0.9);
+        game.combat.spawnParticles(this.x, 0.65, this.z, 0xffd166, 8, 4.6, 0.85);
+        this._spawnSkinMandalaBurst(this.x, this.z, rad * 0.82, 'chelonio_eclipse_solar', 0.68, {
+          spikeHex: 0xc084fc,
+          domeHex: 0xa855f7,
+          spikeCount: 6,
+        });
+      } else {
+        game.sound.playFreeze();
+        game.combat.spawnShockwave(this.x, this.z, rad, 0x63e6be, 0.34);
+        game.combat.spawnParticles(this.x, 0.55, this.z, 0x7ef5ff, 12, 4.8, 0.85);
+      }
       const living = game.combat._getAllLivingTargets();
       for (const t of living) {
         if (!t.alive) continue;

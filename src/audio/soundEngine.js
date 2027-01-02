@@ -1603,5 +1603,115 @@ export class SoundEngine {
         .catch(() => {});
     }
   }
+
+  /**
+   * Quelonio Q1 ("Fortaleza del Eclipse Solar"): crystalline obsidian-gold astrolabe gong & shield wave.
+   */
+  playPetEclipseAegis(isUltimate = false) {
+    if (this.muted || this.sfxVolume <= 0.01) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t0 = this.ctx.currentTime;
+      const dur = isUltimate ? 0.85 : 0.42;
+      const freqs = isUltimate ? [196, 392, 587.33, 880, 1174.66] : [293.66, 587.33, 880];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, t0 + idx * 0.025);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.96, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0 + idx * 0.025);
+        g.gain.linearRampToValueAtTime((isUltimate ? 0.14 : 0.09) / (1 + idx * 0.45), t0 + idx * 0.025 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t0 + idx * 0.025);
+        osc.stop(t0 + dur + 0.04);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  /**
+   * Cerberito C1 ("Cachorro del Eclipse Crepuscular"): resonant spectral twilight howl + golden eclipse chime.
+   */
+  playPetTwilightHowl(isUltimate = false) {
+    if (this.muted || this.sfxVolume <= 0.01) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t0 = this.ctx.currentTime;
+      const dur = isUltimate ? 0.78 : 0.34;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(isUltimate ? 310 : 420, t0);
+      osc.frequency.exponentialRampToValueAtTime(isUltimate ? 620 : 540, t0 + dur * 0.42);
+      osc.frequency.exponentialRampToValueAtTime(isUltimate ? 240 : 280, t0 + dur);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(980, t0);
+      filter.Q.setValueAtTime(2.6, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(isUltimate ? 0.15 : 0.09, t0 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.04);
+
+      if (isUltimate) {
+        [659.25, 987.77, 1318.5].forEach((f, i) => {
+          const chime = this.ctx.createOscillator();
+          const cg = this.ctx.createGain();
+          chime.type = 'sine';
+          chime.frequency.setValueAtTime(f, t0 + 0.05 + i * 0.04);
+          cg.gain.setValueAtTime(0.0001, t0 + 0.05 + i * 0.04);
+          cg.gain.linearRampToValueAtTime(0.065, t0 + 0.07 + i * 0.04);
+          cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.72);
+          chime.connect(cg);
+          cg.connect(this.sfxGain);
+          chime.start(t0 + 0.05 + i * 0.04);
+          chime.stop(t0 + 0.76);
+        });
+      }
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  /**
+   * Cerberito C2 ("Sabueso de Porcelana y Rubí"): crystalline imperial porcelain chord + ruby diamond burst.
+   */
+  playPetRubyHowl(isUltimate = false) {
+    if (this.muted || this.sfxVolume <= 0.01) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t0 = this.ctx.currentTime;
+      const dur = isUltimate ? 0.90 : 0.36;
+      const chord = isUltimate ? [523.25, 659.25, 783.99, 1046.5, 1567.98] : [587.33, 880, 1174.66];
+      chord.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, t0 + idx * 0.022);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.015, t0 + dur * 0.35);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.99, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0 + idx * 0.022);
+        g.gain.linearRampToValueAtTime((isUltimate ? 0.11 : 0.075) / (1 + idx * 0.32), t0 + idx * 0.022 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t0 + idx * 0.022);
+        osc.stop(t0 + dur + 0.04);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }
 }
 

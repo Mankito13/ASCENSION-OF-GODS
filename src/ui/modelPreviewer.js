@@ -4,10 +4,11 @@
 // drag-to-rotate 3D preview modal (`#modal-3d-preview`) with zero persistent GPU overhead!
 
 import * as THREE from 'three';
-import { createGodModel, createWeaponMesh } from '../entities/models.js';
+import { createGodModel, createWeaponMesh, createPetModel } from '../entities/models.js';
 import { animateGodHaloAndExtras } from '../entities/skinModels.js';
+import { animatePetSkinExtras } from '../entities/petSkinModels.js';
 import { getStarterWeapon } from '../data/weapons.js';
-import { getSkinById } from '../data/skins.js';
+import { getSkinById, getPetSkinById } from '../data/skins.js';
 import { disposeObjectResources } from '../core/geometry.js';
 
 const PORTRAIT_CACHE = new Map();
@@ -179,9 +180,64 @@ export function getWeaponSkinPortraitUrl(weaponDef, weaponSkinId = null) {
 }
 
 /**
+ * Checks if a 3D Pet/Pet-Skin portrait is already cached in memory without blocking WebGL.
+ */
+export function peekPetPortraitUrl(petId, { skinId = null, treeAwakened = true, resting = false } = {}) {
+  const key = `pet:${petId}:${skinId || 'base'}:${treeAwakened ? 1 : 0}:${resting ? 1 : 0}`;
+  return PORTRAIT_CACHE.get(key) || '';
+}
+
+/**
+ * Synchronously renders (once) and caches a crisp transparent 3D portrait PNG DataURL
+ * of any Companion Pet (Classic or Season Skin, Active or Resting Form).
+ */
+export function getPetPortraitUrl(petId, { skinId = null, treeAwakened = true, resting = false } = {}) {
+  if (!petId) return '';
+  const key = `pet:${petId}:${skinId || 'base'}:${treeAwakened ? 1 : 0}:${resting ? 1 : 0}`;
+  if (PORTRAIT_CACHE.has(key)) return PORTRAIT_CACHE.get(key);
+  if (!_ensureOffscreen()) return '';
+
+  const holder = new THREE.Group();
+  try {
+    const model = createPetModel(petId, treeAwakened ? 5 : 1, Boolean(treeAwakened), skinId || null);
+    if (model.shadow) model.shadow.visible = false;
+    if (model.hpBg) model.hpBg.visible = false;
+    model.activeGroup.visible = !resting;
+    model.restGroup.visible = Boolean(resting);
+    if (resting && model.restGroup?.userData?.restRing) {
+      model.restGroup.userData.restRing.visible = false;
+    }
+
+    const skinDef = skinId ? getPetSkinById(skinId) : null;
+    model.root.rotation.y = -0.44;
+    holder.add(model.root);
+    _offscreenScene.add(holder);
+
+    _offscreenRimLight.color.setHex(skinDef?.vfx?.primaryHex || 0xf5c451);
+    const camY = resting ? 1.15 : 1.38;
+    const camZ = resting ? 2.65 : 3.25;
+    _offscreenCam.position.set(0, camY, camZ);
+    _offscreenCam.lookAt(0, resting ? 0.34 : 0.58, 0);
+
+    _offscreenRenderer.setClearColor(0x000000, 0);
+    _offscreenRenderer.clear();
+    _offscreenRenderer.render(_offscreenScene, _offscreenCam);
+    const dataUrl = _offscreenRenderer.domElement.toDataURL('image/png');
+    PORTRAIT_CACHE.set(key, dataUrl);
+    return dataUrl;
+  } catch {
+    return '';
+  } finally {
+    _offscreenScene.remove(holder);
+    disposeObjectResources(holder);
+  }
+}
+
+/**
  * Interactive 3D Turntable Viewer for the `#modal-3d-preview` modal.
  * Allows smooth pointer drag rotation, gentle idle animation (wings/halo/bob),
- * and instant toggling between Base & Ascended forms!
+ * and instant toggling between God Forms (Base / Ascended), Separate Weapons (Base / Lv.5),
+ * and Companion Pets (Active / Rest Form + Lv.5 Awakened Halo)!
  */
 export class Model3DTurntableViewer {
   constructor(canvas) {
@@ -190,6 +246,10 @@ export class Model3DTurntableViewer {
     this.scene = null;
     this.camera = null;
     this.model = null;
+    this.weaponMesh = null;
+    this.mode = 'god'; // 'god' | 'weapon' | 'pet'
+    this.petResting = false;
+    this.petId = null;
     this.holder = null;
     this.pedestal = null;
     this.rafId = null;
@@ -263,14 +323,41 @@ export class Model3DTurntableViewer {
     }
   }
 
-  showGod(godId, { ascended = false, skinId = null, weaponSkinId = null } = {}) {
-    this._init();
-    if (!this.renderer) return;
-
+  _clearHolder() {
     while (this.holder.children.length > 0) {
       const ch = this.holder.children[0];
       this.holder.remove(ch);
       disposeObjectResources(ch);
+    }
+    this.model = null;
+    this.weaponMesh = null;
+  }
+
+  _fitRenderer() {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(220, Math.round(rect.width || 320));
+    const h = Math.max(220, Math.round(rect.height || 320));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  _startLoop() {
+    this.active = true;
+    this._lastTs = performance.now();
+    if (!this.rafId) {
+      this.rafId = requestAnimationFrame((ts) => this._tick(ts));
+    }
+  }
+
+  showGod(godId, { ascended = false, skinId = null, weaponSkinId = null } = {}) {
+    this._init();
+    if (!this.renderer) return;
+    this._clearHolder();
+    this.mode = 'god';
+    if (this.pedestal) {
+      this.pedestal.visible = true;
+      this.pedestal.scale.setScalar(1.0);
     }
 
     const skinDef = skinId ? getSkinById(skinId) : null;
@@ -299,23 +386,88 @@ export class Model3DTurntableViewer {
       this.rimLight.color.setHex(skinDef?.vfx?.primary || (ascended ? 0xffe07d : 0x7ec8ff));
     }
 
-    const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(220, Math.round(rect.width || 320));
-    const h = Math.max(220, Math.round(rect.height || 320));
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this._fitRenderer();
     const isGrandAsc =
       ascended &&
       (skinId === 'aurelius_eclipse_astral' || skinId === 'aurelius_eclipse_imperial' || skinId === 'nyxario_eclipse');
     this.camera.position.set(0, isGrandAsc ? 2.48 : ascended ? 2.25 : 2.02, isGrandAsc ? 7.45 : ascended ? 6.55 : 5.85);
     this.camera.lookAt(0, isGrandAsc ? 1.24 : ascended ? 1.06 : 0.96, 0);
+    this._startLoop();
+  }
 
-    this.active = true;
-    this._lastTs = performance.now();
-    if (!this.rafId) {
-      this.rafId = requestAnimationFrame((ts) => this._tick(ts));
+  /**
+   * Showcases a Weapon or Weapon Skin separately in 360° 3D!
+   */
+  showWeapon(weaponDef, { weaponSkinId = null, rimHex = null } = {}) {
+    this._init();
+    if (!this.renderer || !weaponDef) return;
+    this._clearHolder();
+    this.mode = 'weapon';
+    if (this.pedestal) this.pedestal.visible = false;
+
+    const mesh = createWeaponMesh(
+      weaponDef.id,
+      weaponDef.color || 0xf5c85b,
+      weaponDef.type,
+      weaponDef.rarity,
+      weaponSkinId || null
+    );
+    const wrap = new THREE.Group();
+    mesh.rotation.set(0.24, -Math.PI / 2 + 0.35, 0.22);
+    wrap.add(mesh);
+    const box = new THREE.Box3().setFromObject(wrap);
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    mesh.position.sub(center);
+    this.weaponMesh = wrap;
+    this.holder.add(wrap);
+
+    if (this.rimLight) {
+      this.rimLight.color.setHex(rimHex || (weaponSkinId ? 0xf5c451 : 0x7ec8ff));
     }
+
+    this._fitRenderer();
+    const maxDim = Math.max(size.x, size.y, size.z, 0.9);
+    const dist = maxDim * 1.48;
+    this.camera.position.set(0, dist * 0.24, dist);
+    this.camera.lookAt(0, 0, 0);
+    this._startLoop();
+  }
+
+  /**
+   * Showcases a Companion Pet or Pet Skin in 360° 3D (supports Active Form, Rest Form & Lv.5 Awakened Halo!).
+   */
+  showPet(petId, { skinId = null, treeAwakened = true, resting = false } = {}) {
+    this._init();
+    if (!this.renderer || !petId) return;
+    this._clearHolder();
+    this.mode = 'pet';
+    this.petId = petId;
+    this.petResting = Boolean(resting);
+    if (this.pedestal) {
+      this.pedestal.visible = true;
+      this.pedestal.scale.setScalar(0.84);
+    }
+
+    const skinDef = skinId ? getPetSkinById(skinId) : null;
+    this.model = createPetModel(petId, treeAwakened ? 5 : 1, Boolean(treeAwakened), skinId || null);
+    if (this.model.shadow) this.model.shadow.visible = false;
+    if (this.model.hpBg) this.model.hpBg.visible = false;
+    this.model.activeGroup.visible = !resting;
+    this.model.restGroup.visible = Boolean(resting);
+    this.model.root.scale.setScalar(1.22);
+    this.holder.add(this.model.root);
+
+    if (this.rimLight) {
+      this.rimLight.color.setHex(skinDef?.vfx?.primaryHex || 0xf5c451);
+    }
+
+    this._fitRenderer();
+    this.camera.position.set(0, resting ? 1.55 : 1.78, resting ? 3.85 : 4.35);
+    this.camera.lookAt(0, resting ? 0.36 : 0.68, 0);
+    this._startLoop();
   }
 
   _tick(ts) {
@@ -329,12 +481,43 @@ export class Model3DTurntableViewer {
     this.time += dt;
 
     if (!this.dragging) {
-      this.yaw += dt * 0.48;
+      this.yaw += dt * (this.mode === 'weapon' ? 0.65 : 0.48);
     }
     if (this.holder) {
       this.holder.rotation.y = this.yaw;
     }
-    if (this.model) {
+
+    if (this.mode === 'weapon' && this.weaponMesh) {
+      this.weaponMesh.position.y = Math.sin(this.time * 2.6) * 0.05;
+    } else if (this.mode === 'pet' && this.model) {
+      const t = this.time;
+      if (this.petResting) {
+        const pulse = 1.0 + Math.sin(t * 3.0) * 0.04;
+        this.model.restGroup.scale.set(pulse, 1.0 + Math.cos(t * 3.0) * 0.03, pulse);
+        if (this.model.restGroup?.userData?.restRing) {
+          this.model.restGroup.userData.restRing.rotation.z = t * 0.7;
+        }
+        animatePetSkinExtras(this.model, dt, t, { excited: false, resting: true });
+      } else {
+        const isFlying = this.petId === 'pyrophoenix' || this.petId === 'aureowl';
+        if (this.model.bodyGroup) {
+          this.model.bodyGroup.position.y = isFlying ? 0.24 + Math.sin(t * 3.8) * 0.09 : Math.sin(t * 2.8) * 0.035;
+        }
+        if (this.model.wingL && this.model.wingR) {
+          const fl = Math.sin(t * 9.5) * 0.46;
+          this.model.wingL.rotation.z = fl;
+          this.model.wingR.rotation.z = -fl;
+        }
+        if (this.model.tailPivot) {
+          this.model.tailPivot.rotation.y = Math.sin(t * 6.5) * 0.48;
+        }
+        if (this.model.antennaL && this.model.antennaR) {
+          this.model.antennaL.rotation.x = Math.sin(t * 4.8) * 0.16;
+          this.model.antennaR.rotation.x = Math.cos(t * 4.4 + 0.8) * 0.16;
+        }
+        animatePetSkinExtras(this.model, dt, t, { excited: false, resting: false });
+      }
+    } else if (this.model) {
       if (this.model.bodyGroup) {
         this.model.bodyGroup.position.y = Math.sin(this.time * 2.8) * 0.045;
       }

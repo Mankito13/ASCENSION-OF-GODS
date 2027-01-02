@@ -6,15 +6,20 @@
 // - Interactive 3D Turntable Preview Modal (`#modal-3d-preview`) & Account Season Emblem selector
 
 import { GODS_DATA, GOD_IDS } from '../data/gods.js';
-import { getStarterWeapon } from '../data/weapons.js';
+import { PETS_DATA } from '../data/pets.js';
+import { getStarterWeapon, getWeaponById } from '../data/weapons.js';
 import {
   SKINS_DATA,
   SKIN_IDS,
   WEAPON_SKINS_DATA,
+  PET_SKINS_DATA,
   EMBLEMS_DATA,
   getSkinsForGod,
   getWeaponSkinsForWeapon,
+  getWeaponSkinById,
   getSkinById,
+  getPetSkinById,
+  getSkinsForPet,
 } from '../data/skins.js';
 import {
   BATTLE_PASS_SEASON,
@@ -31,9 +36,11 @@ import {
   getGodPortraitUrl,
   peekGodPortraitUrl,
   getWeaponSkinPortraitUrl,
+  getPetPortraitUrl,
+  peekPetPortraitUrl,
   Model3DTurntableViewer,
 } from './modelPreviewer.js';
-import { isEnglish, locGod, locStoreProduct, t } from '../i18n/i18n.js';
+import { isEnglish, locGod, locPet, locStoreProduct, t } from '../i18n/i18n.js';
 
 function locText(obj, field = 'name') {
   if (!obj) return '';
@@ -78,18 +85,35 @@ function formatRewardChip(rew, en) {
       rarity: 'epic',
     };
   }
+  if (rew.type === 'petSkin') {
+    const psk = getPetSkinById(rew.petSkinId);
+    const petDef = psk ? PETS_DATA[psk.petId] : null;
+    const portrait = psk ? peekPetPortraitUrl(psk.petId, { skinId: psk.id, treeAwakened: true }) : '';
+    return {
+      ico: petDef?.icon || '🐾',
+      portrait,
+      petPortraitJob: psk ? { petId: psk.petId, skinId: psk.id, treeAwakened: true } : null,
+      qty: en ? 'PET' : 'MASCOTA',
+      label: psk ? `${petDef?.name || psk.petId} · ${locText(psk, 'name')}` : locText(rew, 'label'),
+      rarity: psk?.isPrestige ? 'legendary' : 'epic',
+      petId: psk?.petId || rew.petId,
+      petSkinId: rew.petSkinId,
+    };
+  }
   if (rew.type === 'skin') {
     const sk = getSkinById(rew.skinId);
     const asc = sk?.id === 'aurelius_eclipse_astral';
     const portrait = sk ? peekGodPortraitUrl(sk.godId, { ascended: asc, skinId: sk.id }) : '';
+    const isDuo = Boolean(rew.bonusPetSkinId);
     return {
       ico: '👑',
       portrait,
       portraitJob: sk ? { godId: sk.godId, ascended: asc, skinId: sk.id } : null,
-      qty: 'SKIN',
-      label: locText(sk, 'name') || 'Eclipse Skin',
+      qty: isDuo ? (en ? 'DUO ★' : 'DÚO ★') : 'SKIN',
+      label: isDuo ? locText(rew, 'label') : locText(sk, 'name') || 'Eclipse Skin',
       rarity: 'legendary',
       skinId: rew.skinId,
+      bonusPetSkinId: rew.bonusPetSkinId || null,
     };
   }
   return { ico: '🎁', qty: '', label: '', rarity: 'common' };
@@ -123,9 +147,18 @@ export class SeasonOneUIController {
     return `<img${clsAttr} style="visibility:hidden" data-portrait-god="${godId}" data-portrait-skin="${skinId || ''}" data-portrait-asc="${ascended ? '1' : '0'}" alt="${alt}" />`;
   }
 
+  _petPortraitImgTag(petId, { skinId = null, treeAwakened = true, resting = false, className = '', alt = '' } = {}) {
+    const cached = peekPetPortraitUrl(petId, { skinId: skinId || null, treeAwakened, resting });
+    const clsAttr = className ? ` class="${className}"` : '';
+    if (cached) {
+      return `<img src="${cached}"${clsAttr} alt="${alt}" />`;
+    }
+    return `<img${clsAttr} style="visibility:hidden" data-portrait-pet="${petId}" data-portrait-petskin="${skinId || ''}" data-portrait-tree="${treeAwakened ? '1' : '0'}" data-portrait-rest="${resting ? '1' : '0'}" alt="${alt}" />`;
+  }
+
   _hydrateDeferredPortraits(rootEl) {
     if (!rootEl) return;
-    const targets = Array.from(rootEl.querySelectorAll('img[data-portrait-god]'));
+    const targets = Array.from(rootEl.querySelectorAll('img[data-portrait-god], img[data-portrait-pet]'));
     if (targets.length === 0) return;
     requestAnimationFrame(() => {
       let idx = 0;
@@ -143,6 +176,18 @@ export class SeasonOneUIController {
             img.parentElement?.querySelector('.bp-cell-ico-fallback')?.remove();
           }
           delete img.dataset.portraitGod;
+        } else if (img.isConnected && img.dataset.portraitPet) {
+          const petId = img.dataset.portraitPet;
+          const skinId = img.dataset.portraitPetskin || null;
+          const treeAwakened = img.dataset.portraitTree !== '0';
+          const resting = img.dataset.portraitRest === '1';
+          const url = getPetPortraitUrl(petId, { skinId, treeAwakened, resting });
+          if (url && img.isConnected) {
+            img.src = url;
+            img.style.visibility = 'visible';
+            img.parentElement?.querySelector('.bp-cell-ico-fallback')?.remove();
+          }
+          delete img.dataset.portraitPet;
         }
         if (idx < targets.length) setTimeout(step, 0);
       };
@@ -253,6 +298,7 @@ export class SeasonOneUIController {
       let totEss = 0;
       let totRunes = 0;
       let totSkins = 0;
+      let totPetSkins = 0;
       let totEmblems = 0;
       for (const item of claimed) {
         const rw = item?.reward;
@@ -260,7 +306,10 @@ export class SeasonOneUIController {
         if (rw.type === 'fragments') totAmb += rw.amount || 0;
         else if (rw.type === 'essence') totEss += rw.amount || 0;
         else if (rw.type === 'trialRunes') totRunes += rw.amount || 0;
-        else if (rw.type === 'skin') totSkins += 1;
+        else if (rw.type === 'skin') {
+          totSkins += 1;
+          if (rw.bonusPetSkinId) totPetSkins += 1;
+        } else if (rw.type === 'petSkin') totPetSkins += 1;
         else if (rw.type === 'emblem') totEmblems += 1;
       }
       const parts = [];
@@ -268,6 +317,7 @@ export class SeasonOneUIController {
       if (totEss > 0) parts.push(`+${totEss.toLocaleString()} ◈`);
       if (totRunes > 0) parts.push(`+${totRunes} 🎟️`);
       if (totSkins > 0) parts.push(`${totSkins} 👑 Skin`);
+      if (totPetSkins > 0) parts.push(`${totPetSkins} 🐾 ${en ? 'Pet Skin' : 'Skin Mascota'}`);
       if (totEmblems > 0) parts.push(`🌑 Emblema`);
       this.showBPToast(
         en
@@ -355,6 +405,12 @@ export class SeasonOneUIController {
       if (!this.previewContext) return;
       this.game.sound.playUiClick();
       this._set3DPreviewPhase(true);
+    });
+    document.getElementById('btn-preview-3d-extra')?.addEventListener('click', () => {
+      if (!this.previewContext || this.previewContext.mode !== 'pet') return;
+      this.game.sound.playUiClick();
+      this.previewContext.treeAwakened = !this.previewContext.treeAwakened;
+      this._render3DPreviewState();
     });
 
     // Weapon Skin Confirmation Modal bindings (#modal-weapon-skin-prompt)
@@ -585,6 +641,8 @@ export class SeasonOneUIController {
       ? `<img src="${meta.portrait}" class="bp-cell-portrait" alt="${meta.label}" />`
       : meta.portraitJob
       ? `<span class="bp-cell-ico bp-cell-ico-fallback">${meta.ico}</span><img class="bp-cell-portrait" style="visibility:hidden" data-portrait-god="${meta.portraitJob.godId}" data-portrait-skin="${meta.portraitJob.skinId || ''}" data-portrait-asc="${meta.portraitJob.ascended ? '1' : '0'}" alt="${meta.label}" />`
+      : meta.petPortraitJob
+      ? `<span class="bp-cell-ico bp-cell-ico-fallback">${meta.ico}</span><img class="bp-cell-portrait" style="visibility:hidden" data-portrait-pet="${meta.petPortraitJob.petId}" data-portrait-petskin="${meta.petPortraitJob.skinId || ''}" data-portrait-tree="1" data-portrait-rest="0" alt="${meta.label}" />`
       : `<span class="bp-cell-ico">${meta.ico}</span>`;
 
     const stateTag = isClaimed
@@ -613,6 +671,28 @@ export class SeasonOneUIController {
           this.game.refreshActivePlayerCosmetics();
           this.renderBattlePassModal();
           this.screens.renderLobby();
+          if (rew.type === 'skin' || rew.type === 'petSkin') {
+            this.openRewardClaimModal({
+              source: 'inbox',
+              title: en ? `BATTLE PASS LV.${row.level} CLAIMED!` : `¡PASE NIV.${row.level} RECLAMADO!`,
+              message: meta.label,
+              reward: {
+                skinId: rew.skinId || null,
+                petSkinId: rew.petSkinId || rew.bonusPetSkinId || null,
+              },
+            });
+          }
+        }
+      } else if (meta.petSkinId) {
+        const psk = getPetSkinById(meta.petSkinId);
+        if (psk) {
+          this.game.sound.playUiClick();
+          this.open3DPetPreviewModal({
+            petId: psk.petId,
+            petSkinId: psk.id,
+            treeAwakened: true,
+            resting: false,
+          });
         }
       } else if (meta.skinId) {
         const sk = getSkinById(meta.skinId);
@@ -740,6 +820,9 @@ export class SeasonOneUIController {
     if (!wrap) return;
     const sk1 = SKINS_DATA.aurelius_eclipse_solar;
     const sk2 = SKINS_DATA.aurelius_eclipse_astral;
+    const pQ1 = PET_SKINS_DATA.pet_chelonio_eclipse_solar;
+    const pC1 = PET_SKINS_DATA.pet_cerberito_eclipse_twilight;
+    const pC2 = PET_SKINS_DATA.pet_cerberito_porcelain_ruby;
 
     wrap.innerHTML = `
       <div class="bp-showcase-lore">
@@ -751,7 +834,10 @@ export class SeasonOneUIController {
         <div class="bp-showcase-card solar">
           <div class="bp-sc-top">
             <span class="store-ribbon ribbon-gold">${en ? '👑 PASS LV. 1 EXCLUSIVE' : '👑 EXCLUSIVA PASE NIV. 1'}</span>
-            <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk1.id}">👁️ 3D</button>
+            <div class="bp-sc-btn-row">
+              <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk1.id}">👁️ ${en ? 'God' : 'Dios'}</button>
+              <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-weapon-3d" data-skin-id="${sk1.id}">⚔️ ${en ? 'Weapon' : 'Arma'}</button>
+            </div>
           </div>
           <div class="bp-sc-portraits">
             ${this._portraitImgTag('aurelius', { ascended: false, skinId: sk1.id, alt: locText(sk1, 'name') })}
@@ -759,22 +845,59 @@ export class SeasonOneUIController {
           </div>
           <h4>${locText(sk1, 'name')}</h4>
           <p>${locText(sk1, 'subtitle')} · ${locText(sk1, 'vfxNote')}</p>
-          <span class="bp-sc-note">${en ? 'Includes Solar Eclipse Blade weapon skin + Base & Ascended forms!' : '¡Incluye Aspecto de Arma + Formas Base y Ascendida!'}</span>
+          <span class="bp-sc-note">${en ? 'Includes separate 3D Weapon Skin + Base & Ascended forms!' : '¡Incluye Aspecto de Arma inspeccionable en 3D + Formas Base y Ascendida!'}</span>
         </div>
 
         <div class="bp-showcase-card crimson">
           <div class="bp-sc-top">
-            <span class="store-ribbon ribbon-crimson">${en ? '★ PASS LV. 30 PRESTIGE' : '★ PRESTIGIO PASE NIV. 30'}</span>
-            <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk2.id}">👁️ 3D</button>
+            <span class="store-ribbon ribbon-crimson">${en ? '★ PASS LV. 30 PRESTIGE DUO' : '★ DÚO PRESTIGIO NIV. 30'}</span>
+            <div class="bp-sc-btn-row">
+              <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-3d" data-skin-id="${sk2.id}">👁️ ${en ? 'God' : 'Dios'}</button>
+              <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-weapon-3d" data-skin-id="${sk2.id}">⚔️ ${en ? 'Weapon' : 'Arma'}</button>
+              <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-pet-3d" data-pet-id="cerberito" data-pet-skin-id="${pC2.id}">🐺 ${en ? 'Pet' : 'Mascota'}</button>
+            </div>
           </div>
           <div class="bp-sc-portraits">
-            ${this._portraitImgTag('aurelius', { ascended: false, skinId: sk2.id, alt: locText(sk2, 'name') })}
-            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk2.id, className: 'asc-ghost', alt: `${locText(sk2, 'name')} Ascended` })}
+            ${this._portraitImgTag('aurelius', { ascended: true, skinId: sk2.id, alt: locText(sk2, 'name') })}
+            ${this._petPortraitImgTag('cerberito', { skinId: pC2.id, treeAwakened: true, className: 'asc-ghost bp-sc-pet-companion', alt: locText(pC2, 'name') })}
           </div>
-          <h4>${locText(sk2, 'name')}</h4>
-          <p>${locText(sk2, 'subtitle')} · ${locText(sk2, 'vfxNote')}</p>
-          <span class="bp-sc-note">${en ? 'Porcelain, Imperial Gold & Ruby Prestige · Base & Ascended + Crimson Corona!' : 'Prestigio Porcelana, Oro Imperial y Rubí · Base y Ascendida + Corona Carmesí!'}</span>
+          <h4>${locText(sk2, 'name')} + ${locText(pC2, 'name')}</h4>
+          <p>${en ? 'Porcelain, Imperial Gold & Ruby Prestige Set: Aurelius + matching Cerberito Hound!' : 'Set Prestigio Porcelana y Rubí: ¡Aurelius + Cerberito Sabueso Imperial a juego!'}</p>
+          <span class="bp-sc-note">${en ? 'Unlocks BOTH Aurelius Prestige (Base+Ascended+Weapon) AND Cerberito Porcelain & Ruby!' : '¡Desbloquea AMBOS: Aurelius Prestigio (Base+Ascendida+Arma) Y Cerberito Porcelana y Rubí!'}</span>
         </div>
+      </div>
+
+      <div class="bp-showcase-pets-head">
+        <strong>🐾 ${en ? 'SEASON I ECLIPSE COMPANION PETS' : 'MASCOTAS DEL ECLIPSE · TEMPORADA I'}</strong>
+        <small>${en ? 'Free Track & Lv. 30 Prestige · Custom 3D Active, Rest Forms, Halos & VFX' : 'Carril Gratis y Prestigio Niv. 30 · Forma Activa, Reposo, Halo Nv. 5 y VFX 3D propios'}</small>
+      </div>
+      <div class="bp-showcase-pets-grid">
+        ${[pQ1, pC1, pC2]
+          .map((ps) => {
+            const pDef = PETS_DATA[ps.petId];
+            const ribCls = ps.isPrestige ? 'ribbon-crimson' : 'ribbon-gold';
+            const ribTxt = ps.isPrestige
+              ? en
+                ? '★ PAID LV. 30 DUO'
+                : '★ PAGO NIV. 30 DÚO'
+              : en
+              ? `🆓 FREE LV. ${ps.bpLevel}`
+              : `🆓 GRATIS NIV. ${ps.bpLevel}`;
+            return `
+              <div class="bp-showcase-pet-card ${ps.isPrestige ? 'crimson' : 'solar'}">
+                <div class="bp-sc-top">
+                  <span class="store-ribbon ${ribCls}">${ribTxt}</span>
+                  <button type="button" class="btn btn-ghost btn-pill-sm bp-sc-pet-3d" data-pet-id="${ps.petId}" data-pet-skin-id="${ps.id}">👁️ 3D</button>
+                </div>
+                <div class="bp-sc-pet-art">
+                  ${this._petPortraitImgTag(ps.petId, { skinId: ps.id, treeAwakened: true, alt: locText(ps, 'name') })}
+                </div>
+                <h4>${pDef?.icon || '🐾'} ${pDef?.name || ps.petId} · ${locText(ps, 'name')}</h4>
+                <p>${locText(ps, 'lore')}</p>
+              </div>
+            `;
+          })
+          .join('')}
       </div>
     `;
 
@@ -789,6 +912,33 @@ export class SeasonOneUIController {
         });
       });
     });
+    wrap.querySelectorAll('.bp-sc-weapon-3d').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.dataset.skinId;
+        const sk = getSkinById(sid);
+        if (!sk) return;
+        this.game.sound.playUiClick();
+        this.open3DWeaponPreviewModal({
+          godId: sk.godId,
+          skinId: sk.id,
+          weaponSkinId: sk.weaponSkinId,
+          evolved: sk.id === 'aurelius_eclipse_astral',
+        });
+      });
+    });
+    wrap.querySelectorAll('.bp-sc-pet-3d').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const petId = btn.dataset.petId;
+        const petSkinId = btn.dataset.petSkinId;
+        this.game.sound.playUiClick();
+        this.open3DPetPreviewModal({
+          petId,
+          petSkinId,
+          treeAwakened: true,
+          resting: false,
+        });
+      });
+    });
     this._hydrateDeferredPortraits(wrap);
   }
 
@@ -800,18 +950,18 @@ export class SeasonOneUIController {
         ? `
           <ul>
             <li><strong>30 Levels · 1,000 EXP per level:</strong> Complete Daily, Weekly, and Season missions to advance through Season I: <em>Eclipse of Olympus</em>.</li>
-            <li><strong>Mortal Path (Free):</strong> Guarantees <strong>30 ✦ Ambrosia Fragments</strong> (Lv. 5, 10, 15, 20, 30), <strong>10,000 ◈ Essence</strong>, <strong>3 Trial Runes</strong>, and the collectible <strong>Season I Emblem (Lv. 25)</strong>.</li>
-            <li><strong>Olympus Pass (200 ✦ or $4.49 Direct):</strong> Unlocks <strong>+220 ✦</strong> (<strong>250 ✦ total</strong> — pays for itself with profit!), <strong>+15,000 ◈</strong> (25,000 ◈ total), and <strong>2 Exclusive Aurelius Eclipse Skins</strong> (Lv. 1 & Lv. 30 Prestige).</li>
-            <li><strong>Ascended Skin Phase:</strong> Every Skin includes both Base & Ascended 3D forms, Weapon Skin (toggleable in the Weapon Codex), and custom Eclipse VFX. You can freely select the <strong>Ascended Phase</strong> as soon as you ascend that God with the Supreme Forger!</li>
-            <li><strong>Fragments of Ambrosia in Tier 4:</strong> Only on <strong>Hard & Torment</strong> (never Normal), conquering either Tier 4 realm gives a rare chance to open the hidden <strong>Obsidian Chamber of Ambrosia</strong> upon crossing the final portal.</li>
+            <li><strong>Mortal Path (Free):</strong> Guarantees <strong>30 ✦ Ambrosia Fragments</strong> (Lv. 5, 10, 15, 20, 30), <strong>10,000 ◈ Essence</strong>, <strong>3 Trial Runes</strong>, the collectible <strong>Season I Emblem (Lv. 25)</strong>, and <strong>2 Free Eclipse Pet Aspects</strong> (Quelonio Lv. 11 &amp; Cerberito Lv. 27).</li>
+            <li><strong>Olympus Pass (200 ✦ or $4.49 Direct):</strong> Unlocks <strong>+220 ✦</strong> (<strong>250 ✦ total</strong> — pays for itself with profit!), <strong>+15,000 ◈</strong> (25,000 ◈ total), <strong>2 Exclusive Aurelius Eclipse Skins</strong> (Lv. 1 &amp; Lv. 30 Prestige), and the matching <strong>Cerberito Porcelain &amp; Ruby Prestige Pet Aspect</strong> in the Lv. 30 Duo!</li>
+            <li><strong>Ascended Skin Phase &amp; Pet Garden 3D Selector:</strong> Every God Skin includes Base &amp; Ascended 3D forms, inspectable Weapon Skin, and Eclipse VFX. Every Pet Aspect can be previewed in 360° 3D (Active, Rest Form &amp; Lv. 5 Halo) and equipped right inside the Pet Garden.</li>
+            <li><strong>Fragments of Ambrosia in Tier 4:</strong> Only on <strong>Hard &amp; Torment</strong> (never Normal), conquering either Tier 4 realm gives a rare chance to open the hidden <strong>Obsidian Chamber of Ambrosia</strong> upon crossing the final portal.</li>
           </ul>
         `
         : `
           <ul>
             <li><strong>30 Niveles · 1,000 EXP por nivel:</strong> Completa misiones Diarias, Semanales y de Temporada para progresar en la Temporada I: <em>Eclipse del Olimpo</em>.</li>
-            <li><strong>Senda del Mortal (Gratis):</strong> Garantiza <strong>30 ✦ Fragmentos de Ambrosía</strong> (Niv. 5, 10, 15, 20 y 30), <strong>10,000 ◈ Esencia Divina</strong>, <strong>3 Runas de Prueba</strong> y el <strong>Emblema de Temporada I (Niv. 25)</strong>.</li>
-            <li><strong>Pase del Olimpo (200 ✦ o $4.49 directo):</strong> Desbloquea <strong>+220 ✦</strong> (<strong>250 ✦ totales</strong> — ¡recuperas todo y ganas extra!), <strong>+15,000 ◈</strong> (25,000 ◈ totales) y <strong>2 Skins Exclusivas de Aurelius</strong> (Niv. 1 y Prestigio Niv. 30).</li>
-            <li><strong>Fase Ascendida de Aspectos:</strong> Todas las Skins incluyen forma Base y Ascendida, Aspecto de Arma (activable en el Códice de Armas) y efectos visuales únicos. Puedes alternar a <strong>Fase Ascendida</strong> siempre que hayas ascendido al Dios con el Forjador Supremo.</li>
+            <li><strong>Senda del Mortal (Gratis):</strong> Garantiza <strong>30 ✦ Fragmentos de Ambrosía</strong> (Niv. 5, 10, 15, 20 y 30), <strong>10,000 ◈ Esencia Divina</strong>, <strong>3 Runas de Prueba</strong>, el <strong>Emblema de Temporada I (Niv. 25)</strong> y <strong>2 Aspectos Gratis de Mascota</strong> (Quelonio Niv. 11 y Cerberito Niv. 27).</li>
+            <li><strong>Pase del Olimpo (200 ✦ o $4.49 directo):</strong> Desbloquea <strong>+220 ✦</strong> (<strong>250 ✦ totales</strong> — ¡recuperas todo y ganas extra!), <strong>+15,000 ◈</strong> (25,000 ◈ totales), <strong>2 Skins Exclusivas de Aurelius</strong> (Niv. 1 y Prestigio Niv. 30) y el <strong>Dúo Prestigio de Cerberito Porcelana y Rubí</strong> en el Niv. 30.</li>
+            <li><strong>Fase Ascendida y Selector 3D del Jardín:</strong> Todas las Skins de Dios incluyen forma Base y Ascendida, Aspecto de Arma inspeccionable por separado y efectos visuales propios. Los Aspectos de Mascota incluyen Forma Activa, Reposo, Halo Nv. 5 y selector 3D directo en el Jardín de Mascotas.</li>
             <li><strong>Ambrosía en Tier 4:</strong> Exclusivamente en <strong>Difícil y Tormento</strong> (nunca en Normal), superar cualquiera de los dos biomas Tier 4 puede abrir por fortuna el pasillo oculto de obsidiana con un Fragmento de Ambrosía ✦.</li>
           </ul>
         `;
@@ -1485,15 +1635,48 @@ export class SeasonOneUIController {
     return card;
   }
 
-  // ==================== INTERACTIVE 3D TURNTABLE MODAL ====================
+  // ==================== INTERACTIVE 3D TURNTABLE MODAL (GOD / WEAPON / PET) ====================
 
-  open3DPreviewModal({ godId, skinId = null, ascended = false } = {}) {
-    if (!godId || !GODS_DATA[godId]) return;
+  _ensurePreviewViewer() {
     const canvas = document.getElementById('preview-3d-canvas');
     if (!this.previewViewer && canvas) {
       this.previewViewer = new Model3DTurntableViewer(canvas);
     }
-    this.previewContext = { godId, skinId, ascended: Boolean(ascended) };
+    return this.previewViewer;
+  }
+
+  open3DPreviewModal({ godId, skinId = null, ascended = false } = {}) {
+    if (!godId || !GODS_DATA[godId]) return;
+    this._ensurePreviewViewer();
+    this.previewContext = { mode: 'god', godId, skinId, ascended: Boolean(ascended) };
+    this.modal3D?.classList.remove('hidden');
+    this._render3DPreviewState();
+  }
+
+  open3DWeaponPreviewModal({ weaponId = null, weaponSkinId = null, godId = null, skinId = null, evolved = false } = {}) {
+    this._ensurePreviewViewer();
+    this.previewContext = {
+      mode: 'weapon',
+      weaponId: weaponId || null,
+      weaponSkinId: weaponSkinId || null,
+      godId: godId || null,
+      skinId: skinId || null,
+      evolved: Boolean(evolved),
+    };
+    this.modal3D?.classList.remove('hidden');
+    this._render3DPreviewState();
+  }
+
+  open3DPetPreviewModal({ petId, petSkinId = null, resting = false, treeAwakened = true } = {}) {
+    if (!petId || !PETS_DATA[petId]) return;
+    this._ensurePreviewViewer();
+    this.previewContext = {
+      mode: 'pet',
+      petId,
+      petSkinId: petSkinId || null,
+      resting: Boolean(resting),
+      treeAwakened: Boolean(treeAwakened),
+    };
     this.modal3D?.classList.remove('hidden');
     this._render3DPreviewState();
   }
@@ -1503,9 +1686,15 @@ export class SeasonOneUIController {
     this.modal3D?.classList.add('hidden');
   }
 
-  _set3DPreviewPhase(ascended) {
+  _set3DPreviewPhase(secondState) {
     if (!this.previewContext) return;
-    this.previewContext.ascended = Boolean(ascended);
+    if (this.previewContext.mode === 'weapon') {
+      this.previewContext.evolved = Boolean(secondState);
+    } else if (this.previewContext.mode === 'pet') {
+      this.previewContext.resting = Boolean(secondState);
+    } else {
+      this.previewContext.ascended = Boolean(secondState);
+    }
     this._render3DPreviewState();
   }
 
@@ -1513,15 +1702,254 @@ export class SeasonOneUIController {
     const ctx = this.previewContext;
     if (!ctx) return;
     const en = isEnglish();
-    const gData = GODS_DATA[ctx.godId];
-    const gLoc = locGod(gData);
-    const sk = ctx.skinId ? getSkinById(ctx.skinId) : null;
-
     const eye = document.getElementById('preview-3d-eyebrow');
     const title = document.getElementById('preview-3d-title');
     const sub = document.getElementById('preview-3d-subtitle');
     const meta = document.getElementById('preview-3d-meta');
     const acts = document.getElementById('preview-3d-actions');
+    const btnBase = document.getElementById('btn-preview-3d-base');
+    const btnAsc = document.getElementById('btn-preview-3d-asc');
+    const btnExtra = document.getElementById('btn-preview-3d-extra');
+    const pillsWrap = btnBase?.parentElement;
+
+    // ---------- MODE 1: SEPARATE WEAPON / WEAPON SKIN 3D PREVIEW ----------
+    if (ctx.mode === 'weapon') {
+      const sk = ctx.skinId ? getSkinById(ctx.skinId) : null;
+      const wsDef = ctx.weaponSkinId ? getWeaponSkinById(ctx.weaponSkinId) : null;
+      const wDef = ctx.godId
+        ? getStarterWeapon(ctx.godId, Boolean(ctx.evolved))
+        : ctx.weaponId
+        ? getWeaponById(ctx.weaponId)
+        : null;
+      if (!wDef) return;
+
+      const hasTwoForms = Boolean(ctx.godId);
+      if (pillsWrap) pillsWrap.classList.toggle('hidden', !hasTwoForms);
+      if (btnBase) {
+        btnBase.textContent = en ? '⚔ Base Form' : '⚔ Arma Base';
+        btnBase.classList.toggle('active', !ctx.evolved);
+      }
+      if (btnAsc) {
+        btnAsc.textContent = en ? '★ Forged Lv.5' : '★ Forjada Nv.5';
+        btnAsc.classList.toggle('active', Boolean(ctx.evolved));
+      }
+      if (btnExtra) btnExtra.classList.add('hidden');
+
+      if (eye) {
+        eye.textContent = en ? '⚔ WEAPON ASPECT · 3D VIEWER' : '⚔ ASPECTO DE ARMA · VISTA 3D';
+      }
+      if (title) {
+        title.textContent = wsDef ? locText(wsDef, 'name') : sk ? locText(sk, 'weaponSkinName') : wDef.name;
+      }
+      if (sub) {
+        const gName = ctx.godId ? GODS_DATA[ctx.godId]?.name || ctx.godId : '';
+        sub.textContent = sk
+          ? `${gName} · ${locText(sk, 'name')} (${ctx.evolved ? (en ? 'Lv.5 Forged' : 'Forjada Nv.5') : en ? 'Base Form' : 'Forma Base'})`
+          : wDef.name;
+      }
+      if (meta) {
+        meta.innerHTML = `
+          <div class="p3d-chip">⚔ ${wDef.name}</div>
+          <div class="p3d-chip">✨ ${en ? 'Equippable in Weapon Codex' : 'Equipable en el Códice de Armas'}</div>
+        `;
+      }
+      if (acts) {
+        acts.innerHTML = '';
+        if (ctx.godId) {
+          const backBtn = document.createElement('button');
+          backBtn.type = 'button';
+          backBtn.className = 'btn btn-primary btn-sm p3d-primary-btn';
+          backBtn.textContent = en ? '← View God Aspect' : '← Ver Aspecto del Dios';
+          backBtn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.open3DPreviewModal({
+              godId: ctx.godId,
+              skinId: ctx.skinId,
+              ascended: Boolean(ctx.evolved),
+            });
+          });
+          acts.appendChild(backBtn);
+        }
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn btn-ghost btn-sm';
+        closeBtn.textContent = en ? 'Close' : 'Cerrar';
+        closeBtn.addEventListener('click', () => {
+          this.game.sound?.playUiClick?.();
+          this.close3DPreviewModal();
+        });
+        acts.appendChild(closeBtn);
+      }
+
+      requestAnimationFrame(() => {
+        if (!this.modal3D?.classList.contains('hidden')) {
+          this.previewViewer?.showWeapon(wDef, {
+            weaponSkinId: ctx.weaponSkinId,
+            rimHex: wsDef?.primaryHex || sk?.vfx?.primaryHex || 0xf5c451,
+          });
+        }
+      });
+      return;
+    }
+
+    // ---------- MODE 2: COMPANION PET / PET SKIN 3D PREVIEW ----------
+    if (ctx.mode === 'pet') {
+      const pDef = PETS_DATA[ctx.petId];
+      const pLoc = locPet(ctx.petId);
+      const psk = ctx.petSkinId ? getPetSkinById(ctx.petSkinId) : null;
+      if (!pDef) return;
+
+      if (pillsWrap) pillsWrap.classList.remove('hidden');
+      if (btnBase) {
+        btnBase.textContent = en ? '🐾 Active Form' : '🐾 Forma Activa';
+        btnBase.classList.toggle('active', !ctx.resting);
+      }
+      if (btnAsc) {
+        btnAsc.textContent = en ? '💤 Rest Form' : '💤 Forma Reposo';
+        btnAsc.classList.toggle('active', Boolean(ctx.resting));
+      }
+      if (btnExtra) {
+        btnExtra.classList.toggle('hidden', Boolean(ctx.resting));
+        btnExtra.classList.toggle('active', Boolean(ctx.treeAwakened));
+        btnExtra.textContent = en ? '🌳 Lv.5 Halo' : '🌳 Halo Nv. 5';
+      }
+
+      if (eye) {
+        eye.textContent = psk
+          ? psk.isPrestige
+            ? en
+              ? '👑 PRESTIGE PET ASPECT · 3D VIEWER'
+              : '👑 ASPECTO PRESTIGIO MASCOTA · VISTA 3D'
+            : en
+            ? '🌑 SEASON I PET ASPECT · 3D VIEWER'
+            : '🌑 ASPECTO MASCOTA T1 · VISTA 3D'
+          : en
+          ? '🐾 COMPANION PET · 3D VIEWER'
+          : '🐾 MASCOTA COMPAÑERA · VISTA 3D';
+      }
+      if (title) {
+        title.textContent = psk ? `${pDef.icon} ${locText(psk, 'name')}` : `${pDef.icon} ${pLoc.name}`;
+      }
+      if (sub) {
+        sub.textContent = psk
+          ? `${pLoc.name} · ${locText(psk, 'subtitle')}`
+          : `${pLoc.title} · ${en ? 'Original Classic Form' : 'Aspecto Clásico Original'}`;
+      }
+      if (meta) {
+        const restName = psk ? locText(psk, 'restFormName') : pLoc.restFormName;
+        const fxTag = psk ? locText(psk, 'abilityNameTag') : pLoc.treeAbilityName;
+        meta.innerHTML = `
+          <div class="p3d-chip">${pDef.restIcon} ${en ? 'Rest:' : 'Reposo:'} ${restName}</div>
+          <div class="p3d-chip">✨ ${en ? 'VFX / SFX:' : 'VFX / SFX:'} ${fxTag}</div>
+        `;
+      }
+      if (acts) {
+        acts.innerHTML = '';
+        const save = this.game.save;
+        const petUnlocked = save.isPetUnlocked(ctx.petId);
+        const skinOwned = psk ? save.isPetSkinUnlocked(psk.id) : true;
+        const eqSkin = save.getEquippedPetSkinId(ctx.petId);
+        const isEq = psk ? eqSkin === psk.id : !eqSkin;
+
+        if (psk && !skinOwned) {
+          const bpBtn = document.createElement('button');
+          bpBtn.type = 'button';
+          bpBtn.className = 'btn btn-bp-money btn-sm p3d-primary-btn';
+          bpBtn.textContent = psk.isPrestige
+            ? en
+              ? '👑 Unlock in Battle Pass Lv.30'
+              : '👑 Conseguir en Pase Niv. 30'
+            : en
+            ? `🏆 Unlock in Free Pass Lv.${psk.bpLevel}`
+            : `🏆 Conseguir en Pase Gratis Niv. ${psk.bpLevel}`;
+          bpBtn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.close3DPreviewModal();
+            this.game.openBattlePassOverlay?.('rewards');
+          });
+          acts.appendChild(bpBtn);
+        } else if (!petUnlocked && psk) {
+          const note = document.createElement('span');
+          note.className = 'p3d-lock-note';
+          note.textContent = en
+            ? `✓ Saved in collection · Awaken ${pLoc.name} in the Pet Garden to equip`
+            : `✓ Guardada en tu colección · Despierta a ${pLoc.name} en el Jardín para equiparla`;
+          acts.appendChild(note);
+        } else if (petUnlocked && skinOwned) {
+          const eqBtn = document.createElement('button');
+          eqBtn.type = 'button';
+          eqBtn.className = `btn ${isEq ? 'store-owned-btn' : 'btn-primary'} btn-sm p3d-primary-btn`;
+          eqBtn.disabled = isEq;
+          eqBtn.textContent = isEq
+            ? en
+              ? '✓ Equipped'
+              : '✓ Equipado'
+            : en
+            ? '✨ Equip Pet Aspect'
+            : '✨ Equipar Aspecto';
+          if (!isEq) {
+            eqBtn.addEventListener('click', () => {
+              this.applyPetSkinSelection(ctx.petId, psk ? psk.id : null);
+              this.close3DPreviewModal();
+            });
+          }
+          acts.appendChild(eqBtn);
+        }
+
+        if (psk?.id === 'pet_cerberito_porcelain_ruby') {
+          const godDuoBtn = document.createElement('button');
+          godDuoBtn.type = 'button';
+          godDuoBtn.className = 'btn btn-ghost btn-sm';
+          godDuoBtn.textContent = en ? '👑 View Aurelius Prestige' : '👑 Ver Aurelius Prestigio';
+          godDuoBtn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.open3DPreviewModal({
+              godId: 'aurelius',
+              skinId: 'aurelius_eclipse_astral',
+              ascended: true,
+            });
+          });
+          acts.appendChild(godDuoBtn);
+        }
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn btn-ghost btn-sm';
+        closeBtn.textContent = en ? 'Close' : 'Cerrar';
+        closeBtn.addEventListener('click', () => {
+          this.game.sound?.playUiClick?.();
+          this.close3DPreviewModal();
+        });
+        acts.appendChild(closeBtn);
+      }
+
+      requestAnimationFrame(() => {
+        if (!this.modal3D?.classList.contains('hidden')) {
+          this.previewViewer?.showPet(ctx.petId, {
+            skinId: ctx.petSkinId,
+            treeAwakened: Boolean(ctx.treeAwakened),
+            resting: Boolean(ctx.resting),
+          });
+        }
+      });
+      return;
+    }
+
+    // ---------- MODE 3: GOD / GOD SKIN 3D PREVIEW ----------
+    const gData = GODS_DATA[ctx.godId];
+    const gLoc = locGod(gData);
+    const sk = ctx.skinId ? getSkinById(ctx.skinId) : null;
+
+    if (pillsWrap) pillsWrap.classList.remove('hidden');
+    if (btnBase) {
+      btnBase.textContent = en ? '⚡ Base Form' : '⚡ Fase Base';
+      btnBase.classList.toggle('active', !ctx.ascended);
+    }
+    if (btnAsc) {
+      btnAsc.textContent = en ? '👑 Ascended' : '👑 Fase Ascendida';
+      btnAsc.classList.toggle('active', Boolean(ctx.ascended));
+    }
+    if (btnExtra) btnExtra.classList.add('hidden');
 
     if (eye) {
       eye.textContent = sk
@@ -1535,13 +1963,10 @@ export class SeasonOneUIController {
     if (title) title.textContent = sk ? locText(sk, 'name') : gData.name;
     if (sub) sub.textContent = sk ? `${gData.name} · ${locText(sk, 'subtitle')}` : gLoc?.title || gData.role || '';
 
-    document.getElementById('btn-preview-3d-base')?.classList.toggle('active', !ctx.ascended);
-    document.getElementById('btn-preview-3d-asc')?.classList.toggle('active', ctx.ascended);
-
     if (meta) {
       if (sk) {
         meta.innerHTML = `
-          <div class="p3d-chip">⚔ ${en ? 'Weapon Skin Included' : 'Incluye Aspecto de Arma'}</div>
+          <div class="p3d-chip">⚔ ${locText(sk, 'weaponSkinName') || (en ? 'Weapon Skin Included' : 'Incluye Aspecto de Arma')}</div>
           <div class="p3d-chip">✨ ${locText(sk, 'vfxNote')}</div>
         `;
       } else {
@@ -1653,6 +2078,42 @@ export class SeasonOneUIController {
         acts.appendChild(eqBtn);
       }
 
+      // Dedicated Separate 3D Weapon Inspection Button (so players can inspect the God's Weapon Skin alone!)
+      if (sk?.weaponSkinId || getStarterWeapon(ctx.godId, false)) {
+        const wpnBtn = document.createElement('button');
+        wpnBtn.type = 'button';
+        wpnBtn.className = 'btn btn-ghost btn-sm';
+        wpnBtn.textContent = en ? '⚔️ Inspect Weapon' : '⚔️ Ver Arma';
+        wpnBtn.addEventListener('click', () => {
+          this.game.sound?.playUiClick?.();
+          this.open3DWeaponPreviewModal({
+            godId: ctx.godId,
+            skinId: ctx.skinId,
+            weaponSkinId: sk?.weaponSkinId || null,
+            evolved: Boolean(ctx.ascended),
+          });
+        });
+        acts.appendChild(wpnBtn);
+      }
+
+      // Quick-switch to Prestige Cerberito C2 when inspecting Lv. 30 Aurelius Prestige Duo!
+      if (sk?.id === 'aurelius_eclipse_astral') {
+        const petDuoBtn = document.createElement('button');
+        petDuoBtn.type = 'button';
+        petDuoBtn.className = 'btn btn-ghost btn-sm';
+        petDuoBtn.textContent = en ? '🐺 View Cerberito Ruby' : '🐺 Ver Cerberito Rubí';
+        petDuoBtn.addEventListener('click', () => {
+          this.game.sound?.playUiClick?.();
+          this.open3DPetPreviewModal({
+            petId: 'cerberito',
+            petSkinId: 'pet_cerberito_porcelain_ruby',
+            treeAwakened: true,
+            resting: false,
+          });
+        });
+        acts.appendChild(petDuoBtn);
+      }
+
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'btn btn-ghost btn-sm';
@@ -1673,6 +2134,190 @@ export class SeasonOneUIController {
         });
       }
     });
+  }
+
+  // ==================== PET GARDEN "🎨 ASPECTOS 3D" SELECTOR ====================
+
+  getPetSkinsCountForPet(petId) {
+    return getSkinsForPet(petId).length;
+  }
+
+  renderPetGardenSkinsTab(petId) {
+    const listEl = document.getElementById('pet-skins-list');
+    const noteEl = document.getElementById('pet-skins-note');
+    if (!listEl || !petId || !PETS_DATA[petId]) return;
+
+    const en = isEnglish();
+    const save = this.game.save;
+    const pDef = PETS_DATA[petId];
+    const pLoc = locPet(petId);
+    const prog = save.getPetProgress(petId);
+    const petUnlocked = Boolean(prog?.unlocked);
+    const eqSkinId = save.getEquippedPetSkinId(petId);
+    const skins = getSkinsForPet(petId);
+
+    if (noteEl) {
+      if (!petUnlocked) {
+        noteEl.textContent = en
+          ? `🔒 Awaken ${pLoc.name} in the Garden to equip Aspects. Any Season Aspect claimed from the Battle Pass stays saved in your collection!`
+          : `🔒 Despierta a ${pLoc.name} en el Jardín para equipar Aspectos. ¡Cualquier Aspecto reclamado del Pase queda guardado en tu colección!`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.textContent = en
+          ? `✨ Tap 👁️ on any Aspect to inspect its 3D Active Form, Rest Form (${pLoc.restFormName}) and Lv.5 Halo!`
+          : `✨ Toca 👁️ en cualquier Aspecto para ver en 3D su Forma Activa, su Reposo (${pLoc.restFormName}) y su Halo Nv. 5.`;
+        noteEl.classList.remove('hidden');
+      }
+    }
+
+    listEl.innerHTML = '';
+
+    // 1) Original Classic Pet Card
+    const isClassicEq = !eqSkinId;
+    const classicCard = document.createElement('div');
+    classicCard.className = `stele-skin-card ${petUnlocked && isClassicEq ? 'equipped' : ''}`;
+    classicCard.innerHTML = `
+      <div class="stele-skin-thumb">
+        ${this._petPortraitImgTag(petId, { skinId: null, treeAwakened: Boolean(prog?.treeAwakened), alt: pLoc.name })}
+        <button type="button" class="skin-3d-mini-btn" title="${en ? 'Inspect 3D' : 'Ver en 3D'}">👁️</button>
+      </div>
+      <div class="stele-skin-info">
+        <div class="stele-skin-head">
+          <strong>${pDef.icon} ${en ? `Classic ${pLoc.name}` : `${pLoc.name} · Clásico`}</strong>
+          <span class="skin-tag-pill default">${en ? 'Original' : 'Original'}</span>
+        </div>
+        <p>${en ? 'Original Pantheon companion appearance.' : 'Apariencia original del Jardín del Panteón.'}</p>
+        <button type="button" class="btn btn-pill-sm ${!petUnlocked ? 'btn-ghost' : isClassicEq ? 'store-owned-btn' : 'btn-primary'} stele-skin-act" ${!petUnlocked || isClassicEq ? 'disabled' : ''}>
+          ${!petUnlocked ? (en ? '🔒 Locked Pet' : '🔒 Mascota Bloqueada') : isClassicEq ? (en ? '✓ Equipped' : '✓ Equipado') : en ? 'Equip Classic' : 'Equipar Clásico'}
+        </button>
+      </div>
+    `;
+    classicCard.querySelector('.skin-3d-mini-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.game.sound?.playUiClick?.();
+      this.open3DPetPreviewModal({
+        petId,
+        petSkinId: null,
+        treeAwakened: Boolean(prog?.treeAwakened),
+        resting: false,
+      });
+    });
+    classicCard.querySelector('.stele-skin-act')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!petUnlocked || isClassicEq) return;
+      this.applyPetSkinSelection(petId, null);
+    });
+    listEl.appendChild(classicCard);
+
+    // 2) Season I Pet Skin Cards
+    if (skins.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'stele-skin-empty';
+      empty.textContent = en
+        ? `${pLoc.name}'s Season I Eclipse Aspect arrives in Batch 2 of the Olympus Pass!`
+        : `¡El Aspecto Eclipse Temporada I de ${pLoc.name} llegará en el Lote 2 del Pase del Olimpo!`;
+      listEl.appendChild(empty);
+      this._hydrateDeferredPortraits(listEl);
+      return;
+    }
+
+    for (const psk of skins) {
+      const owned = save.isPetSkinUnlocked(psk.id);
+      const isEq = eqSkinId === psk.id;
+      const card = document.createElement('div');
+      card.className = `stele-skin-card ${petUnlocked && isEq ? 'equipped' : ''} ${owned ? 'owned' : 'locked'}`;
+      const badgeCls = psk.isPrestige ? 'bp' : 'eclipse';
+      const badgeTxt = psk.isPrestige
+        ? en
+          ? '★ Prestige Lv.30'
+          : '★ Prestigio Niv.30'
+        : en
+        ? `🆓 Free Pass Lv.${psk.bpLevel}`
+        : `🆓 Pase Gratis Niv.${psk.bpLevel}`;
+
+      let actHtml = '';
+      if (owned && !petUnlocked) {
+        actHtml = `<button type="button" class="btn btn-pill-sm store-owned-btn stele-skin-act" disabled>✓ ${en ? 'Saved (Awaken Pet)' : 'Guardada (Despierta Mascota)'}</button>`;
+      } else if (isEq && petUnlocked) {
+        actHtml = `<button type="button" class="btn btn-pill-sm store-owned-btn stele-skin-act" disabled>${en ? '✓ Equipped' : '✓ Equipado'}</button>`;
+      } else if (owned) {
+        actHtml = `<button type="button" class="btn btn-pill-sm btn-primary stele-skin-act">${en ? 'Equip Aspect' : 'Equipar Aspecto'}</button>`;
+      } else {
+        actHtml = `<button type="button" class="btn btn-pill-sm btn-bp-money stele-skin-act">🏆 ${en ? 'View in Battle Pass' : 'Ver en Pase'}</button>`;
+      }
+
+      card.innerHTML = `
+        <div class="stele-skin-thumb">
+          ${this._petPortraitImgTag(petId, { skinId: psk.id, treeAwakened: true, alt: locText(psk, 'name') })}
+          <button type="button" class="skin-3d-mini-btn" title="${en ? 'Inspect 3D' : 'Ver en 3D'}">👁️</button>
+        </div>
+        <div class="stele-skin-info">
+          <div class="stele-skin-head">
+            <strong>${locText(psk, 'name')}</strong>
+            <span class="skin-tag-pill ${badgeCls}">${badgeTxt}</span>
+          </div>
+          <p>${pDef.restIcon} ${locText(psk, 'restFormName')} · ✨ ${locText(psk, 'abilityNameTag')}</p>
+          ${actHtml}
+        </div>
+      `;
+
+      card.querySelector('.skin-3d-mini-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound?.playUiClick?.();
+        this.open3DPetPreviewModal({
+          petId,
+          petSkinId: psk.id,
+          treeAwakened: true,
+          resting: false,
+        });
+      });
+
+      card.querySelector('.stele-skin-act')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (owned && petUnlocked) {
+          this.applyPetSkinSelection(petId, psk.id);
+        } else if (!owned) {
+          this.game.sound?.playUiClick?.();
+          this.screens.closeLobbyModal?.();
+          this.game.openBattlePassOverlay?.('rewards');
+        }
+      });
+
+      listEl.appendChild(card);
+    }
+
+    this._hydrateDeferredPortraits(listEl);
+  }
+
+  applyPetSkinSelection(petId, petSkinId = null) {
+    if (!petId || !PETS_DATA[petId]) return false;
+    const en = isEnglish();
+    const save = this.game.save;
+    const ok = save.equipPetSkin(petId, petSkinId || null);
+    if (!ok) return false;
+
+    if (petSkinId) this.game.sound?.playUpgrade?.();
+    else this.game.sound?.playUiClick?.();
+
+    this.game.refreshActivePetCosmetics?.(petId);
+    this.renderPetGardenSkinsTab(petId);
+    this.screens.renderLobby?.();
+
+    const psk = petSkinId ? getPetSkinById(petSkinId) : null;
+    const pLoc = locPet(petId);
+    const msg = psk
+      ? en
+        ? `🐾 Equipped ${locText(psk, 'name')} on ${pLoc.name}!`
+        : `🐾 ¡Aspecto equipado en ${pLoc.name}: ${locText(psk, 'name')}!`
+      : en
+      ? `🏛 Classic appearance equipped on ${pLoc.name}.`
+      : `🏛 Aspecto clásico equipado en ${pLoc.name}.`;
+    this.game.showAnnouncement?.(msg, 2.0);
+    return true;
   }
 
   // ==================== LIVE SKIN SELECTION & WEAPON SKIN CONFIRMATION PROMPT ====================
@@ -1966,6 +2611,13 @@ export class SeasonOneUIController {
       if (Array.isArray(multiSkins)) {
         for (const s of multiSkins) if (s && !skinList.includes(s)) skinList.push(s);
       }
+      const petSkinList = [];
+      const singlePetSkin = rw.petSkinId || rw.pet_skin_id;
+      if (singlePetSkin) petSkinList.push(singlePetSkin);
+      const multiPetSkins = rw.petSkinIds || rw.pet_skin_ids;
+      if (Array.isArray(multiPetSkins)) {
+        for (const ps of multiPetSkins) if (ps && !petSkinList.includes(ps)) petSkinList.push(ps);
+      }
       const godId = rw.godId || rw.god_id || null;
       const ambrosiaAmt = Math.max(
         0,
@@ -1980,6 +2632,10 @@ export class SeasonOneUIController {
       const instantPortraitTag = (gId, opts) => {
         const url = getGodPortraitUrl(gId, opts);
         return url ? `<img src="${url}" alt="${opts?.alt || ''}" />` : this._portraitImgTag(gId, opts);
+      };
+      const instantPetPortraitTag = (pId, opts) => {
+        const url = getPetPortraitUrl(pId, opts);
+        return url ? `<img src="${url}" alt="${opts?.alt || ''}" />` : this._petPortraitImgTag(pId, opts);
       };
 
       if (grantBP) {
@@ -2011,6 +2667,22 @@ export class SeasonOneUIController {
             </div>
             <div class="reward-claim-name">${locText(sk, 'name')}</div>
             <div class="reward-claim-sub">${gName} · ${en ? 'Base + Ascended + Weapon' : 'Base + Ascendida + Arma'}</div>
+          </div>
+        `);
+      }
+
+      for (const psId of petSkinList) {
+        const psk = getPetSkinById(psId);
+        if (!psk) continue;
+        const pDef = PETS_DATA[psk.petId];
+        cards.push(`
+          <div class="reward-claim-card ${psk.isPrestige ? 'rarity-mythic' : 'rarity-legendary'}">
+            <span class="reward-claim-tag">${psk.isPrestige ? (en ? '👑 PRESTIGE PET' : '👑 MASCOTA PRESTIGIO') : en ? '🐾 PET ASPECT' : '🐾 ASPECTO MASCOTA'}</span>
+            <div class="reward-claim-art">
+              ${instantPetPortraitTag(psk.petId, { skinId: psk.id, treeAwakened: true, alt: locText(psk, 'name') })}
+            </div>
+            <div class="reward-claim-name">${locText(psk, 'name')}</div>
+            <div class="reward-claim-sub">${pDef?.icon || '🐾'} ${pDef?.name || psk.petId} · ${en ? 'Equip in Pet Garden' : 'Equipable en Jardín'}</div>
           </div>
         `);
       }

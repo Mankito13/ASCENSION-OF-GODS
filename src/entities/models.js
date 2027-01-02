@@ -19,6 +19,7 @@ import {
 } from '../core/geometry.js';
 import { GODS_DATA } from '../data/gods.js';
 import { createSkinGodModel, createSkinWeaponMesh, applySkinSpectralCloneStyle } from './skinModels.js';
+import { createSkinPetModel } from './petSkinModels.js';
 import { getSkinById } from '../data/skins.js';
 
 export const INK_HEX = 0x1b2633;
@@ -8186,7 +8187,11 @@ function _buildPetRestGroup(petId) {
 /**
  * Living + Resting 3D Companion Pet Model with Lv.5 Golden Crown, Tree-Awakened Halo & compact HP Bar!
  */
-export function createPetModel(petId, level = 1, treeAwakened = false) {
+export function createPetModel(petId, level = 1, treeAwakened = false, petSkinId = null) {
+  if (petSkinId) {
+    const skinModel = createSkinPetModel(petId, petSkinId, level, treeAwakened);
+    if (skinModel) return skinModel;
+  }
   const root = new THREE.Group();
 
   // Soft ground shadow oval

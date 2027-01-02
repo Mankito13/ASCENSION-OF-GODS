@@ -2756,3 +2756,255 @@ export function getBlessingIconTexture(blessingId, icon = '✦', accentHex = '#6
   textureCache.set(key, tex);
   return tex;
 }
+
+/**
+ * Bespoke high-resolution 512x512 Season I Pet Skin Floor Mandala & Ability Burst Textures:
+ * - 'chelonio_eclipse_solar'    (Q1: Astrolabe Eclipse Aegis — violet, obsidian & molten gold spikes)
+ * - 'cerberito_eclipse_twilight'(C1: Twilight Howl Mandala — violet-indigo flame petals & gold runes)
+ * - 'cerberito_porcelain_ruby'  (C2: Imperial Ruby Howl — golden sunburst & crimson faceted diamonds)
+ */
+export function getPetEclipseFloorMandalaTexture(style = 'cerberito_eclipse_twilight') {
+  const key = `pet_eclipse_mandala_${style}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 512;
+  const cx = size / 2;
+  const cy = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (style === 'chelonio_eclipse_solar') {
+    // Radial amethyst-gold eclipse glow
+    const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 246);
+    grad.addColorStop(0.0, 'rgba(34, 20, 62, 0.15)');
+    grad.addColorStop(0.42, 'rgba(168, 85, 247, 0.44)');
+    grad.addColorStop(0.74, 'rgba(245, 196, 81, 0.56)');
+    grad.addColorStop(0.92, 'rgba(192, 132, 252, 0.28)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Double golden astrolabe rings
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 192, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#d8b4fe';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 12 outward eclipse crystal spikes
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -242);
+      ctx.lineTo(18, -184);
+      ctx.lineTo(0, -162);
+      ctx.lineTo(-18, -184);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? '#f5c451' : '#c084fc';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fff3c4';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Inner hexagonal geometric barrier pattern
+    ctx.strokeStyle = 'rgba(255, 224, 120, 0.85)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      const px = cx + Math.cos(a) * 116;
+      const py = cy + Math.sin(a) * 116;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  } else if (style === 'cerberito_porcelain_ruby') {
+    // Imperial crimson-ruby & golden sunburst glow
+    const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 246);
+    grad.addColorStop(0.0, 'rgba(255, 248, 232, 0.35)');
+    grad.addColorStop(0.45, 'rgba(255, 77, 109, 0.42)');
+    grad.addColorStop(0.76, 'rgba(239, 184, 66, 0.52)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = '#ffe28a';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 188, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff4d6d';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 146, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 8 imperial gold crown rays with crimson faceted ruby diamonds
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -242);
+      ctx.lineTo(22, -172);
+      ctx.lineTo(0, -138);
+      ctx.lineTo(-22, -172);
+      ctx.closePath();
+      ctx.fillStyle = '#f5c451';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -220);
+      ctx.lineTo(11, -178);
+      ctx.lineTo(0, -154);
+      ctx.lineTo(-11, -178);
+      ctx.closePath();
+      ctx.fillStyle = '#ff2b55';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fff5f7';
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    // 'cerberito_eclipse_twilight' — Purple-gold Twilight Howl Mandala (matching C1 sheet!)
+    const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 246);
+    grad.addColorStop(0.0, 'rgba(139, 92, 246, 0.30)');
+    grad.addColorStop(0.48, 'rgba(168, 85, 247, 0.56)');
+    grad.addColorStop(0.76, 'rgba(245, 196, 81, 0.54)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Outer molten-gold ring + inner luminous lavender ring
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 184, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f0abfc';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 134, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 8 curved twilight flame-petals & 4-point eclipse stars
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -242);
+      ctx.quadraticCurveTo(28, -200, 16, -172);
+      ctx.lineTo(0, -184);
+      ctx.lineTo(-16, -172);
+      ctx.quadraticCurveTo(-28, -200, 0, -242);
+      ctx.closePath();
+      ctx.fillStyle = '#f5c451';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.stroke();
+
+      // Inner star glyph
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.arc(0, -158, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Stylized blazing amethyst-amber crystal flame plume texture for Cerberito C1's tail.
+ */
+export function getCerberitoFlameTailTexture() {
+  const key = 'cerberito_c1_flame_tail_v1';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Soft outer plasma bloom
+  ctx.save();
+  ctx.filter = 'blur(8px)';
+  ctx.beginPath();
+  ctx.moveTo(128, 240);
+  ctx.bezierCurveTo(42, 200, 34, 118, 92, 62);
+  ctx.bezierCurveTo(106, 44, 122, 16, 134, 10);
+  ctx.bezierCurveTo(156, 52, 212, 86, 208, 162);
+  ctx.bezierCurveTo(204, 214, 168, 238, 128, 240);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(217, 70, 239, 0.72)';
+  ctx.fill();
+  ctx.restore();
+
+  // Outer violet-magenta flame crest
+  const outerG = ctx.createLinearGradient(128, 236, 128, 16);
+  outerG.addColorStop(0.0, '#7e22ce');
+  outerG.addColorStop(0.45, '#d946ef');
+  outerG.addColorStop(0.82, '#fb923c');
+  outerG.addColorStop(1.0, '#fef08a');
+  ctx.beginPath();
+  ctx.moveTo(128, 236);
+  ctx.bezierCurveTo(54, 198, 48, 126, 98, 72);
+  ctx.bezierCurveTo(112, 54, 124, 24, 134, 16);
+  ctx.bezierCurveTo(150, 56, 198, 92, 196, 158);
+  ctx.bezierCurveTo(194, 206, 162, 232, 128, 236);
+  ctx.closePath();
+  ctx.fillStyle = outerG;
+  ctx.fill();
+
+  // Hot golden-white inner flame tongue
+  const innerG = ctx.createLinearGradient(128, 226, 128, 66);
+  innerG.addColorStop(0.0, '#ff9f1c');
+  innerG.addColorStop(0.55, '#fde047');
+  innerG.addColorStop(1.0, '#ffffff');
+  ctx.beginPath();
+  ctx.moveTo(128, 226);
+  ctx.bezierCurveTo(84, 196, 82, 146, 114, 102);
+  ctx.bezierCurveTo(124, 86, 128, 66, 134, 58);
+  ctx.bezierCurveTo(146, 96, 172, 134, 166, 180);
+  ctx.bezierCurveTo(162, 210, 146, 224, 128, 226);
+  ctx.closePath();
+  ctx.fillStyle = innerG;
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+

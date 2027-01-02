@@ -17,6 +17,7 @@ import {
   createWeaponPickupSkinAura,
   animateWeaponPickupSkinAura,
 } from '../entities/skinModels.js';
+import { animatePetSkinExtras } from '../entities/petSkinModels.js';
 import {
   createGodModel,
   createWeaponMesh,
@@ -2254,7 +2255,8 @@ export class PantheonLobby {
       const prog = save.getPetProgress(petId);
       const reqMet = save.isPetRequirementMet ? save.isPetRequirementMet(petId) : true;
       const equipped = prog.unlocked && selectedPetId === petId;
-      const stateKey = `${lang}_${prog.unlocked ? 'U' : reqMet ? 'L' : 'G'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}`;
+      const petSkinId = save.getEquippedPetSkinId ? save.getEquippedPetSkinId(petId) : null;
+      const stateKey = `${lang}_${prog.unlocked ? 'U' : reqMet ? 'L' : 'G'}_${prog.level}_${prog.treeAwakened ? 1 : 0}_${equipped ? 'E' : 'I'}_${petSkinId || 'base'}`;
 
       let entry = this.petNpcs.get(petId);
       if (!entry || entry.stateKey !== stateKey) {
@@ -2294,7 +2296,7 @@ export class PantheonLobby {
           wrap.add(ped, ring);
 
           if (!equipped) {
-            model = createPetModel(petId, prog.level, prog.treeAwakened);
+            model = createPetModel(petId, prog.level, prog.treeAwakened, petSkinId);
             model.root.position.y = 0.18;
             model.root.scale.setScalar(1.16);
             model.root.rotation.y = spot.facing;
@@ -3198,7 +3200,7 @@ export class PantheonLobby {
           pm.legSetB.rotation.x = -lw * 0.55;
           pm.legSetB.position.y = Math.max(0, -lw) * 0.14;
         }
-        if (pm.treeHalo) pm.treeHalo.rotation.z = t * (inspecting ? 3.2 : 1.8);
+        animatePetSkinExtras(pm, dt, t, { excited: inspecting, resting: false });
       }
     }
 

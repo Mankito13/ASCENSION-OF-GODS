@@ -476,7 +476,16 @@ export class GameEngine {
     const activeRoaming = this.lobbyPhase === 'roaming' ? this.player?.godId : null;
     if (this.lobby) {
       this.lobby.syncAllGods(this.save, activeRoaming);
+      this.lobby.syncAllPets?.(this.save);
       this.lobby.refreshGroundWeaponVisuals?.();
+    }
+    if (this.pet?.isActive?.() && this.save.getSelectedPet() === this.pet.petId) {
+      const wantSkin = this.save.getEquippedPetSkinId?.(this.pet.petId) || null;
+      if (this.pet.petSkinId !== wantSkin) {
+        const px = this.player?.x || 0;
+        const pz = this.player?.z || 0;
+        this.syncActivePetCompanion(px, pz);
+      }
     }
     const shouldRebuildPlayer =
       Boolean(this.player && this.player.godId) &&
@@ -1093,11 +1102,33 @@ export class GameEngine {
       return;
     }
     const prog = this.save.getPetProgress(petId);
-    this.pet.initForCompanion(petId, prog.level, prog.treeAwakened, x, z);
+    const petSkinId = this.save.getEquippedPetSkinId ? this.save.getEquippedPetSkinId(petId) : null;
+    this.pet.initForCompanion(petId, prog.level, prog.treeAwakened, x, z, petSkinId);
     const arena = this.getActiveArena();
     if (arena && arena.resolveEntityCollision) {
       arena.resolveEntityCollision(this.pet, this.pet.radius);
       this.pet.group.position.set(this.pet.x, 0, this.pet.z);
+    }
+  }
+
+  refreshActivePetCosmetics(petId = null, { syncCloud = true } = {}) {
+    if (this.lobby) {
+      this.lobby.syncAllPets?.(this.save);
+    }
+    const selectedPet = this.save.getSelectedPet();
+    if (selectedPet && (!petId || selectedPet === petId)) {
+      const px = this.player?.x || 0;
+      const pz = this.player?.z || 0;
+      this.syncActivePetCompanion(px, pz);
+    }
+    if (petId && this.lobbyInspectedPetId === petId) {
+      this.lobby?.triggerPetInspectAnim?.(petId, 0.85);
+      if (this.pet?.isActive?.() && this.pet.petId === petId) {
+        this.pet.triggerInspectAnimation?.(0.85);
+      }
+    }
+    if (syncCloud) {
+      this.cloudSync?.schedulePush?.(this.save.data);
     }
   }
 

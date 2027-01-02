@@ -3503,6 +3503,45 @@ export class ScreenManager {
     }
 
     const petId = this.selectedPetTabId;
+    if (!this.petGardenSubTab) this.petGardenSubTab = 'info';
+
+    // Bind & render Info vs 🎨 Aspectos 3D subtabs inside the Pet Garden
+    const subtabsWrap = document.getElementById('pet-garden-subtabs');
+    if (subtabsWrap) {
+      if (!subtabsWrap.dataset.bound) {
+        subtabsWrap.dataset.bound = '1';
+        subtabsWrap.querySelectorAll('.pet-subtab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.game.sound?.playUiClick?.();
+            this.petGardenSubTab = btn.dataset.petSubtab || 'info';
+            this.renderPetGardenModal();
+          });
+        });
+      }
+      subtabsWrap.querySelectorAll('.pet-subtab-btn').forEach((btn) => {
+        const key = btn.dataset.petSubtab;
+        btn.classList.toggle('active', key === this.petGardenSubTab);
+        if (key === 'info') {
+          btn.textContent = en ? '🐾 Info & Upgrades' : '🐾 Info & Mejoras';
+        }
+      });
+      const skinsTabBtn = subtabsWrap.querySelector('[data-pet-subtab="skins"]');
+      if (skinsTabBtn) {
+        const petSkinsCount = this.seasonUI?.getPetSkinsCountForPet?.(petId) ?? 0;
+        skinsTabBtn.innerHTML = `${en ? '🎨 Aspects 3D' : '🎨 Aspectos 3D'} ${
+          petSkinsCount > 0 ? `<span id="pet-skins-tab-count" class="pet-subtab-count">${petSkinsCount}</span>` : ''
+        }`;
+      }
+    }
+
+    const detailPane = document.getElementById('pet-garden-detail');
+    const skinsPane = document.getElementById('pet-garden-skins-pane');
+    if (detailPane) detailPane.classList.toggle('hidden', this.petGardenSubTab !== 'info');
+    if (skinsPane) skinsPane.classList.toggle('hidden', this.petGardenSubTab !== 'skins');
+    if (this.petGardenSubTab === 'skins') {
+      this.seasonUI?.renderPetGardenSkinsTab?.(petId);
+    }
+
     const def = locPet(petId);
     const prog = save.getPetProgress(petId);
     const reqMet = save.isPetRequirementMet ? save.isPetRequirementMet(petId) : true;

@@ -19,7 +19,7 @@ import {
   PET_TREE_AWAKEN_COST,
 } from '../data/pets.js';
 import { ALL_CODEX_WEAPONS } from '../data/weapons.js';
-import { SKINS_DATA, WEAPON_SKINS_DATA, EMBLEMS_DATA, SEASON_1_ID } from '../data/skins.js';
+import { SKINS_DATA, WEAPON_SKINS_DATA, PET_SKINS_DATA, EMBLEMS_DATA, SEASON_1_ID } from '../data/skins.js';
 import {
   BATTLE_PASS_SEASON,
   BATTLE_PASS_LEVELS,
@@ -76,6 +76,8 @@ const DEFAULT_SAVE = {
   equippedSkinPhase: {}, // godId -> 'auto' | 'base' | 'ascended'
   unlockedWeaponSkins: {},
   equippedWeaponSkins: {}, // weaponId -> weaponSkinId | null
+  unlockedPetSkins: {},
+  equippedPetSkins: {}, // petId -> petSkinId | null
   unlockedEmblems: {},
   equippedEmblem: null,
   battlePass: { ...DEFAULT_BATTLE_PASS },
@@ -305,6 +307,22 @@ export class SaveManager {
       for (const [wId, wsId] of Object.entries(parsed.equippedWeaponSkins)) {
         if (wsId && merged.unlockedWeaponSkins[wsId] && WEAPON_SKINS_DATA[wsId]?.weaponIds?.includes(wId)) {
           merged.equippedWeaponSkins[wId] = wsId;
+        }
+      }
+    }
+    if (parsed.unlockedPetSkins && typeof parsed.unlockedPetSkins === 'object') {
+      for (const [psId, val] of Object.entries(parsed.unlockedPetSkins)) {
+        if (val && PET_SKINS_DATA[psId]) merged.unlockedPetSkins[psId] = true;
+      }
+    }
+    // Retroactive Prestige Duo backfill: if player already owns Aurelius Prestige Lv.30, ensure Cerberito C2 is unlocked too
+    if (merged.unlockedSkins.aurelius_eclipse_astral && PET_SKINS_DATA.pet_cerberito_porcelain_ruby) {
+      merged.unlockedPetSkins.pet_cerberito_porcelain_ruby = true;
+    }
+    if (parsed.equippedPetSkins && typeof parsed.equippedPetSkins === 'object') {
+      for (const [pId, psId] of Object.entries(parsed.equippedPetSkins)) {
+        if (psId && merged.unlockedPetSkins[psId] && PET_SKINS_DATA[psId]?.petId === pId) {
+          merged.equippedPetSkins[pId] = psId;
         }
       }
     }
@@ -817,6 +835,10 @@ export class SaveManager {
       ...(this.data.unlockedWeaponSkins || {}),
       ...(normalizedRemote.unlockedWeaponSkins || {}),
     };
+    const unionPetSkins = {
+      ...(this.data.unlockedPetSkins || {}),
+      ...(normalizedRemote.unlockedPetSkins || {}),
+    };
     const unionEmblems = { ...(this.data.unlockedEmblems || {}), ...(normalizedRemote.unlockedEmblems || {}) };
     const anyBpPremium = Boolean(this.data.battlePass?.premium || normalizedRemote.battlePass?.premium);
 
@@ -834,6 +856,7 @@ export class SaveManager {
     this.data.entitlements = mergedEntitlements;
     this.data.unlockedSkins = { ...(this.data.unlockedSkins || {}), ...unionSkins };
     this.data.unlockedWeaponSkins = { ...(this.data.unlockedWeaponSkins || {}), ...unionWeaponSkins };
+    this.data.unlockedPetSkins = { ...(this.data.unlockedPetSkins || {}), ...unionPetSkins };
     this.data.unlockedEmblems = { ...(this.data.unlockedEmblems || {}), ...unionEmblems };
     if (anyBpPremium && this.data.battlePass) {
       this.data.battlePass.premium = true;
@@ -1988,6 +2011,40 @@ export class SaveManager {
     return { ok: true, mission, ...res };
   }
 
+  isPetSkinUnlocked(petSkinId) {
+    return Boolean(petSkinId && this.data.unlockedPetSkins?.[petSkinId]);
+  }
+
+  unlockPetSkin(petSkinId) {
+    const def = PET_SKINS_DATA[petSkinId];
+    if (!def) return false;
+    if (!this.data.unlockedPetSkins) this.data.unlockedPetSkins = {};
+    const newlyUnlocked = !this.data.unlockedPetSkins[petSkinId];
+    this.data.unlockedPetSkins[petSkinId] = true;
+    this.save();
+    return newlyUnlocked;
+  }
+
+  getEquippedPetSkinId(petId) {
+    const psId = this.data.equippedPetSkins?.[petId] || null;
+    return psId && this.isPetSkinUnlocked(psId) && PET_SKINS_DATA[psId]?.petId === petId ? psId : null;
+  }
+
+  equipPetSkin(petId, petSkinId = null) {
+    if (!PET_IDS.includes(petId)) return false;
+    if (!this.data.equippedPetSkins) this.data.equippedPetSkins = {};
+    if (!petSkinId) {
+      delete this.data.equippedPetSkins[petId];
+      this.save();
+      return true;
+    }
+    const def = PET_SKINS_DATA[petSkinId];
+    if (!def || def.petId !== petId || !this.isPetSkinUnlocked(petSkinId)) return false;
+    this.data.equippedPetSkins[petId] = petSkinId;
+    this.save();
+    return true;
+  }
+
   _grantBattlePassRewardItem(rew) {
     if (!rew) return null;
     if (rew.type === 'fragments') {
@@ -1998,6 +2055,14 @@ export class SaveManager {
       this.addTrialRunes(rew.amount || 0);
     } else if (rew.type === 'skin' && rew.skinId) {
       this.unlockSkin(rew.skinId);
+      if (rew.bonusPetSkinId) {
+        this.unlockPetSkin(rew.bonusPetSkinId);
+      }
+    } else if (rew.type === 'petSkin' && rew.petSkinId) {
+      this.unlockPetSkin(rew.petSkinId);
+    } else if (rew.type === 'weaponSkin' && rew.weaponSkinId) {
+      if (!this.data.unlockedWeaponSkins) this.data.unlockedWeaponSkins = {};
+      this.data.unlockedWeaponSkins[rew.weaponSkinId] = true;
     } else if (rew.type === 'emblem' && rew.emblemId) {
       this.unlockEmblem(rew.emblemId);
     }

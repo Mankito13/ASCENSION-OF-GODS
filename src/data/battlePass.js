@@ -40,9 +40,31 @@ const FREE_FRAGMENTS_BY_LV = { 5: 5, 10: 5, 15: 5, 20: 5, 30: 10 };
 const FREE_RUNES_BY_LV = { 8: 1, 18: 1, 28: 1 };
 // Free track emblem: Lv25
 const FREE_EMBLEM_LV = 25;
-// Free track essence across the remaining 21 levels = 10,000 exact!
-// 19 levels * 450 = 8,550 + Lv14(700) + Lv24(750) = 10,000 exact!
-const FREE_ESSENCE_BONUS = { 14: 700, 24: 750 };
+// Free track Season I Pet Skins: Lv11 (Quelonio Q1) & Lv27 (Cerberito C1)
+const FREE_PET_SKINS_BY_LV = {
+  11: {
+    petSkinId: 'pet_chelonio_eclipse_solar',
+    petId: 'chelonio',
+    icon: '🐢',
+    rarity: 'epic',
+    qtyLabel: 'MASCOTA',
+    label: 'Quelonio · Fortaleza del Eclipse Solar',
+    labelEn: 'Chelonio · Solar Eclipse Fortress',
+  },
+  27: {
+    petSkinId: 'pet_cerberito_eclipse_twilight',
+    petId: 'cerberito',
+    icon: '🐺',
+    rarity: 'epic',
+    qtyLabel: 'MASCOTA',
+    label: 'Cerberito · Cachorro del Eclipse Crepuscular',
+    labelEn: 'Cerberito · Twilight Eclipse Pup',
+  },
+};
+// Free track essence across the remaining 19 levels = 10,000 exact!
+// 18 levels * 525 = 9,450 + Lv14(550) = 10,000 exact!
+const FREE_ESSENCE_BASE = 525;
+const FREE_ESSENCE_BONUS = { 14: 550 };
 
 // Paid track fragments = 220 exact (+30 free = 250 total!):
 // Lv2(15) + Lv4(15) + Lv7(20) + Lv10(20) + Lv13(20) + Lv16(20) + Lv19(25) + Lv22(25) + Lv25(30) + Lv28(30) = 220 exact!
@@ -58,7 +80,7 @@ const PAID_FRAGMENTS_BY_LV = {
   25: 30,
   28: 30,
 };
-// Paid track skins: Lv1 (Aurelius Eclipse Solar) & Lv30 (Aurelius Eclipse Crimson Prestige)
+// Paid track skins: Lv1 (Aurelius Heraldo del Crepúsculo) & Lv30 Prestige Duo (Aurelius Porcelana y Rubí + Cerberito Porcelana y Rubí!)
 // Paid track trial runes: Lv12(2) + Lv24(2) = 4 bonus runes
 const PAID_RUNES_BY_LV = { 12: 2, 24: 2 };
 // Paid track essence across the remaining 16 levels = 15,000 exact!
@@ -80,6 +102,18 @@ function buildBattlePassLevels() {
         qtyLabel: `${amt} ✦`,
         label: `${amt} Fragmentos de Ambrosía`,
         labelEn: `${amt} Ambrosia Fragments`,
+      };
+    } else if (FREE_PET_SKINS_BY_LV[lv]) {
+      const ps = FREE_PET_SKINS_BY_LV[lv];
+      free = {
+        type: 'petSkin',
+        petSkinId: ps.petSkinId,
+        petId: ps.petId,
+        icon: ps.icon,
+        rarity: ps.rarity,
+        qtyLabel: ps.qtyLabel,
+        label: ps.label,
+        labelEn: ps.labelEn,
       };
     } else if (FREE_RUNES_BY_LV[lv]) {
       const amt = FREE_RUNES_BY_LV[lv];
@@ -103,12 +137,12 @@ function buildBattlePassLevels() {
         labelEn: 'Witness of the Eclipse Emblem',
       };
     } else {
-      const amt = FREE_ESSENCE_BONUS[lv] || 450;
+      const amt = FREE_ESSENCE_BONUS[lv] || FREE_ESSENCE_BASE;
       free = {
         type: 'essence',
         amount: amt,
         icon: '◈',
-        rarity: amt >= 700 ? 'rare' : 'common',
+        rarity: amt >= 550 ? 'rare' : 'common',
         qtyLabel: `${amt}`,
         label: `${amt} Esencia Divina`,
         labelEn: `${amt} Divine Essence`,
@@ -131,11 +165,12 @@ function buildBattlePassLevels() {
       paid = {
         type: 'skin',
         skinId: 'aurelius_eclipse_astral',
+        bonusPetSkinId: 'pet_cerberito_porcelain_ruby',
         icon: '👑',
         rarity: 'mythic',
-        qtyLabel: 'PRESTIGIO',
-        label: 'Aurelius · Soberano de Porcelana y Rubí',
-        labelEn: 'Aurelius · Sovereign of Porcelain & Ruby',
+        qtyLabel: 'DÚO ★',
+        label: 'Dúo Prestigio: Aurelius + Cerberito Porcelana y Rubí',
+        labelEn: 'Prestige Duo: Aurelius + Porcelain & Ruby Cerberito',
       };
     } else if (PAID_FRAGMENTS_BY_LV[lv]) {
       const amt = PAID_FRAGMENTS_BY_LV[lv];

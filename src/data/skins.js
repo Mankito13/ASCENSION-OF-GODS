@@ -505,3 +505,100 @@ export function getWeaponSkinById(weaponSkinId) {
 export function getEmblemById(emblemId) {
   return emblemId ? EMBLEMS_DATA[emblemId] || null : null;
 }
+
+// ==================== SEASON I PET SKINS ("MASCOTAS DEL ECLIPSE") ====================
+export const PET_SKINS_DATA = {
+  pet_chelonio_eclipse_solar: {
+    id: 'pet_chelonio_eclipse_solar',
+    petId: 'chelonio',
+    seasonId: SEASON_1_ID,
+    source: 'battle_pass',
+    bpTrack: 'free',
+    bpLevel: 11,
+    rarity: 'epic',
+    name: 'Fortaleza del Eclipse Solar',
+    nameEn: 'Solar Eclipse Fortress',
+    subtitle: 'Temporada I · Pase Gratis Niv. 11',
+    subtitleEn: 'Season I · Free Pass Lv. 11',
+    restFormName: 'Cúpula Astrolabio del Eclipse',
+    restFormNameEn: 'Eclipse Astrolabe Dome',
+    abilityNameTag: 'Égida del Eclipse',
+    abilityNameTagEn: 'Eclipse Aegis',
+    lore: 'Caparazón de obsidiana y astrolabios dorados coronado por tres agujas amatista-ámbar bajo un anillo solar flotante. Al sellarse forma una bóveda impenetrable del Eclipse.',
+    loreEn: 'Obsidian carapace inlaid with golden astrolabes and crowned by three amethyst-amber spires beneath a floating solar ring. Seals into an impenetrable Eclipse vault.',
+    vfx: {
+      primaryHex: 0xc084fc,
+      secondaryHex: 0xf5c451,
+      coreHex: 0x1f1830,
+      ringHex: 0xffb347,
+      style: 'chelonio_eclipse_solar',
+    },
+  },
+
+  pet_cerberito_eclipse_twilight: {
+    id: 'pet_cerberito_eclipse_twilight',
+    petId: 'cerberito',
+    seasonId: SEASON_1_ID,
+    source: 'battle_pass',
+    bpTrack: 'free',
+    bpLevel: 27,
+    rarity: 'epic',
+    name: 'Cachorro del Eclipse Crepuscular',
+    nameEn: 'Twilight Eclipse Pup',
+    subtitle: 'Temporada I · Pase Gratis Niv. 27',
+    subtitleEn: 'Season I · Free Pass Lv. 27',
+    restFormName: 'Siesta del Eclipse Crepuscular',
+    restFormNameEn: 'Twilight Eclipse Nap',
+    abilityNameTag: 'Aullido Crepuscular',
+    abilityNameTagEn: 'Twilight Howl',
+    lore: 'Pelaje obsidiana, melena índigo real, collar de Sol Negro en oro fundido y cola de cristal en llamas amatista-ámbar. Su aullido crepuscular desata un mandala de eclipse.',
+    loreEn: 'Obsidian coat, royal indigo mane, molten-gold Black Sun collar, and blazing amethyst-amber crystal tail. Its twilight howl unleashes an eclipse shockwave mandala.',
+    vfx: {
+      primaryHex: 0xc084fc,
+      secondaryHex: 0xf5c451,
+      coreHex: 0x25193d,
+      ringHex: 0xe879f9,
+      style: 'cerberito_eclipse_twilight',
+    },
+  },
+
+  pet_cerberito_porcelain_ruby: {
+    id: 'pet_cerberito_porcelain_ruby',
+    petId: 'cerberito',
+    seasonId: SEASON_1_ID,
+    source: 'battle_pass',
+    bpTrack: 'paid',
+    bpLevel: 30,
+    isPrestige: true,
+    rarity: 'mythic',
+    name: 'Sabueso de Porcelana y Rubí',
+    nameEn: 'Porcelain & Ruby Hound',
+    subtitle: 'Temporada I · Dúo Prestigio Niv. 30',
+    subtitleEn: 'Season I · Prestige Duo Lv. 30',
+    restFormName: 'Siesta Imperial de Rubí',
+    restFormNameEn: 'Imperial Ruby Nap',
+    abilityNameTag: 'Aullido de Rubí Imperial',
+    abilityNameTagEn: 'Imperial Ruby Howl',
+    lore: 'Compañero imperial a juego con Aurelius Soberano de Porcelana y Rubí: armadura de porcelana marfil, terciopelo borgoña, laureles dorados en sus tres cabezas y diamante rubí en la cola.',
+    loreEn: 'Imperial companion matching Sovereign Aurelius of Porcelain & Ruby: ivory porcelain armor, burgundy velvet ruff, golden laurel crowns on all three heads, and a faceted ruby diamond tail.',
+    vfx: {
+      primaryHex: 0xff3b62,
+      secondaryHex: 0xefb842,
+      coreHex: 0xfafbfd,
+      ringHex: 0xff4d6d,
+      style: 'cerberito_porcelain_ruby',
+    },
+  },
+};
+
+export const PET_SKIN_IDS = Object.keys(PET_SKINS_DATA);
+
+export function getPetSkinById(petSkinId) {
+  return petSkinId ? PET_SKINS_DATA[petSkinId] || null : null;
+}
+
+export function getSkinsForPet(petId) {
+  if (!petId) return [];
+  return Object.values(PET_SKINS_DATA).filter((s) => s.petId === petId);
+}
+
