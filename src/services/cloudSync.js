@@ -975,6 +975,7 @@ export class CloudSyncService {
   async _pushRemoteSave(saveData) {
     const payload = JSON.parse(JSON.stringify(saveData));
     const unlockedSkinIds = Object.keys(payload.unlockedSkins || {}).filter((k) => payload.unlockedSkins[k]);
+    const unlockedWeaponSkinIds = Object.keys(payload.unlockedWeaponSkins || {}).filter((k) => payload.unlockedWeaponSkins[k]);
     const unlockedEmblemIds = Object.keys(payload.unlockedEmblems || {}).filter((k) => payload.unlockedEmblems[k]);
     const enrichedEntitlements = {
       ...(payload.entitlements || {}),
@@ -982,6 +983,7 @@ export class CloudSyncService {
       battlePassPremium: Boolean(payload.battlePass?.premium),
       battlePassLevel: Number(payload.battlePass?.level || 1),
       unlockedSkins: unlockedSkinIds,
+      unlockedWeaponSkins: unlockedWeaponSkinIds,
       unlockedEmblems: unlockedEmblemIds,
     };
     if (this.mode === 'supabase') {

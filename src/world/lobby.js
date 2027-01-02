@@ -705,7 +705,6 @@ export class PantheonLobby {
     this.gardenUnlocked = false;
     this.tutorialCompleted = false;
     this.tutorialPortal = null;
-    this.ambrosiaTestPortal = null; // TEMP AMBROSIA TEST PORTAL
     this.aureliusAurora = null;
     this.tutorialGuidePointer = null;
     this.tutorialPortalBeacon = null;
@@ -736,7 +735,6 @@ export class PantheonLobby {
     this.forgeBenchPos = { x: 31.4, z: -5.4 };
     this.trainingDummyPos = { x: 31.4, z: 3.1 };
     this.tutorialPortalPos = { x: 30.8, z: 6.85 };
-    this.ambrosiaTestPortalPos = { x: 27.4, z: 5.25 }; // TEMP AMBROSIA TEST PORTAL
 
     this.gardenGroup = new THREE.Group();
     this.galleryGroup = new THREE.Group();
@@ -827,7 +825,6 @@ export class PantheonLobby {
     markDynamic(this.archGallery?.mesh);
     markDynamic(this.archGallery?.lockSigil);
     markDynamic(this.tutorialPortal?.mesh);
-    markDynamic(this.ambrosiaTestPortal?.mesh); // TEMP AMBROSIA TEST PORTAL
     markDynamic(this.aureliusAurora);
     markDynamic(this.tutorialGuidePointer);
     markDynamic(this.tutorialPortalBeacon);
@@ -1173,25 +1170,11 @@ export class PantheonLobby {
         ware.sign.visible = !hideAll && !isOverview;
       }
     }
-    // TEMP AMBROSIA TEST PORTAL
-    if (this.ambrosiaTestPortal?.sign) {
-      this.ambrosiaTestPortal.sign.visible = !hideAll && !isOverview;
-    }
   }
 
   refreshLocalizedSigns(save = null) {
     for (const entry of this.localizedSigns) {
       updateLobbySignSprite(entry.sprite, locLobbySign(entry.key), entry.accent, entry.style || 'olympian', this.uiTheme);
-    }
-    // TEMP AMBROSIA TEST PORTAL
-    if (this.ambrosiaTestPortal?.sign) {
-      updateLobbySignSprite(
-        this.ambrosiaTestPortal.sign,
-        getLanguage() === 'en' ? '✦ TEST: AMBROSIA' : '✦ PRUEBA: AMBROSÍA',
-        '#f472b6',
-        'olympian',
-        this.uiTheme
-      );
     }
     for (const ware of this.merchantWares || []) {
       if (!ware.sign) continue;
@@ -1427,35 +1410,6 @@ export class PantheonLobby {
       hitMesh: tutHitBox,
       x: this.tutorialPortalPos.x,
       z: this.tutorialPortalPos.z,
-    };
-
-    // TEMP AMBROSIA TEST PORTAL: Direct portal in the Shooting Gallery to test the secret Ambrosia Corridor!
-    const ambTestMesh = createPortalMesh('bloom_tier4');
-    ambTestMesh.position.set(this.ambrosiaTestPortalPos.x, 0.04, this.ambrosiaTestPortalPos.z);
-    ambTestMesh.scale.setScalar(0.76);
-    this.group.add(ambTestMesh);
-    const ambTestSign = createLobbySignSprite(
-      getLanguage() === 'en' ? '✦ TEST: AMBROSIA' : '✦ PRUEBA: AMBROSÍA',
-      '#f472b6',
-      'olympian',
-      this.uiTheme
-    );
-    ambTestSign.position.set(this.ambrosiaTestPortalPos.x, 2.95, this.ambrosiaTestPortalPos.z);
-    this.group.add(ambTestSign);
-    const ambTestHitBox = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.45, 1.45, 3.0, 8),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    ambTestHitBox.position.set(this.ambrosiaTestPortalPos.x, 1.5, this.ambrosiaTestPortalPos.z);
-    ambTestHitBox.userData.lobbyStationId = 'ambrosia_test';
-    this.group.add(ambTestHitBox);
-    this.raycastMeshes.push(ambTestHitBox);
-    this.ambrosiaTestPortal = {
-      mesh: ambTestMesh,
-      sign: ambTestSign,
-      hitMesh: ambTestHitBox,
-      x: this.ambrosiaTestPortalPos.x,
-      z: this.ambrosiaTestPortalPos.z,
     };
 
     // 10) Resplendent 3D Aurora over AURELIUS (guides brand-new players before Tutorial completion!)
@@ -2519,10 +2473,6 @@ export class PantheonLobby {
     if (this.tutorialPortal?.hitMesh && save.isShootingGalleryUnlocked?.()) {
       this.raycastMeshes.push(this.tutorialPortal.hitMesh);
     }
-    // TEMP AMBROSIA TEST PORTAL
-    if (this.ambrosiaTestPortal?.hitMesh && save.isShootingGalleryUnlocked?.()) {
-      this.raycastMeshes.push(this.ambrosiaTestPortal.hitMesh);
-    }
 
     // Companion props in the Hall only materialize once their master God has been awakened!
     const nyxVisible = keepStatueGodId !== 'nyxario' && save.isGodUnlocked('nyxario');
@@ -3139,13 +3089,6 @@ export class PantheonLobby {
       this.tutorialPortal.mesh.userData.vortex.rotation.z = -t * 2.1;
       if (this.tutorialPortal.mesh.userData.floorGlow) {
         this.tutorialPortal.mesh.userData.floorGlow.rotation.z = t * 1.3;
-      }
-    }
-    // TEMP AMBROSIA TEST PORTAL
-    if (this.ambrosiaTestPortal?.mesh?.userData?.vortex) {
-      this.ambrosiaTestPortal.mesh.userData.vortex.rotation.z = t * 2.4;
-      if (this.ambrosiaTestPortal.mesh.userData.floorGlow) {
-        this.ambrosiaTestPortal.mesh.userData.floorGlow.rotation.z = -t * 1.5;
       }
     }
     for (const arch of [this.archGarden, this.archGallery]) {

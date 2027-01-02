@@ -224,22 +224,29 @@ $$;
 grant execute on function public.redeem_promo_code(text) to authenticated;
 
 -- ============================================================================
--- SEASON I ("ECLIPSE DEL OLIMPO") — SKINS, AMBROSIA & BATTLE PASS TRACKING
--- Safe & idempotent: can be executed on existing production databases!
--- Automatically extracts owned skins, Ambrosia balance & Battle Pass state
--- whenever any player syncs their cloud save (`public.player_saves`).
+-- VERSION 2.0.0 · SEASON I ("ECLIPSE DEL OLIMPO") — SKINS, WEAPON SKINS,
+-- EMBLEMS, AMBROSIA & BATTLE PASS TRACKING (7 SKINS TOTAL: 2 BP + 5 STORE)
+-- Safe & idempotent: can be executed repeatedly on existing production DBs!
+-- Automatically extracts owned skins, weapon skins, emblems, Ambrosia balance
+-- & Battle Pass state whenever any player syncs `public.player_saves`.
 -- ============================================================================
 
 alter table public.player_saves
   add column if not exists ambrosia_fragments integer not null default 0,
   add column if not exists battle_pass_premium boolean not null default false,
   add column if not exists battle_pass_level integer not null default 1,
-  add column if not exists unlocked_skins text[] not null default array[]::text[];
+  add column if not exists unlocked_skins text[] not null default array[]::text[],
+  add column if not exists unlocked_weapon_skins text[] not null default array[]::text[],
+  add column if not exists unlocked_emblems text[] not null default array[]::text[];
 
 create index if not exists idx_player_saves_bp_premium
   on public.player_saves (battle_pass_premium) where battle_pass_premium = true;
 
 -- 6) Normalized relational table of every Skin owned by each player (queryable directly in Table Editor!)
+-- Supports all 7 Season I skins:
+--   Battle Pass Exclusives: aurelius_eclipse_solar (Lv.1), aurelius_eclipse_astral (Lv.30 Prestige)
+--   Store Skins: aurelius_eclipse_imperial ($2.99 / 140 ✦), seleneira_eclipse, nyxario_eclipse,
+--                vulkanox_eclipse, petalia_eclipse ($4.99 / 200 ✦)
 create table if not exists public.player_skins (
   user_id uuid not null references auth.users(id) on delete cascade,
   skin_id text not null,
@@ -274,6 +281,8 @@ set search_path = public
 as $$
 declare
   v_skins text[];
+  v_weapon_skins text[];
+  v_emblems text[];
 begin
   new.ambrosia_fragments := greatest(0, coalesce((new.save_data->>'ambrosiaFragments')::integer, 0));
   new.battle_pass_premium := coalesce((new.save_data->'battlePass'->>'premium')::boolean, false);
@@ -284,7 +293,19 @@ begin
   from jsonb_each(coalesce(new.save_data->'unlockedSkins', '{}'::jsonb)) as e(k, v)
   where v = 'true'::jsonb;
 
+  select coalesce(array_agg(k order by k), array[]::text[])
+  into v_weapon_skins
+  from jsonb_each(coalesce(new.save_data->'unlockedWeaponSkins', '{}'::jsonb)) as e(k, v)
+  where v = 'true'::jsonb;
+
+  select coalesce(array_agg(k order by k), array[]::text[])
+  into v_emblems
+  from jsonb_each(coalesce(new.save_data->'unlockedEmblems', '{}'::jsonb)) as e(k, v)
+  where v = 'true'::jsonb;
+
   new.unlocked_skins := coalesce(v_skins, array[]::text[]);
+  new.unlocked_weapon_skins := coalesce(v_weapon_skins, array[]::text[]);
+  new.unlocked_emblems := coalesce(v_emblems, array[]::text[]);
   return new;
 end;
 $$;
