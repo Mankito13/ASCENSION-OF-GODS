@@ -170,6 +170,7 @@ const DEFAULT_SAVE = {
     purchasedProducts: [],
     claimedReceipts: [],
     redeemedCodes: [],
+    purchaseHistory: [],
   },
   adLimits: {
     date: '',
@@ -200,6 +201,24 @@ function getTodayDateKey() {
   return `${y}-${m}-${day}`;
 }
 
+function mergePurchaseHistory(a = [], b = []) {
+  const map = new Map();
+  for (const list of [a, b]) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const key = entry.receiptId || entry.id || `${entry.productId || ''}_${entry.createdAt || 0}`;
+      if (!key) continue;
+      if (!map.has(key)) {
+        map.set(key, { ...entry });
+      }
+    }
+  }
+  return Array.from(map.values())
+    .sort((x, y) => Number(y.createdAt || 0) - Number(x.createdAt || 0))
+    .slice(0, 40);
+}
+
 function mergeEntitlementsUnion(targetEnt, sourceEnt) {
   const t = targetEnt || deepClone(DEFAULT_SAVE.entitlements);
   const s = sourceEnt || {};
@@ -209,6 +228,7 @@ function mergeEntitlementsUnion(targetEnt, sourceEnt) {
   t.purchasedProducts = uniq(t.purchasedProducts, s.purchasedProducts);
   t.claimedReceipts = uniq(t.claimedReceipts, s.claimedReceipts);
   t.redeemedCodes = uniq(t.redeemedCodes, s.redeemedCodes);
+  t.purchaseHistory = mergePurchaseHistory(t.purchaseHistory, s.purchaseHistory);
   return t;
 }
 
@@ -615,6 +635,53 @@ export class SaveManager {
       this.data.entitlements.claimedReceipts.push(receiptId);
     }
     this.save();
+  }
+
+  recordPurchaseHistoryEntry({
+    productId = '',
+    title = '',
+    titleEn = '',
+    priceDisplay = '',
+    source = 'google_play', // 'google_play' | 'ambrosia' | 'dev_sim' | 'web_shop'
+    receiptId = '',
+    grantedParts = [],
+    reward = {},
+    createdAt = Date.now(),
+  } = {}) {
+    if (!this.data.entitlements) this.data.entitlements = deepClone(DEFAULT_SAVE.entitlements);
+    if (!Array.isArray(this.data.entitlements.purchaseHistory)) {
+      this.data.entitlements.purchaseHistory = [];
+    }
+    const cleanReceipt = String(receiptId || '').trim();
+    if (
+      cleanReceipt &&
+      this.data.entitlements.purchaseHistory.some((e) => e && e.receiptId === cleanReceipt)
+    ) {
+      return null;
+    }
+    const entry = {
+      id: cleanReceipt || `pur_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      productId: String(productId || ''),
+      title: String(title || ''),
+      titleEn: String(titleEn || title || ''),
+      priceDisplay: String(priceDisplay || ''),
+      source: String(source || 'google_play'),
+      receiptId: cleanReceipt,
+      grantedParts: Array.isArray(grantedParts) ? grantedParts.slice(0, 6) : [],
+      reward: reward && typeof reward === 'object' ? { ...reward } : {},
+      createdAt: Number(createdAt) || Date.now(),
+    };
+    this.data.entitlements.purchaseHistory.unshift(entry);
+    if (this.data.entitlements.purchaseHistory.length > 40) {
+      this.data.entitlements.purchaseHistory.length = 40;
+    }
+    this.save();
+    return entry;
+  }
+
+  getPurchaseHistory() {
+    const list = this.data.entitlements?.purchaseHistory;
+    return Array.isArray(list) ? list : [];
   }
 
   recordRedeemedCode(code) {

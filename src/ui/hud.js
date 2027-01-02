@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { RARITY_INFO, ROOM_TYPES, RUN_MODES } from '../core/constants.js';
 import { WEAPON_TYPE_INFO } from '../data/weapons.js';
+import { WEAPON_SKINS_DATA, SKINS_DATA } from '../data/skins.js';
+import { GODS_DATA } from '../data/gods.js';
 import { getBiome } from '../world/biomes.js';
 import {
   t,
@@ -19,6 +21,9 @@ import {
   locTorment,
   locGod,
 } from '../i18n/i18n.js';
+
+const locText = (obj, field) =>
+  !obj ? '' : isEnglish() ? obj[`${field}En`] || obj[field] || '' : obj[field] || '';
 
 export class HUDManager {
   constructor(game) {
@@ -835,6 +840,11 @@ export class HUDManager {
     const lang = getLanguage();
     const en = isEnglish();
     const w = locWeapon(rawW);
+    const activeWSkinId = this.game?.save?.getEquippedWeaponSkinId?.(rawW.id) || rawW.weaponSkinId || null;
+    const wsDef = activeWSkinId ? WEAPON_SKINS_DATA[activeWSkinId] : null;
+    const skDef = wsDef?.skinId ? SKINS_DATA[wsDef.skinId] : null;
+    const wsName = wsDef ? locText(wsDef, 'name') : '';
+    const wsGodName = skDef ? (GODS_DATA[skDef.godId]?.name || skDef.godId || '').toUpperCase() : '';
     const heldRaw = player.getActiveWeapon();
     const held = heldRaw ? locWeapon(heldRaw) : null;
     const emptySlot = !player.weapons[0] ? 0 : !player.weapons[1] ? 1 : -1;
@@ -843,15 +853,19 @@ export class HUDManager {
     const cost = previewInfo.cost || 0;
     const canBuy = Boolean(previewInfo.canBuy);
 
-    const sig = `${lang}|${w.id}|${w.type}|${w.rarity}|${w.damage}|${w.fireRate}|${w.manaCost}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
+    const sig = `${lang}|${w.id}|${activeWSkinId || ''}|${w.type}|${w.rarity}|${w.damage}|${w.fireRate}|${w.manaCost}|${source}|${cost}|${canBuy}|${emptySlot}|${player.activeSlot}|${held?.id || ''}|${critBonus.toFixed(3)}`;
     if (sig === this._lastWeaponPreviewSig) return;
     this._lastWeaponPreviewSig = sig;
 
     const rInfo = locRarity(w.rarity || 'common');
     const tInfo = locWeaponType(w.type);
-    this.elWpRarityBar.style.background = rInfo.color;
-    this.elWpName.textContent = w.name;
-    this.elWpRarity.textContent = rInfo.label;
+    if (skDef?.themeColors?.accent) {
+      this.elWpRarityBar.style.background = `linear-gradient(90deg, ${skDef.themeColors.accent}, ${skDef.themeColors.secondary || rInfo.color})`;
+    } else {
+      this.elWpRarityBar.style.background = rInfo.color;
+    }
+    this.elWpName.textContent = wsName ? `✦ ${wsName}` : w.name;
+    this.elWpRarity.textContent = wsGodName ? `${rInfo.label} · ${wsGodName}` : rInfo.label;
     this.elWpRarity.className = `rarity-pill rarity-${w.rarity}`;
     if (this.elWpType) {
       this.elWpType.textContent = `${tInfo.icon} ${tInfo.label}`;
@@ -925,7 +939,13 @@ export class HUDManager {
       ${kbChip}
     `;
 
-    const eff = w.specialEffect || '';
+    const baseEff = w.specialEffect || '';
+    const skinEffPrefix = skDef
+      ? en
+        ? `🎨 ${locText(skDef, 'name')} (${wsGodName}) · Base: ${w.name}`
+        : `🎨 ${locText(skDef, 'name')} (${wsGodName}) · Base: ${w.name}`
+      : '';
+    const eff = skinEffPrefix ? (baseEff ? `${skinEffPrefix} — ${baseEff}` : skinEffPrefix) : baseEff;
     this.elWpEffect.textContent = eff;
     this.elWpEffect.classList.toggle('hidden', !eff);
 

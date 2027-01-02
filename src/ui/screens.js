@@ -4323,8 +4323,91 @@ export class ScreenManager {
     const unclaimed = inbox.filter((m) => m && !m.claimed);
     const claimed = inbox.filter((m) => m && m.claimed).slice(0, 4);
 
+    const renderPurchaseHistory = () => {
+      const histTitle = document.getElementById('store-history-title');
+      const histSub = document.getElementById('store-history-sub');
+      const histEl = document.getElementById('store-purchase-history-list');
+      if (histTitle) histTitle.textContent = en ? '🧾 Purchase History' : '🧾 Registro de Compras';
+      if (histSub) {
+        histSub.textContent = en
+          ? 'Local & cloud receipt log of your verified Store purchases and Ambrosia ✦ exchanges.'
+          : 'Historial local y en la nube de tus compras verificadas en la Tienda y canjes con Ambrosía ✦.';
+      }
+      if (!histEl) return;
+
+      const history = this.game.save.getPurchaseHistory();
+      if (!history.length) {
+        histEl.innerHTML = `<div class="store-inbox-empty">${
+          en
+            ? 'No completed purchases recorded on this account yet.'
+            : 'Aún no hay compras registradas en esta cuenta.'
+        }</div>`;
+        return;
+      }
+
+      histEl.innerHTML = '';
+      for (const entry of history) {
+        const row = document.createElement('div');
+        row.className = 'store-inbox-row claimed store-history-row';
+
+        const info = document.createElement('div');
+        info.className = 'store-inbox-info';
+
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = (en ? entry.titleEn || entry.title : entry.title) || entry.productId || 'Store Item';
+
+        const partsText =
+          Array.isArray(entry.grantedParts) && entry.grantedParts.length > 0
+            ? entry.grantedParts.join(' · ')
+            : '';
+        const dateObj = entry.createdAt ? new Date(entry.createdAt) : null;
+        const dateStr =
+          dateObj && !Number.isNaN(dateObj.getTime())
+            ? dateObj.toLocaleString(en ? 'en-US' : 'es-CO', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '';
+        const shortReceipt = entry.receiptId ? String(entry.receiptId).slice(0, 26) : '';
+
+        const descEl = document.createElement('p');
+        descEl.textContent = [partsText, dateStr].filter(Boolean).join(' · ');
+
+        const tagEl = document.createElement('span');
+        tagEl.className = 'store-inbox-tags';
+        const srcLabel =
+          entry.source === 'google_play'
+            ? 'Google Play'
+            : entry.source === 'ambrosia'
+            ? en
+              ? '✦ Ambrosia'
+              : '✦ Ambrosía'
+            : entry.source === 'web_shop'
+            ? 'Web Shop'
+            : 'Dev QA';
+        tagEl.textContent = [srcLabel, entry.priceDisplay, shortReceipt ? `#${shortReceipt}` : '']
+          .filter(Boolean)
+          .join(' · ');
+
+        info.appendChild(titleEl);
+        info.appendChild(descEl);
+        info.appendChild(tagEl);
+
+        const badge = document.createElement('span');
+        badge.className = 'store-history-badge';
+        badge.textContent = en ? '✓ Delivered' : '✓ Entregado';
+
+        row.appendChild(info);
+        row.appendChild(badge);
+        histEl.appendChild(row);
+      }
+    };
+
     if (unclaimed.length === 0 && claimed.length === 0) {
       listEl.innerHTML = `<div class="store-inbox-empty">${t('store.inboxEmpty')}</div>`;
+      renderPurchaseHistory();
       return;
     }
 
@@ -4399,6 +4482,7 @@ export class ScreenManager {
       row.appendChild(btn);
       listEl.appendChild(row);
     }
+    renderPurchaseHistory();
   }
 
   openAccountModal() {

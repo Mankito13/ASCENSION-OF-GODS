@@ -1,6 +1,6 @@
-# Arquitectura Comercial, Backend Supabase, Tiendas y Anuncios (Fases 1–3)
+# Arquitectura Comercial, Backend Supabase, Pase de Batalla, Tiendas y Anuncios (`v2.0.0`)
 
-Este documento describe la infraestructura multiplataforma de **ASCENSION OF GODS** para publicar inicialmente en **Google Play Store (Android)** y escalar limpiamente a **Web Shop externa**, **Steam** y **Epic Games Store**.
+Este documento describe la infraestructura comercial multiplataforma de **ASCENSION OF GODS (`v2.0.0`)** para **Google Play Store (Android)**, **Tienda Web DYLTEC Games** y futuras versiones **Steam / Epic Games Store**.
 
 ---
 
@@ -8,87 +8,83 @@ Este documento describe la infraestructura multiplataforma de **ASCENSION OF GOD
 
 | Módulo | Responsabilidad |
 |---|---|
-| `src/services/platform.js` | Detecta la plataforma activa (`web`, `android`, `steam`, `epic`), expone capacidades (`adsSupported()`, `storeSupported()`, `isPremiumStore()`), lee credenciales Vite (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) y monitorea en vivo el estado de red (`online` / `offline`, incluyendo simulación QA). |
-| `src/services/cloudSync.js` | Gestiona el **inicio sin fricción como Invitado**, vinculación/inicio de sesión opcional con correo y contraseña, hook de **Google Play Games** (Fase 3), sincronización automática con *debounce* al modificar el guardado, reintento automático al recuperar internet y **resolución visual de conflictos Nube vs. Local** (preservando siempre la unión de compras permanentes). Si `.env.local` no define Supabase, opera con un **Simulador de Nube Local** idéntico para pruebas completas. |
-| `src/services/storeService.js` | Catálogo unificado de la **Tienda del Panteón**, adaptador de compras (Play Billing / RevenueCat en Android Fase 3; simulador local verificado en Web/Pruebas), **Buzón Web Shop (`inbox`)**, **Códigos Promocionales** (`PANTEON2026`, `AURELIUS`, `BIENVENIDO`), protección anti-duplicados por recibo (`claimedReceipts`) y botón obligatorio **Restaurar Compras**. |
-| `src/services/adService.js` | Gestión de los **4 emplazamientos voluntarios de anuncios recompensados** (`revive_run`, `endgame_essence`, `extra_prayer`, `daily_essence_chest`), límites diarios persistentes, bypass instantáneo offline para poseedores del **Pase Sin Anuncios**, hook de Google AdMob (Fase 3) y **Simulador Interactivo de Anuncio de 3 segundos** para Web/QA. |
+| `src/services/platform.js` | Detecta la plataforma activa (`web`, `android`, `steam`, `epic`), expone capacidades (`adsSupported()`, `storeSupported()`, `isPremiumStore()`, `allowDevSimulators()`), lee variables Vite y monitorea conectividad `online` / `offline`. |
+| `src/services/cloudSync.js` | Inicio sin fricción como **Invitado (`AOG-XXXX-XXXX`)**, vinculación opcional por **Correo + Contraseña** o **Google Play Games v2**, sincronización automática con *debounce* (incluyendo `player_skins`, aspectos de arma, Pase de Batalla y `entitlements.purchaseHistory`) y **resolución visual de conflictos Nube vs. Local** (preservando siempre la unión de compras permanentes, skins y recibos). |
+| `src/services/storeService.js` | Catálogo unificado de **26 SKUs**, compras con dinero real vía **Google Play Billing / RevenueCat** (y simulador local estrictamente restringido a entornos `DEV`), compras con **Fragmentos de Ambrosía (`✦`)** (`purchaseSkinWithFragments`, `purchaseBattlePassWithFragments`), **Buzón Web Shop (`inbox`)**, **Códigos Promocionales**, registro local/nube de recibos (`purchaseHistory`), protección anti-duplicados (`claimedReceipts`) y **Restaurar Compras**. |
+| `src/services/nativeBridge.js` | Puente seguro hacia Capacitor 8 (`@capacitor/preferences`, `@capacitor-community/admob` + UMP, `@revenuecat/purchases-capacitor` con diagnóstico detallado de `underlyingErrorMessage` / errores de credenciales, y `PlayGamesPlugin.java`). |
+| `src/services/adService.js` | Gestión de los **4 emplazamientos voluntarios de anuncios recompensados**, límites diarios persistentes, bypass instantáneo offline para poseedores del **Pase Sin Anuncios**, Google AdMob real en Android y simulador QA en `DEV`. |
 
 ---
 
-## 2. Catálogo de la Tienda del Panteón
+## 2. Temporada I: *Eclipse del Olimpo* — Pase de Batalla y Ambrosía (`✦`)
 
-La tienda es accesible desde **dos entradas sincronizadas**:
-1. Botón superior **`🛒 Tienda`** en Pantalla de Título y Gran Salón (con punto de notificación rojo cuando hay Cofre Diario o regalos sin reclamar en el Buzón).
-2. Puesto físico 3D **`🛒 BAZAR DEL PANTEÓN`** en el Gran Salón (clickable desde la vista panorámica e interactuable con **`[E]`** al caminar).
-
-### Productos configurados (`storeService.js`)
-
-| SKU | Producto | Tipo | Precio Ref. | Contenido |
-|---|---|---|---|---|
-| `aog_remove_ads_pass` | **🛡️ Pase Sin Anuncios** | Único permanente | \$3.99 USD | Reclama los 4 beneficios de anuncio al instante **incluso 100% sin internet** + `+1,500 ◈`. |
-| `aog_starter_bundle` | **⚔️ Paquete Iniciado del Panteón** | Único permanente | \$1.99 USD | Despierta a **Kronar** (o `+1,200 ◈` si ya lo posees), desbloquea la **Estatua de la Plegaria** y otorga `+1,200 ◈`. |
-| `aog_essence_1000` | **💠 Puñado de Esencia** | Consumible | \$0.99 USD | `+1,000 ◈` Esencia Divina. |
-| `aog_essence_3200` | **💎 Cofre del Olimpo** | Consumible | \$2.99 USD | `+3,200 ◈` Esencia Divina (`+10% bonus`). |
-| `aog_essence_8500` | **🏺 Tesoro de los Titanes** | Consumible | \$6.99 USD | `+8,500 ◈` Esencia Divina (`+25% bonus`). |
-| `aog_essence_20000` | **👑 Reliquia Suprema** | Consumible | \$14.99 USD | `+20,000 ◈` Esencia Divina (`Mejor valor`). |
-| `aog_god_<id>` | **⚡ Despertar Directo (9 Dioses)** | Único permanente | \$1.99 – \$2.99 USD | Desbloqueo inmediato opcional de cualquiera de los 9 dioses bloqueados (también disponible dentro de la ficha de estatua sellada del Salón). |
-
-> **Versiones Premium de PC (Steam / Epic)**: cuando `VITE_APP_PLATFORM=steam` o `epic`, `platformService.isPremiumStore()` desactiva automáticamente la Tienda IAP y los Anuncios Recompensados sin alterar el juego base.
+- **Moneda Premium — Fragmentos de Ambrosía (`✦`)**:
+  - Se adquiere en paquetes de la Tienda (`60 / 200 / 450 / 1,000 ✦`), en el **Pase del Olimpo** (`30 ✦` gratis + `220 ✦` pago = **`250 ✦`**) o **gratis jugando**: al vencer cualquier **Bioma Tier 4** (*El Crisol Fracturado* o *Islas de la Flor Celestial*) en **Difícil** existe un **`0.5%`** de probabilidad base (`+0.1%` por nivel de Tormento hasta **`1.0%` en Tormento V**) de abrir la **Cámara Secreta de Obsidiana y Ambrosía** (`+1 ✦`).
+- **Pase del Olimpo (`BATTLE_PASS_SEASON` en `src/data/battlePass.js`) — 30 Niveles exactos**:
+  - **Carril Gratis**: `30 ✦` (Niv. 5, 10, 15, 20 y 30) + `10,000 ◈` Esencia Divina + `3` Runas de Prueba + **Emblema *Testigo del Eclipse*** (Niv. 25).
+  - **Carril Pago (`200 ✦` o compra directa `\$4.49 USD` — más económica que el pack de `200 ✦` a `\$4.99`)**: desbloquea al instante **Aurelius · Heraldo del Crepúsculo** (Niv. 1), devuelve **`220 ✦` adicionales** (`250 ✦` en total sumando el carril gratis), otorga **`15,000 ◈` adicionales** (`25,000 ◈` totales) y culmina con **Aurelius · Soberano de Porcelana y Rubí (Prestigio)** al **Niv. 30**.
+  - **Misiones Diarias y Semanales**: progresión automática de XP de temporada jugando incursiones, usando habilidades, venciendo jefes y completando salas.
 
 ---
 
-## 3. Los 4 Anuncios Recompensados y Política Sin Conexión (Offline)
+## 3. Catálogo Completo de la Tienda del Panteón (`26 SKUs`)
 
-| Placement ID | Emplazamiento | Recompensa | Límite | Con Pase Sin Anuncios (Online u Offline) | Jugador Gratis SIN Internet |
+Accesible desde el botón **`🛒 Tienda`**, el puesto 3D **`🛒 BAZAR DEL PANTEÓN`** en el Gran Salón y los accesos rápidos de skins/pase.
+
+### Experiencia de Compra Verificada (`v2.0.0`)
+- Cada compra confirmada (dinero real, canje con Ambrosía `✦`, entrega del Buzón o código promocional) abre el **modal visual de confirmación (`#modal-reward-claim`)** mostrando tarjetas grandes con retratos 3D/iconos de todo lo recibido y su número de comprobante.
+- Todas las compras y canjes se registran automáticamente en la sección **`🧾 Registro de Compras`** dentro de la pestaña **`📬 Buzón & Códigos`** (sincronizado con la nube en `entitlements.purchaseHistory`).
+
+### Tabla de los 26 SKUs (`src/services/storeService.js`)
+
+| Categoría | SKU exacto | Producto | Tipo | Precio Ref. | Contenido |
 |---|---|---|---|---|---|
-| `revive_run` | **💫 Segunda Oportunidad** (modal de 8s al caer) | Revive con ≥50% Vida, Escudo lleno, 2.4s invulnerable y Onda Divina aturdidora | `1×` por run | **Revive al instante** (incluso offline) | Muestra opción limpia **`◈ Revivir Offline (150 ◈)`** o *Terminar Incursión* (nunca congela). |
-| `endgame_essence` | **🎬 +50% Esencia Extra** (resumen de partida) | `+50%` de la Esencia ganada en esa run (mín. `+15 ◈`) | `3×` al día | **Reclamo instantáneo** (incluso offline) | Botón deshabilitado claramente con etiqueta `📡 Sin conexión`. |
-| `extra_prayer` | **🗿 Plegaria Extra** (Estatua de la Plegaria tras usar la gratis) | 1 invocación adicional de arma antes de cruzar el portal | `2×` al día | **Invocación instantánea** (incluso offline) | Botón deshabilitado claramente con etiqueta `📡 Sin conexión`. |
-| `daily_essence_chest` | **🎁 Cofre Diario** (Tienda del Panteón) | `+250 ◈` Esencia Divina | `1×` al día | **Reclamo instantáneo** (incluso offline) | Botón deshabilitado claramente con etiqueta `📡 Sin conexión`. |
+| **Pase** | `aog_battlepass_t1` | **👑 Pase del Olimpo · Temporada I** | Único | \$4.49 USD *(o 200 ✦)* | Carril Pago + *Aurelius · Heraldo del Crepúsculo* (Niv. 1) + ruta hasta *Porcelana y Rubí* (Niv. 30) y `250 ✦` recuperables. |
+| **Destacado** | `aog_remove_ads_pass` | **🛡️ Pase Sin Anuncios** | Único | \$3.99 USD | Reclama los 4 beneficios de anuncio al instante **incluso 100% sin internet** + `+1,500 ◈`. |
+| **Destacado** | `aog_starter_bundle` | **⚔️ Paquete Iniciado del Panteón** | Único | \$1.99 USD | Despierta a **Kronar** (o `+1,200 ◈` si ya lo posees), desbloquea la **Estatua de la Plegaria** y otorga `+1,200 ◈`. |
+| **Ambrosía** | `aog_ambrosia_60` | **✦ Puñado de Ambrosía** | Consumible | \$1.49 USD | `+60 ✦` Fragmentos de Ambrosía. |
+| **Ambrosía** | `aog_ambrosia_200` | **✦✦ Cofre de Ambrosía** | Consumible | \$4.99 USD | `+200 ✦` Fragmentos de Ambrosía (1 Skin Legendaria o Pase). |
+| **Ambrosía** | `aog_ambrosia_450` | **💎 Relicario de Ambrosía** | Consumible | \$8.99 USD | `+450 ✦` (`400 + 50 Bonus`). |
+| **Ambrosía** | `aog_ambrosia_1000` | **👑 Tesoro de Ambrosía** | Consumible | \$17.99 USD | `+1,000 ✦` (`800 + 200 Bonus`). |
+| **Esencia** | `aog_essence_1000` | **💠 Puñado de Esencia** | Consumible | \$0.99 USD | `+1,000 ◈` Esencia Divina. |
+| **Esencia** | `aog_essence_3200` | **💎 Cofre del Olimpo** | Consumible | \$2.99 USD | `+3,200 ◈` Esencia Divina (`+10% bonus`). |
+| **Esencia** | `aog_essence_8500` | **🏺 Tesoro de los Titanes** | Consumible | \$6.99 USD | `+8,500 ◈` Esencia Divina (`+25% bonus`). |
+| **Esencia** | `aog_essence_20000` | **👑 Reliquia Suprema** | Consumible | \$14.99 USD | `+20,000 ◈` Esencia Divina (`Mejor valor`). |
+| **Skins (Épica)** | `aog_skin_aurelius_eclipse_imperial` | **⚔️ Aurelius · Emperador del Eclipse Imperial** | Único | \$2.99 USD *(o 140 ✦)* | Skin 3D Base + Ascendida + Aspecto de Arma + VFX/SFX. |
+| **Skins (T1)** | `aog_skin_seleneira_eclipse` | **🌑 Seleneira · Sacerdotisa de la Luna Negra** | Único | \$4.99 USD *(o 200 ✦)* | Skin 3D Base + Ascendida + Arco Luna Negra + Haz Eclipse + SFX. |
+| **Skins (T1)** | `aog_skin_nyxario_eclipse` | **🌑 Nyxario · Asesino de la Corona Umbría** | Único | \$4.99 USD *(o 200 ✦)* | Skin 3D Base + Ascendida + Clones con skin + Dagas/Grimorio + Marca Umbría Eclipse. |
+| **Skins (T1)** | `aog_skin_vulkanox_eclipse` | **🌑 Vulkanox · Titán de la Corona Solar** | Único | \$4.99 USD *(o 200 ✦)* | Skin 3D Base + Ascendida + Cañón Corona Solar + Caldera Eclipse + SFX. |
+| **Skins (T1)** | `aog_skin_petalia_eclipse` | **🌑 Petalia · Hada Estelar del Eclipse** | Único | \$4.99 USD *(o 200 ✦)* | Skin 3D Base + Ascendida + Arco Estelar del Eclipse + Pradera de Eclipses/Lunas. |
+| **Dioses (×10)** | `aog_god_<id>` | **⚡ Despertar Directo (10 Dioses)** | Único | \$1.99 – \$2.99 USD | `kronar`, `seleneira`, `sylvana` (`\$1.99`); `vulkanox`, `zephyrion`, `aetherion` (`\$2.49`); `nyxario`, `hefaestion`, `alchemion`, `petalia` (`\$2.99`). |
+
+> **Versiones Premium de PC (Steam / Epic)**: con `VITE_APP_PLATFORM=steam` o `epic`, `platformService.isPremiumStore()` desactiva automáticamente IAP y Anuncios sin afectar el juego base.
 
 ---
 
-## 4. Cómo Conectar Supabase Real (Producción)
+## 4. Los 4 Anuncios Recompensados y Política Sin Conexión
 
-1. Crea un proyecto gratuito en [Supabase](https://supabase.com/).
-2. Abre el **SQL Editor** en tu proyecto y ejecuta íntegramente el script [`supabase/schema.sql`](../supabase/schema.sql). Esto crea con **Row Level Security (RLS)** activado:
-   - `player_profiles` (ID público legible `AOG-XXXX-XXXX` para compras en Web Shop y soporte).
-   - `player_saves` (JSONB Schema v2, revisión incremental y `entitlements` verificados).
-   - `purchase_receipts` (registro inmutable de transacciones Google Play / RevenueCat / Wompi / MercadoPago / Stripe).
-   - `player_inbox` (buzón de entregas seguras desde tienda web externa o regalos de soporte).
-   - `promo_codes` y `promo_redemptions` (canje único por cuenta).
-3. En **Authentication → Providers**, activa:
-   - **Anonymous Sign-Ins** (para inicio instantáneo de Invitados con nube automática).
-   - **Email / Password** (para vinculación opcional cross-device).
-4. Copia `.env.example` a `.env.local` y rellena:
-   ```env
-   VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-   VITE_SUPABASE_ANON_KEY=tu_anon_public_key
-   VITE_APP_PLATFORM=auto
-   ```
-5. Compila con `npm run build`: `CloudSyncService` cambiará automáticamente del simulador local al backend real de Supabase sin tocar una sola línea de código.
+| Placement ID | Emplazamiento | Recompensa | Límite | Con Pase Sin Anuncios | Jugador Gratis SIN Internet |
+|---|---|---|---|---|---|
+| `revive_run` | **💫 Segunda Oportunidad** (8s al caer) | Revive con ≥50% Vida, Escudo lleno, 2.4s invulnerable y Onda aturdidora | `1×/run` | **Instantáneo (online u offline)** | Opción limpia **`◈ Revivir Offline (150 ◈)`** o *Terminar*. |
+| `endgame_essence` | **🎬 +50% Esencia Extra** (resumen) | `+50%` de la Esencia ganada en esa run (mín. `+15 ◈`) | `3×/día` | **Instantáneo (online u offline)** | Deshabilitado con etiqueta `📡 Sin conexión`. |
+| `extra_prayer` | **🗿 Plegaria Extra** (Estatua) | 1 invocación adicional de arma antes del portal | `2×/día` | **Instantáneo (online u offline)** | Deshabilitado con etiqueta `📡 Sin conexión`. |
+| `daily_essence_chest` | **🎁 Cofre Diario** (Tienda) | `+250 ◈` Esencia Divina | `1×/día` | **Instantáneo (online u offline)** | Deshabilitado con etiqueta `📡 Sin conexión`. |
 
 ---
 
-## 5. Flujo de Pagos Externos (Web Shop: Wompi / MercadoPago / Stripe)
+## 5. Base de Datos Supabase (`supabase/schema.sql`)
 
-Para cumplir al 100% con las políticas de **Google Play Store**:
-- **Dentro del APK de Android**, las compras se procesan exclusivamente mediante **Google Play Billing / RevenueCat** (sin enlaces externos a pasarelas dentro de la app).
-- **Fuera de la app (tu página Web Shop oficial)**:
-  1. El jugador ingresa su **ID de Jugador** (`AOG-XXXX-XXXX`, copiable desde `👤 Cuenta`).
-  2. Paga con **Wompi (PSE/Nequi/Bancolombia)**, **MercadoPago** o **Stripe**.
-  3. El webhook verificado de tu servidor inserta una fila en `purchase_receipts` y otra en `player_inbox` con el payload `reward` (`{ "essence": 3200 }`, `{ "godId": "vulkanox" }`, etc.).
-  4. Al abrir el juego, el botón `🛒 Tienda` muestra el indicador rojo y el jugador reclama su compra con un toque en la pestaña **`📬 Buzón & Códigos`**.
+Ejecutar [`supabase/schema.sql`](../supabase/schema.sql) en el **SQL Editor** de Supabase habilita todas las tablas con **Row Level Security (RLS)** y la función `claim_inbox_item` segura:
+- `player_profiles` — ID público legible (`AOG-XXXX-XXXX`), correo vinculado y datos de pasaporte.
+- `player_saves` — Guardado JSONB Schema v2 (`save_data`), revisión incremental y `entitlements` (incl. `purchaseHistory`, `battlePass`, `ambrosiaFragments`, `unlockedSkins`, `unlockedWeaponSkins`).
+- `player_skins` — Registro normalizado de skins desbloqueadas por cuenta (sincronizado automáticamente desde `cloudSync.js` y visible en el panel Admin de DYLTEC Games).
+- `purchase_receipts` — Registro inmutable de recibos (Google Play / RevenueCat / Wompi / MercadoPago / Stripe).
+- `player_inbox` — Buzón de entregas seguras desde la **Tienda Web de DYLTEC Games** o regalos de desarrollador desde el panel Admin (soporta `essence`, `ambrosiaFragments`, `battlePassPremium`, `skinId`, `skinIds`, `godId`, `trialRunes`, `emblemId`, `removeAds`).
+- `promo_codes` y `promo_redemptions` — Canje único por cuenta (`PANTEON2026`, `AURELIUS`, `BIENVENIDO` + códigos creados en vivo desde el panel Admin).
 
 ---
 
-## 6. Fase 3 Implementada — Empaquetado Android APK/AAB (Google Play Store)
+## 6. Flujo de Pagos Externos (Web Shop DYLTEC Games)
 
-La infraestructura nativa Android ya está implementada y compilable en `android/` (`com.dyltecgames.ascensionofgods`, `minSdk 24`, `targetSdk 36`):
-1. **Capacitor 8** configurado en [`capacitor.config.json`](../capacitor.config.json) apuntando a `webDir: "dist"` (100% offline), con bloqueo nativo horizontal `sensorLandscape`, modo inmersivo *edge-to-edge*, botón físico Atrás y *Splash* `#0B0E14` enlazado a la intro **DYLTEC Games**.
-2. **Plugins nativos integrados** mediante [`src/services/nativeBridge.js`](../src/services/nativeBridge.js):
-   - `@capacitor/preferences` (espejo persistente + hidratación automática en `src/core/storage.js`).
-   - `@capacitor-community/admob` + consentimiento UMP (conectado en `src/services/adService.js`).
-   - `@revenuecat/purchases-capacitor` (conectado en `src/services/storeService.js` con precios locales reales y restauración).
-   - **`PlayGamesPlugin.java`** (plugin nativo propio para **Google Play Games Services v2** conectado a `signInWithPlayGames()` en `src/services/cloudSync.js`).
-3. Para generar `.apk` / `.aab` firmados y completar la subida en Google Play Console, sigue la guía detallada en [`docs/ANDROID_RELEASE.md`](./ANDROID_RELEASE.md).
+- **Dentro del APK de Android**: todas las compras se procesan exclusivamente mediante **Google Play Billing / RevenueCat**.
+- **Tienda Web oficial (DYLTEC Games)**: el jugador inicia sesión o ingresa su ID (`AOG-XXXX-XXXX`), paga mediante pasarela externa (Wompi / MercadoPago / Stripe) y el servidor registra la entrega en `player_inbox`. Al abrir el juego, el jugador reclama su entrega con un toque en **`📬 Buzón & Códigos`**, desplegando la tarjeta visual de celebración.

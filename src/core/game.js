@@ -237,9 +237,11 @@ export class GameEngine {
     this.sanctuary = new SanctuaryScene();
     this.scene.add(this.sanctuary.group);
     this.lobby = new PantheonLobby(this.scene);
+    this.lobby.setWeaponSkinResolver((wId) => this.save?.getEquippedWeaponSkinId?.(wId) || null);
 
     this.floorMap = new FloorMap();
     this.dungeon = new DungeonRoom();
+    this.dungeon.setWeaponSkinResolver((wId) => this.save?.getEquippedWeaponSkinId?.(wId) || null);
     this.scene.add(this.dungeon.group);
     this.ambrosiaCorridor = new AmbrosiaCorridorScene();
 
@@ -474,6 +476,7 @@ export class GameEngine {
     const activeRoaming = this.lobbyPhase === 'roaming' ? this.player?.godId : null;
     if (this.lobby) {
       this.lobby.syncAllGods(this.save, activeRoaming);
+      this.lobby.refreshGroundWeaponVisuals?.();
     }
     const shouldRebuildPlayer =
       Boolean(this.player && this.player.godId) &&
@@ -1977,21 +1980,37 @@ export class GameEngine {
     this.screens.closeAccountModal();
   }
 
-  async purchaseStoreProduct(productId) {
+  async purchaseStoreProduct(productId, { onCelebrationClose = null } = {}) {
+    const en = isEnglish();
     const res = await this.store.purchaseProduct(productId);
     if (!res.ok) {
-      this.sound.playTrapWarning();
-      this.screens.showStoreToast(res.error || 'No se pudo completar la compra.', true);
+      if (!res.cancelled) {
+        this.sound.playTrapWarning();
+      }
+      this.screens.showStoreToast(
+        res.error || (en ? 'Purchase could not be completed.' : 'No se pudo completar la compra.'),
+        !res.cancelled
+      );
       if (this.battlePassOverlayOpen) {
-        this.screens.seasonUI?.showBPToast?.(res.error || 'No se pudo completar la compra.', true);
+        this.screens.seasonUI?.showBPToast?.(
+          res.error || (en ? 'Purchase could not be completed.' : 'No se pudo completar la compra.'),
+          !res.cancelled
+        );
       }
       return res;
     }
     this.sound.playVictory();
-    const parts = res.summary?.grantedParts?.join(' · ') || res.product.name;
-    this.screens.showStoreToast(`✅ ¡Adquirido! ${parts}`, false);
+    const prodName = (en ? res.product?.nameEn || res.product?.name : res.product?.name) || '';
+    const parts = res.summary?.grantedParts?.join(' · ') || prodName;
+    this.screens.showStoreToast(
+      en ? `✅ Purchased! ${parts}` : `✅ ¡Adquirido! ${parts}`,
+      false
+    );
     if (this.battlePassOverlayOpen) {
-      this.screens.seasonUI?.showBPToast?.(`✅ ¡Adquirido! ${parts}`, false);
+      this.screens.seasonUI?.showBPToast?.(
+        en ? `✅ Purchased! ${parts}` : `✅ ¡Adquirido! ${parts}`,
+        false
+      );
       this.screens.seasonUI?.renderBattlePassModal?.();
     }
     this.screens.syncStoreBadge();
@@ -2002,7 +2021,28 @@ export class GameEngine {
     }
     if (this.storeOverlayOpen) this.screens.renderStoreModal();
 
-    // If a God was unlocked directly while in the Lobby, close Store & fire sky lightning celebration!
+    // Big visual Purchase Confirmation celebration modal showing every item delivered + receipt log!
+    const priceNote = res.priceDisplay ? `${res.priceDisplay}` : '';
+    const channelNote = res.nativePlayBilling
+      ? 'Google Play'
+      : res.simulated
+      ? en
+        ? 'Dev Simulator'
+        : 'Simulador Dev'
+      : en
+      ? 'Pantheon Store'
+      : 'Tienda del Panteón';
+    this.screens.seasonUI?.openRewardClaimModal?.({
+      source: 'store',
+      title: prodName || (en ? 'PURCHASE CONFIRMED!' : '¡COMPRA CONFIRMADA!'),
+      message: [channelNote, priceNote].filter(Boolean).join(' · '),
+      reward: res.product?.reward || {},
+      summary: res.summary,
+      receiptId: res.receiptId || '',
+      onClose: onCelebrationClose,
+    });
+
+    // If a God was unlocked directly while in the Lobby, fire sky lightning celebration!
     const gid = res.summary?.unlockedGodId;
     if (gid && (this.state === GAME_STATES.LOBBY || this.state === GAME_STATES.LOBBY_MODAL)) {
       const spot = LOBBY_GOD_SPOTS[gid];

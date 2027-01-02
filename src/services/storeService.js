@@ -331,6 +331,12 @@ export class StoreService {
     return this.getAllProducts().find((p) => p.id === productId) || null;
   }
 
+  getDisplayPrice(product) {
+    if (!product) return '';
+    const nativeInfo = this.nativePrices[product.sku] || this.nativePrices[product.id];
+    return nativeInfo?.priceString || product.priceDisplay || '';
+  }
+
   isProductOwned(product) {
     if (!product || !product.oneTime) return false;
     const ent = this.save.data.entitlements || {};
@@ -389,10 +395,29 @@ export class StoreService {
       };
     }
     this.save.unlockSkin(skinId, { autoEquipWeapon: false });
+    const receiptId = `amb_skin_${skinId}_${Date.now()}`;
+    const skinNameEs = skin.name || skinId;
+    const skinNameEn = skin.nameEn || skin.name || skinId;
+    this.save.recordPurchaseHistoryEntry({
+      productId: `skin_${skinId}`,
+      title: skinNameEs,
+      titleEn: skinNameEn,
+      priceDisplay: `${cost} ✦`,
+      source: 'ambrosia',
+      receiptId,
+      grantedParts: [`🌑 ${en ? skinNameEn : skinNameEs}`],
+      reward: { skinId },
+    });
     if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
       this.cloud.syncNow({ silent: true }).catch(() => {});
     }
-    return { ok: true, skin, cost, remainingFragments: this.save.getAmbrosiaFragments() };
+    return {
+      ok: true,
+      skin,
+      cost,
+      receiptId,
+      remainingFragments: this.save.getAmbrosiaFragments(),
+    };
   }
 
   purchaseBattlePassWithFragments() {
@@ -424,10 +449,26 @@ export class StoreService {
     }
     this.save.unlockBattlePassPremium();
     this.save.claimBattlePassReward(1, 'paid');
+    const receiptId = `amb_bp_s1_${Date.now()}`;
+    this.save.recordPurchaseHistoryEntry({
+      productId: BATTLE_PASS_SEASON.directSku || 'aog_battlepass_t1',
+      title: 'Pase del Olimpo · Temporada I',
+      titleEn: 'Olympus Battle Pass · Season I',
+      priceDisplay: `${cost} ✦`,
+      source: 'ambrosia',
+      receiptId,
+      grantedParts: [en ? '👑 Olympus Pass T1 + Aurelius Eclipse' : '👑 Pase del Olimpo T1 + Aurelius Eclipse'],
+      reward: { battlePassPremium: true },
+    });
     if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
       this.cloud.syncNow({ silent: true }).catch(() => {});
     }
-    return { ok: true, cost, remainingFragments: this.save.getAmbrosiaFragments() };
+    return {
+      ok: true,
+      cost,
+      receiptId,
+      remainingFragments: this.save.getAmbrosiaFragments(),
+    };
   }
 
   getUnclaimedInboxCount() {
@@ -480,6 +521,15 @@ export class StoreService {
               error: en ? 'Purchase cancelled.' : 'Compra cancelada.',
             };
           }
+          if (res.credentialsError) {
+            return {
+              ok: false,
+              credentialsError: true,
+              error: en
+                ? '⚠️ Billing verification is temporarily unavailable on Google Play (server credentials). Your order is safe — Google Play auto-refunds unacknowledged charges within 72h, or tap Restore Purchases later.'
+                : '⚠️ Error al validar el recibo con el servidor de Google Play (credenciales). Si se realizó el cobro, Google Play reembolsa automáticamente en hasta 72h o podrás restaurar tu compra.',
+            };
+          }
           return {
             ok: false,
             error: res.error || (en ? 'Google Play purchase failed.' : 'Error en la compra de Google Play.'),
@@ -490,11 +540,25 @@ export class StoreService {
           receiptId: res.receiptId,
           recordPurchase: true,
         });
+        this.save.recordPurchaseHistoryEntry({
+          productId: product.id,
+          title: product.name,
+          titleEn: product.nameEn || product.name,
+          priceDisplay: this.getDisplayPrice(product),
+          source: 'google_play',
+          receiptId: res.receiptId,
+          grantedParts: summary.grantedParts,
+          reward: product.reward,
+        });
+        if (this.cloud?.mode === 'supabase' && this.cloud.isLinkedAccount()) {
+          this.cloud.syncNow({ silent: true }).catch(() => {});
+        }
         return {
           ok: true,
           nativePlayBilling: true,
           product,
           receiptId: res.receiptId,
+          priceDisplay: this.getDisplayPrice(product),
           summary,
         };
       }
@@ -523,11 +587,22 @@ export class StoreService {
       receiptId: txId,
       recordPurchase: true,
     });
+    this.save.recordPurchaseHistoryEntry({
+      productId: product.id,
+      title: product.name,
+      titleEn: product.nameEn || product.name,
+      priceDisplay: this.getDisplayPrice(product),
+      source: 'dev_sim',
+      receiptId: txId,
+      grantedParts: summary.grantedParts,
+      reward: product.reward,
+    });
     return {
       ok: true,
       simulated: true,
       product,
       receiptId: txId,
+      priceDisplay: this.getDisplayPrice(product),
       summary,
     };
   }

@@ -32,7 +32,8 @@ import {
   ensureOutlineNormals,
   cachedGeometry,
 } from '../core/geometry.js';
-import { SKINS_DATA } from '../data/skins.js';
+import { SKINS_DATA, WEAPON_SKINS_DATA } from '../data/skins.js';
+import { GODS_DATA } from '../data/gods.js';
 
 /**
  * Unified animation helper for all God & Skin ascended halos, ground mandalas/flame crowns,
@@ -9214,4 +9215,205 @@ export function createSkinWeaponMesh(weaponSkinId, isEvolved = false) {
   }
 
   return null;
+}
+
+const _SKIN_PICKUP_BADGE_TEX_CACHE = new Map();
+
+function _getSkinPickupBadgeTexture(godName, accentHex, secondaryHex, bgTop) {
+  const key = `${godName}|${accentHex}|${secondaryHex}|${bgTop}`;
+  if (_SKIN_PICKUP_BADGE_TEX_CACHE.has(key)) return _SKIN_PICKUP_BADGE_TEX_CACHE.get(key);
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const r = 24;
+    ctx.clearRect(0, 0, 256, 64);
+    ctx.beginPath();
+    ctx.roundRect(8, 10, 240, 44, r);
+    const grad = ctx.createLinearGradient(8, 10, 248, 54);
+    grad.addColorStop(0, bgTop || '#241236');
+    grad.addColorStop(1, '#0f0a1a');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = accentHex || '#ffd15c';
+    ctx.stroke();
+
+    // Inner subtle secondary gleam
+    ctx.beginPath();
+    ctx.roundRect(13, 15, 230, 34, 19);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = secondaryHex || '#c084fc';
+    ctx.globalAlpha = 0.55;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.font = '800 22px "Oxanium", "Inter", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#090710';
+    ctx.fillText(`✦ ${godName}`, 129, 34);
+    ctx.fillStyle = accentHex || '#ffe38f';
+    ctx.fillText(`✦ ${godName}`, 128, 33);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  _SKIN_PICKUP_BADGE_TEX_CACHE.set(key, tex);
+  return tex;
+}
+
+function _getSkinMandalaTextureForPickup(skinId) {
+  switch (skinId) {
+    case 'aurelius_eclipse_solar':
+      return getTwilightFuryAuraTexture();
+    case 'aurelius_eclipse_astral':
+      return getPorcelainRubyMandalaTexture();
+    case 'aurelius_eclipse_imperial':
+      return getImperialMandalaTexture();
+    case 'seleneira_eclipse':
+      return getBlackMoonMandalaTexture();
+    case 'nyxario_eclipse':
+      return getUmbralCoronaMandalaTexture();
+    case 'vulkanox_eclipse':
+      return getSolarCoronaMandalaTexture();
+    case 'petalia_eclipse':
+      return getPetaliaEclipseMandalaTexture();
+    default:
+      return getRuneRingTexture('#ffd15c');
+  }
+}
+
+/**
+ * Builds a distinctive 3D Skin & God Aura around any ground weapon drop or merchant pedestal
+ * whose weapon currently has an equipped Weapon Skin:
+ *  - Bespoke Skin Mandala rune ring on the floor (or collar around pedestal top)
+ *  - Translucent rising divine energy pillar tinted to the skin palette
+ *  - 3 orbiting faceted crystal shards in the skin's primary + secondary VFX colors
+ *  - Crisp floating `✦ GODNAME` mini-crest badge so the player immediately knows whose skin it is!
+ */
+export function createWeaponPickupSkinAura(weaponSkinId, { isPedestal = false } = {}) {
+  const ws = weaponSkinId ? WEAPON_SKINS_DATA[weaponSkinId] : null;
+  const skin = ws?.skinId ? SKINS_DATA[ws.skinId] : null;
+  if (!ws || !skin) return null;
+
+  const auraGroup = new THREE.Group();
+  const primaryHex = skin.vfx?.primaryHex ?? 0xffb347;
+  const secondaryHex = skin.vfx?.secondaryHex ?? 0xc084fc;
+  const accentCss = skin.themeColors?.accent || '#ffd15c';
+  const secondaryCss = skin.themeColors?.secondary || '#c084fc';
+  const bgTopCss = skin.themeColors?.bgTop || '#241236';
+  const godName = (GODS_DATA[skin.godId]?.name || skin.godId || 'GOD').toUpperCase();
+
+  // 1) Bespoke Skin Mandala Ground Ring
+  const mandalaSize = isPedestal ? 1.55 : 2.35;
+  const mandalaY = isPedestal ? -0.32 : 0.068;
+  const mandala = new THREE.Mesh(
+    new THREE.PlaneGeometry(mandalaSize, mandalaSize),
+    new THREE.MeshBasicMaterial({
+      map: _getSkinMandalaTextureForPickup(skin.id),
+      transparent: true,
+      opacity: isPedestal ? 0.84 : 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  mandala.rotation.x = -Math.PI / 2;
+  mandala.position.y = mandalaY;
+  auraGroup.add(mandala);
+
+  // 2) Subtle rising tapered light pillar matching skin accent
+  const pillarH = isPedestal ? 1.15 : 1.45;
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(isPedestal ? 0.34 : 0.44, isPedestal ? 0.52 : 0.72, pillarH, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: primaryHex,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  pillar.position.y = (isPedestal ? -0.30 : 0.06) + pillarH * 0.5;
+  auraGroup.add(pillar);
+
+  // 3) 3 Orbiting faceted skin crystal shards
+  const orbitGroup = new THREE.Group();
+  orbitGroup.position.y = isPedestal ? 0.08 : 0.78;
+  const orbitR = isPedestal ? 0.62 : 0.76;
+  const shards = [];
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2;
+    const shard = new THREE.Mesh(
+      PRIM.octa(),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? primaryHex : secondaryHex,
+        transparent: true,
+        opacity: 0.92,
+      })
+    );
+    shard.scale.set(0.085, 0.16, 0.085);
+    shard.position.set(Math.cos(ang) * orbitR, Math.sin(ang * 2) * 0.12, Math.sin(ang) * orbitR);
+    orbitGroup.add(shard);
+    shards.push(shard);
+  }
+  auraGroup.add(orbitGroup);
+
+  // 4) Floating crisp God & Skin crest badge sprite (`✦ PETALIA`, `✦ AURELIUS`, etc.)
+  const badgeTex = _getSkinPickupBadgeTexture(godName, accentCss, secondaryCss, bgTopCss);
+  const badgeMat = new THREE.SpriteMaterial({
+    map: badgeTex,
+    transparent: true,
+    depthTest: false,
+  });
+  badgeMat.userData = { shared: true };
+  const badge = new THREE.Sprite(badgeMat);
+  const badgeBaseY = isPedestal ? 0.96 : 1.66;
+  badge.position.set(0, badgeBaseY, 0);
+  badge.scale.set(isPedestal ? 1.48 : 1.68, isPedestal ? 0.37 : 0.42, 1);
+  badge.renderOrder = 11;
+  auraGroup.add(badge);
+
+  auraGroup.userData = {
+    mandala,
+    pillar,
+    orbitGroup,
+    shards,
+    badge,
+    badgeBaseY,
+    skinId: skin.id,
+    weaponSkinId,
+    godId: skin.godId,
+  };
+  return auraGroup;
+}
+
+/**
+ * Smoothly animates the ground/pedestal weapon skin aura (mandala spin, crystal orbit & gentle badge hover).
+ */
+export function animateWeaponPickupSkinAura(auraGroup, dt, time, phase = 0) {
+  if (!auraGroup?.userData) return;
+  const ud = auraGroup.userData;
+  if (ud.mandala) {
+    ud.mandala.rotation.z += dt * 1.15;
+    const sc = 0.96 + Math.sin(time * 3.2 + phase) * 0.06;
+    ud.mandala.scale.setScalar(sc);
+  }
+  if (ud.pillar?.material) {
+    ud.pillar.material.opacity = 0.12 + Math.sin(time * 3.8 + phase) * 0.05;
+  }
+  if (ud.orbitGroup) {
+    ud.orbitGroup.rotation.y += dt * 2.2;
+    if (ud.shards) {
+      for (let i = 0; i < ud.shards.length; i++) {
+        ud.shards[i].rotation.y += dt * 3.5;
+        ud.shards[i].position.y = Math.sin(time * 4.2 + phase + i * 2.1) * 0.14;
+      }
+    }
+  }
+  if (ud.badge) {
+    ud.badge.position.y = (ud.badgeBaseY ?? 1.66) + Math.sin(time * 2.9 + phase) * 0.08;
+  }
 }

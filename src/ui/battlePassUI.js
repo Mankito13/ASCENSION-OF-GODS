@@ -324,6 +324,15 @@ export class SeasonOneUIController {
       this.game.refreshActivePlayerCosmetics();
       this.renderBattlePassModal();
       this.screens.renderLobby();
+      this.openRewardClaimModal({
+        source: 'ambrosia',
+        title: en ? 'OLYMPUS PASS ACTIVATED!' : '¡PASE DEL OLIMPO ACTIVADO!',
+        message: en
+          ? `Exchanged ${res.cost ?? 200} ✦ Ambrosia · Paid Track + Lv.1 Skin unlocked!`
+          : `Canjeado por ${res.cost ?? 200} ✦ Ambrosía · ¡Carril Pago y Skin Niv. 1 desbloqueados!`,
+        reward: { battlePassPremium: true },
+        receiptId: res.receiptId || '',
+      });
     });
 
     // 3D Turntable Preview Modal bindings
@@ -1013,7 +1022,17 @@ export class SeasonOneUIController {
             const res = this.game.store.purchaseSkinWithFragments(sk.id);
             if (res.ok) {
               this.game.sound?.playVictory?.();
-              this.applySkinSelection(godId, sk.id, { promptWeapon: true, playSound: false });
+              this.applySkinSelection(godId, sk.id, { promptWeapon: false, playSound: false });
+              this.openRewardClaimModal({
+                source: 'ambrosia',
+                title: locText(sk, 'name'),
+                message: en
+                  ? `Exchanged ${res.cost ?? sk.priceFragments} ✦ Ambrosia`
+                  : `Canjeado por ${res.cost ?? sk.priceFragments} ✦ Ambrosía`,
+                reward: { skinId: sk.id },
+                receiptId: res.receiptId || '',
+                onClose: () => this.applySkinSelection(godId, sk.id, { promptWeapon: true, playSound: false }),
+              });
               return;
             }
           }
@@ -1269,11 +1288,26 @@ export class SeasonOneUIController {
         this.game.sound?.playVictory?.();
         this.applySkinSelection(sk.godId, sk.id, {
           fromStore: true,
-          promptWeapon: true,
+          promptWeapon: false,
           playSound: false,
           toastMsg: en
             ? `🎨 Unlocked & equipped ${locText(sk, 'name')}!`
             : `🎨 ¡Desbloqueado y equipado: ${locText(sk, 'name')}!`,
+        });
+        this.openRewardClaimModal({
+          source: 'ambrosia',
+          title: locText(sk, 'name'),
+          message: en
+            ? `Exchanged ${res.cost ?? sk.priceFragments ?? 200} ✦ Ambrosia`
+            : `Canjeado por ${res.cost ?? sk.priceFragments ?? 200} ✦ Ambrosía`,
+          reward: { skinId: sk.id },
+          receiptId: res.receiptId || '',
+          onClose: () =>
+            this.applySkinSelection(sk.godId, sk.id, {
+              fromStore: true,
+              promptWeapon: true,
+              playSound: false,
+            }),
         });
       });
 
@@ -1281,9 +1315,20 @@ export class SeasonOneUIController {
         e.preventDefault();
         e.stopPropagation();
         if (!directProd) return;
-        const res = await this.game.purchaseStoreProduct(directProd.id);
+        const res = await this.game.purchaseStoreProduct(directProd.id, {
+          onCelebrationClose: () =>
+            this.applySkinSelection(sk.godId, sk.id, {
+              fromStore: true,
+              promptWeapon: true,
+              playSound: false,
+            }),
+        });
         if (res?.ok) {
-          this.applySkinSelection(sk.godId, sk.id, { fromStore: true, promptWeapon: true, playSound: false });
+          this.applySkinSelection(sk.godId, sk.id, {
+            fromStore: true,
+            promptWeapon: false,
+            playSound: false,
+          });
         } else {
           this.screens.renderStoreModal();
         }
@@ -1846,9 +1891,18 @@ export class SeasonOneUIController {
 
   // ==================== VISUAL REWARD CLAIM MODAL (INBOX GIFTS & PROMO CODES) ====================
 
-  openRewardClaimModal({ source = 'inbox', title = '', message = '', reward = {}, summary = null } = {}) {
+  openRewardClaimModal({
+    source = 'inbox',
+    title = '',
+    message = '',
+    reward = {},
+    summary = null,
+    receiptId = '',
+    onClose = null,
+  } = {}) {
     this.modalRewardClaim = this.modalRewardClaim || document.getElementById('modal-reward-claim');
     if (!this.modalRewardClaim) return;
+    this._rewardClaimOnClose = typeof onClose === 'function' ? onClose : null;
     const en = isEnglish();
 
     const eyeEl = document.getElementById('reward-claim-eyebrow');
@@ -1859,23 +1913,37 @@ export class SeasonOneUIController {
     const okBtn = document.getElementById('btn-reward-claim-ok');
 
     if (eyeEl) {
-      eyeEl.textContent =
-        source === 'promo'
-          ? en
-            ? '🎟️ PROMO CODE REDEEMED'
-            : '🎟️ CÓDIGO PROMOCIONAL CANJEADO'
-          : en
-          ? '🎁 OLYMPUS INBOX DELIVERY'
-          : '🎁 ENTREGA DEL BUZÓN DEL OLIMPO';
+      if (source === 'store') {
+        eyeEl.textContent = en ? '🛒 PURCHASE COMPLETED' : '🛒 COMPRA COMPLETADA';
+      } else if (source === 'ambrosia') {
+        eyeEl.textContent = en ? '✦ AMBROSIA EXCHANGE' : '✦ CANJE DE AMBROSÍA';
+      } else if (source === 'promo') {
+        eyeEl.textContent = en ? '🎟️ PROMO CODE REDEEMED' : '🎟️ CÓDIGO PROMOCIONAL CANJEADO';
+      } else {
+        eyeEl.textContent = en ? '🎁 OLYMPUS INBOX DELIVERY' : '🎁 ENTREGA DEL BUZÓN DEL OLIMPO';
+      }
     }
     if (titleEl) {
       titleEl.textContent =
-        title || (en ? 'REWARD RECEIVED!' : '¡RECOMPENSA RECIBIDA!');
+        title ||
+        (source === 'store'
+          ? en
+            ? 'PURCHASE CONFIRMED!'
+            : '¡COMPRA CONFIRMADA!'
+          : en
+          ? 'REWARD RECEIVED!'
+          : '¡RECOMPENSA RECIBIDA!');
     }
     const cleanMsg = String(message || '').trim();
+    const receiptLine = receiptId
+      ? en
+        ? `Receipt recorded in Inbox & Codes (#${String(receiptId).slice(0, 24)})`
+        : `Comprobante guardado en Buzón & Códigos (#${String(receiptId).slice(0, 24)})`
+      : '';
+    const fullMsg = [cleanMsg, receiptLine].filter(Boolean).join(' · ');
     if (msgBox && msgEl) {
-      if (cleanMsg) {
-        msgEl.textContent = cleanMsg;
+      if (fullMsg) {
+        msgEl.textContent = fullMsg;
         msgBox.classList.remove('hidden');
       } else {
         msgBox.classList.add('hidden');
@@ -2066,6 +2134,9 @@ export class SeasonOneUIController {
 
   closeRewardClaimModal() {
     this.modalRewardClaim?.classList.add('hidden');
+    const cb = this._rewardClaimOnClose;
+    this._rewardClaimOnClose = null;
+    if (typeof cb === 'function') cb();
   }
 
   // ==================== ACCOUNT SEASON EMBLEMS ====================

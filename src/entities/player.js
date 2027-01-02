@@ -86,6 +86,7 @@ export class Player {
     this.alchemionAimHolding = false;
     this.hasActiveTurrets = false;
     this.hefaestionAimHolding = false;
+    this.seleneiraAimHolding = false;
     this.dualWieldTimer = 0;
     this.dualWieldMaxDuration = 4.5;
     this.aureliusTemperTimer = 0;
@@ -95,6 +96,8 @@ export class Player {
     this.bowCharging = false;
     this.bowCharge = 0;
     this.bowFullFlashDone = false;
+    this.bowManualAimed = false;
+    this.bowLastManualAngle = 0;
     this.petaliaBreezeTimer = 0;
 
     // Unified 4 Elemental Status Effects (Burn, Frost/Freeze, Poison/Friendly-Fire, Shock/Root)
@@ -588,6 +591,7 @@ export class Player {
     this.bowCharging = false;
     this.bowCharge = 0;
     this.bowFullFlashDone = false;
+    this.bowManualAimed = false;
   }
 
   _resolveWeaponSkinId(weaponId) {
@@ -1151,6 +1155,7 @@ export class Player {
     this.alchemionAimHolding = false;
     this.hefaestionAimHolding = false;
     this.petaliaAimHolding = false;
+    this.seleneiraAimHolding = false;
     this._resetBowCharge();
   }
 
@@ -1464,6 +1469,7 @@ export class Player {
     const alchemionCanCast = this.godId === 'alchemion' && abilityReadyNow;
     const hefaestionCanCast = this.godId === 'hefaestion' && abilityReadyNow;
     const petaliaCanCast = this.godId === 'petalia' && abilityReadyNow;
+    const seleneiraCanCast = this.godId === 'seleneira' && abilityReadyNow;
 
     const useGamepadAim = Boolean(input.gamepad?.active);
 
@@ -1480,7 +1486,7 @@ export class Player {
         : this.lastMoveAngle;
       const gpHoldMag = gpAimHeld ? gp.aimMag : 0.62;
 
-      if (gp.abilityHeld && (alchemionCanCast || hefaestionCanCast || petaliaCanCast)) {
+      if (gp.abilityHeld && (alchemionCanCast || hefaestionCanCast || petaliaCanCast || seleneiraCanCast)) {
         const abSpec = this.computeMobileAbilityAim(gpHoldAng, gpHoldMag, dungeon);
         this.aimAngle = abSpec.angle;
         this.aimTargetPos.x = abSpec.targetX;
@@ -1490,10 +1496,12 @@ export class Player {
         this.alchemionAimHolding = alchemionCanCast;
         this.hefaestionAimHolding = hefaestionCanCast;
         this.petaliaAimHolding = petaliaCanCast;
+        this.seleneiraAimHolding = seleneiraCanCast;
       } else {
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = false;
         this.petaliaAimHolding = false;
+        this.seleneiraAimHolding = false;
         if (gp.aimActive) {
           // Right Stick 360° Twin-Stick Manual Aim with proportional ground distance!
           const stickAng = Math.atan2(gp.aimZ, gp.aimX);
@@ -1503,9 +1511,16 @@ export class Player {
           this.aimTargetPos.x = this.x + Math.cos(stickAng) * targetDist;
           this.aimTargetPos.z = this.z + Math.sin(stickAng) * targetDist;
           showWeaponPreview = true;
-        } else if (input.fireJustReleased && gp.hadAimOnFire) {
-          // Preserve exact Right Stick aim when releasing Bow / Precision trigger
-          const relAng = gp.lastAimAngle;
+          if (activeWeapon?.type === 'bow' && this.bowCharging) {
+            this.bowManualAimed = true;
+            this.bowLastManualAngle = stickAng;
+          }
+        } else if (
+          (input.fireJustReleased && (gp.hadAimOnFire || (activeWeapon?.type === 'bow' && this.bowManualAimed))) ||
+          (activeWeapon?.type === 'bow' && this.bowCharging && this.bowManualAimed)
+        ) {
+          // Preserve exact Right Stick aim while charging or releasing Bow / Precision trigger
+          const relAng = gp.hadAimOnFire ? gp.lastAimAngle : this.bowLastManualAngle;
           const minDist = activeWeapon?.previewShape === 'circle' ? 1.8 : 2.3;
           const targetDist = minDist + clamp(gp.lastAimMag, 0, 1) * Math.max(1.2, wRange - minDist);
           this.aimAngle = relAng;
@@ -1541,6 +1556,7 @@ export class Player {
         this.alchemionAimHolding = alchemionCanCast;
         this.hefaestionAimHolding = hefaestionCanCast;
         this.petaliaAimHolding = petaliaCanCast;
+        this.seleneiraAimHolding = seleneiraCanCast;
       } else if (alchemionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Alchemion (before dragging far): immediately preview default landing circle(s)!
         const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 6.0;
@@ -1554,6 +1570,7 @@ export class Player {
         this.alchemionAimHolding = true;
         this.hefaestionAimHolding = false;
         this.petaliaAimHolding = false;
+        this.seleneiraAimHolding = false;
       } else if (hefaestionCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Hefaestion (before dragging far): preview default turret deployment spot + range!
         const defAng = nearestTarget ? angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z) : this.lastMoveAngle;
@@ -1571,6 +1588,7 @@ export class Player {
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = true;
         this.petaliaAimHolding = false;
+        this.seleneiraAimHolding = false;
       } else if (petaliaCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
         // Holding ⚡ on mobile with Petalia: preview Blossom Arrow trajectory & Magic Flower Garden bloom spot!
         const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 7.2;
@@ -1584,14 +1602,30 @@ export class Player {
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = false;
         this.petaliaAimHolding = true;
+        this.seleneiraAimHolding = false;
+      } else if (seleneiraCanCast && abDrag.active && abDrag.heldTime >= 0.12) {
+        // Holding ⚡ on mobile with Seleneira: preview live Astral / Black Moon Beam line before dragging!
+        const defX = nearestTarget ? nearestTarget.x : this.x + Math.cos(this.lastMoveAngle) * 14.5;
+        const defZ = nearestTarget ? nearestTarget.z : this.z + Math.sin(this.lastMoveAngle) * 14.5;
+        const abSpec = this.computeSeleneiraAimSpec(defX, defZ, this.lastMoveAngle, dungeon);
+        this.aimAngle = abSpec.angle;
+        this.aimTargetPos.x = abSpec.targetX;
+        this.aimTargetPos.z = abSpec.targetZ;
+        abilityPreview = abSpec;
+        previewCanceled = Boolean(abDrag.canceled);
+        this.alchemionAimHolding = false;
+        this.hefaestionAimHolding = false;
+        this.petaliaAimHolding = false;
+        this.seleneiraAimHolding = true;
       } else {
         this.alchemionAimHolding = false;
         this.hefaestionAimHolding = false;
         this.petaliaAimHolding = false;
+        this.seleneiraAimHolding = false;
         if (ta.active && ta.isManualDrag) {
           // Dragging right attack stick manually: 360° angle + proportional ground target distance!
           const dragAng = Math.atan2(ta.z, ta.x);
-          const normPull = clamp((ta.mag - 0.24) / 0.76, 0, 1);
+          const normPull = clamp((ta.mag - 0.14) / 0.86, 0, 1);
           const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
           const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
           this.aimAngle = dragAng;
@@ -1599,15 +1633,30 @@ export class Player {
           this.aimTargetPos.z = this.z + Math.sin(dragAng) * targetDist;
           showWeaponPreview = true;
           previewCanceled = Boolean(ta.canceled);
-        } else if (ta.justReleased && ta.releaseWasManual && !ta.releaseCanceled) {
-          // Precision / Ground-Targeted weapon release shot: preserve exact released angle & distance!
-          const relAng = ta.releaseAngle;
-          const normPull = clamp((ta.releaseMag - 0.24) / 0.76, 0, 1);
+          if (activeWeapon?.type === 'bow') {
+            this.bowManualAimed = true;
+            this.bowLastManualAngle = dragAng;
+          }
+        } else if (
+          ta.justReleased &&
+          !ta.releaseCanceled &&
+          (ta.releaseWasManual || (activeWeapon?.type === 'bow' && this.bowManualAimed))
+        ) {
+          // Precision / Bow release shot: strictly preserve exact released manual angle & distance!
+          const relAng = ta.releaseWasManual ? ta.releaseAngle : this.bowLastManualAngle;
+          const normPull = clamp((ta.releaseMag - 0.14) / 0.86, 0, 1);
           const minDist = activeWeapon?.previewShape === 'circle' ? 1.7 : 2.2;
           const targetDist = minDist + normPull * Math.max(1.0, wRange - minDist);
           this.aimAngle = relAng;
           this.aimTargetPos.x = this.x + Math.cos(relAng) * targetDist;
           this.aimTargetPos.z = this.z + Math.sin(relAng) * targetDist;
+        } else if (ta.active && activeWeapon?.type === 'bow' && this.bowManualAimed) {
+          // Keep manual bow aim locked while holding draw even if thumb relaxes slightly near deadzone
+          this.aimAngle = this.bowLastManualAngle;
+          const fwdDist = Math.min(wRange, 10.5);
+          this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * fwdDist;
+          this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * fwdDist;
+          showWeaponPreview = true;
         } else if (nearestTarget) {
           // Auto-Aim Lock onto nearest visible target!
           this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
@@ -1632,6 +1681,7 @@ export class Player {
       this.alchemionAimHolding = true;
       this.hefaestionAimHolding = false;
       this.petaliaAimHolding = false;
+      this.seleneiraAimHolding = false;
     } else if (hefaestionCanCast && input.abilityHeld) {
       // Desktop PC Hefaestion Hold-to-Aim: holding Space or Right-Click lets you choose where to deploy the Celestial Turret!
       const abSpec = this.computeHefaestionAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
@@ -1643,6 +1693,7 @@ export class Player {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = true;
       this.petaliaAimHolding = false;
+      this.seleneiraAimHolding = false;
     } else if (petaliaCanCast && input.abilityHeld) {
       // Desktop PC Petalia Hold-to-Aim: holding Space or Right-Click lets you select exactly where to shoot Blossom Arrow!
       const abSpec = this.computePetaliaAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
@@ -1654,24 +1705,48 @@ export class Player {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = false;
       this.petaliaAimHolding = true;
+      this.seleneiraAimHolding = false;
+    } else if (seleneiraCanCast && input.abilityHeld) {
+      // Desktop PC Seleneira Hold-to-Aim: holding Space or Right-Click previews the exact Astral / Black Moon Beam path!
+      const abSpec = this.computeSeleneiraAimSpec(input.mouseWorld.x, input.mouseWorld.z, this.aimAngle, dungeon);
+      this.aimAngle = abSpec.angle;
+      this.aimTargetPos.x = abSpec.targetX;
+      this.aimTargetPos.z = abSpec.targetZ;
+      abilityPreview = abSpec;
+      showWeaponPreview = false;
+      this.alchemionAimHolding = false;
+      this.hefaestionAimHolding = false;
+      this.petaliaAimHolding = false;
+      this.seleneiraAimHolding = true;
     } else {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = false;
       this.petaliaAimHolding = false;
-      // Desktop PC Dual-Aim (preserved 100% intact)
-      const useManual = input.manualAimActive || !nearestTarget;
+      this.seleneiraAimHolding = false;
+      // Desktop PC Dual-Aim:
+      // - Holding or releasing a charged bow ALWAYS respects manual cursor aim (never snaps to nearestTarget on release!)
+      const isBowManual =
+        activeWeapon?.type === 'bow' &&
+        ((input.fireHeld && input.fireHoldTime >= 0.08) ||
+          (input.fireJustReleased && (input.fireReleasedWasManual || this.bowManualAimed)) ||
+          (this.bowCharging && this.bowCharge >= 0.1));
+      const useManual = input.manualAimActive || isBowManual || !nearestTarget;
       if (useManual) {
         this.aimAngle = angleBetween(this.x, this.z, input.mouseWorld.x, input.mouseWorld.z);
         const distToMouse = Math.hypot(input.mouseWorld.x - this.x, input.mouseWorld.z - this.z);
         const clampedDist = Math.min(activeWeapon ? activeWeapon.range : 12, Math.max(1.2, distToMouse));
         this.aimTargetPos.x = this.x + Math.cos(this.aimAngle) * clampedDist;
         this.aimTargetPos.z = this.z + Math.sin(this.aimAngle) * clampedDist;
+        if (activeWeapon?.type === 'bow' && this.bowCharging) {
+          this.bowManualAimed = true;
+          this.bowLastManualAngle = this.aimAngle;
+        }
       } else {
         this.aimAngle = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
         this.aimTargetPos.x = nearestTarget.x;
         this.aimTargetPos.z = nearestTarget.z;
       }
-      showWeaponPreview = input.manualAimActive;
+      showWeaponPreview = input.manualAimActive || isBowManual;
     }
 
     // Update Upgraded Dual-Ring Auto-Aim Reticle & Manual Ground Preview
@@ -1728,6 +1803,7 @@ export class Player {
             this.bowCharging = true;
             this.bowCharge = 0;
             this.bowFullFlashDone = false;
+            this.bowManualAimed = false;
             if (isEclipseBow) {
               game.sound.playEclipseStarBowDraw?.(false);
             } else {
@@ -1851,9 +1927,15 @@ export class Player {
 
     // Divine Ability Trigger (blocked while Frozen; movement abilities blocked while Rooted inside _tryCastAbility!)
     if (!isFrozen && !this.leapState && !this.dashState) {
-      if ((this.godId === 'alchemion' || this.godId === 'hefaestion' || this.godId === 'petalia') && !input.isTouchDevice) {
-        // Hold-to-Aim Abilities on PC (Alchemion Runes, Hefaestion Turret & Petalia Blossom Arrow):
-        // - Holding Space / Right-Click aims with live ground preview; releasing casts at the chosen spot!
+      if (
+        (this.godId === 'alchemion' ||
+          this.godId === 'hefaestion' ||
+          this.godId === 'petalia' ||
+          this.godId === 'seleneira') &&
+        !input.isTouchDevice
+      ) {
+        // Hold-to-Aim Abilities on PC (Alchemion Runes, Hefaestion Turret, Petalia Blossom Arrow & Seleneira Beam):
+        // - Holding Space / Right-Click aims with live ground preview; releasing casts at the chosen direction/spot!
         // - Quick tap (< 0.12s) uses smart default (nearest enemy or current aim direction).
         // - Pressing while on cooldown / low mana shows immediate feedback once on press.
         // - One-shot programmatic / HUD button clicks (abilityPressed without abilityHeld) cast immediately!
@@ -1909,12 +1991,23 @@ export class Player {
                   targetDist: clamp(d, 2.0, 13.5),
                 };
               }
+            } else if (this.godId === 'seleneira') {
+              const usedHoldAim =
+                input.abilityReleasedHoldTime >= 0.12 || !nearestTarget || Boolean(useGamepadAim && input.gamepad?.aimActive);
+              if (usedHoldAim) {
+                const spec = this.computeSeleneiraAimSpec(aimTx, aimTz, this.aimAngle, dungeon);
+                input.abilityAimOverride = { angle: spec.angle, targetX: spec.targetX, targetZ: spec.targetZ };
+              } else {
+                const ang = angleBetween(this.x, this.z, nearestTarget.x, nearestTarget.z);
+                input.abilityAimOverride = { angle: ang, targetX: nearestTarget.x, targetZ: nearestTarget.z };
+              }
             }
             this._tryCastAbility(input, dungeon, game);
           }
           this.alchemionAimHolding = false;
           this.hefaestionAimHolding = false;
           this.petaliaAimHolding = false;
+          this.seleneiraAimHolding = false;
         }
       } else if (input.abilityPressed) {
         this._tryCastAbility(input, dungeon, game);
@@ -1923,6 +2016,7 @@ export class Player {
       this.alchemionAimHolding = false;
       this.hefaestionAimHolding = false;
       this.petaliaAimHolding = false;
+      this.seleneiraAimHolding = false;
     }
 
     // Procedural Character Animation + 3D Status VFX Rig
@@ -2064,6 +2158,29 @@ export class Player {
   }
 
   /**
+   * Computes exact piercing beam aim angle, width & palette for Seleneira Hold-to-Aim (PC, Mobile & Gamepad).
+   */
+  computeSeleneiraAimSpec(targetX, targetZ, fallbackAngle = this.aimAngle, _dungeon = null) {
+    const st = this.godConfig?.stats || {};
+    const dx = targetX - this.x;
+    const dz = targetZ - this.z;
+    const rawDist = Math.hypot(dx, dz);
+    const angle = rawDist > 0.05 ? Math.atan2(dz, dx) : fallbackAngle;
+    const len = 18.5;
+    const isBlackMoon = this.skinId === 'seleneira_eclipse';
+    return {
+      shape: 'seleneira_beam',
+      angle,
+      length: len,
+      width: st.abilityWidth || 1.15,
+      targetX: this.x + Math.cos(angle) * len,
+      targetZ: this.z + Math.sin(angle) * len,
+      color: isBlackMoon ? 0xc084fc : this.ascended ? 0xffe57f : 0x7ef5ff,
+      ringColor: isBlackMoon ? 0xffe38f : this.ascended ? 0xfff3b0 : 0xd8f8ff,
+    };
+  }
+
+  /**
    * Computes exact ground target coordinates, angle, and preview shape when dragging the ⚡ Ability button on mobile.
    */
   computeMobileAbilityAim(angle, mag, dungeon = null) {
@@ -2133,16 +2250,12 @@ export class Player {
       };
     }
     if (this.godId === 'seleneira') {
-      const len = 14.5;
-      const isBlackMoon = this.skinId === 'seleneira_eclipse';
-      return {
-        shape: 'line',
+      return this.computeSeleneiraAimSpec(
+        this.x + Math.cos(angle) * 14.5,
+        this.z + Math.sin(angle) * 14.5,
         angle,
-        targetX: this.x + Math.cos(angle) * len,
-        targetZ: this.z + Math.sin(angle) * len,
-        length: len,
-        color: isBlackMoon ? 0xc084fc : this.ascended ? 0xffe57f : 0x7ef5ff,
-      };
+        dungeon
+      );
     }
     if (this.godId === 'zephyrion') {
       const len = st.abilityDist || 7.5;
@@ -2200,6 +2313,42 @@ export class Player {
   _updateAbilityGroundPreview(spec, canceled = false) {
     const col = canceled ? 0xff4d5a : spec.color || 0x63e6be;
     const ringCol = canceled ? 0xff8a92 : 0xffffff;
+    if (spec.shape === 'seleneira_beam') {
+      const pulse = 1.0 + Math.sin(this.animTime * 11.0) * 0.06;
+      const beamLen = Math.min(20, spec.length || 18.5);
+      const beamWidthScale = clamp((spec.width || 1.15) / 0.36, 1.4, 5.2);
+
+      // Luminous piercing beam corridor showing exact direction & beam width!
+      this.previewGroup.visible = true;
+      this.previewGroup.position.set(this.x, 0.1, this.z);
+      this.previewGroup.rotation.y = -spec.angle;
+      this.previewCone.visible = false;
+      this.previewLine.visible = true;
+      this.previewLine.scale.set(beamLen, 1, beamWidthScale * pulse);
+      if (this.previewLine.material) {
+        this.previewLine.material.color.setHex(col);
+        this.previewLine.material.opacity = canceled ? 0.32 : 0.44;
+      }
+
+      // Focus charge ring around Seleneira while holding aim
+      this.previewCircle.visible = true;
+      this.previewCircle.position.set(this.x, 0.11, this.z);
+      this.previewCircle.scale.setScalar(1.25 * pulse);
+      if (this.previewCircle.userData.fill) {
+        this.previewCircle.userData.fill.material.color.setHex(col);
+        this.previewCircle.userData.fill.material.opacity = 0.16;
+      }
+      if (this.previewCircle.userData.ring) {
+        this.previewCircle.userData.ring.material.color.setHex(canceled ? 0xff8a92 : spec.ringColor || 0xffe38f);
+        this.previewCircle.userData.ring.material.opacity = 0.88;
+      }
+      if (this.previewCircle.userData.centerDot) {
+        this.previewCircle.userData.centerDot.visible = false;
+      }
+      if (this.previewCircle2) this.previewCircle2.visible = false;
+      return;
+    }
+
     if (spec.shape === 'petalia_bloom') {
       const pulse = 1.0 + Math.sin(this.animTime * 9.0) * 0.04;
       const rad = (spec.radius || 3.4) * pulse;

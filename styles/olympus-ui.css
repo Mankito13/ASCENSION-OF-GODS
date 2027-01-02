@@ -2730,6 +2730,30 @@ body.ol-theme-night .store-owned-btn {
 body.ol-theme-night .store-modal .store-inbox-tags {
   color: #7dd3fc !important;
 }
+.store-modal .store-history-card {
+  margin-top: 12px;
+}
+.store-modal .store-history-row {
+  align-items: center;
+  gap: 10px;
+}
+.store-modal .store-history-badge {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  white-space: nowrap;
+}
+body.ol-theme-night .store-modal .store-history-badge {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.45);
+}
 
 /* ==================== PROPUESTA A · PASAPORTE DEL OLIMPO (3-TAB ACCOUNT MODAL) ==================== */
 .account-modal {

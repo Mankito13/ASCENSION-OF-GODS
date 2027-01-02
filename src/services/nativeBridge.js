@@ -333,16 +333,40 @@ export async function nativePurchasesBuy(sku) {
       customerInfo: purchaseRes?.customerInfo || null,
     };
   } catch (err) {
+    const rawMsg = String(err?.message || '');
+    const underlying = String(
+      err?.underlyingErrorMessage || err?.userInfo?.underlyingErrorMessage || err?.readableErrorCode || ''
+    ).trim();
+    const combined = `${rawMsg} ${underlying}`.toLowerCase();
     const cancelled = Boolean(
       err?.userCancelled ||
         err?.code === '1' ||
         err?.code === 1 ||
-        String(err?.message || '').toLowerCase().includes('cancel')
+        combined.includes('cancel')
     );
+    const credentialsError = Boolean(
+      !cancelled &&
+        (err?.code === '11' ||
+          err?.code === 11 ||
+          String(err?.readableErrorCode || '').toLowerCase().includes('credentials') ||
+          combined.includes('credentials') ||
+          combined.includes('invalid_credentials'))
+    );
+    if (!cancelled) {
+      console.warn('[NativeBridge] RevenueCat purchase error:', {
+        sku,
+        code: err?.code,
+        readableErrorCode: err?.readableErrorCode,
+        message: rawMsg,
+        underlying,
+      });
+    }
     return {
       ok: false,
       cancelled,
-      error: cancelled ? '' : err?.message || 'Google Play purchase failed.',
+      credentialsError,
+      underlyingError: underlying,
+      error: cancelled ? '' : rawMsg || 'Google Play purchase failed.',
     };
   }
 }

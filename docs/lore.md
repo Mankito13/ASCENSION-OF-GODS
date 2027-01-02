@@ -244,4 +244,22 @@ Más allá de la caída de los Titanes de `3-3` — accesible únicamente a quie
 - **El Altar de Riesgo**: cáliz de obsidiana tallado por entidades anteriores al Panteón. Aceptar su *Pacto de Sangre* arranca de forma permanente un fragmento de vitalidad máxima del dios (`-1 ♥` irrecuperable) a cambio de reliquias inmensas… o de un silencio cruel.
 - **Sala del Desafío de Sangre y Cámara de Élites**: coliseos de prueba sellados en los confines de cada estrato. El primero mide la resistencia frente a oleadas sucesivas; el segundo concentra a los campeones de élite del bioma entre un campo denso de trampas.
 - **Cámaras de Maná y de Oro**: bóvedas ocultas donde cristales arcanos y estatuas áureas condensan la riqueza dispersa del estrato para quien logre quebrar su coraza.
-- **La Torre Infinita y los Niveles de Tormento (I–V)**: cuando un dios alcanza su **Forma Suprema Ascendida**, descubre que la derrota de un triunvirato de Titanes no es el final del viaje. Más allá del último portal se alza la **Torre Infinita**, una espiral sin techo donde cada **Ciclo de 9 pisos** (o **12 pisos** una vez desbloqueado *El Crisol Fracturado*, incorporando los Pisos `10–12` de cada ciclo) vuelve a barajar las **Bifurcaciones del Destino** y endurece la realidad bajo los sellos del **Tormento**, poniendo a prueba hasta dónde puede ascender realmente una deidad.
+- **La Torre Infinita y los Niveles de Tormento (I–V)**: cuando un dios alcanza su **Forma Suprema Ascendida**, descubre que la derrota de un triunvirato de Titanes no es el final del viaje. Más allá del último portal se alza la **Torre Infinita**, una espiral sin techo donde cada **Ciclo de 9 pisos** (o **12 pisos** una vez desbloqueados los reinos de Tier 4) vuelve a barajar las **Bifurcaciones del Destino** y endurece la realidad bajo los sellos del **Tormento**.
+
+---
+
+## 5. Expansión `v2.0.0` — Nuevas Deidades, Islas de la Flor Celestial y Temporada I: *Eclipse del Olimpo*
+
+### Nuevos Dioses del Panteón y Compañeros
+- **☀️ AURELIUS (*Heraldo del Alba*)**: el primero en despertar en el Gran Salón tras la Fractura. Empuña su *Espada-Bláster del Alba* y canaliza *Furia Dual* para abrir paso al resto del Panteón.
+- **⚙️ HEFAESTION (*Arquitecto de la Forja*)**: maestro artífice de las columnas y mecanismos del Olimpo. Sus *Torretas Celestiales* convierten cualquier sala en una fortaleza inexpugnable.
+- **🌸 PETALIA (*Arquera de los Pétalos*) y 🪲 BICHITO**: guardiana secreta del **Jardín de Mascotas**, atrapada en el eco marchito de las *Islas de la Flor Celestial*. Al liberarla y despertar su santuario, su fiel escarabajo iridiscente **Bichito** también despierta para acompañar a los dioses en combate.
+
+### Estrato IVB Secreto (Tier 4B) — 🌸 Islas de la Flor Celestial (`celestial_bloom`, *Pisos 4-1 a 4-3*)
+Suspendido en un cielo rosado-amatista al margen de la Fractura, este archipiélago de losas florales, jardines marchitos y torres de tormenta es sorteado aleatoriamente (`50% / 50%`) junto a *El Crisol Fracturado* al abrir el portal de Tier 4. Sus pasillos están custodiados por el **Coloso de Pétalos (`4-1`)**, la **Soberana Micelio (`4-2`)** y el trágico **Caballero de la Flor Marchita (`4-3`)**, cuya caída rompe el sello floral de **Petalia**.
+
+### 🌑 Crónica de la Temporada I — *Eclipse del Olimpo* y la Cámara Secreta de Ambrosía
+Cuando la sombra de un Eclipse primordial cruzó el cielo del Gran Salón, la luz solar se fracturó en reliquias cristalinas de **Ambrosía (`✦`)** sepultadas más allá de los portales de Tier 4. Solo quienes conquistan los reinos más extremos en **Difícil** o **Tormento I–V** tienen una remota posibilidad (`0.5%–1.0%`) de que el portal se desvíe hacia la **Cámara Secreta de Obsidiana y Ambrosía**: un templo silencioso en el vacío donde un único fragmento reposa sobre un podio milenario.
+
+Mientras tanto, cinco deidades respondieron al llamado del Eclipse forjando atuendos ceremoniales para resistir la penumbra: **Aurelius** (*Heraldo del Crepúsculo*, *Emperador del Eclipse Imperial* y su forma cumbre *Soberano de Porcelana y Rubí*), **Seleneira** (*Sacerdotisa de la Luna Negra*), **Nyxario** (*Asesino de la Corona Umbría*), **Vulkanox** (*Titán de la Corona Solar*) y **Petalia** (*Hada Estelar del Eclipse*).
+

@@ -1,17 +1,18 @@
-# Armas, Economía de Doble Moneda, Cofres y Botín
+# Armas (90), Arcos Cargados, Aspectos de Arma, Economía y Botín (`v2.0.0`)
 
-> **Fuentes en código**: `src/data/weapons.js`, `src/entities/models.js`, `src/entities/combat.js`, `src/core/game.js`, `src/ui/screens.js`
+> **Fuentes en código**: `src/data/weapons.js`, `src/data/skins.js`, `src/entities/models.js`, `src/entities/skinModels.js`, `src/entities/combat.js`, `src/world/dungeon.js`, `src/world/lobby.js`, `src/core/game.js`, `src/ui/hud.js`
 
 ---
 
-## 1. Sistema de Doble Moneda (Incursión vs. Salón del Panteón)
+## 1. Sistema de Triple Moneda (Incursión vs. Panteón vs. Temporada)
 
-El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente del **Gran Salón del Panteón**:
+El juego separa estrictamente la economía táctica dentro de cada partida de la progresión permanente y de los cosméticos de temporada:
 
 | Moneda | Icono y Visibilidad | Cómo se obtiene | Uso y Persistencia |
 |---|---|---|---|
-| **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`) — **única moneda mostrada en el HUD durante la partida** | Drops de enemigos, jefes, cajas, cofres, **Estatua de Oro (`20–50 🪙`)** y Desafío de Sangre. | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. **Temporal**: se reinicia siempre a `0` al morir, ganar o iniciar una nueva incursión. |
-| **Esencia Divina (`save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`) — **visible en el Salón del Panteón y en el desglose final (`#modal-endgame`)** | **Nunca cae como botín durante la partida** (ni de enemigos, ni de cofres, ni de jefes). Se **calcula automáticamente al finalizar la incursión** según tu desempeño real (`calculateEssenceBreakdown`). | Mejoras permanentes en el **Salón del Panteón** (Niveles 1–5 de dioses, Forja de Arma Nv. 5 y Ascensión Suprema en el Forjador Supremo, y desbloqueo/mejora de la **Estatua de la Plegaria**). **Permanente** en `localStorage`. |
+| **Monedas de Incursión (`runGold`)** | `🪙` Oro cálido (`#ffd15c`) — **única moneda mostrada en el HUD durante la partida** | Drops de enemigos, jefes, cajas, cofres, **Estatua de Oro (`20–50 🪙`)** y Desafío de Sangre. | Compras dentro de la partida en el **Mercader del Olimpo (`SHOP`)**. **Temporal**: se reinicia siempre a `0` al terminar la incursión. |
+| **Esencia Divina (`save.data.essence`)** | `◈` Menta-turquesa (`#63e6be`) — **visible en el Salón y en el resumen final** | **Calculada automáticamente al finalizar la incursión** según desempeño real (`calculateEssenceBreakdown`), además de Pase del Olimpo, Cofre Diario y Tienda. | Mejoras permanentes en el **Salón del Panteón** (desbloquear y subir los 11 dioses, Forja Nv. 5, Ascensión Suprema, 5 Mascotas, Estatua de la Plegaria y armas del Mercader del Lobby). **Permanente**. |
+| **Fragmentos de Ambrosía (`ambrosiaFragments`)** | `✦` Violeta-oro (`#e8c4ff`) — **visible en Tienda, Pase y Pasaporte** | **Gratis en juego**: `30 ✦` en el Carril Gratis del Pase del Olimpo + **drop raro (`0.5%` en Tier 4 Difícil hasta `1.0%` en Tormento V)** dentro de la **Cámara Secreta de Ambrosía**. También en el Carril Pago (`+220 ✦`) y packs de Tienda. | Desbloquear el **Pase del Olimpo (`200 ✦`)** y **Aspectos Divinos de Tienda (`140–200 ✦`)**. **Permanente** y sincronizado en la nube. |
 
 ### Fórmula de Esencia Divina al finalizar la incursión (`calculateEssenceBreakdown` en `src/core/game.js`)
 
@@ -25,7 +26,7 @@ Al morir o lograr la victoria, el juego presenta el **desglose transparente** en
 | **Cámaras de Élites superadas** (`eliteRoomsCleared`) | **`× 24 ◈`** por cámara |
 | **Jefes Titanes y Minijefes vencidos** (`bossesDefeated`) | **`× 75 ◈`** por jefe/minijefe |
 | **Bono de Victoria (Campaña)** / **Torre Infinita** | **`+120 ◈`** (Victoria) / **`Piso × 15 ◈`** (Torre) |
-| **⚗️ Bono Bioma Tier 4 (*El Crisol Fracturado*)** | **`+250 ◈`** adicionales al vencer `4-3` (*Prisma-Alchemos*) |
+| **⚗️🌸 Bono Bioma Tier 4 (*Crisol Fracturado* o *Flor Celestial*)** | **`+250 ◈`** adicionales al vencer `4-3` |
 
 El subtotal base se multiplica por el producto acumulado de modificadores activos:
 `Total ◈ = round(Subtotal × Dificultad (×1.0 / ×1.5) × Tormento (×1.0–3.5) × Torre (1 + (piso - 1) × 0.12) × Sifón de Almas (×1.25))`
@@ -34,8 +35,8 @@ El subtotal base se multiplica por el producto acumulado de modificadores activo
 
 Ubicada en el ala sur-oeste del **Gran Salón del Panteón**, la Estatua de la Plegaria se desbloquea y mejora con **Esencia Divina (`◈`)** (1 desbloqueo + 5 niveles de mejora, con evolución visual 3D desde piedra agrietada hasta un halo solar dorado en Nv. 5).
 
-- **Regla de uso (Opción A)**: concede **1 plegaria gratuita antes de cada incursión** (sin poder re-tirar hasta entrar a una partida; se recarga automáticamente al iniciar una incursión en el Portal de Campaña o el Obelisco de la Torre).
-- **Efecto**: al rezar cae un **rayo celestial** sobre el pedestal y aparece en el suelo **1 arma aleatoria de entre las 64 armas existentes** con su ficha comparativa inferior (`▲`/`▼`). Si la equipas con `[E]` (en la Ranura 2 o intercambiándola), **la conservas al cruzar el Portal e iniciar la incursión**.
+- **Regla de uso**: concede **1 plegaria gratuita antes de cada incursión** (más opción de **Plegaria Extra** `2×/día` vía anuncio recompensado o instantánea con Pase Sin Anuncios).
+- **Efecto**: al rezar cae un **rayo celestial** sobre el pedestal y aparece en el suelo **1 arma aleatoria de entre las 68 armas de botín** (o armas de dioses ya desbloqueados) con su ficha comparativa inferior (`▲`/`▼`). Si el arma tiene un **Aspecto de Arma equipado**, aparece directamente en el suelo con su **modelo 3D de skin, aura temática y cresta del dios**.
 
 | Nivel de Estatua | Coste (`◈`) | Común | Rara | Épica | Legendaria |
 |---|---:|---:|---:|---:|---:|
@@ -48,46 +49,51 @@ Ubicada en el ala sur-oeste del **Gran Salón del Panteón**, la Estatua de la P
 
 ---
 
-## 2. Sistema de 2 Ranuras, Enfriamiento Independiente, Retroceso y Golpe a 0 Maná
+## 2. Sistema de 2 Ranuras, Aspectos de Arma en Suelo y Pedestales, y Arcos Cargados (`v2.0.0`)
 
 - Cada dios inicia la incursión con su **Arma Inicial en la Ranura 1** (gratuita en Nv. 1–4; **`2–4 ✦`** si tiene activa la **Forja Nv. 5**) y la **Ranura 2 vacía**.
-- Puedes alternar libremente entre ambas ranuras con `Q`, `Tab`, rueda del ratón, teclas `1`/`2` o haciendo clic en los huecos del HUD.
-- **Enfriamiento independiente por ranura y retroceso táctico (`slotCooldowns` + `recoil`)**:
-  - Cada arma cuenta con su propia cadencia equilibrada según peso y poder (sin cargadores; enfriamiento claro entre disparos).
-  - Ambas ranuras llevan su **temporizador de enfriamiento por separado**: cambiar de arma con `Q`/`Tab`/`1-2` **no reinicia el enfriamiento** del arma anterior, evitando el *quick-swap spam* con armas pesadas, láseres o morteros.
-  - El HUD muestra un **barrido vertical oscuro** y cuenta atrás en segundos (`⏳ X.Xs`) sobre cada ranura en enfriamiento (incluso estando inactiva).
-  - Las armas pesadas, explosivas, haces láser y rayos celestiales aplican un **retroceso físico sutil (`recoil`)** al disparar, reforzando su peso e impacto.
-- **Golpe cuerpo a cuerpo de emergencia a `0` Maná (estilo *Soul Knight*)**:
-  - Si intentas disparar cualquier arma que requiera maná (incluyendo Armas Forjadas Nv. 5 o armas de cofre) sin tener maná suficiente, el dios ejecuta automáticamente un **golpe corto gratuito (`0 ✦`)** en arco frontal (`16` daño base escalado, alcance `2.45m`, enfriamiento `0.42s`, empuje `4.2`) y la ranura del HUD indica `Sin Maná · 👊 Golpe`.
-  - Este golpe daña enemigos, jefes, cajas destructibles, trampas destructibles y monumentos de Maná/Oro, evitando cualquier bloqueo por falta de maná.
-- **Caída al suelo hacia el jugador (`dropWeaponOnFloor`)**: cualquier arma obtenida de Cofres (normales o de Jefe), compras del Mercader o Altar de Riesgo **cae siempre primero al suelo en dirección al jugador** (sin importar desde qué lado abras el cofre) para nunca reemplazar tus armas sin tu consentimiento.
-- **Tarjeta resumida inferior no intrusiva (`#hud-weapon-preview`)**: al acercarte a un arma en el suelo (o al pedestal de arma del Mercader del Olimpo), aparece una ficha compacta justo sobre el aviso `[E]` mostrando **nombre, rareza, etiqueta de Tipo de arma (`WEAPON_TYPE_INFO`), estadísticas clave (`Daño`, `Cadencia + intervalo en segundos`, `Maná`, `Crít%` y `💨 Empuje` en metros cuando aplica) con flechas `▲`/`▼` comparadas con tu arma en mano y una línea de efecto especial**, sin pausar ni tapar la pantalla.
-- **Toma e intercambio directo con `[E]` (`equipWeaponDirect` / `acquireWeaponDirect`)**:
-  - **Si alguna mano está libre**: el arma entra **automáticamente en la mano vacía** y pasa a ser tu arma activa.
-  - **Si ambas manos están ocupadas**: se **intercambia directamente con el arma que empuñas en ese instante** (`activeSlot`), dejando el arma reemplazada flotando en el suelo utilizable en cualquier momento (persiste al salir y regresar a la sala).
+- **Enfriamiento independiente por ranura y retroceso táctico**: cambiar de arma con `Q`/`Tab`/`1-2` no reinicia el enfriamiento; el HUD muestra el barrido vertical y cuenta atrás en segundos (`⏳ X.Xs`).
+- **Golpe cuerpo a cuerpo de emergencia a `0` Maná**: disparar sin maná ejecuta automáticamente un golpe corto gratuito (`0 ✦`, `16` daño base, alcance `2.45m`, empuje `4.2`).
+- **🎨 Aspectos de Arma 3D visibles en el suelo y pedestales (`v2.0.0`)**:
+  - Cuando equipas una **Skin de Arma** (desde el prompt al equipar un aspecto de Dios o desde el **📖 Códice de Armas**), esa arma se renderiza **siempre con su modelo 3D de skin** tanto en tu mano como al caer en el suelo de la mazmorra, en la Estatua de la Plegaria y en los pedestales del Mercader (Lobby y Mazmorra).
+  - Las armas con skin en el suelo o pedestal despliegan un **Aura de Aspecto y Cresta del Dios** (`createWeaponPickupSkinAura` en `src/entities/skinModels.js`): mandala rúnica con la paleta de la skin, pilar luminoso vertical, 3 esquirlas cristalinas orbitales y etiqueta flotante **`✦ NOMBRE DEL DIOS`**, además de mostrar el nombre del aspecto y el dios en la tarjeta HUD (`#hud-weapon-preview`).
+- **🏹 Arcos Cargados (`type: 'bow'`) con Apuntado Manual Preciso (`v2.0.0`)**:
+  - Mantener pulsado el ataque tensa el arco (hasta carga completa con mayor daño, velocidad y perforación).
+  - En `v2.0.0`, al mantener y apuntar manualmente en **PC, Móvil o Mando**, **soltar la flecha respeta estrictamente el ángulo apuntado** (`bowManualAimed` / `bowLastManualAngle`), sin volver a engancharse al enemigo cercano cuando disparas en otra dirección.
 
 ---
 
-## 3. Armas Iniciales (Base `0 ✦` y Forjadas Nv. 5 `2–4 ✦`)
+## 3. Armas Iniciales de los 11 Dioses (Base `0 ✦` y Forjadas Nv. 5 `2–4 ✦`)
 
-Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`** (gratis). Al forjarlas en Nivel 5 (`360 ◈`), pasan a rareza `legendary`, ganan un **modelo 3D evolucionado propio** (`starter_*_lv5` en `src/entities/models.js`), desbloquean efectos legendarios y pasan a consumir **`2–4 ✦` de maná por disparo** con cadencia ajustada para equilibrar su enorme potencia *(si te quedas sin maná, siempre podrás dar el golpe cuerpo a cuerpo de emergencia gratuito; además, los clones de Nyxario siguen disparando a `0 ✦`)*. Si el dios tiene activa su **Ascensión Suprema**, los disparos y efectos de su arma inicial adquieren estética dorada suprema.
+Las **Armas Base (Nv. 1–4)** cuestan **`0 ✦`**. Al forjarlas en Nivel 5 (`4,000 ◈` en el Forjador Supremo), pasan a rareza `legendary`, ganan su **modelo 3D evolucionado (`starter_*_lv5`)** y consumen **`2–4 ✦`** de maná por disparo. En el Códice suman **`22` armas de dioses** (`11` base + `11` forjadas).
 
 | Dios | Arma Base (`0 ✦`) | Arma Forjada Nv. 5 (`+★`, con Maná) | Tipo | Mejora de Forja Nv. 5 |
 |---|---|---|---|---|
-| **Kronar** | *Mazo de Basalto* (`32` dmg, `1.30/s` · `0.77s`, `0 ✦`) | *Mazo de Basalto +★* (`44` dmg, `1.15/s` · `0.87s`, **`3 ✦`**) | `melee_cone` | Libera onda sísmica frontal perforante (`pierce: 4`) y aturde `0.6s`. |
-| **Seleneira** | *Arco de Luz Astral* (`24` dmg, `2.05/s` · `0.49s`, `0 ✦`) | *Arco de Luz Astral +★* (`32` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `projectile` | Flecha perforante (`pierce: 2`) + 2 esquirlas estelares laterales. |
-| **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.05/s` · `0.95s`, `0 ✦`) | *Lanzabrasas en Parábola +★* (`46` dmg, `0.90/s` · `1.11s`, **`4 ✦`**) | `parabolic_bomb` | Explosión ampliada (`radio 3.3m`) + fragmentación en 3 minibombas ardientes. |
-| **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.10/s` · `0.32s`, `0 ✦`) | *Dagas de Viento +★* (`25` dmg, `2.85/s` · `0.35s`, **`2 ✦`**) | `melee_fan` | Alto crítico (`34%`) + abanico de 3 cuchillas ciclónicas a distancia. |
-| **Sylvana** | *Vara de Esporas* (`21` dmg, `1.95/s` · `0.51s`, `0 ✦`) | *Vara de Esporas +★* (`29` dmg, `1.85/s` · `0.54s`, **`2 ✦`**) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
-| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s` · `0.77s`, `0 ✦`, `+1 ⚡`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s` · `0.91s`, **`3 ✦`**, `+1 ⚡`) | `lightning_strike` | Rayo vertical desde el cielo (`radio 3.15m`) que aplica **+1 carga ⚡** y dispersa arcos hacia hasta 2 enemigos cercanos (`6.4m`). |
-| **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `1.90/s` · `0.53s`, `0 ✦`) | *Grimorio del Eclipse +★* (`15×5` dmg, `1.65/s` · `0.61s`, **`3 ✦`**) | `spread` | Abanico de 5 esquirlas perforantes que aplican **Marca Umbría** (`+20%` daño de los clones durante `4.5s`). |
-| **Alchemion** | *Vial Destilador* (`21` dmg, `2.30/s` · `0.43s`, `0 ✦`, salpicadura `1.25m`) | *Crisol Filosofal +★* (`18×2` dmg, `2.05/s` · `0.49s`, **`3 ✦`**, `pierce: 1`, salpicadura `1.55m`) | `projectile` | Base aplica el elemento del hombro izquierdo (🔥/❄️/☠️/⚡) y detona Runas Forjadas; en Nv. 5 cambia a **disparo doble recto en paralelo** (1 frasco de cada hombro) + **Chispa de Transmutación** al combinar 2 estados distintos (`+45%` daño extra y `-0.4s` recarga). |
+| **Aurelius** | *Espada-Bláster del Alba* (`21` dmg, `0 ✦`) | *Hoja Solar +★* (`25` dmg, **`3 ✦`**) | `projectile` | Ráfaga solar equilibrada de alto brillo que potencia *Furia Dual* en ambas manos. *(Compatible con sus 3 Skins de Arma T1).* |
+| **Kronar** | *Mazo de Basalto* (`32` dmg, `1.30/s`, `0 ✦`) | *Mazo de Basalto +★* (`44` dmg, `1.15/s`, **`3 ✦`**) | `melee_cone` | Libera onda sísmica frontal perforante (`pierce: 4`) y aturde `0.6s`. |
+| **Seleneira** | *Arco de Luz Astral* (`24` dmg, `2.05/s`, `0 ✦`) | *Arco de Luz Astral +★* (`32` dmg, `1.85/s`, **`2 ✦`**) | `projectile` | Flecha perforante (`pierce: 2`) + 2 esquirlas estelares laterales. *(Skin: Arco de la Luna Negra).* |
+| **Vulkanox** | *Lanzabrasas en Parábola* (`34` dmg, `1.05/s`, `0 ✦`) | *Lanzabrasas en Parábola +★* (`46` dmg, `0.90/s`, **`4 ✦`**) | `parabolic_bomb` | Explosión ampliada (`radio 3.3m`) + fragmentación en 3 minibombas ardientes. *(Skin: Cañón Corona Solar).* |
+| **Zephyrion** | *Dagas de Viento* (`18` dmg, `3.10/s`, `0 ✦`) | *Dagas de Viento +★* (`25` dmg, `2.85/s`, **`2 ✦`**) | `melee_fan` | Alto crítico (`34%`) + abanico de 3 cuchillas ciclónicas a distancia. |
+| **Sylvana** | *Vara de Esporas* (`21` dmg, `1.95/s`, `0 ✦`) | *Vara de Esporas +★* (`29` dmg, `1.85/s`, **`2 ✦`**) | `spore_bounce` | Rebota hasta 3 veces y regenera `+1` Escudo cada 5 impactos. |
+| **Aetherion** | *Orbe del Trueno* (`30` dmg, `1.30/s`, `0 ✦`, `+1 ⚡`) | *Orbe del Trueno +★* (`42` dmg, `1.10/s`, **`3 ✦`**, `+1 ⚡`) | `lightning_strike` | Rayo vertical (`radio 3.15m`) con **+1 carga ⚡** y arcos a 2 enemigos cercanos (`6.4m`). |
+| **Nyxario** | *Fragmentos del Velo* (`13×3` dmg, `1.90/s`, `0 ✦`) | *Grimorio del Eclipse +★* (`15×5` dmg, `1.65/s`, **`3 ✦`**) | `spread` | Abanico de 5 esquirlas perforantes con **Marca Umbría** (`+20%` daño de clones; VFX Eclipse con skin). |
+| **Alchemion** | *Vial Destilador* (`21` dmg, `2.30/s`, `0 ✦`) | *Crisol Filosofal +★* (`18×2` dmg, `2.05/s`, **`3 ✦`**, `pierce: 1`) | `projectile` | Disparo doble paralelo de ambos hombros + **Chispa de Transmutación** (`+45%` daño y `-0.4s` CD). |
+| **Hefaestion** | *Llave de Engranajes* (`14` dmg, `0 ✦`) | *Forjadora Automática +★* (`17` dmg, **`3 ✦`**) | `projectile` | Ráfaga mecánica de alta cadencia que repara y potencia sus **Torretas Celestiales**. |
+| **Petalia** | *Arco de Pétalos* (`20` dmg, carga manual, `0 ✦`) | *Arco Flor Celestial +★* (`28` dmg, **`3 ✦`**) | `bow` | Arco cargado de alta precisión con flechas florales perforantes. *(Skin: Arco Estelar del Eclipse).* |
 
 ---
 
-## 4. Catálogo Completo de 64 Armas de Botín (`CHEST_WEAPONS` — 16 Tipos × 4 Rarezas)
+## 4. Catálogo Completo de 68 Armas de Botín (`CHEST_WEAPONS` — 17 Tipos × 4 Rarezas = 90 Armas en Códice)
 
-El arsenal de cofres, Mercader del Olimpo, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **64 armas** repartidas en **16 tipos de arma** (`WEAPON_TYPE_INFO`): **8 tipos míticos (32 armas)** + **8 tipos de Armas de Fuego modernas/tácticas (32 armas)**, con **1 arma por cada rareza (`Común`, `Rara`, `Épica`, `Legendaria`)**, silueta 3D propia en `createWeaponMesh`, audio Web Audio dedicado y cadencias/retrocesos equilibrados anti-spam:
+El arsenal de cofres, Mercader del Olimpo, Estatua de la Plegaria, Altar de Riesgo, Desafío de Sangre y Cámara de Élites cuenta con **68 armas de botín** repartidas en **17 tipos de arma** (`WEAPON_TYPE_INFO`): **9 tipos míticos (36 armas, incluyendo los 4 Arcos Cargados `bow`)** + **8 tipos de Armas de Fuego modernas/tácticas (32 armas)**, sumando **`90` armas totales en el Códice**:
+
+### 4.0 🏹 Arco Cargado (`bow` — Carga progresiva y apuntado manual preciso)
+| Arma | Rareza | Daño base (Carga máx.) | Maná | Efecto especial |
+|---|---|---:|---:|---|
+| **Arco de Ciprés** | Común | `22` *(escala al tensar)* | `1 ✦` | Arco ligero de carga veloz con flecha veloz de largo alcance. |
+| **Arco Recurvo de Espinas** | Rara | `28` *(escala al tensar)* | `2 ✦` | Flecha perforante de espinas que aplica ralentización/sangrado floral. |
+| **Arco Tormenta de Pétalos** | Épica | `30` *(escala al tensar)* | `3 ✦` | Dispara saeta cargada acompañada de ráfaga de pétalos cortantes. |
+| **Arco de la Flor Suprema** | Legendaria | `40` *(escala al tensar)* | `4 ✦` | Saeta celestial perforante de carga suprema que estalla en pétalos luminosos. |
 
 ### 4.1 🪓 Pesada (`melee_cone`)
 | Arma | Rareza | Daño | Cadencia (Intervalo) | Maná | Crít. | Alcance | Efecto especial |

@@ -40,6 +40,7 @@ import { rollBlessingChoices } from '../data/blessings.js';
 import { resolveCircleAABB, circleIntersectsAABB } from '../core/math.js';
 import { TrapManager } from './traps.js';
 import { TUTORIAL_SIGN_DEFS } from '../data/tutorialData.js';
+import { createWeaponPickupSkinAura, animateWeaponPickupSkinAura } from '../entities/skinModels.js';
 
 function createTutorialIconSprite(iconText, accentColor = '#ffd15c') {
   const c = document.createElement('canvas');
@@ -391,6 +392,11 @@ export class DungeonRoom {
     this.tutorialSigns = [];
     this.tutorialNextArrow = null;
     this.trapManager = new TrapManager(this.group);
+    this.weaponSkinResolver = null;
+  }
+
+  setWeaponSkinResolver(fn) {
+    this.weaponSkinResolver = typeof fn === 'function' ? fn : null;
   }
 
   /**
@@ -473,6 +479,7 @@ export class DungeonRoom {
           obj.material &&
           !Array.isArray(obj.material) &&
           !obj.userData.isOutline &&
+          !obj.material.userData?.shared &&
           !isSharedResource(obj.material) &&
           !disposedMats.has(obj.material)
         ) {
@@ -1282,6 +1289,7 @@ export class DungeonRoom {
       pedMesh.position.set(pos.x, 0, pos.z);
 
       let preview = null;
+      let skinAura = null;
       if (item.kind === 'heal') {
         preview = createPotionMesh('hp');
         if (preview.userData.glow) preview.userData.glow.visible = false;
@@ -1289,9 +1297,23 @@ export class DungeonRoom {
         preview.scale.setScalar(1.08);
       } else if (item.kind === 'weapon' && item.weapon) {
         const rInfo = RARITY_INFO[item.weapon.rarity] || RARITY_INFO.rare;
-        preview = createWeaponMesh(item.weapon.id, item.weapon.color || rInfo.hex, item.weapon.type, item.weapon.rarity);
+        const wSkinId = this.weaponSkinResolver ? this.weaponSkinResolver(item.weapon.id) : null;
+        preview = createWeaponMesh(
+          item.weapon.id,
+          item.weapon.color || rInfo.hex,
+          item.weapon.type,
+          item.weapon.rarity,
+          wSkinId
+        );
         preview.rotation.x = -0.32;
         preview.scale.setScalar(1.12);
+        if (wSkinId) {
+          skinAura = createWeaponPickupSkinAura(wSkinId, { isPedestal: true });
+          if (skinAura) {
+            skinAura.position.y = 1.48;
+            pedMesh.add(skinAura);
+          }
+        }
       } else if (item.kind === 'blessing_single' && item.blessing) {
         preview = createBlessingIconPlaqueMesh(item.blessing);
         preview.scale.setScalar(1.06);
@@ -1313,6 +1335,7 @@ export class DungeonRoom {
 
       if (item.sold) {
         pedMesh.userData.itemAnchor.visible = false;
+        if (skinAura) skinAura.visible = false;
         pedMesh.userData.glow.material.opacity = 0.2;
       }
 
@@ -1323,6 +1346,7 @@ export class DungeonRoom {
         z: pos.z,
         item,
         mesh: pedMesh,
+        skinAura,
         phase: idx * 1.4,
       });
     });
@@ -1332,6 +1356,7 @@ export class DungeonRoom {
     if (!pedestal) return;
     pedestal.item.sold = true;
     pedestal.mesh.userData.itemAnchor.visible = false;
+    if (pedestal.skinAura) pedestal.skinAura.visible = false;
     pedestal.mesh.userData.glow.material.opacity = 0.2;
     if (this.roomNode && this.roomNode.shopItems && this.roomNode.shopItems[pedestal.index]) {
       this.roomNode.shopItems[pedestal.index].sold = true;
@@ -1744,23 +1769,36 @@ export class DungeonRoom {
     const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
+    const wSkinId = this.weaponSkinResolver ? this.weaponSkinResolver(weapon.id) : null;
 
     const glowRing = new THREE.Mesh(
       new THREE.PlaneGeometry(1.75, 1.75),
       new THREE.MeshBasicMaterial({
         map: getFootRingTexture(rInfo.color, '#1b2633'),
         transparent: true,
-        opacity: 0.88,
+        opacity: wSkinId ? 0.36 : 0.88,
         depthWrite: false,
       })
     );
     glowRing.rotation.x = -Math.PI / 2;
     glowRing.position.y = 0.055;
 
-    const wVisual = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
+    const wVisual = createWeaponMesh(
+      weapon.id,
+      weapon.color || rInfo.hex,
+      weapon.type,
+      weapon.rarity,
+      wSkinId
+    );
     wVisual.position.set(0, 0.72, 0);
     wVisual.rotation.x = -0.35;
     wVisual.scale.setScalar(1.12);
+
+    let skinAura = null;
+    if (wSkinId) {
+      skinAura = createWeaponPickupSkinAura(wSkinId, { isPedestal: false });
+      if (skinAura) holder.add(skinAura);
+    }
 
     holder.add(glowRing, wVisual);
     this.group.add(holder);
@@ -1772,6 +1810,8 @@ export class DungeonRoom {
       mesh: holder,
       wVisual,
       glowRing,
+      skinAura,
+      weaponSkinId: wSkinId,
       phase: Math.random() * Math.PI * 2,
     };
     this.groundWeapons.push(entry);
@@ -1828,6 +1868,7 @@ export class DungeonRoom {
         obj.material &&
         !Array.isArray(obj.material) &&
         !obj.userData.isOutline &&
+        !obj.material.userData?.shared &&
         !isSharedResource(obj.material) &&
         !mats.has(obj.material)
       ) {
@@ -1889,6 +1930,9 @@ export class DungeonRoom {
       gw.wVisual.rotation.y += dt * 2.1;
       gw.wVisual.position.y = 0.72 + Math.sin(time * 3.4 + gw.phase) * 0.14;
       gw.glowRing.rotation.z -= dt * 1.3;
+      if (gw.skinAura) {
+        animateWeaponPickupSkinAura(gw.skinAura, dt, time, gw.phase);
+      }
     }
     for (const gp of this.groundPotions) {
       gp.mesh.userData.flask.rotation.y += dt * 2.2;
@@ -1907,6 +1951,9 @@ export class DungeonRoom {
         sp.mesh.userData.itemAnchor.rotation.y += dt * 1.9;
         sp.mesh.userData.itemAnchor.position.y = 1.48 + Math.sin(time * 3.1 + sp.phase) * 0.12;
         sp.mesh.userData.glow.rotation.z -= dt * 1.0;
+        if (sp.skinAura) {
+          animateWeaponPickupSkinAura(sp.skinAura, dt, time, sp.phase);
+        }
       }
     }
     if (this.blessingAltar && !this.blessingAltar.used) {

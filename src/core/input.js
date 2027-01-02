@@ -46,6 +46,8 @@ export class InputManager {
     this.fireHoldTime = 0;
     this.fireJustPressed = false;
     this.fireJustReleased = false;
+    this.fireReleasedWasManual = false;
+    this.fireReleasedHoldTime = 0;
     this.manualAimActive = false;
 
     // One-shot action flags consumed each tick
@@ -265,6 +267,8 @@ export class InputManager {
 
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0 && this.fireHeld) {
+        this.fireReleasedHoldTime = this.fireHoldTime;
+        this.fireReleasedWasManual = Boolean(this.manualAimActive || this.fireHoldTime >= 0.08);
         this.fireHeld = false;
         this.fireJustReleased = true;
         this.manualAimActive = false;
@@ -651,6 +655,8 @@ export class InputManager {
   consumeFrameFlags() {
     this.fireJustPressed = false;
     this.fireJustReleased = false;
+    this.fireReleasedWasManual = false;
+    this.fireReleasedHoldTime = 0;
     this.abilityPressed = false;
     this.abilityJustReleased = false;
     this.abilityReleasedHoldTime = 0;
@@ -681,6 +687,8 @@ export class InputManager {
     this.keys.clear();
     this.fireHeld = false;
     this.fireHoldTime = 0;
+    this.fireReleasedWasManual = false;
+    this.fireReleasedHoldTime = 0;
     this.abilityHeld = false;
     this.abilityHoldTime = 0;
     this.manualAimActive = false;

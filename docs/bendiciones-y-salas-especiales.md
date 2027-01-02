@@ -189,3 +189,10 @@ Todos los modelos siguen el estilo **low-poly cartoon facetado** con colores por
 - **`createManaStructureMesh()`**: pedestal octagonal de mármol e índigo, cúmulo central de 6 cristales amatista luminosos con 3 esquirlas orbitales flotantes, anillo rúnico violeta en el suelo y barra de vida flotante (`y = 3.65`).
 - **`createGoldStatueMesh()`**: estrado escalonado de mármol y bronce, ídolo dorado alado sosteniendo un orbe solar con corona radiante, halo dorado giratorio tras la cabeza, sello rúnico dorado en el suelo y barra de vida flotante (`y = 4.18`).
 
+---
+
+## 8. Cámara Secreta de Obsidiana y Ambrosía (`v2.0.0` — `src/world/ambrosiaCorridor.js`)
+
+Sala ceremonial secreta fuera del grafo estándar que se abre exclusivamente al derrotar al Jefe Final (`4-3`) de cualquiera de los **dos biomas Tier 4** (*El Crisol Fracturado* o *Islas de la Flor Celestial*) en **Difícil** (`0.5%`, escalando `+0.1%` por nivel de Tormento hasta **`1.0%` en Tormento V**; nunca en modo Normal). Consiste en un pasillo largo de obsidiana rodeado de vacío estelar que conduce a un altar central custodiado por llamas violetas: al acercarse y tomar el **Fragmento de Ambrosía (`✦`)**, se ejecuta una cinemática 3D de recolección y la gema se acredita permanentemente en la cuenta antes de regresar al Lobby. *(Nota: los Altares de Bendiciones con Inmunidad garantizada en `4-1` y `4-2` aplican de forma idéntica en ambos biomas Tier 4A y 4B).*
+
+

@@ -1,40 +1,55 @@
-# Dioses Jugables, Progresión y Ascensión Suprema
+# Dioses Jugables (11), Progresión, Mascotas y Aspectos 3D (`v2.0.0`)
 
-> **Fuentes en código**: `src/data/gods.js`, `src/entities/models.js`, `src/entities/player.js`, `src/core/storage.js`, `src/core/constants.js`
+> **Fuentes en código**: `src/data/gods.js`, `src/data/pets.js`, `src/data/skins.js`, `src/entities/models.js`, `src/entities/skinModels.js`, `src/entities/player.js`, `src/core/storage.js`, `src/core/constants.js`
 
 ---
 
-## 1. Sistema de progresión de un Dios
+## 1. Sistema de progresión y desbloqueo de los 11 Dioses
 
-Cada uno de los 8 dioses guarda su progreso individual en `localStorage` bajo el esquema `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`.
+Cada uno de los **11 dioses jugables** guarda su progreso individual en `SaveManager` (`localStorage` + Capacitor Preferences + Supabase) bajo `{ level: 1..5, weaponUpgraded: boolean, ascended: boolean }`, junto con su aspecto equipado (`equippedSkins[godId]`) y la fase visual seleccionada (`equippedSkinPhases[godId]: 'base' | 'ascended'`).
 
-### Costes en Esencia Divina (`UPGRADE_COSTS`)
+### Requisitos de desbloqueo (`GOD_UNLOCK_CONFIG`)
+
+| Dios | Rol | Coste (`◈`) | Requisito previo (Hazaña) | Compra directa (Tienda) |
+|---|---|---:|---|---|
+| **☀️ Aurelius** | *Heraldo del Alba* | **Gratis (`0 ◈`)** | Desbloqueado desde el inicio | — |
+| **🪨 Kronar** | *Vanguardia de Piedra* | `1,000 ◈` | Desbloqueo directo con Esencia | \$1.99 USD *(o Paquete Iniciado)* |
+| **🌙 Seleneira** | *Tiradora Astral* | `1,200 ◈` | Desbloqueo directo con Esencia | \$1.99 USD |
+| **🌿 Sylvana** | *Guardiana del Bosque* | `1,500 ◈` | Desbloqueo directo con Esencia | \$1.99 USD |
+| **🌪 Zephyrion** | *Cuchilla Veloz* | `1,800 ◈` | Derrotar 3 Jefes de bioma en total | \$2.49 USD |
+| **🔥 Vulkanox** | *Artillero de Brasas* | `2,200 ◈` | Eliminar 150 enemigos en total | \$2.49 USD |
+| **⚡ Aetherion** | *Señor del Trueno* | `2,600 ◈` | Completar 1 Incursión en modo Normal (`3-3`) | \$2.49 USD |
+| **⚙️ Hefaestion** | *Arquitecto de la Forja* | `3,000 ◈` | Descubrir 8 armas distintas en el Códice | \$2.99 USD |
+| **🌑 Nyxario** | *Tejedor de Sombras* | `3,500 ◈` | Completar 1 Incursión en modo Difícil (`3-3`) | \$2.99 USD |
+| **⚗️ Alchemion** | *Alquimista Rúnico* | `4,000 ◈` | Superar Tier 4A — *El Crisol Fracturado* (`4-3`) | \$2.99 USD |
+| **🌸 Petalia** *(Oculta en Jardín)* | *Arquera de los Pétalos* | `4,000 ◈` | Superar Tier 4B — *Islas de la Flor Celestial* (`4-3`) | \$2.99 USD |
+
+### Costes de Mejora en Esencia Divina (`UPGRADE_COSTS`)
 
 | Hito | Coste | Requisito previo | Lugar y Efecto principal |
 |---|---:|---|---|
-| Nivel 1 → **Nivel 2** | `80 ◈` | Ninguno | **Ficha del Dios en el Salón**: aumento de Vida, Escudo, Maná, Velocidad, Crítico y Habilidad. |
-| Nivel 2 → **Nivel 3** | `140 ◈` | Nivel 2 | **Ficha del Dios en el Salón**: aumento general de estadísticas y recarga más rápida. |
-| Nivel 3 → **Nivel 4** | `220 ◈` | Nivel 3 | **Ficha del Dios en el Salón**: **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
-| Nivel 4 → **Nivel 5** | `320 ◈` | Nivel 4 | **Ficha del Dios en el Salón**: estadísticas máximas base y habilita el aviso `"🔨 Visita al Forjador Supremo en el Salón"`. |
-| **Forja de Arma Nv. 5** | `360 ◈` | Nivel 5 | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de golpe en el yunque + rayo celestial del color del arma; evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias, mecánica adicional y coste equilibrado de **`2–4 ✦`**; las armas base Nv. 1–4 permanecen a `0 ✦`). |
-| **Ascensión Suprema** | `520 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de yunque + rayo dorado supremo; desbloquea la **Forma Divina** del dios (armadura/corona/halo giratorio en tiempo real, bonificaciones de estadísticas y disparos/habilidades dorados). |
+| Nivel 1 → **Nivel 2** | `500 ◈` | Ninguno | **Ficha del Dios en el Salón**: aumento de Vida, Escudo, Maná, Velocidad, Crítico y Habilidad. |
+| Nivel 2 → **Nivel 3** | `1,000 ◈` | Nivel 2 | **Ficha del Dios en el Salón**: aumento general de estadísticas y recarga más rápida. |
+| Nivel 3 → **Nivel 4** | `1,500 ◈` | Nivel 3 | **Ficha del Dios en el Salón**: **Mejora de Habilidad Divina** (mayor daño/radio/duración, menor enfriamiento y efecto extra). |
+| Nivel 4 → **Nivel 5** | `2,000 ◈` | Nivel 4 | **Ficha del Dios en el Salón**: estadísticas máximas base y habilita el aviso `"🔨 Visita al Forjador Supremo en el Salón"`. |
+| **Forja de Arma Nv. 5** | `4,000 ◈` | Nivel 5 | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de golpe en el yunque + rayo celestial; evoluciona el arma inicial (nuevo modelo 3D exclusivo, estadísticas legendarias, mecánica adicional y coste equilibrado de **`2–4 ✦`**; las armas base Nv. 1–4 permanecen a `0 ✦`). |
+| **Ascensión Suprema** | `4,500 ◈` | **Arma Nv. 5 forjada** (`weaponUpgraded === true`) | **Estación del Forjador Supremo (`🔨`)**: cinemática 3D de yunque + rayo dorado supremo; desbloquea la **Forma Divina** (armadura/corona/halo giratorio en tiempo real, bonificaciones de estadísticas, VFX mejorados y la fase **Ascendida** de sus Skins). |
 
-> **Regla estricta de desbloqueo y Forja Física**: Los niveles `1 → 5` se adquieren desde la ficha del Dios en **El Gran Salón del Panteón**. Una vez alcanzado Nivel 5, la ficha muestra el aviso obligatorio **`🔨 Visita al Forjador Supremo en el Salón`**: tanto la **Forja de Arma Nv. 5** como la **Ascensión Suprema** se realizan caminando hasta la **Estación de Forja** para presenciar la cinemática del yunque y el rayo celestial que reconstruye el modelo 3D en vivo (`player.rebuildForProgress`). La Ascensión Suprema exige tener el Arma Nv. 5 forjada (`canAscendGod` y `ascendGod` en `src/core/storage.js`). Si en combate te quedas sin maná usando un arma forjada Nv. 5, el dios ejecuta automáticamente un **golpe cuerpo a cuerpo de emergencia gratuito (`0 ✦`)**.
+> **Selector libre de fase Base / Ascendida (`v2.0.0`)**: al tener un Dios ascendido con una Skin equipada, el jugador puede elegir libremente en la pestaña **🎨 Aspectos** si desea jugar con su **Forma Base** o su **Forma Ascendida** en cualquier momento.
 
 ---
 
-## 2. Constitución visual 3D de los Dioses (`createGodModel`)
+## 2. Constitución visual 3D de los Dioses (`createGodModel` y `skinModels.js`)
 
 Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos oscuros uniformes (`#1b2633`) construida mediante `mergeParts` (`src/core/geometry.js`):
 
-- **Cabeza y visor**: cubo/prisma con visor frontal oscuro (`#18202c`) y dos ojos rectangulares color crema cálido (`#fff4cc`), rodeados por yelmos, coronas, capuchas o crestas propias de cada dios.
-- **Torso y extremidades**: cuerpo compacto blindado/túnica, brazos con pivote de arma (`weaponPivot`) donde se acopla dinámicamente `createWeaponMesh(weapon.id)`, y piernas independientes (`leftLeg`, `rightLeg`) animadas por `walkCycle`.
-- **Anillo de pies y aura**: sombra ovalada en el suelo, aro indicador de pies (`footRing`, dorado `#ffe07d` en Forma Suprema) y anillo de aura rúnica (`auraRing`) que brilla y gira cuando la Habilidad Divina está lista.
-- **Forma Suprema (`ascended = true`)**: reconstruye el modelo con armadura/ornamentos dorados exclusivos y añade un **`ascendedHalo`** (aro/corona dorsal facetada y contorneada) que gira continuamente tanto en el Santuario del Olimpo como en partida.
+- **Cabeza y visor**: prisma estilizado con visor frontal oscuro (`#18202c`) y ojos cálidos (`#fff4cc`), rodeados por yelmos, coronas, capuchas o crestas propias de cada dios.
+- **Torso y extremidades**: cuerpo compacto blindado/túnica, pivote de arma (`weaponPivot`) donde se acopla `createWeaponMesh(weapon.id, ..., weaponSkinId)` y piernas independientes (`leftLeg`, `rightLeg`).
+- **Forma Suprema (`ascended = true`)**: añade armadura dorada y **`ascendedHalo`** dorsal giratorio; en las **7 Skins Esculpidas (`src/entities/skinModels.js`)**, cada aspecto cuenta con geometría esculpida propia (capas con física de ondeo, alas de fuego/cristal, aureolas, coronas y armas rediseñadas con VFX/SFX dedicados).
 
 ---
 
-## 3. Definición detallada de los 8 Dioses
+## 3. Definición detallada de los 11 Dioses
 
 ### 1) KRONAR — *Vanguardia de Piedra* (`kronar`)
 - **Identidad visual**: armadura ámbar/ocre (`#eb9c3f`), acero pizarra (`#384657`) y detalles dorados (`#f7d778`), cresta espartana. En **Forma Suprema**, armadura sísmica dorada con púas en hombreras/cresta y halo tectónico dorado.
@@ -57,9 +72,10 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 ---
 
 ### 2) SELENEIRA — *Tiradora Astral* (`seleneira`)
-- **Identidad visual**: capucha y túnica lavanda-amatista (`#b185f2`), acentos cian-aguamarina (`#6ae8cf`) y diadema lunar. En **Forma Suprema**, diadema imperial con cristales aguamarina y halo lunar dorado-cristalino.
+- **Identidad visual**: capucha y túnica lavanda-amatista (`#b185f2`), acentos cian-aguamarina (`#6ae8cf`) y diadema lunar. En **Forma Suprema**, diadema imperial con cristales aguamarina y halo lunar dorado-cristalino. *(Skin T1: **Sacerdotisa de la Luna Negra**).*
 - **Arma inicial**: *Arco de Luz Astral* (`0 ✦`, `2.05/s`; flecha rápida de largo alcance; en **Nv. 5 (`2 ✦`, `1.85/s`)** perfora hasta 2 enemigos y dispara 2 esquirlas estelares laterales).
-- **Habilidad Divina — Haz Astral Perforante** (`40 ✦`): rayo luminoso instantáneo que atraviesa todos los enemigos hasta chocar con muro.
+- **Habilidad Divina — Haz Astral Perforante** (**`25 ✦` en `v2.0.0`**): rayo luminoso instantáneo que atraviesa todos los enemigos hasta chocar con muro.
+  - **Apuntado Híbrido (*Hold-to-Aim* en `v2.0.0`)**: un **toque rápido** (`Espacio`, `Clic Der.`, `⚡` en móvil o `LT`/`Y` en mando) dispara automáticamente hacia el enemigo más cercano; **mantener pulsado o arrastrar** proyecta en el suelo el corredor exacto del haz (con su ancho real y color de skin) para apuntar libremente en 360° y disparar al soltar.
   - *Nv. 4*: haz más ancho (`1.75m`), `+35%` daño, crítico garantizado al primer objetivo y `5.8s` de recarga.
   - *Ascendida*: **Haz Astral triple** (banda violeta, haz dorado central y núcleo cian incandescente) + onda dorada de origen y chispas en el trayecto; flechas y esquirlas con aro dorado giratorio.
 - **Pasiva — Ojo Estelar**: sus proyectiles ganan hasta `+45%` de daño según distancia recorrida y revela enemigos ocultos en arbustos o sin línea de visión directa mediante un anillo detector.
@@ -203,3 +219,59 @@ Todos los dioses comparten una silueta *chibi* low-poly facetada con contornos o
 | Nv. 4 | 6 | 6 | 220 | 7.8 m/s | +13% | 2 | 6.0 s | ×1.32 | **+35%** | 6.5 s |
 | Nv. 5 | 7 | 6 | 240 | 8.0 m/s | +15% | 2 | 6.2 s | ×1.42 | **+35%** | 6.2 s |
 | **Nv. 5 Suprema** | **8** | **8** | **290** | **8.4 m/s** | **+22%** | **2 Supremas** | **6.2 s** | **×1.70** | **+35% + Cadena** | **5.6 s** |
+
+---
+
+### 9) AURELIUS — *Heraldo del Alba* (`aurelius`) · ☀️ *Dios Inicial Gratuito*
+- **Identidad visual**: campeón solar olímpico en armadura de marfil y oro radiante con cresta solar y **Espada-Bláster del Alba**. Protagonista de la **Temporada I: *Eclipse del Olimpo*** con **3 Skins 3D** (*Heraldo del Crepúsculo*, *Soberano de Porcelana y Rubí* y *Emperador del Eclipse Imperial*).
+- **Arma inicial**: *Espada-Bláster del Alba* (`0 ✦`, `21` dmg; en **Nv. 5 (`3 ✦`)** *Hoja Solar +★*, `25` dmg).
+- **Habilidad Divina — Furia Dual** (`30 ✦`): invoca una **segunda arma en su mano izquierda** durante `4.5–6.2 s` (más en Ascendido) para disparar en paralelo desde ambas manos con gran cadencia y espectáculo visual acorde a su skin equipada.
+- **Estadísticas**: Nv. 1 (`6 ♥ / 5 🛡 / 160 ✦ / 7.4 m/s / +6% Crít / 8.5s CD`) → Nv. 5 (`8 ♥ / 7 🛡 / 230 ✦ / 8.0 m/s / +15% Crít / 6.3s CD`) + Ascensión Suprema.
+
+---
+
+### 10) HEFAESTION — *Arquitecto de la Forja* (`hefaestion`) · ⚙️ *Desbloqueable (8 armas en Códice + `3,000 ◈`)*
+- **Identidad visual**: ingeniero olímpico de bronce, latón y visor de forja; despliega autómatas mecánicos de combate.
+- **Arma inicial**: *Llave de Engranajes* (`0 ✦`, `14` dmg; en **Nv. 5 (`3 ✦`)** *Forjadora Automática +★*, `17` dmg).
+- **Habilidad Divina — Torreta Celestial** (`35 ✦`): despliega una **Torreta Celestial autónoma** (`5–9 ♥` de vida, tarjeteable por enemigos como señuelo táctico) que dispara ráfagas automáticas (`18–32` dmg) y, a partir de **Nv. 4–5**, lanza además **cohetes perforantes explosivos (`48` dmg)**.
+- **Estadísticas**: Nv. 1 (`5 ♥ / 5 🛡 / 170 ✦ / 7.2 m/s / 9.0s CD`) → Nv. 5 (`7 ♥ / 7 🛡 / 240 ✦ / 7.9 m/s / 6.8s CD`) + Ascensión Suprema.
+
+---
+
+### 11) PETALIA — *Arquera de los Pétalos* (`petalia`) · 🌸 *Dios Secreto Tier 4B (Oculta en el Jardín de Mascotas)*
+- **Requisito de desbloqueo**: superar el Bioma Secreto **Tier 4B — *Islas de la Flor Celestial*** (`4-3`, derrotando al *Caballero de la Flor Marchita*) + `4,000 ◈` (o acceso directo en Tienda). Su estatua/puesto descansa en el **🌿 Jardín de Mascotas**.
+- **Identidad visual**: arquera floral de vestido magenta-marfil, corona de pétalos dorados y alas cristalinas de hada. *(Skin T1: **Hada Estelar del Eclipse**).*
+- **Arma inicial**: *Arco de Pétalos* (`type: 'bow'`, `0 ✦`, `20` dmg base escalado por carga; en **Nv. 5 (`3 ✦`)** *Arco Flor Celestial +★*, `28` dmg base con perforación).
+- **Habilidad Divina — Flecha de Floración** (`34 ✦`, con **apuntado mantenido *Hold-to-Aim***): dispara una saeta floral guiada (`54–94` dmg) que al impactar libera `2–3` **pétalos perseguidores (`30–56` dmg)** y siembra un **jardín luminoso en el suelo (`2.6–3.5 m`, `4.0–5.6 s`)** que daña y ralentiza continuamente a los enemigos.
+- **Estadísticas**: Nv. 1 (`5 ♥ / 5 🛡 / 175 ✦ / 7.5 m/s / 8.2s CD`) → Nv. 5 (`7 ♥ / 7 🛡 / 245 ✦ / 8.3 m/s / 6.0s CD`) + Ascensión Suprema.
+
+---
+
+## 4. Las 5 Mascotas Míticas Compañeras (`src/data/pets.js`)
+
+Ubicadas en el **🌿 Jardín de Mascotas** (Ala Oeste del Gran Salón). Cada mascota se despierta con `1,000 ◈`, sube de `Nv. 1 → 5` (`120 / 220 / 360 / 520 ◈`), posee vida táctica (`3–6 ♥`), adopta su **forma única de descanso** al caer hasta la siguiente sala y desbloquea su **Habilidad de Descanso (`600 ◈`)** en el **🌳 Árbol Sagrado** al alcanzar **Nv. 5**:
+
+| Mascota | Rol y Ataque | Forma de Descanso | Habilidad del Árbol (Nv. 5) | Requisito especial |
+|---|---|---|---|---|
+| **🔥 Pirofénix** | Bomba de brasas en área (🔥 Quemadura) | 🥚 Huevo de Brasas | *Eclosión Fénix* | Ninguno (`1,000 ◈`) |
+| **🦉 Aureobúho** | Recolección magnética + descarga arcana | 🪶 Nido de Plumas Rúnicas | *Lluvia de Sabiduría* | Ninguno (`1,000 ◈`) |
+| **🐢 Quelonio** | Bloqueo periódico de proyectiles + ola helada | 🛡️ Caparazón Sellado | *Égida Glacial* | Ninguno (`1,000 ◈`) |
+| **🐺 Cerberito** | Mordida triple sombría con empuje | 💤 Siesta Tricéfala | *Aullido del Inframundo* | Ninguno (`1,000 ◈`) |
+| **🪲 Bichito** *(Nuevo)* | *Salto de Polen* (daño, ralentización, ☠️ Veneno Nv.4+ y regeneración de Escudo/Maná) | 💎 Capullo Prismático | *Floración Iridiscente* (`4.8m` onda + `+1 ♥` y `+2 🛡`) | Requiere despertar a **🌸 Petalia** (`1,000 ◈`) |
+
+---
+
+## 5. Catálogo de Aspectos Divinos 3D — Temporada I: *Eclipse del Olimpo* (`src/data/skins.js`)
+
+Todos los aspectos esculpidos incluyen **Forma Base + Forma Ascendida** seleccionables libremente, **Aspecto de Arma 3D** (equipable en el Códice y visible con aura en el suelo/pedestales), **VFX de habilidades y disparos propios** y **SFX dedicados**:
+
+| Skin ID | Dios | Nombre | Fuente / Coste | Aspecto de Arma incluido |
+|---|---|---|---|---|
+| `aurelius_eclipse_solar` | **Aurelius** | **Heraldo del Crepúsculo** | 👑 Pase del Olimpo · **Niv. 1** | *Espada-Bláster Crepuscular* |
+| `aurelius_eclipse_astral` | **Aurelius** | **Soberano de Porcelana y Rubí** | 👑 Pase del Olimpo · **Niv. 30 (Prestigio)** | *Espada-Bláster Corona Carmesí* |
+| `aurelius_eclipse_imperial` | **Aurelius** | **Emperador del Eclipse Imperial** | 🛒 Tienda Épica (`140 ✦` / `\$2.99`) | *Espada-Bláster Eclipse Imperial* |
+| `seleneira_eclipse` | **Seleneira** | **Sacerdotisa de la Luna Negra** | 🛒 Tienda T1 (`200 ✦` / `\$4.99`) | *Arco de la Luna Negra* |
+| `nyxario_eclipse` | **Nyxario** | **Asesino de la Corona Umbría** | 🛒 Tienda T1 (`200 ✦` / `\$4.99`) | *Dagas / Grimorio Corona Umbría* *(clones heredan skin)* |
+| `vulkanox_eclipse` | **Vulkanox** | **Titán de la Corona Solar** | 🛒 Tienda T1 (`200 ✦` / `\$4.99`) | *Cañón de la Corona Solar* |
+| `petalia_eclipse` | **Petalia** | **Hada Estelar del Eclipse** | 🛒 Tienda T1 (`200 ✦` / `\$4.99`) | *Arco Estelar del Eclipse* |
+

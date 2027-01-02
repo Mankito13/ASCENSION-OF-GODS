@@ -12,7 +12,11 @@ import { RARITY_INFO, LOBBY_MERCHANT_PRICES } from '../core/constants.js';
 import { PRIM, mergeParts } from '../core/geometry.js';
 import { clamp, dist2D, damp } from '../core/math.js';
 import { getRuneRingTexture } from '../core/textures.js';
-import { animateGodHaloAndExtras } from '../entities/skinModels.js';
+import {
+  animateGodHaloAndExtras,
+  createWeaponPickupSkinAura,
+  animateWeaponPickupSkinAura,
+} from '../entities/skinModels.js';
 import {
   createGodModel,
   createWeaponMesh,
@@ -644,6 +648,7 @@ export class PantheonLobby {
     this.destructibleStructure = null;
     this.isBossRoom = false;
     this.groundWeapons = [];
+    this.weaponSkinResolver = null;
     this.spawnChest = () => {};
     this.trapManager = {
       traps: [],
@@ -2063,6 +2068,10 @@ export class PantheonLobby {
     }
   }
 
+  setWeaponSkinResolver(fn) {
+    this.weaponSkinResolver = typeof fn === 'function' ? fn : null;
+  }
+
   /**
    * Refreshes the Merchant's 2 random rotating Essence weapons inside the Shooting Gallery.
    * Called each time the player enters the Pantheon Lobby!
@@ -2088,18 +2097,31 @@ export class PantheonLobby {
       if (!anchorEntry || !weapon) return;
       const rInfo = locRarity(weapon.rarity || 'common');
       const cost = LOBBY_MERCHANT_PRICES[weapon.rarity] ?? LOBBY_MERCHANT_PRICES.common;
+      const wSkinId =
+        save?.getEquippedWeaponSkinId?.(weapon.id) ||
+        (this.weaponSkinResolver ? this.weaponSkinResolver(weapon.id) : null) ||
+        null;
 
       const pedestal = createMerchantWeaponPedestalMesh(rInfo.color);
       anchorEntry.anchor.add(pedestal);
 
-      const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
+      const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity, wSkinId);
       wMesh.position.y = 1.42;
       wMesh.rotation.x = -0.22;
       wMesh.scale.setScalar(1.08);
       anchorEntry.anchor.add(wMesh);
 
+      let skinAura = null;
+      if (wSkinId) {
+        skinAura = createWeaponPickupSkinAura(wSkinId, { isPedestal: true });
+        if (skinAura) {
+          skinAura.position.y = 1.42;
+          anchorEntry.anchor.add(skinAura);
+        }
+      }
+
       const sign = createLobbySignSprite(`◈ ${cost} · ${rInfo.label}`, rInfo.color, 'olympian', this.uiTheme);
-      sign.position.set(0, 2.45, 0);
+      sign.position.set(0, skinAura ? 2.86 : 2.45, 0);
       sign.scale.set(2.95, 0.54, 1);
       anchorEntry.anchor.add(sign);
 
@@ -2110,6 +2132,8 @@ export class PantheonLobby {
         anchor: anchorEntry.anchor,
         pedestal,
         wMesh,
+        skinAura,
+        weaponSkinId: wSkinId,
         sign,
         weapon,
         cost,
@@ -2128,6 +2152,11 @@ export class PantheonLobby {
       ware.anchor.remove(ware.wMesh);
       this._disposeGroup(ware.wMesh);
       ware.wMesh = null;
+    }
+    if (ware.skinAura) {
+      ware.anchor.remove(ware.skinAura);
+      this._disposeGroup(ware.skinAura);
+      ware.skinAura = null;
     }
     if (ware.sign) {
       ware.anchor.remove(ware.sign);
@@ -2590,13 +2619,14 @@ export class PantheonLobby {
     const rInfo = RARITY_INFO[weapon.rarity] || RARITY_INFO.common;
     const g = new THREE.Group();
     g.position.set(x, 0.04, z);
+    const wSkinId = this.weaponSkinResolver ? this.weaponSkinResolver(weapon.id) : null;
 
     const ring = new THREE.Mesh(
       new THREE.PlaneGeometry(2.15, 2.15),
       new THREE.MeshBasicMaterial({
         map: getRuneRingTexture(rInfo.color),
         transparent: true,
-        opacity: 0.9,
+        opacity: wSkinId ? 0.34 : 0.9,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
@@ -2605,16 +2635,107 @@ export class PantheonLobby {
     ring.position.y = 0.04;
     g.add(ring);
 
-    const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity);
+    const wMesh = createWeaponMesh(weapon.id, weapon.color || rInfo.hex, weapon.type, weapon.rarity, wSkinId);
     wMesh.position.y = 0.85;
     wMesh.rotation.x = -0.35;
     wMesh.scale.setScalar(1.15);
     g.add(wMesh);
 
+    let skinAura = null;
+    if (wSkinId) {
+      skinAura = createWeaponPickupSkinAura(wSkinId, { isPedestal: false });
+      if (skinAura) g.add(skinAura);
+    }
+
     this.group.add(g);
-    const rec = { weapon: { ...weapon }, x, z, mesh: g, wMesh, ring, phase: Math.random() * 6.28 };
+    const rec = {
+      weapon: { ...weapon },
+      x,
+      z,
+      mesh: g,
+      wMesh,
+      ring,
+      skinAura,
+      weaponSkinId: wSkinId,
+      phase: Math.random() * 6.28,
+    };
     this.groundWeapons.push(rec);
     return rec;
+  }
+
+  refreshGroundWeaponVisuals() {
+    // Re-sync Lobby ground weapons if player changed an equipped Weapon Skin in the Codex or Stele!
+    for (const gw of this.groundWeapons) {
+      if (!gw?.weapon || !gw.mesh) continue;
+      const nextSkinId = this.weaponSkinResolver ? this.weaponSkinResolver(gw.weapon.id) : null;
+      if (nextSkinId === (gw.weaponSkinId || null)) continue;
+      const rInfo = RARITY_INFO[gw.weapon.rarity] || RARITY_INFO.common;
+      if (gw.wMesh) {
+        gw.mesh.remove(gw.wMesh);
+        this._disposeGroup(gw.wMesh);
+      }
+      if (gw.skinAura) {
+        gw.mesh.remove(gw.skinAura);
+        this._disposeGroup(gw.skinAura);
+        gw.skinAura = null;
+      }
+      const wMesh = createWeaponMesh(
+        gw.weapon.id,
+        gw.weapon.color || rInfo.hex,
+        gw.weapon.type,
+        gw.weapon.rarity,
+        nextSkinId
+      );
+      wMesh.position.y = 0.85;
+      wMesh.rotation.x = -0.35;
+      wMesh.scale.setScalar(1.15);
+      gw.mesh.add(wMesh);
+      gw.wMesh = wMesh;
+      if (nextSkinId) {
+        gw.skinAura = createWeaponPickupSkinAura(nextSkinId, { isPedestal: false });
+        if (gw.skinAura) gw.mesh.add(gw.skinAura);
+      }
+      if (gw.ring?.material) gw.ring.material.opacity = nextSkinId ? 0.34 : 0.9;
+      gw.weaponSkinId = nextSkinId;
+    }
+
+    // Re-sync unsold Merchant pedestal weapons in Shooting Gallery as well
+    for (const ware of this.merchantWares || []) {
+      if (!ware || ware.sold || !ware.weapon || !ware.anchor) continue;
+      const nextSkinId = this.weaponSkinResolver ? this.weaponSkinResolver(ware.weapon.id) : null;
+      if (nextSkinId === (ware.weaponSkinId || null)) continue;
+      const rInfo = locRarity(ware.weapon.rarity || 'common');
+      if (ware.wMesh) {
+        ware.anchor.remove(ware.wMesh);
+        this._disposeGroup(ware.wMesh);
+      }
+      if (ware.skinAura) {
+        ware.anchor.remove(ware.skinAura);
+        this._disposeGroup(ware.skinAura);
+        ware.skinAura = null;
+      }
+      const wMesh = createWeaponMesh(
+        ware.weapon.id,
+        ware.weapon.color || rInfo.hex,
+        ware.weapon.type,
+        ware.weapon.rarity,
+        nextSkinId
+      );
+      wMesh.position.y = 1.42;
+      wMesh.rotation.x = -0.22;
+      wMesh.scale.setScalar(1.08);
+      ware.anchor.add(wMesh);
+      ware.wMesh = wMesh;
+      if (nextSkinId) {
+        ware.skinAura = createWeaponPickupSkinAura(nextSkinId, { isPedestal: true });
+        if (ware.skinAura) {
+          ware.skinAura.position.y = 1.42;
+          ware.anchor.add(ware.skinAura);
+        }
+      }
+      if (ware.sign) ware.sign.position.y = ware.skinAura ? 2.86 : 2.45;
+      ware.weaponSkinId = nextSkinId;
+    }
   }
 
   removeGroundWeapon(gw) {
@@ -3224,6 +3345,9 @@ export class PantheonLobby {
         ware.wMesh.rotation.y = t * 1.65 + ware.phase;
         ware.wMesh.position.y = 1.42 + Math.sin(t * 2.9 + ware.phase) * 0.10;
       }
+      if (!ware.sold && ware.skinAura) {
+        animateWeaponPickupSkinAura(ware.skinAura, dt, t, ware.phase);
+      }
     }
 
     // 6) Animate all visible God NPCs & Statues in their Pantheon spots
@@ -3349,6 +3473,9 @@ export class PantheonLobby {
       gw.wMesh.rotation.y = t * 1.8 + gw.phase;
       gw.wMesh.position.y = 0.86 + Math.sin(t * 3.2 + gw.phase) * 0.12;
       gw.ring.rotation.z = -t * 0.9;
+      if (gw.skinAura) {
+        animateWeaponPickupSkinAura(gw.skinAura, dt, t, gw.phase);
+      }
     }
 
     // 8) Update Training Golem (only while Shooting Gallery island is visible!)

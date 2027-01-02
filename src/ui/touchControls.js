@@ -507,8 +507,10 @@ export class TouchControls {
     const ta = this.input.touchAim;
     const activeWeapon = this.game.player?.getActiveWeapon?.();
     const isPrecision = isPrecisionReleaseWeapon(activeWeapon);
+    const isBow = activeWeapon?.type === 'bow';
+    const dragDeadzone = isBow ? 0.14 : DRAG_DEADZONE;
 
-    if (mag >= DRAG_DEADZONE) {
+    if (mag >= dragDeadzone) {
       ta.isManualDrag = true;
       ta.canceled = false;
       ta.x = Math.cos(ang) * mag;
@@ -518,6 +520,10 @@ export class TouchControls {
       // Returning thumb back into center after dragging a precision weapon cancels cleanly!
       ta.mag = mag;
       ta.canceled = isPrecision && ta.heldTime >= CANCEL_HOLD_TIME && mag < CANCEL_CENTER_MAG;
+      if (!ta.canceled && dist > 3.5) {
+        ta.x = Math.cos(ang) * Math.max(mag, dragDeadzone);
+        ta.z = Math.sin(ang) * Math.max(mag, dragDeadzone);
+      }
     }
 
     if (this.aimBase) {

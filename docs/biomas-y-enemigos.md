@@ -1,4 +1,4 @@
-# Biomas, Generación de Mazmorras, Enemigos y Jefes
+# Biomas (11), Generación de Mazmorras, 88 Enemigos y 16 Jefes (`v2.0.0`)
 
 > **Fuentes en código**: `src/world/biomes.js`, `src/world/floorMap.js`, `src/world/dungeon.js`, `src/data/enemies.js`, `src/entities/enemiesAI.js`, `src/entities/bossAI.js`
 
@@ -6,23 +6,20 @@
 
 ## 1. Estructura de una Incursión y Rutas Dinámicas (`rollRunBiomes`)
 
-Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`), más un **Bioma Secreto Tier 4** opcional de **3 niveles adicionales (`4-1` a `4-3`)** tras vencer `3-3`. El juego cuenta con **10 biomas completos** (9 biomas alternos en los Pisos 1–3 + 1 Bioma Secreto Tier 4):
+Una incursión de campaña recorre **3 Estratos estándar (Pisos 1, 2 y 3)**, cada uno dividido en **3 niveles** (`LEVELS_PER_BIOME = 3`, total **9 niveles**: `1-1` a `3-3`), más un **Bioma Secreto Tier 4** opcional de **3 niveles adicionales (`4-1` a `4-3`)** tras vencer `3-3`. El juego cuenta con **11 biomas completos** (9 biomas alternos en los Pisos 1–3 + **2 Biomas Secretos Tier 4 sorteados aleatoriamente `50%/50%`**):
 
 | Estrato / Piso | Bioma Opción A | Bioma Opción B *(Alterno)* | Bioma Opción C *(Alterno)* |
 |---|---|---|---|
 | **Piso 1 (`1-1` a `1-3`)** | **Ruinas del Olimpo Solar** (`olympus`) | **Cumbres Glaciares de Bóreas** (`boreas_peaks`) | **🏜️ Dunas y Pirámides de Anubis** (`anubis_dunes`) |
 | **Piso 2 (`2-1` a `2-3`)** | **Bosque de Esporas Élficas** (`sporewood`) | **Necrópolis de las Almas** (`soul_necropolis`) | **🔱 Abismo de Atlántida** (`atlantis_depths`) |
 | **Piso 3 (`3-1` a `3-3`)** | **Forja de Obsidiana Abisal** (`obsidian_forge`) | **Nexo Cibernético** (`cyber_nexus`) | **⛩️ Santuario de la Luna Carmesí** (`crimson_shrine`, *2 jefes aleatorios*) |
-| **Piso 4 Secreto — Tier 4 (`4-1` a `4-3`)** | **⚗️ El Crisol Fracturado** (`unstable_crucible`) — *Desbloqueado tras completar Campaña en Normal y Difícil* | *(Bioma único secreto inspirado en las 4 Runas Inestables)* | — |
+| **Piso 4 Secreto — Tier 4 (`4-1` a `4-3`)** | **⚗️ El Crisol Fracturado** (`unstable_crucible` · `50%`) | **🌸 Islas de la Flor Celestial** (`celestial_bloom` · `50%`) | *(Desbloqueados tras completar Campaña en Normal y Difícil; ambos pueden abrir la Cámara de Ambrosía en Difícil/Tormento)* |
 
-- **Rutas cambiantes por incursión (`3 × 3 × 3 = 27` combinaciones)**: al comenzar cada nueva run (`GameEngine.startNewRun()`), `rollRunBiomes()` sortea al azar 1 de los 3 biomas para el Piso 1, 1 de los 3 para el Piso 2 y 1 de los 3 para el Piso 3. El portal de fin de estrato muestra el nombre del siguiente bioma sorteado (p. ej. `Portal a Atlántida (2-1)` o `Portal a Santuario Carmesí (3-1)`).
-- **Primer Bioma con Doble Jefe Final Aleatorio (`crimson_shrine`, `50% / 50%`)**: al entrar en la Arena de Jefe de **Santuario de la Luna Carmesí** (`3-3` en Campaña o piso de jefe de Piso 3 en Torre Infinita), `getBossDefinitionForBiome()` sortea aleatoriamente `50% / 50%` entre **🦁 KOMAINU-JADE, León Guardián** (`boss_jade_lion`) y **🐉 RYŪJIN-KAZE, Dragón Imperial** (`boss_imperial_dragon`).
-- **Doble Portal tras vencer `3-3` (Bioma Tier 4 desbloqueado)**: una vez superada la campaña completa tanto en **Normal** (`normalCleared`) como en **Difícil** (`hardCleared`), derrotar al Titán de `3-3` en cualquier run de Campaña abre **dos portales simultáneos**:
-  1. **✨ Portal de Ascensión (`victory_portal`, izquierda)**: concluye la partida con Victoria Normal/Difícil.
-  2. **⚗️ Grieta del Crisol (`tier4_portal`, derecha)**: recupera `+2 ♥`, escudo completo y `+50%` maná, y te transporta al **Bioma Secreto Tier 4 (`4-1` → `4-2` → `4-3`)**. **Regla de alto riesgo**: morir dentro de Tier 4 cuenta como **Derrota** (conservas la Esencia acumulada, pero sin Bono de Victoria); derrotar al Jefe Final `4-3` otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea permanentemente a ALCHEMION**.
-- **Rotación ampliada en la Torre Infinita (`9` → `12` pisos por ciclo)**: antes de desbloquear Tier 4, cada ciclo de Torre recorre 9 pisos (`3 estratos × 3`, sorteando entre los **9 biomas estándar**, incluidos *Dunas de Anubis*, *Abismo de Atlántida* y *Santuario de la Luna Carmesí* con su doble jefe aleatorio). Al desbloquear **El Crisol Fracturado**, el bioma Tier 4 entra en la rotación y cada ciclo pasa a **12 pisos (`4 estratos × 3`)**, ubicando *El Crisol Fracturado* en los **Pisos `10–12`**, `22–24`, etc. (con re-sorteo de los 3 primeros estratos al iniciar cada nuevo ciclo).
-- **Niveles `X-1` y `X-2` (Exploración + Portal / Minijefe en Tier 4)**: grafo aleatorio de **8 a 10 salas** conectadas. En los Pisos 1–3 el objetivo es llegar a la **Sala del Portal**; en el **Bioma Tier 4 (`4-1`, `4-2`, `4-3`)**, **todos los pisos culminan en una Arena de Jefe** (2 Minijefes totalmente distintos en `4-1` y `4-2` + Jefe Final en `4-3`) y garantizan Sala del Tesoro con Fuente Sagrada y **Altar de Bendiciones** tras vencer cada Minijefe.
-- **Nivel `X-3` (Exploración + Jefe Titán)**: grafo aleatorio de **7 a 9 salas** que culmina en la **Arena del Jefe** (`21×15` casillas) con el **Jefe Titán exclusivo del bioma activo** (o uno de los 2 jefes aleatorios en *Santuario de la Luna Carmesí*). La sala del tesoro de este piso incluye además una **Fuente Sagrada** (`+2 ♥`, escudo al máximo y `+80 ✦`), y derrotar al jefe invoca siempre un Cofre de Jefe y — en `1-3`, `2-3`, `4-1` y `4-2` — un **Altar de Bendiciones (Rara+ / Épica+)**.
+- **Rutas cambiantes por incursión (`3 × 3 × 3 = 27` combinaciones + 2 reinos Tier 4)**: al comenzar cada nueva run (`GameEngine.startNewRun()`), `rollRunBiomes()` sortea al azar 1 de los 3 biomas para el Piso 1, 1 de los 3 para el Piso 2 y 1 de los 3 para el Piso 3.
+- **Doble Jefe Final Aleatorio en Japón (`crimson_shrine`, `50% / 50%`)**: sortea entre **🦁 KOMAINU-JADE** y **🐉 RYŪJIN-KAZE**.
+- **Doble Portal tras vencer `3-3` y Sorteo Aleatorio de Tier 4 (`v2.0.0`)**: una vez superada la campaña tanto en **Normal** como en **Difícil**, derrotar al Titán de `3-3` abre el **✨ Portal de Ascensión** (victoria segura) y el **Portal Tier 4** (que sortea **`50%/50%`** entre **El Crisol Fracturado** → desbloquea hazaña de **Alchemion**, e **Islas de la Flor Celestial** → desbloquea hazaña de **Petalia**). Al completar `4-3` en **Difícil** o **Tormento I–V** aplica además la probabilidad (`0.5%` → `1.0%`) de abrir la **Cámara Secreta de Ambrosía (`+1 ✦`)**.
+- **Rotación en Torre Infinita (`9` → `12` pisos por ciclo)**: con Tier 4 desbloqueado, los Pisos `10–12`, `22–24`, etc. sortean aleatoriamente entre **El Crisol Fracturado** e **Islas de la Flor Celestial**.
+- **Niveles `X-1`, `X-2` y `X-3`**: en Pisos 1–3, `X-1`/`X-2` culminan en Sala del Portal y `X-3` en Jefe Titán; en Tier 4 (`4-1`, `4-2`, `4-3`), los tres niveles culminan en Arena de Minijefe/Jefe con Altares de Bendiciones con Inmunidad garantizada tras `4-1` y `4-2`.
 
 ---
 
@@ -284,7 +281,29 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 
 - **Minijefe `4-1` — 🔥❄️ IGNIS-GLACIES, Gemelo Termo-Rúnico** (`miniboss_ignis_glacies`, `1560 HP` base, 2 fases `≤50%`): coloso escindido mitad magma volcánico y mitad cristal glaciar con 4 esquirlas alternas orbitantes. Patrones: `thermo_rune_toss` *(planta Runas Inestables vivas de 🔥 y ❄️ + abanicos alternos)*, `cryo_nova_ring` *(estrellas de escarcha `+1 ❄️`)*, `magma_hail_barrage` *(bombas parabólicas alternas de magma y granizo `+2 ❄️`)* y `thermo_dash` *(embestida con telegraph que dispara Fuego a la izquierda y Hielo a la derecha)*. Al caer otorga Cofre de Jefe + **Altar del Crisol (Rara+ · 1 inmunidad elemental garantizada)** y abre el portal a `4-2` *(nunca aparece al entrar a `4-1`)*.
 - **Minijefe `4-2` — ☠️⚡ VENO-VOLT, Quimera Tormentosa** (`miniboss_veno_volt`, `1760 HP` base, 2 fases `≤50%`): quimera bio-eléctrica con cubas tóxicas y bobinas Tesla gemelas. Patrones: `toxic_storm_field` *(invoca simultáneamente una Nube Venenosa `3.4m` y una Tormenta Eléctrica `4.2m`)*, `venom_volt_spiral` *(doble espiral contrarrotatoria de ☠️ Veneno y ⚡ Trueno)*, `rune_cage_toss` *(planta Runas Inestables vivas de ☠️ y ⚡ rodeando al jugador)* y `summon_prismatic` *(invoca 2 Portarrunas Prismáticos + anillo de 12 rayos)*. Al caer otorga Cofre de Jefe + **Altar del Crisol (Épica+ · 1 inmunidad elemental garantizada)** y abre el portal a `4-3`.
-- **Jefe Final `4-3` — ⚗️👑 PRISMA-ALCHEMOS, Arquitecto del Crisol** (`boss_prisma_alchemos`, `2480 HP` base, **3 fases** `≤65%` / `≤30%`): archiconstructo dorado de la Piedra Filosofal custodiado por **4 monolitos elementales gigantes orbitantes (🔥❄️☠️⚡)**. Patrones: `crucible_rune_ring` *(planta 3–4 Runas Inestables vivas de los 4 elementos + fuego cruzado en cadena)*, `dual_transmutation` *(alterna espiral doble 🔥/❄️ y abanicos dirigidos ☠️/⚡)*, `philosopher_barrage` *(lluvia de 5–7 bombas parabólicas ciclando los 4 elementos)*, `prism_cataclysm` *(cataclismo de 3 oleadas: estrella de 12 pinchos ❄️ → charco 🔥 + nube ☠️ → tormenta ⚡ + anillo dorado de 14 orbes)* y `summon_crucible_guard` *(invoca guardia del Crisol + anillo prismático de 16 orbes)*. Derrotarlo otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea permanentemente a ALCHEMION**.
+- **Jefe Final `4-3` — ⚗️👑 PRISMA-ALCHEMOS, Arquitecto del Crisol** (`boss_prisma_alchemos`, `2480 HP` base, **3 fases** `≤65%` / `≤30%`): archiconstructo dorado de la Piedra Filosofal custodiado por **4 monolitos elementales gigantes orbitantes (🔥❄️☠️⚡)**. Derrotarlo otorga **👑 Victoria Suprema del Crisol**, **`+250 ◈`** de bono base y **desbloquea la hazaña de ALCHEMION**.
+
+---
+
+### Piso 4B Secreto (Tier 4B) — 🌸 Islas de la Flor Celestial (`celestial_bloom`, `tierIndex: 3`)
+- **Acceso**: sorteado aleatoriamente (`50% / 50%`) junto a *El Crisol Fracturado* al abrir el portal de Tier 4 tras `3-3` (y en Pisos `10–12` de la Torre Infinita).
+- **Paleta**: cielo rosado-amatista (`#3b2149`), losas pastel rosa-coral con incrustaciones doradas (`#f2a6c1` / `#f5c85b`), bordes de piedra violeta (`#8876b4`), abismo celestial magenta y vegetación esmeralda en flor.
+- **Trampas exclusivas**: *Pozo Fangoso Venenoso* (`poison_mud_pool`), *Torre de Descarga Dirigida* (`electric_discharge_tower`) y *Torre de Campo Eléctrico* (`electric_field_tower`).
+
+| Enemigo | Categoría | HP base | Velocidad | Comportamiento | Drops (`🪙` / `✦`) |
+|---|---|---:|---:|---|---:|
+| **Cristal Errante** | Arquero *(Floral)* | 96 | 4.20 | Proyectiles prismáticos precisos a distancia | `0–4` / `0–4` |
+| **Honguito Venenoso** | Thrower *(Floral)* | 92 | 3.70 | Lanza esporas parabólicas tóxicas (**☠️ Veneno**) | `0–4` / `0–4` |
+| **Gólem con Petalitos** | Saltador *(Floral)* | 148 | 3.60 | Salto sísmico floral con dispersión de pétalos | `0–4` / `0–4` |
+| **Guardián Marchito** | Melee *(Floral)* | 122 | 4.85 | Estocada veloz de espinas | `0–4` / `0–4` |
+| **Cristal Prisma Real** | Élite Arquero | 175 | 4.35 | Abanicos cristalinos rápidos | `0–7` / `0–7` |
+| **Hongo Espora Real** | Élite Thrower | 182 | 3.70 | Bombardeo múltiple de esporas venenosas | `0–7` / `0–7` |
+| **Gólem Floral Blindado** | Élite Saltador | 245 | 3.85 | Impactos pesados con anillos de pétalos y espinas | `0–7` / `0–7` |
+| **Caballero Carmesí** | Élite Melee | 225 | 4.95 | Embestidas agresivas de alto daño cuerpo a cuerpo | `0–7` / `0–7` |
+
+- **Minijefe `4-1` — 🌸 COLOSO DE PÉTALOS, Baluarte Floral** (`miniboss_petal_colossus`, `3950 HP` base): guardián de mármol y pétalos (`petal_colossus_slam`, `thorn_volley_fan`, `bloom_spiral`, `petal_charge`). Al caer otorga Cofre de Jefe + **Altar de Bendiciones (Rara+ · Inmunidad garantizada)**.
+- **Minijefe `4-2` — 🍄 SOBERANO MICELIO, Hongo Titánico** (`miniboss_mycelium_titan`, `4450 HP` base): reina de esporas tóxicas (`mycelium_spore_rain`, `toxic_petal_ring`, `exploding_bloom_flowers`, `spore_barrage_spiral`). Al caer otorga Cofre de Jefe + **Altar de Bendiciones (Épica+ · Inmunidad garantizada)**.
+- **Jefe Final `4-3` — 🥀👑 CABALLERO DE LA FLOR MARCHITA, Soberano de las Espinas** (`boss_withered_knight`, `7000 HP` base, **3 fases**): maestro de espinas y raíces (`withered_thorn_rain`, `withered_root_eruption`, `exploding_bloom_flowers`, `withered_seismic_slam`, `withered_blade_dash`). Derrotarlo otorga **`+250 ◈`** de bono base, **desbloquea la hazaña de 🌸 PETALIA** (y habilita a **🪲 Bichito**), y en Difícil / Tormento aplica la probabilidad (`0.5%–1.0%`) de abrir la **Cámara Secreta de Ambrosía (`+1 ✦`)**.
 
 ---
 
@@ -300,7 +319,7 @@ Al entrar en cualquier sala de **Combate (`COMBAT`)**, **Portal (`PORTAL`)**, **
 Además, el HP de los enemigos normales escala por estrato mediante `1 + biomeIndex × 0.28` (`1 + biomeIndex × 0.34` en Tier 4), y se acumula con los modificadores de **Tormento I–V**, **Bono Tier 4** y **Torre Infinita** (ver [`endgame-y-game-feel.md`](./endgame-y-game-feel.md)).
 
 ### Fases de Jefes y Minijefes (`bossAI.js`)
-Los **10 Jefes Titanes** de los Pisos 1–3 y **PRISMA-ALCHEMOS (`4-3`)** atraviesan **3 fases** (`≤60%/65%` y `≤30%`), mientras que los **2 Minijefes Tier 4 (`4-1` y `4-2`)** atraviesan **2 fases intensas (`≤50% · ¡SOBRECARGA RÚNICA!`)**:
+Los **10 Jefes Titanes** de los Pisos 1–3 y los **2 Jefes Finales de Tier 4 (`PRISMA-ALCHEMOS` y `CABALLERO DE LA FLOR MARCHITA`)** atraviesan **3 fases**, mientras que los **4 Minijefes Tier 4 (`4-1` y `4-2` en 4A y 4B)** atraviesan **2 fases intensas (`≤50%`)**, sumando **16 Jefes y Minijefes** en total.
 - **Fase I**: cadencia estándar.
 - **Fase II**: anuncio `¡FASE II!` / `¡SOBRECARGA RÚNICA!` / `¡RESONANCIA PRISMÁTICA!`, mayor ritmo de patrones.
 - **Fase III** *(Jefes principales)*: anuncio `¡FURIA FINAL!` / `¡CATACLISMO DEL CRISOL!` (Prisma-Alchemos planta además 2 Runas Inestables vivas al instante).

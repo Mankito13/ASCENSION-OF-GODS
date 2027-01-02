@@ -1,4 +1,4 @@
-# Sistema de Trampas (Generales y por Bioma)
+# Sistema de Trampas (30 Trampas: Generales y por Bioma — `v2.0.0`)
 
 > **Fuentes en código**: `src/world/traps.js`, `src/world/biomes.js`, `src/world/dungeon.js`, `src/entities/combat.js`, `src/entities/player.js`, `src/audio/soundEngine.js`
 
@@ -6,22 +6,22 @@
 
 ## 1. Principios de diseño del sistema
 
-1. **Táctica bidireccional (Jugador + Enemigos + Clones)**: las **27 trampas** afectan y dañan tanto al jugador (y los clones de Nyxario) como a los enemigos (los jefes reciben el `50%` del daño de trampa con enfriamientos por impacto para mantener el equilibrio), integradas con los **4 Estados Elementales unificados** (*Quemadura*, *Escarcha/Congelación*, *Envenenamiento + Fuego Amigo* y *Electrocución/Rooteo*).
+1. **Táctica bidireccional (Jugador + Enemigos + Clones)**: las **30 trampas** afectan y dañan tanto al jugador (y los clones de Nyxario) como a los enemigos (los jefes reciben el `50%` del daño de trampa con enfriamientos por impacto para mantener el equilibrio), integradas con los **4 Estados Elementales unificados** (*Quemadura*, *Escarcha/Congelación*, *Envenenamiento + Fuego Amigo* y *Electrocución/Rooteo*).
 2. **Persistencia selectiva tras despejar la sala**:
    - Las **trampas mecánicas, explosivas, Runas Inestables o ambientales** permanecen activas incluso después de limpiar la sala (`persistsAfterClear: true`), obligando a moverse con cuidado.
    - Las **trampas energéticas, espectrales, catalizadoras o de maquinaria pesada** se apagan automáticamente al abrirse las puertas (`persistsAfterClear: false`).
-3. **Trampas destructibles y Runas Inestables activadas solo por daño**: **16 tipos de trampas** reciben daño de proyectiles, golpes cuerpo a cuerpo, haces astrales y explosiones. Al recibir daño muestran una mini barra de vida flotante, se destruyen al llegar a `0 HP` (soltando 1–2 orbes de maná o detonando a distancia) y su estado destruido/detonado se guarda en `roomNode.trapsData` si sales y regresas a la sala. En particular, las **4 Runas Inestables** (*Fuego*, *Hielo*, *Veneno* y *Trueno*) **NUNCA se activan por proximidad ni al caminar encima**: solo estallan cuando reciben daño hasta `0 HP` (por disparos, melee, explosiones en cadena, pulsos del *Pilar Catalizador de Runas* o fuego enemigo).
+3. **Trampas destructibles y Runas Inestables activadas solo por daño**: **18 tipos de trampas** reciben daño de proyectiles, golpes cuerpo a cuerpo, haces astrales y explosiones. Al recibir daño muestran una mini barra de vida flotante, se destruyen al llegar a `0 HP` (soltando 1–2 orbes de maná o detonando a distancia) y su estado destruido/detonado se guarda en `roomNode.trapsData` si sales y regresas a la sala. En particular, las **4 Runas Inestables** (*Fuego*, *Hielo*, *Veneno* y *Trueno*) **NUNCA se activan por proximidad ni al caminar encima**: solo estallan cuando reciben daño hasta `0 HP`.
 4. **Invulnerabilidad respetada**: el *Salto de Impacto* de Kronar y la *Embestida de Viento* de Zephyrion cruzan trampas de forma segura.
 5. **Zonas seguras garantizadas**: nunca aparecen trampas en salas `START`, `TREASURE`, `SHOP`, `ALTAR`, `MANA_ROOM` ni `GOLD_ROOM`, nunca a menos de `3.3 m` de una puerta activa, nunca en el centro (`2.55 m` para no solapar cofres ni portales) y nunca sobre muros, pozos o cajas.
 
 ---
 
-## 2. Tabla comparativa de las 27 Trampas
+## 2. Tabla comparativa de las 30 Trampas
 
 | ID | Nombre | Bioma / Alcance | Daña Enemigos / Estado | Tras Limpiar Sala | ¿Destructible? | HP Base | Colisión Sólida |
 |---|---|---|---|---|---|---:|---|
 | `spikes` | **Baldosas de Pinchos** | General | ✅ Daño + empuje | **Sigue activa** | ❌ No | — | No |
-| `dart_totem` | **Tótem Lanzadardos** | General *(10 paletas)* | ✅ Dardos (`hitsEnemies`) | Se desactiva | ✅ **Sí** (+1 orbe maná) | `78` | Sí |
+| `dart_totem` | **Tótem Lanzadardos** | General *(11 paletas)* | ✅ Dardos (`hitsEnemies`) | Se desactiva | ✅ **Sí** (+1 orbe maná) | `78` | Sí |
 | `explosive_rune` | **Runa Explosiva** | General | ✅ Explosión (`hitsAll`) | **Sigue armada** | ✅ **Sí** (detona al disparo) | `22` | No |
 | `unstable_fire_rune` | **Runa Inestable de Fuego** | General *(todos los biomas)* | ✅ Empuje + 🔥 Quemadura + Charco `6.0s` | **Sigue armada** | ✅ **Solo por daño** | `26` | No |
 | `unstable_ice_rune` | **Runa Inestable de Hielo** | General *(todos los biomas)* | ✅ 🧊 Congela cerca + 6 pinchos ❄️ (`60°`) | **Sigue armada** | ✅ **Solo por daño** | `26` | No |
@@ -45,8 +45,11 @@
 | `emp_mine` | **Mina de Pulso EMP** | Nexo Cibernético (3B) | ✅ Explosión + aturd. `1.25s` + **+2 ⚡ Cargas** | **Sigue armada** | ✅ **Sí** (detona al disparo) | `24` | No |
 | `kitsune_lantern` | **Linterna Kitsune** | **Santuario Carmesí (3C)** | ✅ 2–3 fuegos fatuos guiados (**🔥**) + **explota al morir** | Se desactiva | ✅ **Sí** (+2 orbes maná) | `96` | Sí |
 | `shuriken_seal` | **Sello de Shurikens** | **Santuario Carmesí (3C)** | ✅ Ráfagas giratorias 4 vías `+`/`×` | **Sigue activa** | ❌ No | — | No |
-| `rune_catalyst_pillar` | **Pilar Catalizador de Runas** | **El Crisol Fracturado (Tier 4)** | ✅ **Detona todas las Runas Inestables en `5.5m`** + pulso cercano `2.15m` | Se desactiva | ✅ **Sí** (+2 orbes maná) | `110` | Sí |
-| `elemental_flux_rift` | **Fisura de Flujo Elemental** | **El Crisol Fracturado (Tier 4)** | ✅ Rota 🔥 → ❄️ → ☠️ → ⚡ (`2.55m`, aplica estado activo) | **Sigue activa** | ❌ No | — | No |
+| `rune_catalyst_pillar` | **Pilar Catalizador de Runas** | **El Crisol Fracturado (Tier 4A)** | ✅ **Detona todas las Runas Inestables en `5.5m`** + pulso cercano `2.15m` | Se desactiva | ✅ **Sí** (+2 orbes maná) | `110` | Sí |
+| `elemental_flux_rift` | **Fisura de Flujo Elemental** | **El Crisol Fracturado (Tier 4A)** | ✅ Rota 🔥 → ❄️ → ☠️ → ⚡ (`2.55m`, aplica estado activo) | **Sigue activa** | ❌ No | — | No |
+| `poison_mud_pool` | **Pozo Fangoso Venenoso** | **Islas de la Flor Celestial (Tier 4B)** | ✅ Ralentiza + **☠️ Envenenamiento** continuo al pisar | **Sigue activa** | ❌ No | — | No |
+| `electric_discharge_tower` | **Torre de Descarga Dirigida** | **Islas de la Flor Celestial (Tier 4B)** | ✅ Dispara descargas eléctricas telegrafiadas (**`+1 ⚡` Carga**) | Se desactiva | ✅ **Sí** (+2 orbes maná) | `108` | Sí |
+| `electric_field_tower` | **Torre de Campo Eléctrico** | **Islas de la Flor Celestial (Tier 4B)** | ✅ Pulso radial de campo eléctrico (**`+1 ⚡` Carga**) | Se desactiva | ✅ **Sí** (+2 orbes maná) | `108` | Sí |
 
 > El HP de las trampas destructibles escala por estrato con la fórmula `baseHp × (1 + biomeIndex × 0.25)`.
 

@@ -108,7 +108,7 @@ export const GODS_DATA = {
     ability: {
       name: 'Haz Astral Perforante',
       icon: '✦',
-      manaCost: 40,
+      manaCost: 25,
       desc: 'Dispara un haz luminoso que atraviesa a todos los enemigos en línea recta.',
       lv4Desc: 'Nv.4: Haz más ancho, +35% daño, crítico garantizado al primer objetivo y recarga de 5.8s.',
     },

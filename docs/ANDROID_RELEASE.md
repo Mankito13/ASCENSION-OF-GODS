@@ -1,139 +1,131 @@
-# Guía de Empaquetado y Publicación Android — Google Play Store (Fase 3)
+# Guía de Empaquetado y Publicación Android — Google Play Store (`v2.0.0 · versionCode 6`)
 
-Esta guía documenta la arquitectura nativa **Android (Capacitor 8)** de **ASCENSION OF GODS** (`com.dyltecgames.ascensionofgods`) desarrollada por **DYLTEC Games**, junto con los comandos de compilación `.apk` / `.aab` y el checklist paso a paso para publicar en **Google Play Console**.
+Esta guía documenta la arquitectura nativa **Android (Capacitor 8)** de **ASCENSION OF GODS** (`com.dyltecgames.ascensionofgods`) desarrollada por **DYLTEC Games**, los comandos de compilación `.apk` / `.aab`, el catálogo completo de **26 SKUs** y la resolución de incidencias comunes en **Google Play Console + RevenueCat**.
 
 ---
 
 ## 1. Ficha Técnica del Proyecto Nativo (`android/`)
 
-| Parámetro | Valor configurado |
+| Parámetro | Valor configurado (`v2.0.0`) |
 |---|---|
 | **Application ID** | `com.dyltecgames.ascensionofgods` |
+| **Versión actual** | `versionName "2.0.0"` · `versionCode 6` |
 | **Nombre de App** | `Ascension of Gods` |
 | **Motor Web → Nativo** | **Vite 6 (`dist/`, 100% offline)** + **Capacitor 8** |
 | **SDK Android** | `minSdk 24` (Android 7.0+) · `compileSdk 36` · `targetSdk 36` |
 | **Gráficos requeridos** | OpenGL ES 3.0 (`glEsVersion="0x00030000"`) / WebGL 2 |
 | **Orientación** | Bloqueo nativo horizontal (`android:screenOrientation="sensorLandscape"`) |
-| **Pantalla completa** | Modo inmersivo *edge-to-edge* (`WindowInsetsControllerCompat`), soporte de *notch* (`shortEdges`) y `FLAG_KEEP_SCREEN_ON` |
-| **Splash nativo → Intro** | Splash Android 12+ en *Deep Void* `#0B0E14` sin ícono intrusivo, enlazado sin parpadeo con la intro vectorial **DYLTEC Games (2.2 s, no saltable)** |
-| **Íconos adaptables** | Generados en `mipmap-{mdpi..xxxhdpi}` + `mipmap-anydpi-v26` + maestros Play Store en [`assets/brand/app-icon/`](../assets/brand/app-icon/) (`playstore-512.png`, `icon-1024.png`) |
-| **Botón físico Atrás** | Gestionado por [`handleAndroidBackButton()`](../src/core/game.js): cierra modales/Tienda/Cuenta/Ajustes, pausa combate, retrocede del Salón al Título y nunca salta la intro DYLTEC |
+| **Pantalla completa** | Modo inmersivo *edge-to-edge* (`WindowInsetsControllerCompat`), soporte *notch* (`shortEdges`) y `FLAG_KEEP_SCREEN_ON` |
+| **Splash nativo → Intro** | Splash Android 12+ `#0B0E14` enlazado sin parpadeo con la intro vectorial **DYLTEC Games (2.2 s)** |
+| **Íconos y Assets Play Store** | `mipmap-{mdpi..xxxhdpi}` + [`assets/brand/app-icon/playstore-512.png`](../assets/brand/app-icon/playstore-512.png) + [`playstore-feature-1024x500.png`](../assets/brand/app-icon/playstore-feature-1024x500.png) |
+| **Botón físico Atrás** | Gestionado por [`handleAndroidBackButton()`](../src/core/game.js): cierra modales/Tienda/Pase/Cuenta/Ajustes, pausa combate y retrocede del Salón al Título |
 
 ### Plugins nativos integrados (`src/services/nativeBridge.js`)
-- **`@capacitor/app`**: ciclo de vida (`appStateChange` → auto-pausa, silencio de audio y flush de guardado en la nube) + botón físico Atrás (`backButton`).
-- **`@capacitor/preferences`**: espejo persistente en `SharedPreferences` de Android + hidratación automática al arranque (`hydrateFromNativePreferences()`) para evitar pérdida de progreso si el sistema limpia la caché del WebView.
-- **`@capacitor/status-bar` & `@capacitor/splash-screen`**: ocultamiento de barras del sistema y transición limpia del *splash* nativo.
-- **`@capacitor-community/admob`**: anuncios recompensados + flujo de consentimiento **Google UMP (GDPR/EEA)** en [`src/services/adService.js`](../src/services/adService.js).
-- **`@revenuecat/purchases-capacitor`**: compras integradas de **Google Play Billing** con precios reales en moneda local, verificación de recibos y botón obligatorio **Restaurar Compras** en [`src/services/storeService.js`](../src/services/storeService.js).
-- **`PlayGamesPlugin.java` (plugin nativo propio)**: integración directa con el SDK oficial **Google Play Games Services v2** (`com.google.android.gms:play-services-games-v2`) en [`android/app/src/main/java/com/dyltecgames/ascensionofgods/PlayGamesPlugin.java`](../android/app/src/main/java/com/dyltecgames/ascensionofgods/PlayGamesPlugin.java).
+- **`@capacitor/app`**: ciclo de vida (auto-pausa, silencio de audio y sync a la nube) + botón físico Atrás.
+- **`@capacitor/preferences`**: espejo persistente en `SharedPreferences` + hidratación automática al arranque.
+- **`@capacitor/status-bar` & `@capacitor/splash-screen`**: modo inmersivo sin parpadeos.
+- **`@capacitor-community/admob`**: anuncios recompensados + consentimiento **Google UMP (GDPR/EEA)**.
+- **`@revenuecat/purchases-capacitor`**: compras **Google Play Billing** con precios reales en moneda local, verificación de recibos, diagnósticos claros de error y **Restaurar Compras**.
+- **`PlayGamesPlugin.java`**: plugin nativo propio para **Google Play Games Services v2** (`com.google.android.gms:play-services-games-v2`).
 
 ---
 
-## 2. Comandos de Compilación Local
+## 2. Comandos de Compilación Local y Verificación Pre-Release
 
 ```bash
-# 1. Compilar web offline (dist/) y sincronizar recursos/plugins hacia android/
+# 1. Verificar seguridad, manifest, versión y assets (debe dar 0 FAIL)
+npm run release:check
+
+# 2. Compilar web offline (dist/) y sincronizar hacia android/
 npm run android:sync
 
-# 2. Generar APK de pruebas para instalar directo en tu teléfono Android
+# 3. Generar APK de pruebas para teléfono Android
 npm run android:apk
 # Salida: android/app/build/outputs/apk/debug/app-debug.apk
 
-# 3. Generar Android App Bundle (.aab) para Google Play Console
+# 4. Generar Android App Bundle (.aab) firmado para Google Play Console
 npm run android:aab
 # Salida: android/app/build/outputs/bundle/release/app-release.aab
 
-# 4. (Opcional) Abrir el proyecto nativo en Android Studio
+# 5. (Opcional) Abrir proyecto nativo en Android Studio
 npm run android:open
 ```
 
-> **Pruebas tempranas sin credenciales**: si aún no has creado `.env.local`, el APK compila y funciona al instante usando automáticamente el **App ID y Unidad Recompensada de prueba oficiales de Google AdMob** (`ca-app-pub-3940256099942544~3347511713` / `5224354917`, evitando cualquier riesgo de sanción de AdMob), el simulador verificado para la Tienda y manejo seguro sin fallos en Play Games.
+> **Hardening de producción**: en compilaciones `release`, `storeService.js` y `adService.js` bloquean automáticamente los simuladores locales de prueba; nunca se regalan compras ni anuncios simulados fuera de `npm run dev`.
 
 ---
 
-## 3. Configuración de Credenciales de Producción (`.env.local`)
+## 3. Credenciales de Producción (`.env.local`) y Firma (`.aab`)
 
-Copia [`.env.example`](../.env.example) a `.env.local` (ignorado en Git) y completa tus claves reales antes de compilar el `.aab` final:
+Copia [`.env.example`](../.env.example) a `.env.local` (ignorado en Git) en tu PC de compilación:
 
 ```env
-# Supabase (Guardado en la nube, Buzón Web Shop y Códigos Promocionales)
 VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
 VITE_SUPABASE_ANON_KEY=tu_anon_public_key
 VITE_APP_PLATFORM=auto
 
-# Google AdMob (Gradle inyecta VITE_ADMOB_APP_ID automáticamente en AndroidManifest.xml)
 VITE_ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
 VITE_ADMOB_REWARDED_UNIT_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
 VITE_ADMOB_TESTING=false
 
-# RevenueCat (clave pública Android goog_... conectada a Google Play Billing)
 VITE_REVENUECAT_ANDROID_KEY=goog_xxxxxxxxxxxxxxxxxxxxxxxx
-
-# Google Play Games Services v2 (ID numérico del proyecto en Play Console)
 VITE_PLAY_GAMES_APP_ID=123456789012
 ```
 
-> Tanto Vite (`dist/`) como `android/app/build.gradle` leen `.env.local` automáticamente en un solo lugar.
+Para firmar el `.aab`, coloca tu `android/keystore.properties` (ignorado en Git) apuntando a tu Upload Keystore (`android/dyltec-upload-key.jks`) e incrementa `versionCode` en [`android/app/build.gradle`](../android/app/build.gradle) en cada nueva subida a Play Console.
 
 ---
 
-## 4. Firma del App Bundle (`.aab`) para Google Play Store
+## 4. Tabla Completa de los 26 Productos Integrados (`In-App Products`)
 
-1. Genera tu llave de subida (*Upload Keystore*) una única vez y **guárdala en un respaldo seguro fuera del repositorio**:
-   ```bash
-   keytool -genkey -v \
-     -keystore android/dyltec-upload-key.jks \
-     -keyalg RSA -keysize 2048 -validity 10000 \
-     -alias ascension_upload
-   ```
-2. Copia [`android/keystore.properties.example`](../android/keystore.properties.example) a `android/keystore.properties` (ignorado en Git) y escribe tus contraseñas.
-3. Incrementa `versionCode` y `versionName` en [`android/app/build.gradle`](../android/app/build.gradle) en cada nueva subida a Play Console.
-4. Ejecuta `npm run android:aab`: Gradle firmará automáticamente `android/app/build/outputs/bundle/release/app-release.aab`.
+Registrar cada artículo en **Play Console → Monetizar con Play → Productos → Productos únicos (*One-time products*)** y vincular exactamente el mismo identificador en **RevenueCat → Products**:
+
+| SKU exacto | Categoría | Tipo en Play Console | Entitlement sugerido | Precio ref. |
+|---|---|---|---|---|
+| `aog_battlepass_t1` | Pase T1 | No consumible | `battle_pass_t1` | \$4.49 USD |
+| `aog_remove_ads_pass` | Destacado | No consumible | `remove_ads` | \$3.99 USD |
+| `aog_starter_bundle` | Destacado | No consumible | `starter_bundle` | \$1.99 USD |
+| `aog_ambrosia_60` | Ambrosía | Consumible | *(ninguno)* | \$1.49 USD |
+| `aog_ambrosia_200` | Ambrosía | Consumible | *(ninguno)* | \$4.99 USD |
+| `aog_ambrosia_450` | Ambrosía | Consumible | *(ninguno)* | \$8.99 USD |
+| `aog_ambrosia_1000` | Ambrosía | Consumible | *(ninguno)* | \$17.99 USD |
+| `aog_essence_1000` | Esencia | Consumible | *(ninguno)* | \$0.99 USD |
+| `aog_essence_3200` | Esencia | Consumible | *(ninguno)* | \$2.99 USD |
+| `aog_essence_8500` | Esencia | Consumible | *(ninguno)* | \$6.99 USD |
+| `aog_essence_20000` | Esencia | Consumible | *(ninguno)* | \$14.99 USD |
+| `aog_skin_aurelius_eclipse_imperial` | Skin Épica | No consumible | *(o por SKU)* | \$2.99 USD |
+| `aog_skin_seleneira_eclipse` | Skin T1 | No consumible | *(o por SKU)* | \$4.99 USD |
+| `aog_skin_nyxario_eclipse` | Skin T1 | No consumible | *(o por SKU)* | \$4.99 USD |
+| `aog_skin_vulkanox_eclipse` | Skin T1 | No consumible | *(o por SKU)* | \$4.99 USD |
+| `aog_skin_petalia_eclipse` | Skin T1 | No consumible | *(o por SKU)* | \$4.99 USD |
+| `aog_god_kronar` | Dios | No consumible | *(o por SKU)* | \$1.99 USD |
+| `aog_god_seleneira` | Dios | No consumible | *(o por SKU)* | \$1.99 USD |
+| `aog_god_sylvana` | Dios | No consumible | *(o por SKU)* | \$1.99 USD |
+| `aog_god_vulkanox` | Dios | No consumible | *(o por SKU)* | \$2.49 USD |
+| `aog_god_zephyrion` | Dios | No consumible | *(o por SKU)* | \$2.49 USD |
+| `aog_god_aetherion` | Dios | No consumible | *(o por SKU)* | \$2.49 USD |
+| `aog_god_nyxario` | Dios | No consumible | *(o por SKU)* | \$2.99 USD |
+| `aog_god_hefaestion` | Dios | No consumible | *(o por SKU)* | \$2.99 USD |
+| `aog_god_alchemion` | Dios | No consumible | *(o por SKU)* | \$2.99 USD |
+| `aog_god_petalia` | Dios | No consumible | *(o por SKU)* | \$2.99 USD |
 
 ---
 
-## 5. Checklist Paso a Paso en Google Play Console
+## 5. Solución de Problemas Frecuentes en Google Play Billing / RevenueCat
 
-### A. Ficha de la Tienda (*Store Listing*)
-- **Ícono de alta resolución (512 × 512 px)**: subir [`assets/brand/app-icon/playstore-512.png`](../assets/brand/app-icon/playstore-512.png).
-- **Idiomas iniciales**: Español (`es-419` / `es-ES`) e Inglés (`en-US`), alineados con la localización `ES/EN` integrada en el juego.
-- **Categoría**: Juegos → Acción / Rol (*Action Roguelike*).
+### Error: `"There was a credentials issue. Check the underlying error for more details."`
+Este error aparece cuando **Google Play cobra el método de pago** (Nequi / tarjeta / PSE), pero al intentar **validar el recibo** en el backend de RevenueCat, Google rechaza la **Service Account JSON**:
+1. **Google Cloud Console → APIs y servicios → Biblioteca**: confirma que **Google Play Android Developer API** esté **Habilitada**.
+2. **Google Play Console → Usuarios y permisos**: busca el correo de la cuenta de servicio (`...@...iam.gserviceaccount.com`), entra en **Permisos de la app → Ascension of Gods** y verifica que estén marcados:
+   - **Ver datos financieros, pedidos e informes de cancelación de encuestas**
+   - **Gestionar pedidos y suscripciones**
+   - *(Guarda cambios — Google tarda entre 5 minutos y 24 horas en propagar permisos de una Service Account nueva).*
+3. **RevenueCat → Project Settings → Apps → Ascension of Gods (Play Store)**: revisa la sección **Service Account Credentials JSON** y comprueba que los checks de validación estén en verde (si cambiaste la clave o creaste una nueva, vuelve a subir el `.json` actualizado).
+4. **Licencias de prueba (*License Testers*)**: añade tu correo personal en **Play Console → Configuración → Pruebas de licencias** para probar compras reales sin cargos monetarios en Pruebas Internas/Cerradas. *(Si un cobro real falló antes de confirmarse, Google Play reembolsa automáticamente el importe al método de pago en un plazo máximo de 72 horas).*
 
-### B. Productos Integrados (*In-App Products* — mismos SKUs en Play Console y RevenueCat)
-Crear cada artículo como **Producto único (*One-time product*)** en Play Console y vincularlos en RevenueCat:
+---
 
-| SKU exacto | Tipo en Play Console | Entitlement sugerido en RevenueCat | Precio ref. |
-|---|---|---|---|
-| `aog_remove_ads_pass` | No consumible | `remove_ads` | \$3.99 USD |
-| `aog_starter_bundle` | No consumible | `starter_bundle` | \$1.99 USD |
-| `aog_essence_1000` | Consumible | *(ninguno)* | \$0.99 USD |
-| `aog_essence_3200` | Consumible | *(ninguno)* | \$2.99 USD |
-| `aog_essence_8500` | Consumible | *(ninguno)* | \$6.99 USD |
-| `aog_essence_20000` | Consumible | *(ninguno)* | \$14.99 USD |
-| `aog_god_kronar` | No consumible | *(o por SKU)* | \$1.99 USD |
-| `aog_god_seleneira` | No consumible | *(o por SKU)* | \$1.99 USD |
-| `aog_god_sylvana` | No consumible | *(o por SKU)* | \$1.99 USD |
-| `aog_god_vulkanox` | No consumible | *(o por SKU)* | \$2.49 USD |
-| `aog_god_zephyrion` | No consumible | *(o por SKU)* | \$2.49 USD |
-| `aog_god_aetherion` | No consumible | *(o por SKU)* | \$2.49 USD |
-| `aog_god_nyxario` | No consumible | *(o por SKU)* | \$2.99 USD |
-| `aog_god_hefaestion` | No consumible | *(o por SKU)* | \$2.99 USD |
-| `aog_god_alchemion` | No consumible | *(o por SKU)* | \$2.99 USD |
-
-### C. Google AdMob y Consentimiento UMP
-1. Crea tu app Android en AdMob (`com.dyltecgames.ascensionofgods`) y copia el **App ID** (`~`) y la unidad **Bonificado / Rewarded** (`/`) en `.env.local`.
-2. En **AdMob → Privacidad y mensajes**, activa un mensaje de **Reglamento Europeo (GDPR)** (el SDK UMP ya se invoca automáticamente desde `nativeAdMobInit()`).
-3. En Play Console → **Contenido de la app → ID de publicidad**, marca **Sí** (usado para publicidad/análisis vía AdMob).
-
-### D. Google Play Games Services v2
-1. En **Play Console → Crecer → Servicios de juegos de Play → Configuración**, crea el proyecto de Play Games y obtén su **ID numérico** (`VITE_PLAY_GAMES_APP_ID`).
-2. Agrega la huella **SHA-1** de tu clave de subida (`keytool -list -v -keystore android/dyltec-upload-key.jks`) y la **SHA-1 de Play App Signing** de Play Console.
-3. Añade tu correo de prueba en la lista de *Testers* de Play Games antes de pasar a producción.
-
-### E. Seguridad de Datos (*Data Safety*) y Política de Privacidad
-- Publica una página pública de **Política de Privacidad** (GitHub Pages o tu dominio de DYLTEC Games) cubriendo:
-  - Correo electrónico opcional (solo si el jugador vincula cuenta en Supabase para guardado en la nube).
-  - ID interno de jugador (`AOG-XXXX-XXXX`), progreso de juego e historial de compras (para restaurar artículos y soporte).
-  - Identificador de publicidad de Android (`AD_ID`) recopilado por Google AdMob para anuncios recompensados voluntarios (desactivable con Pase Sin Anuncios / UMP).
-  - Instrucciones claras para solicitar eliminación de cuenta y datos (requisito obligatorio de Google Play).
-- Sube tu primer `.aab` firmado a **Pruebas Internas (*Internal Testing*)**, verifica compras con **License Testers**, anuncios recompensados y Play Games en un teléfono real, y luego promociona a **Pruebas Cerradas → Producción**.
+## 6. Checklist Adicional en Google Play Console
+- **Google AdMob + UMP**: configura App ID y unidad recompensada en `.env.local`, activa mensaje GDPR en AdMob y declara **ID de publicidad = Sí** en Play Console.
+- **Google Play Games Services v2**: registra las huellas **SHA-1 de Play App Signing** y **SHA-1 de clave de subida** en los clientes OAuth 2.0 y publica los cambios en Play Games.
+- **Seguridad de Datos y Política de Privacidad**: declara correo opcional (Supabase), ID de jugador (`AOG-XXXX-XXXX`), progreso/historial de compras y `AD_ID` (AdMob), más enlace a solicitud de eliminación de cuenta.
